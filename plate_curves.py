@@ -17,6 +17,7 @@ Mouse:  left click   = pick a point (only while defining axes)
 import base64
 import json
 import math
+import os
 import sys
 from dataclasses import asdict, dataclass
 
@@ -28,6 +29,7 @@ from PySide6.QtCore import (
     QLineF,
     QPointF,
     QRectF,
+    QSettings,
     Qt,
     Signal,
 )
@@ -87,6 +89,7 @@ GRAPH_EXT = ".pcg"
 GRAPH_FILTER = f"Plate Curve Graph (*{GRAPH_EXT})"
 GRAPH_FORMAT = "plate-curve-graph"
 GRAPH_VERSION = 1
+MAX_RECENT = 8  # entries kept in File > Open Recent
 
 DEFINE_PROMPTS = [
     "Define axes (1/3): click the ORIGIN of the graph, where the X and Y axes cross.  Esc cancels.",
@@ -355,6 +358,13 @@ class MainWindow(QMainWindow):
         self._source_name = ""  # name of the original graphics file (stored in saved files)
         self._title_name = ""  # name of whichever file was loaded last (window title)
 
+        # Recently opened files (images, templates, .pcg graphs), remembered between runs
+        self._settings = QSettings("PlateCurveGrapher", "PlateCurveGrapher")
+        recent = self._settings.value("recentFiles", [])
+        if isinstance(recent, str):
+            recent = [recent]
+        self._recent = [str(p) for p in (recent or [])][:MAX_RECENT]
+
         self.scene = QGraphicsScene(self)
         self.view = GraphView(self.scene)
         self.setCentralWidget(self.view)
@@ -379,9 +389,11 @@ class MainWindow(QMainWindow):
         mb = self.menuBar()
 
         file_menu = mb.addMenu("&File")
-        self._add_action(file_menu, "Import graph image", self.import_image, "Ctrl+O")
+        self._add_action(file_menu, "Import graph image", self.import_image, "Ctrl+I")
         self._add_action(file_menu, "Load graph template", self.load_template, "Ctrl+L")
-        self._add_action(file_menu, "Open graph with load line", self.open_graph)
+        self._add_action(file_menu, "Open load line graph", self.open_graph, "Ctrl+O")
+        self._recent_menu = file_menu.addMenu("Open Recent")
+        self._rebuild_recent_menu()
         self._add_action(file_menu, "Save Graph Template", self.save_template, "Ctrl+S")
         file_menu.addSeparator()
         self._add_action(file_menu, "Quit", self.close, "Ctrl+Q")
@@ -415,6 +427,41 @@ class MainWindow(QMainWindow):
         self._add_action(view_menu, "Zoom In", lambda: self.view.scale(1.25, 1.25), "Ctrl+=")
         self._add_action(view_menu, "Zoom Out", lambda: self.view.scale(0.8, 0.8), "Ctrl+-")
         self._add_action(view_menu, "Fit to Window", self.fit_to_window, "Ctrl+0")
+
+    # ------------------------------------------------------- Recent files
+    def _rebuild_recent_menu(self):
+        self._recent_menu.clear()
+        for p in self._recent:
+            act = QAction(os.path.basename(p).replace("&", "&&"), self)
+            act.setStatusTip(p)
+            act.setToolTip(p)
+            act.triggered.connect(lambda _checked=False, path=p: self.open_recent(path))
+            self._recent_menu.addAction(act)
+        self._recent_menu.setEnabled(bool(self._recent))
+
+    def _save_recent(self):
+        self._settings.setValue("recentFiles", self._recent)
+        self._rebuild_recent_menu()
+
+    def _add_recent(self, path):
+        path = os.path.abspath(path)
+        self._recent = [path] + [p for p in self._recent if p != path]
+        self._recent = self._recent[:MAX_RECENT]
+        self._save_recent()
+
+    def open_recent(self, path):
+        if not os.path.exists(path):
+            QMessageBox.warning(self, "Open Recent", f"This file no longer exists:\n{path}")
+            self._recent = [p for p in self._recent if p != path]
+            self._save_recent()
+            return
+        low = path.lower()
+        if low.endswith(TEMPLATE_EXT):
+            self.load_template(path)
+        elif low.endswith(GRAPH_EXT):
+            self.open_graph(path)
+        else:
+            self.import_image(path)
 
     def _update_menu_state(self):
         """Enable/gray out menu items. Axes can't be removed while a load line exists."""
@@ -472,7 +519,7 @@ class MainWindow(QMainWindow):
         self.fit_to_window()
         self._update_title()
 
-    def import_image(self):
+    def import_image(self, path=None):
         if self._has_work():
             answer = QMessageBox.question(
                 self,
@@ -481,7 +528,8 @@ class MainWindow(QMainWindow):
             )
             if answer != QMessageBox.StandardButton.Yes:
                 return
-        path, _ = QFileDialog.getOpenFileName(self, "Import graph image", "", IMAGE_FILTER)
+        if path is None:
+            path, _ = QFileDialog.getOpenFileName(self, "Import graph image", "", IMAGE_FILTER)
         if not path:
             return
         reader = QImageReader(path)
@@ -499,6 +547,7 @@ class MainWindow(QMainWindow):
         file_name = path.replace("\\", "/").split("/")[-1]
         self._set_image(img, file_name, file_name)
         self._update_menu_state()
+        self._add_recent(path)
         self.statusBar().showMessage("Image imported. Next: Graph > Define axes.")
 
     # ----------------------------------------------------- Axis definition
@@ -938,17 +987,27 @@ class MainWindow(QMainWindow):
             return False
         return True
 
-    def load_template(self):
+    def load_template(self, path=None):
         self._open_document(
-            "Load graph template", "template", TEMPLATE_FILTER + ";;All files (*)", TEMPLATE_FORMAT, False
+            "Load graph template",
+            "template",
+            TEMPLATE_FILTER + ";;All files (*)",
+            TEMPLATE_FORMAT,
+            False,
+            path,
         )
 
-    def open_graph(self):
+    def open_graph(self, path=None):
         self._open_document(
-            "Open graph with load line", "graph", GRAPH_FILTER + ";;All files (*)", GRAPH_FORMAT, True
+            "Open load line graph",
+            "graph",
+            GRAPH_FILTER + ";;All files (*)",
+            GRAPH_FORMAT,
+            True,
+            path,
         )
 
-    def _open_document(self, title, what, file_filter, expected_format, with_load_line):
+    def _open_document(self, title, what, file_filter, expected_format, with_load_line, path=None):
         """Shared loader for templates (no load line) and .pcg graphs (with load line)."""
         if self._has_work():
             answer = QMessageBox.question(
@@ -956,7 +1015,8 @@ class MainWindow(QMainWindow):
             )
             if answer != QMessageBox.StandardButton.Yes:
                 return
-        path, _ = QFileDialog.getOpenFileName(self, title, "", file_filter)
+        if path is None:
+            path, _ = QFileDialog.getOpenFileName(self, title, "", file_filter)
         if not path:
             return
         try:
@@ -1009,6 +1069,7 @@ class MainWindow(QMainWindow):
             self._template_path, self._graph_path = path, ""
         self.redraw_overlays()
         self._update_menu_state()
+        self._add_recent(path)
         self.statusBar().showMessage(f"{what.capitalize()} opened: {path}")
 
 

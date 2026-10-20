@@ -22,3 +22,5 @@ A few changes: Do not allow removal of axes when a load line is present. Add com
 After modifying a template file or a .pcg file, the save dialog should give the original file name as the default. "Define Axes" should be grayed out when axes are already defined. Modify the current/voltage tooltip removing "V = " and "I = ". Increase the width of the load line to 2 pixels, and make it a slightly brighter blue.
 
 Make the load line an even more bright blue. Load lines and max power curves should be clipped to the rectangle defined by the points given when defining the axes. Labels such as the max power curve label are not subject to that clipping. The file name displayed at the top of the window should be whichever file was loaded last, whether that was the original graphics file, a template file, or a .pcg file.
+
+Add "Open Recent" under "File" menu to open any of the last 8 files that have been opened. Change "Import Graph Image" to use command/control I rather than O, and use command/control O for "Open graph with load line" and change that menu's text to "Open load line graph"
