@@ -1,0 +1,688 @@
+"""
+Plate Curve Grapher
+===================
+Import an image of a device's characteristic graph, calibrate its axes
+(Plate Volts on X, Plate milliamps on Y), overlay a maximum-power-dissipation
+curve, and save everything as a re-usable template.
+
+Requires:  pip install PySide6
+Run:       python plate_curve_grapher.py
+
+Mouse:  left click   = pick a point (only while defining axes)
+        left drag    = pan
+        middle drag  = pan (also works while picking points)
+        wheel        = zoom
+        Esc          = cancel axis definition
+"""
+import base64
+import json
+import math
+import sys
+from dataclasses import asdict, dataclass
+
+from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import (
+    QAction,
+    QBrush,
+    QColor,
+    QFont,
+    QImage,
+    QImageReader,
+    QKeySequence,
+    QPainter,
+    QPainterPath,
+    QPen,
+    QPixmap,
+)
+from PySide6.QtWidgets import (
+    QApplication,
+    QFileDialog,
+    QGraphicsEllipseItem,
+    QGraphicsItem,
+    QGraphicsPathItem,
+    QGraphicsRectItem,
+    QGraphicsScene,
+    QGraphicsSimpleTextItem,
+    QGraphicsView,
+    QInputDialog,
+    QMainWindow,
+    QMessageBox,
+)
+
+# --------------------------------------------------------------------------
+# Constants
+# --------------------------------------------------------------------------
+X_UNITS = "Plate Volts"
+Y_UNITS = "Plate milliamps"
+
+AXIS_COLOR = QColor(200, 30, 30)
+POWER_CURVE_COLOR = QColor(190, 190, 190)  # light gray
+MARKER_COLOR = QColor(0, 120, 255)
+
+IMAGE_FILTER = "Images (*.jpg *.jpeg *.png *.gif *.bmp *.tif *.tiff *.webp);;All files (*)"
+TEMPLATE_FILTER = "Plate Graph Template (*.pgt)"
+TEMPLATE_FORMAT = "plate-graph-template"
+TEMPLATE_VERSION = 1
+
+DEFINE_PROMPTS = [
+    "Define axes (1/3): click the ORIGIN of the graph, where the X and Y axes cross.  Esc cancels.",
+    "Define axes (2/3): click a point ON THE X AXIS whose Plate Volts value you know "
+    "(farther from the origin is more accurate).  Esc cancels.",
+    "Define axes (3/3): click a point ON THE Y AXIS whose Plate milliamps value you know "
+    "(farther from the origin is more accurate).  Esc cancels.",
+]
+
+
+# --------------------------------------------------------------------------
+# Axis calibration (pixel <-> data conversion)
+# --------------------------------------------------------------------------
+@dataclass
+class AxisCalibration:
+    """Linear mapping between image pixels (scene coordinates) and data values.
+
+    ox, oy      pixel location of the origin point
+    x0, y0      data values (volts, mA) at the origin point
+    x1_px, x1   pixel x and data value of a second point on the X axis
+    y1_px, y1   pixel y and data value of a second point on the Y axis
+    """
+
+    ox: float
+    oy: float
+    x0: float
+    y0: float
+    x1_px: float
+    x1: float
+    y1_px: float
+    y1: float
+
+    def validate(self):
+        if (
+            abs(self.x1_px - self.ox) < 1e-6
+            or abs(self.y1_px - self.oy) < 1e-6
+            or self.x1 == self.x0
+            or self.y1 == self.y0
+        ):
+            raise ValueError("Axis calibration points must be distinct.")
+
+    # data -> pixel
+    def x_to_px(self, volts):
+        return self.ox + (volts - self.x0) * (self.x1_px - self.ox) / (self.x1 - self.x0)
+
+    def y_to_py(self, ma):
+        return self.oy + (ma - self.y0) * (self.y1_px - self.oy) / (self.y1 - self.y0)
+
+    # pixel -> data (use these for any later point/line/curve tools)
+    def px_to_x(self, px):
+        return self.x0 + (px - self.ox) * (self.x1 - self.x0) / (self.x1_px - self.ox)
+
+    def py_to_y(self, py):
+        return self.y0 + (py - self.oy) * (self.y1 - self.y0) / (self.y1_px - self.oy)
+
+
+# --------------------------------------------------------------------------
+# Tick helpers
+# --------------------------------------------------------------------------
+def nice_step(span, target=8):
+    raw = abs(span) / target
+    mag = 10 ** math.floor(math.log10(raw))
+    for m in (1, 2, 5, 10):
+        if raw <= m * mag:
+            return m * mag
+    return 10 * mag
+
+
+def tick_values(a, b, target=8):
+    lo, hi = sorted((a, b))
+    if hi - lo <= 0:
+        return []
+    step = nice_step(hi - lo, target)
+    n0 = math.ceil(lo / step - 1e-9)
+    n1 = math.floor(hi / step + 1e-9)
+    return [round(n * step, 10) for n in range(n0, n1 + 1)]
+
+
+def fmt(v):
+    return f"{v:.10g}"
+
+
+# --------------------------------------------------------------------------
+# Graphics view with zoom, pan and point picking
+# --------------------------------------------------------------------------
+class GraphView(QGraphicsView):
+    clicked = Signal(QPointF)  # scene coordinates, emitted only while picking
+
+    def __init__(self, scene):
+        super().__init__(scene)
+        self.setRenderHints(
+            QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform
+        )
+        self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
+        self.setResizeAnchor(QGraphicsView.ViewportAnchor.AnchorViewCenter)
+        self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
+        self.setBackgroundBrush(QColor(60, 60, 60))
+        self._picking = False
+        self._pan_start = None
+
+    def set_picking(self, on):
+        self._picking = on
+        if on:
+            self.setDragMode(QGraphicsView.DragMode.NoDrag)
+            self.viewport().setCursor(Qt.CursorShape.CrossCursor)
+        else:
+            self.viewport().unsetCursor()
+            self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
+
+    def wheelEvent(self, event):
+        factor = 1.15 if event.angleDelta().y() > 0 else 1 / 1.15
+        self.scale(factor, factor)
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.MiddleButton:
+            self._pan_start = event.position().toPoint()
+            self.viewport().setCursor(Qt.CursorShape.ClosedHandCursor)
+            event.accept()
+            return
+        if self._picking and event.button() == Qt.MouseButton.LeftButton:
+            self.clicked.emit(self.mapToScene(event.position().toPoint()))
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self._pan_start is not None:
+            pos = event.position().toPoint()
+            d = pos - self._pan_start
+            self._pan_start = pos
+            self.horizontalScrollBar().setValue(self.horizontalScrollBar().value() - d.x())
+            self.verticalScrollBar().setValue(self.verticalScrollBar().value() - d.y())
+            event.accept()
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.MouseButton.MiddleButton and self._pan_start is not None:
+            self._pan_start = None
+            self.viewport().setCursor(
+                Qt.CursorShape.CrossCursor if self._picking else Qt.CursorShape.OpenHandCursor
+            )
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
+
+# --------------------------------------------------------------------------
+# Main window
+# --------------------------------------------------------------------------
+class MainWindow(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        # Document state (this is what gets saved in a template)
+        self.image = None  # QImage
+        self.image_item = None
+        self.axes = None  # AxisCalibration or None
+        self.axes_labeled = False
+        self.power_watts = []  # list of max-power values, in watts
+
+        # Transient state
+        self._overlay_items = []  # items redrawn from state by redraw_overlays()
+        self._temp_items = []  # click markers shown while defining axes
+        self._pick_step = None  # None = not defining axes, else 0..2
+        self._pending = {}
+        self._pending_label = False
+        self._last_watts = 10.0
+        self._source_name = ""
+
+        self.scene = QGraphicsScene(self)
+        self.view = GraphView(self.scene)
+        self.setCentralWidget(self.view)
+        self.view.clicked.connect(self._on_view_clicked)
+
+        self._build_menus()
+        self.statusBar().showMessage("File > Import graph image to begin, or File > Load graph template.")
+        self._update_title()
+
+    # ------------------------------------------------------------------ UI
+    def _add_action(self, menu, text, slot, shortcut=None):
+        act = QAction(text, self)
+        act.triggered.connect(lambda _checked=False, s=slot: s())
+        if shortcut:
+            act.setShortcut(QKeySequence(shortcut))
+        menu.addAction(act)
+        return act
+
+    def _build_menus(self):
+        mb = self.menuBar()
+
+        file_menu = mb.addMenu("&File")
+        self._add_action(file_menu, "Import graph image", self.import_image, "Ctrl+O")
+        self._add_action(file_menu, "Load graph template", self.load_template, "Ctrl+L")
+        self._add_action(file_menu, "Save Graph Template", self.save_template, "Ctrl+S")
+        file_menu.addSeparator()
+        self._add_action(file_menu, "Quit", self.close, "Ctrl+Q")
+
+        graph_menu = mb.addMenu("&Graph")
+        axes_menu = graph_menu.addMenu("Define axes")
+        self._add_action(axes_menu, "Label axes", lambda: self.start_define_axes(True))
+        self._add_action(axes_menu, "Use existing labels", lambda: self.start_define_axes(False))
+        self._add_action(graph_menu, "Graph max power curve", self.graph_max_power_curve)
+        graph_menu.addSeparator()
+        self._add_action(graph_menu, "Clear max power curves", self.clear_power_curves)
+
+        view_menu = mb.addMenu("&View")
+        self._add_action(view_menu, "Zoom In", lambda: self.view.scale(1.25, 1.25), "Ctrl+=")
+        self._add_action(view_menu, "Zoom Out", lambda: self.view.scale(0.8, 0.8), "Ctrl+-")
+        self._add_action(view_menu, "Fit to Window", self.fit_to_window, "Ctrl+0")
+
+    def _update_title(self):
+        name = f" \u2014 {self._source_name}" if self._source_name else ""
+        self.setWindowTitle(f"Plate Curve Grapher{name}")
+
+    def fit_to_window(self):
+        if self.image_item is not None:
+            self.view.fitInView(self.image_item, Qt.AspectRatioMode.KeepAspectRatio)
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key.Key_Escape and self._pick_step is not None:
+            self._cancel_define("Axis definition cancelled.")
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+    # ------------------------------------------------------- Image handling
+    def _has_work(self):
+        return self.axes is not None or bool(self.power_watts)
+
+    def _set_image(self, img, source_name):
+        """Replace the displayed image. Caller sets axes/curves afterwards."""
+        self._cancel_define(None)
+        self._overlay_items.clear()
+        self._temp_items.clear()
+        self.scene.clear()
+
+        self.image = img
+        self._source_name = source_name
+        pix = QPixmap.fromImage(img)
+        self.image_item = self.scene.addPixmap(pix)
+        self.image_item.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
+        self.image_item.setZValue(0)
+
+        m = 0.15 * max(img.width(), img.height())
+        self.scene.setSceneRect(QRectF(-m, -m, img.width() + 2 * m, img.height() + 2 * m))
+        self.view.resetTransform()
+        self.fit_to_window()
+        self._update_title()
+
+    def import_image(self):
+        if self._has_work():
+            answer = QMessageBox.question(
+                self,
+                "Import graph image",
+                "Importing a new image will discard the current axes and curves.\nContinue?",
+            )
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+        path, _ = QFileDialog.getOpenFileName(self, "Import graph image", "", IMAGE_FILTER)
+        if not path:
+            return
+        reader = QImageReader(path)
+        reader.setAutoTransform(True)  # honour EXIF orientation
+        img = reader.read()
+        if img.isNull():
+            QMessageBox.warning(self, "Import failed", f"Could not read the image:\n{reader.errorString()}")
+            return
+        img = img.convertToFormat(QImage.Format.Format_ARGB32)
+        self.axes = None
+        self.axes_labeled = False
+        self.power_watts = []
+        self._set_image(img, path.replace("\\", "/").split("/")[-1])
+        self.statusBar().showMessage("Image imported. Next: Graph > Define axes.")
+
+    # ----------------------------------------------------- Axis definition
+    def start_define_axes(self, label_axes):
+        if self.image is None:
+            QMessageBox.information(self, "Define axes", "Import a graph image first.")
+            return
+        self._cancel_define(None)
+        self._pending = {}
+        self._pending_label = label_axes
+        self._pick_step = 0
+        self.view.set_picking(True)
+        self.statusBar().showMessage(DEFINE_PROMPTS[0])
+
+    def _cancel_define(self, message):
+        self._pick_step = None
+        self._pending = {}
+        self.view.set_picking(False)
+        for m in self._temp_items:
+            if m.scene() is not None:
+                self.scene.removeItem(m)
+        self._temp_items.clear()
+        if message:
+            self.statusBar().showMessage(message)
+
+    def _ask_value(self, title, prompt, default=0.0):
+        val, ok = QInputDialog.getDouble(self, title, prompt, default, -1e9, 1e9, 4)
+        return val if ok else None
+
+    def _add_marker(self, pt):
+        r = self._font_px() * 0.4
+        m = QGraphicsEllipseItem(pt.x() - r, pt.y() - r, 2 * r, 2 * r)
+        m.setPen(self._cosmetic_pen(MARKER_COLOR, 2))
+        m.setZValue(5)
+        self.scene.addItem(m)
+        self._temp_items.append(m)
+        return m
+
+    def _drop_marker(self, marker):
+        if marker in self._temp_items:
+            self._temp_items.remove(marker)
+        self.scene.removeItem(marker)
+
+    def _on_view_clicked(self, pt):
+        step = self._pick_step
+        if step is None:
+            return
+        p = self._pending
+        marker = self._add_marker(pt)
+
+        if step == 0:
+            xv = self._ask_value("Origin", f"{X_UNITS} at this point (usually 0):", 0.0)
+            yv = None if xv is None else self._ask_value("Origin", f"{Y_UNITS} at this point (usually 0):", 0.0)
+            if xv is None or yv is None:
+                self._drop_marker(marker)  # stay on this step; click again
+                return
+            p.update(ox=pt.x(), oy=pt.y(), x0=xv, y0=yv)
+
+        elif step == 1:
+            xv = self._ask_value("X axis reference point", f"{X_UNITS} at this point:", 0.0)
+            if xv is None:
+                self._drop_marker(marker)
+                return
+            if abs(pt.x() - p["ox"]) < 2 or xv == p["x0"]:
+                QMessageBox.warning(
+                    self,
+                    "Define axes",
+                    "This point must be a different position AND a different value from the origin.",
+                )
+                self._drop_marker(marker)
+                return
+            p.update(x1_px=pt.x(), x1=xv)
+
+        else:
+            yv = self._ask_value("Y axis reference point", f"{Y_UNITS} at this point:", 0.0)
+            if yv is None:
+                self._drop_marker(marker)
+                return
+            if abs(pt.y() - p["oy"]) < 2 or yv == p["y0"]:
+                QMessageBox.warning(
+                    self,
+                    "Define axes",
+                    "This point must be a different position AND a different value from the origin.",
+                )
+                self._drop_marker(marker)
+                return
+            p.update(y1_px=pt.y(), y1=yv)
+
+        if step < 2:
+            self._pick_step = step + 1
+            self.statusBar().showMessage(DEFINE_PROMPTS[step + 1])
+            return
+
+        # All three points collected
+        try:
+            cal = AxisCalibration(**p)
+            cal.validate()
+        except (TypeError, ValueError) as exc:
+            self._cancel_define(None)
+            QMessageBox.warning(self, "Define axes", f"Could not define axes: {exc}")
+            return
+        labeled = self._pending_label
+        self._cancel_define(None)
+        self.axes = cal
+        self.axes_labeled = labeled
+        self.redraw_overlays()
+        self.statusBar().showMessage(
+            "Axes defined and labels added." if labeled else "Axes defined (existing image labels kept)."
+        )
+
+    # ------------------------------------------------------ Max power curve
+    def graph_max_power_curve(self):
+        if self.image is None or self.axes is None:
+            QMessageBox.information(self, "Graph max power curve", "Import an image and define the axes first.")
+            return
+        watts, ok = QInputDialog.getDouble(
+            self, "Graph max power curve", "Maximum plate dissipation (watts):", self._last_watts, 0.001, 1e6, 3
+        )
+        if not ok:
+            return
+        self._last_watts = watts
+        self.power_watts.append(watts)
+        self.redraw_overlays()
+        self.statusBar().showMessage(f"Added {watts:g} W max power curve.")
+
+    def clear_power_curves(self):
+        self.power_watts = []
+        self.redraw_overlays()
+
+    # ------------------------------------------------------------- Drawing
+    def _font_px(self):
+        if self.image is None:
+            return 12
+        return max(10, int(min(self.image.width(), self.image.height()) / 45))
+
+    def _font(self, bold=False):
+        f = QFont()
+        f.setPixelSize(self._font_px())
+        f.setBold(bold)
+        return f
+
+    @staticmethod
+    def _cosmetic_pen(color, width):
+        pen = QPen(color)
+        pen.setCosmetic(True)  # constant on-screen width at any zoom
+        pen.setWidthF(width)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        return pen
+
+    def _overlay_text(self, text, color=AXIS_COLOR, bold=False):
+        t = QGraphicsSimpleTextItem(text)
+        t.setFont(self._font(bold))
+        t.setBrush(QBrush(color))
+        t.setZValue(3)
+        self.scene.addItem(t)
+        self._overlay_items.append(t)
+        return t
+
+    def _overlay_line(self, x1, y1, x2, y2, pen):
+        item = self.scene.addLine(x1, y1, x2, y2, pen)
+        item.setZValue(2)
+        self._overlay_items.append(item)
+        return item
+
+    def redraw_overlays(self):
+        """Rebuild every overlay from the document state."""
+        for it in self._overlay_items:
+            if it.scene() is not None:
+                self.scene.removeItem(it)
+        self._overlay_items.clear()
+        if self.image is None or self.axes is None:
+            return
+        for watts in self.power_watts:
+            self._draw_power_curve(watts)
+        self._draw_axes()
+
+    def _draw_axes(self):
+        a = self.axes
+        pen = self._cosmetic_pen(AXIS_COLOR, 1.5)
+        self._overlay_line(a.ox, a.oy, a.x1_px, a.oy, pen)
+        self._overlay_line(a.ox, a.oy, a.ox, a.y1_px, pen)
+        if not self.axes_labeled:
+            return
+
+        fpx = self._font_px()
+        tick = fpx * 0.45
+        pad = fpx * 0.3
+
+        x_label_h = 0.0
+        for v in tick_values(a.x0, a.x1):
+            px = a.x_to_px(v)
+            self._overlay_line(px, a.oy, px, a.oy + tick, pen)
+            t = self._overlay_text(fmt(v))
+            br = t.boundingRect()
+            t.setPos(px - br.width() / 2, a.oy + tick + pad)
+            x_label_h = max(x_label_h, br.height())
+
+        y_label_w = 0.0
+        for v in tick_values(a.y0, a.y1):
+            py = a.y_to_py(v)
+            self._overlay_line(a.ox - tick, py, a.ox, py, pen)
+            t = self._overlay_text(fmt(v))
+            br = t.boundingRect()
+            t.setPos(a.ox - tick - pad - br.width(), py - br.height() / 2)
+            y_label_w = max(y_label_w, br.width())
+
+        t = self._overlay_text(X_UNITS, bold=True)
+        br = t.boundingRect()
+        t.setPos((a.ox + a.x1_px) / 2 - br.width() / 2, a.oy + tick + pad + x_label_h + pad)
+
+        t = self._overlay_text(Y_UNITS, bold=True)
+        br = t.boundingRect()
+        cx = a.ox - tick - pad - y_label_w - pad - br.height() / 2
+        cy = (a.oy + a.y1_px) / 2
+        t.setRotation(-90)  # rotates about the item's top-left corner
+        t.setPos(cx - br.height() / 2, cy + br.width() / 2)
+
+    def _draw_power_curve(self, watts):
+        """Draw I(mA) = 1000 * P / V, clipped to the image and the plot quadrant."""
+        a = self.axes
+        w, h = self.image.width(), self.image.height()
+        BIG = 1e7
+        left, right = (a.ox, BIG) if a.x1_px >= a.ox else (-BIG, a.ox)
+        top, bottom = (-BIG, a.oy) if a.y1_px <= a.oy else (a.oy, BIG)
+        clip = QRectF(0, 0, w, h).intersected(QRectF(QPointF(left, top), QPointF(right, bottom)))
+        if clip.isEmpty():
+            return
+
+        limit = 20.0 * max(w, h)
+        path = QPainterPath()
+        started = False
+        last_visible = None
+        x = clip.left()
+        step = 0.5
+        while x <= clip.right() + step:
+            v = a.px_to_x(x)
+            if v > 0:
+                py = max(-limit, min(limit, a.y_to_py(1000.0 * watts / v)))
+                if not started:
+                    path.moveTo(x, py)
+                    started = True
+                else:
+                    path.lineTo(x, py)
+                if clip.contains(QPointF(x, py)):
+                    last_visible = (x, py)
+            else:
+                started = False
+            x += step
+
+        clip_item = QGraphicsRectItem(clip)
+        clip_item.setPen(QPen(Qt.PenStyle.NoPen))
+        clip_item.setBrush(QBrush(Qt.BrushStyle.NoBrush))
+        clip_item.setFlag(QGraphicsItem.GraphicsItemFlag.ItemClipsChildrenToShape, True)
+        clip_item.setZValue(1)
+        curve = QGraphicsPathItem(path, clip_item)
+        curve.setPen(self._cosmetic_pen(POWER_CURVE_COLOR, 3))
+        self.scene.addItem(clip_item)
+        self._overlay_items.append(clip_item)
+
+        if last_visible is not None:
+            t = self._overlay_text(f"{watts:g} W max", color=QColor(150, 150, 150))
+            br = t.boundingRect()
+            pad = self._font_px() * 0.3
+            tx = last_visible[0] - br.width() - pad
+            ty = last_visible[1] + pad
+            tx = max(clip.left(), min(tx, clip.right() - br.width()))
+            ty = max(clip.top(), min(ty, clip.bottom() - br.height()))
+            t.setPos(tx, ty)
+
+    # ------------------------------------------------------------ Templates
+    def save_template(self):
+        if self.image is None:
+            QMessageBox.information(self, "Save Graph Template", "Import a graph image first.")
+            return
+        path, _ = QFileDialog.getSaveFileName(self, "Save Graph Template", "", TEMPLATE_FILTER)
+        if not path:
+            return
+        if not path.lower().endswith(".pgt"):
+            path += ".pgt"
+
+        ba = QByteArray()
+        buf = QBuffer(ba)
+        buf.open(QIODevice.OpenModeFlag.WriteOnly)
+        self.image.save(buf, "PNG")
+        buf.close()
+
+        data = {
+            "format": TEMPLATE_FORMAT,
+            "version": TEMPLATE_VERSION,
+            "source_name": self._source_name,
+            "image_png_base64": base64.b64encode(ba.data()).decode("ascii"),
+            "axes": asdict(self.axes) if self.axes else None,
+            "axes_labeled": self.axes_labeled,
+            "power_curves_watts": self.power_watts,
+        }
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(data, f)
+        except OSError as exc:
+            QMessageBox.warning(self, "Save failed", f"Could not save template:\n{exc}")
+            return
+        self.statusBar().showMessage(f"Template saved: {path}")
+
+    def load_template(self):
+        if self._has_work():
+            answer = QMessageBox.question(
+                self, "Load graph template", "Loading a template will discard the current work.\nContinue?"
+            )
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+        path, _ = QFileDialog.getOpenFileName(self, "Load graph template", "", TEMPLATE_FILTER + ";;All files (*)")
+        if not path:
+            return
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if data.get("format") != TEMPLATE_FORMAT:
+                raise ValueError("This is not a plate graph template file.")
+            img = QImage.fromData(base64.b64decode(data["image_png_base64"]))
+            if img.isNull():
+                raise ValueError("The embedded image could not be read.")
+            axes = None
+            if data.get("axes"):
+                axes = AxisCalibration(**{k: float(v) for k, v in data["axes"].items()})
+                axes.validate()
+            watts = [float(x) for x in data.get("power_curves_watts", [])]
+            labeled = bool(data.get("axes_labeled", False))
+            name = str(data.get("source_name", ""))
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            QMessageBox.warning(self, "Load failed", f"Could not load template:\n{exc}")
+            return
+
+        self._set_image(img, name or path.replace("\\", "/").split("/")[-1])
+        self.axes = axes
+        self.axes_labeled = labeled
+        self.power_watts = watts
+        self.redraw_overlays()
+        self.statusBar().showMessage(f"Template loaded: {path}")
+
+
+def main():
+    app = QApplication(sys.argv)
+    win = MainWindow()
+    win.resize(1100, 800)
+    win.show()
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()
