@@ -74,8 +74,8 @@ AXIS_COLOR = QColor(200, 30, 30)
 POWER_CURVE_COLOR = QColor(170, 170, 170, 130)  # light gray; 4th value is alpha (0-255)
 POWER_CURVE_WIDTH = 4  # screen pixels
 MARKER_COLOR = QColor(0, 120, 255)
-LOAD_LINE_COLOR = QColor(20, 70, 180)  # medium-dark blue
-LOAD_LINE_WIDTH = 1.5  # screen pixels; same as the axes
+LOAD_LINE_COLOR = QColor(25, 90, 210)  # medium-dark blue
+LOAD_LINE_WIDTH = 2  # screen pixels
 OHM = "Ω"
 
 IMAGE_FILTER = "Images (*.jpg *.jpeg *.png *.gif *.bmp *.tif *.tiff *.webp);;All files (*)"
@@ -342,6 +342,9 @@ class MainWindow(QMainWindow):
         #   {"kind": "resistor", "ra_kohm": float, "b_plus_v": float}
         #   {"kind": "current", "current_ma": float}
         self.load_line = None
+        # Files this work was opened from / last saved to (default names in the save dialogs)
+        self._template_path = ""
+        self._graph_path = ""
 
         # Transient state
         self._overlay_items = []  # items redrawn from state by redraw_overlays()
@@ -384,10 +387,14 @@ class MainWindow(QMainWindow):
 
         graph_menu = mb.addMenu("&Graph")
         self._define_axes_menu = graph_menu.addMenu("Define axes")
-        self._add_action(self._define_axes_menu, "Label axes", lambda: self.start_define_axes(True))
-        self._add_action(
-            self._define_axes_menu, "Use existing labels", lambda: self.start_define_axes(False)
-        )
+        self._define_axes_acts = [
+            self._add_action(
+                self._define_axes_menu, "Label axes", lambda: self.start_define_axes(True)
+            ),
+            self._add_action(
+                self._define_axes_menu, "Use existing labels", lambda: self.start_define_axes(False)
+            ),
+        ]
         self._remove_axes_act = self._add_action(
             graph_menu, "Remove Axis Definitions", self.remove_axis_definitions
         )
@@ -411,7 +418,11 @@ class MainWindow(QMainWindow):
     def _update_menu_state(self):
         """Enable/gray out menu items. Axes can't be removed while a load line exists."""
         has_axes = self.axes is not None
+        # Gray out the submenu itself and both of its items while axes are defined
+        self._define_axes_menu.setEnabled(not has_axes)
         self._define_axes_menu.menuAction().setEnabled(not has_axes)
+        for act in self._define_axes_acts:
+            act.setEnabled(not has_axes)
         has_load_line = self.load_line is not None
         self._remove_axes_act.setEnabled(has_axes and not has_load_line)
         self._load_line_menu.menuAction().setEnabled(has_axes)
@@ -482,6 +493,7 @@ class MainWindow(QMainWindow):
         self.axes_labeled = False
         self.power_watts = None
         self.load_line = None
+        self._template_path = self._graph_path = ""  # new image: no original file name
         self._set_image(img, path.replace("\\", "/").split("/")[-1])
         self._update_menu_state()
         self.statusBar().showMessage("Image imported. Next: Graph > Define axes.")
@@ -491,6 +503,8 @@ class MainWindow(QMainWindow):
         if self.image is None:
             QMessageBox.information(self, "Define axes", "Import a graph image first.")
             return
+        if self.axes is not None:
+            return  # axes already defined; use Remove Axis Definitions first
         self._cancel_define(None)
         self._pending = {}
         self._pending_label = label_axes
@@ -618,7 +632,7 @@ class MainWindow(QMainWindow):
             self.view.hide_tip()
             return
         self.view.show_tip(
-            f"V = {fmt_reading(a.px_to_x(sx))} V,  I = {fmt_reading(a.py_to_y(sy))} mA", vp_pos
+            f"{fmt_reading(a.px_to_x(sx))} V,  {fmt_reading(a.py_to_y(sy))} mA", vp_pos
         )
 
     # ------------------------------------------------------ Max power curve
@@ -866,7 +880,9 @@ class MainWindow(QMainWindow):
         if self.image is None:
             QMessageBox.information(self, "Save Graph Template", "Import a graph image first.")
             return
-        path, _ = QFileDialog.getSaveFileName(self, "Save Graph Template", "", TEMPLATE_FILTER)
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Save Graph Template", self._template_path, TEMPLATE_FILTER
+        )
         if not path:
             return
         if not path.lower().endswith(TEMPLATE_EXT):
@@ -874,13 +890,16 @@ class MainWindow(QMainWindow):
 
         data = self._document_data(TEMPLATE_FORMAT, TEMPLATE_VERSION)  # no load line in templates
         if self._write_json(path, data, "template"):
+            self._template_path = path
             self.statusBar().showMessage(f"Template saved: {path}")
 
     def save_load_line(self):
         if self.image is None or self.axes is None or self.load_line is None:
             QMessageBox.information(self, "Save Load Line", "Draw a DC load line first.")
             return
-        path, _ = QFileDialog.getSaveFileName(self, "Save Load Line", "", GRAPH_FILTER)
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Save Load Line", self._graph_path, GRAPH_FILTER
+        )
         if not path:
             return
         if not path.lower().endswith(GRAPH_EXT):
@@ -889,6 +908,7 @@ class MainWindow(QMainWindow):
         data = self._document_data(GRAPH_FORMAT, GRAPH_VERSION)
         data["load_line"] = dict(self.load_line)
         if self._write_json(path, data, "graph"):
+            self._graph_path = path
             self.statusBar().showMessage(f"Graph with load line saved: {path}")
 
     def _document_data(self, format_name, version):
@@ -980,6 +1000,11 @@ class MainWindow(QMainWindow):
         self.axes_labeled = labeled
         self.power_watts = watts
         self.load_line = load_line  # always None for templates
+        # Remember the opened file as the default name for the matching save dialog
+        if with_load_line:
+            self._graph_path, self._template_path = path, ""
+        else:
+            self._template_path, self._graph_path = path, ""
         self.redraw_overlays()
         self._update_menu_state()
         self.statusBar().showMessage(f"{what.capitalize()} opened: {path}")
