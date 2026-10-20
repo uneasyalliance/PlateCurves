@@ -10,7 +10,6 @@ Run:       python plate_curve_grapher.py
 
 Mouse:  left click   = pick a point (only while defining axes)
         left drag    = pan
-        middle drag  = pan (also works while picking points)
         wheel        = zoom
         hover        = V / I readout while the pointer is inside the axes area
         Esc          = cancel axis definition
@@ -282,7 +281,7 @@ class GraphView(QGraphicsView):
             self.clicked.emit(self.mapToScene(event.position().toPoint()))
             event.accept()
             return
-        if btn in (Qt.MouseButton.LeftButton, Qt.MouseButton.MiddleButton):
+        if btn == Qt.MouseButton.LeftButton:
             self._pan_start = event.position().toPoint()
             self.pointer_left.emit()  # hide the readout while panning
             event.accept()
@@ -302,10 +301,7 @@ class GraphView(QGraphicsView):
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event):
-        if (
-            event.button() in (Qt.MouseButton.LeftButton, Qt.MouseButton.MiddleButton)
-            and self._pan_start is not None
-        ):
+        if event.button() == Qt.MouseButton.LeftButton and self._pan_start is not None:
             self._pan_start = None
             event.accept()
             return
@@ -323,7 +319,7 @@ class MainWindow(QMainWindow):
         self.image_item = None
         self.axes = None  # AxisCalibration or None
         self.axes_labeled = False
-        self.power_watts = []  # max-power value in watts: empty, or exactly one entry
+        self.power_watts = None  # max-power value in watts, or None if no curve
 
         # Transient state
         self._overlay_items = []  # items redrawn from state by redraw_overlays()
@@ -405,7 +401,7 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------- Image handling
     def _has_work(self):
-        return self.axes is not None or bool(self.power_watts)
+        return self.axes is not None or self.power_watts is not None
 
     def _set_image(self, img, source_name):
         """Replace the displayed image. Caller sets axes/curves afterwards."""
@@ -448,7 +444,7 @@ class MainWindow(QMainWindow):
         img = img.convertToFormat(QImage.Format.Format_ARGB32)
         self.axes = None
         self.axes_labeled = False
-        self.power_watts = []
+        self.power_watts = None
         self._set_image(img, path.replace("\\", "/").split("/")[-1])
         self._update_menu_state()
         self.statusBar().showMessage("Image imported. Next: Graph > Define axes.")
@@ -602,12 +598,12 @@ class MainWindow(QMainWindow):
         if vals is None:
             return
         watts = vals[0]
-        self.power_watts = [watts]  # only one max power curve at a time; replaces any existing one
+        self.power_watts = watts  # only one max power curve at a time; replaces any existing one
         self.redraw_overlays()
         self.statusBar().showMessage(f"Max power curve set to {watts:g} W.")
 
     def clear_power_curves(self):
-        self.power_watts = []
+        self.power_watts = None
         self.redraw_overlays()
 
     # ------------------------------------------------------------- Drawing
@@ -654,8 +650,8 @@ class MainWindow(QMainWindow):
         self._overlay_items.clear()
         if self.image is None or self.axes is None:
             return
-        for watts in self.power_watts:
-            self._draw_power_curve(watts)
+        if self.power_watts is not None:
+            self._draw_power_curve(self.power_watts)
         self._draw_axes()
 
     def _draw_axes(self):
@@ -775,7 +771,7 @@ class MainWindow(QMainWindow):
             "image_png_base64": base64.b64encode(ba.data()).decode("ascii"),
             "axes": asdict(self.axes) if self.axes else None,
             "axes_labeled": self.axes_labeled,
-            "power_curves_watts": self.power_watts,
+            "max_power_watts": self.power_watts,
         }
         try:
             with open(path, "w", encoding="utf-8") as f:
@@ -807,7 +803,8 @@ class MainWindow(QMainWindow):
             if data.get("axes"):
                 axes = AxisCalibration(**{k: float(v) for k, v in data["axes"].items()})
                 axes.validate()
-            watts = [float(x) for x in data.get("power_curves_watts", [])][:1]
+            watts = data.get("max_power_watts")
+            watts = None if watts is None else float(watts)
             labeled = bool(data.get("axes_labeled", False))
             name = str(data.get("source_name", ""))
         except (OSError, ValueError, KeyError, TypeError) as exc:

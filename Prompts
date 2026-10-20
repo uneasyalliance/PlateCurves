@@ -13,3 +13,4 @@ make the following changes. don't make up new requirements without asking me fir
   and current at that point. Use abbreviations here, "V" and "I" for voltage and current.
 - make the power curve line about 2/3 the width it currently is.
 
+make power_watts  member a scalar rather than an array. eliminate all references to middle click, do not use middle click for anything ever in this project.
