@@ -188,12 +188,26 @@ def fmt_fixed(v, decimals):
     return f"{v:.{decimals}f}"
 
 
-def dist_point_segment(px, py, ax, ay, bx, by):
-    """Distance from point (px, py) to the segment (ax, ay)-(bx, by)."""
-    dx, dy = bx - ax, by - ay
-    len2 = dx * dx + dy * dy
-    t = 0.0 if len2 == 0 else max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / len2))
-    return math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+def clip_segment(x1, y1, x2, y2, left, top, right, bottom):
+    """Liang-Barsky: the part of segment (x1,y1)-(x2,y2) inside the rectangle, as
+    (x1, y1, x2, y2), or None if none of it is inside."""
+    dx, dy = x2 - x1, y2 - y1
+    t0, t1 = 0.0, 1.0
+    for p, q in ((-dx, x1 - left), (dx, right - x1), (-dy, y1 - top), (dy, bottom - y1)):
+        if p == 0:
+            if q < 0:
+                return None
+            continue
+        r = q / p
+        if p < 0:
+            if r > t1:
+                return None
+            t0 = max(t0, r)
+        else:
+            if r < t0:
+                return None
+            t1 = min(t1, r)
+    return (x1 + t0 * dx, y1 + t0 * dy, x1 + t1 * dx, y1 + t1 * dy)
 
 
 # --------------------------------------------------------------------------
@@ -705,16 +719,6 @@ class MainWindow(QMainWindow):
         dec_v = reading_decimals(a.x0, a.x1)
         dec_i = reading_decimals(a.y0, a.y1)
         text = f"{fmt_fixed(a.px_to_x(sx), dec_v)} V,  {fmt_fixed(a.py_to_y(sy), dec_i)} mA"
-
-        # Near a resistor-loaded load line (within one line width, in screen pixels)?
-        ll = self.load_line
-        if ll is not None and ll["kind"] == "resistor":
-            p1, p2 = self._resistor_line_points()
-            vt = self.view.viewportTransform()
-            q1, q2 = vt.map(p1), vt.map(p2)
-            d = dist_point_segment(vp_pos.x(), vp_pos.y(), q1.x(), q1.y(), q2.x(), q2.y())
-            if d <= LOAD_LINE_WIDTH:
-                text += f"\nRa = {ll['ra_kohm']:g} k{OHM}"
         self.view.show_tip(text, vp_pos)
 
     def _resistor_line_points(self):
@@ -908,6 +912,29 @@ class MainWindow(QMainWindow):
         line.setPen(self._cosmetic_pen(LOAD_LINE_COLOR, LOAD_LINE_WIDTH))
         self.scene.addItem(clip_item)
         self._overlay_items.append(clip_item)
+
+        # Label (not clipped to the axes rectangle; only kept on the image)
+        seg = clip_segment(
+            p1.x(), p1.y(), p2.x(), p2.y(), clip.left(), clip.top(), clip.right(), clip.bottom()
+        )
+        if seg is None:
+            return  # no part of the line is inside the axes rectangle
+        t = self._overlay_text(
+            f"Rp = {ll['ra_kohm']:g} k{OHM}" if ll["kind"] == "resistor" else f"Ip = {ll['current_ma']:g} mA",
+            color=LOAD_LINE_COLOR,
+        )
+        br = t.boundingRect()
+        pad = self._font_px() * 0.3
+        if ll["kind"] == "resistor":
+            # just above and to the right of the midpoint of the visible part of the line
+            tx = (seg[0] + seg[2]) / 2 + pad
+            ty = (seg[1] + seg[3]) / 2 - pad - br.height()
+        else:
+            # above the right-hand end of the line
+            tx = seg[2] - br.width() - pad
+            ty = seg[3] - pad - br.height()
+        w, h = self.image.width(), self.image.height()
+        t.setPos(max(0.0, min(tx, w - br.width())), max(0.0, min(ty, h - br.height())))
 
     def _draw_power_curve(self, watts):
         """Draw I(mA) = 1000 * P / V, clipped to the axes rectangle (the label is not clipped)."""

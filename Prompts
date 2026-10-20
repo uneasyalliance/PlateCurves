@@ -26,3 +26,5 @@ Make the load line an even more bright blue. Load lines and max power curves sho
 Add "Open Recent" under "File" menu to open any of the last 8 files that have been opened. Change "Import Graph Image" to use command/control I rather than O, and use command/control O for "Open graph with load line" and change that menu's text to "Open load line graph".
 
 Move "Save Load Line" into the "File" menu. Modify the current/voltage tooltip so the numbers always use a fixed number of decimal places, filling with zeros to the current max decimal places is used for each value. Add a feature to the tool tip, so that when it gets within a line width of a resistive load line, the Ra value of the load line will be displayed on a second line of the tool tip.
+
+remove the second line of the tool tip added in the previous step. Instead, label a resistive load line "Rp = {} mA" and the constant current load line as "Ip = {}". Fill in the appropriate values for "{}".
