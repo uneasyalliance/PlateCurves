@@ -74,7 +74,7 @@ AXIS_COLOR = QColor(200, 30, 30)
 POWER_CURVE_COLOR = QColor(170, 170, 170, 130)  # light gray; 4th value is alpha (0-255)
 POWER_CURVE_WIDTH = 4  # screen pixels
 MARKER_COLOR = QColor(0, 120, 255)
-LOAD_LINE_COLOR = QColor(25, 90, 210)  # medium-dark blue
+LOAD_LINE_COLOR = QColor(30, 115, 255)  # bright blue
 LOAD_LINE_WIDTH = 2  # screen pixels
 OHM = "Ω"
 
@@ -352,7 +352,8 @@ class MainWindow(QMainWindow):
         self._pick_step = None  # None = not defining axes, else 0..2
         self._pending = {}
         self._pending_label = False
-        self._source_name = ""
+        self._source_name = ""  # name of the original graphics file (stored in saved files)
+        self._title_name = ""  # name of whichever file was loaded last (window title)
 
         self.scene = QGraphicsScene(self)
         self.view = GraphView(self.scene)
@@ -430,7 +431,7 @@ class MainWindow(QMainWindow):
         self._clear_load_line_act.setEnabled(has_load_line)
 
     def _update_title(self):
-        name = f" \u2014 {self._source_name}" if self._source_name else ""
+        name = f" \u2014 {self._title_name}" if self._title_name else ""
         self.setWindowTitle(f"Plate Curve Grapher{name}")
 
     def fit_to_window(self):
@@ -450,7 +451,7 @@ class MainWindow(QMainWindow):
             self.axes is not None or self.power_watts is not None or self.load_line is not None
         )
 
-    def _set_image(self, img, source_name):
+    def _set_image(self, img, source_name, title_name):
         """Replace the displayed image. Caller sets axes/curves afterwards."""
         self._cancel_define(None)
         self._overlay_items.clear()
@@ -459,6 +460,7 @@ class MainWindow(QMainWindow):
 
         self.image = img
         self._source_name = source_name
+        self._title_name = title_name
         pix = QPixmap.fromImage(img)
         self.image_item = self.scene.addPixmap(pix)
         self.image_item.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
@@ -494,7 +496,8 @@ class MainWindow(QMainWindow):
         self.power_watts = None
         self.load_line = None
         self._template_path = self._graph_path = ""  # new image: no original file name
-        self._set_image(img, path.replace("\\", "/").split("/")[-1])
+        file_name = path.replace("\\", "/").split("/")[-1]
+        self._set_image(img, file_name, file_name)
         self._update_menu_state()
         self.statusBar().showMessage("Image imported. Next: Graph > Define axes.")
 
@@ -791,16 +794,13 @@ class MainWindow(QMainWindow):
         t.setPos(cx - br.height() / 2, cy + br.width() / 2)
 
     def _plot_clip_rect(self):
-        """The part of the image lying in the plot quadrant (beyond the origin, along both axes)."""
+        """The rectangle defined by the points clicked when defining the axes (origin and the
+        X and Y reference points). Load lines and max power curves are clipped to it."""
         a = self.axes
-        w, h = self.image.width(), self.image.height()
-        BIG = 1e7
-        left, right = (a.ox, BIG) if a.x1_px >= a.ox else (-BIG, a.ox)
-        top, bottom = (-BIG, a.oy) if a.y1_px <= a.oy else (a.oy, BIG)
-        return QRectF(0, 0, w, h).intersected(QRectF(QPointF(left, top), QPointF(right, bottom)))
+        return QRectF(QPointF(a.ox, a.oy), QPointF(a.x1_px, a.y1_px)).normalized()
 
     def _draw_load_line(self):
-        """Draw the DC load line, clipped to the image and the plot quadrant."""
+        """Draw the DC load line, clipped to the axes rectangle."""
         a = self.axes
         ll = self.load_line
         clip = self._plot_clip_rect()
@@ -827,7 +827,7 @@ class MainWindow(QMainWindow):
         self._overlay_items.append(clip_item)
 
     def _draw_power_curve(self, watts):
-        """Draw I(mA) = 1000 * P / V, clipped to the image and the plot quadrant."""
+        """Draw I(mA) = 1000 * P / V, clipped to the axes rectangle (the label is not clipped)."""
         a = self.axes
         w, h = self.image.width(), self.image.height()
         clip = self._plot_clip_rect()
@@ -871,8 +871,9 @@ class MainWindow(QMainWindow):
             pad = self._font_px() * 0.3
             tx = last_visible[0] - br.width() - pad
             ty = last_visible[1] + pad
-            tx = max(clip.left(), min(tx, clip.right() - br.width()))
-            ty = max(clip.top(), min(ty, clip.bottom() - br.height()))
+            # The label is not clipped to the axes rectangle; just keep it on the image.
+            tx = max(0.0, min(tx, w - br.width()))
+            ty = max(0.0, min(ty, h - br.height()))
             t.setPos(tx, ty)
 
     # ------------------------------------------------------------ Templates
@@ -995,7 +996,8 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Open failed", f"Could not open {what}:\n{exc}")
             return
 
-        self._set_image(img, name or path.replace("\\", "/").split("/")[-1])
+        file_name = path.replace("\\", "/").split("/")[-1]
+        self._set_image(img, name or file_name, file_name)  # title shows the file just opened
         self.axes = axes
         self.axes_labeled = labeled
         self.power_watts = watts
