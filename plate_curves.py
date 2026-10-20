@@ -377,6 +377,7 @@ class MainWindow(QMainWindow):
         file_menu = mb.addMenu("&File")
         self._add_action(file_menu, "Import graph image", self.import_image, "Ctrl+O")
         self._add_action(file_menu, "Load graph template", self.load_template, "Ctrl+L")
+        self._add_action(file_menu, "Open graph with load line", self.open_graph)
         self._add_action(file_menu, "Save Graph Template", self.save_template, "Ctrl+S")
         file_menu.addSeparator()
         self._add_action(file_menu, "Quit", self.close, "Ctrl+Q")
@@ -397,6 +398,9 @@ class MainWindow(QMainWindow):
         self._save_load_line_act = self._add_action(graph_menu, "Save Load Line", self.save_load_line)
         graph_menu.addSeparator()
         self._add_action(graph_menu, "Clear max power curve", self.clear_power_curves)
+        self._clear_load_line_act = self._add_action(
+            graph_menu, "Clear DC load line", self.clear_load_line
+        )
         self._update_menu_state()
 
         view_menu = mb.addMenu("&View")
@@ -405,12 +409,14 @@ class MainWindow(QMainWindow):
         self._add_action(view_menu, "Fit to Window", self.fit_to_window, "Ctrl+0")
 
     def _update_menu_state(self):
-        """Gray out 'Define axes' while axes exist; load-line items need axes (and a load line)."""
+        """Enable/gray out menu items. Axes can't be removed while a load line exists."""
         has_axes = self.axes is not None
         self._define_axes_menu.menuAction().setEnabled(not has_axes)
-        self._remove_axes_act.setEnabled(has_axes)
+        has_load_line = self.load_line is not None
+        self._remove_axes_act.setEnabled(has_axes and not has_load_line)
         self._load_line_menu.menuAction().setEnabled(has_axes)
-        self._save_load_line_act.setEnabled(has_axes and self.load_line is not None)
+        self._save_load_line_act.setEnabled(has_axes and has_load_line)
+        self._clear_load_line_act.setEnabled(has_load_line)
 
     def _update_title(self):
         name = f" \u2014 {self._source_name}" if self._source_name else ""
@@ -591,8 +597,8 @@ class MainWindow(QMainWindow):
         )
 
     def remove_axis_definitions(self):
-        if self.axes is None:
-            return
+        if self.axes is None or self.load_line is not None:
+            return  # axes can't be removed while a DC load line exists
         self.axes = None
         self.axes_labeled = False
         self.view.hide_tip()
@@ -636,6 +642,14 @@ class MainWindow(QMainWindow):
     def clear_power_curves(self):
         self.power_watts = None
         self.redraw_overlays()
+
+    def clear_load_line(self):
+        if self.load_line is None:
+            return
+        self.load_line = None
+        self.redraw_overlays()
+        self._update_menu_state()
+        self.statusBar().showMessage("DC load line cleared.")
 
     # ------------------------------------------------------- DC load lines
     def draw_resistor_load_line(self):
@@ -904,20 +918,31 @@ class MainWindow(QMainWindow):
         return True
 
     def load_template(self):
+        self._open_document(
+            "Load graph template", "template", TEMPLATE_FILTER + ";;All files (*)", TEMPLATE_FORMAT, False
+        )
+
+    def open_graph(self):
+        self._open_document(
+            "Open graph with load line", "graph", GRAPH_FILTER + ";;All files (*)", GRAPH_FORMAT, True
+        )
+
+    def _open_document(self, title, what, file_filter, expected_format, with_load_line):
+        """Shared loader for templates (no load line) and .pcg graphs (with load line)."""
         if self._has_work():
             answer = QMessageBox.question(
-                self, "Load graph template", "Loading a template will discard the current work.\nContinue?"
+                self, title, f"Opening a {what} will discard the current work.\nContinue?"
             )
             if answer != QMessageBox.StandardButton.Yes:
                 return
-        path, _ = QFileDialog.getOpenFileName(self, "Load graph template", "", TEMPLATE_FILTER + ";;All files (*)")
+        path, _ = QFileDialog.getOpenFileName(self, title, "", file_filter)
         if not path:
             return
         try:
             with open(path, "r", encoding="utf-8") as f:
                 data = json.load(f)
-            if data.get("format") != TEMPLATE_FORMAT:
-                raise ValueError("This is not a plate graph template file.")
+            if data.get("format") != expected_format:
+                raise ValueError(f"This is not a plate curve {what} file.")
             img = QImage.fromData(base64.b64decode(data["image_png_base64"]))
             if img.isNull():
                 raise ValueError("The embedded image could not be read.")
@@ -929,18 +954,35 @@ class MainWindow(QMainWindow):
             watts = None if watts is None else float(watts)
             labeled = bool(data.get("axes_labeled", False))
             name = str(data.get("source_name", ""))
+            load_line = None
+            if with_load_line and data.get("load_line"):
+                if axes is None:
+                    raise ValueError("The file has a load line but no axis definitions.")
+                ll = data["load_line"]
+                if ll["kind"] == "resistor":
+                    load_line = {
+                        "kind": "resistor",
+                        "ra_kohm": float(ll["ra_kohm"]),
+                        "b_plus_v": float(ll["b_plus_v"]),
+                    }
+                    if load_line["ra_kohm"] <= 0:
+                        raise ValueError("Invalid load line resistance.")
+                elif ll["kind"] == "current":
+                    load_line = {"kind": "current", "current_ma": float(ll["current_ma"])}
+                else:
+                    raise ValueError("Unknown load line type.")
         except (OSError, ValueError, KeyError, TypeError) as exc:
-            QMessageBox.warning(self, "Load failed", f"Could not load template:\n{exc}")
+            QMessageBox.warning(self, "Open failed", f"Could not open {what}:\n{exc}")
             return
 
         self._set_image(img, name or path.replace("\\", "/").split("/")[-1])
         self.axes = axes
         self.axes_labeled = labeled
         self.power_watts = watts
-        self.load_line = None  # load lines are never stored in templates
+        self.load_line = load_line  # always None for templates
         self.redraw_overlays()
         self._update_menu_state()
-        self.statusBar().showMessage(f"Template loaded: {path}")
+        self.statusBar().showMessage(f"{what.capitalize()} opened: {path}")
 
 
 def main():
