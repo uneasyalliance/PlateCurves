@@ -36,7 +36,10 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QApplication,
+    QDialog,
+    QDialogButtonBox,
     QFileDialog,
+    QFormLayout,
     QGraphicsEllipseItem,
     QGraphicsItem,
     QGraphicsPathItem,
@@ -44,7 +47,7 @@ from PySide6.QtWidgets import (
     QGraphicsScene,
     QGraphicsSimpleTextItem,
     QGraphicsView,
-    QInputDialog,
+    QLineEdit,
     QMainWindow,
     QMessageBox,
 )
@@ -56,11 +59,13 @@ X_UNITS = "Plate Volts"
 Y_UNITS = "Plate milliamps"
 
 AXIS_COLOR = QColor(200, 30, 30)
-POWER_CURVE_COLOR = QColor(190, 190, 190)  # light gray
+POWER_CURVE_COLOR = QColor(170, 170, 170, 130)  # light gray; 4th value is alpha (0-255)
+POWER_CURVE_WIDTH = 6  # screen pixels
 MARKER_COLOR = QColor(0, 120, 255)
 
 IMAGE_FILTER = "Images (*.jpg *.jpeg *.png *.gif *.bmp *.tif *.tiff *.webp);;All files (*)"
-TEMPLATE_FILTER = "Plate Graph Template (*.pgt)"
+TEMPLATE_EXT = ".pcg_tmpl"
+TEMPLATE_FILTER = f"Plate Graph Template (*{TEMPLATE_EXT})"
 TEMPLATE_FORMAT = "plate-graph-template"
 TEMPLATE_VERSION = 1
 
@@ -143,6 +148,62 @@ def tick_values(a, b, target=8):
 
 def fmt(v):
     return f"{v:.10g}"
+
+
+# --------------------------------------------------------------------------
+# Number entry dialog (plain text boxes, no spin-box arrows)
+# --------------------------------------------------------------------------
+def ask_numbers(parent, title, fields, positive=False):
+    """Modal popup with one ordinary text box per (label, default_text) pair.
+
+    Returns a list of floats (one per field), or None if the user cancels.
+    An empty default_text gives an empty box.
+    """
+    dlg = QDialog(parent)
+    dlg.setWindowTitle(title)
+    form = QFormLayout(dlg)
+    edits = []
+    for label, default in fields:
+        edit = QLineEdit(default)
+        edit.setMinimumWidth(180)
+        form.addRow(label, edit)
+        edits.append(edit)
+    buttons = QDialogButtonBox(
+        QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
+    )
+    form.addRow(buttons)
+    buttons.rejected.connect(dlg.reject)
+
+    result = []
+
+    def on_accept():
+        values = []
+        for (label, _), edit in zip(fields, edits):
+            name = label.rstrip(":")
+            try:
+                v = float(edit.text().strip())
+                if not math.isfinite(v):
+                    raise ValueError
+            except ValueError:
+                QMessageBox.warning(dlg, title, f"Please enter a decimal number for {name}.")
+                edit.setFocus()
+                edit.selectAll()
+                return
+            if positive and v <= 0:
+                QMessageBox.warning(dlg, title, f"{name} must be greater than zero.")
+                edit.setFocus()
+                edit.selectAll()
+                return
+            values.append(v)
+        result.extend(values)
+        dlg.accept()
+
+    buttons.accepted.connect(on_accept)
+    edits[0].setFocus()
+    edits[0].selectAll()
+    if dlg.exec() == QDialog.DialogCode.Accepted:
+        return list(result)
+    return None
 
 
 # --------------------------------------------------------------------------
@@ -229,7 +290,6 @@ class MainWindow(QMainWindow):
         self._pick_step = None  # None = not defining axes, else 0..2
         self._pending = {}
         self._pending_label = False
-        self._last_watts = 10.0
         self._source_name = ""
 
         self.scene = QGraphicsScene(self)
@@ -360,10 +420,6 @@ class MainWindow(QMainWindow):
         if message:
             self.statusBar().showMessage(message)
 
-    def _ask_value(self, title, prompt, default=0.0):
-        val, ok = QInputDialog.getDouble(self, title, prompt, default, -1e9, 1e9, 4)
-        return val if ok else None
-
     def _add_marker(self, pt):
         r = self._font_px() * 0.4
         m = QGraphicsEllipseItem(pt.x() - r, pt.y() - r, 2 * r, 2 * r)
@@ -386,18 +442,22 @@ class MainWindow(QMainWindow):
         marker = self._add_marker(pt)
 
         if step == 0:
-            xv = self._ask_value("Origin", f"{X_UNITS} at this point (usually 0):", 0.0)
-            yv = None if xv is None else self._ask_value("Origin", f"{Y_UNITS} at this point (usually 0):", 0.0)
-            if xv is None or yv is None:
+            vals = ask_numbers(
+                self,
+                "Origin",
+                [(f"{X_UNITS}:", "0.0"), (f"{Y_UNITS}:", "0.0")],
+            )
+            if vals is None:
                 self._drop_marker(marker)  # stay on this step; click again
                 return
-            p.update(ox=pt.x(), oy=pt.y(), x0=xv, y0=yv)
+            p.update(ox=pt.x(), oy=pt.y(), x0=vals[0], y0=vals[1])
 
         elif step == 1:
-            xv = self._ask_value("X axis reference point", f"{X_UNITS} at this point:", 0.0)
-            if xv is None:
+            vals = ask_numbers(self, "X axis reference point", [(f"{X_UNITS}:", "")])
+            if vals is None:
                 self._drop_marker(marker)
                 return
+            xv = vals[0]
             if abs(pt.x() - p["ox"]) < 2 or xv == p["x0"]:
                 QMessageBox.warning(
                     self,
@@ -409,10 +469,11 @@ class MainWindow(QMainWindow):
             p.update(x1_px=pt.x(), x1=xv)
 
         else:
-            yv = self._ask_value("Y axis reference point", f"{Y_UNITS} at this point:", 0.0)
-            if yv is None:
+            vals = ask_numbers(self, "Y axis reference point", [(f"{Y_UNITS}:", "")])
+            if vals is None:
                 self._drop_marker(marker)
                 return
+            yv = vals[0]
             if abs(pt.y() - p["oy"]) < 2 or yv == p["y0"]:
                 QMessageBox.warning(
                     self,
@@ -450,12 +511,15 @@ class MainWindow(QMainWindow):
         if self.image is None or self.axes is None:
             QMessageBox.information(self, "Graph max power curve", "Import an image and define the axes first.")
             return
-        watts, ok = QInputDialog.getDouble(
-            self, "Graph max power curve", "Maximum plate dissipation (watts):", self._last_watts, 0.001, 1e6, 3
+        vals = ask_numbers(
+            self,
+            "Graph max power curve",
+            [("Max plate dissipation (watts):", "")],
+            positive=True,
         )
-        if not ok:
+        if vals is None:
             return
-        self._last_watts = watts
+        watts = vals[0]
         self.power_watts.append(watts)
         self.redraw_overlays()
         self.statusBar().showMessage(f"Added {watts:g} W max power curve.")
@@ -591,7 +655,7 @@ class MainWindow(QMainWindow):
         clip_item.setFlag(QGraphicsItem.GraphicsItemFlag.ItemClipsChildrenToShape, True)
         clip_item.setZValue(1)
         curve = QGraphicsPathItem(path, clip_item)
-        curve.setPen(self._cosmetic_pen(POWER_CURVE_COLOR, 3))
+        curve.setPen(self._cosmetic_pen(POWER_CURVE_COLOR, POWER_CURVE_WIDTH))
         self.scene.addItem(clip_item)
         self._overlay_items.append(clip_item)
 
@@ -613,8 +677,8 @@ class MainWindow(QMainWindow):
         path, _ = QFileDialog.getSaveFileName(self, "Save Graph Template", "", TEMPLATE_FILTER)
         if not path:
             return
-        if not path.lower().endswith(".pgt"):
-            path += ".pgt"
+        if not path.lower().endswith(TEMPLATE_EXT):
+            path += TEMPLATE_EXT
 
         ba = QByteArray()
         buf = QBuffer(ba)
