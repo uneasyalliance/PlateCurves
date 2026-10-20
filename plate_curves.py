@@ -12,6 +12,7 @@ Mouse:  left click   = pick a point (only while defining axes)
         left drag    = pan
         middle drag  = pan (also works while picking points)
         wheel        = zoom
+        hover        = V / I readout while the pointer is inside the axes area
         Esc          = cancel axis definition
 """
 import base64
@@ -20,7 +21,7 @@ import math
 import sys
 from dataclasses import asdict, dataclass
 
-from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import QBuffer, QByteArray, QEvent, QIODevice, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import (
     QAction,
     QBrush,
@@ -47,6 +48,7 @@ from PySide6.QtWidgets import (
     QGraphicsScene,
     QGraphicsSimpleTextItem,
     QGraphicsView,
+    QLabel,
     QLineEdit,
     QMainWindow,
     QMessageBox,
@@ -60,7 +62,7 @@ Y_UNITS = "Plate milliamps"
 
 AXIS_COLOR = QColor(200, 30, 30)
 POWER_CURVE_COLOR = QColor(170, 170, 170, 130)  # light gray; 4th value is alpha (0-255)
-POWER_CURVE_WIDTH = 6  # screen pixels
+POWER_CURVE_WIDTH = 4  # screen pixels
 MARKER_COLOR = QColor(0, 120, 255)
 
 IMAGE_FILTER = "Images (*.jpg *.jpeg *.png *.gif *.bmp *.tif *.tiff *.webp);;All files (*)"
@@ -150,6 +152,11 @@ def fmt(v):
     return f"{v:.10g}"
 
 
+def fmt_reading(v):
+    """Short readout for the hover tooltip: 4 significant digits, no exponent for normal values."""
+    return f"{float(f'{v:.4g}') + 0.0:g}"
+
+
 # --------------------------------------------------------------------------
 # Number entry dialog (plain text boxes, no spin-box arrows)
 # --------------------------------------------------------------------------
@@ -211,6 +218,8 @@ def ask_numbers(parent, title, fields, positive=False):
 # --------------------------------------------------------------------------
 class GraphView(QGraphicsView):
     clicked = Signal(QPointF)  # scene coordinates, emitted only while picking
+    hovered = Signal(QPointF, object)  # scene point, viewport QPoint (not emitted while panning)
+    pointer_left = Signal()  # pointer left the viewport, or a pan started
 
     def __init__(self, scene):
         super().__init__(scene)
@@ -219,53 +228,85 @@ class GraphView(QGraphicsView):
         )
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
         self.setResizeAnchor(QGraphicsView.ViewportAnchor.AnchorViewCenter)
-        self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
+        # Panning is done by hand (below) so the pointer stays the standard arrow.
+        self.setDragMode(QGraphicsView.DragMode.NoDrag)
         self.setBackgroundBrush(QColor(60, 60, 60))
+        self.setMouseTracking(True)
+        self.viewport().setMouseTracking(True)
         self._picking = False
         self._pan_start = None
+
+        # Small tooltip-style readout, positioned by hand (above and right of the pointer)
+        self._tip = QLabel(self.viewport())
+        self._tip.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self._tip.setStyleSheet(
+            "QLabel { background-color: #ffffe1; color: black; border: 1px solid #767676;"
+            " padding: 1px 4px; }"
+        )
+        self._tip.hide()
 
     def set_picking(self, on):
         self._picking = on
         if on:
-            self.setDragMode(QGraphicsView.DragMode.NoDrag)
             self.viewport().setCursor(Qt.CursorShape.CrossCursor)
         else:
-            self.viewport().unsetCursor()
-            self.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
+            self.viewport().unsetCursor()  # back to the standard arrow
+
+    def show_tip(self, text, vp_pos):
+        self._tip.setText(text)
+        self._tip.adjustSize()
+        w, h = self._tip.width(), self._tip.height()
+        x = vp_pos.x() + 14
+        y = vp_pos.y() - h - 6
+        x = max(0, min(x, self.viewport().width() - w))
+        y = max(0, min(y, self.viewport().height() - h))
+        self._tip.move(x, y)
+        self._tip.show()
+        self._tip.raise_()
+
+    def hide_tip(self):
+        self._tip.hide()
+
+    def viewportEvent(self, event):
+        if event.type() == QEvent.Type.Leave:
+            self.pointer_left.emit()
+        return super().viewportEvent(event)
 
     def wheelEvent(self, event):
         factor = 1.15 if event.angleDelta().y() > 0 else 1 / 1.15
         self.scale(factor, factor)
 
     def mousePressEvent(self, event):
-        if event.button() == Qt.MouseButton.MiddleButton:
-            self._pan_start = event.position().toPoint()
-            self.viewport().setCursor(Qt.CursorShape.ClosedHandCursor)
+        btn = event.button()
+        if self._picking and btn == Qt.MouseButton.LeftButton:
+            self.clicked.emit(self.mapToScene(event.position().toPoint()))
             event.accept()
             return
-        if self._picking and event.button() == Qt.MouseButton.LeftButton:
-            self.clicked.emit(self.mapToScene(event.position().toPoint()))
+        if btn in (Qt.MouseButton.LeftButton, Qt.MouseButton.MiddleButton):
+            self._pan_start = event.position().toPoint()
+            self.pointer_left.emit()  # hide the readout while panning
             event.accept()
             return
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event):
+        pos = event.position().toPoint()
         if self._pan_start is not None:
-            pos = event.position().toPoint()
             d = pos - self._pan_start
             self._pan_start = pos
             self.horizontalScrollBar().setValue(self.horizontalScrollBar().value() - d.x())
             self.verticalScrollBar().setValue(self.verticalScrollBar().value() - d.y())
             event.accept()
             return
+        self.hovered.emit(self.mapToScene(pos), pos)
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event):
-        if event.button() == Qt.MouseButton.MiddleButton and self._pan_start is not None:
+        if (
+            event.button() in (Qt.MouseButton.LeftButton, Qt.MouseButton.MiddleButton)
+            and self._pan_start is not None
+        ):
             self._pan_start = None
-            self.viewport().setCursor(
-                Qt.CursorShape.CrossCursor if self._picking else Qt.CursorShape.OpenHandCursor
-            )
             event.accept()
             return
         super().mouseReleaseEvent(event)
@@ -282,7 +323,7 @@ class MainWindow(QMainWindow):
         self.image_item = None
         self.axes = None  # AxisCalibration or None
         self.axes_labeled = False
-        self.power_watts = []  # list of max-power values, in watts
+        self.power_watts = []  # max-power value in watts: empty, or exactly one entry
 
         # Transient state
         self._overlay_items = []  # items redrawn from state by redraw_overlays()
@@ -296,6 +337,8 @@ class MainWindow(QMainWindow):
         self.view = GraphView(self.scene)
         self.setCentralWidget(self.view)
         self.view.clicked.connect(self._on_view_clicked)
+        self.view.hovered.connect(self._on_hover)
+        self.view.pointer_left.connect(self.view.hide_tip)
 
         self._build_menus()
         self.statusBar().showMessage("File > Import graph image to begin, or File > Load graph template.")
@@ -321,17 +364,29 @@ class MainWindow(QMainWindow):
         self._add_action(file_menu, "Quit", self.close, "Ctrl+Q")
 
         graph_menu = mb.addMenu("&Graph")
-        axes_menu = graph_menu.addMenu("Define axes")
-        self._add_action(axes_menu, "Label axes", lambda: self.start_define_axes(True))
-        self._add_action(axes_menu, "Use existing labels", lambda: self.start_define_axes(False))
+        self._define_axes_menu = graph_menu.addMenu("Define axes")
+        self._add_action(self._define_axes_menu, "Label axes", lambda: self.start_define_axes(True))
+        self._add_action(
+            self._define_axes_menu, "Use existing labels", lambda: self.start_define_axes(False)
+        )
+        self._remove_axes_act = self._add_action(
+            graph_menu, "Remove Axis Definitions", self.remove_axis_definitions
+        )
         self._add_action(graph_menu, "Graph max power curve", self.graph_max_power_curve)
         graph_menu.addSeparator()
-        self._add_action(graph_menu, "Clear max power curves", self.clear_power_curves)
+        self._add_action(graph_menu, "Clear max power curve", self.clear_power_curves)
+        self._update_menu_state()
 
         view_menu = mb.addMenu("&View")
         self._add_action(view_menu, "Zoom In", lambda: self.view.scale(1.25, 1.25), "Ctrl+=")
         self._add_action(view_menu, "Zoom Out", lambda: self.view.scale(0.8, 0.8), "Ctrl+-")
         self._add_action(view_menu, "Fit to Window", self.fit_to_window, "Ctrl+0")
+
+    def _update_menu_state(self):
+        """Gray out 'Define axes' while axes exist; 'Remove Axis Definitions' needs axes."""
+        has_axes = self.axes is not None
+        self._define_axes_menu.menuAction().setEnabled(not has_axes)
+        self._remove_axes_act.setEnabled(has_axes)
 
     def _update_title(self):
         name = f" \u2014 {self._source_name}" if self._source_name else ""
@@ -395,6 +450,7 @@ class MainWindow(QMainWindow):
         self.axes_labeled = False
         self.power_watts = []
         self._set_image(img, path.replace("\\", "/").split("/")[-1])
+        self._update_menu_state()
         self.statusBar().showMessage("Image imported. Next: Graph > Define axes.")
 
     # ----------------------------------------------------- Axis definition
@@ -502,8 +558,34 @@ class MainWindow(QMainWindow):
         self.axes = cal
         self.axes_labeled = labeled
         self.redraw_overlays()
+        self._update_menu_state()
         self.statusBar().showMessage(
             "Axes defined and labels added." if labeled else "Axes defined (existing image labels kept)."
+        )
+
+    def remove_axis_definitions(self):
+        if self.axes is None:
+            return
+        self.axes = None
+        self.axes_labeled = False
+        self.view.hide_tip()
+        self.redraw_overlays()
+        self._update_menu_state()
+        self.statusBar().showMessage("Axis definitions removed. Graph > Define axes is available again.")
+
+    def _on_hover(self, scene_pt, vp_pos):
+        a = self.axes
+        if a is None or self.image is None or self._pick_step is not None:
+            self.view.hide_tip()
+            return
+        sx, sy = scene_pt.x(), scene_pt.y()
+        x_lo, x_hi = sorted((a.ox, a.x1_px))
+        y_lo, y_hi = sorted((a.oy, a.y1_px))
+        if not (x_lo <= sx <= x_hi and y_lo <= sy <= y_hi):
+            self.view.hide_tip()
+            return
+        self.view.show_tip(
+            f"V = {fmt_reading(a.px_to_x(sx))} V,  I = {fmt_reading(a.py_to_y(sy))} mA", vp_pos
         )
 
     # ------------------------------------------------------ Max power curve
@@ -520,9 +602,9 @@ class MainWindow(QMainWindow):
         if vals is None:
             return
         watts = vals[0]
-        self.power_watts.append(watts)
+        self.power_watts = [watts]  # only one max power curve at a time; replaces any existing one
         self.redraw_overlays()
-        self.statusBar().showMessage(f"Added {watts:g} W max power curve.")
+        self.statusBar().showMessage(f"Max power curve set to {watts:g} W.")
 
     def clear_power_curves(self):
         self.power_watts = []
@@ -725,7 +807,7 @@ class MainWindow(QMainWindow):
             if data.get("axes"):
                 axes = AxisCalibration(**{k: float(v) for k, v in data["axes"].items()})
                 axes.validate()
-            watts = [float(x) for x in data.get("power_curves_watts", [])]
+            watts = [float(x) for x in data.get("power_curves_watts", [])][:1]
             labeled = bool(data.get("axes_labeled", False))
             name = str(data.get("source_name", ""))
         except (OSError, ValueError, KeyError, TypeError) as exc:
@@ -737,6 +819,7 @@ class MainWindow(QMainWindow):
         self.axes_labeled = labeled
         self.power_watts = watts
         self.redraw_overlays()
+        self._update_menu_state()
         self.statusBar().showMessage(f"Template loaded: {path}")
 
 
