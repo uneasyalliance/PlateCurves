@@ -23,4 +23,6 @@ After modifying a template file or a .pcg file, the save dialog should give the 
 
 Make the load line an even more bright blue. Load lines and max power curves should be clipped to the rectangle defined by the points given when defining the axes. Labels such as the max power curve label are not subject to that clipping. The file name displayed at the top of the window should be whichever file was loaded last, whether that was the original graphics file, a template file, or a .pcg file.
 
-Add "Open Recent" under "File" menu to open any of the last 8 files that have been opened. Change "Import Graph Image" to use command/control I rather than O, and use command/control O for "Open graph with load line" and change that menu's text to "Open load line graph"
+Add "Open Recent" under "File" menu to open any of the last 8 files that have been opened. Change "Import Graph Image" to use command/control I rather than O, and use command/control O for "Open graph with load line" and change that menu's text to "Open load line graph".
+
+Move "Save Load Line" into the "File" menu. Modify the current/voltage tooltip so the numbers always use a fixed number of decimal places, filling with zeros to the current max decimal places is used for each value. Add a feature to the tool tip, so that when it gets within a line width of a resistive load line, the Ra value of the load line will be displayed on a second line of the tool tip.

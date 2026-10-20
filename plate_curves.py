@@ -172,9 +172,28 @@ def fmt(v):
     return f"{v:.10g}"
 
 
-def fmt_reading(v):
-    """Short readout for the hover tooltip: 4 significant digits, no exponent for normal values."""
-    return f"{float(f'{v:.4g}') + 0.0:g}"
+def reading_decimals(a, b):
+    """Fixed number of decimal places for a tooltip value: 4 significant digits at the
+    largest magnitude on the axis (so 0-400 V gives 1 decimal, 0-50 mA gives 2)."""
+    top = max(abs(a), abs(b))
+    if top <= 0:
+        return 2
+    return max(0, min(6, 3 - math.floor(math.log10(top))))
+
+
+def fmt_fixed(v, decimals):
+    """Format with a fixed number of decimals (zero-filled); never shows '-0.0'."""
+    if round(v, decimals) == 0:
+        v = 0.0
+    return f"{v:.{decimals}f}"
+
+
+def dist_point_segment(px, py, ax, ay, bx, by):
+    """Distance from point (px, py) to the segment (ax, ay)-(bx, by)."""
+    dx, dy = bx - ax, by - ay
+    len2 = dx * dx + dy * dy
+    t = 0.0 if len2 == 0 else max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / len2))
+    return math.hypot(px - (ax + t * dx), py - (ay + t * dy))
 
 
 # --------------------------------------------------------------------------
@@ -395,6 +414,7 @@ class MainWindow(QMainWindow):
         self._recent_menu = file_menu.addMenu("Open Recent")
         self._rebuild_recent_menu()
         self._add_action(file_menu, "Save Graph Template", self.save_template, "Ctrl+S")
+        self._save_load_line_act = self._add_action(file_menu, "Save Load Line", self.save_load_line)
         file_menu.addSeparator()
         self._add_action(file_menu, "Quit", self.close, "Ctrl+Q")
 
@@ -415,7 +435,6 @@ class MainWindow(QMainWindow):
         self._load_line_menu = graph_menu.addMenu("Draw DC Load Line")
         self._add_action(self._load_line_menu, "Resistor Loaded", self.draw_resistor_load_line)
         self._add_action(self._load_line_menu, "Constant Current", self.draw_constant_current_load_line)
-        self._save_load_line_act = self._add_action(graph_menu, "Save Load Line", self.save_load_line)
         graph_menu.addSeparator()
         self._add_action(graph_menu, "Clear max power curve", self.clear_power_curves)
         self._clear_load_line_act = self._add_action(
@@ -683,9 +702,26 @@ class MainWindow(QMainWindow):
         if not (x_lo <= sx <= x_hi and y_lo <= sy <= y_hi):
             self.view.hide_tip()
             return
-        self.view.show_tip(
-            f"{fmt_reading(a.px_to_x(sx))} V,  {fmt_reading(a.py_to_y(sy))} mA", vp_pos
-        )
+        dec_v = reading_decimals(a.x0, a.x1)
+        dec_i = reading_decimals(a.y0, a.y1)
+        text = f"{fmt_fixed(a.px_to_x(sx), dec_v)} V,  {fmt_fixed(a.py_to_y(sy), dec_i)} mA"
+
+        # Near a resistor-loaded load line (within one line width, in screen pixels)?
+        ll = self.load_line
+        if ll is not None and ll["kind"] == "resistor":
+            p1, p2 = self._resistor_line_points()
+            vt = self.view.viewportTransform()
+            q1, q2 = vt.map(p1), vt.map(p2)
+            d = dist_point_segment(vp_pos.x(), vp_pos.y(), q1.x(), q1.y(), q2.x(), q2.y())
+            if d <= LOAD_LINE_WIDTH:
+                text += f"\nRa = {ll['ra_kohm']:g} k{OHM}"
+        self.view.show_tip(text, vp_pos)
+
+    def _resistor_line_points(self):
+        """Scene endpoints of the resistor-loaded line: (0 V, B+/Ra mA) to (B+ V, 0 mA)."""
+        a = self.axes
+        ra, b = self.load_line["ra_kohm"], self.load_line["b_plus_v"]
+        return QPointF(a.x_to_px(0.0), a.y_to_py(b / ra)), QPointF(a.x_to_px(b), a.y_to_py(0.0))
 
     # ------------------------------------------------------ Max power curve
     def graph_max_power_curve(self):
@@ -857,9 +893,7 @@ class MainWindow(QMainWindow):
             return
         if ll["kind"] == "resistor":
             # Ohm's law: I(mA) = (B+ - V) / Ra(kOhm), from (0 V, B+/Ra) to (B+ V, 0 mA)
-            ra, b = ll["ra_kohm"], ll["b_plus_v"]
-            p1 = QPointF(a.x_to_px(0.0), a.y_to_py(b / ra))
-            p2 = QPointF(a.x_to_px(b), a.y_to_py(0.0))
+            p1, p2 = self._resistor_line_points()
         else:
             y = a.y_to_py(ll["current_ma"])
             p1 = QPointF(clip.left(), y)
