@@ -20,7 +20,17 @@ import math
 import sys
 from dataclasses import asdict, dataclass
 
-from PySide6.QtCore import QBuffer, QByteArray, QEvent, QIODevice, QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import (
+    QBuffer,
+    QByteArray,
+    QEvent,
+    QIODevice,
+    QLineF,
+    QPointF,
+    QRectF,
+    Qt,
+    Signal,
+)
 from PySide6.QtGui import (
     QAction,
     QBrush,
@@ -42,6 +52,7 @@ from PySide6.QtWidgets import (
     QFormLayout,
     QGraphicsEllipseItem,
     QGraphicsItem,
+    QGraphicsLineItem,
     QGraphicsPathItem,
     QGraphicsRectItem,
     QGraphicsScene,
@@ -63,12 +74,19 @@ AXIS_COLOR = QColor(200, 30, 30)
 POWER_CURVE_COLOR = QColor(170, 170, 170, 130)  # light gray; 4th value is alpha (0-255)
 POWER_CURVE_WIDTH = 4  # screen pixels
 MARKER_COLOR = QColor(0, 120, 255)
+LOAD_LINE_COLOR = QColor(20, 70, 180)  # medium-dark blue
+LOAD_LINE_WIDTH = 1.5  # screen pixels; same as the axes
+OHM = "Ω"
 
 IMAGE_FILTER = "Images (*.jpg *.jpeg *.png *.gif *.bmp *.tif *.tiff *.webp);;All files (*)"
 TEMPLATE_EXT = ".pcg_tmpl"
 TEMPLATE_FILTER = f"Plate Graph Template (*{TEMPLATE_EXT})"
 TEMPLATE_FORMAT = "plate-graph-template"
 TEMPLATE_VERSION = 1
+GRAPH_EXT = ".pcg"
+GRAPH_FILTER = f"Plate Curve Graph (*{GRAPH_EXT})"
+GRAPH_FORMAT = "plate-curve-graph"
+GRAPH_VERSION = 1
 
 DEFINE_PROMPTS = [
     "Define axes (1/3): click the ORIGIN of the graph, where the X and Y axes cross.  Esc cancels.",
@@ -320,6 +338,10 @@ class MainWindow(QMainWindow):
         self.axes = None  # AxisCalibration or None
         self.axes_labeled = False
         self.power_watts = None  # max-power value in watts, or None if no curve
+        # DC load line, or None. NOT saved in templates; only in .pcg graph files.
+        #   {"kind": "resistor", "ra_kohm": float, "b_plus_v": float}
+        #   {"kind": "current", "current_ma": float}
+        self.load_line = None
 
         # Transient state
         self._overlay_items = []  # items redrawn from state by redraw_overlays()
@@ -369,6 +391,10 @@ class MainWindow(QMainWindow):
             graph_menu, "Remove Axis Definitions", self.remove_axis_definitions
         )
         self._add_action(graph_menu, "Graph max power curve", self.graph_max_power_curve)
+        self._load_line_menu = graph_menu.addMenu("Draw DC Load Line")
+        self._add_action(self._load_line_menu, "Resistor Loaded", self.draw_resistor_load_line)
+        self._add_action(self._load_line_menu, "Constant Current", self.draw_constant_current_load_line)
+        self._save_load_line_act = self._add_action(graph_menu, "Save Load Line", self.save_load_line)
         graph_menu.addSeparator()
         self._add_action(graph_menu, "Clear max power curve", self.clear_power_curves)
         self._update_menu_state()
@@ -379,10 +405,12 @@ class MainWindow(QMainWindow):
         self._add_action(view_menu, "Fit to Window", self.fit_to_window, "Ctrl+0")
 
     def _update_menu_state(self):
-        """Gray out 'Define axes' while axes exist; 'Remove Axis Definitions' needs axes."""
+        """Gray out 'Define axes' while axes exist; load-line items need axes (and a load line)."""
         has_axes = self.axes is not None
         self._define_axes_menu.menuAction().setEnabled(not has_axes)
         self._remove_axes_act.setEnabled(has_axes)
+        self._load_line_menu.menuAction().setEnabled(has_axes)
+        self._save_load_line_act.setEnabled(has_axes and self.load_line is not None)
 
     def _update_title(self):
         name = f" \u2014 {self._source_name}" if self._source_name else ""
@@ -401,7 +429,9 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------- Image handling
     def _has_work(self):
-        return self.axes is not None or self.power_watts is not None
+        return (
+            self.axes is not None or self.power_watts is not None or self.load_line is not None
+        )
 
     def _set_image(self, img, source_name):
         """Replace the displayed image. Caller sets axes/curves afterwards."""
@@ -445,6 +475,7 @@ class MainWindow(QMainWindow):
         self.axes = None
         self.axes_labeled = False
         self.power_watts = None
+        self.load_line = None
         self._set_image(img, path.replace("\\", "/").split("/")[-1])
         self._update_menu_state()
         self.statusBar().showMessage("Image imported. Next: Graph > Define axes.")
@@ -606,6 +637,40 @@ class MainWindow(QMainWindow):
         self.power_watts = None
         self.redraw_overlays()
 
+    # ------------------------------------------------------- DC load lines
+    def draw_resistor_load_line(self):
+        if self.image is None or self.axes is None:
+            QMessageBox.information(self, "Draw DC Load Line", "Import an image and define the axes first.")
+            return
+        vals = ask_numbers(
+            self,
+            "Resistor Loaded DC Load Line",
+            [(f"Ra (k{OHM}):", ""), ("B+ voltage (V):", "")],
+            positive=True,
+        )
+        if vals is None:
+            return
+        self.load_line = {"kind": "resistor", "ra_kohm": vals[0], "b_plus_v": vals[1]}
+        self.redraw_overlays()
+        self._update_menu_state()
+        self.statusBar().showMessage(
+            f"DC load line drawn: Ra = {vals[0]:g} k{OHM}, B+ = {vals[1]:g} V."
+        )
+
+    def draw_constant_current_load_line(self):
+        if self.image is None or self.axes is None:
+            QMessageBox.information(self, "Draw DC Load Line", "Import an image and define the axes first.")
+            return
+        vals = ask_numbers(
+            self, "Constant Current DC Load Line", [("Current (mA):", "")], positive=True
+        )
+        if vals is None:
+            return
+        self.load_line = {"kind": "current", "current_ma": vals[0]}
+        self.redraw_overlays()
+        self._update_menu_state()
+        self.statusBar().showMessage(f"Constant current load line drawn at {vals[0]:g} mA.")
+
     # ------------------------------------------------------------- Drawing
     def _font_px(self):
         if self.image is None:
@@ -652,6 +717,8 @@ class MainWindow(QMainWindow):
             return
         if self.power_watts is not None:
             self._draw_power_curve(self.power_watts)
+        if self.load_line is not None:
+            self._draw_load_line()
         self._draw_axes()
 
     def _draw_axes(self):
@@ -695,14 +762,47 @@ class MainWindow(QMainWindow):
         t.setRotation(-90)  # rotates about the item's top-left corner
         t.setPos(cx - br.height() / 2, cy + br.width() / 2)
 
-    def _draw_power_curve(self, watts):
-        """Draw I(mA) = 1000 * P / V, clipped to the image and the plot quadrant."""
+    def _plot_clip_rect(self):
+        """The part of the image lying in the plot quadrant (beyond the origin, along both axes)."""
         a = self.axes
         w, h = self.image.width(), self.image.height()
         BIG = 1e7
         left, right = (a.ox, BIG) if a.x1_px >= a.ox else (-BIG, a.ox)
         top, bottom = (-BIG, a.oy) if a.y1_px <= a.oy else (a.oy, BIG)
-        clip = QRectF(0, 0, w, h).intersected(QRectF(QPointF(left, top), QPointF(right, bottom)))
+        return QRectF(0, 0, w, h).intersected(QRectF(QPointF(left, top), QPointF(right, bottom)))
+
+    def _draw_load_line(self):
+        """Draw the DC load line, clipped to the image and the plot quadrant."""
+        a = self.axes
+        ll = self.load_line
+        clip = self._plot_clip_rect()
+        if clip.isEmpty():
+            return
+        if ll["kind"] == "resistor":
+            # Ohm's law: I(mA) = (B+ - V) / Ra(kOhm), from (0 V, B+/Ra) to (B+ V, 0 mA)
+            ra, b = ll["ra_kohm"], ll["b_plus_v"]
+            p1 = QPointF(a.x_to_px(0.0), a.y_to_py(b / ra))
+            p2 = QPointF(a.x_to_px(b), a.y_to_py(0.0))
+        else:
+            y = a.y_to_py(ll["current_ma"])
+            p1 = QPointF(clip.left(), y)
+            p2 = QPointF(clip.right(), y)
+
+        clip_item = QGraphicsRectItem(clip)
+        clip_item.setPen(QPen(Qt.PenStyle.NoPen))
+        clip_item.setBrush(QBrush(Qt.BrushStyle.NoBrush))
+        clip_item.setFlag(QGraphicsItem.GraphicsItemFlag.ItemClipsChildrenToShape, True)
+        clip_item.setZValue(2)
+        line = QGraphicsLineItem(QLineF(p1, p2), clip_item)
+        line.setPen(self._cosmetic_pen(LOAD_LINE_COLOR, LOAD_LINE_WIDTH))
+        self.scene.addItem(clip_item)
+        self._overlay_items.append(clip_item)
+
+    def _draw_power_curve(self, watts):
+        """Draw I(mA) = 1000 * P / V, clipped to the image and the plot quadrant."""
+        a = self.axes
+        w, h = self.image.width(), self.image.height()
+        clip = self._plot_clip_rect()
         if clip.isEmpty():
             return
 
@@ -758,28 +858,50 @@ class MainWindow(QMainWindow):
         if not path.lower().endswith(TEMPLATE_EXT):
             path += TEMPLATE_EXT
 
+        data = self._document_data(TEMPLATE_FORMAT, TEMPLATE_VERSION)  # no load line in templates
+        if self._write_json(path, data, "template"):
+            self.statusBar().showMessage(f"Template saved: {path}")
+
+    def save_load_line(self):
+        if self.image is None or self.axes is None or self.load_line is None:
+            QMessageBox.information(self, "Save Load Line", "Draw a DC load line first.")
+            return
+        path, _ = QFileDialog.getSaveFileName(self, "Save Load Line", "", GRAPH_FILTER)
+        if not path:
+            return
+        if not path.lower().endswith(GRAPH_EXT):
+            path += GRAPH_EXT
+
+        data = self._document_data(GRAPH_FORMAT, GRAPH_VERSION)
+        data["load_line"] = dict(self.load_line)
+        if self._write_json(path, data, "graph"):
+            self.statusBar().showMessage(f"Graph with load line saved: {path}")
+
+    def _document_data(self, format_name, version):
+        """Everything a template holds: image, axes, labeled flag, max power curve."""
         ba = QByteArray()
         buf = QBuffer(ba)
         buf.open(QIODevice.OpenModeFlag.WriteOnly)
         self.image.save(buf, "PNG")
         buf.close()
-
-        data = {
-            "format": TEMPLATE_FORMAT,
-            "version": TEMPLATE_VERSION,
+        return {
+            "format": format_name,
+            "version": version,
             "source_name": self._source_name,
             "image_png_base64": base64.b64encode(ba.data()).decode("ascii"),
             "axes": asdict(self.axes) if self.axes else None,
             "axes_labeled": self.axes_labeled,
             "max_power_watts": self.power_watts,
         }
+
+    def _write_json(self, path, data, what):
         try:
             with open(path, "w", encoding="utf-8") as f:
                 json.dump(data, f)
         except OSError as exc:
-            QMessageBox.warning(self, "Save failed", f"Could not save template:\n{exc}")
-            return
-        self.statusBar().showMessage(f"Template saved: {path}")
+            QMessageBox.warning(self, "Save failed", f"Could not save {what}:\n{exc}")
+            return False
+        return True
 
     def load_template(self):
         if self._has_work():
@@ -815,6 +937,7 @@ class MainWindow(QMainWindow):
         self.axes = axes
         self.axes_labeled = labeled
         self.power_watts = watts
+        self.load_line = None  # load lines are never stored in templates
         self.redraw_overlays()
         self._update_menu_state()
         self.statusBar().showMessage(f"Template loaded: {path}")
