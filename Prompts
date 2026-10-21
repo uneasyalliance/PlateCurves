@@ -79,7 +79,11 @@ Change the file formats as follows:
 Neither template file or .pcg file shall contain the image, but each shall contain the path to the image,
 and a checksum to be used to check that the image file is correct. The .pcg file shall contain the path to the template file also, but will repeat all of it's data, such as max power and axis definitions.
 
+--------
 
+Add File -> Close menu item (available only if a file is open). Give the usual warning if not saved.
+
+--------
 
 FUTURE:
 AC load line

@@ -25,6 +25,7 @@ import json
 import math
 import os
 import sys
+import traceback
 from dataclasses import asdict, dataclass
 from enum import Enum
 
@@ -201,6 +202,93 @@ def file_sha256(path):
         for chunk in iter(lambda: f.read(1 << 20), b""):
             h.update(chunk)
     return h.hexdigest()
+
+
+AXIS_FIELDS = ("ox", "oy", "x0", "y0", "x1_px", "x1", "y1_px", "y1")
+
+
+def _is_number(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def validate_document(data, expected_format, what, with_load_line):
+    """Check the structure of a loaded template / .pcg file.
+    Returns a list of human-readable problems (empty if the file is well formed)."""
+    if not isinstance(data, dict):
+        return ["the file does not contain a JSON object"]
+
+    fmt = data.get("format")
+    if fmt != expected_format:
+        kinds = {TEMPLATE_FORMAT: "a template", GRAPH_FORMAT: "a load line graph"}
+        if fmt in kinds:
+            return [f"this is {kinds[fmt]} file, but a {what} file was expected "
+                    f"(format is {fmt!r}, expected {expected_format!r})"]
+        return [f"wrong file format: format is {fmt!r}, expected {expected_format!r}"]
+
+    required = ["format", "version", "image_path", "image_sha256", "axes", "axes_labeled",
+                "max_power_watts"]
+    if with_load_line:
+        required += ["template_path", "load_line"]
+    problems = []
+    missing = [k for k in required if k not in data]
+    if missing:
+        problems.append("missing data: " + ", ".join(missing))
+    extra = [k for k in data if k not in required]
+    if extra:
+        problems.append("unexpected data that shouldn't be in this file: " + ", ".join(extra))
+
+    if "image_path" in data and not (isinstance(data["image_path"], str) and data["image_path"]):
+        problems.append("image_path must be a non-empty text value")
+    if "image_sha256" in data and not isinstance(data["image_sha256"], str):
+        problems.append("image_sha256 must be a text value")
+    if "axes_labeled" in data and not isinstance(data["axes_labeled"], bool):
+        problems.append("axes_labeled must be true or false")
+    if "max_power_watts" in data and data["max_power_watts"] is not None:
+        if not _is_number(data["max_power_watts"]):
+            problems.append("max_power_watts must be a number or null")
+    if with_load_line and "template_path" in data and data["template_path"] is not None:
+        if not isinstance(data["template_path"], str):
+            problems.append("template_path must be a text value or null")
+
+    axes = data.get("axes")
+    if "axes" in data and axes is not None:
+        if not isinstance(axes, dict):
+            problems.append("axes must be an object or null")
+        else:
+            a_missing = [k for k in AXIS_FIELDS if k not in axes]
+            a_extra = [k for k in axes if k not in AXIS_FIELDS]
+            a_bad = [k for k in axes if k in AXIS_FIELDS and not _is_number(axes[k])]
+            if a_missing:
+                problems.append("axes: missing data: " + ", ".join(a_missing))
+            if a_extra:
+                problems.append("axes: unexpected data: " + ", ".join(a_extra))
+            if a_bad:
+                problems.append("axes: these values must be numbers: " + ", ".join(a_bad))
+
+    ll = data.get("load_line")
+    if with_load_line and "load_line" in data and ll is not None:
+        if not isinstance(ll, dict):
+            problems.append("load_line must be an object or null")
+        else:
+            kind = ll.get("kind")
+            fields = {"resistor": ("kind", "ra_kohm", "b_plus_v"), "current": ("kind", "current_ma")}
+            if kind not in fields:
+                problems.append(f"load_line: unknown kind {kind!r} (expected 'resistor' or 'current')")
+            else:
+                l_missing = [k for k in fields[kind] if k not in ll]
+                l_extra = [k for k in ll if k not in fields[kind]]
+                l_bad = [k for k in fields[kind][1:] if k in ll and not _is_number(ll[k])]
+                if l_missing:
+                    problems.append("load_line: missing data: " + ", ".join(l_missing))
+                if l_extra:
+                    problems.append("load_line: unexpected data: " + ", ".join(l_extra))
+                if l_bad:
+                    problems.append("load_line: these values must be numbers: " + ", ".join(l_bad))
+                if kind == "resistor" and _is_number(ll.get("ra_kohm")) and ll["ra_kohm"] <= 0:
+                    problems.append("load_line: ra_kohm must be greater than zero")
+            if axes is None:
+                problems.append("the file has a load line but no axis definitions")
+    return problems
 
 
 def read_image_file(path):
@@ -476,6 +564,7 @@ class MainWindow(QMainWindow):
         self._recent_menu = file_menu.addMenu("Open Recent")
         self._rebuild_recent_menu()
         self._save_act = self._add_action(file_menu, "Save", self.save, "Ctrl+S")
+        self._close_act = self._add_action(file_menu, "Close", self.close_file, "Ctrl+W")
         file_menu.addSeparator()
         self._add_action(file_menu, "Quit", self.close, "Ctrl+Q")
 
@@ -601,6 +690,33 @@ class MainWindow(QMainWindow):
         # Save: any non-Empty state, only while the file has unsaved changes, and never for a
         # template without axes defined
         self._save_act.setEnabled(self._can_save())
+        # Close: available whenever a file is open
+        self._close_act.setEnabled(self.state != State.EMPTY)
+
+    def close_file(self):
+        """File > Close: warn about unsaved changes, then return to the Empty state."""
+        if self.state == State.EMPTY or not self._maybe_save():
+            return
+        self._cancel_define(None)
+        self._overlay_items.clear()
+        self._temp_items.clear()
+        self.scene.clear()
+        self.scene.setSceneRect(QRectF())
+        self.view.hide_tip()
+        self.image = None
+        self.image_item = None
+        self.axes = None
+        self.axes_labeled = False
+        self.power_watts = None
+        self.load_line = None
+        self._image_path = self._image_sha256 = ""
+        self._base_template = None
+        self._template_path = self._graph_path = ""
+        self._title_name = ""
+        self.modified = False
+        self._set_state(State.EMPTY)
+        self._update_title()
+        self.statusBar().showMessage("File > Import graph image to begin, or File > Load graph template.")
 
     def _refresh_menubar(self):
         """Put exactly the menus for the current state on the menu bar, in order.
@@ -1244,12 +1360,15 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Image not found", f"The graph image was not found:\n{stored}")
             return None
         actual = file_sha256(stored)
-        if actual != expected:
+        if actual.lower() != expected.lower():
             QMessageBox.warning(
                 self,
-                "Wrong image",
-                f"The image file doesn't match the one this file was created with "
-                f"(checksum mismatch):\n{stored}",
+                "Image checksum failure",
+                "The image file doesn't match the one this file was created with "
+                "(its SHA-256 checksum is different; the image has been changed or replaced):\n"
+                f"{stored}\n\n"
+                f"checksum stored in file: {expected}\n"
+                f"checksum of image file:  {actual}",
             )
             return None
         return stored, actual, read_image_file(stored)
@@ -1261,27 +1380,39 @@ class MainWindow(QMainWindow):
             path, _ = QFileDialog.getOpenFileName(self, title, "", file_filter)
         if not path:
             return
+        def fail(detail):
+            QMessageBox.warning(self, "Open failed", f"Could not open {what}:\n{path}\n\n{detail}")
+
         try:
             with open(path, "r", encoding="utf-8") as f:
                 data = json.load(f)
-            if data.get("format") != expected_format:
-                raise ValueError(f"This is not a plate curve {what} file.")
+        except OSError as exc:
+            fail(f"The file could not be read: {exc}")
+            return
+        except ValueError as exc:  # includes JSON syntax errors and bad UTF-8
+            fail(f"The file is not valid JSON: {exc}")
+            return
+
+        problems = validate_document(data, expected_format, what, with_load_line)
+        if problems:
+            fail("The file is invalid:\n" + "\n".join(f"  - {p}" for p in problems))
+            return
+
+        try:
             located = self._load_referenced_image(data)
             if located is None:
-                return  # image missing or checksum mismatch (already reported)
+                return  # image missing or checksum failure (already reported)
             image_path, image_sha, img = located
             axes = None
-            if data.get("axes"):
+            if data["axes"]:
                 axes = AxisCalibration(**{k: float(v) for k, v in data["axes"].items()})
                 axes.validate()
-            watts = data.get("max_power_watts")
+            watts = data["max_power_watts"]
             watts = None if watts is None else float(watts)
-            labeled = bool(data.get("axes_labeled", False))
-            base_template = data.get("template_path") if with_load_line else os.path.abspath(path)
+            labeled = data["axes_labeled"]
+            base_template = data["template_path"] if with_load_line else os.path.abspath(path)
             load_line = None
-            if with_load_line and data.get("load_line"):
-                if axes is None:
-                    raise ValueError("The file has a load line but no axis definitions.")
+            if with_load_line and data["load_line"]:
                 ll = data["load_line"]
                 if ll["kind"] == "resistor":
                     load_line = {
@@ -1289,40 +1420,46 @@ class MainWindow(QMainWindow):
                         "ra_kohm": float(ll["ra_kohm"]),
                         "b_plus_v": float(ll["b_plus_v"]),
                     }
-                    if load_line["ra_kohm"] <= 0:
-                        raise ValueError("Invalid load line resistance.")
-                elif ll["kind"] == "current":
-                    load_line = {"kind": "current", "current_ma": float(ll["current_ma"])}
                 else:
-                    raise ValueError("Unknown load line type.")
-        except (KeyError, TypeError, AttributeError):
-            # a required field is missing or malformed (this includes files from older versions)
-            QMessageBox.warning(self, "Open failed", f"Could not open {what}:\nThe file is invalid.")
-            return
+                    load_line = {"kind": "current", "current_ma": float(ll["current_ma"])}
         except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, "Open failed", f"Could not open {what}:\n{exc}")
+            fail(f"The file's data could not be used: {exc}")
+            return
+        except Exception as exc:  # a bug in the program, not a bad file: say where
+            frame = traceback.extract_tb(exc.__traceback__)[-1]
+            fail(
+                f"Unexpected program error: {type(exc).__name__}: {exc}\n"
+                f"(in {frame.name}, line {frame.lineno})"
+            )
             return
         if not self._maybe_save():  # offer to save the file being replaced
             return
 
         file_name = path.replace("\\", "/").split("/")[-1]
-        self.modified = False
-        self._set_image(img, file_name)  # title shows the file just opened
-        self._image_path, self._image_sha256 = image_path, image_sha
-        self._base_template = base_template
-        self.axes = axes
-        self.axes_labeled = labeled
-        self.power_watts = watts
-        self.load_line = load_line  # always None for templates
-        # Remember the opened file as the default name for the matching save dialog
-        if with_load_line:
-            self._graph_path, self._template_path = path, ""
-        else:
-            self._template_path, self._graph_path = path, ""
-        self.redraw_overlays()
-        self._set_state(State.LOAD_LINE_EDIT)  # templates and load line files open into LoadLineEdit
-        self._add_recent(path)
-        self.statusBar().showMessage(f"{what.capitalize()} opened: {path}")
+        try:
+            self.modified = False
+            self._set_image(img, file_name)  # title shows the file just opened
+            self._image_path, self._image_sha256 = image_path, image_sha
+            self._base_template = base_template
+            self.axes = axes
+            self.axes_labeled = labeled
+            self.power_watts = watts
+            self.load_line = load_line  # always None for templates
+            # Remember the opened file as the default name for the matching save dialog
+            if with_load_line:
+                self._graph_path, self._template_path = path, ""
+            else:
+                self._template_path, self._graph_path = path, ""
+            self.redraw_overlays()
+            self._set_state(State.LOAD_LINE_EDIT)  # templates and .pcg files open into LoadLineEdit
+            self._add_recent(path)
+            self.statusBar().showMessage(f"{what.capitalize()} opened: {path}")
+        except Exception as exc:  # a bug in the program, not a bad file: say where
+            frame = traceback.extract_tb(exc.__traceback__)[-1]
+            fail(
+                f"Unexpected program error while displaying the file: {type(exc).__name__}: {exc}\n"
+                f"(in {frame.name}, line {frame.lineno})"
+            )
 
 
 def main():
