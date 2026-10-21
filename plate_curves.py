@@ -6,8 +6,9 @@ Import an image of a device's characteristic graph, calibrate its axes
 curve, and save everything as a re-usable template. A DC load line can then be
 drawn and saved as a load line graph (.pcg).
 
-States: Empty -> TemplateEdit (graphics file opened) -> LoadLineEdit (draw a load line);
-        a template or .pcg file opened from Empty goes straight to LoadLineEdit.
+States: Empty -> TemplateEdit (graphics file opened; build and save a template);
+        Empty -> LoadLineEdit (template or .pcg file opened; draw and save a load line).
+        The Graph menu is absent in Empty, and shows only the items for the current state.
 
 Requires:  pip install PySide6
 Run:       python plate_curve_grapher.py
@@ -103,8 +104,9 @@ class State(Enum):
                     Opening a graphics file -> TEMPLATE_EDIT;
                     opening a template or a load line file -> LOAD_LINE_EDIT.
     TEMPLATE_EDIT   Working on a template: define axes, max power curve.
-                    "Draw DC Load Line" (once axes exist) -> LOAD_LINE_EDIT.
-    LOAD_LINE_EDIT  Working on the DC load line; axes / max power editing is disabled.
+                    The Graph menu has no DC load line items.
+    LOAD_LINE_EDIT  Working on the DC load line. The Graph menu has only the DC load line
+                    items (no axes / max power items).
     """
 
     EMPTY = "Empty"
@@ -455,6 +457,7 @@ class MainWindow(QMainWindow):
         self._add_action(file_menu, "Quit", self.close, "Ctrl+Q")
 
         graph_menu = mb.addMenu("&Graph")
+        self._graph_menu = graph_menu
         self._define_axes_menu = graph_menu.addMenu("Define axes")
         self._define_axes_acts = [
             self._add_action(
@@ -478,7 +481,7 @@ class MainWindow(QMainWindow):
         self._load_line_menu = graph_menu.addMenu("Draw DC Load Line")
         self._add_action(self._load_line_menu, "Resistor Loaded", self.draw_resistor_load_line)
         self._add_action(self._load_line_menu, "Constant Current", self.draw_constant_current_load_line)
-        graph_menu.addSeparator()
+        self._graph_sep = graph_menu.addSeparator()
         self._clear_power_act = self._add_action(
             graph_menu, "Clear max power curve", self.clear_power_curves
         )
@@ -528,29 +531,41 @@ class MainWindow(QMainWindow):
             self.import_image(path)
 
     def _update_menu_state(self):
-        """Enable/gray out every state-dependent menu item from the state, modified flag and data."""
+        """Show/hide and enable/gray out the state-dependent menu items.
+
+        Graph menu:  Empty          -> the whole menu is absent
+                     TemplateEdit   -> only the template items (axes, max power) are present
+                     LoadLineEdit   -> only the DC load line items are present
+        """
         tmpl = self.state == State.TEMPLATE_EDIT
         load = self.state == State.LOAD_LINE_EDIT
         has_axes = self.axes is not None
 
-        # Template editing items: only in TemplateEdit
+        self._graph_menu.menuAction().setVisible(self.state != State.EMPTY)
+
+        # Template items: present only in TemplateEdit.
         # "Define axes" is available exactly when its sub-items are; otherwise it is shown
         # as a disabled plain item instead of the submenu.
         can_define = tmpl and not has_axes
         self._define_axes_menu.setEnabled(can_define)
         self._define_axes_menu.menuAction().setEnabled(can_define)
         self._define_axes_menu.menuAction().setVisible(can_define)
-        self._define_axes_off_act.setVisible(not can_define)
+        self._define_axes_off_act.setVisible(tmpl and has_axes)
         for act in self._define_axes_acts:
             act.setEnabled(can_define)
+        self._remove_axes_act.setVisible(tmpl)
         self._remove_axes_act.setEnabled(tmpl and has_axes)
+        self._max_power_act.setVisible(tmpl)
         self._max_power_act.setEnabled(tmpl and has_axes)
+        self._graph_sep.setVisible(tmpl)
+        self._clear_power_act.setVisible(tmpl)
         self._clear_power_act.setEnabled(tmpl and self.power_watts is not None)
 
-        # Load line items: need axes; none are available in the Empty state
-        can_draw = (tmpl or load) and has_axes
-        self._load_line_menu.setEnabled(can_draw)
-        self._load_line_menu.menuAction().setEnabled(can_draw)
+        # DC load line items: present only in LoadLineEdit; drawing needs axes
+        self._load_line_menu.menuAction().setVisible(load)
+        self._load_line_menu.setEnabled(load and has_axes)
+        self._load_line_menu.menuAction().setEnabled(load and has_axes)
+        self._clear_load_line_act.setVisible(load)
         self._clear_load_line_act.setEnabled(load and self.load_line is not None)
 
         # Save: any non-Empty state, only while the file has unsaved changes, and never for a
@@ -854,13 +869,8 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------- DC load lines
     def _enter_load_line_edit(self):
-        """Drawing a load line moves TemplateEdit -> LoadLineEdit (before any dialog is shown).
-        Returns False if a load line can't be drawn in the current state."""
-        if self.state == State.EMPTY or self.image is None or self.axes is None:
-            return False
-        if self.state == State.TEMPLATE_EDIT:
-            self._set_state(State.LOAD_LINE_EDIT)
-        return True
+        """True if a load line can be drawn now: LoadLineEdit state with axes defined."""
+        return self.state == State.LOAD_LINE_EDIT and self.image is not None and self.axes is not None
 
     def draw_resistor_load_line(self):
         if not self._enter_load_line_edit():

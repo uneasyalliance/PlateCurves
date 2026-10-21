@@ -29,6 +29,8 @@ Move "Save Load Line" into the "File" menu. Modify the current/voltage tooltip s
 
 remove the second line of the tool tip added in the previous step. Instead, label a resistive load line "Rp = {} mA" and the constant current load line as "Ip = {}". Fill in the appropriate values for "{}".
 
+--------
+
 convert the code to use a state enumeration variable with the following states:
 Empty: No file loaded or displayed.
   May load any of the 3 types of files (graphics file, template, or load line file)
@@ -54,6 +56,14 @@ Ask user to save the file if exiting when there is a modified file.
 
 "Define Axes" must be disabled whenever it's sub-items are disabled.
 
+--------
+
+Modify the "Graph" menu depending on the current state:
+Empty state: Graph menu is not present at all.
+TemplateEdit state: DC Load line menu items are not present.
+LoadLineEdit state: only DC Load line menu items are present.
+
+--------
 
 FUTURE:
 AC load line
