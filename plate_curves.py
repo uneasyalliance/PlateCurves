@@ -464,6 +464,11 @@ class MainWindow(QMainWindow):
                 self._define_axes_menu, "Use existing labels", lambda: self.start_define_axes(False)
             ),
         ]
+        # Some platforms don't gray out a submenu entry reliably, so while "Define axes" is
+        # unavailable it is swapped for a plain disabled item of the same name.
+        self._define_axes_off_act = QAction("Define axes", self)
+        self._define_axes_off_act.setEnabled(False)
+        graph_menu.addAction(self._define_axes_off_act)
         self._remove_axes_act = self._add_action(
             graph_menu, "Remove Axis Definitions", self.remove_axis_definitions
         )
@@ -529,9 +534,13 @@ class MainWindow(QMainWindow):
         has_axes = self.axes is not None
 
         # Template editing items: only in TemplateEdit
+        # "Define axes" is available exactly when its sub-items are; otherwise it is shown
+        # as a disabled plain item instead of the submenu.
         can_define = tmpl and not has_axes
         self._define_axes_menu.setEnabled(can_define)
         self._define_axes_menu.menuAction().setEnabled(can_define)
+        self._define_axes_menu.menuAction().setVisible(can_define)
+        self._define_axes_off_act.setVisible(not can_define)
         for act in self._define_axes_acts:
             act.setEnabled(can_define)
         self._remove_axes_act.setEnabled(tmpl and has_axes)

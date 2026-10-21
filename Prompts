@@ -51,3 +51,10 @@ In all states except Empty, a menu item "Save" will be available to save either 
 depending on the current state. The Save menu item shall be grayed if the current file was not modified, else active. After saving the file, the modified flag will be set to false.
 
 Ask user to save the file if exiting when there is a modified file.
+
+"Define Axes" must be disabled whenever it's sub-items are disabled.
+
+
+FUTURE:
+AC load line
+mark operating point
