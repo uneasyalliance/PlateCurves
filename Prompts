@@ -112,6 +112,19 @@ eliminate fmt() method, just use the f-string directly
 -------
 lint fixes
 -------
+Eliminate the sub-menus of "Define Axes".  Always act as if "Label Axes" was selected. Add a right-click menu shown if the user clicks anywhere in the rectangle defined by the axes. This will have "show axes" or "hide axes" depending on if the axes are currently visible, and similar for the power curve. These menu items should be available in both TemplateEdit and LoadLineEdit states. In TemplateEdit state, add "Define Axes" or "Remove Axes" depending on if axis definition is already present, and similar for the power curve.
+
+Right-clicking inside the axes rectangle only works once axes exist, so "Define Axes" can never appear there. Where should "Define Axes" live?
+  anywhere on the image, in fact, all the right click menus should be available anywhere on the image rather than
+  within the axes-defined rectangle
+Should the existing Template menu items (Remove Axis Definitions, Graph max power curve, Clear max power curve) stay?
+  Keep them (Recommended)
+Should Show/Hide axes and Show/Hide power curve be remembered in saved files?
+  Saved in template and .pcg
+
+--
+Let's tweak the old files reported as invalid feature. Finding image data versus finding an image path and checksum should still be reported as invalid. Any missing json value where a default value has already been established should use the default value.
+-------
 
 FUTURE:
 AC load line

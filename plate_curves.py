@@ -16,6 +16,8 @@ Run:       python plate_curve_grapher.py
 
 Mouse:  left click   = pick a point (only while defining axes)
         left drag    = pan
+        right click  = menu: show / hide axes and max power curve; define / remove them
+                       (define / remove only in TemplateEdit)
         wheel        = zoom
         hover        = V / I readout while the pointer is inside the axes area
         Esc          = cancel axis definition
@@ -68,6 +70,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMainWindow,
+    QMenu,
     QMessageBox,
 )
 
@@ -111,10 +114,9 @@ class State(Enum):
 # --------------------------------------------------------------------------
 # File kinds: everything that differs between the kinds of file the program opens / saves
 # --------------------------------------------------------------------------
-# Fields stored in every saved file; a graph (.pcg) file also stores GRAPH_EXTRA_KEYS.
-BASE_KEYS = ("format", "version", "image_path", "image_sha256", "axes", "axes_labeled",
-             "max_power_watts")
-GRAPH_EXTRA_KEYS = ("template_path", "load_line")
+# Fields every saved file must contain. All the other fields a file can hold have a default
+# (the value in a fresh Document), which is used when the file leaves them out.
+REQUIRED_KEYS = ("format", "version", "image_path", "image_sha256")
 
 
 @dataclass(frozen=True)
@@ -137,8 +139,8 @@ class FileKind:
 
     @property
     def required_keys(self):
-        """Exactly the fields a saved file of this kind must contain."""
-        return BASE_KEYS + (GRAPH_EXTRA_KEYS if self.has_load_line else ())
+        """The fields a saved file of this kind must contain."""
+        return REQUIRED_KEYS
 
 
 IMAGE_FILE = FileKind(
@@ -246,8 +248,9 @@ class Document:
     image_path: str = ""  # graphics file behind the displayed image
     image_sha256: str = ""  # checksum of that file; saved files store both
     axes: AxisCalibration | None = None
-    axes_labeled: bool = False
+    axes_visible: bool = True  # False = axes are defined but hidden (right-click menu)
     power_watts: float | None = None  # max-power value in watts, or None if no curve
+    power_visible: bool = True  # False = the max power curve is hidden
     # DC load line, or None. Only stored in .pcg files, never in templates.
     #   {"kind": "resistor", "ra_kohm": float, "b_plus_v": float}
     #   {"kind": "current", "current_ma": float}
@@ -268,8 +271,9 @@ class Document:
             "image_path": self.image_path,
             "image_sha256": self.image_sha256,
             "axes": asdict(self.axes) if self.axes else None,
-            "axes_labeled": self.axes_labeled,
+            "axes_visible": self.axes_visible,
             "max_power_watts": self.power_watts,
+            "power_visible": self.power_visible,
         }
         if kind.has_load_line:
             data["template_path"] = self.base_template  # the template this graph is based on
@@ -281,12 +285,13 @@ class Document:
         """Build a Document from the contents of the file at `path`. The data must already have
         passed validate_document(). Raises ValueError if the values can't be used."""
         axes = None
-        if data["axes"]:
+        if data.get("axes"):
             axes = AxisCalibration(**{k: float(v) for k, v in data["axes"].items()})
             axes.validate()
-        watts = data["max_power_watts"]
-        load_line = None
-        if kind.has_load_line and data["load_line"]:
+        default = cls()  # values for anything the file leaves out
+        watts = data.get("max_power_watts", default.power_watts)
+        load_line = default.load_line
+        if kind.has_load_line and data.get("load_line"):
             ll = data["load_line"]
             if ll["kind"] == "resistor":
                 load_line = {
@@ -300,10 +305,14 @@ class Document:
             image_path=data["image_path"],
             image_sha256=data["image_sha256"],
             axes=axes,
-            axes_labeled=data["axes_labeled"],
+            axes_visible=data.get("axes_visible", default.axes_visible),
             power_watts=None if watts is None else float(watts),
+            power_visible=data.get("power_visible", default.power_visible),
             load_line=load_line,
-            base_template=data["template_path"] if kind.has_load_line else os.path.abspath(path),
+            base_template=(
+                data.get("template_path", default.base_template)
+                if kind.has_load_line else os.path.abspath(path)
+            ),
             title_name=os.path.basename(path),
             file_paths={kind.key: path},
         )
@@ -367,16 +376,22 @@ def validate_document(data, kind):
     missing = [k for k in required if k not in data]
     if missing:
         problems.append("missing data: " + ", ".join(missing))
-    extra = [k for k in data if k not in required]
-    if extra:
-        problems.append("unexpected data that shouldn't be in this file: " + ", ".join(extra))
+    # Other fields that aren't recognized are ignored, but a file must not contain the image
+    # itself: it has to refer to the image by path and checksum.
+    image_data = [k for k in data if "image" in k.lower() and k not in required]
+    if image_data:
+        problems.append(
+            "contains image data (" + ", ".join(image_data) + "); the image must be referred to "
+            "by image_path and image_sha256 instead"
+        )
 
     if "image_path" in data and not (isinstance(data["image_path"], str) and data["image_path"]):
         problems.append("image_path must be a non-empty text value")
     if "image_sha256" in data and not isinstance(data["image_sha256"], str):
         problems.append("image_sha256 must be a text value")
-    if "axes_labeled" in data and not isinstance(data["axes_labeled"], bool):
-        problems.append("axes_labeled must be true or false")
+    for key in ("axes_visible", "power_visible"):
+        if key in data and not isinstance(data[key], bool):
+            problems.append(f"{key} must be true or false")
     if "max_power_watts" in data and data["max_power_watts"] is not None:
         if not _is_number(data["max_power_watts"]):
             problems.append("max_power_watts must be a number or null")
@@ -536,6 +551,7 @@ class GraphView(QGraphicsView):
     clicked = Signal(QPointF)  # scene coordinates, emitted only while picking
     hovered = Signal(QPointF, object)  # scene point, viewport QPoint (not emitted while panning)
     pointer_left = Signal()  # pointer left the viewport, or a pan started
+    context_requested = Signal(object)  # right click: global screen QPoint (not while picking)
 
     def __init__(self, scene):
         super().__init__(scene)
@@ -635,6 +651,12 @@ class GraphView(QGraphicsView):
             return
         super().mousePressEvent(event)
 
+    def contextMenuEvent(self, event):
+        if not self._picking:
+            self.pointer_left.emit()  # hide the readout while the menu is open
+            self.context_requested.emit(event.globalPos())
+        event.accept()
+
     def mouseMoveEvent(self, event):
         pos = event.position().toPoint()
         if self._pan_start is not None:
@@ -671,7 +693,6 @@ class MainWindow(QMainWindow):
         self._temp_items = []  # click markers shown while defining axes
         self._pick_step = None  # None = not defining axes, else 0..2
         self._pending = {}
-        self._pending_label = False
 
         # Recently opened files (images, templates, .pcg graphs), remembered between runs
         self._settings = QSettings("PlateCurveGrapher", "PlateCurveGrapher")
@@ -686,6 +707,7 @@ class MainWindow(QMainWindow):
         self.view.clicked.connect(self._on_view_clicked)
         self.view.hovered.connect(self._on_hover)
         self.view.pointer_left.connect(self.view.hide_tip)
+        self.view.context_requested.connect(self._show_context_menu)
 
         self._build_menus()
         self.statusBar().showMessage("File > Import graph image to begin, or File > Load graph template.")
@@ -719,20 +741,9 @@ class MainWindow(QMainWindow):
         # "Template" menu: axes and max power curve (TemplateEdit only)
         graph_menu = mb.addMenu("&Template")
         self._template_menu = graph_menu
-        self._define_axes_menu = graph_menu.addMenu("Define axes")
-        self._define_axes_acts = [
-            self._add_action(
-                menu=self._define_axes_menu, text="Label axes", slot=lambda: self.start_define_axes(True)
-            ),
-            self._add_action(
-                menu=self._define_axes_menu, text="Use existing labels", slot=lambda: self.start_define_axes(False)
-            ),
-        ]
-        # Some platforms don't gray out a submenu entry reliably, so while "Define axes" is
-        # unavailable it is swapped for a plain disabled item of the same name.
-        self._define_axes_off_act = QAction("Define axes", self)
-        self._define_axes_off_act.setEnabled(False)
-        graph_menu.addAction(self._define_axes_off_act)
+        self._define_axes_act = self._add_action(
+            menu=graph_menu, text="Define axes", slot=self.start_define_axes
+        )
         self._remove_axes_act = self._add_action(
             menu=graph_menu, text="Remove Axis Definitions", slot=self.remove_axis_definitions
         )
@@ -817,15 +828,8 @@ class MainWindow(QMainWindow):
 
         self._refresh_menubar()
 
-        # Template menu. "Define axes" is available exactly when its sub-items are; otherwise
-        # it is shown as a disabled plain item instead of the submenu.
-        can_define = tmpl and not has_axes
-        self._define_axes_menu.setEnabled(can_define)
-        self._define_axes_menu.menuAction().setEnabled(can_define)
-        self._define_axes_menu.menuAction().setVisible(can_define)
-        self._define_axes_off_act.setVisible(not can_define)
-        for act in self._define_axes_acts:
-            act.setEnabled(can_define)
+        # Template menu
+        self._define_axes_act.setEnabled(tmpl and not has_axes)
         self._remove_axes_act.setEnabled(tmpl and has_axes)
         self._max_power_act.setEnabled(tmpl and has_axes)
         self._clear_power_act.setEnabled(tmpl and self.doc.power_watts is not None)
@@ -1013,14 +1017,13 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage("Image imported. Next: Template > Define axes.")
 
     # ----------------------------------------------------- Axis definition
-    def start_define_axes(self, label_axes):
+    def start_define_axes(self):
         if self.state != State.TEMPLATE_EDIT or self.image is None:
             return
         if self.doc.axes is not None:
             return  # axes already defined; use Remove Axis Definitions first
         self._cancel_define_axes(message=None)
         self._pending = {}
-        self._pending_label = label_axes
         self._pick_step = 0
         self.view.set_picking(True)
         self.statusBar().showMessage(DEFINE_PROMPTS[0])
@@ -1098,19 +1101,16 @@ class MainWindow(QMainWindow):
             self._cancel_define_axes(message=None)
             QMessageBox.warning(self, "Define axes", f"Could not define axes: {exc}")
             return
-        labeled = self._pending_label
         self._cancel_define_axes(message=None)
         self.doc.axes = cal
-        self.doc.axes_labeled = labeled
-        self._commit(
-            message="Axes defined and labels added." if labeled else "Axes defined (existing image labels kept)."
-        )
+        self.doc.axes_visible = True
+        self._commit(message="Axes defined and labels added.")
 
     def remove_axis_definitions(self):
         if self.state != State.TEMPLATE_EDIT or self.doc.axes is None:
             return
         self.doc.axes = None
-        self.doc.axes_labeled = False
+        self.doc.axes_visible = True
         self.view.hide_tip()
         self._commit(message="Axis definitions removed. Template > Define axes is available again.")
 
@@ -1150,13 +1150,66 @@ class MainWindow(QMainWindow):
             return
         watts = vals[0]
         self.doc.power_watts = watts  # only one max power curve at a time; replaces any existing one
+        self.doc.power_visible = True
         self._commit(message=f"Max power curve set to {watts:g} W.")
 
     def clear_power_curves(self):
         if self.state != State.TEMPLATE_EDIT or self.doc.power_watts is None:
             return
         self.doc.power_watts = None
+        self.doc.power_visible = True
         self._commit()
+
+    def toggle_axes_visible(self):
+        """Right-click menu: show or hide the axes (and their ticks and labels)."""
+        if self.state == State.EMPTY or self.doc.axes is None:
+            return
+        self.doc.axes_visible = not self.doc.axes_visible
+        self._commit(message="Axes shown." if self.doc.axes_visible else "Axes hidden.")
+
+    def toggle_power_visible(self):
+        """Right-click menu: show or hide the max power curve."""
+        if self.state == State.EMPTY or self.doc.power_watts is None:
+            return
+        self.doc.power_visible = not self.doc.power_visible
+        self._commit(
+            message="Max power curve shown." if self.doc.power_visible else "Max power curve hidden."
+        )
+
+    def _show_context_menu(self, global_pos):
+        """Right-click menu, available anywhere on the image. Show / hide are offered in both
+        TemplateEdit and LoadLineEdit; defining and removing only in TemplateEdit."""
+        if self.state == State.EMPTY or self.image is None or self._pick_step is not None:
+            return
+        d = self.doc
+        menu = QMenu(self)
+        if d.axes is not None:
+            self._add_action(
+                menu=menu, text="Hide axes" if d.axes_visible else "Show axes",
+                slot=self.toggle_axes_visible,
+            )
+        if d.power_watts is not None:
+            self._add_action(
+                menu=menu, text="Hide max power curve" if d.power_visible else "Show max power curve",
+                slot=self.toggle_power_visible,
+            )
+        if self.state == State.TEMPLATE_EDIT:
+            if not menu.isEmpty():
+                menu.addSeparator()
+            if d.axes is None:
+                self._add_action(menu=menu, text="Define Axes", slot=self.start_define_axes)
+            else:
+                self._add_action(menu=menu, text="Remove Axes", slot=self.remove_axis_definitions)
+                if d.power_watts is None:
+                    self._add_action(
+                        menu=menu, text="Graph max power curve", slot=self.graph_max_power_curve
+                    )
+                else:
+                    self._add_action(
+                        menu=menu, text="Remove max power curve", slot=self.clear_power_curves
+                    )
+        if not menu.isEmpty():
+            menu.exec(global_pos)
 
     def clear_load_line(self):
         if self.state != State.LOAD_LINE_EDIT or self.doc.load_line is None:
@@ -1245,19 +1298,18 @@ class MainWindow(QMainWindow):
         self._overlay_items.clear()
         if self.image is None or self.doc.axes is None:
             return
-        if self.doc.power_watts is not None:
+        if self.doc.power_watts is not None and self.doc.power_visible:
             self._draw_power_curve(self.doc.power_watts)
         if self.doc.load_line is not None:
             self._draw_load_line()
-        self._draw_axes()
+        if self.doc.axes_visible:
+            self._draw_axes()
 
     def _draw_axes(self):
         a = self.doc.axes
         pen = self._cosmetic_pen(color=AXIS_COLOR, width=1.5)
         self._overlay_line(x1=a.ox, y1=a.oy, x2=a.x1_px, y2=a.oy, pen=pen)
         self._overlay_line(x1=a.ox, y1=a.oy, x2=a.ox, y2=a.y1_px, pen=pen)
-        if not self.doc.axes_labeled:
-            return
 
         fpx = self._font_px()
         tick = fpx * 0.45
