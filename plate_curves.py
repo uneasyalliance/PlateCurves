@@ -627,7 +627,16 @@ class MainWindow(QMainWindow):
             act.setToolTip(p)
             act.triggered.connect(lambda _checked=False, path=p: self.open_recent(path))
             self._recent_menu.addAction(act)
+        if self._recent:
+            self._recent_menu.addSeparator()
+            clear_act = QAction("Clear Recent", self)
+            clear_act.triggered.connect(lambda _checked=False: self.clear_recent())
+            self._recent_menu.addAction(clear_act)
         self._recent_menu.setEnabled(bool(self._recent))
+
+    def clear_recent(self):
+        self._recent = []
+        self._save_recent()
 
     def _save_recent(self):
         self._settings.setValue("recentFiles", self._recent)
@@ -1304,6 +1313,7 @@ class MainWindow(QMainWindow):
             self._base_template = os.path.abspath(path)
         else:
             self._graph_path = path
+        self._add_recent(path)  # a file you just saved goes on the recent list too
         self._set_modified(False)
         self.statusBar().showMessage(f"Saved: {path}")
 

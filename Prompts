@@ -82,8 +82,12 @@ and a checksum to be used to check that the image file is correct. The .pcg file
 --------
 
 Add File -> Close menu item (available only if a file is open). Give the usual warning if not saved.
+Opening the new formt template file is working fine, but opening a new format load line file is failing with the invalid format dialog. Try to fix that, also give more information about what was wrong with the format (checksum failure, what data was missing or shouldn't have been there)
 
 --------
+After checking again, that was an old format file, a new format file opens ok. There was a problem that the last new format .pcg file didn't appear in the recent list. Also, add a menu item to clear the recent file list.
+--------
+
 
 FUTURE:
 AC load line
