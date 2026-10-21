@@ -20,7 +20,7 @@ Mouse:  left click   = pick a point (only while defining axes)
         hover        = V / I readout while the pointer is inside the axes area
         Esc          = cancel axis definition
 """
-import base64
+import hashlib
 import json
 import math
 import os
@@ -29,10 +29,7 @@ from dataclasses import asdict, dataclass
 from enum import Enum
 
 from PySide6.QtCore import (
-    QBuffer,
-    QByteArray,
     QEvent,
-    QIODevice,
     QLineF,
     QPointF,
     QRectF,
@@ -91,11 +88,12 @@ IMAGE_FILTER = "Images (*.jpg *.jpeg *.png *.gif *.bmp *.tif *.tiff *.webp);;All
 TEMPLATE_EXT = ".pcg_tmpl"
 TEMPLATE_FILTER = f"Plate Graph Template (*{TEMPLATE_EXT})"
 TEMPLATE_FORMAT = "plate-graph-template"
-TEMPLATE_VERSION = 1
+VERSION = "0.1"  # unreleased / unstable: kept at 0.1 for now, and file versions are not checked
+TEMPLATE_VERSION = VERSION
 GRAPH_EXT = ".pcg"
 GRAPH_FILTER = f"Plate Curve Graph (*{GRAPH_EXT})"
 GRAPH_FORMAT = "plate-curve-graph"
-GRAPH_VERSION = 1
+GRAPH_VERSION = VERSION
 MAX_RECENT = 8  # entries kept in File > Open Recent
 
 class State(Enum):
@@ -194,6 +192,25 @@ def tick_values(a, b, target=8):
 
 def fmt(v):
     return f"{v:.10g}"
+
+
+def file_sha256(path):
+    """SHA-256 (hex) of a file's bytes; used to check that a referenced image is the right one."""
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def read_image_file(path):
+    """Load an image file (EXIF orientation applied) as ARGB32. Raises ValueError if unreadable."""
+    reader = QImageReader(path)
+    reader.setAutoTransform(True)
+    img = reader.read()
+    if img.isNull():
+        raise ValueError(reader.errorString())
+    return img.convertToFormat(QImage.Format.Format_ARGB32)
 
 
 def reading_decimals(a, b):
@@ -414,7 +431,11 @@ class MainWindow(QMainWindow):
         self._pick_step = None  # None = not defining axes, else 0..2
         self._pending = {}
         self._pending_label = False
-        self._source_name = ""  # name of the original graphics file (stored in saved files)
+        # The graphics file behind the displayed image: saved files store its path and checksum
+        self._image_path = ""
+        self._image_sha256 = ""
+        # The template file this work is based on (stored in .pcg files), or None
+        self._base_template = None
         self._title_name = ""  # name of whichever file was loaded last (window title)
 
         # Recently opened files (images, templates, .pcg graphs), remembered between runs
@@ -448,6 +469,7 @@ class MainWindow(QMainWindow):
         mb = self.menuBar()
 
         file_menu = mb.addMenu("&File")
+        self._file_menu = file_menu
         self._add_action(file_menu, "Import graph image", self.import_image, "Ctrl+I")
         self._add_action(file_menu, "Load graph template", self.load_template, "Ctrl+L")
         self._add_action(file_menu, "Open load line graph", self.open_graph, "Ctrl+O")
@@ -499,12 +521,13 @@ class MainWindow(QMainWindow):
         self._clear_load_line_act = self._add_action(
             load_menu, "Clear DC load line", self.clear_load_line
         )
-        self._update_menu_state()
 
         view_menu = mb.addMenu("&View")
+        self._view_menu = view_menu
         self._add_action(view_menu, "Zoom In", lambda: self.view.scale(1.25, 1.25), "Ctrl+=")
         self._add_action(view_menu, "Zoom Out", lambda: self.view.scale(0.8, 0.8), "Ctrl+-")
         self._add_action(view_menu, "Fit to Window", self.fit_to_window, "Ctrl+0")
+        self._update_menu_state()  # also decides which menus are on the menu bar
 
     # ------------------------------------------------------- Recent files
     def _rebuild_recent_menu(self):
@@ -546,14 +569,13 @@ class MainWindow(QMainWindow):
 
         "Template" menu:   present only in TemplateEdit
         "Load Line" menu:  present in TemplateEdit and LoadLineEdit
-        Neither menu is present in the Empty state.
+        "View" menu:       present in every state except Empty
         """
         tmpl = self.state == State.TEMPLATE_EDIT
         load = self.state == State.LOAD_LINE_EDIT
         has_axes = self.axes is not None
 
-        self._template_menu.menuAction().setVisible(tmpl)
-        self._load_line_top_menu.menuAction().setVisible(tmpl or load)
+        self._refresh_menubar()
 
         # Template menu. "Define axes" is available exactly when its sub-items are; otherwise
         # it is shown as a disabled plain item instead of the submenu.
@@ -579,6 +601,30 @@ class MainWindow(QMainWindow):
         # Save: any non-Empty state, only while the file has unsaved changes, and never for a
         # template without axes defined
         self._save_act.setEnabled(self._can_save())
+
+    def _refresh_menubar(self):
+        """Put exactly the menus for the current state on the menu bar, in order.
+
+        Menus are really added to / removed from the menu bar (rather than just hidden)
+        because hiding top-level menus is not reliable on every platform."""
+        tmpl = self.state == State.TEMPLATE_EDIT
+        load = self.state == State.LOAD_LINE_EDIT
+        wanted = [self._file_menu]
+        if tmpl:
+            wanted.append(self._template_menu)
+        if tmpl or load:
+            wanted.append(self._load_line_top_menu)
+        if self.state != State.EMPTY:
+            wanted.append(self._view_menu)
+
+        mb = self.menuBar()
+        if mb.actions() == [m.menuAction() for m in wanted]:
+            return
+        for act in mb.actions():
+            mb.removeAction(act)
+        for m in wanted:
+            m.menuAction().setVisible(True)
+            mb.addMenu(m)
 
     def _can_save(self):
         if self.state == State.EMPTY or self.image is None or not self.modified:
@@ -652,7 +698,7 @@ class MainWindow(QMainWindow):
         super().keyPressEvent(event)
 
     # ------------------------------------------------------- Image handling
-    def _set_image(self, img, source_name, title_name):
+    def _set_image(self, img, title_name):
         """Replace the displayed image. Caller sets axes/curves afterwards."""
         self._cancel_define(None)
         self._overlay_items.clear()
@@ -660,7 +706,6 @@ class MainWindow(QMainWindow):
         self.scene.clear()
 
         self.image = img
-        self._source_name = source_name
         self._title_name = title_name
         pix = QPixmap.fromImage(img)
         self.image_item = self.scene.addPixmap(pix)
@@ -678,13 +723,13 @@ class MainWindow(QMainWindow):
             path, _ = QFileDialog.getOpenFileName(self, "Import graph image", "", IMAGE_FILTER)
         if not path:
             return
-        reader = QImageReader(path)
-        reader.setAutoTransform(True)  # honour EXIF orientation
-        img = reader.read()
-        if img.isNull():
-            QMessageBox.warning(self, "Import failed", f"Could not read the image:\n{reader.errorString()}")
+        path = os.path.abspath(path)
+        try:
+            img = read_image_file(path)
+            sha = file_sha256(path)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Import failed", f"Could not read the image:\n{exc}")
             return
-        img = img.convertToFormat(QImage.Format.Format_ARGB32)
         if not self._maybe_save():  # offer to save the file being replaced
             return
         self.axes = None
@@ -692,9 +737,11 @@ class MainWindow(QMainWindow):
         self.power_watts = None
         self.load_line = None
         self._template_path = self._graph_path = ""  # new image: no original file name
+        self._image_path, self._image_sha256 = path, sha  # saved files refer to the image by these
+        self._base_template = None
         file_name = path.replace("\\", "/").split("/")[-1]
         self.modified = False
-        self._set_image(img, file_name, file_name)
+        self._set_image(img, file_name)
         self._set_state(State.TEMPLATE_EDIT)  # a graphics file opens into TemplateEdit
         self._add_recent(path)
         self.statusBar().showMessage("Image imported. Next: Template > Define axes.")
@@ -1132,28 +1179,26 @@ class MainWindow(QMainWindow):
             data = self._document_data(TEMPLATE_FORMAT, TEMPLATE_VERSION)  # never has a load line
         else:
             data = self._document_data(GRAPH_FORMAT, GRAPH_VERSION)
+            data["template_path"] = self._base_template  # the template this graph is based on
             data["load_line"] = dict(self.load_line) if self.load_line else None
         if not self._write_json(path, data, what):
             return
         if self.state == State.TEMPLATE_EDIT:
             self._template_path = path
+            self._base_template = os.path.abspath(path)
         else:
             self._graph_path = path
         self._set_modified(False)
         self.statusBar().showMessage(f"Saved: {path}")
 
     def _document_data(self, format_name, version):
-        """Everything a template holds: image, axes, labeled flag, max power curve."""
-        ba = QByteArray()
-        buf = QBuffer(ba)
-        buf.open(QIODevice.OpenModeFlag.WriteOnly)
-        self.image.save(buf, "PNG")
-        buf.close()
+        """Everything a template holds. The image itself is not stored, only its path and
+        a SHA-256 checksum of the file, so it can be found again and verified."""
         return {
             "format": format_name,
             "version": version,
-            "source_name": self._source_name,
-            "image_png_base64": base64.b64encode(ba.data()).decode("ascii"),
+            "image_path": self._image_path,
+            "image_sha256": self._image_sha256,
             "axes": asdict(self.axes) if self.axes else None,
             "axes_labeled": self.axes_labeled,
             "max_power_watts": self.power_watts,
@@ -1188,6 +1233,27 @@ class MainWindow(QMainWindow):
             path,
         )
 
+    def _load_referenced_image(self, data):
+        """Load the image a template / .pcg file refers to, from exactly the stored path, and
+        check it against the stored checksum.
+        Returns (path, sha256, QImage), or None if the image is missing or the checksum differs
+        (the user has been told). Raises OSError / ValueError for unreadable files."""
+        stored = str(data["image_path"])
+        expected = str(data["image_sha256"])
+        if not os.path.isfile(stored):
+            QMessageBox.warning(self, "Image not found", f"The graph image was not found:\n{stored}")
+            return None
+        actual = file_sha256(stored)
+        if actual != expected:
+            QMessageBox.warning(
+                self,
+                "Wrong image",
+                f"The image file doesn't match the one this file was created with "
+                f"(checksum mismatch):\n{stored}",
+            )
+            return None
+        return stored, actual, read_image_file(stored)
+
     def _open_document(self, title, what, file_filter, expected_format, with_load_line, path=None):
         """Shared loader for templates (no load line) and .pcg graphs (with load line).
         Both open into the LoadLineEdit state."""
@@ -1200,9 +1266,10 @@ class MainWindow(QMainWindow):
                 data = json.load(f)
             if data.get("format") != expected_format:
                 raise ValueError(f"This is not a plate curve {what} file.")
-            img = QImage.fromData(base64.b64decode(data["image_png_base64"]))
-            if img.isNull():
-                raise ValueError("The embedded image could not be read.")
+            located = self._load_referenced_image(data)
+            if located is None:
+                return  # image missing or checksum mismatch (already reported)
+            image_path, image_sha, img = located
             axes = None
             if data.get("axes"):
                 axes = AxisCalibration(**{k: float(v) for k, v in data["axes"].items()})
@@ -1210,7 +1277,7 @@ class MainWindow(QMainWindow):
             watts = data.get("max_power_watts")
             watts = None if watts is None else float(watts)
             labeled = bool(data.get("axes_labeled", False))
-            name = str(data.get("source_name", ""))
+            base_template = data.get("template_path") if with_load_line else os.path.abspath(path)
             load_line = None
             if with_load_line and data.get("load_line"):
                 if axes is None:
@@ -1228,7 +1295,11 @@ class MainWindow(QMainWindow):
                     load_line = {"kind": "current", "current_ma": float(ll["current_ma"])}
                 else:
                     raise ValueError("Unknown load line type.")
-        except (OSError, ValueError, KeyError, TypeError) as exc:
+        except (KeyError, TypeError, AttributeError):
+            # a required field is missing or malformed (this includes files from older versions)
+            QMessageBox.warning(self, "Open failed", f"Could not open {what}:\nThe file is invalid.")
+            return
+        except (OSError, ValueError) as exc:
             QMessageBox.warning(self, "Open failed", f"Could not open {what}:\n{exc}")
             return
         if not self._maybe_save():  # offer to save the file being replaced
@@ -1236,7 +1307,9 @@ class MainWindow(QMainWindow):
 
         file_name = path.replace("\\", "/").split("/")[-1]
         self.modified = False
-        self._set_image(img, name or file_name, file_name)  # title shows the file just opened
+        self._set_image(img, file_name)  # title shows the file just opened
+        self._image_path, self._image_sha256 = image_path, image_sha
+        self._base_template = base_template
         self.axes = axes
         self.axes_labeled = labeled
         self.power_watts = watts
