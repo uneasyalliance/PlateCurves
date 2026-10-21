@@ -105,6 +105,11 @@ _draw_load_line and _draw_power_curve both build the same clip rectangle with no
 6. Axis-click steps
 Steps 2 and 3 in _on_view_clicked are nearly the same code, with the same “different position AND value” check and message. A short list of step descriptions plus one loop would do it.
 -------
+pass function/method arguments by name
+-------
+revert by-name call for all single parameter functions/methods except keep 'message=' for _cancel_define() and _commit() because the meaning of the string is not obvious from the call. rename _cancel_define to _cancel_define_axes.
+eliminate fmt() method, just use the f-string directly
+-------
 
 FUTURE:
 AC load line

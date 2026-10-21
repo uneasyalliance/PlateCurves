@@ -325,14 +325,10 @@ def tick_values(a, b, target=8):
     lo, hi = sorted((a, b))
     if hi - lo <= 0:
         return []
-    step = nice_step(hi - lo, target)
+    step = nice_step(span=hi - lo, target=target)
     n0 = math.ceil(lo / step - 1e-9)
     n1 = math.floor(hi / step + 1e-9)
     return [round(n * step, 10) for n in range(n0, n1 + 1)]
-
-
-def fmt(v):
-    return f"{v:.10g}"
 
 
 def file_sha256(path):
@@ -685,7 +681,7 @@ class MainWindow(QMainWindow):
         self._recent = [str(p) for p in (recent or [])][:MAX_RECENT]
 
         self.scene = QGraphicsScene(self)
-        self.view = GraphView(self.scene)
+        self.view = GraphView(scene=self.scene)
         self.setCentralWidget(self.view)
         self.view.clicked.connect(self._on_view_clicked)
         self.view.hovered.connect(self._on_hover)
@@ -711,14 +707,14 @@ class MainWindow(QMainWindow):
         self._file_menu = file_menu
         for kind in OPEN_KINDS:  # Import graph image / Load graph template / Open load line graph
             self._add_action(
-                file_menu, kind.open_title, lambda k=kind: self.open_file(k), kind.shortcut
+                menu=file_menu, text=kind.open_title, slot=lambda k=kind: self.open_file(kind=k), shortcut=kind.shortcut
             )
         self._recent_menu = file_menu.addMenu("Open Recent")
         self._rebuild_recent_menu()
-        self._save_act = self._add_action(file_menu, "Save", self.save, "Ctrl+S")
-        self._close_act = self._add_action(file_menu, "Close", self.close_file, "Ctrl+W")
+        self._save_act = self._add_action(menu=file_menu, text="Save", slot=self.save, shortcut="Ctrl+S")
+        self._close_act = self._add_action(menu=file_menu, text="Close", slot=self.close_file, shortcut="Ctrl+W")
         file_menu.addSeparator()
-        self._add_action(file_menu, "Quit", self.close, "Ctrl+Q")
+        self._add_action(menu=file_menu, text="Quit", slot=self.close, shortcut="Ctrl+Q")
 
         # "Template" menu: axes and max power curve (TemplateEdit only)
         graph_menu = mb.addMenu("&Template")
@@ -726,10 +722,10 @@ class MainWindow(QMainWindow):
         self._define_axes_menu = graph_menu.addMenu("Define axes")
         self._define_axes_acts = [
             self._add_action(
-                self._define_axes_menu, "Label axes", lambda: self.start_define_axes(True)
+                menu=self._define_axes_menu, text="Label axes", slot=lambda: self.start_define_axes(True)
             ),
             self._add_action(
-                self._define_axes_menu, "Use existing labels", lambda: self.start_define_axes(False)
+                menu=self._define_axes_menu, text="Use existing labels", slot=lambda: self.start_define_axes(False)
             ),
         ]
         # Some platforms don't gray out a submenu entry reliably, so while "Define axes" is
@@ -738,36 +734,36 @@ class MainWindow(QMainWindow):
         self._define_axes_off_act.setEnabled(False)
         graph_menu.addAction(self._define_axes_off_act)
         self._remove_axes_act = self._add_action(
-            graph_menu, "Remove Axis Definitions", self.remove_axis_definitions
+            menu=graph_menu, text="Remove Axis Definitions", slot=self.remove_axis_definitions
         )
         self._max_power_act = self._add_action(
-            graph_menu, "Graph max power curve", self.graph_max_power_curve
+            menu=graph_menu, text="Graph max power curve", slot=self.graph_max_power_curve
         )
         self._graph_sep = graph_menu.addSeparator()
         self._clear_power_act = self._add_action(
-            graph_menu, "Clear max power curve", self.clear_power_curves
+            menu=graph_menu, text="Clear max power curve", slot=self.clear_power_curves
         )
 
         # "Load Line" menu: DC load line items (TemplateEdit and LoadLineEdit)
         load_menu = mb.addMenu("&Load Line")
         self._load_line_top_menu = load_menu
         self._load_line_menu = load_menu.addMenu("Draw DC Load Line")
-        self._add_action(self._load_line_menu, "Resistor Loaded", self.draw_resistor_load_line)
-        self._add_action(self._load_line_menu, "Constant Current", self.draw_constant_current_load_line)
+        self._add_action(menu=self._load_line_menu, text="Resistor Loaded", slot=self.draw_resistor_load_line)
+        self._add_action(menu=self._load_line_menu, text="Constant Current", slot=self.draw_constant_current_load_line)
         # Same idea as "Define axes": a plain disabled item stands in for the submenu when
         # drawing isn't available.
         self._draw_off_act = QAction("Draw DC Load Line", self)
         self._draw_off_act.setEnabled(False)
         load_menu.addAction(self._draw_off_act)
         self._clear_load_line_act = self._add_action(
-            load_menu, "Clear DC load line", self.clear_load_line
+            menu=load_menu, text="Clear DC load line", slot=self.clear_load_line
         )
 
         view_menu = mb.addMenu("&View")
         self._view_menu = view_menu
-        self._add_action(view_menu, "Zoom In", lambda: self.view.zoom_by(1.25), "Ctrl+=")
-        self._add_action(view_menu, "Zoom Out", lambda: self.view.zoom_by(0.8), "Ctrl+-")
-        self._add_action(view_menu, "Fit to Window", self.fit_to_window, "Ctrl+0")
+        self._add_action(menu=view_menu, text="Zoom In", slot=lambda: self.view.zoom_by(1.25), shortcut="Ctrl+=")
+        self._add_action(menu=view_menu, text="Zoom Out", slot=lambda: self.view.zoom_by(0.8), shortcut="Ctrl+-")
+        self._add_action(menu=view_menu, text="Fit to Window", slot=self.fit_to_window, shortcut="Ctrl+0")
         self._update_menu_state()  # also decides which menus are on the menu bar
 
     # ------------------------------------------------------- Recent files
@@ -806,7 +802,7 @@ class MainWindow(QMainWindow):
             self._recent = [p for p in self._recent if p != path]
             self._save_recent()
             return
-        self.open_file(kind_for_path(path), path)
+        self.open_file(kind=kind_for_path(path), path=path)
 
     def _update_menu_state(self):
         """Show/hide and enable/gray out the state-dependent menu items.
@@ -852,7 +848,7 @@ class MainWindow(QMainWindow):
         """File > Close: warn about unsaved changes, then return to the Empty state."""
         if self.state == State.EMPTY or not self._maybe_save():
             return
-        self._cancel_define(None)
+        self._cancel_define_axes(message=None)
         self._overlay_items.clear()
         self._temp_items.clear()
         self.scene.clear()
@@ -963,7 +959,7 @@ class MainWindow(QMainWindow):
 
     def keyPressEvent(self, event):
         if event.key() == Qt.Key.Key_Escape and self._pick_step is not None:
-            self._cancel_define("Axis definition cancelled.")
+            self._cancel_define_axes(message="Axis definition cancelled.")
             event.accept()
             return
         super().keyPressEvent(event)
@@ -971,7 +967,7 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------- Image handling
     def _set_image(self, img):
         """Display a new image. self.doc must already be the new document."""
-        self._cancel_define(None)
+        self._cancel_define_axes(message=None)
         self._overlay_items.clear()
         self._temp_items.clear()
         self.scene.clear()
@@ -997,7 +993,7 @@ class MainWindow(QMainWindow):
         if kind is IMAGE_FILE:
             self._open_image(path)
         else:
-            self._open_saved(kind, path)
+            self._open_saved(kind=kind, path=path)
 
     def _open_image(self, path):
         path = os.path.abspath(path)
@@ -1022,14 +1018,14 @@ class MainWindow(QMainWindow):
             return
         if self.doc.axes is not None:
             return  # axes already defined; use Remove Axis Definitions first
-        self._cancel_define(None)
+        self._cancel_define_axes(message=None)
         self._pending = {}
         self._pending_label = label_axes
         self._pick_step = 0
         self.view.set_picking(True)
         self.statusBar().showMessage(DEFINE_PROMPTS[0])
 
-    def _cancel_define(self, message):
+    def _cancel_define_axes(self, message):
         self._pick_step = None
         self._pending = {}
         self.view.set_picking(False)
@@ -1043,7 +1039,7 @@ class MainWindow(QMainWindow):
     def _add_marker(self, pt):
         r = self._font_px() * 0.4
         m = QGraphicsEllipseItem(pt.x() - r, pt.y() - r, 2 * r, 2 * r)
-        m.setPen(self._cosmetic_pen(MARKER_COLOR, 2))
+        m.setPen(self._cosmetic_pen(color=MARKER_COLOR, width=2))
         m.setZValue(5)
         self.scene.addItem(m)
         self._temp_items.append(m)
@@ -1063,9 +1059,9 @@ class MainWindow(QMainWindow):
 
         if step == 0:
             vals = ask_numbers(
-                self,
-                "Origin",
-                [(f"{X_UNITS}:", "0.0"), (f"{Y_UNITS}:", "0.0")],
+                parent=self,
+                title="Origin",
+                fields=[(f"{X_UNITS}:", "0.0"), (f"{Y_UNITS}:", "0.0")],
             )
             if vals is None:
                 self._drop_marker(marker)  # stay on this step; click again
@@ -1074,7 +1070,7 @@ class MainWindow(QMainWindow):
 
         else:  # steps 1 and 2: the X and Y axis reference points
             title, units, coord, o_px, o_val, px_key, val_key = AXIS_POINT_STEPS[step - 1]
-            vals = ask_numbers(self, title, [(f"{units}:", "")])
+            vals = ask_numbers(parent=self, title=title, fields=[(f"{units}:", "")])
             if vals is None:
                 self._drop_marker(marker)  # stay on this step; click again
                 return
@@ -1099,15 +1095,15 @@ class MainWindow(QMainWindow):
             cal = AxisCalibration(**p)
             cal.validate()
         except (TypeError, ValueError) as exc:
-            self._cancel_define(None)
+            self._cancel_define_axes(message=None)
             QMessageBox.warning(self, "Define axes", f"Could not define axes: {exc}")
             return
         labeled = self._pending_label
-        self._cancel_define(None)
+        self._cancel_define_axes(message=None)
         self.doc.axes = cal
         self.doc.axes_labeled = labeled
         self._commit(
-            "Axes defined and labels added." if labeled else "Axes defined (existing image labels kept)."
+            message="Axes defined and labels added." if labeled else "Axes defined (existing image labels kept)."
         )
 
     def remove_axis_definitions(self):
@@ -1116,7 +1112,7 @@ class MainWindow(QMainWindow):
         self.doc.axes = None
         self.doc.axes_labeled = False
         self.view.hide_tip()
-        self._commit("Axis definitions removed. Template > Define axes is available again.")
+        self._commit(message="Axis definitions removed. Template > Define axes is available again.")
 
     def _on_hover(self, scene_pt, vp_pos):
         a = self.doc.axes
@@ -1129,10 +1125,10 @@ class MainWindow(QMainWindow):
         if not (x_lo <= sx <= x_hi and y_lo <= sy <= y_hi):
             self.view.hide_tip()
             return
-        dec_v = reading_decimals(a.x0, a.x1)
-        dec_i = reading_decimals(a.y0, a.y1)
-        text = f"{fmt_fixed(a.px_to_x(sx), dec_v)} V,  {fmt_fixed(a.py_to_y(sy), dec_i)} mA"
-        self.view.show_tip(text, vp_pos)
+        dec_v = reading_decimals(a=a.x0, b=a.x1)
+        dec_i = reading_decimals(a=a.y0, b=a.y1)
+        text = f"{fmt_fixed(v=a.px_to_x(sx), decimals=dec_v)} V,  {fmt_fixed(v=a.py_to_y(sy), decimals=dec_i)} mA"
+        self.view.show_tip(text=text, vp_pos=vp_pos)
 
     def _resistor_line_points(self):
         """Scene endpoints of the resistor-loaded line: (0 V, B+/Ra mA) to (B+ V, 0 mA)."""
@@ -1145,16 +1141,16 @@ class MainWindow(QMainWindow):
         if self.state != State.TEMPLATE_EDIT or self.image is None or self.doc.axes is None:
             return
         vals = ask_numbers(
-            self,
-            "Graph max power curve",
-            [("Max plate dissipation (watts):", "")],
+            parent=self,
+            title="Graph max power curve",
+            fields=[("Max plate dissipation (watts):", "")],
             positive=True,
         )
         if vals is None:
             return
         watts = vals[0]
         self.doc.power_watts = watts  # only one max power curve at a time; replaces any existing one
-        self._commit(f"Max power curve set to {watts:g} W.")
+        self._commit(message=f"Max power curve set to {watts:g} W.")
 
     def clear_power_curves(self):
         if self.state != State.TEMPLATE_EDIT or self.doc.power_watts is None:
@@ -1166,7 +1162,7 @@ class MainWindow(QMainWindow):
         if self.state != State.LOAD_LINE_EDIT or self.doc.load_line is None:
             return
         self.doc.load_line = None
-        self._commit("DC load line cleared.")
+        self._commit(message="DC load line cleared.")
 
     # ------------------------------------------------------- DC load lines
     def _enter_load_line_edit(self):
@@ -1183,26 +1179,26 @@ class MainWindow(QMainWindow):
         line built by make_line(values), and report message(values)."""
         if not self._enter_load_line_edit():
             return
-        vals = ask_numbers(self, title, fields, positive=True)
+        vals = ask_numbers(parent=self, title=title, fields=fields, positive=True)
         if vals is None:
             return
         self.doc.load_line = make_line(vals)
-        self._commit(message(vals))
+        self._commit(message=message(vals))
 
     def draw_resistor_load_line(self):
         self._ask_and_set_load_line(
-            "Resistor Loaded DC Load Line",
-            [(f"Ra (k{OHM}):", ""), ("B+ voltage (V):", "")],
-            lambda v: {"kind": "resistor", "ra_kohm": v[0], "b_plus_v": v[1]},
-            lambda v: f"DC load line drawn: Ra = {v[0]:g} k{OHM}, B+ = {v[1]:g} V.",
+            title="Resistor Loaded DC Load Line",
+            fields=[(f"Ra (k{OHM}):", ""), ("B+ voltage (V):", "")],
+            make_line=lambda v: {"kind": "resistor", "ra_kohm": v[0], "b_plus_v": v[1]},
+            message=lambda v: f"DC load line drawn: Ra = {v[0]:g} k{OHM}, B+ = {v[1]:g} V.",
         )
 
     def draw_constant_current_load_line(self):
         self._ask_and_set_load_line(
-            "Constant Current DC Load Line",
-            [("Current (mA):", "")],
-            lambda v: {"kind": "current", "current_ma": v[0]},
-            lambda v: f"Constant current load line drawn at {v[0]:g} mA.",
+            title="Constant Current DC Load Line",
+            fields=[("Current (mA):", "")],
+            make_line=lambda v: {"kind": "current", "current_ma": v[0]},
+            message=lambda v: f"Constant current load line drawn at {v[0]:g} mA.",
         )
 
     # ------------------------------------------------------------- Drawing
@@ -1257,9 +1253,9 @@ class MainWindow(QMainWindow):
 
     def _draw_axes(self):
         a = self.doc.axes
-        pen = self._cosmetic_pen(AXIS_COLOR, 1.5)
-        self._overlay_line(a.ox, a.oy, a.x1_px, a.oy, pen)
-        self._overlay_line(a.ox, a.oy, a.ox, a.y1_px, pen)
+        pen = self._cosmetic_pen(color=AXIS_COLOR, width=1.5)
+        self._overlay_line(x1=a.ox, y1=a.oy, x2=a.x1_px, y2=a.oy, pen=pen)
+        self._overlay_line(x1=a.ox, y1=a.oy, x2=a.ox, y2=a.y1_px, pen=pen)
         if not self.doc.axes_labeled:
             return
 
@@ -1270,29 +1266,29 @@ class MainWindow(QMainWindow):
         # X ticks hang below the axis, labels centered under them; Y ticks stick out to the
         # left, labels right-aligned against them.
         x_label_h = self._draw_ticks(
-            tick_values(a.x0, a.x1),
-            lambda v, br: (
+            values=tick_values(a=a.x0, b=a.x1),
+            geometry=lambda v, br: (
                 (a.x_to_px(v), a.oy, a.x_to_px(v), a.oy + tick),
                 (a.x_to_px(v) - br.width() / 2, a.oy + tick + pad),
             ),
-            lambda br: br.height(),
-            pen,
+            extent=lambda br: br.height(),
+            pen=pen,
         )
         y_label_w = self._draw_ticks(
-            tick_values(a.y0, a.y1),
-            lambda v, br: (
+            values=tick_values(a=a.y0, b=a.y1),
+            geometry=lambda v, br: (
                 (a.ox - tick, a.y_to_py(v), a.ox, a.y_to_py(v)),
                 (a.ox - tick - pad - br.width(), a.y_to_py(v) - br.height() / 2),
             ),
-            lambda br: br.width(),
-            pen,
+            extent=lambda br: br.width(),
+            pen=pen,
         )
 
-        t = self._overlay_text(X_UNITS, bold=True)
+        t = self._overlay_text(text=X_UNITS, bold=True)
         br = t.boundingRect()
         t.setPos((a.ox + a.x1_px) / 2 - br.width() / 2, a.oy + tick + pad + x_label_h + pad)
 
-        t = self._overlay_text(Y_UNITS, bold=True)
+        t = self._overlay_text(text=Y_UNITS, bold=True)
         br = t.boundingRect()
         cx = a.ox - tick - pad - y_label_w - pad - br.height() / 2
         cy = (a.oy + a.y1_px) / 2
@@ -1316,7 +1312,7 @@ class MainWindow(QMainWindow):
     def _overlay_label(self, text, color, position):
         """Add a text label at position(label_rect) -> (x, y). Labels are not clipped to the
         axes rectangle; they are only kept on the image."""
-        t = self._overlay_text(text, color=color)
+        t = self._overlay_text(text=text, color=color)
         br = t.boundingRect()
         x, y = position(br)
         w, h = self.image.width(), self.image.height()
@@ -1329,7 +1325,7 @@ class MainWindow(QMainWindow):
         extent(label_rect) among the labels."""
         biggest = 0.0
         for v in values:
-            t = self._overlay_text(fmt(v))
+            t = self._overlay_text(text=f"{v:.10g}")
             br = t.boundingRect()
             line, pos = geometry(v, br)
             self._overlay_line(*line, pen)
@@ -1359,13 +1355,13 @@ class MainWindow(QMainWindow):
             p2 = QPointF(clip.right(), y)
 
         self._add_clipped(
-            clip, 2, lambda parent: QGraphicsLineItem(QLineF(p1, p2), parent),
-            self._cosmetic_pen(LOAD_LINE_COLOR, LOAD_LINE_WIDTH),
+            clip=clip, z=2, make_child=lambda parent: QGraphicsLineItem(QLineF(p1, p2), parent),
+            pen=self._cosmetic_pen(color=LOAD_LINE_COLOR, width=LOAD_LINE_WIDTH),
         )
 
         # Label (not clipped to the axes rectangle; only kept on the image)
         seg = clip_segment(
-            p1.x(), p1.y(), p2.x(), p2.y(), clip.left(), clip.top(), clip.right(), clip.bottom()
+            x1=p1.x(), y1=p1.y(), x2=p2.x(), y2=p2.y(), left=clip.left(), top=clip.top(), right=clip.right(), bottom=clip.bottom()
         )
         if seg is None:
             return  # no part of the line is inside the axes rectangle
@@ -1373,14 +1369,14 @@ class MainWindow(QMainWindow):
         if ll["kind"] == "resistor":
             # just above and to the right of the midpoint of the visible part of the line
             self._overlay_label(
-                f"Rp = {ll['ra_kohm']:g} k{OHM}", LOAD_LINE_COLOR,
-                lambda br: ((seg[0] + seg[2]) / 2 + pad, (seg[1] + seg[3]) / 2 - pad - br.height()),
+                text=f"Rp = {ll['ra_kohm']:g} k{OHM}", color=LOAD_LINE_COLOR,
+                position=lambda br: ((seg[0] + seg[2]) / 2 + pad, (seg[1] + seg[3]) / 2 - pad - br.height()),
             )
         else:
             # above the right-hand end of the line
             self._overlay_label(
-                f"Ip = {ll['current_ma']:g} mA", LOAD_LINE_COLOR,
-                lambda br: (seg[2] - br.width() - pad, seg[3] - pad - br.height()),
+                text=f"Ip = {ll['current_ma']:g} mA", color=LOAD_LINE_COLOR,
+                position=lambda br: (seg[2] - br.width() - pad, seg[3] - pad - br.height()),
             )
 
     def _draw_power_curve(self, watts):
@@ -1413,15 +1409,15 @@ class MainWindow(QMainWindow):
             x += step
 
         self._add_clipped(
-            clip, 1, lambda parent: QGraphicsPathItem(path, parent),
-            self._cosmetic_pen(POWER_CURVE_COLOR, POWER_CURVE_WIDTH),
+            clip=clip, z=1, make_child=lambda parent: QGraphicsPathItem(path, parent),
+            pen=self._cosmetic_pen(color=POWER_CURVE_COLOR, width=POWER_CURVE_WIDTH),
         )
 
         if last_visible is not None:
             pad = self._font_px() * 0.3
             self._overlay_label(
-                f"{watts:g} W max", QColor(150, 150, 150),
-                lambda br: (last_visible[0] - br.width() - pad, last_visible[1] + pad),
+                text=f"{watts:g} W max", color=QColor(150, 150, 150),
+                position=lambda br: (last_visible[0] - br.width() - pad, last_visible[1] + pad),
             )
 
     # ------------------------------------------------------------ Templates
@@ -1437,7 +1433,7 @@ class MainWindow(QMainWindow):
         if not path.lower().endswith(kind.ext):
             path += kind.ext
 
-        if not self._write_json(path, self.doc.to_dict(kind), kind.key):
+        if not self._write_json(path=path, data=self.doc.to_dict(kind), what=kind.key):
             return
         self.doc.file_paths[kind.key] = path
         if kind is TEMPLATE_FILE:
@@ -1497,7 +1493,7 @@ class MainWindow(QMainWindow):
             fail(f"The file is not valid JSON: {exc}")
             return
 
-        problems = validate_document(data, kind)
+        problems = validate_document(data=data, kind=kind)
         if problems:
             fail("The file is invalid:\n" + "\n".join(f"  - {p}" for p in problems))
             return
@@ -1507,7 +1503,7 @@ class MainWindow(QMainWindow):
             if located is None:
                 return  # image missing or checksum failure (already reported)
             _, image_sha, img = located
-            doc = Document.from_dict(data, kind, path)
+            doc = Document.from_dict(data=data, kind=kind, path=path)
             doc.image_sha256 = image_sha  # the checksum as computed (lower case)
         except (OSError, ValueError) as exc:
             fail(f"The file's data could not be used: {exc}")
