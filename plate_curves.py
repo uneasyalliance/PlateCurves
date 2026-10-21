@@ -96,6 +96,8 @@ GRAPH_FILTER = f"Plate Curve Graph (*{GRAPH_EXT})"
 GRAPH_FORMAT = "plate-curve-graph"
 GRAPH_VERSION = VERSION
 MAX_RECENT = 8  # entries kept in File > Open Recent
+ZOOM_MAX = 10.0  # zoom in up to 10 times the baseline size (original size, or the fitted size)
+ZOOM_MIN = 0.25  # zoom out to 1/4 of the baseline size
 
 class State(Enum):
     """What the application is currently doing with the loaded document.
@@ -417,6 +419,7 @@ class GraphView(QGraphicsView):
         self.viewport().setMouseTracking(True)
         self._picking = False
         self._pan_start = None
+        self._zoom_base = 1.0  # size the zoom limits are measured from (1.0 = original image size)
 
         # Small tooltip-style readout, positioned by hand (above and right of the pointer)
         self._tip = QLabel(self.viewport())
@@ -454,9 +457,38 @@ class GraphView(QGraphicsView):
             self.pointer_left.emit()
         return super().viewportEvent(event)
 
-    def wheelEvent(self, event):
-        factor = 1.15 if event.angleDelta().y() > 0 else 1 / 1.15
+    def zoom_scale(self):
+        """Current zoom relative to the original image size (1.0 = original pixels)."""
+        return self.transform().m11()
+
+    def zoom_by(self, factor):
+        """Zoom by a factor. The zoom limits are ZOOM_MIN .. ZOOM_MAX times the baseline size.
+        A step that crosses a limit is applied in full, but once a limit has been exceeded
+        no further zooming in that direction is allowed."""
+        current = self.zoom_scale()
+        if current <= 0:
+            return
+        lo, hi = self._zoom_base * ZOOM_MIN, self._zoom_base * ZOOM_MAX
+        eps = 1e-9
+        if factor > 1 and current > hi * (1 + eps):
+            return  # already beyond the enlarge limit
+        if factor < 1 and current < lo * (1 - eps):
+            return  # already beyond the shrink limit
         self.scale(factor, factor)
+
+    def fit_item(self, item):
+        """Fit an item to the window, ignoring the zoom limits. The baseline for the limits is
+        the original size, unless fitting needed a size outside the limits; then the fitted
+        size becomes the baseline."""
+        self.fitInView(item, Qt.AspectRatioMode.KeepAspectRatio)
+        fitted = self.zoom_scale()
+        if ZOOM_MIN <= fitted <= ZOOM_MAX:
+            self._zoom_base = 1.0
+        else:
+            self._zoom_base = fitted
+
+    def wheelEvent(self, event):
+        self.zoom_by(1.15 if event.angleDelta().y() > 0 else 1 / 1.15)
 
     def mousePressEvent(self, event):
         btn = event.button()
@@ -613,8 +645,8 @@ class MainWindow(QMainWindow):
 
         view_menu = mb.addMenu("&View")
         self._view_menu = view_menu
-        self._add_action(view_menu, "Zoom In", lambda: self.view.scale(1.25, 1.25), "Ctrl+=")
-        self._add_action(view_menu, "Zoom Out", lambda: self.view.scale(0.8, 0.8), "Ctrl+-")
+        self._add_action(view_menu, "Zoom In", lambda: self.view.zoom_by(1.25), "Ctrl+=")
+        self._add_action(view_menu, "Zoom Out", lambda: self.view.zoom_by(0.8), "Ctrl+-")
         self._add_action(view_menu, "Fit to Window", self.fit_to_window, "Ctrl+0")
         self._update_menu_state()  # also decides which menus are on the menu bar
 
@@ -813,7 +845,7 @@ class MainWindow(QMainWindow):
 
     def fit_to_window(self):
         if self.image_item is not None:
-            self.view.fitInView(self.image_item, Qt.AspectRatioMode.KeepAspectRatio)
+            self.view.fit_item(self.image_item)
 
     def keyPressEvent(self, event):
         if event.key() == Qt.Key.Key_Escape and self._pick_step is not None:

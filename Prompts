@@ -87,6 +87,8 @@ Opening the new formt template file is working fine, but opening a new format lo
 --------
 After checking again, that was an old format file, a new format file opens ok. There was a problem that the last new format .pcg file didn't appear in the recent list. Also, add a menu item to clear the recent file list.
 --------
+implement some zoom limits: no more than 8 times bigger or more than 2 times smaller than the original.
+--------
 
 
 FUTURE:
