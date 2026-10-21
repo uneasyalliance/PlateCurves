@@ -14,13 +14,7 @@ States: Empty -> TemplateEdit (graphics file opened) -> LoadLineEdit (draw a loa
 Requires:  pip install PySide6
 Run:       python plate_curve_grapher.py
 
-Mouse:  left click   = pick a point (only while defining axes)
-        left drag    = pan
-        right click  = menu: show / hide axes and max power curve; define / remove them
-                       (define / remove only in TemplateEdit)
-        wheel        = zoom
-        hover        = V / I readout while the pointer is inside the axes area
-        Esc          = cancel axis definition
+Mouse and keyboard: see the Help menu (the text depends on the platform it is run on).
 """
 import hashlib
 import json
@@ -90,6 +84,16 @@ OHM = "Ω"
 
 VERSION = "0.1"  # unreleased / unstable: kept at 0.1 for now, and file versions are not checked
 MAX_RECENT = 8  # entries kept in File > Open Recent
+WHEEL_ZOOM_STEP = 1.15  # zoom factor of one wheel notch (Ctrl/Cmd + wheel)
+
+# Keyboard shortcuts. Qt shows "Ctrl" as Cmd on macOS and swaps the keys itself.
+SC_SAVE = "Ctrl+S"
+SC_SAVE_AS = "Ctrl+Shift+S"
+SC_CLOSE = "Ctrl+W"
+SC_QUIT = "Ctrl+Q"
+SC_FIT = "Ctrl+0"
+SC_ZOOM_IN = [QKeySequence.StandardKey.ZoomIn, "Ctrl+="]  # the platform's zoom-in key, and the
+SC_ZOOM_OUT = [QKeySequence.StandardKey.ZoomOut, "Ctrl+-"]  # unshifted "=" / "-" keys as well
 ZOOM_MAX = 10.0  # zoom in up to 10 times the baseline size (original size, or the fitted size)
 ZOOM_MIN = 0.25  # zoom out to 1/4 of the baseline size
 
@@ -552,6 +556,68 @@ def ask_numbers(parent, title, fields, positive=False):
 # --------------------------------------------------------------------------
 # Graphics view with zoom, pan and point picking
 # --------------------------------------------------------------------------
+def mouse_help(platform):
+    """Description of the mouse and trackpad behavior, in the terms of the given platform
+    (a sys.platform value)."""
+    mac = platform == "darwin"
+    windows = platform.startswith("win")
+    mod = "Cmd" if mac else "Ctrl"
+    lines = [
+        "Click: pick a point (while axes are being defined).",
+        "Hold Space and drag: pan the image. Dragging without Space does not pan.",
+        "Mouse wheel: scroll up and down.",
+        "Shift + wheel: scroll left and right.",
+        f"{mod} + wheel: zoom in and out around the pointer.",
+        "Right click: menu to show / hide the axes and the max power curve, and (in template "
+        "editing) to define or remove them.",
+        "Hover inside the axes area: V and I readout at the pointer.",
+        "Scroll bars: appear when the image is larger than the window.",
+    ]
+    if mac:
+        lines += [
+            "Trackpad: two-finger swipe scrolls in any direction.",
+            "Trackpad: pinch to zoom.",
+        ]
+    elif windows:
+        lines += [
+            "Touchpad: two-finger swipe scrolls in any direction.",
+            "Touchpad: pinch to zoom (precision touchpads send this as Ctrl + wheel).",
+        ]
+    else:
+        lines += [
+            "Touchpad: two-finger swipe scrolls in any direction.",
+            "Touchpad: pinch to zoom works where your desktop passes pinch gestures to "
+            "applications; it often acts like Ctrl + wheel.",
+        ]
+    return "\n".join("\u2022 " + line for line in lines)
+
+
+def keyboard_help(key):
+    """Description of the keyboard shortcuts. key(shortcut) gives a shortcut as the platform
+    writes it (Cmd symbols on macOS, Ctrl+ elsewhere)."""
+
+    def keys(shortcuts):
+        return " or ".join(dict.fromkeys(key(k) for k in shortcuts))  # without repeats
+
+    lines = [
+        "Arrow keys: scroll the image a little.",
+        "Page Up / Page Down: scroll the image a page.",
+        "Space (hold): lets you pan by dragging with the mouse.",
+        "Esc: cancel defining axes.",
+        f"{keys(SC_ZOOM_IN)}: zoom in.",
+        f"{keys(SC_ZOOM_OUT)}: zoom out.",
+        f"{key(SC_FIT)}: fit the image to the window.",
+    ]
+    lines += [f"{key(k.shortcut)}: {k.open_title}." for k in OPEN_KINDS]
+    lines += [
+        f"{key(SC_SAVE)}: save.",
+        f"{key(SC_SAVE_AS)}: save as.",
+        f"{key(SC_CLOSE)}: close the file.",
+        f"{key(SC_QUIT)}: quit.",
+    ]
+    return "\n".join("\u2022 " + line for line in lines)
+
+
 class GraphView(QGraphicsView):
     clicked = Signal(QPointF)  # scene coordinates, emitted only while picking
     hovered = Signal(QPointF, object)  # scene point, viewport QPoint (not emitted while panning)
@@ -571,7 +637,9 @@ class GraphView(QGraphicsView):
         self.setMouseTracking(True)
         self.viewport().setMouseTracking(True)
         self._picking = False
+        self._space_down = False  # Space held: dragging pans
         self._pan_start = None
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)  # so the arrow keys and Space work
         self._zoom_base = 1.0  # size the zoom limits are measured from (1.0 = original image size)
 
         # Small tooltip-style readout, positioned by hand (above and right of the pointer)
@@ -585,7 +653,16 @@ class GraphView(QGraphicsView):
 
     def set_picking(self, on):
         self._picking = on
-        if on:
+        self._update_cursor()
+
+    def _update_cursor(self):
+        """Closed hand while panning, open hand while Space is held, a crosshair while picking
+        points, otherwise the standard arrow."""
+        if self._pan_start is not None:
+            self.viewport().setCursor(Qt.CursorShape.ClosedHandCursor)
+        elif self._space_down:
+            self.viewport().setCursor(Qt.CursorShape.OpenHandCursor)
+        elif self._picking:
             self.viewport().setCursor(Qt.CursorShape.CrossCursor)
         else:
             self.viewport().unsetCursor()  # back to the standard arrow
@@ -608,6 +685,13 @@ class GraphView(QGraphicsView):
     def viewportEvent(self, event):
         if event.type() == QEvent.Type.Leave:
             self.pointer_left.emit()
+        elif (
+            event.type() == QEvent.Type.NativeGesture
+            and event.gestureType() == Qt.NativeGestureType.ZoomNativeGesture
+        ):
+            self.zoom_by(1.0 + event.value())  # trackpad pinch
+            event.accept()
+            return True
         return super().viewportEvent(event)
 
     def zoom_scale(self):
@@ -641,17 +725,61 @@ class GraphView(QGraphicsView):
             self._zoom_base = fitted
 
     def wheelEvent(self, event):
-        self.zoom_by(1.15 if event.angleDelta().y() > 0 else 1 / 1.15)
+        """Ctrl + wheel (Cmd + wheel on macOS) zooms, Shift + wheel scrolls sideways, and the
+        wheel or a trackpad swipe scrolls as usual for the platform."""
+        self.pointer_left.emit()  # the readout would be out of date
+        delta = event.angleDelta()
+        modifiers = event.modifiers()
+        if modifiers & Qt.KeyboardModifier.ControlModifier:  # Cmd on macOS, Ctrl elsewhere
+            self.zoom_by(WHEEL_ZOOM_STEP ** (delta.y() / 120))
+            event.accept()
+        elif modifiers & Qt.KeyboardModifier.ShiftModifier:
+            # Some systems already turn Shift + wheel into a sideways wheel; others don't
+            amount = delta.x() or delta.y()
+            pixels = event.pixelDelta().x() or event.pixelDelta().y()
+            bar = self.horizontalScrollBar()
+            if not pixels:
+                pixels = amount / 120 * QApplication.wheelScrollLines() * bar.singleStep()
+            bar.setValue(bar.value() - round(pixels))
+            event.accept()
+        else:
+            super().wheelEvent(event)
 
-    def mousePressEvent(self, event):
-        btn = event.button()
-        if self._picking and btn == Qt.MouseButton.LeftButton:
-            self.clicked.emit(self.mapToScene(event.position().toPoint()))
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key.Key_Space:
+            if not event.isAutoRepeat():
+                self._space_down = True
+                self._update_cursor()
             event.accept()
             return
-        if btn == Qt.MouseButton.LeftButton:
+        super().keyPressEvent(event)
+
+    def keyReleaseEvent(self, event):
+        if event.key() == Qt.Key.Key_Space:
+            if not event.isAutoRepeat():
+                self._space_down = False
+                self._update_cursor()
+            event.accept()
+            return
+        super().keyReleaseEvent(event)
+
+    def focusOutEvent(self, event):
+        # A released Space key would never be seen
+        self._space_down = False
+        self._pan_start = None
+        self._update_cursor()
+        super().focusOutEvent(event)
+
+    def mousePressEvent(self, event):
+        left = event.button() == Qt.MouseButton.LeftButton
+        if left and self._space_down:  # Space + drag pans
             self._pan_start = event.position().toPoint()
             self.pointer_left.emit()  # hide the readout while panning
+            self._update_cursor()
+            event.accept()
+            return
+        if left and self._picking:
+            self.clicked.emit(self.mapToScene(event.position().toPoint()))
             event.accept()
             return
         super().mousePressEvent(event)
@@ -677,6 +805,7 @@ class GraphView(QGraphicsView):
     def mouseReleaseEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton and self._pan_start is not None:
             self._pan_start = None
+            self._update_cursor()
             event.accept()
             return
         super().mouseReleaseEvent(event)
@@ -712,6 +841,7 @@ class MainWindow(QMainWindow):
         self.view.clicked.connect(self._on_view_clicked)
         self.view.hovered.connect(self._on_hover)
         self.view.pointer_left.connect(self.view.hide_tip)
+        self.view.setFocus()
         self.view.context_requested.connect(self._show_context_menu)
 
         self._build_menus()
@@ -723,7 +853,8 @@ class MainWindow(QMainWindow):
         act = QAction(text, self)
         act.triggered.connect(lambda _checked=False, s=slot: s())
         if shortcut:
-            act.setShortcut(QKeySequence(shortcut))
+            keys = shortcut if isinstance(shortcut, list) else [shortcut]
+            act.setShortcuts([QKeySequence(k) for k in keys])
         menu.addAction(act)
         return act
 
@@ -738,13 +869,13 @@ class MainWindow(QMainWindow):
             )
         self._recent_menu = file_menu.addMenu("Open Recent")
         self._rebuild_recent_menu()
-        self._save_act = self._add_action(menu=file_menu, text="Save", slot=self.save, shortcut="Ctrl+S")
+        self._save_act = self._add_action(menu=file_menu, text="Save", slot=self.save, shortcut=SC_SAVE)
         self._save_as_act = self._add_action(
-            menu=file_menu, text="Save As...", slot=self.save_as, shortcut="Ctrl+Shift+S"
+            menu=file_menu, text="Save As...", slot=self.save_as, shortcut=SC_SAVE_AS
         )
-        self._close_act = self._add_action(menu=file_menu, text="Close", slot=self.close_file, shortcut="Ctrl+W")
+        self._close_act = self._add_action(menu=file_menu, text="Close", slot=self.close_file, shortcut=SC_CLOSE)
         file_menu.addSeparator()
-        self._add_action(menu=file_menu, text="Quit", slot=self.close, shortcut="Ctrl+Q")
+        self._add_action(menu=file_menu, text="Quit", slot=self.close, shortcut=SC_QUIT)
 
         # "Template" menu: axes and max power curve (TemplateEdit only)
         graph_menu = mb.addMenu("&Template")
@@ -780,9 +911,15 @@ class MainWindow(QMainWindow):
 
         view_menu = mb.addMenu("&View")
         self._view_menu = view_menu
-        self._add_action(menu=view_menu, text="Zoom In", slot=lambda: self.view.zoom_by(1.25), shortcut="Ctrl+=")
-        self._add_action(menu=view_menu, text="Zoom Out", slot=lambda: self.view.zoom_by(0.8), shortcut="Ctrl+-")
-        self._add_action(menu=view_menu, text="Fit to Window", slot=self.fit_to_window, shortcut="Ctrl+0")
+        self._add_action(menu=view_menu, text="Zoom In", slot=lambda: self.view.zoom_by(1.25), shortcut=SC_ZOOM_IN)
+        self._add_action(menu=view_menu, text="Zoom Out", slot=lambda: self.view.zoom_by(0.8), shortcut=SC_ZOOM_OUT)
+        self._add_action(menu=view_menu, text="Fit to Window", slot=self.fit_to_window, shortcut=SC_FIT)
+
+        help_menu = mb.addMenu("&Help")
+        self._help_menu = help_menu
+        self._add_action(menu=help_menu, text="About Plate Curve Grapher", slot=self.show_about)
+        self._add_action(menu=help_menu, text="Mouse", slot=self.show_mouse_help)
+        self._add_action(menu=help_menu, text="Keyboard", slot=self.show_keyboard_help)
         self._update_menu_state()  # also decides which menus are on the menu bar
 
     # ------------------------------------------------------- Recent files
@@ -888,6 +1025,7 @@ class MainWindow(QMainWindow):
             wanted.append(self._load_line_top_menu)
         if self.state != State.EMPTY:
             wanted.append(self._view_menu)
+        wanted.append(self._help_menu)
 
         mb = self.menuBar()
         if mb.actions() == [m.menuAction() for m in wanted]:
@@ -975,6 +1113,29 @@ class MainWindow(QMainWindow):
     def fit_to_window(self):
         if self.image_item is not None:
             self.view.fit_item(self.image_item)
+
+    # ------------------------------------------------------------------ Help
+    def show_about(self):
+        QMessageBox.about(
+            self,
+            "About Plate Curve Grapher",
+            f"Plate Curve Grapher {VERSION}\n\n"
+            "Calibrate the axes of an image of an electronic device's plate characteristic "
+            "graph, overlay a maximum power dissipation curve, draw DC load lines, and save "
+            "the result as a re-usable template or a load line graph.\n\n"
+            "Written by Claude, an AI assistant made by Anthropic, using Python and PySide6.",
+        )
+
+    def show_mouse_help(self):
+        QMessageBox.information(self, "Mouse", mouse_help(platform=sys.platform))
+
+    def show_keyboard_help(self):
+        native = QKeySequence.SequenceFormat.NativeText
+        QMessageBox.information(
+            self,
+            "Keyboard",
+            keyboard_help(key=lambda k: QKeySequence(k).toString(native)),
+        )
 
     def keyPressEvent(self, event):
         if event.key() == Qt.Key.Key_Escape and self._pick_step is not None:
