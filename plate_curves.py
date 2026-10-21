@@ -28,7 +28,6 @@ import sys
 import traceback
 from dataclasses import asdict, dataclass, field
 from enum import Enum
-from typing import Optional
 
 from PySide6.QtCore import (
     QEvent,
@@ -90,6 +89,7 @@ VERSION = "0.1"  # unreleased / unstable: kept at 0.1 for now, and file versions
 MAX_RECENT = 8  # entries kept in File > Open Recent
 ZOOM_MAX = 10.0  # zoom in up to 10 times the baseline size (original size, or the fitted size)
 ZOOM_MIN = 0.25  # zoom out to 1/4 of the baseline size
+
 
 class State(Enum):
     """What the application is currently doing with the loaded document.
@@ -245,14 +245,14 @@ class Document:
 
     image_path: str = ""  # graphics file behind the displayed image
     image_sha256: str = ""  # checksum of that file; saved files store both
-    axes: Optional[AxisCalibration] = None
+    axes: AxisCalibration | None = None
     axes_labeled: bool = False
-    power_watts: Optional[float] = None  # max-power value in watts, or None if no curve
+    power_watts: float | None = None  # max-power value in watts, or None if no curve
     # DC load line, or None. Only stored in .pcg files, never in templates.
     #   {"kind": "resistor", "ra_kohm": float, "b_plus_v": float}
     #   {"kind": "current", "current_ma": float}
-    load_line: Optional[dict] = None
-    base_template: Optional[str] = None  # template file a .pcg is based on (stored in .pcg)
+    load_line: dict | None = None
+    base_template: str | None = None  # template file a .pcg is based on (stored in .pcg)
     title_name: str = ""  # name of the file loaded last (shown in the window title)
     modified: bool = False  # True if the file has unsaved changes
     # Where each kind of file was last opened from / saved to (FileKind.key -> path); used as
@@ -739,7 +739,7 @@ class MainWindow(QMainWindow):
         self._max_power_act = self._add_action(
             menu=graph_menu, text="Graph max power curve", slot=self.graph_max_power_curve
         )
-        self._graph_sep = graph_menu.addSeparator()
+        graph_menu.addSeparator()
         self._clear_power_act = self._add_action(
             menu=graph_menu, text="Clear max power curve", slot=self.clear_power_curves
         )

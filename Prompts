@@ -110,6 +110,8 @@ pass function/method arguments by name
 revert by-name call for all single parameter functions/methods except keep 'message=' for _cancel_define() and _commit() because the meaning of the string is not obvious from the call. rename _cancel_define to _cancel_define_axes.
 eliminate fmt() method, just use the f-string directly
 -------
+lint fixes
+-------
 
 FUTURE:
 AC load line
