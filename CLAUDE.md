@@ -64,6 +64,19 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   scroll. Pan by grabbing only with Space+drag; dragging without Space does not pan.
 - A plain click picks points while a multi-step operation (defining axes) asks for them. More
   point definitions are expected later, so keep that code general.
+- Defining axes animates the view (about 1 s each, `AUTO_ZOOM` = 5x the fit size; 6x was judged
+  too tight, 4x was the earlier try) to where the next point is expected: the image's bottom left corner flush with the
+  window's for the origin; right edge flush, level with the origin, for the X point; top edge
+  flush, above the origin, for the Y point (`anchored_center`). Esc keeps the current zoom/pan;
+  finishing zooms back to fit the image. Wheel, Space+drag or zoom commands interrupt it; clicks
+  during it are ignored. Each picked point is shown as a circle with full-diameter cross-hairs
+  (children of the circle, so they share its lifetime).
+- The window always opens 4:3, as tall as the main screen's usable area allows
+  (`default_window_size`), centered. Its size and position are deliberately not saved.
+- Point-picking uses a custom crosshair cursor (thin dark line with a light edge) drawn as big
+  on the screen as a picked point's circle at the current zoom (`MARKER_RADIUS` x font size;
+  limited to `CROSSHAIR_MIN`..`CROSSHAIR_MAX`), updated when the zoom changes. The value popups
+  are placed above and to the right of the picked point, clear of its marker (`popup_position`: flips left/below when there is no room).
 - Hover inside the axes rectangle shows a fixed-decimals "V / I" tooltip.
 - Help menu: About, Mouse, Keyboard (two-column tables, Esc closes, text matches the platform
   running).

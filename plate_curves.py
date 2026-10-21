@@ -26,18 +26,22 @@ from dataclasses import asdict, dataclass, field
 from enum import Enum
 
 from PySide6.QtCore import (
+    QEasingCurve,
     QEvent,
     QLineF,
     QPointF,
+    QRect,
     QRectF,
     QSettings,
     Qt,
     Signal,
+    QVariantAnimation,
 )
 from PySide6.QtGui import (
     QAction,
     QBrush,
     QColor,
+    QCursor,
     QFont,
     QImage,
     QImageReader,
@@ -46,6 +50,7 @@ from PySide6.QtGui import (
     QPainterPath,
     QPen,
     QPixmap,
+    QTransform,
 )
 from PySide6.QtWidgets import (
     QApplication,
@@ -87,6 +92,12 @@ OHM = "Ω"
 VERSION = "0.1"  # unreleased / unstable: kept at 0.1 for now, and file versions are not checked
 MAX_RECENT = 8  # entries kept in File > Open Recent
 WHEEL_ZOOM_STEP = 1.15  # zoom factor of one wheel notch (Ctrl/Cmd + wheel)
+AUTO_ZOOM = 5.0  # while defining axes, zoom this many times the "fit the image" size
+WINDOW_FRAME_HEIGHT = 32  # room for a window's title bar above its contents
+MARKER_RADIUS = 0.4  # radius of a picked point's circle, as a fraction of the label font size
+CROSSHAIR_MIN = 17  # smallest and largest size (logical pixels, odd) of the picking cursor
+CROSSHAIR_MAX = 129
+AUTO_ZOOM_MS = 1000  # duration of one automatic zoom / pan
 
 # Keyboard shortcuts. Qt shows "Ctrl" as Cmd on macOS and swaps the keys itself.
 SC_SAVE = "Ctrl+S"
@@ -502,11 +513,32 @@ def clip_segment(x1, y1, x2, y2, left, top, right, bottom):
 # --------------------------------------------------------------------------
 # Number entry dialog (plain text boxes, no spin-box arrows)
 # --------------------------------------------------------------------------
-def ask_numbers(parent, title, fields, positive=False):
+def popup_position(point, size, area, clearance):
+    """Top left corner for a popup of `size` (width, height, title bar included) that stays out
+    of the way of `point` (x, y), inside `area` (left, top, right, bottom): above and to the
+    right of the point, `clearance` away from it; moved to the other side of the point if
+    there is no room on that side."""
+    width, height = size
+    left, top, right, bottom = area
+    px, py = point
+    x = px + clearance
+    if x + width > right:
+        x = px - clearance - width  # no room to the right: put it to the left
+    y = py - clearance - height
+    if y < top:
+        y = py + clearance  # no room above: put it below
+    x = max(left, min(x, right - width))
+    y = max(top, min(y, bottom - height))
+    return x, y
+
+
+def ask_numbers(parent, title, fields, positive=False, near=None, clearance=0):
     """Modal popup with one ordinary text box per (label, default_text) pair.
 
     Returns a list of floats (one per field), or None if the user cancels.
     An empty default_text gives an empty box.
+    If `near` (a screen position) is given, the popup is placed above and to the right of it,
+    `clearance` pixels away, so it does not cover that spot.
     """
     dlg = QDialog(parent)
     dlg.setWindowTitle(title)
@@ -550,6 +582,17 @@ def ask_numbers(parent, title, fields, positive=False):
     buttons.accepted.connect(on_accept)
     edits[0].setFocus()
     edits[0].selectAll()
+    if near is not None:
+        dlg.adjustSize()
+        screen = QApplication.screenAt(near) or QApplication.primaryScreen()
+        area = screen.availableGeometry()
+        x, y = popup_position(
+            point=(near.x(), near.y()),
+            size=(dlg.width(), dlg.height() + WINDOW_FRAME_HEIGHT),
+            area=(area.left(), area.top(), area.right(), area.bottom()),
+            clearance=clearance,
+        )
+        dlg.move(x, y)
     if dlg.exec() == QDialog.DialogCode.Accepted:
         return list(result)
     return None
@@ -558,6 +601,40 @@ def ask_numbers(parent, title, fields, positive=False):
 # --------------------------------------------------------------------------
 # Graphics view with zoom, pan and point picking
 # --------------------------------------------------------------------------
+def blend_view(start_scale, end_scale, start_center, end_center, t):
+    """The view part of the way (t = 0..1) from one zoom and center to another: (scale, x, y).
+    The zoom changes by the same factor in equal times, so it looks even."""
+    scale = start_scale * (end_scale / start_scale) ** t
+    x = start_center[0] + (end_center[0] - start_center[0]) * t
+    y = start_center[1] + (end_center[1] - start_center[1]) * t
+    return scale, x, y
+
+
+def default_window_size(available_width, available_height):
+    """Width and height of the first window's contents: 4:3, as tall as the screen's usable
+    area allows (leaving room for the title bar), but no wider than that area."""
+    height = available_height - WINDOW_FRAME_HEIGHT
+    width = height * 4 // 3
+    if width > available_width:
+        width = available_width
+        height = width * 3 // 4
+    return width, height
+
+
+def anchored_center(low, high, half, where):
+    """One coordinate of the center of a view that shows `half` on each side of it, kept inside
+    the range low..high. `where` is "low" or "high" (that end of the range is flush with that
+    edge of the view) or a coordinate to center on (moved only as far as needed to stay inside
+    the range). If the view is larger than the range, the middle of the range."""
+    if high - low <= 2 * half:
+        return (low + high) / 2
+    if where == "low":
+        return low + half
+    if where == "high":
+        return high - half
+    return min(max(where, low + half), high - half)
+
+
 def mouse_help_rows(platform):
     """(mouse action, what it does) rows for the Help > Mouse popup, in the terms of the given
     platform (a sys.platform value). A row whose second item is None is a bold heading."""
@@ -628,6 +705,8 @@ class GraphView(QGraphicsView):
         self.viewport().setMouseTracking(True)
         self._picking = False
         self._space_down = False  # Space held: dragging pans
+        self._animation = None  # running automatic zoom / pan, if any
+        self._marker_diameter = 0.0
         self._pan_start = None
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)  # so the arrow keys and Space work
         self._zoom_base = 1.0  # size the zoom limits are measured from (1.0 = original image size)
@@ -653,9 +732,39 @@ class GraphView(QGraphicsView):
         elif self._space_down:
             self.viewport().setCursor(Qt.CursorShape.OpenHandCursor)
         elif self._picking:
-            self.viewport().setCursor(Qt.CursorShape.CrossCursor)
+            self.viewport().setCursor(self._crosshair_cursor())
         else:
             self.viewport().unsetCursor()  # back to the standard arrow
+
+    def set_marker_diameter(self, diameter):
+        """Size (scene pixels) of a picked point's circle; the picking cursor matches it."""
+        self._marker_diameter = diameter
+        self._update_cursor()
+
+    def _crosshair_size(self):
+        """Size of the picking cursor: as big on the screen as a picked point's circle is at the
+        current zoom (within limits), and odd so that the lines cross in the middle of a pixel."""
+        size = round(self._marker_diameter * self.zoom_scale())
+        return max(CROSSHAIR_MIN, min(size, CROSSHAIR_MAX)) // 2 * 2 + 1
+
+    def _crosshair_cursor(self):
+        """A large crosshair: a thin dark line with a light edge so it shows on any background.
+        Its hot spot (the default, the middle of the picture) is where the lines cross."""
+        ratio = self.devicePixelRatioF()
+        size = self._crosshair_size()
+        pixmap = QPixmap(round(size * ratio), round(size * ratio))
+        pixmap.setDevicePixelRatio(ratio)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(pixmap)
+        mid = size / 2  # the middle of the center pixel
+        for color, width in ((QColor(255, 255, 255), 3), (QColor(0, 0, 0), 1)):
+            pen = QPen(color)
+            pen.setWidthF(width)
+            painter.setPen(pen)
+            painter.drawLine(QPointF(0, mid), QPointF(size, mid))
+            painter.drawLine(QPointF(mid, 0), QPointF(mid, size))
+        painter.end()
+        return QCursor(pixmap)
 
     def show_tip(self, text, vp_pos):
         self._tip.setText(text)
@@ -692,6 +801,7 @@ class GraphView(QGraphicsView):
         """Zoom by a factor. The zoom limits are ZOOM_MIN .. ZOOM_MAX times the baseline size.
         A step that crosses a limit is applied in full, but once a limit has been exceeded
         no further zooming in that direction is allowed."""
+        self.stop_animation()
         current = self.zoom_scale()
         if current <= 0:
             return
@@ -702,22 +812,77 @@ class GraphView(QGraphicsView):
         if factor < 1 and current < lo * (1 - eps):
             return  # already beyond the shrink limit
         self.scale(factor, factor)
+        self._update_cursor()  # the picking cursor follows the zoom
 
     def fit_item(self, item):
-        """Fit an item to the window, ignoring the zoom limits. The baseline for the limits is
-        the original size, unless fitting needed a size outside the limits; then the fitted
-        size becomes the baseline."""
+        """Fit an item to the window, ignoring the zoom limits."""
+        self.stop_animation()
         self.fitInView(item, Qt.AspectRatioMode.KeepAspectRatio)
-        fitted = self.zoom_scale()
-        if ZOOM_MIN <= fitted <= ZOOM_MAX:
-            self._zoom_base = 1.0
-        else:
-            self._zoom_base = fitted
+        self._update_zoom_base()
+        self._update_cursor()
+
+    def _update_zoom_base(self):
+        """The baseline for the zoom limits is the original size, unless the current size is
+        outside the limits (it was fitted or zoomed automatically); then the current size
+        becomes the baseline."""
+        current = self.zoom_scale()
+        self._zoom_base = 1.0 if ZOOM_MIN <= current <= ZOOM_MAX else current
+
+    def is_animating(self):
+        return self._animation is not None
+
+    def stop_animation(self):
+        if self._animation is not None:
+            animation, self._animation = self._animation, None
+            animation.stop()
+            animation.deleteLater()
+
+    def animate_to(self, x, y, bounds, magnification):
+        """Smoothly zoom and pan (taking AUTO_ZOOM_MS) to `magnification` times the zoom that
+        fits `bounds` (a QRectF) in the window. x and y say what is in the middle of the window
+        horizontally and vertically: a scene coordinate, or "low" / "high" to put that edge of
+        `bounds` against that edge of the window (see anchored_center)."""
+        self.stop_animation()
+        view = self.viewport().size()
+        if bounds.isEmpty() or view.width() <= 0 or view.height() <= 0:
+            return
+        fit = min(view.width() / bounds.width(), view.height() / bounds.height())
+        start_scale = self.zoom_scale()
+        start_center = self.mapToScene(self.viewport().rect().center())
+        start = (start_center.x(), start_center.y())
+        end_scale = fit * magnification
+        end = (
+            anchored_center(bounds.left(), bounds.right(), view.width() / 2 / end_scale, x),
+            anchored_center(bounds.top(), bounds.bottom(), view.height() / 2 / end_scale, y),
+        )
+
+        def step(t):
+            scale, x, y = blend_view(start_scale, end_scale, start, end, t)
+            self.setTransform(QTransform.fromScale(scale, scale))
+            self.centerOn(QPointF(x, y))
+
+        animation = QVariantAnimation(self)
+        animation.setStartValue(0.0)
+        animation.setEndValue(1.0)
+        animation.setDuration(AUTO_ZOOM_MS)
+        animation.setEasingCurve(QEasingCurve.Type.InOutCubic)
+        animation.valueChanged.connect(step)
+        animation.finished.connect(lambda: self._animation_finished(animation=animation))
+        self._animation = animation
+        animation.start()
+
+    def _animation_finished(self, animation):
+        if self._animation is animation:  # not one that was replaced or stopped
+            self._animation = None
+            animation.deleteLater()
+            self._update_zoom_base()
+            self._update_cursor()
 
     def wheelEvent(self, event):
         """Ctrl + wheel (Cmd + wheel on macOS) zooms, Shift + wheel scrolls sideways, and the
         wheel or a trackpad swipe scrolls as usual for the platform."""
         self.pointer_left.emit()  # the readout would be out of date
+        self.stop_animation()
         delta = event.angleDelta()
         modifiers = event.modifiers()
         if modifiers & Qt.KeyboardModifier.ControlModifier:  # Cmd on macOS, Ctrl elsewhere
@@ -763,12 +928,16 @@ class GraphView(QGraphicsView):
     def mousePressEvent(self, event):
         left = event.button() == Qt.MouseButton.LeftButton
         if left and self._space_down:  # Space + drag pans
+            self.stop_animation()
             self._pan_start = event.position().toPoint()
             self.pointer_left.emit()  # hide the readout while panning
             self._update_cursor()
             event.accept()
             return
         if left and self._picking:
+            if self.is_animating():
+                event.accept()  # the view is still moving: the click would land in the wrong place
+                return
             self.clicked.emit(self.mapToScene(event.position().toPoint()))
             event.accept()
             return
@@ -824,6 +993,7 @@ class MainWindow(QMainWindow):
         if isinstance(recent, str):
             recent = [recent]
         self._recent = [str(p) for p in (recent or [])][:MAX_RECENT]
+        self._set_default_window()
 
         self.scene = QGraphicsScene(self)
         self.view = GraphView(scene=self.scene)
@@ -1094,6 +1264,17 @@ class MainWindow(QMainWindow):
             return not self.doc.modified  # still modified => save was cancelled or failed
         return True  # Discard
 
+    def _set_default_window(self):
+        """The window is always opened as a 4:3 window, as tall as the main screen allows, in
+        the middle of it."""
+        screen = QApplication.primaryScreen().availableGeometry()
+        w, h = default_window_size(
+            available_width=screen.width(), available_height=screen.height()
+        )
+        left = screen.x() + (screen.width() - w) // 2
+        top = screen.y() + WINDOW_FRAME_HEIGHT + (screen.height() - WINDOW_FRAME_HEIGHT - h) // 2
+        self.setGeometry(QRect(left, top, w, h))
+
     def closeEvent(self, event):
         if self._maybe_save():
             event.accept()
@@ -1177,6 +1358,7 @@ class MainWindow(QMainWindow):
         m = 0.15 * max(img.width(), img.height())
         self.scene.setSceneRect(QRectF(-m, -m, img.width() + 2 * m, img.height() + 2 * m))
         self.view.resetTransform()
+        self.view.set_marker_diameter(diameter=2 * MARKER_RADIUS * self._font_px())
         self.fit_to_window()
         self._update_title()
 
@@ -1219,6 +1401,23 @@ class MainWindow(QMainWindow):
         self._pick_step = 0
         self.view.set_picking(True)
         self.statusBar().showMessage(DEFINE_PROMPTS[0])
+        self._show_expected_point(step=0)
+
+    def _show_expected_point(self, step):
+        """Zoom in (AUTO_ZOOM times the fit size) and pan toward where the point for this step
+        is expected. The origin: the bottom left corner of the image is in the bottom left
+        corner of the window. The X point: against the right edge, level with the origin. The
+        Y point: against the top edge, above the origin."""
+        if self.image_item is None:
+            return
+        bounds = self.image_item.sceneBoundingRect()
+        if step == 0:
+            x, y = "low", "high"
+        elif step == 1:
+            x, y = "high", self._pending["oy"]
+        else:
+            x, y = self._pending["ox"], "low"
+        self.view.animate_to(x=x, y=y, bounds=bounds, magnification=AUTO_ZOOM)
 
     def _cancel_define_axes(self, message):
         self._pick_step = None
@@ -1232,13 +1431,28 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(message)
 
     def _add_marker(self, pt):
-        r = self._font_px() * 0.4
+        r = self._font_px() * MARKER_RADIUS  # radius of the circle
+        pen = self._cosmetic_pen(color=MARKER_COLOR, width=2)
         m = QGraphicsEllipseItem(pt.x() - r, pt.y() - r, 2 * r, 2 * r)
-        m.setPen(self._cosmetic_pen(color=MARKER_COLOR, width=2))
+        m.setPen(pen)
         m.setZValue(5)
+        # Cross-hairs as long as the circle's diameter, drawn the same way and removed with the
+        # circle (they are its children).
+        for x1, y1, x2, y2 in (
+            (pt.x() - r, pt.y(), pt.x() + r, pt.y()),
+            (pt.x(), pt.y() - r, pt.x(), pt.y() + r),
+        ):
+            QGraphicsLineItem(x1, y1, x2, y2, m).setPen(pen)
         self.scene.addItem(m)
         self._temp_items.append(m)
         return m
+
+    def _popup_anchor(self, pt):
+        """Where a scene point is on the screen, and how far a popup has to stay from it to
+        clear the point's marker."""
+        near = self.view.viewport().mapToGlobal(self.view.mapFromScene(pt))
+        marker_radius = self._font_px() * MARKER_RADIUS * self.view.zoom_scale()
+        return near, round(marker_radius) + 24
 
     def _drop_marker(self, marker):
         if marker in self._temp_items:
@@ -1251,12 +1465,15 @@ class MainWindow(QMainWindow):
             return
         p = self._pending
         marker = self._add_marker(pt)
+        near, clearance = self._popup_anchor(pt=pt)  # popups must not cover the point
 
         if step == 0:
             vals = ask_numbers(
                 parent=self,
                 title="Origin",
                 fields=[(f"{X_UNITS}:", "0.0"), (f"{Y_UNITS}:", "0.0")],
+                near=near,
+                clearance=clearance,
             )
             if vals is None:
                 self._drop_marker(marker)  # stay on this step; click again
@@ -1265,7 +1482,9 @@ class MainWindow(QMainWindow):
 
         else:  # steps 1 and 2: the X and Y axis reference points
             title, units, coord, o_px, o_val, px_key, val_key = AXIS_POINT_STEPS[step - 1]
-            vals = ask_numbers(parent=self, title=title, fields=[(f"{units}:", "")])
+            vals = ask_numbers(
+                parent=self, title=title, fields=[(f"{units}:", "")], near=near, clearance=clearance
+            )
             if vals is None:
                 self._drop_marker(marker)  # stay on this step; click again
                 return
@@ -1283,6 +1502,7 @@ class MainWindow(QMainWindow):
         if step < 2:
             self._pick_step = step + 1
             self.statusBar().showMessage(DEFINE_PROMPTS[step + 1])
+            self._show_expected_point(step=step + 1)
             return
 
         # All three points collected
@@ -1297,6 +1517,11 @@ class MainWindow(QMainWindow):
         self.doc.axes = cal
         self.doc.axes_visible = True
         self._commit(message="Axes defined and labels added.")
+        # Back to the whole image
+        bounds = self.image_item.sceneBoundingRect()
+        self.view.animate_to(
+            x=bounds.center().x(), y=bounds.center().y(), bounds=bounds, magnification=1.0
+        )
 
     def remove_axis_definitions(self):
         if self.state != State.TEMPLATE_EDIT or self.doc.axes is None:
@@ -1844,7 +2069,6 @@ class MainWindow(QMainWindow):
 def main():
     app = QApplication(sys.argv)
     win = MainWindow()
-    win.resize(1100, 800)
     win.show()
     sys.exit(app.exec())
 

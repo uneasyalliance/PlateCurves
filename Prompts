@@ -153,6 +153,8 @@ change "the window" to "window"
 change "Esc" description to "Cancel multi-step operation"
 
 What is the purpose of "Help > Search", nothing seems to be found for any input I tried. Is this a mac specific thing that needs to be populated? can it be removed?
+--------
+Implement the per-step region zoom and pan to the expected corner. Let's try 3x zoom to start. No user preferences or user override yet. Keep current pan/zoom if the user escapes out of a point definition, the assumption being they didn't like the selection and will try again. Don't save previous zoom/pan state before the auto-zoom/pan, after the axes are defined just zoom to fit the image. If possible, animate the zoom taking about a second to do each one.
 
 
 FUTURE:
