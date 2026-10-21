@@ -174,6 +174,11 @@ def kind_for_path(path):
     return IMAGE_FILE
 
 
+# Window title name of a load line graph that has not been saved yet
+UNTITLED_GRAPH = "(Untitled load line graph)"
+# Same, for a template made from an imported image
+UNTITLED_TEMPLATE = "(Untitled template)"
+
 DEFINE_PROMPTS = [
     "Define axes (1/3): click the ORIGIN of the graph, where the X and Y axes cross.  Esc cancels.",
     "Define axes (2/3): click a point ON THE X AXIS whose Plate Volts value you know "
@@ -734,6 +739,9 @@ class MainWindow(QMainWindow):
         self._recent_menu = file_menu.addMenu("Open Recent")
         self._rebuild_recent_menu()
         self._save_act = self._add_action(menu=file_menu, text="Save", slot=self.save, shortcut="Ctrl+S")
+        self._save_as_act = self._add_action(
+            menu=file_menu, text="Save As...", slot=self.save_as, shortcut="Ctrl+Shift+S"
+        )
         self._close_act = self._add_action(menu=file_menu, text="Close", slot=self.close_file, shortcut="Ctrl+W")
         file_menu.addSeparator()
         self._add_action(menu=file_menu, text="Quit", slot=self.close, shortcut="Ctrl+Q")
@@ -845,6 +853,7 @@ class MainWindow(QMainWindow):
         # Save: any non-Empty state, only while the file has unsaved changes, and never for a
         # template without axes defined
         self._save_act.setEnabled(self._can_save())
+        self._save_as_act.setEnabled(self._can_save_as())
         # Close: available whenever a file is open
         self._close_act.setEnabled(self.state != State.EMPTY)
 
@@ -889,12 +898,15 @@ class MainWindow(QMainWindow):
             m.menuAction().setVisible(True)
             mb.addMenu(m)
 
-    def _can_save(self):
-        if self.state == State.EMPTY or self.image is None or not self.doc.modified:
+    def _can_save_as(self):
+        if self.state == State.EMPTY or self.image is None:
             return False
         if self.state == State.TEMPLATE_EDIT and self.doc.axes is None:
             return False  # a template must have its axes defined
         return True
+
+    def _can_save(self):
+        return self.doc.modified and self._can_save_as()
 
     def _set_state(self, state):
         self.state = state
@@ -910,6 +922,9 @@ class MainWindow(QMainWindow):
 
     def _set_modified(self, modified):
         self.doc.modified = modified
+        if modified and self.state == State.TEMPLATE_EDIT and TEMPLATE_FILE.key not in self.doc.file_paths:
+            # Changes to a freshly imported image: from now on this is an unsaved template
+            self.doc.title_name = UNTITLED_TEMPLATE
         self._update_title()
         self._update_menu_state()
 
@@ -1223,8 +1238,39 @@ class MainWindow(QMainWindow):
         Returns False if a load line can't be drawn in the current state."""
         if self.state == State.EMPTY or self.image is None or self.doc.axes is None:
             return False
-        if self.state == State.TEMPLATE_EDIT:
-            self._set_state(State.LOAD_LINE_EDIT)
+        if self.state == State.TEMPLATE_EDIT and not self._leave_template_edit():
+            return False
+        return True
+
+    def _leave_template_edit(self):
+        """TemplateEdit -> LoadLineEdit. Offers to save a modified template first; from then on
+        the document is an untitled load line graph until it is saved. Returns False if the
+        user cancelled (or cancelled the save), in which case nothing changes."""
+        unsaved = self.doc.modified
+        if unsaved:
+            answer = QMessageBox.question(
+                self,
+                "Save template?",
+                f"{self.doc.title_name} has been modified.\n"
+                "Do you want to save it as a template before drawing a load line?",
+                QMessageBox.StandardButton.Save
+                | QMessageBox.StandardButton.Discard
+                | QMessageBox.StandardButton.Cancel,
+                QMessageBox.StandardButton.Save,
+            )
+            if answer == QMessageBox.StandardButton.Cancel:
+                return False
+            if answer == QMessageBox.StandardButton.Save:
+                self.save()
+                if self.doc.modified:
+                    return False  # the save was cancelled or failed
+                unsaved = False
+            else:
+                self.doc.base_template = None  # the saved template (if any) no longer matches
+        self.doc.title_name = UNTITLED_GRAPH
+        self._set_state(State.LOAD_LINE_EDIT)
+        # Template changes that weren't saved are carried into the new load line graph
+        self._set_modified(unsaved)
         return True
 
     def _ask_and_set_load_line(self, title, fields, make_line, message):
@@ -1473,21 +1519,54 @@ class MainWindow(QMainWindow):
             )
 
     # ------------------------------------------------------------ Templates
+    def _save_kind(self):
+        """The kind of file the current state saves: a template in TemplateEdit, a load line
+        graph in LoadLineEdit."""
+        return TEMPLATE_FILE if self.state == State.TEMPLATE_EDIT else GRAPH_FILE
+
     def save(self):
-        """Save the current file: a template in TemplateEdit, a load line file in LoadLineEdit."""
+        """File > Save: write to the file this document already has a name for, without asking;
+        an untitled document asks for a name first (like Save As)."""
         if not self._can_save():
             return
-        kind = TEMPLATE_FILE if self.state == State.TEMPLATE_EDIT else GRAPH_FILE
+        path = self.doc.file_paths.get(self._save_kind().key)
+        if path:
+            self._save_to(path=path)
+        else:
+            self.save_as()
+
+    def save_as(self):
+        """File > Save As: ask for a file name (warning before replacing an existing file)."""
+        if not self._can_save_as():
+            return
+        kind = self._save_kind()
         default = self.doc.file_paths.get(kind.key, "")
         path, _ = QFileDialog.getSaveFileName(self, kind.save_title, default, kind.file_filter)
         if not path:
             return
         if not path.lower().endswith(kind.ext):
+            # The dialog only checked for the name as typed, so check the final name here
             path += kind.ext
+            if os.path.exists(path) and not self._confirm_replace(path=path):
+                return
+        self._save_to(path=path)
 
+    def _confirm_replace(self, path):
+        answer = QMessageBox.question(
+            self,
+            "Save As",
+            f"{os.path.basename(path)} already exists.\nDo you want to replace it?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        return answer == QMessageBox.StandardButton.Yes
+
+    def _save_to(self, path):
+        kind = self._save_kind()
         if not self._write_json(path=path, data=self.doc.to_dict(kind), what=kind.key):
             return
         self.doc.file_paths[kind.key] = path
+        self.doc.title_name = os.path.basename(path)  # the file saved last is shown in the title
         if kind is TEMPLATE_FILE:
             self.doc.base_template = os.path.abspath(path)  # later .pcg files are based on it
         self._add_recent(path)  # a file you just saved goes on the recent list too
