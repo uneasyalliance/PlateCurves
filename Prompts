@@ -28,3 +28,26 @@ Add "Open Recent" under "File" menu to open any of the last 8 files that have be
 Move "Save Load Line" into the "File" menu. Modify the current/voltage tooltip so the numbers always use a fixed number of decimal places, filling with zeros to the current max decimal places is used for each value. Add a feature to the tool tip, so that when it gets within a line width of a resistive load line, the Ra value of the load line will be displayed on a second line of the tool tip.
 
 remove the second line of the tool tip added in the previous step. Instead, label a resistive load line "Rp = {} mA" and the constant current load line as "Ip = {}". Fill in the appropriate values for "{}".
+
+convert the code to use a state enumeration variable with the following states:
+Empty: No file loaded or displayed.
+  May load any of the 3 types of files (graphics file, template, or load line file)
+  Opening a graphics file will cause a transition to TemplateEdit state.
+  Opening a template file or load line file will cause a transition to LoadLineEdit state.
+  all load line related menu items are grayed out in this state.
+TemplateEdit:
+  operates on the template file
+  supports defining axes and max power.
+  If the axes are defined, the "draw DC load line" menu item will become available.
+  If "draw DC load line" is selected, transition to LoadLineEdit state before showing the dialog.
+LoadLineEdit:
+  allows defining the load line. TemplateEdit menu items (defining axes and max power) shall be disabled.
+
+add a "modified" boolean to indicate if the currently loaded file has been modified.
+If it has been modified add the text "(modified)" on the title bar (at the end).
+
+Remove all the old file saving menu items.
+In all states except Empty, a menu item "Save" will be available to save either a template file or load line file
+depending on the current state. The Save menu item shall be grayed if the current file was not modified, else active. After saving the file, the modified flag will be set to false.
+
+Ask user to save the file if exiting when there is a modified file.

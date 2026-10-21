@@ -3,7 +3,11 @@ Plate Curve Grapher
 ===================
 Import an image of a device's characteristic graph, calibrate its axes
 (Plate Volts on X, Plate milliamps on Y), overlay a maximum-power-dissipation
-curve, and save everything as a re-usable template.
+curve, and save everything as a re-usable template. A DC load line can then be
+drawn and saved as a load line graph (.pcg).
+
+States: Empty -> TemplateEdit (graphics file opened) -> LoadLineEdit (draw a load line);
+        a template or .pcg file opened from Empty goes straight to LoadLineEdit.
 
 Requires:  pip install PySide6
 Run:       python plate_curve_grapher.py
@@ -20,6 +24,7 @@ import math
 import os
 import sys
 from dataclasses import asdict, dataclass
+from enum import Enum
 
 from PySide6.QtCore import (
     QBuffer,
@@ -90,6 +95,22 @@ GRAPH_FILTER = f"Plate Curve Graph (*{GRAPH_EXT})"
 GRAPH_FORMAT = "plate-curve-graph"
 GRAPH_VERSION = 1
 MAX_RECENT = 8  # entries kept in File > Open Recent
+
+class State(Enum):
+    """What the application is currently doing with the loaded document.
+
+    EMPTY           No file loaded or displayed. Any of the 3 file types may be opened.
+                    Opening a graphics file -> TEMPLATE_EDIT;
+                    opening a template or a load line file -> LOAD_LINE_EDIT.
+    TEMPLATE_EDIT   Working on a template: define axes, max power curve.
+                    "Draw DC Load Line" (once axes exist) -> LOAD_LINE_EDIT.
+    LOAD_LINE_EDIT  Working on the DC load line; axes / max power editing is disabled.
+    """
+
+    EMPTY = "Empty"
+    TEMPLATE_EDIT = "TemplateEdit"
+    LOAD_LINE_EDIT = "LoadLineEdit"
+
 
 DEFINE_PROMPTS = [
     "Define axes (1/3): click the ORIGIN of the graph, where the X and Y axes cross.  Esc cancels.",
@@ -378,6 +399,8 @@ class MainWindow(QMainWindow):
         #   {"kind": "resistor", "ra_kohm": float, "b_plus_v": float}
         #   {"kind": "current", "current_ma": float}
         self.load_line = None
+        self.state = State.EMPTY
+        self.modified = False  # True if the loaded file has unsaved changes
         # Files this work was opened from / last saved to (default names in the save dialogs)
         self._template_path = ""
         self._graph_path = ""
@@ -427,8 +450,7 @@ class MainWindow(QMainWindow):
         self._add_action(file_menu, "Open load line graph", self.open_graph, "Ctrl+O")
         self._recent_menu = file_menu.addMenu("Open Recent")
         self._rebuild_recent_menu()
-        self._add_action(file_menu, "Save Graph Template", self.save_template, "Ctrl+S")
-        self._save_load_line_act = self._add_action(file_menu, "Save Load Line", self.save_load_line)
+        self._save_act = self._add_action(file_menu, "Save", self.save, "Ctrl+S")
         file_menu.addSeparator()
         self._add_action(file_menu, "Quit", self.close, "Ctrl+Q")
 
@@ -445,12 +467,16 @@ class MainWindow(QMainWindow):
         self._remove_axes_act = self._add_action(
             graph_menu, "Remove Axis Definitions", self.remove_axis_definitions
         )
-        self._add_action(graph_menu, "Graph max power curve", self.graph_max_power_curve)
+        self._max_power_act = self._add_action(
+            graph_menu, "Graph max power curve", self.graph_max_power_curve
+        )
         self._load_line_menu = graph_menu.addMenu("Draw DC Load Line")
         self._add_action(self._load_line_menu, "Resistor Loaded", self.draw_resistor_load_line)
         self._add_action(self._load_line_menu, "Constant Current", self.draw_constant_current_load_line)
         graph_menu.addSeparator()
-        self._add_action(graph_menu, "Clear max power curve", self.clear_power_curves)
+        self._clear_power_act = self._add_action(
+            graph_menu, "Clear max power curve", self.clear_power_curves
+        )
         self._clear_load_line_act = self._add_action(
             graph_menu, "Clear DC load line", self.clear_load_line
         )
@@ -497,22 +523,90 @@ class MainWindow(QMainWindow):
             self.import_image(path)
 
     def _update_menu_state(self):
-        """Enable/gray out menu items. Axes can't be removed while a load line exists."""
+        """Enable/gray out every state-dependent menu item from the state, modified flag and data."""
+        tmpl = self.state == State.TEMPLATE_EDIT
+        load = self.state == State.LOAD_LINE_EDIT
         has_axes = self.axes is not None
-        # Gray out the submenu itself and both of its items while axes are defined
-        self._define_axes_menu.setEnabled(not has_axes)
-        self._define_axes_menu.menuAction().setEnabled(not has_axes)
+
+        # Template editing items: only in TemplateEdit
+        can_define = tmpl and not has_axes
+        self._define_axes_menu.setEnabled(can_define)
+        self._define_axes_menu.menuAction().setEnabled(can_define)
         for act in self._define_axes_acts:
-            act.setEnabled(not has_axes)
-        has_load_line = self.load_line is not None
-        self._remove_axes_act.setEnabled(has_axes and not has_load_line)
-        self._load_line_menu.menuAction().setEnabled(has_axes)
-        self._save_load_line_act.setEnabled(has_axes and has_load_line)
-        self._clear_load_line_act.setEnabled(has_load_line)
+            act.setEnabled(can_define)
+        self._remove_axes_act.setEnabled(tmpl and has_axes)
+        self._max_power_act.setEnabled(tmpl and has_axes)
+        self._clear_power_act.setEnabled(tmpl and self.power_watts is not None)
+
+        # Load line items: need axes; none are available in the Empty state
+        can_draw = (tmpl or load) and has_axes
+        self._load_line_menu.setEnabled(can_draw)
+        self._load_line_menu.menuAction().setEnabled(can_draw)
+        self._clear_load_line_act.setEnabled(load and self.load_line is not None)
+
+        # Save: any non-Empty state, only while the file has unsaved changes, and never for a
+        # template without axes defined
+        self._save_act.setEnabled(self._can_save())
+
+    def _can_save(self):
+        if self.state == State.EMPTY or self.image is None or not self.modified:
+            return False
+        if self.state == State.TEMPLATE_EDIT and self.axes is None:
+            return False  # a template must have its axes defined
+        return True
+
+    def _set_state(self, state):
+        self.state = state
+        self._update_menu_state()
+
+    def _set_modified(self, modified):
+        self.modified = modified
+        self._update_title()
+        self._update_menu_state()
 
     def _update_title(self):
         name = f" \u2014 {self._title_name}" if self._title_name else ""
-        self.setWindowTitle(f"Plate Curve Grapher{name}")
+        suffix = " (modified)" if self.modified else ""
+        self.setWindowTitle(f"Plate Curve Grapher{name}{suffix}")
+
+    def _maybe_save(self):
+        """If the loaded file has unsaved changes, ask what to do.
+        Returns True if it is OK to continue (saved, discarded, or nothing to save)."""
+        if not self.modified:
+            return True
+        name = self._title_name or "The current file"
+        if not self._can_save():
+            # Modified, but it can't be saved (template without axes): only discard or cancel
+            answer = QMessageBox.question(
+                self,
+                "Unsaved changes",
+                f"{name} has been modified, but a template can't be saved without axes defined.\n"
+                "Discard your changes?",
+                QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
+                QMessageBox.StandardButton.Cancel,
+            )
+            return answer == QMessageBox.StandardButton.Discard
+        answer = QMessageBox.question(
+            self,
+            "Unsaved changes",
+            f"{name} has been modified.\nDo you want to save your changes?",
+            QMessageBox.StandardButton.Save
+            | QMessageBox.StandardButton.Discard
+            | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Save,
+        )
+        if answer == QMessageBox.StandardButton.Cancel:
+            return False
+        if answer == QMessageBox.StandardButton.Save:
+            self.save()
+            return not self.modified  # still modified => save was cancelled or failed
+        return True  # Discard
+
+    def closeEvent(self, event):
+        if self._maybe_save():
+            event.accept()
+        else:
+            event.ignore()
 
     def fit_to_window(self):
         if self.image_item is not None:
@@ -526,11 +620,6 @@ class MainWindow(QMainWindow):
         super().keyPressEvent(event)
 
     # ------------------------------------------------------- Image handling
-    def _has_work(self):
-        return (
-            self.axes is not None or self.power_watts is not None or self.load_line is not None
-        )
-
     def _set_image(self, img, source_name, title_name):
         """Replace the displayed image. Caller sets axes/curves afterwards."""
         self._cancel_define(None)
@@ -553,14 +642,6 @@ class MainWindow(QMainWindow):
         self._update_title()
 
     def import_image(self, path=None):
-        if self._has_work():
-            answer = QMessageBox.question(
-                self,
-                "Import graph image",
-                "Importing a new image will discard the current axes and curves.\nContinue?",
-            )
-            if answer != QMessageBox.StandardButton.Yes:
-                return
         if path is None:
             path, _ = QFileDialog.getOpenFileName(self, "Import graph image", "", IMAGE_FILTER)
         if not path:
@@ -572,21 +653,23 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Import failed", f"Could not read the image:\n{reader.errorString()}")
             return
         img = img.convertToFormat(QImage.Format.Format_ARGB32)
+        if not self._maybe_save():  # offer to save the file being replaced
+            return
         self.axes = None
         self.axes_labeled = False
         self.power_watts = None
         self.load_line = None
         self._template_path = self._graph_path = ""  # new image: no original file name
         file_name = path.replace("\\", "/").split("/")[-1]
+        self.modified = False
         self._set_image(img, file_name, file_name)
-        self._update_menu_state()
+        self._set_state(State.TEMPLATE_EDIT)  # a graphics file opens into TemplateEdit
         self._add_recent(path)
         self.statusBar().showMessage("Image imported. Next: Graph > Define axes.")
 
     # ----------------------------------------------------- Axis definition
     def start_define_axes(self, label_axes):
-        if self.image is None:
-            QMessageBox.information(self, "Define axes", "Import a graph image first.")
+        if self.state != State.TEMPLATE_EDIT or self.image is None:
             return
         if self.axes is not None:
             return  # axes already defined; use Remove Axis Definitions first
@@ -690,19 +773,19 @@ class MainWindow(QMainWindow):
         self.axes = cal
         self.axes_labeled = labeled
         self.redraw_overlays()
-        self._update_menu_state()
+        self._set_modified(True)
         self.statusBar().showMessage(
             "Axes defined and labels added." if labeled else "Axes defined (existing image labels kept)."
         )
 
     def remove_axis_definitions(self):
-        if self.axes is None or self.load_line is not None:
-            return  # axes can't be removed while a DC load line exists
+        if self.state != State.TEMPLATE_EDIT or self.axes is None:
+            return
         self.axes = None
         self.axes_labeled = False
         self.view.hide_tip()
         self.redraw_overlays()
-        self._update_menu_state()
+        self._set_modified(True)
         self.statusBar().showMessage("Axis definitions removed. Graph > Define axes is available again.")
 
     def _on_hover(self, scene_pt, vp_pos):
@@ -729,8 +812,7 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------ Max power curve
     def graph_max_power_curve(self):
-        if self.image is None or self.axes is None:
-            QMessageBox.information(self, "Graph max power curve", "Import an image and define the axes first.")
+        if self.state != State.TEMPLATE_EDIT or self.image is None or self.axes is None:
             return
         vals = ask_numbers(
             self,
@@ -743,24 +825,36 @@ class MainWindow(QMainWindow):
         watts = vals[0]
         self.power_watts = watts  # only one max power curve at a time; replaces any existing one
         self.redraw_overlays()
+        self._set_modified(True)
         self.statusBar().showMessage(f"Max power curve set to {watts:g} W.")
 
     def clear_power_curves(self):
+        if self.state != State.TEMPLATE_EDIT or self.power_watts is None:
+            return
         self.power_watts = None
         self.redraw_overlays()
+        self._set_modified(True)
 
     def clear_load_line(self):
-        if self.load_line is None:
+        if self.state != State.LOAD_LINE_EDIT or self.load_line is None:
             return
         self.load_line = None
         self.redraw_overlays()
-        self._update_menu_state()
+        self._set_modified(True)
         self.statusBar().showMessage("DC load line cleared.")
 
     # ------------------------------------------------------- DC load lines
+    def _enter_load_line_edit(self):
+        """Drawing a load line moves TemplateEdit -> LoadLineEdit (before any dialog is shown).
+        Returns False if a load line can't be drawn in the current state."""
+        if self.state == State.EMPTY or self.image is None or self.axes is None:
+            return False
+        if self.state == State.TEMPLATE_EDIT:
+            self._set_state(State.LOAD_LINE_EDIT)
+        return True
+
     def draw_resistor_load_line(self):
-        if self.image is None or self.axes is None:
-            QMessageBox.information(self, "Draw DC Load Line", "Import an image and define the axes first.")
+        if not self._enter_load_line_edit():
             return
         vals = ask_numbers(
             self,
@@ -772,14 +866,13 @@ class MainWindow(QMainWindow):
             return
         self.load_line = {"kind": "resistor", "ra_kohm": vals[0], "b_plus_v": vals[1]}
         self.redraw_overlays()
-        self._update_menu_state()
+        self._set_modified(True)
         self.statusBar().showMessage(
             f"DC load line drawn: Ra = {vals[0]:g} k{OHM}, B+ = {vals[1]:g} V."
         )
 
     def draw_constant_current_load_line(self):
-        if self.image is None or self.axes is None:
-            QMessageBox.information(self, "Draw DC Load Line", "Import an image and define the axes first.")
+        if not self._enter_load_line_edit():
             return
         vals = ask_numbers(
             self, "Constant Current DC Load Line", [("Current (mA):", "")], positive=True
@@ -788,7 +881,7 @@ class MainWindow(QMainWindow):
             return
         self.load_line = {"kind": "current", "current_ma": vals[0]}
         self.redraw_overlays()
-        self._update_menu_state()
+        self._set_modified(True)
         self.statusBar().showMessage(f"Constant current load line drawn at {vals[0]:g} mA.")
 
     # ------------------------------------------------------------- Drawing
@@ -987,40 +1080,35 @@ class MainWindow(QMainWindow):
             t.setPos(tx, ty)
 
     # ------------------------------------------------------------ Templates
-    def save_template(self):
-        if self.image is None:
-            QMessageBox.information(self, "Save Graph Template", "Import a graph image first.")
+    def save(self):
+        """Save the current file: a template in TemplateEdit, a load line file in LoadLineEdit."""
+        if not self._can_save():
             return
-        path, _ = QFileDialog.getSaveFileName(
-            self, "Save Graph Template", self._template_path, TEMPLATE_FILTER
-        )
+        if self.state == State.TEMPLATE_EDIT:
+            title, what, ext, filt = "Save Graph Template", "template", TEMPLATE_EXT, TEMPLATE_FILTER
+            default = self._template_path
+        else:
+            title, what, ext, filt = "Save Load Line Graph", "graph", GRAPH_EXT, GRAPH_FILTER
+            default = self._graph_path
+        path, _ = QFileDialog.getSaveFileName(self, title, default, filt)
         if not path:
             return
-        if not path.lower().endswith(TEMPLATE_EXT):
-            path += TEMPLATE_EXT
+        if not path.lower().endswith(ext):
+            path += ext
 
-        data = self._document_data(TEMPLATE_FORMAT, TEMPLATE_VERSION)  # no load line in templates
-        if self._write_json(path, data, "template"):
+        if self.state == State.TEMPLATE_EDIT:
+            data = self._document_data(TEMPLATE_FORMAT, TEMPLATE_VERSION)  # never has a load line
+        else:
+            data = self._document_data(GRAPH_FORMAT, GRAPH_VERSION)
+            data["load_line"] = dict(self.load_line) if self.load_line else None
+        if not self._write_json(path, data, what):
+            return
+        if self.state == State.TEMPLATE_EDIT:
             self._template_path = path
-            self.statusBar().showMessage(f"Template saved: {path}")
-
-    def save_load_line(self):
-        if self.image is None or self.axes is None or self.load_line is None:
-            QMessageBox.information(self, "Save Load Line", "Draw a DC load line first.")
-            return
-        path, _ = QFileDialog.getSaveFileName(
-            self, "Save Load Line", self._graph_path, GRAPH_FILTER
-        )
-        if not path:
-            return
-        if not path.lower().endswith(GRAPH_EXT):
-            path += GRAPH_EXT
-
-        data = self._document_data(GRAPH_FORMAT, GRAPH_VERSION)
-        data["load_line"] = dict(self.load_line)
-        if self._write_json(path, data, "graph"):
+        else:
             self._graph_path = path
-            self.statusBar().showMessage(f"Graph with load line saved: {path}")
+        self._set_modified(False)
+        self.statusBar().showMessage(f"Saved: {path}")
 
     def _document_data(self, format_name, version):
         """Everything a template holds: image, axes, labeled flag, max power curve."""
@@ -1069,13 +1157,8 @@ class MainWindow(QMainWindow):
         )
 
     def _open_document(self, title, what, file_filter, expected_format, with_load_line, path=None):
-        """Shared loader for templates (no load line) and .pcg graphs (with load line)."""
-        if self._has_work():
-            answer = QMessageBox.question(
-                self, title, f"Opening a {what} will discard the current work.\nContinue?"
-            )
-            if answer != QMessageBox.StandardButton.Yes:
-                return
+        """Shared loader for templates (no load line) and .pcg graphs (with load line).
+        Both open into the LoadLineEdit state."""
         if path is None:
             path, _ = QFileDialog.getOpenFileName(self, title, "", file_filter)
         if not path:
@@ -1116,8 +1199,11 @@ class MainWindow(QMainWindow):
         except (OSError, ValueError, KeyError, TypeError) as exc:
             QMessageBox.warning(self, "Open failed", f"Could not open {what}:\n{exc}")
             return
+        if not self._maybe_save():  # offer to save the file being replaced
+            return
 
         file_name = path.replace("\\", "/").split("/")[-1]
+        self.modified = False
         self._set_image(img, name or file_name, file_name)  # title shows the file just opened
         self.axes = axes
         self.axes_labeled = labeled
@@ -1129,7 +1215,7 @@ class MainWindow(QMainWindow):
         else:
             self._template_path, self._graph_path = path, ""
         self.redraw_overlays()
-        self._update_menu_state()
+        self._set_state(State.LOAD_LINE_EDIT)  # templates and load line files open into LoadLineEdit
         self._add_recent(path)
         self.statusBar().showMessage(f"{what.capitalize()} opened: {path}")
 
