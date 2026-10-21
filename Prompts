@@ -63,6 +63,13 @@ Empty state: Graph menu is not present at all.
 TemplateEdit state: DC Load line menu items are not present.
 LoadLineEdit state: only DC Load line menu items are present.
 
+-------
+Split the Graph menu into 2 separate menus: "Template" and "Load Line".
+Neither visible in Empty state.
+"Template" menu hidden in LoadLineEdit state, "Load Line" menu has items Graph menu had in that state.
+both "Template" and "Load Line" menus present in TemplateEdit state, with "Draw DC load line" becoming active under the same conditions as 2 changes ago. "Draw DC load line" if active in TemplateEdit state will, upon selection, transition the application into LoadLineEdit state.
+
+
 --------
 
 FUTURE:
