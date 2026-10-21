@@ -96,6 +96,10 @@ The window currently carries about ten related fields: axes, labeled flag, max p
 Image, template and graph files are currently handled by separate TEMPLATE_* and GRAPH_* constants, a with_load_line flag, and if/else branches in save(), _open_document and open_recent. A small descriptor per kind (extension, file filter, format name, required keys, state to enter on open) would remove those branches and make open, save and recent-file dispatch all use the same table.
 
 ------
+4. Repeated edit-command pattern
+Most commands follow the same sequence: check the state, ask for values, update the data, redraw, mark modified, show a status message. draw_resistor_load_line and draw_constant_current_load_line are nearly identical. A small helper, or a decorator for the guard and redraw steps, would shorten them. redraw_overlays() followed by _set_modified(True) could also be a single call.
+------
+
 
 FUTURE:
 AC load line

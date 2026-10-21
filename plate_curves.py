@@ -892,6 +892,14 @@ class MainWindow(QMainWindow):
         self.state = state
         self._update_menu_state()
 
+    def _commit(self, message=None):
+        """Finish an edit command: redraw the overlays, mark the document modified, and show
+        an optional status message."""
+        self.redraw_overlays()
+        self._set_modified(True)
+        if message:
+            self.statusBar().showMessage(message)
+
     def _set_modified(self, modified):
         self.doc.modified = modified
         self._update_title()
@@ -1105,9 +1113,7 @@ class MainWindow(QMainWindow):
         self._cancel_define(None)
         self.doc.axes = cal
         self.doc.axes_labeled = labeled
-        self.redraw_overlays()
-        self._set_modified(True)
-        self.statusBar().showMessage(
+        self._commit(
             "Axes defined and labels added." if labeled else "Axes defined (existing image labels kept)."
         )
 
@@ -1117,9 +1123,7 @@ class MainWindow(QMainWindow):
         self.doc.axes = None
         self.doc.axes_labeled = False
         self.view.hide_tip()
-        self.redraw_overlays()
-        self._set_modified(True)
-        self.statusBar().showMessage("Axis definitions removed. Template > Define axes is available again.")
+        self._commit("Axis definitions removed. Template > Define axes is available again.")
 
     def _on_hover(self, scene_pt, vp_pos):
         a = self.doc.axes
@@ -1157,24 +1161,19 @@ class MainWindow(QMainWindow):
             return
         watts = vals[0]
         self.doc.power_watts = watts  # only one max power curve at a time; replaces any existing one
-        self.redraw_overlays()
-        self._set_modified(True)
-        self.statusBar().showMessage(f"Max power curve set to {watts:g} W.")
+        self._commit(f"Max power curve set to {watts:g} W.")
 
     def clear_power_curves(self):
         if self.state != State.TEMPLATE_EDIT or self.doc.power_watts is None:
             return
         self.doc.power_watts = None
-        self.redraw_overlays()
-        self._set_modified(True)
+        self._commit()
 
     def clear_load_line(self):
         if self.state != State.LOAD_LINE_EDIT or self.doc.load_line is None:
             return
         self.doc.load_line = None
-        self.redraw_overlays()
-        self._set_modified(True)
-        self.statusBar().showMessage("DC load line cleared.")
+        self._commit("DC load line cleared.")
 
     # ------------------------------------------------------- DC load lines
     def _enter_load_line_edit(self):
@@ -1186,36 +1185,32 @@ class MainWindow(QMainWindow):
             self._set_state(State.LOAD_LINE_EDIT)
         return True
 
-    def draw_resistor_load_line(self):
+    def _ask_and_set_load_line(self, title, fields, make_line, message):
+        """Shared by both load line commands: enter LoadLineEdit, ask for the values, store the
+        line built by make_line(values), and report message(values)."""
         if not self._enter_load_line_edit():
             return
-        vals = ask_numbers(
-            self,
-            "Resistor Loaded DC Load Line",
-            [(f"Ra (k{OHM}):", ""), ("B+ voltage (V):", "")],
-            positive=True,
-        )
+        vals = ask_numbers(self, title, fields, positive=True)
         if vals is None:
             return
-        self.doc.load_line = {"kind": "resistor", "ra_kohm": vals[0], "b_plus_v": vals[1]}
-        self.redraw_overlays()
-        self._set_modified(True)
-        self.statusBar().showMessage(
-            f"DC load line drawn: Ra = {vals[0]:g} k{OHM}, B+ = {vals[1]:g} V."
+        self.doc.load_line = make_line(vals)
+        self._commit(message(vals))
+
+    def draw_resistor_load_line(self):
+        self._ask_and_set_load_line(
+            "Resistor Loaded DC Load Line",
+            [(f"Ra (k{OHM}):", ""), ("B+ voltage (V):", "")],
+            lambda v: {"kind": "resistor", "ra_kohm": v[0], "b_plus_v": v[1]},
+            lambda v: f"DC load line drawn: Ra = {v[0]:g} k{OHM}, B+ = {v[1]:g} V.",
         )
 
     def draw_constant_current_load_line(self):
-        if not self._enter_load_line_edit():
-            return
-        vals = ask_numbers(
-            self, "Constant Current DC Load Line", [("Current (mA):", "")], positive=True
+        self._ask_and_set_load_line(
+            "Constant Current DC Load Line",
+            [("Current (mA):", "")],
+            lambda v: {"kind": "current", "current_ma": v[0]},
+            lambda v: f"Constant current load line drawn at {v[0]:g} mA.",
         )
-        if vals is None:
-            return
-        self.doc.load_line = {"kind": "current", "current_ma": vals[0]}
-        self.redraw_overlays()
-        self._set_modified(True)
-        self.statusBar().showMessage(f"Constant current load line drawn at {vals[0]:g} mA.")
 
     # ------------------------------------------------------------- Drawing
     def _font_px(self):
