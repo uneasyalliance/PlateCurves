@@ -53,6 +53,7 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QFileDialog,
     QFormLayout,
+    QGridLayout,
     QGraphicsEllipseItem,
     QGraphicsItem,
     QGraphicsLineItem,
@@ -66,6 +67,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMenu,
     QMessageBox,
+    QVBoxLayout,
 )
 
 # --------------------------------------------------------------------------
@@ -556,66 +558,54 @@ def ask_numbers(parent, title, fields, positive=False):
 # --------------------------------------------------------------------------
 # Graphics view with zoom, pan and point picking
 # --------------------------------------------------------------------------
-def mouse_help(platform):
-    """Description of the mouse and trackpad behavior, in the terms of the given platform
-    (a sys.platform value)."""
+def mouse_help_rows(platform):
+    """(mouse action, what it does) rows for the Help > Mouse popup, in the terms of the given
+    platform (a sys.platform value). A row whose second item is None is a bold heading."""
     mac = platform == "darwin"
     windows = platform.startswith("win")
-    mod = "Cmd" if mac else "Ctrl"
-    lines = [
-        "Click: pick a point (while axes are being defined).",
-        "Hold Space and drag: pan the image. Dragging without Space does not pan.",
-        "Mouse wheel: scroll up and down.",
-        "Shift + wheel: scroll left and right.",
-        f"{mod} + wheel: zoom in and out around the pointer.",
-        "Right click: menu to show / hide the axes and the max power curve, and (in template "
-        "editing) to define or remove them.",
-        "Hover inside the axes area: V and I readout at the pointer.",
-        "Scroll bars: appear when the image is larger than the window.",
+    rows = [
+        ("Click", "Pick a point (when requested)"),
+        ("Space + drag", "Pan the image"),
+        ("Wheel", "Vertical scroll"),
+        ("Shift + wheel", "Horizontal scroll"),
+        ("Cmd + wheel" if mac else "Ctrl + wheel", "Zoom"),
+        ("Right click", "Context Menu"),
+        ("Trackpad:", None),  # a heading for the rows below
+        ("Two-finger swipe", "Scroll in any direction"),
     ]
     if mac:
-        lines += [
-            "Trackpad: two-finger swipe scrolls in any direction.",
-            "Trackpad: pinch to zoom.",
-        ]
+        rows.append(("Pinch", "Zoom"))
     elif windows:
-        lines += [
-            "Touchpad: two-finger swipe scrolls in any direction.",
-            "Touchpad: pinch to zoom (precision touchpads send this as Ctrl + wheel).",
-        ]
+        rows.append(("Pinch", "Zoom (precision touchpads)"))
     else:
-        lines += [
-            "Touchpad: two-finger swipe scrolls in any direction.",
-            "Touchpad: pinch to zoom works where your desktop passes pinch gestures to "
-            "applications; it often acts like Ctrl + wheel.",
-        ]
-    return "\n".join("\u2022 " + line for line in lines)
+        rows.append(("Pinch", "Zoom (if your desktop passes pinch gestures on)"))
+    return rows
 
 
-def keyboard_help(key):
-    """Description of the keyboard shortcuts. key(shortcut) gives a shortcut as the platform
-    writes it (Cmd symbols on macOS, Ctrl+ elsewhere)."""
+def keyboard_help_rows(key):
+    """(key, what it does) rows for the Help > Keyboard popup. key(shortcut) gives a shortcut
+    as the platform writes it (Cmd symbols on macOS, Ctrl+ elsewhere)."""
 
     def keys(shortcuts):
         return " or ".join(dict.fromkeys(key(k) for k in shortcuts))  # without repeats
 
-    lines = [
-        "Arrow keys: scroll the image a little.",
-        "Page Up / Page Down: scroll the image a page.",
-        "Space (hold): lets you pan by dragging with the mouse.",
-        "Esc: cancel defining axes.",
-        f"{keys(SC_ZOOM_IN)}: zoom in.",
-        f"{keys(SC_ZOOM_OUT)}: zoom out.",
-        f"{key(SC_FIT)}: fit the image to the window.",
+    rows = [
+        ("Arrow keys", "Scroll"),
+        ("Page Up / Down", "Scroll a page"),
+        ("Space", "Hold and drag to pan"),
+        ("Esc", "Cancel multi-step operation"),
+        (keys(SC_ZOOM_IN), "Zoom in"),
+        (keys(SC_ZOOM_OUT), "Zoom out"),
+        (key(SC_FIT), "Fit the image to window"),
     ]
-    lines += [f"{key(k.shortcut)}: {k.open_title}." for k in OPEN_KINDS]
-    lines += [
-        f"{key(SC_SAVE)}: save.",
-        f"{key(SC_SAVE_AS)}: save as.",
-        f"{key(SC_CLOSE)}: close the file.",
-        f"{key(SC_QUIT)}: quit.",
+    rows += [(key(k.shortcut), k.open_title) for k in OPEN_KINDS]
+    rows += [
+        (key(SC_SAVE), "Save"),
+        (key(SC_SAVE_AS), "Save As"),
+        (key(SC_CLOSE), "Close"),
+        (key(SC_QUIT), "Quit"),
     ]
-    return "\n".join("\u2022 " + line for line in lines)
+    return rows
 
 
 class GraphView(QGraphicsView):
@@ -1127,15 +1117,41 @@ class MainWindow(QMainWindow):
         )
 
     def show_mouse_help(self):
-        QMessageBox.information(self, "Mouse", mouse_help(platform=sys.platform))
+        self._show_help(title="Mouse", rows=mouse_help_rows(platform=sys.platform))
 
     def show_keyboard_help(self):
         native = QKeySequence.SequenceFormat.NativeText
-        QMessageBox.information(
-            self,
-            "Keyboard",
-            keyboard_help(key=lambda k: QKeySequence(k).toString(native)),
+        self._show_help(
+            title="Keyboard",
+            rows=keyboard_help_rows(key=lambda k: QKeySequence(k).toString(native)),
         )
+
+    def _show_help(self, title, rows):
+        """A small popup with the rows in two columns; Esc (or OK) closes it."""
+        dialog = QDialog(self)
+        dialog.setWindowTitle(title)
+        table = QGridLayout()  # unlabeled columns: the key or mouse action, then what it does
+        table.setHorizontalSpacing(24)
+        for row, (action, text) in enumerate(rows):
+            heading = QLabel(action)
+            heading.setTextFormat(Qt.TextFormat.PlainText)
+            if text is None:  # a heading line
+                font = heading.font()
+                font.setBold(True)
+                heading.setFont(font)
+                table.addWidget(heading, row, 0, 1, 2)
+                continue
+            description = QLabel(text)
+            description.setTextFormat(Qt.TextFormat.PlainText)
+            table.addWidget(heading, row, 0)
+            table.addWidget(description, row, 1)
+        table.setColumnStretch(1, 1)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok)
+        buttons.accepted.connect(dialog.accept)
+        layout = QVBoxLayout(dialog)
+        layout.addLayout(table)
+        layout.addWidget(buttons)
+        dialog.exec()
 
     def keyPressEvent(self, event):
         if event.key() == Qt.Key.Key_Escape and self._pick_step is not None:

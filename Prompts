@@ -134,6 +134,25 @@ Grab-pan	Space+drag, or a hand tool; middle-drag is also common but you ruled it
 -------
 mplement Pan as platform convention: wheel (vertical), Shift+wheel (horizontal), scrollbars, arrow keys, PageUp/PageDown, including on MacOs. Implement standard MacOS trackpad scroll also if not automatic via what was done in the previous sentence in QT.  Implement Zoom as platform convention, plus Cmd+wheel and pinch for MacOS. Grab-pan: implement space+drag for all platforms, drag without space shall not pan. Add a help menu, with "About" (fill in a minimal description here, give yourself credit also), and "Mouse" and "Keyboard" menu items, which describe the mouse and keyboard behaviors in the application as operating on whatever platform the application is running on. Include trackpad gestures if applicable.
 -------
+Modify mouse help popup: leave out "Dragging without Space...".
+change parenthesized text in "Pick a point" to "when requested"
+"Cmd/Ctrl + wheel: just say "zoom"
+change "scroll up and down", "scroll left and right" to "vertical scroll", "horizontal scroll"
+Scroll bars: don't mention.
+
+Both help popups: ESC key should exit the popup.
+remove bullets preceding items. Don't continue descriptions on a new line, either keep short or widen the popup.
+attempt to make columns (not labeled) with the first being the key or mouse movement, the second the description. If the key or mouse movement is wider than 4 characters, don't worry about lining up the description column.
+-------
+Mouse help popup Changes: "Right click" description can just be "Context Menu"
+Remove "Hover"
+add a bolded "Trackpad:" line before the trackpad items and remove "(trackpad)" from their descriptions.
+
+Keyboard help popup Changes:
+change "the window" to "window"
+change "Esc" description to "Cancel multi-step operation"
+
+What is the purpose of "Help > Search", nothing seems to be found for any input I tried. Is this a mac specific thing that needs to be populated? can it be removed?
 
 
 FUTURE:
