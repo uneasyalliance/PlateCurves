@@ -184,6 +184,14 @@ DEFINE_PROMPTS = [
 # --------------------------------------------------------------------------
 # Axis calibration (pixel <-> data conversion)
 # --------------------------------------------------------------------------
+# Steps 2 and 3 of defining axes: dialog title, units, the clicked point's coordinate, then the
+# pending-dict keys for the origin's pixel and value and for this point's pixel and value.
+AXIS_POINT_STEPS = [
+    ("X axis reference point", X_UNITS, "x", "ox", "x0", "x1_px", "x1"),
+    ("Y axis reference point", Y_UNITS, "y", "oy", "y0", "y1_px", "y1"),
+]
+
+
 @dataclass
 class AxisCalibration:
     """Linear mapping between image pixels (scene coordinates) and data values.
@@ -1064,13 +1072,14 @@ class MainWindow(QMainWindow):
                 return
             p.update(ox=pt.x(), oy=pt.y(), x0=vals[0], y0=vals[1])
 
-        elif step == 1:
-            vals = ask_numbers(self, "X axis reference point", [(f"{X_UNITS}:", "")])
+        else:  # steps 1 and 2: the X and Y axis reference points
+            title, units, coord, o_px, o_val, px_key, val_key = AXIS_POINT_STEPS[step - 1]
+            vals = ask_numbers(self, title, [(f"{units}:", "")])
             if vals is None:
-                self._drop_marker(marker)
+                self._drop_marker(marker)  # stay on this step; click again
                 return
-            xv = vals[0]
-            if abs(pt.x() - p["ox"]) < 2 or xv == p["x0"]:
+            px = getattr(pt, coord)()
+            if abs(px - p[o_px]) < 2 or vals[0] == p[o_val]:
                 QMessageBox.warning(
                     self,
                     "Define axes",
@@ -1078,23 +1087,7 @@ class MainWindow(QMainWindow):
                 )
                 self._drop_marker(marker)
                 return
-            p.update(x1_px=pt.x(), x1=xv)
-
-        else:
-            vals = ask_numbers(self, "Y axis reference point", [(f"{Y_UNITS}:", "")])
-            if vals is None:
-                self._drop_marker(marker)
-                return
-            yv = vals[0]
-            if abs(pt.y() - p["oy"]) < 2 or yv == p["y0"]:
-                QMessageBox.warning(
-                    self,
-                    "Define axes",
-                    "This point must be a different position AND a different value from the origin.",
-                )
-                self._drop_marker(marker)
-                return
-            p.update(y1_px=pt.y(), y1=yv)
+            p[px_key], p[val_key] = px, vals[0]
 
         if step < 2:
             self._pick_step = step + 1
@@ -1274,23 +1267,26 @@ class MainWindow(QMainWindow):
         tick = fpx * 0.45
         pad = fpx * 0.3
 
-        x_label_h = 0.0
-        for v in tick_values(a.x0, a.x1):
-            px = a.x_to_px(v)
-            self._overlay_line(px, a.oy, px, a.oy + tick, pen)
-            t = self._overlay_text(fmt(v))
-            br = t.boundingRect()
-            t.setPos(px - br.width() / 2, a.oy + tick + pad)
-            x_label_h = max(x_label_h, br.height())
-
-        y_label_w = 0.0
-        for v in tick_values(a.y0, a.y1):
-            py = a.y_to_py(v)
-            self._overlay_line(a.ox - tick, py, a.ox, py, pen)
-            t = self._overlay_text(fmt(v))
-            br = t.boundingRect()
-            t.setPos(a.ox - tick - pad - br.width(), py - br.height() / 2)
-            y_label_w = max(y_label_w, br.width())
+        # X ticks hang below the axis, labels centered under them; Y ticks stick out to the
+        # left, labels right-aligned against them.
+        x_label_h = self._draw_ticks(
+            tick_values(a.x0, a.x1),
+            lambda v, br: (
+                (a.x_to_px(v), a.oy, a.x_to_px(v), a.oy + tick),
+                (a.x_to_px(v) - br.width() / 2, a.oy + tick + pad),
+            ),
+            lambda br: br.height(),
+            pen,
+        )
+        y_label_w = self._draw_ticks(
+            tick_values(a.y0, a.y1),
+            lambda v, br: (
+                (a.ox - tick, a.y_to_py(v), a.ox, a.y_to_py(v)),
+                (a.ox - tick - pad - br.width(), a.y_to_py(v) - br.height() / 2),
+            ),
+            lambda br: br.width(),
+            pen,
+        )
 
         t = self._overlay_text(X_UNITS, bold=True)
         br = t.boundingRect()
@@ -1302,6 +1298,44 @@ class MainWindow(QMainWindow):
         cy = (a.oy + a.y1_px) / 2
         t.setRotation(-90)  # rotates about the item's top-left corner
         t.setPos(cx - br.height() / 2, cy + br.width() / 2)
+
+    def _add_clipped(self, clip, z, make_child, pen):
+        """Add an overlay item (made by make_child(parent)) that is clipped to the rectangle
+        `clip`: an invisible rectangle with "clips children" set, holding the item as its child."""
+        clip_item = QGraphicsRectItem(clip)
+        clip_item.setPen(QPen(Qt.PenStyle.NoPen))
+        clip_item.setBrush(QBrush(Qt.BrushStyle.NoBrush))
+        clip_item.setFlag(QGraphicsItem.GraphicsItemFlag.ItemClipsChildrenToShape, True)
+        clip_item.setZValue(z)
+        child = make_child(clip_item)
+        child.setPen(pen)
+        self.scene.addItem(clip_item)
+        self._overlay_items.append(clip_item)
+        return clip_item
+
+    def _overlay_label(self, text, color, position):
+        """Add a text label at position(label_rect) -> (x, y). Labels are not clipped to the
+        axes rectangle; they are only kept on the image."""
+        t = self._overlay_text(text, color=color)
+        br = t.boundingRect()
+        x, y = position(br)
+        w, h = self.image.width(), self.image.height()
+        t.setPos(max(0.0, min(x, w - br.width())), max(0.0, min(y, h - br.height())))
+        return t
+
+    def _draw_ticks(self, values, geometry, extent, pen):
+        """Draw a tick and its number label for each value. geometry(v, label_rect) gives the
+        tick line (x1, y1, x2, y2) and the label position (x, y). Returns the largest
+        extent(label_rect) among the labels."""
+        biggest = 0.0
+        for v in values:
+            t = self._overlay_text(fmt(v))
+            br = t.boundingRect()
+            line, pos = geometry(v, br)
+            self._overlay_line(*line, pen)
+            t.setPos(*pos)
+            biggest = max(biggest, extent(br))
+        return biggest
 
     def _plot_clip_rect(self):
         """The rectangle defined by the points clicked when defining the axes (origin and the
@@ -1324,15 +1358,10 @@ class MainWindow(QMainWindow):
             p1 = QPointF(clip.left(), y)
             p2 = QPointF(clip.right(), y)
 
-        clip_item = QGraphicsRectItem(clip)
-        clip_item.setPen(QPen(Qt.PenStyle.NoPen))
-        clip_item.setBrush(QBrush(Qt.BrushStyle.NoBrush))
-        clip_item.setFlag(QGraphicsItem.GraphicsItemFlag.ItemClipsChildrenToShape, True)
-        clip_item.setZValue(2)
-        line = QGraphicsLineItem(QLineF(p1, p2), clip_item)
-        line.setPen(self._cosmetic_pen(LOAD_LINE_COLOR, LOAD_LINE_WIDTH))
-        self.scene.addItem(clip_item)
-        self._overlay_items.append(clip_item)
+        self._add_clipped(
+            clip, 2, lambda parent: QGraphicsLineItem(QLineF(p1, p2), parent),
+            self._cosmetic_pen(LOAD_LINE_COLOR, LOAD_LINE_WIDTH),
+        )
 
         # Label (not clipped to the axes rectangle; only kept on the image)
         seg = clip_segment(
@@ -1340,22 +1369,19 @@ class MainWindow(QMainWindow):
         )
         if seg is None:
             return  # no part of the line is inside the axes rectangle
-        t = self._overlay_text(
-            f"Rp = {ll['ra_kohm']:g} k{OHM}" if ll["kind"] == "resistor" else f"Ip = {ll['current_ma']:g} mA",
-            color=LOAD_LINE_COLOR,
-        )
-        br = t.boundingRect()
         pad = self._font_px() * 0.3
         if ll["kind"] == "resistor":
             # just above and to the right of the midpoint of the visible part of the line
-            tx = (seg[0] + seg[2]) / 2 + pad
-            ty = (seg[1] + seg[3]) / 2 - pad - br.height()
+            self._overlay_label(
+                f"Rp = {ll['ra_kohm']:g} k{OHM}", LOAD_LINE_COLOR,
+                lambda br: ((seg[0] + seg[2]) / 2 + pad, (seg[1] + seg[3]) / 2 - pad - br.height()),
+            )
         else:
             # above the right-hand end of the line
-            tx = seg[2] - br.width() - pad
-            ty = seg[3] - pad - br.height()
-        w, h = self.image.width(), self.image.height()
-        t.setPos(max(0.0, min(tx, w - br.width())), max(0.0, min(ty, h - br.height())))
+            self._overlay_label(
+                f"Ip = {ll['current_ma']:g} mA", LOAD_LINE_COLOR,
+                lambda br: (seg[2] - br.width() - pad, seg[3] - pad - br.height()),
+            )
 
     def _draw_power_curve(self, watts):
         """Draw I(mA) = 1000 * P / V, clipped to the axes rectangle (the label is not clipped)."""
@@ -1386,26 +1412,17 @@ class MainWindow(QMainWindow):
                 started = False
             x += step
 
-        clip_item = QGraphicsRectItem(clip)
-        clip_item.setPen(QPen(Qt.PenStyle.NoPen))
-        clip_item.setBrush(QBrush(Qt.BrushStyle.NoBrush))
-        clip_item.setFlag(QGraphicsItem.GraphicsItemFlag.ItemClipsChildrenToShape, True)
-        clip_item.setZValue(1)
-        curve = QGraphicsPathItem(path, clip_item)
-        curve.setPen(self._cosmetic_pen(POWER_CURVE_COLOR, POWER_CURVE_WIDTH))
-        self.scene.addItem(clip_item)
-        self._overlay_items.append(clip_item)
+        self._add_clipped(
+            clip, 1, lambda parent: QGraphicsPathItem(path, parent),
+            self._cosmetic_pen(POWER_CURVE_COLOR, POWER_CURVE_WIDTH),
+        )
 
         if last_visible is not None:
-            t = self._overlay_text(f"{watts:g} W max", color=QColor(150, 150, 150))
-            br = t.boundingRect()
             pad = self._font_px() * 0.3
-            tx = last_visible[0] - br.width() - pad
-            ty = last_visible[1] + pad
-            # The label is not clipped to the axes rectangle; just keep it on the image.
-            tx = max(0.0, min(tx, w - br.width()))
-            ty = max(0.0, min(ty, h - br.height()))
-            t.setPos(tx, ty)
+            self._overlay_label(
+                f"{watts:g} W max", QColor(150, 150, 150),
+                lambda br: (last_visible[0] - br.width() - pad, last_visible[1] + pad),
+            )
 
     # ------------------------------------------------------------ Templates
     def save(self):

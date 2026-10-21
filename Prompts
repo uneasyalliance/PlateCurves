@@ -99,7 +99,12 @@ Image, template and graph files are currently handled by separate TEMPLATE_* and
 4. Repeated edit-command pattern
 Most commands follow the same sequence: check the state, ask for values, update the data, redraw, mark modified, show a status message. draw_resistor_load_line and draw_constant_current_load_line are nearly identical. A small helper, or a decorator for the guard and redraw steps, would shorten them. redraw_overlays() followed by _set_modified(True) could also be a single call.
 ------
+5. Drawing helpers
+_draw_load_line and _draw_power_curve both build the same clip rectangle with no pen or brush and “clips children” set. They also both place a label and clamp it to the image. Those could be two shared helpers. The X and Y tick loops in _draw_axes are also close to duplicates.
 
+6. Axis-click steps
+Steps 2 and 3 in _on_view_clicked are nearly the same code, with the same “different position AND value” check and message. A short list of step descriptions plus one loop would do it.
+-------
 
 FUTURE:
 AC load line
