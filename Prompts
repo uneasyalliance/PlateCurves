@@ -89,7 +89,13 @@ After checking again, that was an old format file, a new format file opens ok. T
 --------
 implement some zoom limits: no more than 8 times bigger or more than 2 times smaller than the original.
 --------
+1. A Document object instead of loose attributes on the window
+The window currently carries about ten related fields: axes, labeled flag, max power, load line, image path and checksum, base template, template and graph paths, modified flag, and title name. Three places reset or assign them by hand: import_image, close_file and _open_document. A Document class could hold the fields, with reset(), to_dict() and from_dict(). That would replace _document_data, the parsing half of _open_document, and most of validate_document’s field lists. It also means a new field is added in one place rather than five.
 
+2. A table of file kinds
+Image, template and graph files are currently handled by separate TEMPLATE_* and GRAPH_* constants, a with_load_line flag, and if/else branches in save(), _open_document and open_recent. A small descriptor per kind (extension, file filter, format name, required keys, state to enter on open) would remove those branches and make open, save and recent-file dispatch all use the same table.
+
+------
 
 FUTURE:
 AC load line
