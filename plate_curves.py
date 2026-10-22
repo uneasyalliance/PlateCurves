@@ -988,12 +988,18 @@ class GraphView(QGraphicsView):
         start = (start_center.x(), start_center.y())
         end_scale = fit * magnification
         end = (
-            anchored_center(bounds.left(), bounds.right(), view.width() / 2 / end_scale, x),
-            anchored_center(bounds.top(), bounds.bottom(), view.height() / 2 / end_scale, y),
+            anchored_center(
+                low=bounds.left(), high=bounds.right(), half=view.width() / 2 / end_scale, where=x
+            ),
+            anchored_center(
+                low=bounds.top(), high=bounds.bottom(), half=view.height() / 2 / end_scale, where=y
+            ),
         )
 
         def step(t):
-            scale, x, y = blend_view(start_scale, end_scale, start, end, t)
+            scale, x, y = blend_view(
+                start_scale=start_scale, end_scale=end_scale, start_center=start, end_center=end, t=t
+            )
             self.setTransform(QTransform.fromScale(scale, scale))
             self.centerOn(QPointF(x, y))
 
@@ -1003,7 +1009,7 @@ class GraphView(QGraphicsView):
         animation.setDuration(AUTO_ZOOM_MS)
         animation.setEasingCurve(QEasingCurve.Type.InOutCubic)
         animation.valueChanged.connect(step)
-        animation.finished.connect(lambda: self._animation_finished(animation=animation))
+        animation.finished.connect(lambda: self._animation_finished(animation))
         self._animation = animation
         animation.start()
 
@@ -1435,7 +1441,7 @@ class MainWindow(QMainWindow):
         )
 
     def show_mouse_help(self):
-        self._show_help(title="Mouse", rows=mouse_help_rows(platform=sys.platform))
+        self._show_help(title="Mouse", rows=mouse_help_rows(sys.platform))
 
     def show_keyboard_help(self):
         native = QKeySequence.SequenceFormat.NativeText
@@ -1689,7 +1695,7 @@ class MainWindow(QMainWindow):
                 QMessageBox.warning(self, "Define axes", AXIS_TOO_SHORT)
                 return
         marker = self._add_marker(pt)
-        near, clearance = self._popup_anchor(pt=pt)  # popups must not cover the point
+        near, clearance = self._popup_anchor(pt)  # popups must not cover the point
 
         if step == 0:
             vals = ask_numbers(
@@ -2353,7 +2359,7 @@ class MainWindow(QMainWindow):
             return
         path = self.doc.file_paths.get(self._save_kind().key)
         if path:
-            self._save_to(path=path)
+            self._save_to(path)
         else:
             self.save_as()
 
@@ -2369,9 +2375,9 @@ class MainWindow(QMainWindow):
         if not path.lower().endswith(kind.ext):
             # The dialog only checked for the name as typed, so check the final name here
             path += kind.ext
-            if os.path.exists(path) and not self._confirm_replace(path=path):
+            if os.path.exists(path) and not self._confirm_replace(path):
                 return
-        self._save_to(path=path)
+        self._save_to(path)
 
     def _confirm_replace(self, path):
         answer = QMessageBox.question(
