@@ -292,7 +292,7 @@ assert w.f.calls == [("tip", "200.0 V,  46.2 mA")], w.f.calls
 w.f.calls.clear()
 w._on_hover(PF(300, 300), "vp")  # outside the plot
 assert w.f.calls == ["hide_tip"]
-assert w._reading_text(PF(50, 40)) == "200.0 V,  46.2 mA" and w._reading_text(PF(300, 300)) is None
-assert make_window(S.TEMPLATE_EDIT, axes=None)._reading_text(PF(50, 40)) is None  # no axes yet
+assert w._voltage_current_tooltip_text(PF(50, 40)) == "200.0 V,  46.2 mA" and w._voltage_current_tooltip_text(PF(300, 300)) is None
+assert make_window(S.TEMPLATE_EDIT, axes=None)._voltage_current_tooltip_text(PF(50, 40)) is None  # no axes yet
 print("pointer: ok")
 print("ALL OK")

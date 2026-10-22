@@ -24,9 +24,11 @@ def tick_values(a, b, target=8):
     return [round(n * step, 10) for n in range(n0, n1 + 1)]
 
 
-def reading_decimals(a, b):
-    """Fixed number of decimal places for a tooltip value: 4 significant digits at the
-    largest magnitude on the axis (so 0-400 V gives 1 decimal, 0-50 mA gives 2)."""
+def axis_value_decimals(a, b):
+    """How many decimal places to show for values on an axis that runs from data value `a` to
+    data value `b`: enough for 4 significant digits at the largest value on the axis, so every
+    value on that axis is shown with the same number of decimals (0 to 400 V gives 1 decimal,
+    0 to 50 mA gives 2). Never fewer than 0 or more than 6."""
     top = max(abs(a), abs(b))
     if top <= 0:
         return 2

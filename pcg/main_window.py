@@ -27,7 +27,7 @@ from .files import (
     write_document,
 )
 from .filekinds import GRAPH_FILE, IMAGE_FILE, TEMPLATE_FILE, kind_for_path
-from .geometry import default_window_size, fmt_fixed, reading_decimals
+from .geometry import axis_value_decimals, default_window_size, fmt_fixed
 from .graph_view import GraphView
 from .help_text import keyboard_help_rows, mouse_help_rows
 from .load_line_tool import UNTITLED_GRAPH, LoadLineTool
@@ -363,15 +363,16 @@ class MainWindow(QMainWindow):
             self.axis_tool.on_pick_hover(scene_pt)
             text = None
         else:
-            text = self._reading_text(scene_pt)
+            text = self._voltage_current_tooltip_text(scene_pt)
         if text is None:
             self.view.hide_tip()
         else:
             self.view.show_tip(text=text, vp_pos=vp_pos)
 
-    def _reading_text(self, scene_pt):
-        """The "V, mA" readout for a point on the graph, or None when it is not inside the plot
-        (or there are no axes yet)."""
+    def _voltage_current_tooltip_text(self, scene_pt):
+        """The tooltip text for the pointer at `scene_pt`: the graph's volts and milliamps at that
+        spot, like "200.0 V,  46.2 mA". None when the pointer is not inside the plot rectangle
+        or the axes are not defined yet (no tooltip then)."""
         a = self.doc.axes
         if a is None or self.image is None:
             return None
@@ -379,8 +380,8 @@ class MainWindow(QMainWindow):
         if not a.contains(px=sx, py=sy):
             return None
         volts, ma = a.to_data(px=sx, py=sy)
-        dec_v = reading_decimals(a=a.x0, b=a.x1)
-        dec_i = reading_decimals(a=a.y0, b=a.y1)
+        dec_v = axis_value_decimals(a=a.x0, b=a.x1)
+        dec_i = axis_value_decimals(a=a.y0, b=a.y1)
         return f"{fmt_fixed(v=volts, decimals=dec_v)} V,  {fmt_fixed(v=ma, decimals=dec_i)} mA"
 
     # ------------------------------------------------------ Max power curve and visibility
