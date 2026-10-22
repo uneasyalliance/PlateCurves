@@ -18,10 +18,10 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
 - Keep `VERSION = "0.1"`; it is unreleased and unstable. Do not bump it and do not add version
   checks to file loading.
 - Never use the middle mouse button for anything.
-- After a change: `python tests/run_all.py`, `ruff check`, and run the app. The sandbox sessions
-  had no PySide6, so the GUI was never run there; the tests use a stubbed Qt (`tests/qt_stubs.py`).
-  The split into `pcg/` was verified only that way: check start-up, menus, the Select new flow,
-  the hover circle and open/save on a real machine.
+- After a change: `python tests/run_all.py`, `python tests_qt/test_real_qt.py`, `ruff check`, and
+  run the app. The sandbox sessions had no PySide6, so the GUI and `tests_qt` were never run
+  there; `tests/` use a stubbed Qt (`tests/qt_stubs.py`). `tests_qt/test_real_qt.py` was written
+  without being run: if it fails, suspect the test as well as the program.
 
 ## Code style
 - Calls to the app's own functions with **more than one parameter** pass arguments by name
@@ -47,23 +47,26 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   handling), `recent` (`RecentFiles`), `files` (reading/writing images, templates, graphs, with
   message boxes parented on `parent`).
 - Parts of the window: `overlay` (`OverlayRenderer`: axes, power curve, load line drawing),
-  `axis_tool` (`AxisTool`: define axes, Edit / Select new, hover circle, snap guides), `menus`
-  (`AppMenus`: menu bar per state, recent files menu).
-- `main_window` (`MainWindow`: wires the parts, state, title, save/open, context menu, load line
-  commands).
+  `axis_tool` (everything about axis points, in one file: `AxisTool` is the facade the window uses
+  and owns Edit and the hover circle; `DefineAxesTool` and `SelectNewTool` are the two picking
+  tools, one active at a time; `TempItems` owns the markers and guide lines in the scene),
+  `load_line_tool` (`LoadLineTool`: draw / clear the DC load line, TemplateEdit -> LoadLineEdit),
+  `menus` (`AppMenus`: menu bar per state, recent files menu).
+- `main_window` (`MainWindow`: wires the parts, state, title, save/open, context menu, hover).
 
 Host pattern: `AxisTool(view, scene, host)` calls back the host (MainWindow) through `state, doc,
-image, image_item, show_message, commit, redraw_overlays, animate_to_fit`; `AppMenus(window)` calls
+image, image_item, show_message, commit, redraw_overlays, animate_to_fit`; `LoadLineTool(host)`
+through `state, doc, image, save, set_state, set_modified, commit` (the host is also the dialog parent); `AppMenus(window)` calls
 window methods; `OverlayRenderer.redraw(doc, image, axes_forced)`.
 
 Tests: `tests/run_all.py` runs each `tests/test_*.py` as a script (module-level asserts, prints
-"ALL OK"); the Qt-free tests (`test_axis_calibration.py`, `test_file_validation.py`, `test_geometry.py`) assert PySide6 is never imported.
+"ALL OK") against a stand-in for Qt; `python tests_qt/test_real_qt.py` runs the real window against
+real PySide6, headless (needs PySide6; never run in the sandbox, so run it locally); the Qt-free tests (`test_axis_calibration.py`, `test_file_validation.py`, `test_geometry.py`) assert PySide6 is never imported.
 
 Room left for later refactors (not done; ask first): per-state mode classes
 (`EmptyMode` / `TemplateMode` / `LoadLineMode` over an `ImageMode` base) taking the state-specific
-parts of `MainWindow` (menus, context menu, hover, Esc); tool objects for define-axes and Select new
-inside `axis_tool`; a helper owning the temporary scene items; flattening `validate_document`;
-splitting `MainWindow._on_hover`.
+parts of `MainWindow` (menus, context menu, hover, Esc); flattening `validate_document`;
+splitting `MainWindow._on_hover`. (Done: load line tool, define / select-new tools, temp items.)
 
 ## States and menus
 - States: `EMPTY`, `TEMPLATE_EDIT` (a graphic file opened), `LOAD_LINE_EDIT` (template or `.pcg`
@@ -113,7 +116,7 @@ splitting `MainWindow._on_hover`.
   Same rule as defining: a reference value must differ from the origin's value.
 - Select new <point> (`AxisTool.select_new_axis_point`): behaves like defining the point.
   The view zooms in on the point (`AUTO_ZOOM`) and the point's circle/cross-hairs are hidden (also
-  the hover ones); the picking cursor is on (step `SELECT_NEW_STEP`), the next click is the new
+  the hover ones); the picking cursor is on (`SelectNewTool` is the active tool), the next click is the new
   position, Esc cancels (keeps the zoom). The warning text (`SELECT_NEW_WARNINGS`, one per point) is in
   the message area at the bottom of the window (no popups; also appended to the "moved" message). A
   click commits at once and the view zooms back out to fit; no value popup (use Edit for values).
@@ -121,7 +124,7 @@ splitting `MainWindow._on_hover`.
   - X point: free click, it sets the tilt (`with_x_end_at`: angle and `x_len` follow, the Y axis turns
     with it keeping `y_len`). While hovering, a guide shows where the Y point will be: a line through
     the origin at right angles to the new X axis, and a line across it, parallel to the X axis, at the
-    Y point's new position (`_on_select_new_hover`, same look as the define-axes snap guide).
+    Y point's new position (`SelectNewTool.hover`, same look as the define-axes snap guide).
   - Y point: mirror image (`with_y_end_at`: Y direction, so the angle, and `y_len` follow, the X axis
     turns with it keeping `x_len` and its side); the guide shows where the X point will go.
   - Origin: the whole rectangle moves (angle and lengths stay); no guide.
@@ -158,8 +161,8 @@ splitting `MainWindow._on_hover`.
 - The X point is used as clicked (it sets the tilt). The Y point **snaps** onto the line through
   the origin at right angles to the X axis: after the X point, a thin guide line (image-sized,
   marker color) is drawn along that line and a line across it, parallel to the X axis and also
-  image-sized, follows the pointer at the snapped position (`_start_snap_guide`,
-  `_on_pick_hover`); a click is projected onto the guide, the marker and popup go to the snapped
+  image-sized, follows the pointer at the snapped position (`DefineAxesTool._start_snap_guide`,
+  `hover`); a click is projected onto the guide, the marker and popup go to the snapped
   point, and `y_len` is the signed distance along it. Both lines are temp items (removed with the
   markers).
 - Minimum axis length: `MIN_AXIS_FRACTION` = 20% of the image width (X) or height (Y). The cursor

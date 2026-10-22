@@ -24,8 +24,8 @@ class AppMenus:
     """Builds the menu bar of `window` and keeps it right for the state. The window must have
     these methods: open_file(kind=), open_recent(path), clear_recent(), save, save_as,
     close_file, close, start_define_axes, graph_max_power_curve, clear_power_curves,
-    draw_resistor_load_line, draw_constant_current_load_line, clear_load_line, zoom_in,
-    zoom_out, fit_to_window, show_about, show_mouse_help, show_keyboard_help."""
+    zoom_in, zoom_out, fit_to_window, show_about, show_mouse_help, show_keyboard_help; and the
+    attribute load_lines (draw_resistor(), draw_constant_current(), clear())."""
 
     def __init__(self, window):
         self.window = window
@@ -54,14 +54,14 @@ class AppMenus:
         # "Load Line" menu: DC load line items (TemplateEdit and LoadLineEdit)
         self._load_line_top_menu = load_menu = mb.addMenu("&Load Line")
         self._load_line_menu = load_menu.addMenu("Draw DC Load Line")
-        self._add(menu=self._load_line_menu, text="Resistor Loaded", slot=w.draw_resistor_load_line)
-        self._add(menu=self._load_line_menu, text="Constant Current", slot=w.draw_constant_current_load_line)
+        self._add(menu=self._load_line_menu, text="Resistor Loaded", slot=w.load_lines.draw_resistor)
+        self._add(menu=self._load_line_menu, text="Constant Current", slot=w.load_lines.draw_constant_current)
         # Same idea as "Define axes": a plain disabled item stands in for the submenu when
         # drawing isn't available.
         self._draw_off_act = QAction("Draw DC Load Line", w)
         self._draw_off_act.setEnabled(False)
         load_menu.addAction(self._draw_off_act)
-        self._clear_load_line_act = self._add(menu=load_menu, text="Clear DC load line", slot=w.clear_load_line)
+        self._clear_load_line_act = self._add(menu=load_menu, text="Clear DC load line", slot=w.load_lines.clear)
 
         self._view_menu = view_menu = mb.addMenu("&View")
         self._add(menu=view_menu, text="Zoom In", slot=w.zoom_in, shortcut=SC_ZOOM_IN)

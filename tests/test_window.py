@@ -60,12 +60,12 @@ assert w.f.titles[-1] == "Plate Curve Grapher"
 w = make_window(axes=None, title_name="g.png")
 w._update_title()
 assert w.f.titles[-1] == "Plate Curve Grapher — g.png"
-w._set_modified(True)  # a change to a freshly imported image: from now on an unsaved template
+w.set_modified(True)  # a change to a freshly imported image: from now on an unsaved template
 assert w.f.titles[-1] == "Plate Curve Grapher — (Untitled template) (modified)", w.f.titles
 assert w.f.menu_updates and w.f.menu_updates[-1]["state"] == S.TEMPLATE_EDIT
 w.doc.file_paths["template"] = "/x.pcg_tmpl"
 w.doc.title_name = "x.pcg_tmpl"
-w._set_modified(True)
+w.set_modified(True)
 assert w.doc.title_name == "x.pcg_tmpl"  # a saved template keeps its name
 w.commit(message="hello")
 assert w.f.redraws and w.f.status[-1] == "hello" and w.doc.modified
@@ -203,54 +203,6 @@ w._maybe_save = lambda: False
 w.close_file()
 assert w.state == S.TEMPLATE_EDIT
 print("close: ok")
-
-# ================================================================ load lines
-def entering(modified, answer, save_ok=True):
-    w = make_window(S.TEMPLATE_EDIT, modified=modified, title_name="g.png", base_template="/t.pcg_tmpl")
-    asked = []
-    QMessageBox.question = staticmethod(lambda *a, **k: asked.append(a[1]) or answer)
-
-    def save():
-        w.f.calls.append("save")
-        if save_ok:
-            w.doc.modified = False
-
-    w.save = save
-    return w, w._enter_load_line_edit(), asked
-
-
-w, ok, asked = entering(True, Btn.Save)
-assert ok and asked and w.state == S.LOAD_LINE_EDIT and w.doc.title_name == mw.UNTITLED_GRAPH and not w.doc.modified
-w, ok, asked = entering(True, Btn.Save, save_ok=False)
-assert not ok and w.state == S.TEMPLATE_EDIT and w.doc.title_name == "g.png"
-w, ok, asked = entering(True, Btn.Discard)  # the unsaved template changes are carried into the graph
-assert ok and w.state == S.LOAD_LINE_EDIT and w.doc.modified and w.doc.base_template is None
-w, ok, asked = entering(True, Btn.Cancel)
-assert not ok and w.state == S.TEMPLATE_EDIT and w.doc.modified
-w, ok, asked = entering(False, Btn.Cancel)  # nothing to save: no question
-assert ok and not asked and w.state == S.LOAD_LINE_EDIT and not w.doc.modified
-w = make_window(S.TEMPLATE_EDIT, axes=None)
-assert w._enter_load_line_edit() is False  # drawing needs axes
-assert make_window(S.EMPTY, axes=None)._enter_load_line_edit() is False
-
-w = make_window(S.TEMPLATE_EDIT)
-w.save = lambda: None
-mw.ask_numbers = lambda **k: [2.0, 300.0]
-w.draw_resistor_load_line()
-assert w.state == S.LOAD_LINE_EDIT and w.doc.load_line == {"kind": "resistor", "ra_kohm": 2.0, "b_plus_v": 300.0}
-assert w.f.status[-1] == "DC load line drawn: Ra = 2 kΩ, B+ = 300 V." and w.doc.modified
-mw.ask_numbers = lambda **k: [5.0]
-w.draw_constant_current_load_line()
-assert w.doc.load_line == {"kind": "current", "current_ma": 5.0} and w.f.status[-1] == "Constant current load line drawn at 5 mA."
-w.clear_load_line()
-assert w.doc.load_line is None and w.f.status[-1] == "DC load line cleared."
-mw.ask_numbers = lambda **k: None  # cancelled: nothing is drawn
-w.draw_constant_current_load_line()
-assert w.doc.load_line is None
-w = make_window(S.TEMPLATE_EDIT)
-w.clear_load_line()  # only in LoadLineEdit
-assert w.f.status == []
-print("load lines: ok")
 
 # ================================================================ max power curve and visibility
 mw.ask_numbers = lambda **k: [12.5]

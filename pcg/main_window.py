@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
 
 from .axis_tool import AxisTool
 from .axis_calibration import AXIS_POINT_NAMES
-from .constants import OHM, VERSION, WINDOW_FRAME_HEIGHT
+from .constants import VERSION, WINDOW_FRAME_HEIGHT
 from .dialogs import ask_numbers, show_help_table
 from .document import Document
 from .files import (
@@ -30,6 +30,7 @@ from .filekinds import GRAPH_FILE, IMAGE_FILE, TEMPLATE_FILE, kind_for_path
 from .geometry import default_window_size, fmt_fixed, reading_decimals
 from .graph_view import GraphView
 from .help_text import keyboard_help_rows, mouse_help_rows
+from .load_line_tool import UNTITLED_GRAPH, LoadLineTool
 from .menus import AppMenus, add_action
 from .overlay import OverlayRenderer
 from .recent import RecentFiles
@@ -37,9 +38,7 @@ from .state import State
 
 EMPTY_MESSAGE = "File > Import graph image to begin, or File > Load graph template."
 
-# Window title name of a load line graph that has not been saved yet
-UNTITLED_GRAPH = "(Untitled load line graph)"
-# Same, for a template made from an imported image
+# Window title name of a template made from an imported image that has been changed
 UNTITLED_TEMPLATE = "(Untitled template)"
 
 
@@ -59,6 +58,7 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(self.view)
         self.overlay = OverlayRenderer(self.scene)  # draws axes, load line and max power curve
         self.axis_tool = AxisTool(view=self.view, scene=self.scene, host=self)
+        self.load_lines = LoadLineTool(self)  # drawing and clearing the DC load line
         self.view.clicked.connect(self.axis_tool.on_click)
         self.view.hovered.connect(self._on_hover)
         self.view.pointer_left.connect(self.view.hide_tip)
@@ -73,7 +73,7 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(EMPTY_MESSAGE)
         self._update_title()
 
-    # ------------------------------------------------- What the axis tool uses (its "host")
+    # ------------------------------------------------- What the tools use (their "host")
     def show_message(self, text):
         self.statusBar().showMessage(text)
 
@@ -81,7 +81,7 @@ class MainWindow(QMainWindow):
         """Finish an edit command: redraw the overlays, mark the document modified, and show
         an optional status message."""
         self.redraw_overlays()
-        self._set_modified(True)
+        self.set_modified(True)
         if message:
             self.statusBar().showMessage(message)
 
@@ -131,7 +131,7 @@ class MainWindow(QMainWindow):
         self.image = None
         self.image_item = None
         self.doc = Document()
-        self._set_state(State.EMPTY)
+        self.set_state(State.EMPTY)
         self._update_title()
         self.statusBar().showMessage(EMPTY_MESSAGE)
 
@@ -145,11 +145,11 @@ class MainWindow(QMainWindow):
     def _can_save(self):
         return self.doc.modified and self._can_save_as()
 
-    def _set_state(self, state):
+    def set_state(self, state):
         self.state = state
         self._update_menu_state()
 
-    def _set_modified(self, modified):
+    def set_modified(self, modified):
         self.doc.modified = modified
         if modified and self.state == State.TEMPLATE_EDIT and TEMPLATE_FILE.key not in self.doc.file_paths:
             # Changes to a freshly imported image: from now on this is an unsaved template
@@ -290,7 +290,7 @@ class MainWindow(QMainWindow):
             return
         self.doc = doc
         self._set_image(img)
-        self._set_state(IMAGE_FILE.open_state)  # a graphics file opens into TemplateEdit
+        self.set_state(IMAGE_FILE.open_state)  # a graphics file opens into TemplateEdit
         self.recent.add(path)
         self.statusBar().showMessage("Image imported. Next: Template > Define axes.")
 
@@ -308,7 +308,7 @@ class MainWindow(QMainWindow):
             self.doc = doc
             self._set_image(img)  # the title shows the file just opened
             self.redraw_overlays()
-            self._set_state(kind.open_state)  # templates and .pcg files open into LoadLineEdit
+            self.set_state(kind.open_state)  # templates and .pcg files open into LoadLineEdit
             self.recent.add(path)
             self.statusBar().showMessage(f"{kind.key.capitalize()} opened: {path}")
         except Exception as exc:  # a bug in the program, not a bad file: say where
@@ -349,7 +349,7 @@ class MainWindow(QMainWindow):
         if kind is TEMPLATE_FILE:
             self.doc.base_template = os.path.abspath(path)  # later .pcg files are based on it
         self.recent.add(path)  # a file you just saved goes on the recent list too
-        self._set_modified(False)
+        self.set_modified(False)
         self.statusBar().showMessage(f"Saved: {path}")
 
     # ------------------------------------------------------------------ Pointer
@@ -467,77 +467,3 @@ class MainWindow(QMainWindow):
                 menu.exec(global_pos)
             finally:
                 self._menu_open = False
-
-    # ------------------------------------------------------------------ DC load lines
-    def clear_load_line(self):
-        if self.state != State.LOAD_LINE_EDIT or self.doc.load_line is None:
-            return
-        self.doc.load_line = None
-        self.commit(message="DC load line cleared.")
-
-    def _enter_load_line_edit(self):
-        """Drawing a load line moves TemplateEdit -> LoadLineEdit (before any dialog is shown).
-        Returns False if a load line can't be drawn in the current state."""
-        if self.state == State.EMPTY or self.image is None or self.doc.axes is None:
-            return False
-        if self.state == State.TEMPLATE_EDIT and not self._leave_template_edit():
-            return False
-        return True
-
-    def _leave_template_edit(self):
-        """TemplateEdit -> LoadLineEdit. Offers to save a modified template first; from then on
-        the document is an untitled load line graph until it is saved. Returns False if the
-        user cancelled (or cancelled the save), in which case nothing changes."""
-        unsaved = self.doc.modified
-        if unsaved:
-            answer = QMessageBox.question(
-                self,
-                "Save template?",
-                f"{self.doc.title_name} has been modified.\n"
-                "Do you want to save it as a template before drawing a load line?",
-                QMessageBox.StandardButton.Save
-                | QMessageBox.StandardButton.Discard
-                | QMessageBox.StandardButton.Cancel,
-                QMessageBox.StandardButton.Save,
-            )
-            if answer == QMessageBox.StandardButton.Cancel:
-                return False
-            if answer == QMessageBox.StandardButton.Save:
-                self.save()
-                if self.doc.modified:
-                    return False  # the save was cancelled or failed
-                unsaved = False
-            else:
-                self.doc.base_template = None  # the saved template (if any) no longer matches
-        self.doc.title_name = UNTITLED_GRAPH
-        self._set_state(State.LOAD_LINE_EDIT)
-        # Template changes that weren't saved are carried into the new load line graph
-        self._set_modified(unsaved)
-        return True
-
-    def _ask_and_set_load_line(self, title, fields, make_line, message):
-        """Shared by both load line commands: enter LoadLineEdit, ask for the values, store the
-        line built by make_line(values), and report message(values)."""
-        if not self._enter_load_line_edit():
-            return
-        vals = ask_numbers(parent=self, title=title, fields=fields, positive=True)
-        if vals is None:
-            return
-        self.doc.load_line = make_line(vals)
-        self.commit(message=message(vals))
-
-    def draw_resistor_load_line(self):
-        self._ask_and_set_load_line(
-            title="Resistor Loaded DC Load Line",
-            fields=[(f"Ra (k{OHM}):", ""), ("B+ voltage (V):", "")],
-            make_line=lambda v: {"kind": "resistor", "ra_kohm": v[0], "b_plus_v": v[1]},
-            message=lambda v: f"DC load line drawn: Ra = {v[0]:g} k{OHM}, B+ = {v[1]:g} V.",
-        )
-
-    def draw_constant_current_load_line(self):
-        self._ask_and_set_load_line(
-            title="Constant Current DC Load Line",
-            fields=[("Current (mA):", "")],
-            make_line=lambda v: {"kind": "current", "current_ma": v[0]},
-            message=lambda v: f"Constant current load line drawn at {v[0]:g} mA.",
-        )
