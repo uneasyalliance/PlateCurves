@@ -10,7 +10,7 @@ from qt_stubs import MSGS, FakeImage, QFileDialog, QMessageBox
 import pcg.files as files
 import pcg.menus as menus
 import pcg.recent as recent
-from pcg.calibration import AxisCalibration as AC
+from pcg.axis_calibration import AxisCalibration as AC
 from pcg.document import Document, file_sha256
 from pcg.filekinds import GRAPH_FILE, TEMPLATE_FILE
 from pcg.state import State

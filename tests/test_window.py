@@ -8,7 +8,7 @@ import types
 from qt_stubs import MSGS, FakeImage, PF, QFileDialog, QMessageBox
 
 import pcg.main_window as mw
-from pcg.calibration import AxisCalibration as AC
+from pcg.axis_calibration import AxisCalibration as AC
 from pcg.document import Document
 from pcg.filekinds import GRAPH_FILE, IMAGE_FILE, TEMPLATE_FILE
 from pcg.state import State
@@ -292,7 +292,7 @@ def menu(state, axes, pw=False, at=(200, 200), axes_visible=True, power_visible=
     w.axis_tool.picking = picking
     near = None
     if axes is not None:
-        from pcg.calibration import nearest_axis_point
+        from pcg.axis_calibration import nearest_axis_point
         near = nearest_axis_point(axes=axes, x=at[0], y=at[1], width=450, height=450)
     w.axis_tool.axis_point_near = lambda pos: near
     Menu.last = None

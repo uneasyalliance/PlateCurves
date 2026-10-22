@@ -4,7 +4,7 @@ axes, the max power curve and the load line, on level, tilted, rotated and mirro
 from qt_stubs import FakeItem, FakeImage, FakeScene, PF, close
 
 import pcg.overlay as ov
-from pcg.calibration import AxisCalibration as AC
+from pcg.axis_calibration import AxisCalibration as AC
 from pcg.constants import X_UNITS, Y_UNITS
 from pcg.document import Document
 

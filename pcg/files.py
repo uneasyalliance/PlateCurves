@@ -11,7 +11,7 @@ from PySide6.QtGui import QImage, QImageReader
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from .document import Document, file_sha256
-from .validation import validate_document
+from .file_validation import validate_document
 
 
 def read_image_file(path):

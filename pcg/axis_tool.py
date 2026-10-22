@@ -16,25 +16,22 @@ from PySide6.QtWidgets import (
     QMessageBox,
 )
 
-from .calibration import (
+from .axis_calibration import (
     AXIS_POINT_NAMES,
+    MIN_AXIS_FRACTION,
     AxisCalibration,
     axes_acceptable,
     axis_directions,
     nearest_axis_point,
 )
-from .constants import (
-    AUTO_ZOOM,
-    AXIS_TOO_SHORT,
-    MARKER_SIZE,
-    MIN_AXIS_FRACTION,
-    X_UNITS,
-    Y_UNITS,
-)
+from .constants import X_UNITS, Y_UNITS
 from .dialogs import ask_numbers
 from .geometry import clip_segment
 from .state import State
-from .style import MARKER_COLOR, cosmetic_pen
+from .style import MARKER_COLOR, MARKER_SIZE, cosmetic_pen
+
+AUTO_ZOOM = 5.0  # while defining axes, zoom this many times the "fit the image" size
+AXIS_TOO_SHORT = "Axis too short, use the farthest available reference point for greatest accuracy"
 
 DEFINE_PROMPTS = [
     "Define axes (1/3): click the ORIGIN of the graph, where the X and Y axes cross.  Esc cancels.",

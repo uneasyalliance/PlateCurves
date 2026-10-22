@@ -3,7 +3,13 @@ conversion between image pixels and data values. No Qt."""
 import math
 from dataclasses import dataclass, replace
 
-from .constants import MIN_AXIS_FRACTION, NEAR_FRACTION
+# Shortest allowed axis, as a fraction of the image width (X axis) or height (Y axis): short
+# reference distances make the calibration less accurate.
+MIN_AXIS_FRACTION = 0.2
+# A right click is "near" an axis point when it is within this fraction of the image width
+# (horizontally) and of the image height (vertically) of it.
+NEAR_FRACTION = 0.10
+
 
 
 def axis_directions(angle):

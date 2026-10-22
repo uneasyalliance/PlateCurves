@@ -5,8 +5,8 @@ sys.modules, whatever is installed, and adds the project folder to the import pa
 class accepts anything and does nothing; the tests replace the few names whose behavior they need
 (for example `pcg.axis_tool.ask_numbers`, or the item classes the code draws with).
 
-The modules that need no Qt (constants, calibration, document, validation, geometry) can be
-imported without this file; test_calibration.py does that to check that they stay Qt-free.
+The modules that need no Qt (constants, axis_calibration, document, file_validation, geometry) can be
+imported without this file; the Qt-free tests do that to check that they stay Qt-free.
 """
 import os
 import sys

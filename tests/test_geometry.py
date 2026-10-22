@@ -1,0 +1,39 @@
+"""Tests of the geometry helpers (no Qt): ticks, clipping, view animation, window and popup
+placement. Also checks that the module does not import Qt."""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from pcg import geometry  # noqa: E402
+
+
+def close(a, b, tol=1e-9):
+    return abs(a - b) <= tol * max(1.0, abs(a), abs(b))
+
+
+# ---------------------------------------------------------------- geometry helpers
+assert geometry.tick_values(a=0, b=400) == [0, 50, 100, 150, 200, 250, 300, 350, 400]
+assert geometry.tick_values(a=5, b=5) == []
+assert geometry.fmt_fixed(v=-0.0001, decimals=2) == "0.00" and geometry.fmt_fixed(v=12.345, decimals=1) == "12.3"
+assert geometry.reading_decimals(a=0, b=400) == 1 and geometry.reading_decimals(a=0, b=50) == 2
+assert geometry.clip_segment(x1=-10, y1=5, x2=10, y2=5, left=0, top=0, right=8, bottom=8) == (0.0, 5.0, 8.0, 5.0)
+assert geometry.clip_segment(x1=-10, y1=-5, x2=-1, y2=-1, left=0, top=0, right=8, bottom=8) is None
+assert geometry.anchored_center(low=0, high=100, half=10, where="low") == 10
+assert geometry.anchored_center(low=0, high=100, half=10, where="high") == 90
+assert geometry.anchored_center(low=0, high=100, half=10, where=3) == 10  # kept inside the range
+assert geometry.anchored_center(low=0, high=100, half=60, where=3) == 50  # the view is larger: the middle
+s, x, y = geometry.blend_view(start_scale=1.0, end_scale=4.0, start_center=(0, 0), end_center=(100, 50), t=0.5)
+assert close(s, 2.0) and (x, y) == (50.0, 25.0)  # the zoom changes by equal factors in equal times
+w, h = geometry.default_window_size(available_width=1000, available_height=1000)
+assert (w, h) == (1000, 750), (w, h)  # 4:3, but no wider than the screen
+w, h = geometry.default_window_size(available_width=3000, available_height=1032)
+assert (w, h) == (1333, 1000), (w, h)
+x, y = geometry.popup_position(point=(500, 500), size=(100, 50), area=(0, 0, 1000, 1000), clearance=20)
+assert (x, y) == (520, 430)  # above and to the right
+x, y = geometry.popup_position(point=(950, 20), size=(100, 50), area=(0, 0, 1000, 1000), clearance=20)
+assert (x, y) == (830, 40)  # no room to the right or above: left and below
+print("geometry: ok")
+
+assert "PySide6" not in sys.modules, "a logic module imported Qt"
+print("ALL OK")

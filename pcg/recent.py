@@ -3,7 +3,8 @@ import os
 
 from PySide6.QtCore import QSettings
 
-from .constants import MAX_RECENT
+
+MAX_RECENT = 8  # entries kept in File > Open Recent
 
 
 class RecentFiles:

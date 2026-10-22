@@ -3,8 +3,13 @@ from PySide6.QtCore import QEasingCurve, QEvent, QPointF, Qt, Signal, QVariantAn
 from PySide6.QtGui import QColor, QCursor, QPainter, QPen, QPixmap, QTransform
 from PySide6.QtWidgets import QApplication, QGraphicsView, QLabel
 
-from .constants import AUTO_ZOOM_MS, MARKER_SIZE, WHEEL_ZOOM_STEP, ZOOM_MAX, ZOOM_MIN
 from .geometry import anchored_center, blend_view
+from .style import MARKER_SIZE
+
+WHEEL_ZOOM_STEP = 1.15  # zoom factor of one wheel notch (Ctrl/Cmd + wheel)
+AUTO_ZOOM_MS = 1000  # duration of one automatic zoom / pan
+ZOOM_MAX = 10.0  # zoom in up to 10 times the baseline size (original size, or the fitted size)
+ZOOM_MIN = 0.25  # zoom out to 1/4 of the baseline size
 
 
 class GraphView(QGraphicsView):

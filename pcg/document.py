@@ -3,7 +3,7 @@ import hashlib
 import os
 from dataclasses import asdict, dataclass, field
 
-from .calibration import AxisCalibration
+from .axis_calibration import AxisCalibration
 from .constants import VERSION
 
 

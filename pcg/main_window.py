@@ -15,14 +15,8 @@ from PySide6.QtWidgets import (
 )
 
 from .axis_tool import AxisTool
-from .calibration import AXIS_POINT_NAMES
-from .constants import (
-    OHM,
-    UNTITLED_GRAPH,
-    UNTITLED_TEMPLATE,
-    VERSION,
-    WINDOW_FRAME_HEIGHT,
-)
+from .axis_calibration import AXIS_POINT_NAMES
+from .constants import OHM, VERSION, WINDOW_FRAME_HEIGHT
 from .dialogs import ask_numbers, show_help_table
 from .document import Document
 from .files import (
@@ -42,6 +36,11 @@ from .recent import RecentFiles
 from .state import State
 
 EMPTY_MESSAGE = "File > Import graph image to begin, or File > Load graph template."
+
+# Window title name of a load line graph that has not been saved yet
+UNTITLED_GRAPH = "(Untitled load line graph)"
+# Same, for a template made from an imported image
+UNTITLED_TEMPLATE = "(Untitled template)"
 
 
 class MainWindow(QMainWindow):

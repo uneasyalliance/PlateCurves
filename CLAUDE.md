@@ -31,13 +31,16 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   (so `GraphView(self.scene)`).
 - Use `X | None` annotations, not `Optional`. Two blank lines between top-level definitions.
 - Shortcut strings live in `SC_*` constants; Help text is built from them.
+- A constant used by one module is defined in that module (e.g. `NEAR_FRACTION` in `axis_calibration`,
+  `ZOOM_MAX` in `graph_view`, `AUTO_ZOOM` in `axis_tool`); `constants.py` keeps only shared ones
+  (`X_UNITS`, `Y_UNITS`, `OHM`, `VERSION`, `WINDOW_FRAME_HEIGHT`); `MARKER_SIZE` is in `style.py`.
 
 ## Structure (top to bottom)
 `plate_curve_grapher.py` -> `pcg.app.main()`. Modules in `pcg/`:
 - Qt-free (tested without PySide6): `constants`, `state` (State enum), `filekinds` (FileKind table,
-  `kind_for_path`), `calibration` (`axis_directions`, `AxisCalibration` with `with_origin_at` /
+  `kind_for_path`), `axis_calibration` (`axis_directions`, `AxisCalibration` with `with_origin_at` /
   `with_x_end_at` / `with_y_end_at`, `nearest_axis_point`, `axes_acceptable`), `document`
-  (`Document`, `file_sha256`), `validation` (`validate_document`), `geometry` (ticks, `clip_segment`,
+  (`Document`, `file_sha256`), `file_validation` (`validate_document`), `geometry` (ticks, `clip_segment`,
   `popup_position`, `blend_view`, `anchored_center`, `default_window_size`).
 - Qt helpers: `style` (colors, `cosmetic_pen`), `shortcuts` (`SC_*`), `help_text` (help rows),
   `dialogs` (`ask_numbers`, `place_popup`, `show_help_table`), `graph_view` (`GraphView`, input
@@ -54,7 +57,7 @@ image, image_item, show_message, commit, redraw_overlays, animate_to_fit`; `AppM
 window methods; `OverlayRenderer.redraw(doc, image, axes_forced)`.
 
 Tests: `tests/run_all.py` runs each `tests/test_*.py` as a script (module-level asserts, prints
-"ALL OK"); `test_calibration.py` asserts PySide6 is never imported.
+"ALL OK"); the Qt-free tests (`test_axis_calibration.py`, `test_file_validation.py`, `test_geometry.py`) assert PySide6 is never imported.
 
 Room left for later refactors (not done; ask first): per-state mode classes
 (`EmptyMode` / `TemplateMode` / `LoadLineMode` over an `ImageMode` base) taking the state-specific

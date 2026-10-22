@@ -1,5 +1,5 @@
 """Checking the structure of a loaded template / .pcg file. No Qt."""
-from .calibration import AXIS_FIELDS
+from .axis_calibration import AXIS_FIELDS
 from .filekinds import SAVED_KINDS
 
 

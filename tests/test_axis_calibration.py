@@ -1,25 +1,19 @@
-"""Tests of the logic that needs no Qt: calibration math, moving axis points, the hit test,
-the document and its file format, and the geometry helpers. Also checks that those modules
-really do not import Qt."""
+"""Tests of the axis calibration (no Qt): the math, the hit test, moving the points and the
+acceptable axes. Also checks that the module does not import Qt."""
 import copy
-import json
 import math
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from pcg import constants, geometry  # noqa: E402
-from pcg.calibration import (  # noqa: E402
-    AXIS_FIELDS,
+from pcg import axis_calibration  # noqa: E402
+from pcg.axis_calibration import (  # noqa: E402
     AxisCalibration as AC,
     axes_acceptable,
     axis_directions,
     nearest_axis_point,
 )
-from pcg.document import Document  # noqa: E402
-from pcg.filekinds import GRAPH_FILE, OPEN_KINDS, TEMPLATE_FILE, kind_for_path  # noqa: E402
-from pcg.validation import validate_document  # noqa: E402
 
 
 def close(a, b, tol=1e-9):
@@ -83,7 +77,7 @@ print("calibration math: ok")
 
 # ---------------------------------------------------------------- hit test (within 10% of the width / height)
 near = lambda cal, x, y: nearest_axis_point(axes=cal, x=x, y=y, width=450, height=450)
-assert constants.NEAR_FRACTION == 0.10
+assert axis_calibration.NEAR_FRACTION == 0.10
 assert near(level, 95, 355) == "origin"  # 10% of 450 = 45, the edge counts
 assert near(level, 50 + 45.1, 400) is None and near(level, 50, 400 - 45.1) is None
 assert near(level, 340, 420) == "x" and near(level, 45, 60) == "y" and near(level, 200, 200) is None
@@ -127,72 +121,6 @@ assert not ok(level.with_x_end_at(50, 400), lengths=False)  # but a zero length 
 assert not ok(level.with_x_end_at(500, 400))  # the X end would be off the image
 assert not ok(level.with_y_end_at(50, 340)) and ok(level.with_y_end_at(50, 310))  # Y: 60 < 90 <= 90
 print("acceptable axes: ok")
-
-# ---------------------------------------------------------------- the document and its file format
-T, G = TEMPLATE_FILE, GRAPH_FILE
-assert [kind_for_path(p).key for p in ("a.PCG_TMPL", "x/b.pcg", "c.jpg", "d.png", "e")] == [
-    "template", "graph", "image", "image", "image"]
-assert [k.shortcut for k in OPEN_KINDS] == ["Ctrl+I", "Ctrl+L", "Ctrl+O"]
-
-mini = lambda f: {"format": f, "version": "0.1", "image_path": "/x.png", "image_sha256": "ab"}
-doc = Document(image_path="/x.png", image_sha256="ab", axes=tilted)
-data = doc.to_dict(T)
-assert list(data["axes"]) == list(AXIS_FIELDS) and validate_document(data, T) == []
-assert Document.from_dict(data, T, "/a/b.pcg_tmpl").axes == tilted
-old = dict(mini(T.format), axes=dict(ox=10, oy=70, x0=0, y0=0, x1_px=90, x1=400, y1_px=5, y1=100))
-problems = validate_document(old, T)  # files from before the tilt-aware axes are invalid, not repaired
-assert any("missing data" in p and "angle" in p for p in problems), problems
-assert any("unexpected data" in p and "x1_px" in p for p in problems), problems
-
-for kind in (T, G):  # round trip, and the ways a file can be wrong
-    d = Document(image_path="/x.png", image_sha256="ab", axes=level, axes_visible=False,
-                 power_watts=2.0, power_visible=False)
-    if kind.has_load_line:
-        d.load_line = {"kind": "current", "current_ma": 3.0}
-    data = json.loads(json.dumps(d.to_dict(kind)))
-    assert validate_document(data, kind) == [], kind.key
-    if kind.has_load_line:
-        data["template_path"] = None
-    r = Document.from_dict(data, kind, "/a/b" + kind.ext)
-    assert (r.axes_visible, r.power_visible, r.power_watts, r.axes) == (False, False, 2.0, level)
-    assert r.load_line == ({"kind": "current", "current_ma": 3.0} if kind.has_load_line else None)
-    bad = dict(data, power_visible="yes")
-    assert any("power_visible" in p for p in validate_document(bad, kind))
-    other = G if kind is T else T
-    assert any("expected" in p for p in validate_document(data, other))
-    assert validate_document([], kind) == ["the file does not contain a JSON object"]
-    assert any("image data" in p for p in validate_document(dict(data, image_data="..."), kind))
-assert any("no axis definitions" in p for p in validate_document(
-    dict(mini(G.format), load_line={"kind": "current", "current_ma": 1.0}), G))
-
-ends = Document(axes=level, load_line={"kind": "resistor", "ra_kohm": 2.0, "b_plus_v": 250.0}).load_line_data_ends()
-assert ends == ((0.0, 125.0), (250.0, 0.0)), ends
-ends = Document(axes=level, load_line={"kind": "current", "current_ma": 5.0}).load_line_data_ends()
-assert ends == ((0.0, 5.0), (300.0, 5.0)), ends
-print("document and files: ok")
-
-# ---------------------------------------------------------------- geometry helpers
-assert geometry.tick_values(a=0, b=400) == [0, 50, 100, 150, 200, 250, 300, 350, 400]
-assert geometry.tick_values(a=5, b=5) == []
-assert geometry.fmt_fixed(v=-0.0001, decimals=2) == "0.00" and geometry.fmt_fixed(v=12.345, decimals=1) == "12.3"
-assert geometry.reading_decimals(a=0, b=400) == 1 and geometry.reading_decimals(a=0, b=50) == 2
-assert geometry.clip_segment(x1=-10, y1=5, x2=10, y2=5, left=0, top=0, right=8, bottom=8) == (0.0, 5.0, 8.0, 5.0)
-assert geometry.clip_segment(x1=-10, y1=-5, x2=-1, y2=-1, left=0, top=0, right=8, bottom=8) is None
-assert geometry.anchored_center(low=0, high=100, half=10, where="low") == 10
-assert geometry.anchored_center(low=0, high=100, half=10, where="high") == 90
-assert geometry.anchored_center(low=0, high=100, half=10, where=3) == 10  # kept inside the range
-assert geometry.anchored_center(low=0, high=100, half=60, where=3) == 50  # the view is larger: the middle
-s, x, y = geometry.blend_view(start_scale=1.0, end_scale=4.0, start_center=(0, 0), end_center=(100, 50), t=0.5)
-assert close(s, 2.0) and (x, y) == (50.0, 25.0)  # the zoom changes by equal factors in equal times
-w, h = geometry.default_window_size(available_width=1000, available_height=1000)
-assert (w, h) == (1000, 750), (w, h)  # 4:3, but no wider than the screen
-w, h = geometry.default_window_size(available_width=3000, available_height=1032)
-assert (w, h) == (1333, 1000), (w, h)
-x, y = geometry.popup_position(point=(500, 500), size=(100, 50), area=(0, 0, 1000, 1000), clearance=20)
-assert (x, y) == (520, 430)  # above and to the right
-x, y = geometry.popup_position(point=(950, 20), size=(100, 50), area=(0, 0, 1000, 1000), clearance=20)
-assert (x, y) == (830, 40)  # no room to the right or above: left and below
-print("geometry: ok")
 
 assert "PySide6" not in sys.modules, "a logic module imported Qt"
 print("ALL OK")

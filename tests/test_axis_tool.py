@@ -7,7 +7,7 @@ import types
 from qt_stubs import MSGS, FakeItem, FakeScene, FakeImage, PF, close  # noqa: F401
 
 import pcg.axis_tool as at
-from pcg.calibration import AxisCalibration as AC, axis_directions
+from pcg.axis_calibration import AxisCalibration as AC, axis_directions
 from pcg.document import Document
 from pcg.state import State
 
