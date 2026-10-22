@@ -32,6 +32,17 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
 - When a bracketed list (argument list, list, dict, tuple) is broken over several lines, the
   closing bracket goes at the end of the last line, never alone on its own line. No trailing comma
   before a closing bracket, except in a one-element tuple like `(Dummy,)`.
+- **Layout rules** (production code only; not applied to `tests/`, `tests_qt/`, `qt_stubs.py`). There is **no
+  formatter: never run `ruff format`** (it cannot do these rules); lay code out by hand and check with `ruff check`.
+  - A continued line is indented 8 spaces relative to the line containing the opening bracket.
+  - A list with more than three items (parameter, argument, list, dict, tuple; `self`/`cls` not counted) is always
+    one item per line; a three-item list that has to split for any reason is also one item per line.
+  - A bracketed group of three or fewer items that fits within 120 columns stays on one line; do not break after
+    the opening bracket just to put the items on a continuation line.
+  - Blank line after an early `return`; after a `raise` that is not at the end of a function; after a whole
+    try/except (after its last clause) that is not at the end of a function.
+  - An if/elif/else chain next to another chain, a plain `if`, or a `for`/`while`/`try` has a blank line between
+    them. Consecutive plain `if`s (no elif/else) need none, unless the first ends in `return`/`raise`.
 - A long line is one over 120 characters (`ruff.toml`: `line-length = 120`, `ruff check` reports E501).
 - Use `X | None` annotations, not `Optional`. Two blank lines between top-level definitions.
 - Shortcut strings live in `SC_*` constants; Help text is built from them.

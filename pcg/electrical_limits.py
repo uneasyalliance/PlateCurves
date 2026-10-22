@@ -12,6 +12,7 @@ def _outside_range(low, high, unit):
         lo, hi = low(axes), high(axes)
         if lo <= value <= hi:
             return None
+
         return f"That {noun} would be completely off the graph (which covers {lo:g} to {hi:g} {unit})."
     return check
 
@@ -24,10 +25,13 @@ def _power_off_graph(axes, watts, noun):
     message = f"That power {noun} would be completely off the graph."
     if x_hi <= 0:
         return message
+
     if 1000.0 * watts / x_hi > y_hi:
         return message
+
     if x_lo > 0 and 1000.0 * watts / x_lo < y_lo:
         return message
+
     return None
 
 
@@ -89,18 +93,37 @@ class ElectricalLimit:
 
 
 POWER = ElectricalLimit(
-    key="power", name="max power", noun="curve", unit="W", field_label="Max plate dissipation (watts):",
-    value_attr="power_watts", visible_attr="power_visible",
-    file_value_key="max_power_watts", file_visible_key="power_visible", off_graph=_power_off_graph)
+        key="power",
+        name="max power",
+        noun="curve",
+        unit="W",
+        field_label="Max plate dissipation (watts):",
+        value_attr="power_watts",
+        visible_attr="power_visible",
+        file_value_key="max_power_watts",
+        file_visible_key="power_visible",
+        off_graph=_power_off_graph)
 VOLTAGE = ElectricalLimit(
-    key="voltage", name="max voltage", noun="line", unit="V", field_label="Max plate voltage (V):",
-    value_attr="max_voltage", visible_attr="voltage_visible",
-    file_value_key="max_voltage_v", file_visible_key="voltage_visible",
-    off_graph=_outside_range(low=lambda a: a.data_range()[0], high=lambda a: a.data_range()[2], unit="V"))
+        key="voltage",
+        name="max voltage",
+        noun="line",
+        unit="V",
+        field_label="Max plate voltage (V):",
+        value_attr="max_voltage",
+        visible_attr="voltage_visible",
+        file_value_key="max_voltage_v",
+        file_visible_key="voltage_visible",
+        off_graph=_outside_range(low=lambda a: a.data_range()[0], high=lambda a: a.data_range()[2], unit="V"))
 CURRENT = ElectricalLimit(
-    key="current", name="max current", noun="line", unit="mA", field_label="Max plate current (mA):",
-    value_attr="max_current", visible_attr="current_visible",
-    file_value_key="max_current_ma", file_visible_key="current_visible",
-    off_graph=_outside_range(low=lambda a: a.data_range()[1], high=lambda a: a.data_range()[3], unit="mA"))
+        key="current",
+        name="max current",
+        noun="line",
+        unit="mA",
+        field_label="Max plate current (mA):",
+        value_attr="max_current",
+        visible_attr="current_visible",
+        file_value_key="max_current_ma",
+        file_visible_key="current_visible",
+        off_graph=_outside_range(low=lambda a: a.data_range()[1], high=lambda a: a.data_range()[3], unit="mA"))
 
 ELECTRICAL_LIMITS = (POWER, VOLTAGE, CURRENT)  # the order of the menus

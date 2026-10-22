@@ -6,24 +6,24 @@ import math
 from PySide6.QtCore import QLineF, QPointF, Qt
 from PySide6.QtGui import QBrush, QColor, QFont, QPainterPath, QPen, QPolygonF
 from PySide6.QtWidgets import (
-    QGraphicsItem,
-    QGraphicsLineItem,
-    QGraphicsPathItem,
-    QGraphicsPolygonItem,
-    QGraphicsSimpleTextItem)
+        QGraphicsItem,
+        QGraphicsLineItem,
+        QGraphicsPathItem,
+        QGraphicsPolygonItem,
+        QGraphicsSimpleTextItem)
 
 from .constants import OHM, X_UNITS, Y_UNITS
 from .electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE
 from .geometry import clip_segment, tick_values
 from .style import (
-    AXIS_COLOR,
-    LOAD_LINE_COLOR,
-    LOAD_LINE_GLOW_COLOR,
-    LOAD_LINE_GLOW_WIDTHS,
-    LOAD_LINE_WIDTH,
-    POWER_CURVE_COLOR,
-    POWER_CURVE_WIDTH,
-    cosmetic_pen)
+        AXIS_COLOR,
+        LOAD_LINE_COLOR,
+        LOAD_LINE_GLOW_COLOR,
+        LOAD_LINE_GLOW_WIDTHS,
+        LOAD_LINE_WIDTH,
+        POWER_CURVE_COLOR,
+        POWER_CURVE_WIDTH,
+        cosmetic_pen)
 
 
 class OverlayRenderer:
@@ -34,12 +34,14 @@ class OverlayRenderer:
         self._items = []  # the overlay items now in the scene
         self._load_line_highlighted = False
         self._limit_drawers = {
-            POWER.key: self._draw_power_curve, VOLTAGE.key: self._draw_voltage_line,
-            CURRENT.key: self._draw_current_line}
+                POWER.key: self._draw_power_curve,
+                VOLTAGE.key: self._draw_voltage_line,
+                CURRENT.key: self._draw_current_line}
 
     def _font_px(self):
         if self.image is None:
             return 12
+
         return max(10, int(min(self.image.width(), self.image.height()) / 45))
 
     def _font(self, bold=False):
@@ -57,8 +59,19 @@ class OverlayRenderer:
         self._items.append(t)
         return t
 
-    def _overlay_line(self, x1, y1, x2, y2, pen):
-        item = self.scene.addLine(x1, y1, x2, y2, pen)
+    def _overlay_line(
+            self,
+            x1,
+            y1,
+            x2,
+            y2,
+            pen):
+        item = self.scene.addLine(
+                x1,
+                y1,
+                x2,
+                y2,
+                pen)
         item.setZValue(2)
         self._items.append(item)
         return item
@@ -67,7 +80,12 @@ class OverlayRenderer:
         """The scene was cleared (a new image): its items are gone, so forget them."""
         self._items.clear()
 
-    def redraw(self, doc, image, axes_forced, load_line_highlighted=False):
+    def redraw(
+            self,
+            doc,
+            image,
+            axes_forced,
+            load_line_highlighted=False):
         """Rebuild every overlay from the document. The axes are drawn when `doc.axes_visible`, or
         when `axes_forced` (the pointer is near an axis point). The load line is brighter when
         `load_line_highlighted` (the pointer is on it)."""
@@ -79,6 +97,7 @@ class OverlayRenderer:
         self._items.clear()
         if image is None or doc.axes is None:
             return
+
         for limit in ELECTRICAL_LIMITS:
             if limit.value(doc) is not None and limit.visible(doc):
                 self._limit_drawers[limit.key](limit.value(doc))
@@ -93,8 +112,18 @@ class OverlayRenderer:
         (ux, uy), (vx, vy) = a.directions()
         ex, ey = a.x_end()
         fx, fy = a.y_end()
-        self._overlay_line(x1=a.ox, y1=a.oy, x2=ex, y2=ey, pen=pen)
-        self._overlay_line(x1=a.ox, y1=a.oy, x2=fx, y2=fy, pen=pen)
+        self._overlay_line(
+                x1=a.ox,
+                y1=a.oy,
+                x2=ex,
+                y2=ey,
+                pen=pen)
+        self._overlay_line(
+                x1=a.ox,
+                y1=a.oy,
+                x2=fx,
+                y2=fy,
+                pen=pen)
 
         fpx = self._font_px()
         tick = fpx * 0.45
@@ -109,17 +138,33 @@ class OverlayRenderer:
         def x_geometry(v, br):
             x, y = a.to_image(volts=v, ma=a.y0)
             lx, ly = x + (tick + pad) * xo, y + (tick + pad) * yo
-            return (x, y, x + tick * xo, y + tick * yo), (lx - br.width() / 2, ly if yo >= 0 else ly - br.height())
+            line = (
+                    x,
+                    y,
+                    x + tick * xo,
+                    y + tick * yo)
+            return line, (lx - br.width() / 2, ly if yo >= 0 else ly - br.height())
 
         def y_geometry(v, br):
             x, y = a.to_image(volts=a.x0, ma=v)
             lx, ly = x - (tick + pad) * ux, y - (tick + pad) * uy
-            return (x, y, x - tick * ux, y - tick * uy), (lx - br.width(), ly - br.height() / 2)
+            line = (
+                    x,
+                    y,
+                    x - tick * ux,
+                    y - tick * uy)
+            return line, (lx - br.width(), ly - br.height() / 2)
 
         x_label_h = self._draw_ticks(
-            values=tick_values(a=a.x0, b=a.x1), geometry=x_geometry, extent=lambda br: br.height(), pen=pen)
+                values=tick_values(a=a.x0, b=a.x1),
+                geometry=x_geometry,
+                extent=lambda br: br.height(),
+                pen=pen)
         y_label_w = self._draw_ticks(
-            values=tick_values(a=a.y0, b=a.y1), geometry=y_geometry, extent=lambda br: br.width(), pen=pen)
+                values=tick_values(a=a.y0, b=a.y1),
+                geometry=y_geometry,
+                extent=lambda br: br.width(),
+                pen=pen)
 
         # Axis titles: X centered beyond the X tick labels, Y beyond the Y tick labels, each turned
         # to run along its axis.
@@ -139,7 +184,12 @@ class OverlayRenderer:
         t.setRotation(-(90 + a.angle))
         t.setPos(cx - br.center().x(), cy - br.center().y())
 
-    def _add_clipped(self, clip, z, make_child, pen):
+    def _add_clipped(
+            self,
+            clip,
+            z,
+            make_child,
+            pen):
         """Add an overlay item (made by make_child(parent)) that is clipped to the polygon
         `clip`: an invisible polygon with "clips children" set, holding the item as its child."""
         clip_item = QGraphicsPolygonItem(clip)
@@ -163,7 +213,12 @@ class OverlayRenderer:
         t.setPos(max(0.0, min(x, w - br.width())), max(0.0, min(y, h - br.height())))
         return t
 
-    def _draw_ticks(self, values, geometry, extent, pen):
+    def _draw_ticks(
+            self,
+            values,
+            geometry,
+            extent,
+            pen):
         """Draw a tick and its number label for each value. geometry(v, label_rect) gives the
         tick line (x1, y1, x2, y2) and the label position (x, y). Returns the largest
         extent(label_rect) among the labels."""
@@ -192,34 +247,47 @@ class OverlayRenderer:
         if self._load_line_highlighted:  # the pointer is on the line: a soft glow under it, widest layer first
             for width in LOAD_LINE_GLOW_WIDTHS:
                 self._add_clipped(
-                    clip=self._plot_clip_polygon(), z=1.5,
-                    make_child=lambda parent: QGraphicsLineItem(QLineF(p1, p2), parent),
-                    pen=cosmetic_pen(color=LOAD_LINE_GLOW_COLOR, width=width))
+                        clip=self._plot_clip_polygon(),
+                        z=1.5,
+                        make_child=lambda parent: QGraphicsLineItem(QLineF(p1, p2), parent),
+                        pen=cosmetic_pen(color=LOAD_LINE_GLOW_COLOR, width=width))
         self._add_clipped(
-            clip=self._plot_clip_polygon(), z=2,
-            make_child=lambda parent: QGraphicsLineItem(QLineF(p1, p2), parent),
-            pen=cosmetic_pen(color=LOAD_LINE_COLOR, width=LOAD_LINE_WIDTH))
+                clip=self._plot_clip_polygon(),
+                z=2,
+                make_child=lambda parent: QGraphicsLineItem(QLineF(p1, p2), parent),
+                pen=cosmetic_pen(color=LOAD_LINE_COLOR, width=LOAD_LINE_WIDTH))
 
         # Label (not clipped to the plot rectangle; only kept on the image). The visible part of
         # the line is found in data units, where the plot rectangle is upright.
         x_lo, y_lo, x_hi, y_hi = a.data_range()
-        seg = clip_segment(x1=v1, y1=i1, x2=v2, y2=i2, left=x_lo, top=y_lo, right=x_hi, bottom=y_hi)
+        seg = clip_segment(
+                x1=v1,
+                y1=i1,
+                x2=v2,
+                y2=i2,
+                left=x_lo,
+                top=y_lo,
+                right=x_hi,
+                bottom=y_hi)
         if seg is None:
             return  # no part of the line is inside the plot rectangle
+
         q1 = a.to_image(volts=seg[0], ma=seg[1])
         q2 = a.to_image(volts=seg[2], ma=seg[3])
         pad = self._font_px() * 0.3
         if ll["kind"] == "resistor":
             # just above and to the right of the midpoint of the visible part of the line
             self._overlay_label(
-                text=f"Rp = {ll['ra_kohm']:g} k{OHM}", color=LOAD_LINE_COLOR,
-                position=lambda br: ((q1[0] + q2[0]) / 2 + pad, (q1[1] + q2[1]) / 2 - pad - br.height()))
+                    text=f"Rp = {ll['ra_kohm']:g} k{OHM}",
+                    color=LOAD_LINE_COLOR,
+                    position=lambda br: ((q1[0] + q2[0]) / 2 + pad, (q1[1] + q2[1]) / 2 - pad - br.height()))
         else:
             # above the right-hand end of the line
             right = q2 if q2[0] >= q1[0] else q1
             self._overlay_label(
-                text=f"Ip = {ll['current_ma']:g} mA", color=LOAD_LINE_COLOR,
-                position=lambda br: (right[0] - br.width() - pad, right[1] - pad - br.height()))
+                    text=f"Ip = {ll['current_ma']:g} mA",
+                    color=LOAD_LINE_COLOR,
+                    position=lambda br: (right[0] - br.width() - pad, right[1] - pad - br.height()))
 
     def _draw_power_curve(self, watts):
         """Draw I(mA) = 1000 * P / V, clipped to the plot rectangle (the label is not clipped)."""
@@ -245,49 +313,67 @@ class OverlayRenderer:
                     started = True
                 else:
                     path.lineTo(x, y)
+
                 if y_lo <= ma <= y_hi:
                     last_visible = (x, y)
             else:
                 started = False
 
         self._add_clipped(
-            clip=self._plot_clip_polygon(), z=1, make_child=lambda parent: QGraphicsPathItem(path, parent),
-            pen=cosmetic_pen(color=POWER_CURVE_COLOR, width=POWER_CURVE_WIDTH))
+                clip=self._plot_clip_polygon(),
+                z=1,
+                make_child=lambda parent: QGraphicsPathItem(path, parent),
+                pen=cosmetic_pen(color=POWER_CURVE_COLOR, width=POWER_CURVE_WIDTH))
 
         if last_visible is not None:
             pad = self._font_px() * 0.3
             self._overlay_label(
-                text=f"{watts:g} W max", color=QColor(150, 150, 150),
-                position=lambda br: (last_visible[0] - br.width() - pad, last_visible[1] + pad))
+                    text=f"{watts:g} W max",
+                    color=QColor(150, 150, 150),
+                    position=lambda br: (last_visible[0] - br.width() - pad, last_visible[1] + pad))
 
-    def _draw_limit_line(self, p1, p2, label, label_position):
+    def _draw_limit_line(
+            self,
+            p1,
+            p2,
+            label,
+            label_position):
         """A max voltage / max current line from data point `p1` to `p2` (volts, mA), clipped to the
         plot rectangle; the label is placed by label_position(label_rect, image_p1, image_p2)."""
         a = self.doc.axes
         q1, q2 = a.to_image(*p1), a.to_image(*p2)
         self._add_clipped(
-            clip=self._plot_clip_polygon(), z=1,
-            make_child=lambda parent: QGraphicsLineItem(QLineF(QPointF(*q1), QPointF(*q2)), parent),
-            pen=cosmetic_pen(color=POWER_CURVE_COLOR, width=POWER_CURVE_WIDTH))
+                clip=self._plot_clip_polygon(),
+                z=1,
+                make_child=lambda parent: QGraphicsLineItem(QLineF(QPointF(*q1), QPointF(*q2)), parent),
+                pen=cosmetic_pen(color=POWER_CURVE_COLOR, width=POWER_CURVE_WIDTH))
         self._overlay_label(
-            text=label, color=QColor(150, 150, 150), position=lambda br: label_position(br, q1, q2))
+                text=label,
+                color=QColor(150, 150, 150),
+                position=lambda br: label_position(br, q1, q2))
 
     def _draw_voltage_line(self, volts):
         """A vertical line at `volts`, labeled at its top end."""
         x_lo, y_lo, x_hi, y_hi = self.doc.axes.data_range()
         if not x_lo <= volts <= x_hi:
             return  # not on the graph (the axes were changed after the value was set)
+
         pad = self._font_px() * 0.3
         self._draw_limit_line(
-            p1=(volts, y_lo), p2=(volts, y_hi), label=f"{volts:g} V max",
-            label_position=lambda br, q1, q2: (q2[0] - br.width() - pad, q2[1] + pad))
+                p1=(volts, y_lo),
+                p2=(volts, y_hi),
+                label=f"{volts:g} V max",
+                label_position=lambda br, q1, q2: (q2[0] - br.width() - pad, q2[1] + pad))
 
     def _draw_current_line(self, ma):
         """A horizontal line at `ma`, labeled above its left end."""
         x_lo, y_lo, x_hi, y_hi = self.doc.axes.data_range()
         if not y_lo <= ma <= y_hi:
             return
+
         pad = self._font_px() * 0.3
         self._draw_limit_line(
-            p1=(x_lo, ma), p2=(x_hi, ma), label=f"{ma:g} mA max",
-            label_position=lambda br, q1, q2: (q1[0] + pad, q1[1] - pad - br.height()))
+                p1=(x_lo, ma),
+                p2=(x_hi, ma),
+                label=f"{ma:g} mA max",
+                label_position=lambda br, q1, q2: (q1[0] + pad, q1[1] - pad - br.height()))

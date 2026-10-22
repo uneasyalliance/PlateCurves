@@ -9,14 +9,14 @@ def mouse_help_rows(platform):
     mac = platform == "darwin"
     windows = platform.startswith("win")
     rows = [
-        ("Click", "Pick a point (when requested)"),
-        ("Space + drag", "Pan the image"),
-        ("Wheel", "Vertical scroll"),
-        ("Shift + wheel", "Horizontal scroll"),
-        ("Cmd + wheel" if mac else "Ctrl + wheel", "Zoom"),
-        ("Right click", "Context Menu"),
-        ("Trackpad:", None),  # a heading for the rows below
-        ("Two-finger swipe", "Scroll in any direction")]
+            ("Click", "Pick a point (when requested)"),
+            ("Space + drag", "Pan the image"),
+            ("Wheel", "Vertical scroll"),
+            ("Shift + wheel", "Horizontal scroll"),
+            ("Cmd + wheel" if mac else "Ctrl + wheel", "Zoom"),
+            ("Right click", "Context Menu"),
+            ("Trackpad:", None),  # a heading for the rows below
+            ("Two-finger swipe", "Scroll in any direction")]
     if mac:
         rows.append(("Pinch", "Zoom"))
     elif windows:
@@ -34,17 +34,17 @@ def keyboard_help_rows(key):
         return " or ".join(dict.fromkeys(key(k) for k in shortcuts))  # without repeats
 
     rows = [
-        ("Arrow keys", "Scroll"),
-        ("Page Up / Down", "Scroll a page"),
-        ("Space", "Hold and drag to pan"),
-        ("Esc", "Cancel multi-step operation"),
-        (keys(SC_ZOOM_IN), "Zoom in"),
-        (keys(SC_ZOOM_OUT), "Zoom out"),
-        (key(SC_FIT), "Fit the image to window")]
+            ("Arrow keys", "Scroll"),
+            ("Page Up / Down", "Scroll a page"),
+            ("Space", "Hold and drag to pan"),
+            ("Esc", "Cancel multi-step operation"),
+            (keys(SC_ZOOM_IN), "Zoom in"),
+            (keys(SC_ZOOM_OUT), "Zoom out"),
+            (key(SC_FIT), "Fit the image to window")]
     rows += [(key(k.shortcut), k.open_title) for k in OPEN_KINDS]
     rows += [
-        (key(SC_SAVE), "Save"),
-        (key(SC_SAVE_AS), "Save As"),
-        (key(SC_CLOSE), "Close"),
-        (key(SC_QUIT), "Quit")]
+            (key(SC_SAVE), "Save"),
+            (key(SC_SAVE_AS), "Save As"),
+            (key(SC_CLOSE), "Close"),
+            (key(SC_QUIT), "Quit")]
     return rows

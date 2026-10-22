@@ -21,6 +21,7 @@ def read_image_file(path):
     img = reader.read()
     if img.isNull():
         raise ValueError(reader.errorString())
+
     return img.convertToFormat(QImage.Format.Format_ARGB32)
 
 
@@ -35,6 +36,7 @@ def load_image_document(parent, path):
     except (OSError, ValueError) as exc:
         QMessageBox.warning(parent, "Import failed", f"Could not read the image:\n{exc}")
         return None
+
     return Document(image_path=path, image_sha256=sha, title_name=os.path.basename(path)), img
 
 
@@ -48,17 +50,19 @@ def _load_referenced_image(parent, data):
     if not os.path.isfile(stored):
         QMessageBox.warning(parent, "Image not found", f"The graph image was not found:\n{stored}")
         return None
+
     actual = file_sha256(stored)
     if actual.lower() != expected.lower():
         QMessageBox.warning(
-            parent,
-            "Image checksum failure",
-            "The image file doesn't match the one this file was created with "
-            "(its SHA-256 checksum is different; the image has been changed or replaced):\n"
-            f"{stored}\n\n"
-            f"checksum stored in file: {expected}\n"
-            f"checksum of image file:  {actual}")
+                parent,
+                "Image checksum failure",
+                "The image file doesn't match the one this file was created with "
+                "(its SHA-256 checksum is different; the image has been changed or replaced):\n"
+                f"{stored}\n\n"
+                f"checksum stored in file: {expected}\n"
+                f"checksum of image file:  {actual}")
         return None
+
     return stored, actual, read_image_file(stored)
 
 
@@ -68,7 +72,9 @@ def load_saved_document(parent, kind, path):
 
     def fail(detail):
         QMessageBox.warning(
-            parent, "Open failed", f"Could not open {kind.key}:\n{path}\n\n{detail}")
+                parent,
+                "Open failed",
+                f"Could not open {kind.key}:\n{path}\n\n{detail}")
 
     try:
         with open(path, "r", encoding="utf-8") as f:
@@ -89,6 +95,7 @@ def load_saved_document(parent, kind, path):
         located = _load_referenced_image(parent=parent, data=data)
         if located is None:
             return None  # image missing or checksum failure (already reported)
+
         _, image_sha, img = located
         doc = Document.from_dict(data=data, kind=kind, path=path)
         doc.image_sha256 = image_sha  # the checksum as computed (lower case)
@@ -98,23 +105,33 @@ def load_saved_document(parent, kind, path):
     except Exception as exc:  # a bug in the program, not a bad file: say where
         frame = traceback.extract_tb(exc.__traceback__)[-1]
         fail(
-            f"Unexpected program error: {type(exc).__name__}: {exc}\n"
-            f"(in {frame.name}, line {frame.lineno})")
+                f"Unexpected program error: {type(exc).__name__}: {exc}\n"
+                f"(in {frame.name}, line {frame.lineno})")
         return None
+
     return doc, img
 
 
-def report_display_error(parent, kind, path, exc):
+def report_display_error(
+        parent,
+        kind,
+        path,
+        exc):
     """Tell the user about a program error (not a bad file) while showing an opened file."""
     frame = traceback.extract_tb(exc.__traceback__)[-1]
     QMessageBox.warning(
-        parent, "Open failed",
-        f"Could not open {kind.key}:\n{path}\n\n"
-        f"Unexpected program error while displaying the file: {type(exc).__name__}: {exc}\n"
-        f"(in {frame.name}, line {frame.lineno})")
+            parent,
+            "Open failed",
+            f"Could not open {kind.key}:\n{path}\n\n"
+            f"Unexpected program error while displaying the file: {type(exc).__name__}: {exc}\n"
+            f"(in {frame.name}, line {frame.lineno})")
 
 
-def write_document(parent, doc, kind, path):
+def write_document(
+        parent,
+        doc,
+        kind,
+        path):
     """Write `doc` as a file of this kind. Returns False if it could not be written (the user
     has been told)."""
     try:
@@ -123,15 +140,21 @@ def write_document(parent, doc, kind, path):
     except OSError as exc:
         QMessageBox.warning(parent, "Save failed", f"Could not save {kind.key}:\n{exc}")
         return False
+
     return True
 
 
 def ask_save_path(parent, kind, default):
     """Ask for the name to save a file of this kind under, warning before replacing an existing
     file. Returns the path (with the extension added if it was left off), or None if cancelled."""
-    path, _ = QFileDialog.getSaveFileName(parent, kind.save_title, default, kind.file_filter)
+    path, _ = QFileDialog.getSaveFileName(
+            parent,
+            kind.save_title,
+            default,
+            kind.file_filter)
     if not path:
         return None
+
     if not path.lower().endswith(kind.ext):
         # The dialog only checked for the name as typed, so check the final name here
         path += kind.ext
@@ -142,9 +165,9 @@ def ask_save_path(parent, kind, default):
 
 def _confirm_replace(parent, path):
     answer = QMessageBox.question(
-        parent,
-        "Save As",
-        f"{os.path.basename(path)} already exists.\nDo you want to replace it?",
-        QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-        QMessageBox.StandardButton.No)
+            parent,
+            "Save As",
+            f"{os.path.basename(path)} already exists.\nDo you want to replace it?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No)
     return answer == QMessageBox.StandardButton.Yes

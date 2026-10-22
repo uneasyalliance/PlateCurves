@@ -254,7 +254,7 @@ load line?" say "Save as template before drawing load line?", and
 
 ----
 
-some code layout rules.
+some new code layout rules.
 - Indent a continued line 8 spaces instead of the standard 4 (assuming
   allowed by python syntax)
 - If a parameter list or other list contains more than three items,
@@ -264,6 +264,16 @@ some code layout rules.
 - put a blank line after an early return statement.
 - put a blank line after a raise statement that's not at the end of a
   function/method.
+- put a blank line after an except clause that's not  at the end of a
+  function/method.
+- if an if/elif/else or if/else chain is preceded or followed by another chain or a
+  simple if, put a blank line between them.
+- consecutive if statements without else or elif need not have blank
+  lines between them.
+- don't bother with these rules in test files.
+
+let me know if there are any problems here, but don't implement yet.
+
 
 
 FUTURE:

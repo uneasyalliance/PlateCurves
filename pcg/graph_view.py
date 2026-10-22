@@ -20,8 +20,7 @@ class GraphView(QGraphicsView):
 
     def __init__(self, scene):
         super().__init__(scene)
-        self.setRenderHints(
-            QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform)
+        self.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform)
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
         self.setResizeAnchor(QGraphicsView.ViewportAnchor.AnchorViewCenter)
         # Panning is done by hand (below) so the pointer stays the standard arrow.
@@ -41,8 +40,8 @@ class GraphView(QGraphicsView):
         self._tip = QLabel(self.viewport())
         self._tip.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self._tip.setStyleSheet(
-            "QLabel { background-color: #ffffe1; color: black; border: 1px solid #767676;"
-            " padding: 1px 4px; }")
+                "QLabel { background-color: #ffffe1; color: black; border: 1px solid #767676;"
+                " padding: 1px 4px; }")
         self._tip.hide()
 
     def set_picking(self, on):
@@ -120,11 +119,12 @@ class GraphView(QGraphicsView):
             self.pointer_left.emit()
             self.left_viewport.emit()
         elif (
-            event.type() == QEvent.Type.NativeGesture
-            and event.gestureType() == Qt.NativeGestureType.ZoomNativeGesture):
+                event.type() == QEvent.Type.NativeGesture
+                and event.gestureType() == Qt.NativeGestureType.ZoomNativeGesture):
             self.zoom_by(1.0 + event.value())  # trackpad pinch
             event.accept()
             return True
+
         return super().viewportEvent(event)
 
     def zoom_scale(self):
@@ -139,12 +139,15 @@ class GraphView(QGraphicsView):
         current = self.zoom_scale()
         if current <= 0:
             return
+
         lo, hi = self._zoom_base * ZOOM_MIN, self._zoom_base * ZOOM_MAX
         eps = 1e-9
         if factor > 1 and current > hi * (1 + eps):
             return  # already beyond the enlarge limit
+
         if factor < 1 and current < lo * (1 - eps):
             return  # already beyond the shrink limit
+
         self.scale(factor, factor)
 
     def fit_item(self, item):
@@ -166,10 +169,19 @@ class GraphView(QGraphicsView):
     def stop_animation(self):
         self._animator.stop()
 
-    def animate_to(self, x, y, bounds, magnification):
+    def animate_to(
+            self,
+            x,
+            y,
+            bounds,
+            magnification):
         """Smoothly zoom and pan to `magnification` times the zoom that fits `bounds` (see
         ViewAnimator.start)."""
-        self._animator.start(x=x, y=y, bounds=bounds, magnification=magnification)
+        self._animator.start(
+                x=x,
+                y=y,
+                bounds=bounds,
+                magnification=magnification)
 
     def wheelEvent(self, event):
         """Ctrl + wheel (Cmd + wheel on macOS) zooms, Shift + wheel scrolls sideways, and the
@@ -200,6 +212,7 @@ class GraphView(QGraphicsView):
                 self._update_cursor()
             event.accept()
             return
+
         super().keyPressEvent(event)
 
     def keyReleaseEvent(self, event):
@@ -209,6 +222,7 @@ class GraphView(QGraphicsView):
                 self._update_cursor()
             event.accept()
             return
+
         super().keyReleaseEvent(event)
 
     def focusOutEvent(self, event):
@@ -227,13 +241,16 @@ class GraphView(QGraphicsView):
             self._update_cursor()
             event.accept()
             return
+
         if left and self._picking:
             if self.is_animating():
                 event.accept()  # the view is still moving: the click would land in the wrong place
                 return
+
             self.clicked.emit(self.mapToScene(event.position().toPoint()))
             event.accept()
             return
+
         super().mousePressEvent(event)
 
     def contextMenuEvent(self, event):
@@ -251,6 +268,7 @@ class GraphView(QGraphicsView):
             self.verticalScrollBar().setValue(self.verticalScrollBar().value() - d.y())
             event.accept()
             return
+
         self.hovered.emit(self.mapToScene(pos), pos)
         super().mouseMoveEvent(event)
 
@@ -260,4 +278,5 @@ class GraphView(QGraphicsView):
             self._update_cursor()
             event.accept()
             return
+
         super().mouseReleaseEvent(event)

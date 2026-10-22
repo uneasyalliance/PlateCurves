@@ -12,18 +12,18 @@ from dataclasses import replace
 
 from PySide6.QtCore import QLineF, QPointF
 from PySide6.QtWidgets import (
-    QGraphicsEllipseItem,
-    QGraphicsItem,
-    QGraphicsLineItem,
-    QMessageBox)
+        QGraphicsEllipseItem,
+        QGraphicsItem,
+        QGraphicsLineItem,
+        QMessageBox)
 
 from .axis_calibration import (
-    AXIS_POINT_NAMES,
-    MIN_AXIS_FRACTION,
-    AxisCalibration,
-    axes_acceptable,
-    axis_directions,
-    nearest_axis_point)
+        AXIS_POINT_NAMES,
+        MIN_AXIS_FRACTION,
+        AxisCalibration,
+        axes_acceptable,
+        axis_directions,
+        nearest_axis_point)
 from .constants import X_UNITS, Y_UNITS
 from .dialogs import ask_numbers
 from .geometry import clip_segment
@@ -34,22 +34,22 @@ AUTO_ZOOM = 5.0  # while defining axes, zoom this many times the "fit the image"
 AXIS_TOO_SHORT = "Axis too short, use the farthest available reference point for greatest accuracy"
 
 DEFINE_PROMPTS = [
-    "Define axes (1/3): click the ORIGIN of the graph, where the X and Y axes cross.  Esc cancels.",
-    "Define axes (2/3): click a point ON THE X AXIS whose Plate Volts value you know "
-    "(farther from the origin is more accurate).  Esc cancels.",
-    "Define axes (3/3): click a point ON THE Y AXIS whose Plate milliamps value you know "
-    "(farther from the origin is more accurate). The point snaps to the guide line.  Esc cancels."]
+        "Define axes (1/3): click the ORIGIN of the graph, where the X and Y axes cross.  Esc cancels.",
+        "Define axes (2/3): click a point ON THE X AXIS whose Plate Volts value you know "
+        "(farther from the origin is more accurate).  Esc cancels.",
+        "Define axes (3/3): click a point ON THE Y AXIS whose Plate milliamps value you know "
+        "(farther from the origin is more accurate). The point snaps to the guide line.  Esc cancels."]
 # Steps 2 and 3 of defining axes: the title and the units of the value popup
 AXIS_POINT_STEPS = [
-    ("X axis reference point", X_UNITS),
-    ("Y axis reference point", Y_UNITS)]
+        ("X axis reference point", X_UNITS),
+        ("Y axis reference point", Y_UNITS)]
 SELECT_NEW_WARNINGS = {  # shown in the message area at the bottom of the window
-    "origin": "Adjusting the origin reference point will change the X and Y axis reference point, "
-    "check for best fit to underlying graph and adjust those points as necessary.",
-    "x": "Adjusting the X axis reference point may change the Y axis reference point, "
-    "check for best fit to underlying graph",
-    "y": "Adjusting the Y axis reference point may change the X axis reference point, "
-    "check for best fit to underlying graph"}
+        "origin": "Adjusting the origin reference point will change the X and Y axis reference point, "
+        "check for best fit to underlying graph and adjust those points as necessary.",
+        "x": "Adjusting the X axis reference point may change the Y axis reference point, "
+        "check for best fit to underlying graph",
+        "y": "Adjusting the Y axis reference point may change the X axis reference point, "
+        "check for best fit to underlying graph"}
 
 
 class TempItems:
@@ -65,13 +65,32 @@ class TempItems:
         cross-hairs are children of the circle, so they go when it goes."""
         r = MARKER_SIZE / 2  # screen pixels
         pen = cosmetic_pen(color=MARKER_COLOR, width=2)
-        m = QGraphicsEllipseItem(-r, -r, 2 * r, 2 * r)
+        m = QGraphicsEllipseItem(
+                -r,
+                -r,
+                2 * r,
+                2 * r)
         m.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
         m.setPos(pt)
         m.setPen(pen)
         m.setZValue(5)
-        for x1, y1, x2, y2 in ((-r, 0, r, 0), (0, -r, 0, r)):
-            QGraphicsLineItem(x1, y1, x2, y2, m).setPen(pen)
+        for x1, y1, x2, y2 in (
+                (
+                        -r,
+                        0,
+                        r,
+                        0),
+                (
+                        0,
+                        -r,
+                        0,
+                        r)):
+            QGraphicsLineItem(
+                    x1,
+                    y1,
+                    x2,
+                    y2,
+                    m).setPen(pen)
         self.scene.addItem(m)
         self.items.append(m)
         return m
@@ -131,6 +150,7 @@ class DefineAxesTool:
         Y point: against the top edge, above the origin."""
         if self.owner.host.image_item is None:
             return
+
         bounds = self.owner.host.image_item.sceneBoundingRect()
         if step == 0:
             x, y = "low", "high"
@@ -138,7 +158,11 @@ class DefineAxesTool:
             x, y = "high", self.pending["oy"]
         else:
             x, y = self.pending["ox"], "low"
-        self.owner.view.animate_to(x=x, y=y, bounds=bounds, magnification=AUTO_ZOOM)
+        self.owner.view.animate_to(
+                x=x,
+                y=y,
+                bounds=bounds,
+                magnification=AUTO_ZOOM)
 
     def _snap_axis_point(self, step, pt):
         """The point picked for step 1 or 2 as it will be used, and its distance from the origin
@@ -148,6 +172,7 @@ class DefineAxesTool:
         dx, dy = pt.x() - p["ox"], pt.y() - p["oy"]
         if step == 1:
             return pt, math.hypot(dx, dy)
+
         _, (vx, vy) = axis_directions(p["angle"])
         d = dx * vx + dy * vy
         return QPointF(p["ox"] + d * vx, p["oy"] + d * vy), d
@@ -162,7 +187,11 @@ class DefineAxesTool:
         X axis, as long as the image) and a line across it that follows the pointer."""
         p = self.pending
         _, (vx, vy) = axis_directions(p["angle"])
-        guide = self.owner.image_line(x=p["ox"], y=p["oy"], dx=vx, dy=vy)
+        guide = self.owner.image_line(
+                x=p["ox"],
+                y=p["oy"],
+                dx=vx,
+                dy=vy)
         if guide is not None:
             self.owner.items.guide_line(width=1, line=guide)
         self.snap_cross = self.owner.items.guide_line(width=2)  # shown when the pointer moves
@@ -173,11 +202,16 @@ class DefineAxesTool:
         step = self.step
         if step == 0:
             return
+
         pt, length = self._snap_axis_point(step=step, pt=scene_pt)
         self.owner.view.set_blocked(abs(length) < self._min_axis_length(step))
         if step == 2 and self.snap_cross is not None:
             (ux, uy), _ = axis_directions(self.pending["angle"])
-            line = self.owner.image_line(x=pt.x(), y=pt.y(), dx=ux, dy=uy)
+            line = self.owner.image_line(
+                    x=pt.x(),
+                    y=pt.y(),
+                    dx=ux,
+                    dy=uy)
             self.snap_cross.setVisible(line is not None)
             if line is not None:
                 self.snap_cross.setLine(line)
@@ -196,28 +230,41 @@ class DefineAxesTool:
 
         if step == 0:
             vals = ask_numbers(
-                parent=host,
-                title="Origin",
-                fields=[(f"{X_UNITS}:", "0.0"), (f"{Y_UNITS}:", "0.0")],
-                near=near,
-                clearance=clearance)
+                    parent=host,
+                    title="Origin",
+                    fields=[(f"{X_UNITS}:", "0.0"), (f"{Y_UNITS}:", "0.0")],
+                    near=near,
+                    clearance=clearance)
             if vals is None:
                 owner.items.drop(marker)  # stay on this step; click again
                 return
-            p.update(ox=pt.x(), oy=pt.y(), x0=vals[0], y0=vals[1])
+
+            p.update(
+                    ox=pt.x(),
+                    oy=pt.y(),
+                    x0=vals[0],
+                    y0=vals[1])
 
         else:  # steps 1 and 2: the X and Y axis reference points
             title, units = AXIS_POINT_STEPS[step - 1]
             vals = ask_numbers(
-                parent=host, title=title, fields=[(f"{units}:", "")], near=near, clearance=clearance)
+                    parent=host,
+                    title=title,
+                    fields=[(f"{units}:", "")],
+                    near=near,
+                    clearance=clearance)
             if vals is None:
                 owner.items.drop(marker)  # stay on this step; click again
                 return
+
             if vals[0] == p["x0" if step == 1 else "y0"]:
                 QMessageBox.warning(
-                    host, "Define axes", "This point must have a different value from the origin.")
+                        host,
+                        "Define axes",
+                        "This point must have a different value from the origin.")
                 owner.items.drop(marker)
                 return
+
             if step == 1:
                 # The X axis sets the tilt of the whole rectangle
                 angle = math.degrees(math.atan2(p["oy"] - pt.y(), pt.x() - p["ox"]))
@@ -241,6 +288,7 @@ class DefineAxesTool:
             owner.cancel(message=None)
             QMessageBox.warning(host, "Define axes", f"Could not define axes: {exc}")
             return
+
         owner.cancel(message=None)
         host.doc.axes = cal
         host.doc.axes_visible = True
@@ -279,24 +327,30 @@ class SelectNewTool:
         if which != "origin":
             self._start_guide()
         owner.host.show_message(
-            f"Select new {AXIS_POINT_NAMES[which]}: click its new position.  Esc cancels.  "
-            f"{SELECT_NEW_WARNINGS[which]}")
+                f"Select new {AXIS_POINT_NAMES[which]}: click its new position.  Esc cancels.  "
+                f"{SELECT_NEW_WARNINGS[which]}")
         owner.view.animate_to(
-            x=pt.x(), y=pt.y(), bounds=owner.host.image_item.sceneBoundingRect(), magnification=AUTO_ZOOM)
+                x=pt.x(),
+                y=pt.y(),
+                bounds=owner.host.image_item.sceneBoundingRect(),
+                magnification=AUTO_ZOOM)
 
     def _candidate(self, pt):
         """The axes with the point being moved put at scene position `pt`."""
         original = self.original
         move = {
-            "origin": original.with_origin_at,
-            "x": original.with_x_end_at,
-            "y": original.with_y_end_at}[self.which]
+                "origin": original.with_origin_at,
+                "x": original.with_x_end_at,
+                "y": original.with_y_end_at}[self.which]
         return move(pt.x(), pt.y())
 
     def _acceptable(self, candidate):
         image = self.owner.host.image
         return axes_acceptable(
-            axes=candidate, width=image.width(), height=image.height(), lengths=self.which != "origin")
+                axes=candidate,
+                width=image.width(),
+                height=image.height(),
+                lengths=self.which != "origin")
 
     def _start_guide(self):
         """Two image-sized lines, drawn when the pointer moves: the line the other reference point
@@ -310,6 +364,7 @@ class SelectNewTool:
         self.owner.view.set_blocked(not self._acceptable(candidate))
         if self.which == "origin" or self.cross is None:
             return
+
         # the other point and the direction of the axis being moved, after the move
         (ux, uy), (vx, vy) = candidate.directions()
         ox, oy = candidate.ox, candidate.oy
@@ -317,8 +372,13 @@ class SelectNewTool:
             other, along, across = candidate.y_end(), (vx, vy), (ux, uy)
         else:
             other, along, across = candidate.x_end(), (ux, uy), (vx, vy)
+
         for item, (x, y), (dx, dy) in ((self.guide, (ox, oy), along), (self.cross, other, across)):
-            line = self.owner.image_line(x=x, y=y, dx=dx, dy=dy)
+            line = self.owner.image_line(
+                    x=x,
+                    y=y,
+                    dx=dx,
+                    dy=dy)
             item.setVisible(line is not None)
             if line is not None:
                 item.setLine(line)
@@ -333,9 +393,11 @@ class SelectNewTool:
         candidate = self._candidate(pt)
         if not self._acceptable(candidate):
             QMessageBox.warning(
-                host, "Select new point",
-                "That position would put an axis point off the image or make an axis too short.")
+                    host,
+                    "Select new point",
+                    "That position would put an axis point off the image or make an axis too short.")
             return
+
         owner.cancel(message=None)
         name = AXIS_POINT_NAMES[which].capitalize()
         if candidate == original:
@@ -344,6 +406,7 @@ class SelectNewTool:
             accepted = candidate
             if not (which == "origin" and original.x0 == 0 and original.y0 == 0):
                 accepted = owner.ask_point_values(axes=candidate, which=which, at=pt)
+
             if accepted is None:
                 host.show_message(f"{name} not moved.")
             else:
@@ -374,14 +437,17 @@ class AxisTool:
         """Esc: cancel what is being picked. Returns False if nothing was being picked."""
         if self._active is None:
             return False
+
         self.cancel(message=self._active.cancel_message)
         return True
 
     def start_define(self):
         if self.host.image is None:
             return
+
         if self.host.doc.axes is not None:
             return  # axes already defined; they are changed with the right-click menu
+
         self.cancel(message=None)
         self._active = self.define
         self.define.begin()
@@ -390,6 +456,7 @@ class AxisTool:
         """Start choosing a new position for an axis point (see SelectNewTool)."""
         if not self.can_edit():
             return
+
         self.set_near(None)
         self._active = self.select_new
         self.select_new.begin(which)
@@ -421,14 +488,25 @@ class AxisTool:
         near = self.view.viewport().mapToGlobal(self.view.mapFromScene(pt))
         return near, MARKER_SIZE // 2 + 24
 
-    def image_line(self, x, y, dx, dy):
+    def image_line(
+            self,
+            x,
+            y,
+            dx,
+            dy):
         """The part of the line through (x, y) with direction (dx, dy) that lies on the image,
         as a QLineF, or None if none of it does."""
         w, h = self.host.image.width(), self.host.image.height()
         reach = 3 * math.hypot(w, h)
         seg = clip_segment(
-            x1=x - reach * dx, y1=y - reach * dy, x2=x + reach * dx, y2=y + reach * dy,
-            left=0, top=0, right=w, bottom=h)
+                x1=x - reach * dx,
+                y1=y - reach * dy,
+                x2=x + reach * dx,
+                y2=y + reach * dy,
+                left=0,
+                top=0,
+                right=w,
+                bottom=h)
         return None if seg is None else QLineF(*seg)
 
     def axis_point_position(self, which):
@@ -441,8 +519,13 @@ class AxisTool:
         """Which axis point (if any) the viewport position `here` ((x, y) in pixels) is on: within the
         radius of the blue circle shown at a point (NEAR_RADIUS screen pixels, whatever the zoom)."""
         points = {
-            name: self.view.viewport_point(x, y) for name, (x, y) in self.host.doc.axes.axis_points().items()}
-        return nearest_axis_point(points=points, x=here[0], y=here[1], radius=NEAR_RADIUS)
+                name: self.view.viewport_point(x, y) for name,
+                (x, y) in self.host.doc.axes.axis_points().items()}
+        return nearest_axis_point(
+                points=points,
+                x=here[0],
+                y=here[1],
+                radius=NEAR_RADIUS)
 
     # --------------------------------------------- Editing the axes (right-click menu)
     def can_edit(self):
@@ -457,13 +540,16 @@ class AxisTool:
         with the current values)."""
         if not self.can_edit():
             return
+
         a = self.host.doc.axes
         new = self.ask_point_values(axes=a, which=which, at=self.axis_point_position(which))
         if new is None:
             return
+
         if new == a:
             self.host.show_message("No change.")
             return
+
         self.host.doc.axes = new
         self.host.commit(message=f"{AXIS_POINT_NAMES[which].capitalize()} values changed.")
 
@@ -483,22 +569,32 @@ class AxisTool:
         else:
             title, units = AXIS_POINT_STEPS[1]
             fields = [(f"{units}:", repr(float(axes.y1)))]
-        vals = ask_numbers(parent=self.host, title=title, fields=fields, near=near, clearance=clearance)
+        vals = ask_numbers(
+                parent=self.host,
+                title=title,
+                fields=fields,
+                near=near,
+                clearance=clearance)
         self.items.drop(marker)
         if vals is None:
             return None
+
         if which == "origin":
             new = replace(axes, x0=vals[0], y0=vals[1])
         elif which == "x":
             new = replace(axes, x1=vals[0])
         else:
             new = replace(axes, y1=vals[0])
+
         try:
             new.validate()
         except ValueError:
             QMessageBox.warning(
-                self.host, "Edit axes", "A reference point must have a different value from the origin.")
+                    self.host,
+                    "Edit axes",
+                    "A reference point must have a different value from the origin.")
             return None
+
         return new
 
     # --------------------------------------------- The circle shown near an axis point
@@ -507,6 +603,7 @@ class AxisTool:
         shown, and the axes too if they are hidden."""
         if which == self.near_point:
             return
+
         was_forced = self.near_point is not None and not self.host.doc.axes_visible
         if self._near_marker is not None:
             self.items.drop(self._near_marker)

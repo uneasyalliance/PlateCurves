@@ -8,7 +8,12 @@ from .filekinds import OPEN_KINDS
 from .shortcuts import SC_CLOSE, SC_FIT, SC_QUIT, SC_SAVE, SC_SAVE_AS, SC_ZOOM_IN, SC_ZOOM_OUT
 
 
-def add_action(parent, menu, text, slot, shortcut=None):
+def add_action(
+        parent,
+        menu,
+        text,
+        slot,
+        shortcut=None):
     """Add an item to a menu. `shortcut` is a shortcut string or a list of them."""
     act = QAction(text, parent)
     act.triggered.connect(lambda _checked=False, s=slot: s())
@@ -25,7 +30,11 @@ def add_entries(parent, menu, entries):
         if entry is None:
             menu.addSeparator()
             continue
-        act = add_action(parent=parent, menu=menu, text=entry.text, slot=entry.slot)
+        act = add_action(
+                parent=parent,
+                menu=menu,
+                text=entry.text,
+                slot=entry.slot)
         act.setEnabled(entry.enabled)
         if entry.checked is not None:
             act.setCheckable(True)
@@ -48,13 +57,32 @@ class AppMenus:
         self._file_menu = file_menu = mb.addMenu("&File")
         for kind in OPEN_KINDS:  # Import graph image / Load graph template / Open load line graph
             self._add(
-                menu=file_menu, text=kind.open_title, slot=lambda k=kind: w.open_file(kind=k), shortcut=kind.shortcut)
+                    menu=file_menu,
+                    text=kind.open_title,
+                    slot=lambda k=kind: w.open_file(kind=k),
+                    shortcut=kind.shortcut)
         self._recent_menu = file_menu.addMenu("Open Recent")
-        self._save_act = self._add(menu=file_menu, text="Save", slot=w.save, shortcut=SC_SAVE)
-        self._save_as_act = self._add(menu=file_menu, text="Save As...", slot=w.save_as, shortcut=SC_SAVE_AS)
-        self._close_act = self._add(menu=file_menu, text="Close", slot=w.close_file, shortcut=SC_CLOSE)
+        self._save_act = self._add(
+                menu=file_menu,
+                text="Save",
+                slot=w.save,
+                shortcut=SC_SAVE)
+        self._save_as_act = self._add(
+                menu=file_menu,
+                text="Save As...",
+                slot=w.save_as,
+                shortcut=SC_SAVE_AS)
+        self._close_act = self._add(
+                menu=file_menu,
+                text="Close",
+                slot=w.close_file,
+                shortcut=SC_CLOSE)
         file_menu.addSeparator()
-        self._add(menu=file_menu, text="Quit", slot=w.close, shortcut=SC_QUIT)
+        self._add(
+                menu=file_menu,
+                text="Quit",
+                slot=w.close,
+                shortcut=SC_QUIT)
 
         # "Graph" menu: the axes and the electrical limits (Template and Load Line modes). Its items come
         # from the mode (graph_menu_entries) and are rebuilt by update().
@@ -73,9 +101,21 @@ class AppMenus:
         self._clear_load_line_act = self._add(menu=load_menu, text="Delete DC load line", slot=w.clear_load_line)
 
         self._view_menu = view_menu = mb.addMenu("&View")
-        self._add(menu=view_menu, text="Zoom In", slot=w.zoom_in, shortcut=SC_ZOOM_IN)
-        self._add(menu=view_menu, text="Zoom Out", slot=w.zoom_out, shortcut=SC_ZOOM_OUT)
-        self._add(menu=view_menu, text="Fit to Window", slot=w.fit_to_window, shortcut=SC_FIT)
+        self._add(
+                menu=view_menu,
+                text="Zoom In",
+                slot=w.zoom_in,
+                shortcut=SC_ZOOM_IN)
+        self._add(
+                menu=view_menu,
+                text="Zoom Out",
+                slot=w.zoom_out,
+                shortcut=SC_ZOOM_OUT)
+        self._add(
+                menu=view_menu,
+                text="Fit to Window",
+                slot=w.fit_to_window,
+                shortcut=SC_FIT)
 
         self._help_menu = help_menu = mb.addMenu("&Help")
         self._add(menu=help_menu, text="About Plate Curve Grapher", slot=w.show_about)
@@ -84,11 +124,24 @@ class AppMenus:
 
         # The names the modes use for the top-level menus (modes.MenuState.menus)
         self._top_menus = {
-            "file": self._file_menu, "graph": self._graph_menu, "load_line": self._load_line_top_menu,
-            "view": self._view_menu, "help": self._help_menu}
+                "file": self._file_menu,
+                "graph": self._graph_menu,
+                "load_line": self._load_line_top_menu,
+                "view": self._view_menu,
+                "help": self._help_menu}
 
-    def _add(self, menu, text, slot, shortcut=None):
-        return add_action(parent=self.window, menu=menu, text=text, slot=slot, shortcut=shortcut)
+    def _add(
+            self,
+            menu,
+            text,
+            slot,
+            shortcut=None):
+        return add_action(
+                parent=self.window,
+                menu=menu,
+                text=text,
+                slot=slot,
+                shortcut=shortcut)
 
     def rebuild_recent(self, paths):
         """Fill File > Open Recent with these file paths."""
@@ -107,7 +160,12 @@ class AppMenus:
             self._recent_menu.addAction(clear_act)
         self._recent_menu.setEnabled(bool(paths))
 
-    def update(self, menu_state, graph_entries, can_save, can_save_as):
+    def update(
+            self,
+            menu_state,
+            graph_entries,
+            can_save,
+            can_save_as):
         """Put on the menu bar the menus the mode wants, fill the Graph menu with `graph_entries` and
         enable / gray out the items. `menu_state` is a modes.MenuState; the rules for both are in the
         modes."""
@@ -142,6 +200,7 @@ class AppMenus:
         mb = self.window.menuBar()
         if mb.actions() == [m.menuAction() for m in wanted]:
             return
+
         for act in mb.actions():
             mb.removeAction(act)
         for m in wanted:

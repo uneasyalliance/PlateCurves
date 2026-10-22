@@ -6,22 +6,22 @@ import sys
 from PySide6.QtCore import QRect, QRectF, Qt
 from PySide6.QtGui import QKeySequence, QPixmap
 from PySide6.QtWidgets import (
-    QApplication,
-    QFileDialog,
-    QGraphicsScene,
-    QMainWindow,
-    QMenu,
-    QMessageBox)
+        QApplication,
+        QFileDialog,
+        QGraphicsScene,
+        QMainWindow,
+        QMenu,
+        QMessageBox)
 
 from .constants import VERSION, WINDOW_FRAME_HEIGHT
 from .dialogs import show_help_table
 from .document import Document
 from .files import (
-    ask_save_path,
-    load_image_document,
-    load_saved_document,
-    report_display_error,
-    write_document)
+        ask_save_path,
+        load_image_document,
+        load_saved_document,
+        report_display_error,
+        write_document)
 from .filekinds import IMAGE_FILE, TEMPLATE_FILE, kind_for_path
 from .geometry import default_window_size
 from .graph_view import GraphView
@@ -82,20 +82,27 @@ class MainWindow(QMainWindow):
 
     def redraw_overlays(self):
         self.overlay.redraw(
-            doc=self.doc, image=self.image, axes_forced=self.mode.axes_forced(),
-            load_line_highlighted=self.mode.load_line_highlighted())
+                doc=self.doc,
+                image=self.image,
+                axes_forced=self.mode.axes_forced(),
+                load_line_highlighted=self.mode.load_line_highlighted())
 
     def animate_to_fit(self):
         """Smoothly zoom and pan back to the whole image."""
         bounds = self.image_item.sceneBoundingRect()
         self.view.animate_to(
-            x=bounds.center().x(), y=bounds.center().y(), bounds=bounds, magnification=1.0)
+                x=bounds.center().x(),
+                y=bounds.center().y(),
+                bounds=bounds,
+                magnification=1.0)
 
     # ------------------------------------------------------------------ Menus and mode
     def _update_menu_state(self):
         self.menus.update(
-            menu_state=self.mode.menu_state(), graph_entries=self.mode.graph_menu_entries(),
-            can_save=self._can_save(), can_save_as=self._can_save_as())
+                menu_state=self.mode.menu_state(),
+                graph_entries=self.mode.graph_menu_entries(),
+                can_save=self._can_save(),
+                can_save_as=self._can_save_as())
 
     def _recent_changed(self):
         self.menus.rebuild_recent(self.recent.paths)
@@ -108,12 +115,14 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Open Recent", f"This file no longer exists:\n{path}")
             self.recent.remove(path)
             return
+
         self.open_file(kind=kind_for_path(path), path=path)
 
     def close_file(self):
         """File > Close: warn about unsaved changes, then return to Empty mode."""
         if self.mode_id == ModeId.EMPTY or not self._maybe_save():
             return
+
         self.mode.reset()
         self.overlay.forget()
         self.scene.clear()
@@ -154,30 +163,34 @@ class MainWindow(QMainWindow):
         Returns True if it is OK to continue (saved, discarded, or nothing to save)."""
         if not self.doc.modified:
             return True
+
         name = self.doc.title_name or "The current file"
         if not self._can_save():
             # Modified, but it can't be saved (template without axes): only discard or cancel
             answer = QMessageBox.question(
+                    self,
+                    "Unsaved changes",
+                    f"{name} has been modified, but a template can't be saved without axes defined.\n"
+                    "Discard your changes?",
+                    QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
+                    QMessageBox.StandardButton.Cancel)
+            return answer == QMessageBox.StandardButton.Discard
+
+        answer = QMessageBox.question(
                 self,
                 "Unsaved changes",
-                f"{name} has been modified, but a template can't be saved without axes defined.\n"
-                "Discard your changes?",
-                QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
-                QMessageBox.StandardButton.Cancel)
-            return answer == QMessageBox.StandardButton.Discard
-        answer = QMessageBox.question(
-            self,
-            "Unsaved changes",
-            f"{name} has been modified.\nDo you want to save your changes?",
-            QMessageBox.StandardButton.Save
-            | QMessageBox.StandardButton.Discard
-            | QMessageBox.StandardButton.Cancel,
-            QMessageBox.StandardButton.Save)
+                f"{name} has been modified.\nDo you want to save your changes?",
+                QMessageBox.StandardButton.Save
+                | QMessageBox.StandardButton.Discard
+                | QMessageBox.StandardButton.Cancel,
+                QMessageBox.StandardButton.Save)
         if answer == QMessageBox.StandardButton.Cancel:
             return False
+
         if answer == QMessageBox.StandardButton.Save:
             self.save()
             return not self.doc.modified  # still modified => save was cancelled or failed
+
         return True  # Discard
 
     def _set_default_window(self):
@@ -185,10 +198,16 @@ class MainWindow(QMainWindow):
         the middle of it."""
         screen = QApplication.primaryScreen().availableGeometry()
         w, h = default_window_size(
-            available_width=screen.width(), available_height=screen.height())
+                available_width=screen.width(),
+                available_height=screen.height())
         left = screen.x() + (screen.width() - w) // 2
         top = screen.y() + WINDOW_FRAME_HEIGHT + (screen.height() - WINDOW_FRAME_HEIGHT - h) // 2
-        self.setGeometry(QRect(left, top, w, h))
+        self.setGeometry(
+                QRect(
+                        left,
+                        top,
+                        w,
+                        h))
 
     def closeEvent(self, event):
         if self._maybe_save():
@@ -200,6 +219,7 @@ class MainWindow(QMainWindow):
         if event.key() == Qt.Key.Key_Escape and self.mode.handle_escape():
             event.accept()
             return
+
         super().keyPressEvent(event)
 
     # ------------------------------------------------------------------ View and Help
@@ -215,13 +235,13 @@ class MainWindow(QMainWindow):
 
     def show_about(self):
         QMessageBox.about(
-            self,
-            "About Plate Curve Grapher",
-            f"Plate Curve Grapher {VERSION}\n\n"
-            "Calibrate the axes of an image of an electronic device's plate characteristic "
-            "graph, overlay a maximum power dissipation curve, draw DC load lines, and save "
-            "the result as a re-usable template or a load line graph.\n\n"
-            "Written by Claude, an AI assistant made by Anthropic, using Python and PySide6.")
+                self,
+                "About Plate Curve Grapher",
+                f"Plate Curve Grapher {VERSION}\n\n"
+                "Calibrate the axes of an image of an electronic device's plate characteristic "
+                "graph, overlay a maximum power dissipation curve, draw DC load lines, and save "
+                "the result as a re-usable template or a load line graph.\n\n"
+                "Written by Claude, an AI assistant made by Anthropic, using Python and PySide6.")
 
     def show_mouse_help(self):
         show_help_table(parent=self, title="Mouse", rows=mouse_help_rows(sys.platform))
@@ -229,9 +249,9 @@ class MainWindow(QMainWindow):
     def show_keyboard_help(self):
         native = QKeySequence.SequenceFormat.NativeText
         show_help_table(
-            parent=self,
-            title="Keyboard",
-            rows=keyboard_help_rows(key=lambda k: QKeySequence(k).toString(native)))
+                parent=self,
+                title="Keyboard",
+                rows=keyboard_help_rows(key=lambda k: QKeySequence(k).toString(native)))
 
     # ------------------------------------------------------- Opening files
     def _set_image(self, img):
@@ -247,7 +267,12 @@ class MainWindow(QMainWindow):
         self.image_item.setZValue(0)
 
         m = 0.15 * max(img.width(), img.height())
-        self.scene.setSceneRect(QRectF(-m, -m, img.width() + 2 * m, img.height() + 2 * m))
+        self.scene.setSceneRect(
+                QRectF(
+                        -m,
+                        -m,
+                        img.width() + 2 * m,
+                        img.height() + 2 * m))
         self.view.resetTransform()
         self.fit_to_window()
         self._update_title()
@@ -255,9 +280,14 @@ class MainWindow(QMainWindow):
     def open_file(self, kind, path=None):
         """Open a file of the given kind (the file name is asked for if path is None)."""
         if path is None:
-            path, _ = QFileDialog.getOpenFileName(self, kind.open_title, "", kind.open_filter)
+            path, _ = QFileDialog.getOpenFileName(
+                    self,
+                    kind.open_title,
+                    "",
+                    kind.open_filter)
         if not path:
             return
+
         if kind is IMAGE_FILE:
             self._open_image(path)
         else:
@@ -267,9 +297,11 @@ class MainWindow(QMainWindow):
         loaded = load_image_document(parent=self, path=path)
         if loaded is None:
             return
+
         doc, img = loaded
         if not self._maybe_save():  # offer to save the file being replaced
             return
+
         self.doc = doc
         self._set_image(img)
         self.set_mode(IMAGE_FILE.open_mode)  # a graphics file opens into Template mode
@@ -281,9 +313,11 @@ class MainWindow(QMainWindow):
         loaded = load_saved_document(parent=self, kind=kind, path=path)
         if loaded is None:
             return
+
         doc, img = loaded
         if not self._maybe_save():  # offer to save the file being replaced
             return
+
         if kind is TEMPLATE_FILE:
             doc.title_name = UNTITLED_GRAPH  # the new work is an untitled load line graph
         try:
@@ -294,7 +328,11 @@ class MainWindow(QMainWindow):
             self.recent.add(path)
             self.statusBar().showMessage(f"{kind.key.capitalize()} opened: {path}")
         except Exception as exc:  # a bug in the program, not a bad file: say where
-            report_display_error(parent=self, kind=kind, path=path, exc=exc)
+            report_display_error(
+                    parent=self,
+                    kind=kind,
+                    path=path,
+                    exc=exc)
 
     # ------------------------------------------------------------------ Saving files
     def _save_kind(self):
@@ -306,6 +344,7 @@ class MainWindow(QMainWindow):
         an untitled document asks for a name first (like Save As)."""
         if not self._can_save():
             return
+
         path = self.doc.file_paths.get(self._save_kind().key)
         if path:
             self._save_to(path)
@@ -316,6 +355,7 @@ class MainWindow(QMainWindow):
         """File > Save As: ask for a file name (warning before replacing an existing file)."""
         if not self._can_save_as():
             return
+
         kind = self._save_kind()
         path = ask_save_path(parent=self, kind=kind, default=self.doc.file_paths.get(kind.key, ""))
         if path:
@@ -323,8 +363,13 @@ class MainWindow(QMainWindow):
 
     def _save_to(self, path):
         kind = self._save_kind()
-        if not write_document(parent=self, doc=self.doc, kind=kind, path=path):
+        if not write_document(
+                parent=self,
+                doc=self.doc,
+                kind=kind,
+                path=path):
             return
+
         self.doc.file_paths[kind.key] = path
         self.doc.title_name = os.path.basename(path)  # the file saved last is shown in the title
         if kind is TEMPLATE_FILE:
@@ -378,6 +423,7 @@ class MainWindow(QMainWindow):
         entries = self.mode.context_menu_entries(global_pos)
         if not entries:
             return
+
         menu = QMenu(self)
         add_entries(parent=self, menu=menu, entries=entries)
         self._menu_open = True  # the pointer may "leave" the view while the menu is open

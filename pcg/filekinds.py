@@ -5,7 +5,11 @@ from .mode_id import ModeId
 
 # Fields every saved file must contain. All the other fields a file can hold have a default
 # (the value in a fresh Document), which is used when the file leaves them out.
-REQUIRED_KEYS = ("format", "version", "image_path", "image_sha256")
+REQUIRED_KEYS = (
+        "format",
+        "version",
+        "image_path",
+        "image_sha256")
 
 
 @dataclass(frozen=True)
@@ -33,20 +37,36 @@ class FileKind:
 
 
 IMAGE_FILE = FileKind(
-    key="image", description="an image", ext="",
-    file_filter="Images (*.jpg *.jpeg *.png *.gif *.bmp *.tif *.tiff *.webp)",
-    format="", open_title="Import graph image", shortcut="Ctrl+I", save_title="",
-    open_mode=ModeId.TEMPLATE)
+        key="image",
+        description="an image",
+        ext="",
+        file_filter="Images (*.jpg *.jpeg *.png *.gif *.bmp *.tif *.tiff *.webp)",
+        format="",
+        open_title="Import graph image",
+        shortcut="Ctrl+I",
+        save_title="",
+        open_mode=ModeId.TEMPLATE)
 TEMPLATE_FILE = FileKind(
-    key="template", description="a template", ext=".pcg_tmpl",
-    file_filter="Plate Graph Template (*.pcg_tmpl)",
-    format="plate-graph-template", open_title="Load graph template", shortcut="Ctrl+L",
-    save_title="Save Graph Template", open_mode=ModeId.LOAD_LINE)
+        key="template",
+        description="a template",
+        ext=".pcg_tmpl",
+        file_filter="Plate Graph Template (*.pcg_tmpl)",
+        format="plate-graph-template",
+        open_title="Load graph template",
+        shortcut="Ctrl+L",
+        save_title="Save Graph Template",
+        open_mode=ModeId.LOAD_LINE)
 GRAPH_FILE = FileKind(
-    key="graph", description="a load line graph", ext=".pcg",
-    file_filter="Plate Curve Graph (*.pcg)",
-    format="plate-curve-graph", open_title="Open load line graph", shortcut="Ctrl+O",
-    save_title="Save Load Line Graph", open_mode=ModeId.LOAD_LINE, has_load_line=True)
+        key="graph",
+        description="a load line graph",
+        ext=".pcg",
+        file_filter="Plate Curve Graph (*.pcg)",
+        format="plate-curve-graph",
+        open_title="Open load line graph",
+        shortcut="Ctrl+O",
+        save_title="Save Load Line Graph",
+        open_mode=ModeId.LOAD_LINE,
+        has_load_line=True)
 OPEN_KINDS = (IMAGE_FILE, TEMPLATE_FILE, GRAPH_FILE)  # order of the File menu items
 SAVED_KINDS = (TEMPLATE_FILE, GRAPH_FILE)  # kinds that we save (they have a "format")
 

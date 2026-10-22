@@ -38,12 +38,12 @@ class Document:
         """The contents of a saved file of this kind. The image itself is not stored, only its
         path and a checksum of the file."""
         data = {
-            "format": kind.format,
-            "version": VERSION,
-            "image_path": self.image_path,
-            "image_sha256": self.image_sha256,
-            "axes": asdict(self.axes) if self.axes else None,
-            "axes_visible": self.axes_visible}
+                "format": kind.format,
+                "version": VERSION,
+                "image_path": self.image_path,
+                "image_sha256": self.image_sha256,
+                "axes": asdict(self.axes) if self.axes else None,
+                "axes_visible": self.axes_visible}
         for limit in ELECTRICAL_LIMITS:
             data[limit.file_value_key] = limit.value(self)
             data[limit.file_visible_key] = limit.visible(self)
@@ -60,6 +60,7 @@ class Document:
         if ll["kind"] == "resistor":
             ra, b = ll["ra_kohm"], ll["b_plus_v"]
             return (0.0, b / ra), (b, 0.0)
+
         x_lo, _, x_hi, _ = self.axes.data_range()
         return (x_lo, ll["current_ma"]), (x_hi, ll["current_ma"])
 
@@ -82,23 +83,23 @@ class Document:
             ll = data["load_line"]
             if ll["kind"] == "resistor":
                 load_line = {
-                    "kind": "resistor",
-                    "ra_kohm": float(ll["ra_kohm"]),
-                    "b_plus_v": float(ll["b_plus_v"])}
+                        "kind": "resistor",
+                        "ra_kohm": float(ll["ra_kohm"]),
+                        "b_plus_v": float(ll["b_plus_v"])}
             else:
                 load_line = {"kind": "current", "current_ma": float(ll["current_ma"])}
         return cls(
-            image_path=data["image_path"],
-            image_sha256=data["image_sha256"],
-            axes=axes,
-            axes_visible=data.get("axes_visible", default.axes_visible),
-            **limits,
-            load_line=load_line,
-            base_template=(
-                data.get("template_path", default.base_template)
-                if kind.has_load_line else os.path.abspath(path)),
-            title_name=os.path.basename(path),
-            file_paths={kind.key: path})
+                image_path=data["image_path"],
+                image_sha256=data["image_sha256"],
+                axes=axes,
+                axes_visible=data.get("axes_visible", default.axes_visible),
+                **limits,
+                load_line=load_line,
+                base_template=(
+                        data.get("template_path", default.base_template) if kind.has_load_line else os.path.abspath(
+                                path)),
+                title_name=os.path.basename(path),
+                file_paths={kind.key: path})
 
 
 def file_sha256(path):

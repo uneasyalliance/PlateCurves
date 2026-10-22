@@ -159,9 +159,11 @@ class ImageMode(EmptyMode):
         a = self.host.doc.axes
         if a is None or self.host.image is None:
             return None
+
         sx, sy = scene_pt.x(), scene_pt.y()
         if not a.contains(px=sx, py=sy):
             return None
+
         volts, ma = a.to_data(px=sx, py=sy)
         dec_v = axis_value_decimals(a=a.x0, b=a.x1)
         dec_i = axis_value_decimals(a=a.y0, b=a.y1)
@@ -175,6 +177,7 @@ class ImageMode(EmptyMode):
         d = self.host.doc
         if d.axes is None:
             return []
+
         return [MenuEntry("Show axes", self.toggle_axes_visible, checked=d.axes_visible)]
 
     def graph_menu_entries(self):
@@ -185,12 +188,16 @@ class ImageMode(EmptyMode):
         for limit in ELECTRICAL_LIMITS:
             if limit.value(d) is None:
                 first = MenuEntry(
-                    limit.define_text, lambda limit=limit: self.define_limit(limit), enabled=d.axes is not None)
+                        limit.define_text,
+                        lambda limit=limit: self.define_limit(limit),
+                        enabled=d.axes is not None)
             else:
                 first = MenuEntry(limit.remove_text, lambda limit=limit: self.remove_limit(limit))
             show = MenuEntry(
-                limit.show_text, lambda limit=limit: self.toggle_limit_visible(limit),
-                enabled=limit.value(d) is not None, checked=limit.visible(d))
+                    limit.show_text,
+                    lambda limit=limit: self.toggle_limit_visible(limit),
+                    enabled=limit.value(d) is not None,
+                    checked=limit.visible(d))
             groups.append([first, show])
         entries = []
         for group in groups:
@@ -208,6 +215,7 @@ class ImageMode(EmptyMode):
         host = self.host
         if host.doc.axes is None:
             return
+
         host.doc.axes_visible = not host.doc.axes_visible
         host.commit(message="Axes shown." if host.doc.axes_visible else "Axes hidden.")
 
@@ -218,11 +226,16 @@ class ImageMode(EmptyMode):
         axes = host.doc.axes
         if host.image is None or axes is None:
             return
+
         vals = ask_numbers(
-            parent=host, title=limit.define_text, fields=[(limit.field_label, "")], positive=True,
-            check=lambda values: limit.problem(axes=axes, value=values[0]))
+                parent=host,
+                title=limit.define_text,
+                fields=[(limit.field_label, "")],
+                positive=True,
+                check=lambda values: limit.problem(axes=axes, value=values[0]))
         if vals is None:
             return
+
         limit.define(host.doc, vals[0])
         host.commit(message=f"{limit.description} set to {vals[0]:g} {limit.unit}.")
 
@@ -230,6 +243,7 @@ class ImageMode(EmptyMode):
         host = self.host
         if limit.value(host.doc) is None:
             return
+
         limit.remove(host.doc)
         host.commit(message=f"{limit.description} removed.")
 
@@ -238,6 +252,7 @@ class ImageMode(EmptyMode):
         host = self.host
         if limit.value(host.doc) is None:
             return
+
         limit.toggle_visible(host.doc)
         shown = "shown" if limit.visible(host.doc) else "hidden"
         host.commit(message=f"{limit.description} {shown}.")
@@ -270,8 +285,23 @@ class TemplateMode(ImageMode):
         d = self.host.doc
         # The Load Line menu (drawing a load line needs axes) appears once the axes are defined
         if d.axes is None:
-            return MenuState(menus=("file", "graph", "view", "help"), close=True)
-        return MenuState(menus=("file", "graph", "load_line", "view", "help"), can_draw=True, close=True)
+            return MenuState(
+                    menus=(
+                            "file",
+                            "graph",
+                            "view",
+                            "help"),
+                    close=True)
+
+        return MenuState(
+                menus=(
+                        "file",
+                        "graph",
+                        "load_line",
+                        "view",
+                        "help"),
+                can_draw=True,
+                close=True)
 
     def can_save_as(self):
         return super().can_save_as() and self.host.doc.axes is not None  # a template needs its axes
@@ -303,11 +333,13 @@ class TemplateMode(ImageMode):
         if tool.picking:
             tool.on_pick_hover(scene_pt)
             return None
+
         return super().hover(scene_pt)
 
     def _axes_entries(self):
         if self.host.doc.axes is None:
             return [MenuEntry("Define axes", self.start_define_axes)]
+
         return super()._axes_entries()
 
     def context_menu_entries(self, global_pos):
@@ -315,13 +347,15 @@ class TemplateMode(ImageMode):
         tool = self.axis_tool
         if self.host.image is None or tool.picking:
             return []
+
         near = tool.axis_point_near(global_pos) if self.host.doc.axes is not None else None
         if near is None:
             return super().context_menu_entries(global_pos)
+
         name = AXIS_POINT_NAMES[near]
         return [
-            MenuEntry(f"Edit {name}", lambda: tool.edit_axis_point(near)),
-            MenuEntry(f"Select new {name}", lambda: tool.select_new_axis_point(near))]
+                MenuEntry(f"Edit {name}", lambda: tool.edit_axis_point(near)),
+                MenuEntry(f"Select new {name}", lambda: tool.select_new_axis_point(near))]
 
     def start_define_axes(self):
         self.axis_tool.start_define()
@@ -332,6 +366,7 @@ class TemplateMode(ImageMode):
         can't be drawn or the user cancelled (or cancelled the save), in which case nothing changes."""
         if not super().start_load_line():
             return False
+
         host = self.host
         doc = host.doc
         unsaved = doc.modified
@@ -339,10 +374,12 @@ class TemplateMode(ImageMode):
             answer = ask_save_template_first(parent=host, name=doc.title_name)
             if answer == QMessageBox.StandardButton.Cancel:
                 return False
+
             if answer == QMessageBox.StandardButton.Save:
                 host.save()
                 if doc.modified:
                     return False  # the save was cancelled or failed
+
                 unsaved = False
             else:
                 doc.base_template = None  # the saved template (if any) no longer matches
@@ -365,8 +402,15 @@ class LoadLineMode(ImageMode):
     def menu_state(self):
         d = self.host.doc
         return MenuState(
-            menus=("file", "graph", "load_line", "view", "help"),
-            can_draw=d.axes is not None, clear_load_line=d.load_line is not None, close=True)
+                menus=(
+                        "file",
+                        "graph",
+                        "load_line",
+                        "view",
+                        "help"),
+                can_draw=d.axes is not None,
+                clear_load_line=d.load_line is not None,
+                close=True)
 
     def save_kind(self):
         return GRAPH_FILE
@@ -375,6 +419,7 @@ class LoadLineMode(ImageMode):
         """On the load line: only deleting it. Elsewhere the general menu."""
         if self.host.image is not None and self.load_lines.near(self.host.view.viewport_point_of_global(global_pos)):
             return [MenuEntry("Delete DC load line", self.clear_load_line)]
+
         return super().context_menu_entries(global_pos)
 
     def hover(self, scene_pt):

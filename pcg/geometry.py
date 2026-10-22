@@ -8,7 +8,11 @@ from .constants import WINDOW_FRAME_HEIGHT
 def nice_step(span, target=8):
     raw = abs(span) / target
     mag = 10 ** math.floor(math.log10(raw))
-    for m in (1, 2, 5, 10):
+    for m in (
+            1,
+            2,
+            5,
+            10):
         if raw <= m * mag:
             return m * mag
     return 10 * mag
@@ -18,6 +22,7 @@ def tick_values(a, b, target=8):
     lo, hi = sorted((a, b))
     if hi - lo <= 0:
         return []
+
     step = nice_step(span=hi - lo, target=target)
     n0 = math.ceil(lo / step - 1e-9)
     n1 = math.floor(hi / step + 1e-9)
@@ -32,6 +37,7 @@ def axis_value_decimals(a, b):
     top = max(abs(a), abs(b))
     if top <= 0:
         return 2
+
     return max(0, min(6, 3 - math.floor(math.log10(top))))
 
 
@@ -42,26 +48,45 @@ def fmt_fixed(v, decimals):
     return f"{v:.{decimals}f}"
 
 
-def clip_segment(x1, y1, x2, y2, left, top, right, bottom):
+def clip_segment(
+        x1,
+        y1,
+        x2,
+        y2,
+        left,
+        top,
+        right,
+        bottom):
     """Liang-Barsky: the part of segment (x1,y1)-(x2,y2) inside the rectangle, as
     (x1, y1, x2, y2), or None if none of it is inside."""
     dx, dy = x2 - x1, y2 - y1
     t0, t1 = 0.0, 1.0
-    for p, q in ((-dx, x1 - left), (dx, right - x1), (-dy, y1 - top), (dy, bottom - y1)):
+    for p, q in (
+            (-dx, x1 - left),
+            (dx, right - x1),
+            (-dy, y1 - top),
+            (dy, bottom - y1)):
         if p == 0:
             if q < 0:
                 return None
+
             continue
         r = q / p
         if p < 0:
             if r > t1:
                 return None
+
             t0 = max(t0, r)
         else:
             if r < t0:
                 return None
+
             t1 = min(t1, r)
-    return (x1 + t0 * dx, y1 + t0 * dy, x1 + t1 * dx, y1 + t1 * dy)
+    return (
+            x1 + t0 * dx,
+            y1 + t0 * dy,
+            x1 + t1 * dx,
+            y1 + t1 * dy)
 
 def point_segment_distance(point, start, end):
     """The distance from `point` to the line segment from `start` to `end` (all (x, y) pairs)."""
@@ -74,7 +99,11 @@ def point_segment_distance(point, start, end):
     return math.hypot(px - (x1 + t * dx), py - (y1 + t * dy))
 
 
-def popup_position(point, size, area, clearance):
+def popup_position(
+        point,
+        size,
+        area,
+        clearance):
     """Top left corner for a popup of `size` (width, height, title bar included) that stays out
     of the way of `point` (x, y), inside `area` (left, top, right, bottom): above and to the
     right of the point, `clearance` away from it; moved to the other side of the point if
@@ -93,7 +122,12 @@ def popup_position(point, size, area, clearance):
     return x, y
 
 
-def blend_view(start_scale, end_scale, start_center, end_center, t):
+def blend_view(
+        start_scale,
+        end_scale,
+        start_center,
+        end_center,
+        t):
     """The view part of the way (t = 0..1) from one zoom and center to another: (scale, x, y).
     The zoom changes by the same factor in equal times, so it looks even."""
     scale = start_scale * (end_scale / start_scale) ** t
@@ -113,15 +147,22 @@ def default_window_size(available_width, available_height):
     return width, height
 
 
-def anchored_center(low, high, half, where):
+def anchored_center(
+        low,
+        high,
+        half,
+        where):
     """One coordinate of the center of a view that shows `half` on each side of it, kept inside
     the range low..high. `where` is "low" or "high" (that end of the range is flush with that
     edge of the view) or a coordinate to center on (moved only as far as needed to stay inside
     the range). If the view is larger than the range, the middle of the range."""
     if high - low <= 2 * half:
         return (low + high) / 2
+
     if where == "low":
         return low + half
+
     if where == "high":
         return high - half
+
     return min(max(where, low + half), high - half)

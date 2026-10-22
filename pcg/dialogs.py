@@ -3,15 +3,15 @@ import math
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QApplication,
-    QDialog,
-    QDialogButtonBox,
-    QFormLayout,
-    QGridLayout,
-    QLabel,
-    QLineEdit,
-    QMessageBox,
-    QVBoxLayout)
+        QApplication,
+        QDialog,
+        QDialogButtonBox,
+        QFormLayout,
+        QGridLayout,
+        QLabel,
+        QLineEdit,
+        QMessageBox,
+        QVBoxLayout)
 
 from .constants import WINDOW_FRAME_HEIGHT
 from .geometry import popup_position
@@ -22,18 +22,30 @@ def place_popup(dlg, near, clearance):
     nothing is done if `near` is None."""
     if near is None:
         return
+
     dlg.adjustSize()
     screen = QApplication.screenAt(near) or QApplication.primaryScreen()
     area = screen.availableGeometry()
     x, y = popup_position(
-        point=(near.x(), near.y()),
-        size=(dlg.width(), dlg.height() + WINDOW_FRAME_HEIGHT),
-        area=(area.left(), area.top(), area.right(), area.bottom()),
-        clearance=clearance)
+            point=(near.x(), near.y()),
+            size=(dlg.width(), dlg.height() + WINDOW_FRAME_HEIGHT),
+            area=(
+                    area.left(),
+                    area.top(),
+                    area.right(),
+                    area.bottom()),
+            clearance=clearance)
     dlg.move(x, y)
 
 
-def ask_numbers(parent, title, fields, positive=False, near=None, clearance=0, check=None):
+def ask_numbers(
+        parent,
+        title,
+        fields,
+        positive=False,
+        near=None,
+        clearance=0,
+        check=None):
     """Modal popup with one ordinary text box per (label, default_text) pair.
 
     Returns a list of floats (one per field), or None if the user cancels.
@@ -53,8 +65,7 @@ def ask_numbers(parent, title, fields, positive=False, near=None, clearance=0, c
         edit.setMinimumWidth(180)
         form.addRow(label, edit)
         edits.append(edit)
-    buttons = QDialogButtonBox(
-        QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+    buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
     warning = QLabel("")
     warning.setWordWrap(True)
     warning.setStyleSheet("color: #b00020;")
@@ -71,12 +82,14 @@ def ask_numbers(parent, title, fields, positive=False, near=None, clearance=0, c
             values = [float(edit.text().strip()) for edit in edits]
         except ValueError:
             return None
+
         return values if all(math.isfinite(v) for v in values) else None
 
     def current_warning():
         values = typed_numbers()
         if check is None or values is None or (positive and min(values) <= 0):
             return None
+
         return check(values)
 
     def show_warning():
@@ -103,14 +116,17 @@ def ask_numbers(parent, title, fields, positive=False, near=None, clearance=0, c
                 edit.setFocus()
                 edit.selectAll()
                 return
+
             if positive and v <= 0:
                 QMessageBox.warning(dlg, title, f"{name} must be greater than zero.")
                 edit.setFocus()
                 edit.selectAll()
                 return
+
             values.append(v)
         if current_warning() is not None:  # (OK is disabled then; this is for the Enter key)
             return
+
         result.extend(values)
         dlg.accept()
 
@@ -120,6 +136,7 @@ def ask_numbers(parent, title, fields, positive=False, near=None, clearance=0, c
     place_popup(dlg=dlg, near=near, clearance=clearance)
     if dlg.exec() == QDialog.DialogCode.Accepted:
         return list(result)
+
     return None
 
 
@@ -129,9 +146,11 @@ def ask_save_template_first(parent, name):
     saving") or .Cancel."""
     buttons = QMessageBox.StandardButton
     box = QMessageBox(
-        QMessageBox.Icon.Question, "Save template?",
-        f"{name} has been modified.\nSave as template before drawing load line?",
-        buttons.Save | buttons.Discard | buttons.Cancel, parent)
+            QMessageBox.Icon.Question,
+            "Save template?",
+            f"{name} has been modified.\nSave as template before drawing load line?",
+            buttons.Save | buttons.Discard | buttons.Cancel,
+            parent)
     box.setDefaultButton(buttons.Save)
     box.button(buttons.Discard).setText("Continue without saving")
     box.exec()
@@ -155,7 +174,12 @@ def show_help_table(parent, title, rows):
             font = heading.font()
             font.setBold(True)
             heading.setFont(font)
-            table.addWidget(heading, row, 0, 1, 2)
+            table.addWidget(
+                    heading,
+                    row,
+                    0,
+                    1,
+                    2)
             continue
         description = QLabel(text)
         description.setTextFormat(Qt.TextFormat.PlainText)

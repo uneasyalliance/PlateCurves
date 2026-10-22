@@ -10,7 +10,11 @@ def _is_number(v):
     return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
-def _field_problems(label, obj, fields, numeric):
+def _field_problems(
+        label,
+        obj,
+        fields,
+        numeric):
     """Problems with the keys of `obj` (a dict): missing ones, ones not in `fields`, and ones in
     `numeric` that are not numbers."""
     problems = []
@@ -31,10 +35,13 @@ def _wrong_format(data, kind):
     fmt = data.get("format")
     if fmt == kind.format:
         return None
+
     other = next((k for k in SAVED_KINDS if k.format == fmt), None)
     if other is not None:
-        return [f"this is {other.description} file, but a {kind.key} file was expected "
+        return [
+                f"this is {other.description} file, but a {kind.key} file was expected "
                 f"(format is {fmt!r}, expected {kind.format!r})"]
+
     return [f"wrong file format: format is {fmt!r}, expected {kind.format!r}"]
 
 
@@ -50,8 +57,9 @@ def _basic_problems(data, kind):
     image_data = [k for k in data if "image" in k.lower() and k not in required]
     if image_data:
         problems.append(
-            "contains image data (" + ", ".join(image_data) + "); the image must be referred to "
-            "by image_path and image_sha256 instead")
+                "contains image data (" + ", ".join(
+                        image_data) + "); the image must be referred to "
+                        "by image_path and image_sha256 instead")
 
     if "image_path" in data and not (isinstance(data["image_path"], str) and data["image_path"]):
         problems.append("image_path must be a non-empty text value")
@@ -74,21 +82,34 @@ def _basic_problems(data, kind):
 def _axes_problems(axes):
     if axes is None:
         return []
+
     if not isinstance(axes, dict):
         return ["axes must be an object or null"]
-    return _field_problems("axes", axes, fields=AXIS_FIELDS, numeric=AXIS_FIELDS)
+
+    return _field_problems(
+            "axes",
+            axes,
+            fields=AXIS_FIELDS,
+            numeric=AXIS_FIELDS)
 
 
 def _load_line_problems(load_line):
     if load_line is None:
         return []
+
     if not isinstance(load_line, dict):
         return ["load_line must be an object or null"]
+
     line_kind = load_line.get("kind")
     if not isinstance(line_kind, str) or line_kind not in LOAD_LINE_FIELDS:
         return [f"load_line: unknown kind {line_kind!r} (expected 'resistor' or 'current')"]
+
     fields = LOAD_LINE_FIELDS[line_kind]
-    problems = _field_problems("load_line", load_line, fields=fields, numeric=fields[1:])
+    problems = _field_problems(
+            "load_line",
+            load_line,
+            fields=fields,
+            numeric=fields[1:])
     if line_kind == "resistor" and _is_number(load_line.get("ra_kohm")) and load_line["ra_kohm"] <= 0:
         problems.append("load_line: ra_kohm must be greater than zero")
     return problems
@@ -99,6 +120,7 @@ def validate_document(data, kind):
     Returns a list of human-readable problems (empty if the file is well formed)."""
     if not isinstance(data, dict):
         return ["the file does not contain a JSON object"]
+
     wrong = _wrong_format(data, kind)
     if wrong is not None:
         return wrong

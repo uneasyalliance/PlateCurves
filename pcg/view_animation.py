@@ -25,7 +25,12 @@ class ViewAnimator:
             animation.stop()
             animation.deleteLater()
 
-    def start(self, x, y, bounds, magnification):
+    def start(
+            self,
+            x,
+            y,
+            bounds,
+            magnification):
         """Smoothly zoom and pan (taking AUTO_ZOOM_MS) to `magnification` times the zoom that
         fits `bounds` (a QRectF) in the window. x and y say what is in the middle of the window
         horizontally and vertically: a scene coordinate, or "low" / "high" to put that edge of
@@ -35,20 +40,31 @@ class ViewAnimator:
         size = view.viewport().size()
         if bounds.isEmpty() or size.width() <= 0 or size.height() <= 0:
             return
+
         fit = min(size.width() / bounds.width(), size.height() / bounds.height())
         start_scale = view.zoom_scale()
         start_center = view.mapToScene(view.viewport().rect().center())
         start = (start_center.x(), start_center.y())
         end_scale = fit * magnification
         end = (
-            anchored_center(
-                low=bounds.left(), high=bounds.right(), half=size.width() / 2 / end_scale, where=x),
-            anchored_center(
-                low=bounds.top(), high=bounds.bottom(), half=size.height() / 2 / end_scale, where=y))
+                anchored_center(
+                        low=bounds.left(),
+                        high=bounds.right(),
+                        half=size.width() / 2 / end_scale,
+                        where=x),
+                anchored_center(
+                        low=bounds.top(),
+                        high=bounds.bottom(),
+                        half=size.height() / 2 / end_scale,
+                        where=y))
 
         def step(t):
             scale, cx, cy = blend_view(
-                start_scale=start_scale, end_scale=end_scale, start_center=start, end_center=end, t=t)
+                    start_scale=start_scale,
+                    end_scale=end_scale,
+                    start_center=start,
+                    end_center=end,
+                    t=t)
             view.setTransform(QTransform.fromScale(scale, scale))
             view.centerOn(QPointF(cx, cy))
 

@@ -48,9 +48,19 @@ class AxisCalibration:
     y1: float
 
     def validate(self):
-        numbers = (self.ox, self.oy, self.angle, self.x_len, self.y_len, self.x0, self.y0, self.x1, self.y1)
+        numbers = (
+                self.ox,
+                self.oy,
+                self.angle,
+                self.x_len,
+                self.y_len,
+                self.x0,
+                self.y0,
+                self.x1,
+                self.y1)
         if not all(math.isfinite(n) for n in numbers):
             raise ValueError("Axis calibration values must be finite numbers.")
+
         if self.x_len < 1e-6 or abs(self.y_len) < 1e-6 or self.x1 == self.x0 or self.y1 == self.y0:
             raise ValueError("Axis calibration points must be distinct.")
 
@@ -77,7 +87,11 @@ class AxisCalibration:
         (ux, uy), (vx, vy) = self.directions()
         fx = self.ox + self.x_len * ux + self.y_len * vx
         fy = self.oy + self.x_len * uy + self.y_len * vy
-        return [(self.ox, self.oy), self.x_end(), (fx, fy), self.y_end()]
+        return [
+                (self.ox, self.oy),
+                self.x_end(),
+                (fx, fy),
+                self.y_end()]
 
     def data_range(self):
         """(x_low, y_low, x_high, y_high): the data covered by the plot rectangle."""
@@ -101,8 +115,8 @@ class AxisCalibration:
         s = dx * ux + dy * uy
         t = dx * vx + dy * vy
         return (
-            self.x0 + s / self.x_len * (self.x1 - self.x0),
-            self.y0 + t / self.y_len * (self.y1 - self.y0))
+                self.x0 + s / self.x_len * (self.x1 - self.x0),
+                self.y0 + t / self.y_len * (self.y1 - self.y0))
 
     def contains(self, px, py):
         """True if the image position is inside the plot rectangle."""
@@ -120,8 +134,10 @@ class AxisCalibration:
     def with_x_end_at(self, x, y):
         """The X reference point moved to (x, y): the angle and X length follow it, and the Y axis
         turns with the X axis, keeping its length."""
-        return replace(self, angle=math.degrees(math.atan2(self.oy - y, x - self.ox)),
-                       x_len=math.hypot(x - self.ox, y - self.oy))
+        return replace(
+                self,
+                angle=math.degrees(math.atan2(self.oy - y, x - self.ox)),
+                x_len=math.hypot(x - self.ox, y - self.oy))
 
     def with_y_end_at(self, x, y):
         """The Y reference point moved to (x, y): the Y axis (and so the angle) and Y length follow
@@ -130,6 +146,7 @@ class AxisCalibration:
         length = math.hypot(dx, dy)
         if length < 1e-9:
             return self  # no direction; validate() or the caller's checks refuse the move
+
         sign = 1.0 if self.y_len >= 0 else -1.0
         vx, vy = sign * dx / length, sign * dy / length  # direction of the Y axis
         # v = (uy, -ux), so the X axis direction is u = (-vy, vx)
@@ -141,7 +158,11 @@ class AxisCalibration:
 AXIS_POINT_NAMES = {"origin": "origin", "x": "X axis reference point", "y": "Y axis reference point"}
 
 
-def nearest_axis_point(points, x, y, radius):
+def nearest_axis_point(
+        points,
+        x,
+        y,
+        radius):
     """Which of the named points ({name: (x, y)}, e.g. AxisCalibration.axis_points() in screen pixels)
     is nearest position (x, y), if one is within `radius` of it (the edge counts); else None."""
     best, best_distance = None, None
@@ -152,19 +173,34 @@ def nearest_axis_point(points, x, y, radius):
     return best
 
 
-def axes_acceptable(axes, width, height, lengths):
+def axes_acceptable(
+        axes,
+        width,
+        height,
+        lengths):
     """True if these axes keep all three points on the image and are valid; if `lengths`, each
     axis must also be at least MIN_AXIS_FRACTION of the image width (X) or height (Y) long."""
     try:
         axes.validate()
     except ValueError:
         return False
+
     for x, y in ((axes.ox, axes.oy), axes.x_end(), axes.y_end()):
         if not (0 <= x <= width and 0 <= y <= height):
             return False
     if lengths and (axes.x_len < MIN_AXIS_FRACTION * width or abs(axes.y_len) < MIN_AXIS_FRACTION * height):
         return False
+
     return True
 
 
-AXIS_FIELDS = ("ox", "oy", "angle", "x_len", "y_len", "x0", "y0", "x1", "y1")
+AXIS_FIELDS = (
+        "ox",
+        "oy",
+        "angle",
+        "x_len",
+        "y_len",
+        "x0",
+        "y0",
+        "x1",
+        "y1")
