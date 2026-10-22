@@ -1,6 +1,6 @@
 # Plate Curve Grapher
 
-Native desktop GUI (Python + PySide6), one file: `plate_curve_grapher.py` (~2,200 lines).
+Native desktop GUI (Python + PySide6), one file: `plate_curve_grapher.py` (~2,550 lines).
 The user imports an image of an electronic device's characteristic graph, calibrates its axes
 (X = "Plate Volts", Y = "Plate milliamps"), overlays a translucent light-gray max power
 dissipation curve, draws a DC load line (resistor-loaded or constant-current), and saves
@@ -47,7 +47,9 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   image shows "(Untitled template)". Save writes silently once the file has a name; Save As
   warns before replacing an existing file. Closing or quitting with unsaved changes asks first.
 - Right click anywhere on the image: show/hide axes and power curve (both edit states);
-  define/remove axes and power curve (TemplateEdit only). Visibility is saved in the files.
+  in TemplateEdit only: define axes (when there are none), edit/nudge the axes (below), and
+  graph/remove the max power curve. Visibility is saved in the files. There is deliberately **no
+  command to remove the axes** (to start over, re-import the image).
 
 ## Axes model (tilted scans)
 - The scan may be tilted, so the axes are a **rectangle that may be rotated**; the axes are always
@@ -65,6 +67,36 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   where the visible part of a line is needed.
 - Image orientation: images are read with EXIF auto-rotation on (`read_image_file`), so the pixel
   grid is the oriented image. Undecided whether to use the raw pixel grid instead.
+
+## Editing the axes (TemplateEdit only, never in LoadLineEdit)
+- "Near" an axis point = within `NEAR_FRACTION` (10%) of the image width horizontally and height
+  vertically. In TemplateEdit, while the pointer is near one (`_on_hover` -> `_set_near`), its blue
+  circle with cross-hairs is shown and the axes are drawn even if hidden (`redraw_overlays` draws
+  them when `axes_visible` or near a point; the document is not changed). It goes when the pointer
+  leaves the point or the view (not while the context menu is open), and when adjusting starts.
+  Right click near an axis point (origin, X axis reference point, Y axis reference point; nearest wins,
+  `nearest_axis_point`) offers "Edit <point>" and "Select new <point>" (the names are `AXIS_POINT_NAMES`).
+  No dragging of points. (A nudge-by-steps design, with arrow-button popups, was tried and removed
+  as awkward to use.)
+- Edit: the same popup as when defining the point, filled in with the current values (no zoom).
+  Same rule as defining: a reference value must differ from the origin's value.
+- Select new <point> (menu item; code names still say "adjust"): behaves like defining the point.
+  The view zooms in on the point (`AUTO_ZOOM`) and the point's circle/cross-hairs are hidden (also
+  the hover ones); the picking cursor is on (`_pick_step = ADJUST_STEP`), the next click is the new
+  position, Esc cancels (keeps the zoom). The warning text (`ADJUST_WARNINGS`, one per point) is in
+  the message area at the bottom of the window (no popups; also appended to the "moved" message). A
+  click commits at once and the view zooms back out to fit; no value popup (use Edit for values).
+  The data values never change.
+  - X point: free click, it sets the tilt (`with_x_end_at`: angle and `x_len` follow, the Y axis turns
+    with it keeping `y_len`). While hovering, a guide shows where the Y point will be: a line through
+    the origin at right angles to the new X axis, and a line across it, parallel to the X axis, at the
+    Y point's new position (`_on_adjust_hover`, same look as the define-axes snap guide).
+  - Y point: mirror image (`with_y_end_at`: Y direction, so the angle, and `y_len` follow, the X axis
+    turns with it keeping `x_len` and its side); the guide shows where the X point will go.
+  - Origin: the whole rectangle moves (angle and lengths stay); no guide.
+  - Over a spot that would put a point off the image, or make the X/Y axis shorter than
+    `MIN_AXIS_FRACTION`, the cursor is the "not allowed" pointer and a click shows a message and does
+    nothing.
 
 ## File formats (JSON, image not embedded)
 - Required: `format`, `version`, `image_path`, `image_sha256`. Everything else defaults to the
@@ -121,14 +153,6 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   `Ip = {} mA`. Load line width 2 px, bright blue; axes use cosmetic pens.
 
 ## Ideas discussed, not done (ask before starting)
-- Editing axis points after they are defined (then the "Remove Axis Definitions" / "Remove Axes"
-  commands can go; they stay until this exists). Plan agreed so far: right click near an axis point
-  (within 5% of the image width/height, nearest wins; TemplateEdit only, never in LoadLineEdit)
-  offers "Edit point" (the same value popup as when defining) and "Nudge point" (full-image
-  cross-hairs, auto-zoom to the point, a popup that does not cover the cross-hairs, live preview,
-  right/up positive, whole image pixels, shows the pixels nudged; arrow keys also nudge; the view
-  animates back to fit afterwards). With the stored angle / lengths, nudges are: origin position
-  (rigid move), angle (rotate about the origin), X length, Y length. No dragging of points.
 - Behave like a normal app when run from source: set application name/display name/version,
   icon, runtime macOS menu-bar name fix, open files from the command line and `QFileOpenEvent`,
   Windows AppUserModelID, Linux `.desktop` file, py2app alias build for macOS.

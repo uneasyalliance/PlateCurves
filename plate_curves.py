@@ -22,7 +22,7 @@ import math
 import os
 import sys
 import traceback
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from enum import Enum
 
 from PySide6.QtCore import (
@@ -100,6 +100,19 @@ AUTO_ZOOM_MS = 1000  # duration of one automatic zoom / pan
 # Shortest allowed axis, as a fraction of the image width (X axis) or height (Y axis): short
 # reference distances make the calibration less accurate.
 MIN_AXIS_FRACTION = 0.2
+# A right click is "near" an axis point when it is within this fraction of the image width
+# (horizontally) and of the image height (vertically) of it.
+NEAR_FRACTION = 0.10
+# While adjusting an axis point, _pick_step has this value (defining axes uses 0..2)
+ADJUST_STEP = 3
+ADJUST_WARNINGS = {  # shown in the message area at the bottom of the window
+    "origin": "Adjusting the origin reference point will change the X and Y axis reference point, "
+    "check for best fit to underlying graph and adjust those points as necessary.",
+    "x": "Adjusting the X axis reference point may change the Y axis reference point, "
+    "check for best fit to underlying graph",
+    "y": "Adjusting the Y axis reference point may change the X axis reference point, "
+    "check for best fit to underlying graph",
+}
 AXIS_TOO_SHORT = "Axis too short, use the farthest available reference point for greatest accuracy"
 
 # Keyboard shortcuts. Qt shows "Ctrl" as Cmd on macOS and swaps the keys itself.
@@ -317,6 +330,63 @@ class AxisCalibration:
         s = dx * ux + dy * uy
         t = dx * vx + dy * vy
         return 0 <= s <= self.x_len and min(0.0, self.y_len) <= t <= max(0.0, self.y_len)
+
+    # Adjusting a point. Each returns a changed copy. (x, y) is the new image position of the point.
+    def with_origin_at(self, x, y):
+        """The whole rectangle moved so that the origin is at (x, y) (angle and lengths stay)."""
+        return replace(self, ox=x, oy=y)
+
+    def with_x_end_at(self, x, y):
+        """The X reference point moved to (x, y): the angle and X length follow it, and the Y axis
+        turns with the X axis, keeping its length."""
+        return replace(self, angle=math.degrees(math.atan2(self.oy - y, x - self.ox)),
+                       x_len=math.hypot(x - self.ox, y - self.oy))
+
+    def with_y_end_at(self, x, y):
+        """The Y reference point moved to (x, y): the Y axis (and so the angle) and Y length follow
+        it, and the X axis turns with the Y axis, keeping its length and its side."""
+        dx, dy = x - self.ox, y - self.oy
+        length = math.hypot(dx, dy)
+        if length < 1e-9:
+            return self  # no direction; validate() or the caller's checks refuse the move
+        sign = 1.0 if self.y_len >= 0 else -1.0
+        vx, vy = sign * dx / length, sign * dy / length  # direction of the Y axis
+        # v = (uy, -ux), so the X axis direction is u = (-vy, vx)
+        ux, uy = -vy, vx
+        return replace(self, angle=math.degrees(math.atan2(-uy, ux)), y_len=sign * length)
+
+
+# The three axis points, as named in menus
+AXIS_POINT_NAMES = {"origin": "origin", "x": "X axis reference point", "y": "Y axis reference point"}
+
+
+def nearest_axis_point(axes, x, y, width, height):
+    """Which axis point ("origin", "x" or "y") is nearest image position (x, y), if one is within
+    NEAR_FRACTION of the image width horizontally and of the image height vertically; else None."""
+    points = {"origin": (axes.ox, axes.oy), "x": axes.x_end(), "y": axes.y_end()}
+    best, best_distance = None, None
+    for name, (px, py) in points.items():
+        dx, dy = abs(x - px) / width, abs(y - py) / height
+        if dx <= NEAR_FRACTION and dy <= NEAR_FRACTION:
+            distance = math.hypot(dx, dy)
+            if best_distance is None or distance < best_distance:
+                best, best_distance = name, distance
+    return best
+
+
+def axes_acceptable(axes, width, height, lengths):
+    """True if these axes keep all three points on the image and are valid; if `lengths`, each
+    axis must also be at least MIN_AXIS_FRACTION of the image width (X) or height (Y) long."""
+    try:
+        axes.validate()
+    except ValueError:
+        return False
+    for x, y in ((axes.ox, axes.oy), axes.x_end(), axes.y_end()):
+        if not (0 <= x <= width and 0 <= y <= height):
+            return False
+    if lengths and (axes.x_len < MIN_AXIS_FRACTION * width or abs(axes.y_len) < MIN_AXIS_FRACTION * height):
+        return False
+    return True
 
 
 # --------------------------------------------------------------------------
@@ -592,6 +662,23 @@ def popup_position(point, size, area, clearance):
     return x, y
 
 
+def place_popup(dlg, near, clearance):
+    """Move a popup so that it does not cover the screen position `near` (see popup_position);
+    nothing is done if `near` is None."""
+    if near is None:
+        return
+    dlg.adjustSize()
+    screen = QApplication.screenAt(near) or QApplication.primaryScreen()
+    area = screen.availableGeometry()
+    x, y = popup_position(
+        point=(near.x(), near.y()),
+        size=(dlg.width(), dlg.height() + WINDOW_FRAME_HEIGHT),
+        area=(area.left(), area.top(), area.right(), area.bottom()),
+        clearance=clearance,
+    )
+    dlg.move(x, y)
+
+
 def ask_numbers(parent, title, fields, positive=False, near=None, clearance=0):
     """Modal popup with one ordinary text box per (label, default_text) pair.
 
@@ -642,17 +729,7 @@ def ask_numbers(parent, title, fields, positive=False, near=None, clearance=0):
     buttons.accepted.connect(on_accept)
     edits[0].setFocus()
     edits[0].selectAll()
-    if near is not None:
-        dlg.adjustSize()
-        screen = QApplication.screenAt(near) or QApplication.primaryScreen()
-        area = screen.availableGeometry()
-        x, y = popup_position(
-            point=(near.x(), near.y()),
-            size=(dlg.width(), dlg.height() + WINDOW_FRAME_HEIGHT),
-            area=(area.left(), area.top(), area.right(), area.bottom()),
-            clearance=clearance,
-        )
-        dlg.move(x, y)
+    place_popup(dlg=dlg, near=near, clearance=clearance)
     if dlg.exec() == QDialog.DialogCode.Accepted:
         return list(result)
     return None
@@ -748,6 +825,7 @@ def keyboard_help_rows(key):
 class GraphView(QGraphicsView):
     clicked = Signal(QPointF)  # scene coordinates, emitted only while picking
     hovered = Signal(QPointF, object)  # scene point, viewport QPoint (not emitted while panning)
+    left_viewport = Signal()  # pointer left the viewport (not emitted for the other reasons below)
     pointer_left = Signal()  # pointer left the viewport, or a pan started
     context_requested = Signal(object)  # right click: global screen QPoint (not while picking)
 
@@ -843,6 +921,7 @@ class GraphView(QGraphicsView):
     def viewportEvent(self, event):
         if event.type() == QEvent.Type.Leave:
             self.pointer_left.emit()
+            self.left_viewport.emit()
         elif (
             event.type() == QEvent.Type.NativeGesture
             and event.gestureType() == Qt.NativeGestureType.ZoomNativeGesture
@@ -898,7 +977,7 @@ class GraphView(QGraphicsView):
         """Smoothly zoom and pan (taking AUTO_ZOOM_MS) to `magnification` times the zoom that
         fits `bounds` (a QRectF) in the window. x and y say what is in the middle of the window
         horizontally and vertically: a scene coordinate, or "low" / "high" to put that edge of
-        `bounds` against that edge of the window (see anchored_center)."""
+        `bounds` against that edge of the window (see anchored_center).."""
         self.stop_animation()
         view = self.viewport().size()
         if bounds.isEmpty() or view.width() <= 0 or view.height() <= 0:
@@ -1042,6 +1121,10 @@ class MainWindow(QMainWindow):
         self._temp_items = []  # click markers shown while defining axes
         self._pick_step = None  # None = not defining axes, else 0..2
         self._pending = {}
+        self._adjust_guide = None  # while adjusting: the line the other point goes on
+        self._near_point = None  # TemplateEdit: the axis point the pointer is near ("origin", "x", "y")
+        self._near_marker = None  # its circle and cross-hairs
+        self._menu_open = False
         self._snap_cross = None  # line across the Y snap guide that follows the pointer
 
         # Recently opened files (images, templates, .pcg graphs), remembered between runs
@@ -1058,6 +1141,7 @@ class MainWindow(QMainWindow):
         self.view.clicked.connect(self._on_view_clicked)
         self.view.hovered.connect(self._on_hover)
         self.view.pointer_left.connect(self.view.hide_tip)
+        self.view.left_viewport.connect(self._on_left_viewport)
         self.view.setFocus()
         self.view.context_requested.connect(self._show_context_menu)
 
@@ -1099,9 +1183,6 @@ class MainWindow(QMainWindow):
         self._template_menu = graph_menu
         self._define_axes_act = self._add_action(
             menu=graph_menu, text="Define axes", slot=self.start_define_axes
-        )
-        self._remove_axes_act = self._add_action(
-            menu=graph_menu, text="Remove Axis Definitions", slot=self.remove_axis_definitions
         )
         self._max_power_act = self._add_action(
             menu=graph_menu, text="Graph max power curve", slot=self.graph_max_power_curve
@@ -1192,7 +1273,6 @@ class MainWindow(QMainWindow):
 
         # Template menu
         self._define_axes_act.setEnabled(tmpl and not has_axes)
-        self._remove_axes_act.setEnabled(tmpl and has_axes)
         self._max_power_act.setEnabled(tmpl and has_axes)
         self._clear_power_act.setEnabled(tmpl and self.doc.power_watts is not None)
 
@@ -1393,7 +1473,9 @@ class MainWindow(QMainWindow):
 
     def keyPressEvent(self, event):
         if event.key() == Qt.Key.Key_Escape and self._pick_step is not None:
-            self._cancel_define_axes(message="Axis definition cancelled.")
+            self._cancel_define_axes(
+                message="Selecting cancelled." if self._pick_step == ADJUST_STEP else "Axis definition cancelled."
+            )
             event.accept()
             return
         super().keyPressEvent(event)
@@ -1451,7 +1533,7 @@ class MainWindow(QMainWindow):
         if self.state != State.TEMPLATE_EDIT or self.image is None:
             return
         if self.doc.axes is not None:
-            return  # axes already defined; use Remove Axis Definitions first
+            return  # axes already defined; they are changed with the right-click menu
         self._cancel_define_axes(message=None)
         self._pending = {}
         self._pick_step = 0
@@ -1479,13 +1561,26 @@ class MainWindow(QMainWindow):
         self._pick_step = None
         self._pending = {}
         self._snap_cross = None
+        self._adjust_guide = None
+        self._near_point = None  # the temp items, with the marker, go now
+        self._near_marker = None
         self.view.set_picking(False)
+        self._clear_temp_items()
+        if message:
+            self.statusBar().showMessage(message)
+
+    def _clear_temp_items(self):
         for m in self._temp_items:
             if m.scene() is not None:
                 self.scene.removeItem(m)
         self._temp_items.clear()
-        if message:
-            self.statusBar().showMessage(message)
+
+    def _animate_to_fit(self):
+        """Smoothly zoom and pan back to the whole image."""
+        bounds = self.image_item.sceneBoundingRect()
+        self.view.animate_to(
+            x=bounds.center().x(), y=bounds.center().y(), bounds=bounds, magnification=1.0
+        )
 
     def _add_marker(self, pt):
         """A circle with cross-hairs as long as its diameter, at a picked point. It has the
@@ -1566,6 +1661,9 @@ class MainWindow(QMainWindow):
         """While picking the X or Y point: show the "not allowed" pointer where the axis would
         be too short, and move the line across the snap guide to where the Y point would go."""
         step = self._pick_step
+        if step == ADJUST_STEP:
+            self._on_adjust_hover(scene_pt)
+            return
         if step == 0:
             return
         pt, length = self._snap_axis_point(step=step, pt=scene_pt)
@@ -1580,6 +1678,9 @@ class MainWindow(QMainWindow):
     def _on_view_clicked(self, pt):
         step = self._pick_step
         if step is None:
+            return
+        if step == ADJUST_STEP:
+            self._finish_adjust(pt)
             return
         p = self._pending
         if step > 0:
@@ -1644,21 +1745,187 @@ class MainWindow(QMainWindow):
         self.doc.axes = cal
         self.doc.axes_visible = True
         self._commit(message="Axes defined and labels added.")
-        # Back to the whole image
-        bounds = self.image_item.sceneBoundingRect()
-        self.view.animate_to(
-            x=bounds.center().x(), y=bounds.center().y(), bounds=bounds, magnification=1.0
+        self._animate_to_fit()  # back to the whole image
+
+    # --------------------------------------------- Editing the axes (right-click menu)
+    def _can_edit_axes(self):
+        return (
+            self.state == State.TEMPLATE_EDIT and self.doc.axes is not None
+            and self.image is not None and self._pick_step is None
         )
 
-    def remove_axis_definitions(self):
-        if self.state != State.TEMPLATE_EDIT or self.doc.axes is None:
+    def _axis_point_position(self, which):
+        """Scene position of the "origin", "x" or "y" axis point."""
+        a = self.doc.axes
+        x, y = {"origin": (a.ox, a.oy), "x": a.x_end(), "y": a.y_end()}[which]
+        return QPointF(x, y)
+
+    def _axis_point_near(self, global_pos):
+        """Which axis point (if any) a right click at this screen position is near."""
+        p = self.view.mapToScene(self.view.viewport().mapFromGlobal(global_pos))
+        return nearest_axis_point(
+            axes=self.doc.axes, x=p.x(), y=p.y(), width=self.image.width(), height=self.image.height()
+        )
+
+    def edit_axis_point(self, which):
+        """Change the data value(s) of an axis point, with the same popup used to define it (but
+        filled in with the current values)."""
+        if not self._can_edit_axes():
             return
-        self.doc.axes = None
-        self.doc.axes_visible = True
-        self.view.hide_tip()
-        self._commit(message="Axis definitions removed. Template > Define axes is available again.")
+        a = self.doc.axes
+        pt = self._axis_point_position(which)
+        marker = self._add_marker(pt)
+        near, clearance = self._popup_anchor(pt)
+        if which == "origin":
+            title = "Origin"
+            fields = [(f"{X_UNITS}:", repr(float(a.x0))), (f"{Y_UNITS}:", repr(float(a.y0)))]
+        elif which == "x":
+            title, units = AXIS_POINT_STEPS[0]
+            fields = [(f"{units}:", repr(float(a.x1)))]
+        else:
+            title, units = AXIS_POINT_STEPS[1]
+            fields = [(f"{units}:", repr(float(a.y1)))]
+        vals = ask_numbers(parent=self, title=title, fields=fields, near=near, clearance=clearance)
+        self._drop_marker(marker)
+        if vals is None:
+            return
+        if which == "origin":
+            new = replace(a, x0=vals[0], y0=vals[1])
+        elif which == "x":
+            new = replace(a, x1=vals[0])
+        else:
+            new = replace(a, y1=vals[0])
+        try:
+            new.validate()
+        except ValueError:
+            QMessageBox.warning(
+                self, "Edit axes", "A reference point must have a different value from the origin."
+            )
+            return
+        if new == a:
+            self.statusBar().showMessage("No change.")
+            return
+        self.doc.axes = new
+        self._commit(message=f"{title} values changed.")
+
+    def adjust_axis_point(self, which):
+        """Start choosing a new position for an axis point: zoom in on it (no circle is shown),
+        then the next click on the image is the new position, and the view zooms back out (Esc
+        cancels and keeps the zoom). Like defining a point, a guide shows where the other reference
+        point will go, and the warning is in the message area."""
+        if not self._can_edit_axes():
+            return
+        self._set_near(None)
+        self._pending = {"adjust": which, "original": self.doc.axes}
+        self._pick_step = ADJUST_STEP
+        self.view.set_picking(True)
+        pt = self._axis_point_position(which)
+        if which != "origin":
+            self._start_adjust_guide()
+        self.statusBar().showMessage(
+            f"Select new {AXIS_POINT_NAMES[which]}: click its new position.  Esc cancels.  {ADJUST_WARNINGS[which]}"
+        )
+        self.view.animate_to(
+            x=pt.x(), y=pt.y(), bounds=self.image_item.sceneBoundingRect(), magnification=AUTO_ZOOM
+        )
+
+    def _adjust_candidate(self, pt):
+        """The axes with the point being adjusted moved to scene position `pt`."""
+        which, original = self._pending["adjust"], self._pending["original"]
+        move = {
+            "origin": original.with_origin_at,
+            "x": original.with_x_end_at,
+            "y": original.with_y_end_at,
+        }[which]
+        return move(pt.x(), pt.y())
+
+    def _adjust_acceptable(self, candidate):
+        which = self._pending["adjust"]
+        return axes_acceptable(
+            axes=candidate, width=self.image.width(), height=self.image.height(),
+            lengths=which != "origin",
+        )
+
+    def _start_adjust_guide(self):
+        """Two image-sized lines, drawn when the pointer moves: the line the other reference point
+        will be on (through the origin, at right angles to the axis being adjusted), and a line
+        across it, parallel to the axis being adjusted, at the other point's new position."""
+        for attr, width in (("_adjust_guide", 1), ("_snap_cross", 2)):
+            line = QGraphicsLineItem()
+            line.setPen(self._cosmetic_pen(color=MARKER_COLOR, width=width))
+            line.setZValue(4)
+            line.setVisible(False)
+            self.scene.addItem(line)
+            self._temp_items.append(line)
+            setattr(self, attr, line)
+
+    def _on_adjust_hover(self, pt):
+        which = self._pending["adjust"]
+        candidate = self._adjust_candidate(pt)
+        self.view.set_blocked(not self._adjust_acceptable(candidate))
+        if which == "origin" or self._snap_cross is None:
+            return
+        # the other point and the direction of the axis being adjusted, after the move
+        (ux, uy), (vx, vy) = candidate.directions()
+        ox, oy = candidate.ox, candidate.oy
+        if which == "x":
+            other, along, across = candidate.y_end(), (vx, vy), (ux, uy)
+        else:
+            other, along, across = candidate.x_end(), (ux, uy), (vx, vy)
+        for item, (x, y), (dx, dy) in (
+            (self._adjust_guide, (ox, oy), along), (self._snap_cross, other, across)
+        ):
+            line = self._image_line(x=x, y=y, dx=dx, dy=dy)
+            item.setVisible(line is not None)
+            if line is not None:
+                item.setLine(line)
+
+    def _finish_adjust(self, pt):
+        """A click while adjusting: the point goes there (and the other one follows)."""
+        which, original = self._pending["adjust"], self._pending["original"]
+        candidate = self._adjust_candidate(pt)
+        if not self._adjust_acceptable(candidate):
+            QMessageBox.warning(
+                self, "Select new point",
+                "That position would put an axis point off the image or make an axis too short.",
+            )
+            return
+        self._cancel_define_axes(message=None)
+        if candidate == original:
+            self.statusBar().showMessage("No change.")
+        else:
+            self.doc.axes = candidate
+            self._commit(message=f"{AXIS_POINT_NAMES[which].capitalize()} moved.  {ADJUST_WARNINGS[which]}")
+        self._animate_to_fit()  # back to the whole image
+
+    def _set_near(self, which):
+        """Note which axis point the pointer is near (None = none): its circle and cross-hairs are
+        shown, and the axes too if they are hidden."""
+        if which == self._near_point:
+            return
+        was_forced = self._near_point is not None and not self.doc.axes_visible
+        if self._near_marker is not None:
+            self._drop_marker(self._near_marker)
+            self._near_marker = None
+        self._near_point = which
+        if which is not None:
+            self._near_marker = self._add_marker(self._axis_point_position(which))
+        if was_forced != (which is not None and not self.doc.axes_visible):
+            self.redraw_overlays()
+
+    def _on_left_viewport(self):
+        if not self._menu_open:
+            self._set_near(None)
 
     def _on_hover(self, scene_pt, vp_pos):
+        if self._pick_step is None and self.state == State.TEMPLATE_EDIT and self.doc.axes is not None \
+                and self.image is not None:
+            self._set_near(nearest_axis_point(
+                axes=self.doc.axes, x=scene_pt.x(), y=scene_pt.y(),
+                width=self.image.width(), height=self.image.height(),
+            ))
+        elif self._near_point is not None:
+            self._set_near(None)
         if self._pick_step is not None:
             self._on_pick_hover(scene_pt)
             self.view.hide_tip()
@@ -1731,7 +1998,8 @@ class MainWindow(QMainWindow):
 
     def _show_context_menu(self, global_pos):
         """Right-click menu, available anywhere on the image. Show / hide are offered in both
-        TemplateEdit and LoadLineEdit; defining and removing only in TemplateEdit."""
+        TemplateEdit and LoadLineEdit; defining, editing and adjusting the axes, and the max power
+        curve commands, only in TemplateEdit."""
         if self.state == State.EMPTY or self.image is None or self._pick_step is not None:
             return
         d = self.doc
@@ -1752,7 +2020,12 @@ class MainWindow(QMainWindow):
             if d.axes is None:
                 self._add_action(menu=menu, text="Define Axes", slot=self.start_define_axes)
             else:
-                self._add_action(menu=menu, text="Remove Axes", slot=self.remove_axis_definitions)
+                near = self._axis_point_near(global_pos)
+                if near is not None:
+                    name = AXIS_POINT_NAMES[near]
+                    self._add_action(menu=menu, text=f"Edit {name}", slot=lambda: self.edit_axis_point(near))
+                    self._add_action(menu=menu, text=f"Select new {name}", slot=lambda: self.adjust_axis_point(near))
+                menu.addSeparator()
                 if d.power_watts is None:
                     self._add_action(
                         menu=menu, text="Graph max power curve", slot=self.graph_max_power_curve
@@ -1762,7 +2035,11 @@ class MainWindow(QMainWindow):
                         menu=menu, text="Remove max power curve", slot=self.clear_power_curves
                     )
         if not menu.isEmpty():
-            menu.exec(global_pos)
+            self._menu_open = True  # the pointer may "leave" the view while the menu is open
+            try:
+                menu.exec(global_pos)
+            finally:
+                self._menu_open = False
 
     def clear_load_line(self):
         if self.state != State.LOAD_LINE_EDIT or self.doc.load_line is None:
@@ -1886,7 +2163,7 @@ class MainWindow(QMainWindow):
             self._draw_power_curve(self.doc.power_watts)
         if self.doc.load_line is not None:
             self._draw_load_line()
-        if self.doc.axes_visible:
+        if self.doc.axes_visible or self._near_point is not None:  # also while near a point
             self._draw_axes()
 
     def _draw_axes(self):
