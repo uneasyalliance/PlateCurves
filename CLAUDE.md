@@ -1,6 +1,7 @@
 # Plate Curve Grapher
 
-Native desktop GUI (Python + PySide6), one file: `plate_curve_grapher.py` (~2,550 lines).
+Native desktop GUI (Python + PySide6). `plate_curve_grapher.py` is only a launcher; the program is
+the package `pcg/` next to it (see Structure).
 The user imports an image of an electronic device's characteristic graph, calibrates its axes
 (X = "Plate Volts", Y = "Plate milliamps"), overlays a translucent light-gray max power
 dissipation curve, draws a DC load line (resistor-loaded or constant-current), and saves
@@ -17,23 +18,49 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
 - Keep `VERSION = "0.1"`; it is unreleased and unstable. Do not bump it and do not add version
   checks to file loading.
 - Never use the middle mouse button for anything.
-- After a change: `python -m py_compile plate_curve_grapher.py`, `ruff check`, and run the app.
-  (The original sessions had no PySide6 in the sandbox, so the GUI was never run there; use a
-  stubbed-Qt harness for logic if PySide6 is unavailable.)
+- After a change: `python tests/run_all.py`, `ruff check`, and run the app. The sandbox sessions
+  had no PySide6, so the GUI was never run there; the tests use a stubbed Qt (`tests/qt_stubs.py`).
+  The split into `pcg/` was verified only that way: check start-up, menus, the Select new flow,
+  the hover circle and open/save on a real machine.
 
 ## Code style
-- Calls to the app's own functions with **more than one parameter** pass arguments by name.
-  Single-parameter calls stay positional, except `message=` for `_cancel_define_axes()` and
-  `_commit()`. Qt/library calls stay positional.
+- Calls to the app's own functions with **more than one parameter** pass arguments by name
+  (including `anchored_center` and `blend_view`). Single-parameter calls stay positional, except
+  the approved keeps: `message=` for `AxisTool.cancel()` and `commit()`, `step=` for
+  `_show_expected_point`, `key=` for `keyboard_help_rows`. Qt/library calls stay positional
+  (so `GraphView(self.scene)`).
 - Use `X | None` annotations, not `Optional`. Two blank lines between top-level definitions.
 - Shortcut strings live in `SC_*` constants; Help text is built from them.
 
 ## Structure (top to bottom)
-`State` enum -> `FileKind` table (IMAGE_FILE, TEMPLATE_FILE, GRAPH_FILE, OPEN_KINDS, SAVED_KINDS,
-`kind_for_path`) -> `axis_directions` / `AxisCalibration` (image pixel <-> data) -> `Document` (Qt-free dataclass with
-`to_dict(kind)` / `from_dict(data, kind, path)`) -> helpers (`validate_document`, ticks,
-`clip_segment`, `ask_numbers`) -> help rows (`mouse_help_rows`, `keyboard_help_rows`) ->
-`GraphView` (input handling) -> `MainWindow` -> `main()`.
+`plate_curve_grapher.py` -> `pcg.app.main()`. Modules in `pcg/`:
+- Qt-free (tested without PySide6): `constants`, `state` (State enum), `filekinds` (FileKind table,
+  `kind_for_path`), `calibration` (`axis_directions`, `AxisCalibration` with `with_origin_at` /
+  `with_x_end_at` / `with_y_end_at`, `nearest_axis_point`, `axes_acceptable`), `document`
+  (`Document`, `file_sha256`), `validation` (`validate_document`), `geometry` (ticks, `clip_segment`,
+  `popup_position`, `blend_view`, `anchored_center`, `default_window_size`).
+- Qt helpers: `style` (colors, `cosmetic_pen`), `shortcuts` (`SC_*`), `help_text` (help rows),
+  `dialogs` (`ask_numbers`, `place_popup`, `show_help_table`), `graph_view` (`GraphView`, input
+  handling), `recent` (`RecentFiles`), `files` (reading/writing images, templates, graphs, with
+  message boxes parented on `parent`).
+- Parts of the window: `overlay` (`OverlayRenderer`: axes, power curve, load line drawing),
+  `axis_tool` (`AxisTool`: define axes, Edit / Select new, hover circle, snap guides), `menus`
+  (`AppMenus`: menu bar per state, recent files menu).
+- `main_window` (`MainWindow`: wires the parts, state, title, save/open, context menu, load line
+  commands).
+
+Host pattern: `AxisTool(view, scene, host)` calls back the host (MainWindow) through `state, doc,
+image, image_item, show_message, commit, redraw_overlays, animate_to_fit`; `AppMenus(window)` calls
+window methods; `OverlayRenderer.redraw(doc, image, axes_forced)`.
+
+Tests: `tests/run_all.py` runs each `tests/test_*.py` as a script (module-level asserts, prints
+"ALL OK"); `test_calibration.py` asserts PySide6 is never imported.
+
+Room left for later refactors (not done; ask first): per-state mode classes
+(`EmptyMode` / `TemplateMode` / `LoadLineMode` over an `ImageMode` base) taking the state-specific
+parts of `MainWindow` (menus, context menu, hover, Esc); tool objects for define-axes and Select new
+inside `axis_tool`; a helper owning the temporary scene items; flattening `validate_document`;
+splitting `MainWindow._on_hover`.
 
 ## States and menus
 - States: `EMPTY`, `TEMPLATE_EDIT` (a graphic file opened), `LOAD_LINE_EDIT` (template or `.pcg`
@@ -70,27 +97,27 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
 
 ## Editing the axes (TemplateEdit only, never in LoadLineEdit)
 - "Near" an axis point = within `NEAR_FRACTION` (10%) of the image width horizontally and height
-  vertically. In TemplateEdit, while the pointer is near one (`_on_hover` -> `_set_near`), its blue
-  circle with cross-hairs is shown and the axes are drawn even if hidden (`redraw_overlays` draws
-  them when `axes_visible` or near a point; the document is not changed). It goes when the pointer
-  leaves the point or the view (not while the context menu is open), and when adjusting starts.
+  vertically. In TemplateEdit, while the pointer is near one (`MainWindow._on_hover` ->
+  `AxisTool.update_near` -> `set_near`), its blue circle with cross-hairs is shown and the axes are
+  drawn even if hidden (`OverlayRenderer` `axes_forced`; the document is not changed). It goes when the pointer
+  leaves the point or the view (not while the context menu is open), and when Select new starts.
   Right click near an axis point (origin, X axis reference point, Y axis reference point; nearest wins,
   `nearest_axis_point`) offers "Edit <point>" and "Select new <point>" (the names are `AXIS_POINT_NAMES`).
   No dragging of points. (A nudge-by-steps design, with arrow-button popups, was tried and removed
   as awkward to use.)
 - Edit: the same popup as when defining the point, filled in with the current values (no zoom).
   Same rule as defining: a reference value must differ from the origin's value.
-- Select new <point> (menu item; code names still say "adjust"): behaves like defining the point.
+- Select new <point> (`AxisTool.select_new_axis_point`): behaves like defining the point.
   The view zooms in on the point (`AUTO_ZOOM`) and the point's circle/cross-hairs are hidden (also
-  the hover ones); the picking cursor is on (`_pick_step = ADJUST_STEP`), the next click is the new
-  position, Esc cancels (keeps the zoom). The warning text (`ADJUST_WARNINGS`, one per point) is in
+  the hover ones); the picking cursor is on (step `SELECT_NEW_STEP`), the next click is the new
+  position, Esc cancels (keeps the zoom). The warning text (`SELECT_NEW_WARNINGS`, one per point) is in
   the message area at the bottom of the window (no popups; also appended to the "moved" message). A
   click commits at once and the view zooms back out to fit; no value popup (use Edit for values).
   The data values never change.
   - X point: free click, it sets the tilt (`with_x_end_at`: angle and `x_len` follow, the Y axis turns
     with it keeping `y_len`). While hovering, a guide shows where the Y point will be: a line through
     the origin at right angles to the new X axis, and a line across it, parallel to the X axis, at the
-    Y point's new position (`_on_adjust_hover`, same look as the define-axes snap guide).
+    Y point's new position (`_on_select_new_hover`, same look as the define-axes snap guide).
   - Y point: mirror image (`with_y_end_at`: Y direction, so the angle, and `y_len` follow, the X axis
     turns with it keeping `x_len` and its side); the guide shows where the X point will go.
   - Origin: the whole rectangle moves (angle and lengths stay); no guide.

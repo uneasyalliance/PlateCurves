@@ -1,2 +1,5 @@
 *.DS_Store
 *.pcg
+*.pcg_tmpl
+*.png
+/plate_curve_grapher.zip

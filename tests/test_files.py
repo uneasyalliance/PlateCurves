@@ -1,0 +1,218 @@
+"""Tests of the file functions (pcg/files.py), the recent files list (pcg/recent.py) and the menu
+rules (pcg/menus.py), with real files in a temporary folder and fake Qt."""
+import json
+import os
+import tempfile
+import types
+
+from qt_stubs import MSGS, FakeImage, QFileDialog, QMessageBox
+
+import pcg.files as files
+import pcg.menus as menus
+import pcg.recent as recent
+from pcg.calibration import AxisCalibration as AC
+from pcg.document import Document, file_sha256
+from pcg.filekinds import GRAPH_FILE, TEMPLATE_FILE
+from pcg.state import State
+
+Btn = QMessageBox.StandardButton
+tmp = tempfile.mkdtemp()
+cal = AC(ox=10, oy=70, angle=2.5, x_len=80, y_len=65, x0=0, y0=0, x1=400, y1=100)
+png = os.path.join(tmp, "g.png")
+open(png, "wb").write(b"fakeimage")
+
+
+def last_msg():
+    return MSGS[-1] if MSGS else None
+
+
+# ================================================================ images
+assert files.read_image_file(png).width() == 100  # (the fake reader gives a 100 x 80 image)
+
+
+class NullImage(FakeImage):
+    def isNull(self): return True
+
+
+class BadReader:
+    def __init__(self, path): pass
+    def setAutoTransform(self, on): pass
+    def read(self): return NullImage()
+    def errorString(self): return "unsupported format"
+
+
+good_reader = files.QImageReader
+files.QImageReader = BadReader
+try:
+    files.read_image_file(png)
+    raise AssertionError("an unreadable image was accepted")
+except ValueError as exc:
+    assert str(exc) == "unsupported format"
+MSGS.clear()
+assert files.load_image_document(parent=None, path=png) is None and last_msg()[0] == "Import failed"
+files.QImageReader = good_reader
+doc, img = files.load_image_document(parent=None, path=png)
+assert (doc.image_path, doc.title_name, doc.image_sha256) == (png, "g.png", file_sha256(png)) and doc.axes is None
+MSGS.clear()
+assert files.load_image_document(parent=None, path=os.path.join(tmp, "none.png")) is None and last_msg()[0] == "Import failed"
+print("images: ok")
+
+# ================================================================ writing and the save dialog
+d = Document(image_path=png, image_sha256=file_sha256(png), axes=cal, power_watts=3.0)
+out = os.path.join(tmp, "a.pcg_tmpl")
+assert files.write_document(parent=None, doc=d, kind=TEMPLATE_FILE, path=out) is True
+assert json.load(open(out)) == d.to_dict(TEMPLATE_FILE)
+MSGS.clear()
+assert files.write_document(parent=None, doc=d, kind=TEMPLATE_FILE, path=tmp) is False  # a folder
+assert last_msg()[0] == "Save failed" and "template" in last_msg()[1]
+
+asked = []
+QFileDialog.getSaveFileName = staticmethod(lambda parent, title, default, filt: asked.append((title, default, filt)) or (QFileDialog.result, ""))
+QMessageBox.question = staticmethod(lambda *a, **k: asked.append(a[2]) or QMessageBox.answer)
+QFileDialog.result = ""
+assert files.ask_save_path(parent=None, kind=TEMPLATE_FILE, default="d.pcg_tmpl") is None  # cancelled
+assert asked == [("Save Graph Template", "d.pcg_tmpl", "Plate Graph Template (*.pcg_tmpl)")]
+QFileDialog.result = os.path.join(tmp, "new")  # the extension is added; a new name needs no question
+asked.clear()
+assert files.ask_save_path(parent=None, kind=GRAPH_FILE, default="") == os.path.join(tmp, "new.pcg") and len(asked) == 1
+QFileDialog.result = os.path.join(tmp, "a")  # a.pcg_tmpl exists: asked before replacing
+for answer, expected in ((Btn.No, None), (Btn.Yes, os.path.join(tmp, "a.pcg_tmpl"))):
+    QMessageBox.answer = answer
+    asked.clear()
+    assert files.ask_save_path(parent=None, kind=TEMPLATE_FILE, default="") == expected and len(asked) == 2
+QFileDialog.result = out  # typed with the extension: the dialog already asked about replacing
+asked.clear()
+assert files.ask_save_path(parent=None, kind=TEMPLATE_FILE, default="") == out and len(asked) == 1
+print("write and save dialog: ok")
+
+# ================================================================ reading templates and graphs
+def load(kind, data=None, path=None, text=None):
+    path = path or os.path.join(tmp, "x" + kind.ext)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text if text is not None else json.dumps(data))
+    MSGS.clear()
+    return files.load_saved_document(parent=None, kind=kind, path=path)
+
+
+good = d.to_dict(TEMPLATE_FILE)
+result = load(TEMPLATE_FILE, good)
+assert result is not None and not MSGS
+doc, img = result
+assert doc.axes == cal and doc.power_watts == 3.0 and doc.image_sha256 == file_sha256(png) and doc.title_name == "x.pcg_tmpl"
+assert doc.base_template == os.path.join(tmp, "x.pcg_tmpl") and doc.file_paths == {"template": os.path.join(tmp, "x.pcg_tmpl")}
+assert load(TEMPLATE_FILE, text="not json{") is None and "not valid JSON" in last_msg()[1] and last_msg()[0] == "Open failed"
+assert load(TEMPLATE_FILE, {"format": "plate-template"}) is None and "The file is invalid" in last_msg()[1]
+assert load(GRAPH_FILE, good) is None and "expected" in last_msg()[1]  # a template opened as a graph
+old = dict(good, axes=dict(ox=10, oy=70, x0=0, y0=0, x1_px=90, x1=400, y1_px=5, y1=100))
+assert load(TEMPLATE_FILE, old) is None and "angle" in last_msg()[1] and "x1_px" in last_msg()[1]  # old files are refused
+assert files.load_saved_document(parent=None, kind=TEMPLATE_FILE, path=os.path.join(tmp, "missing")) is None
+assert "could not be read" in last_msg()[1]
+assert load(TEMPLATE_FILE, dict(good, image_path=os.path.join(tmp, "gone.png"))) is None and last_msg()[0] == "Image not found"
+open(os.path.join(tmp, "h.png"), "wb").write(b"another image")
+assert load(TEMPLATE_FILE, dict(good, image_path=os.path.join(tmp, "h.png"))) is None
+assert last_msg()[0] == "Image checksum failure" and file_sha256(png) in last_msg()[1]
+upper = load(TEMPLATE_FILE, dict(good, image_sha256=file_sha256(png).upper()))  # the case of the checksum doesn't matter
+assert upper is not None and upper[0].image_sha256 == file_sha256(png)
+graph = Document(image_path=png, image_sha256=file_sha256(png), axes=cal, load_line={"kind": "current", "current_ma": 4.0})
+g, _ = load(GRAPH_FILE, graph.to_dict(GRAPH_FILE))
+assert g.load_line == {"kind": "current", "current_ma": 4.0} and g.base_template is None
+MSGS.clear()
+try:
+    raise RuntimeError("boom")
+except RuntimeError as exc:
+    files.report_display_error(parent=None, kind=TEMPLATE_FILE, path="/p/x.pcg_tmpl", exc=exc)
+assert last_msg()[0] == "Open failed" and "RuntimeError: boom" in last_msg()[1] and "/p/x.pcg_tmpl" in last_msg()[1]
+print("reading files: ok")
+
+
+# ================================================================ recent files
+class Settings:
+    store = {}
+
+    def __init__(self, org, app): pass
+    def value(self, key, default=None): return Settings.store.get(key, default)
+    def setValue(self, key, value): Settings.store[key] = list(value)
+
+
+recent.QSettings = Settings
+changes = []
+r = recent.RecentFiles(lambda: changes.append(1))
+assert r.paths == [] and changes == []
+r.add("rel.png")
+assert r.paths == [os.path.abspath("rel.png")] and Settings.store["recentFiles"] == r.paths and changes == [1]
+for i in range(12):
+    r.add(os.path.join(tmp, f"f{i}.png"))
+assert len(r.paths) == recent.MAX_RECENT and r.paths[0].endswith("f11.png")
+r.add(os.path.join(tmp, "f5.png"))  # a repeat moves to the top, without a duplicate
+assert r.paths[0].endswith("f5.png") and len(set(r.paths)) == len(r.paths)
+r.remove(r.paths[0])
+assert not any(p.endswith("f5.png") for p in r.paths)
+Settings.store = {"recentFiles": "only.png"}  # a single string (how some platforms store one entry)
+assert recent.RecentFiles(lambda: None).paths == ["only.png"]
+Settings.store = {"recentFiles": [str(i) for i in range(20)]}
+assert len(recent.RecentFiles(lambda: None).paths) == recent.MAX_RECENT
+n = len(changes)
+r.clear()
+assert r.paths == [] and Settings.store["recentFiles"] == [] and len(changes) == n + 1
+print("recent files: ok")
+
+
+# ================================================================ which menus are present, which items enabled
+class Act:
+    def __init__(self): self.enabled, self.visible = None, None
+    def setEnabled(self, on): self.enabled = on
+    def setVisible(self, on): self.visible = on
+
+
+class Menu:
+    def __init__(self, name): self.name, self.act = name, Act()
+    def menuAction(self): return self.act
+    def setEnabled(self, on): self.act.enabled = on
+
+
+class MenuBar:
+    def __init__(self): self.menus = []
+    def actions(self): return [m.act for m in self.menus]
+    def removeAction(self, act): self.menus = [m for m in self.menus if m.act is not act]
+    def addMenu(self, menu): self.menus.append(menu)
+
+
+bar = MenuBar()
+m = menus.AppMenus.__new__(menus.AppMenus)
+m.window = types.SimpleNamespace(menuBar=lambda: bar)
+for name in ("file", "template", "load_line_top", "view", "help"):
+    setattr(m, f"_{name}_menu", Menu(name))
+m._load_line_menu = Menu("draw")
+for name in ("save", "save_as", "close", "define_axes", "max_power", "clear_power", "draw_off", "clear_load_line"):
+    setattr(m, f"_{name}_act", Act())
+
+
+def present(state, axes=None, **doc_kw):
+    doc = Document(axes=cal if axes else None, **doc_kw)
+    m.update(state=state, doc=doc, can_save=True, can_save_as=True)
+    return [mm.name for mm in bar.menus]
+
+
+assert present(State.EMPTY) == ["file", "help"]
+assert present(State.TEMPLATE_EDIT) == ["file", "template", "load_line_top", "view", "help"]
+assert present(State.LOAD_LINE_EDIT) == ["file", "load_line_top", "view", "help"]
+present(State.TEMPLATE_EDIT)  # a template with no axes: only "Define axes"
+assert (m._define_axes_act.enabled, m._max_power_act.enabled, m._clear_power_act.enabled) == (True, False, False)
+assert m._load_line_menu.act.enabled is False and m._load_line_menu.act.visible is False and m._draw_off_act.visible is True
+present(State.TEMPLATE_EDIT, axes=True, power_watts=2.0)
+assert (m._define_axes_act.enabled, m._max_power_act.enabled, m._clear_power_act.enabled) == (False, True, True)
+assert m._load_line_menu.act.enabled and m._load_line_menu.act.visible and m._draw_off_act.visible is False
+assert m._clear_load_line_act.enabled is False  # in TemplateEdit there is no load line to clear
+present(State.LOAD_LINE_EDIT, axes=True, load_line={"kind": "current", "current_ma": 1.0})
+assert m._clear_load_line_act.enabled is True and m._define_axes_act.enabled is False and m._max_power_act.enabled is False
+present(State.LOAD_LINE_EDIT, axes=True)
+assert m._clear_load_line_act.enabled is False
+present(State.EMPTY)
+assert m._close_act.enabled is False and m._save_act.enabled is True  # (Save follows what the window says)
+present(State.TEMPLATE_EDIT)
+assert m._close_act.enabled is True
+before = list(bar.menus)
+present(State.TEMPLATE_EDIT)
+assert bar.menus == before  # unchanged: the menu bar is left alone
+print("menu rules: ok")
+print("ALL OK")

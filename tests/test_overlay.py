@@ -1,0 +1,125 @@
+"""Tests of the overlay renderer (pcg/overlay.py) with fake graphics items: what gets drawn for the
+axes, the max power curve and the load line, on level, tilted, rotated and mirrored scans."""
+
+from qt_stubs import FakeItem, FakeImage, FakeScene, PF, close
+
+import pcg.overlay as ov
+from pcg.calibration import AxisCalibration as AC
+from pcg.constants import X_UNITS, Y_UNITS
+from pcg.document import Document
+
+
+class BR:
+    def width(self): return 20.0
+    def height(self): return 10.0
+    def center(self): return PF(10.0, 5.0)
+
+
+class Text(FakeItem):
+    def __init__(self, text):
+        super().__init__(text)
+        self.text = text
+
+    def setRotation(self, r): self.rot = r
+    def setTransformOriginPoint(self, p): pass
+    def setFont(self, f): pass
+    def boundingRect(self): return BR()
+    def setPos(self, x, y): self.pos = (round(x, 2), round(y, 2))
+
+
+class Path:
+    def __init__(self): self.pts = []
+    def moveTo(self, x, y): self.pts.append(("m", x, y))
+    def lineTo(self, x, y): self.pts.append(("l", x, y))
+
+
+class Anything:
+    def __getattr__(self, name): return Anything()
+    def __call__(self, *a, **k): return Anything()
+
+
+for name, obj in dict(
+    QPointF=PF, QLineF=lambda *a: tuple(a), QPolygonF=lambda pts: list(pts), QPainterPath=Path,
+    QGraphicsPolygonItem=type("GPoly", (FakeItem,), {}), QGraphicsLineItem=type("GLine", (FakeItem,), {}),
+    QGraphicsPathItem=type("GPath", (FakeItem,), {}), QGraphicsSimpleTextItem=Text,
+    QBrush=lambda *a: None, QPen=lambda *a: None, QGraphicsItem=Anything(), Qt=Anything(),
+    QColor=lambda *a: a, QFont=lambda: Anything(), cosmetic_pen=lambda color, width: ("pen", width),
+).items():
+    setattr(ov, name, obj)
+
+level = AC(ox=50, oy=400, angle=0, x_len=300, y_len=350, x0=0, y0=0, x1=300, y1=50)
+tilted = AC(ox=50, oy=400, angle=3.8, x_len=300.67, y_len=337.9, x0=0, y0=0, x1=300, y1=100)
+rotated = AC(ox=200, oy=100, angle=-171.5, x_len=250, y_len=-180, x0=10, y0=-5, x1=-40, y1=25)
+mirrored = AC(ox=50, oy=40, angle=2.0, x_len=300, y_len=-350, x0=0, y0=0, x1=300, y1=50)
+
+scene = FakeScene()
+r = ov.OverlayRenderer(scene)
+r.image = FakeImage(450, 450)
+
+
+def drawn(method, doc, *args):
+    r.doc = doc
+    r._items.clear()
+    scene.log.clear()
+    method(*args)
+    return list(scene.log)
+
+
+for label, cal in [("level", level), ("tilted", tilted), ("rotated", rotated), ("mirrored", mirrored)]:
+    doc = Document(axes=cal)
+    log = drawn(r._draw_axes, doc)
+    lines = [e[1] for e in log if e[0] == "line"]
+    texts = [i for i in r._items if isinstance(i, Text)]
+    ex, ey = cal.x_end()
+    fx, fy = cal.y_end()
+    assert (round(cal.ox, 2), round(cal.oy, 2), round(ex, 2), round(ey, 2)) in lines, label
+    assert (round(cal.ox, 2), round(cal.oy, 2), round(fx, 2), round(fy, 2)) in lines, label
+    titles = {t.text: t for t in texts}
+    assert X_UNITS in titles and Y_UNITS in titles, label
+    assert close(titles[X_UNITS].rot, -cal.angle), (label, titles[X_UNITS].rot)  # both titles follow the tilt
+    assert close(titles[Y_UNITS].rot, -(90 + cal.angle)), (label, titles[Y_UNITS].rot)
+    doc.power_watts = 5.0
+    assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_power_curve, doc, 5.0)), label
+    for ll in ({"kind": "resistor", "ra_kohm": 2.0, "b_plus_v": 250.0}, {"kind": "current", "current_ma": 5.0}):
+        doc.load_line = ll
+        assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_load_line, doc)), (label, ll)
+print("drawing: ok")
+
+# on a level scan the ticks are where the old axis-aligned code put them
+lines = [e[1] for e in drawn(r._draw_axes, Document(axes=level)) if e[0] == "line"]
+assert (150.0, 400.0, 150.0, 404.5) in lines, lines  # X tick at 100 V, pointing down
+assert any(abs(l[0] - 50.0) < 1e-9 and abs(l[2] - 45.5) < 1e-9 and abs(l[1] - l[3]) < 1e-9 for l in lines), lines  # Y ticks go left
+print("ticks on a level scan: ok")
+
+# the power curve label sits at the last visible point
+labels = []
+r._overlay_label = lambda text, color, position: labels.append((text, position(BR())))
+drawn(r._draw_power_curve, Document(axes=level, power_watts=5.0), 5.0)
+assert labels and labels[0][0] == "5 W max", labels
+del r._overlay_label
+
+# ---------------------------------------------------------------- redraw: what is drawn when
+def count_axes(doc, forced):
+    scene.log.clear()
+    r.redraw(doc=doc, image=r.image, axes_forced=forced)
+    return sum(1 for e in scene.log if e[0] == "line")
+
+
+assert count_axes(Document(), False) == 0  # no axes: nothing
+assert count_axes(Document(axes=level), False) > 2  # axes visible: axis lines and ticks
+assert count_axes(Document(axes=level, axes_visible=False), False) == 0  # hidden
+assert count_axes(Document(axes=level, axes_visible=False), True) > 2  # hidden, but the pointer is near a point
+scene.log.clear()
+r.redraw(doc=Document(axes=level, axes_visible=False, power_watts=5.0), image=r.image, axes_forced=False)
+assert any(e[:2] == ("item", "GPoly") for e in scene.log) and not any(e[0] == "line" for e in scene.log)
+scene.log.clear()
+n = len(r._items)
+r.redraw(doc=Document(axes=level), image=r.image, axes_forced=False)  # the old items are taken out first
+assert sum(1 for e in scene.log if e[0] == "removed") == n and n > 0
+scene.log.clear()
+r.redraw(doc=Document(axes=level, power_watts=1.0, power_visible=False), image=None, axes_forced=False)
+assert sum(1 for e in scene.log if e[0] == "line") == 0  # no image: nothing is drawn
+r.forget()
+assert r._items == []
+print("redraw: ok")
+print("ALL OK")

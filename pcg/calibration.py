@@ -1,0 +1,167 @@
+"""Axis calibration: the axes of the graph on the image (a rectangle that may be tilted), and the
+conversion between image pixels and data values. No Qt."""
+import math
+from dataclasses import dataclass, replace
+
+from .constants import MIN_AXIS_FRACTION, NEAR_FRACTION
+
+
+def axis_directions(angle):
+    """Unit vectors (x, y) of the X axis and of the Y axis for a scan tilt of `angle` degrees
+    (counterclockwise as seen on the screen), in image pixel coordinates (y points down). The
+    Y axis is the X axis turned 90 degrees counterclockwise: straight up when angle is 0."""
+    a = math.radians(angle)
+    ux, uy = math.cos(a), -math.sin(a)
+    return (ux, uy), (uy, -ux)
+
+
+@dataclass
+class AxisCalibration:
+    """The axes of the graph on the image: a rectangle that may be tilted (a tilted scan).
+
+    All positions and lengths are in image pixels: scene coordinates, where one unit is one
+    pixel of the image, x grows to the right and y grows downward (the pixel at column i, row j
+    spans i..i+1, j..j+1). Nothing here depends on the zoom or the window.
+
+    ox, oy      origin point
+    angle       direction of the X axis from the origin, in degrees, counterclockwise as seen on
+                the screen (0 = to the right; a scan whose X axis climbs to the right is positive)
+    x_len       distance from the origin to the X reference point (greater than 0)
+    y_len       signed distance from the origin to the Y reference point, along the Y axis (the
+                X axis turned 90 degrees counterclockwise); negative = on the other side
+    x0, y0      data values (volts, mA) at the origin
+    x1          volts at the X reference point
+    y1          mA at the Y reference point
+    """
+
+    ox: float
+    oy: float
+    angle: float
+    x_len: float
+    y_len: float
+    x0: float
+    y0: float
+    x1: float
+    y1: float
+
+    def validate(self):
+        numbers = (self.ox, self.oy, self.angle, self.x_len, self.y_len, self.x0, self.y0, self.x1, self.y1)
+        if not all(math.isfinite(n) for n in numbers):
+            raise ValueError("Axis calibration values must be finite numbers.")
+        if self.x_len < 1e-6 or abs(self.y_len) < 1e-6 or self.x1 == self.x0 or self.y1 == self.y0:
+            raise ValueError("Axis calibration points must be distinct.")
+
+    def directions(self):
+        """Unit vectors of the X axis and of the Y axis (see axis_directions)."""
+        return axis_directions(self.angle)
+
+    def x_end(self):
+        """The X reference point, (x, y) in image pixels."""
+        (ux, uy), _ = self.directions()
+        return self.ox + self.x_len * ux, self.oy + self.x_len * uy
+
+    def y_end(self):
+        """The Y reference point, (x, y) in image pixels."""
+        _, (vx, vy) = self.directions()
+        return self.ox + self.y_len * vx, self.oy + self.y_len * vy
+
+    def corners(self):
+        """The four corners of the plot rectangle (origin, X end, far corner, Y end), (x, y) each."""
+        (ux, uy), (vx, vy) = self.directions()
+        fx = self.ox + self.x_len * ux + self.y_len * vx
+        fy = self.oy + self.x_len * uy + self.y_len * vy
+        return [(self.ox, self.oy), self.x_end(), (fx, fy), self.y_end()]
+
+    def data_range(self):
+        """(x_low, y_low, x_high, y_high): the data covered by the plot rectangle."""
+        x_lo, x_hi = sorted((self.x0, self.x1))
+        y_lo, y_hi = sorted((self.y0, self.y1))
+        return x_lo, y_lo, x_hi, y_hi
+
+    # data -> image pixels
+    def to_image(self, volts, ma):
+        """Image position (x, y) of a data point."""
+        (ux, uy), (vx, vy) = self.directions()
+        s = (volts - self.x0) / (self.x1 - self.x0) * self.x_len  # distance along the X axis
+        t = (ma - self.y0) / (self.y1 - self.y0) * self.y_len  # distance along the Y axis
+        return self.ox + s * ux + t * vx, self.oy + s * uy + t * vy
+
+    # image pixels -> data (use these for any later point/line/curve tools)
+    def to_data(self, px, py):
+        """Data point (volts, mA) at an image position."""
+        (ux, uy), (vx, vy) = self.directions()
+        dx, dy = px - self.ox, py - self.oy
+        s = dx * ux + dy * uy
+        t = dx * vx + dy * vy
+        return (
+            self.x0 + s / self.x_len * (self.x1 - self.x0),
+            self.y0 + t / self.y_len * (self.y1 - self.y0),
+        )
+
+    def contains(self, px, py):
+        """True if the image position is inside the plot rectangle."""
+        (ux, uy), (vx, vy) = self.directions()
+        dx, dy = px - self.ox, py - self.oy
+        s = dx * ux + dy * uy
+        t = dx * vx + dy * vy
+        return 0 <= s <= self.x_len and min(0.0, self.y_len) <= t <= max(0.0, self.y_len)
+
+    # Moving a point. Each returns a changed copy. (x, y) is the new image position of the point.
+    def with_origin_at(self, x, y):
+        """The whole rectangle moved so that the origin is at (x, y) (angle and lengths stay)."""
+        return replace(self, ox=x, oy=y)
+
+    def with_x_end_at(self, x, y):
+        """The X reference point moved to (x, y): the angle and X length follow it, and the Y axis
+        turns with the X axis, keeping its length."""
+        return replace(self, angle=math.degrees(math.atan2(self.oy - y, x - self.ox)),
+                       x_len=math.hypot(x - self.ox, y - self.oy))
+
+    def with_y_end_at(self, x, y):
+        """The Y reference point moved to (x, y): the Y axis (and so the angle) and Y length follow
+        it, and the X axis turns with the Y axis, keeping its length and its side."""
+        dx, dy = x - self.ox, y - self.oy
+        length = math.hypot(dx, dy)
+        if length < 1e-9:
+            return self  # no direction; validate() or the caller's checks refuse the move
+        sign = 1.0 if self.y_len >= 0 else -1.0
+        vx, vy = sign * dx / length, sign * dy / length  # direction of the Y axis
+        # v = (uy, -ux), so the X axis direction is u = (-vy, vx)
+        ux, uy = -vy, vx
+        return replace(self, angle=math.degrees(math.atan2(-uy, ux)), y_len=sign * length)
+
+
+# The three axis points, as named in menus
+AXIS_POINT_NAMES = {"origin": "origin", "x": "X axis reference point", "y": "Y axis reference point"}
+
+
+def nearest_axis_point(axes, x, y, width, height):
+    """Which axis point ("origin", "x" or "y") is nearest image position (x, y), if one is within
+    NEAR_FRACTION of the image width horizontally and of the image height vertically; else None."""
+    points = {"origin": (axes.ox, axes.oy), "x": axes.x_end(), "y": axes.y_end()}
+    best, best_distance = None, None
+    for name, (px, py) in points.items():
+        dx, dy = abs(x - px) / width, abs(y - py) / height
+        if dx <= NEAR_FRACTION and dy <= NEAR_FRACTION:
+            distance = math.hypot(dx, dy)
+            if best_distance is None or distance < best_distance:
+                best, best_distance = name, distance
+    return best
+
+
+def axes_acceptable(axes, width, height, lengths):
+    """True if these axes keep all three points on the image and are valid; if `lengths`, each
+    axis must also be at least MIN_AXIS_FRACTION of the image width (X) or height (Y) long."""
+    try:
+        axes.validate()
+    except ValueError:
+        return False
+    for x, y in ((axes.ox, axes.oy), axes.x_end(), axes.y_end()):
+        if not (0 <= x <= width and 0 <= y <= height):
+            return False
+    if lengths and (axes.x_len < MIN_AXIS_FRACTION * width or abs(axes.y_len) < MIN_AXIS_FRACTION * height):
+        return False
+    return True
+
+
+AXIS_FIELDS = ("ox", "oy", "angle", "x_len", "y_len", "x0", "y0", "x1", "y1")
