@@ -70,7 +70,7 @@ class AppMenus:
         self._draw_off_act = QAction("Draw DC Load Line", w)
         self._draw_off_act.setEnabled(False)
         load_menu.addAction(self._draw_off_act)
-        self._clear_load_line_act = self._add(menu=load_menu, text="Clear DC load line", slot=w.clear_load_line)
+        self._clear_load_line_act = self._add(menu=load_menu, text="Delete DC load line", slot=w.clear_load_line)
 
         self._view_menu = view_menu = mb.addMenu("&View")
         self._add(menu=view_menu, text="Zoom In", slot=w.zoom_in, shortcut=SC_ZOOM_IN)

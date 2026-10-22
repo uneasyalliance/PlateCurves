@@ -249,7 +249,8 @@ def graph_texts():
 
 
 assert present(ModeId.EMPTY) == ["file", "help"] and m._graph_menu.entries == []
-assert present(ModeId.TEMPLATE) == ["file", "graph", "load_line", "view", "help"]
+assert present(ModeId.TEMPLATE) == ["file", "graph", "view", "help"]  # the Load Line menu needs axes
+assert present(ModeId.TEMPLATE, axes=True) == ["file", "graph", "load_line", "view", "help"]
 assert present(ModeId.LOAD_LINE) == ["file", "graph", "load_line", "view", "help"]
 present(ModeId.TEMPLATE)  # a template with no axes: only "Define axes"; the limits are grayed out
 assert graph_texts() == [

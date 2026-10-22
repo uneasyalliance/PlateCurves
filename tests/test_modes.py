@@ -71,8 +71,9 @@ print("tools: ok")
 
 # ---------------------------------------------------------------- the menu bar
 ALL = ("file", "graph", "load_line", "view", "help")
+NO_LOAD_LINE = ("file", "graph", "view", "help")  # Template mode without axes: nothing to draw on yet
 assert make_host(S.EMPTY).mode.menu_state() == MenuState(menus=("file", "help"))
-assert make_host(S.TEMPLATE, axes=None).mode.menu_state() == MenuState(menus=ALL, close=True)
+assert make_host(S.TEMPLATE, axes=None).mode.menu_state() == MenuState(menus=NO_LOAD_LINE, close=True)
 assert make_host(S.TEMPLATE).mode.menu_state() == MenuState(menus=ALL, can_draw=True, close=True)
 assert make_host(S.LOAD_LINE).mode.menu_state() == MenuState(menus=ALL, can_draw=True, close=True)
 assert make_host(S.LOAD_LINE, load_line={"kind": "current", "current_ma": 1.0}).mode.menu_state() == MenuState(
@@ -180,7 +181,7 @@ assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] - 5))) == ["Del
 assert len(h.mode.context_menu_entries((cal.ox - 20, on_line[1]))) > 1  # beyond the end of the drawn line
 entries = h.mode.context_menu_entries((on_line[0], on_line[1] + 3))
 entries[0][1]()
-assert h.doc.load_line is None and h.committed == ["DC load line cleared."]
+assert h.doc.load_line is None and h.committed == ["DC load line deleted."]
 assert texts(make_host(S.LOAD_LINE).mode.context_menu_entries((on_line[0], on_line[1]))) == GENERAL  # no line
 
 # the load line is brighter while the pointer is on it (the same distance as for its right-click menu)

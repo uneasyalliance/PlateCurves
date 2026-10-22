@@ -238,9 +238,33 @@ The lighter blue indicator for nearness to the load line doesn't look
 great. Instead how about keeping the line the same color, with a
 lighter gradient of 2 line widths on either side of the line? Come
 back with your implementation ideas, don't implement yet.
+----
+A couple more menu tweaks:
 
+The "Load Line" menu should not appear at all in Template mode.
+
+is "Clear DC Load Line" in main menu the same function as "Delete DC
+Load Line" in the context menu? if so, use "Delete" in both places.
 
 ----
+Change to wording of unsaved template warning:
+- Instead of "Do you want to save it as a template before drawing a
+load line?" say "Save as template before drawing load line?", and
+"Continue without saving" on the button that was "Don't Save"
+
+----
+
+some code layout rules.
+- Indent a continued line 8 spaces instead of the standard 4 (assuming
+  allowed by python syntax)
+- If a parameter list or other list contains more than three items,
+  always put each item on a new line (using the 8 space rule). If a 3
+  item list needs to split for some other reason, always put each item
+  on a new line.
+- put a blank line after an early return statement.
+- put a blank line after a raise statement that's not at the end of a
+  function/method.
+
 
 FUTURE:
 AC load line

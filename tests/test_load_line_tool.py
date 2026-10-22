@@ -43,7 +43,7 @@ tool.draw_constant_current()
 assert h.doc.load_line == {"kind": "current", "current_ma": 5.0}
 assert h.status[-1] == "Constant current load line drawn at 5 mA."
 tool.clear()
-assert h.doc.load_line is None and h.status[-1] == "DC load line cleared."
+assert h.doc.load_line is None and h.status[-1] == "DC load line deleted."
 llt.ask_numbers = lambda **k: None  # cancelled: nothing is drawn
 tool.draw_constant_current()
 assert h.doc.load_line is None
@@ -58,7 +58,7 @@ llt.ask_numbers = lambda **k: [5.0]
 h.mode.draw_constant_current_load_line()
 assert h.doc.load_line == {"kind": "current", "current_ma": 5.0}
 h.mode.clear_load_line()
-assert h.doc.load_line is None and h.status[-1] == "DC load line cleared."
+assert h.doc.load_line is None and h.status[-1] == "DC load line deleted."
 n = len(h.status)
 h.mode.clear_load_line()  # nothing to clear
 assert len(h.status) == n

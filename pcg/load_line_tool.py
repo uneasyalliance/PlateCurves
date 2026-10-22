@@ -22,7 +22,7 @@ class LoadLineTool:
     def clear(self):
         self.highlighted = False
         self.host.doc.load_line = None
-        self.host.commit(message="DC load line cleared.")
+        self.host.commit(message="DC load line deleted.")
 
     def update_near(self, here):
         """The pointer moved to viewport position `here` ((x, y) in pixels; None = it left the view):

@@ -96,12 +96,13 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
 - Menus are really added to / removed from the menu bar per mode (`AppMenus._refresh_menubar`, the
   rules are each mode's `menu_state()`)
   (hiding top-level menus is unreliable): File always; Graph in Template and Load Line modes (its items
-  are rebuilt from the mode's `graph_menu_entries()` on every update: ONE axes item, "Define axes" /
-  a checkable "Show axes" ("Define axes" instead in Template mode while there are no axes), then for each
-  electrical limit one of "Define max X" / "Remove max X" (Define grayed out without axes) and a checkable
-  "Show max X ..." that is grayed out until the limit is defined); Load Line
-  in Template and Load Line modes; View when a file is open; Help always. Submenus use a
-  disabled stand-in item to gray out reliably.
+  are rebuilt from the mode's `graph_menu_entries()` on every update: ONE axes item, a checkable "Show
+  axes" ("Define axes" instead in Template mode while there are no axes), then for each electrical limit
+  one of "Define max X" / "Remove max X" (Define grayed out without axes) and a checkable "Show max X ..."
+  that is grayed out until the limit is defined); Load Line in Load Line mode, and in Template mode only
+  once the axes are defined (Draw DC Load Line is how a template moves on); View when a file is open; Help
+  always. Submenus use a disabled stand-in item to gray out reliably. "Delete DC load line" (Load Line
+  menu and the load line's right-click menu) is one command.
 - Draw DC Load Line from a modified template first offers to save it; afterwards the document is
   "(Untitled)". Opening a saved template does the same: it starts an untitled load
   line graph (the title shows "(Untitled)", Save asks for a .pcg name). No route back to template editing. A changed freshly imported

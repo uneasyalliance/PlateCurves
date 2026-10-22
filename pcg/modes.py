@@ -268,9 +268,9 @@ class TemplateMode(ImageMode):
 
     def menu_state(self):
         d = self.host.doc
-        return MenuState(
-            menus=("file", "graph", "load_line", "view", "help"),
-            can_draw=d.axes is not None, close=True)
+        # The Load Line menu (drawing a load line needs axes) appears once the axes are defined
+        menus = ("file", "graph", "load_line", "view", "help") if d.axes is not None else ("file", "graph", "view", "help")
+        return MenuState(menus=menus, can_draw=d.axes is not None, close=True)
 
     def can_save_as(self):
         return super().can_save_as() and self.host.doc.axes is not None  # a template needs its axes

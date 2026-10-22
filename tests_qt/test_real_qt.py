@@ -80,6 +80,7 @@ def settle():
 
 
 GRAPH_MODE_MENUS = {"File", "Graph", "Load Line", "View", "Help"}
+NO_AXES_MENUS = {"File", "Graph", "View", "Help"}  # Template mode: no Load Line menu until the axes are defined
 
 
 def graph_items(win):
@@ -129,7 +130,7 @@ print("start-up: ok")
 win.open_file(IMAGE_FILE, image_path)
 settle()
 assert win.mode_id == ModeId.TEMPLATE and win.image_item is not None
-assert top_menus(win) == GRAPH_MODE_MENUS, top_menus(win)
+assert top_menus(win) == NO_AXES_MENUS, top_menus(win)
 items = graph_items(win)  # no axes yet: only "Define axes" is usable, and only one axes item is shown
 assert items["Define axes"].isEnabled() and "Show axes" not in items
 assert not items["Define max power"].isEnabled() and not items["Show max power curve"].isEnabled()
@@ -151,6 +152,7 @@ items = graph_items(win)
 assert "Define axes" not in items and items["Show axes"].isEnabled() and items["Show axes"].isChecked()
 assert items["Define max voltage"].isEnabled() and "Remove max voltage" not in items
 assert not items["Show max voltage line"].isEnabled()  # grayed out until it is defined
+assert top_menus(win) == GRAPH_MODE_MENUS, top_menus(win)  # the Load Line menu appears with the axes
 print("define axes: ok")
 
 # ================================================================ hover circle and the right-click menu
@@ -312,7 +314,7 @@ win4 = main_window.MainWindow()
 win4.show()
 win4.open_file(IMAGE_FILE, image_path)
 settle()
-assert top_menus(win4) == GRAPH_MODE_MENUS
+assert top_menus(win4) == NO_AXES_MENUS
 win4.close_file()
 settle()
 assert win4.mode_id == ModeId.EMPTY and top_menus(win4) == {"File", "Help"}, top_menus(win4)
