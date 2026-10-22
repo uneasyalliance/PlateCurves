@@ -18,7 +18,8 @@ from .geometry import clip_segment, tick_values
 from .style import (
     AXIS_COLOR,
     LOAD_LINE_COLOR,
-    LOAD_LINE_HIGHLIGHT_COLOR,
+    LOAD_LINE_GLOW_COLOR,
+    LOAD_LINE_GLOW_WIDTHS,
     LOAD_LINE_WIDTH,
     POWER_CURVE_COLOR,
     POWER_CURVE_WIDTH,
@@ -188,12 +189,16 @@ class OverlayRenderer:
         (v1, i1), (v2, i2) = self.doc.load_line_data_ends()
         p1 = QPointF(*a.to_image(volts=v1, ma=i1))
         p2 = QPointF(*a.to_image(volts=v2, ma=i2))
+        if self._load_line_highlighted:  # the pointer is on the line: a soft glow under it, widest layer first
+            for width in LOAD_LINE_GLOW_WIDTHS:
+                self._add_clipped(
+                    clip=self._plot_clip_polygon(), z=1.5,
+                    make_child=lambda parent: QGraphicsLineItem(QLineF(p1, p2), parent),
+                    pen=cosmetic_pen(color=LOAD_LINE_GLOW_COLOR, width=width))
         self._add_clipped(
             clip=self._plot_clip_polygon(), z=2,
             make_child=lambda parent: QGraphicsLineItem(QLineF(p1, p2), parent),
-            pen=cosmetic_pen(
-                color=LOAD_LINE_HIGHLIGHT_COLOR if self._load_line_highlighted else LOAD_LINE_COLOR,
-                width=LOAD_LINE_WIDTH))
+            pen=cosmetic_pen(color=LOAD_LINE_COLOR, width=LOAD_LINE_WIDTH))
 
         # Label (not clipped to the plot rectangle; only kept on the image). The visible part of
         # the line is found in data units, where the plot rectangle is upright.

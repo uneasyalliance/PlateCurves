@@ -98,26 +98,29 @@ drawn(r._draw_power_curve, Document(axes=level, power_watts=5.0), 5.0)
 assert labels and labels[0][0] == "5 W max", labels
 del r._overlay_label
 
-# the load line is drawn in the brighter color while the pointer is on it
-pen_colors = []
+# while the pointer is on the load line a glow of translucent lines is drawn under it
+pens = []
 real_pen = ov.cosmetic_pen
-ov.cosmetic_pen = lambda color, width: pen_colors.append(color) or real_pen(color=color, width=width)
+ov.cosmetic_pen = lambda color, width: pens.append((color, width)) or real_pen(color=color, width=width)
 doc = Document(axes=level, load_line={"kind": "current", "current_ma": 5.0})
 r._load_line_highlighted = False
 drawn(r._draw_load_line, doc)
+assert pens == [(ov.LOAD_LINE_COLOR, 2)], pens  # only the line
+pens.clear()
 r._load_line_highlighted = True
-drawn(r._draw_load_line, doc)
-assert pen_colors[0] is ov.LOAD_LINE_COLOR and pen_colors[1] is ov.LOAD_LINE_HIGHLIGHT_COLOR, pen_colors
-assert pen_colors[0] is not pen_colors[1]
+log = drawn(r._draw_load_line, doc)
+assert [w for c, w in pens[:-1]] == list(ov.LOAD_LINE_GLOW_WIDTHS)
+assert all(c is ov.LOAD_LINE_GLOW_COLOR for c, w in pens[:-1])
+assert pens[-1] == (ov.LOAD_LINE_COLOR, 2) and len(log) >= 9  # the glow first, then the line on top
+assert ov.LOAD_LINE_GLOW_WIDTHS[0] == 2 + 2 * 4  # 4 pixels beyond each edge of the 2 pixel line
+assert ov.LOAD_LINE_GLOW_WIDTHS == tuple(sorted(ov.LOAD_LINE_GLOW_WIDTHS, reverse=True))  # widest first
 r._load_line_highlighted = False
-pen_colors.clear()
+pens.clear()
 r.redraw(doc=doc, image=r.image, axes_forced=False, load_line_highlighted=True)
-assert r._load_line_highlighted is True and ov.LOAD_LINE_HIGHLIGHT_COLOR in pen_colors
-assert ov.LOAD_LINE_COLOR not in pen_colors
-pen_colors.clear()
+assert r._load_line_highlighted is True and sum(1 for c, w in pens if c is ov.LOAD_LINE_GLOW_COLOR) == 8
+pens.clear()
 r.redraw(doc=doc, image=r.image, axes_forced=False)
-assert r._load_line_highlighted is False and ov.LOAD_LINE_COLOR in pen_colors
-assert ov.LOAD_LINE_HIGHLIGHT_COLOR not in pen_colors
+assert r._load_line_highlighted is False and not any(c is ov.LOAD_LINE_GLOW_COLOR for c, w in pens)
 ov.cosmetic_pen = real_pen
 print("load line highlight: ok")
 

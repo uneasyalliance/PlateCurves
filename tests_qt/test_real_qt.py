@@ -131,7 +131,7 @@ settle()
 assert win.mode_id == ModeId.TEMPLATE and win.image_item is not None
 assert top_menus(win) == GRAPH_MODE_MENUS, top_menus(win)
 items = graph_items(win)  # no axes yet: only "Define axes" is usable, and only one axes item is shown
-assert items["Define axes"].isEnabled() and "Hide axes" not in items and "Show axes" not in items
+assert items["Define axes"].isEnabled() and "Show axes" not in items
 assert not items["Define max power"].isEnabled() and not items["Show max power curve"].isEnabled()
 print("open image: ok")
 
@@ -148,7 +148,7 @@ assert abs(a.ox - 50) < 3 and abs(a.oy - 400) < 3 and abs(a.angle) < 1.5, a
 assert abs(a.x_len - 300) < 4 and abs(abs(a.y_len) - 350) < 4, a
 assert (a.x0, a.y0, a.x1, a.y1) == (0.0, 0.0, 300.0, 50.0) and win.doc.modified
 items = graph_items(win)
-assert "Define axes" not in items and "Show axes" not in items and items["Hide axes"].isEnabled()
+assert "Define axes" not in items and items["Show axes"].isEnabled() and items["Show axes"].isChecked()
 assert items["Define max voltage"].isEnabled() and "Remove max voltage" not in items
 assert not items["Show max voltage line"].isEnabled()  # grayed out until it is defined
 print("define axes: ok")
@@ -171,7 +171,7 @@ name = AXIS_POINT_NAMES["origin"]
 assert menus_seen[-1] == [f"Edit {name}", f"Select new {name}"], menus_seen  # only the point's commands
 win._show_context_menu(far_pos)  # outside the circle: the general menu, identical to the Graph menu
 assert menu_states[-1] == graph_states(win), (menu_states[-1], graph_states(win))
-assert menus_seen[-1] == ["Hide axes", "Define max power", "Show max power curve", "Define max voltage",
+assert menus_seen[-1] == ["Show axes", "Define max power", "Show max power curve", "Define max voltage",
                           "Show max voltage line", "Define max current", "Show max current line"], menus_seen
 print("hover circle and context menu: ok")
 
@@ -262,7 +262,7 @@ assert top_menus(win2) == GRAPH_MODE_MENUS, top_menus(win2)
 assert not hasattr(win2.mode, "axis_tool")  # no axis editing once the template is opened
 assert len(win2.scene.items()) > 1  # the overlays were drawn
 items = graph_items(win2)
-assert "Define axes" not in items and items["Define max power"].isEnabled() and items["Hide axes"].isEnabled()
+assert "Define axes" not in items and items["Define max power"].isEnabled() and items["Show axes"].isEnabled()
 print("open template: ok")
 
 # ================================================================ load line, save, reopen

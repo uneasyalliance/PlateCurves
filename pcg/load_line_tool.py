@@ -7,8 +7,11 @@ viewport (`viewport_point(x, y)`, as (x, y) in pixels)."""
 from .constants import OHM
 from .dialogs import ask_numbers
 from .geometry import clip_segment, point_segment_distance
+from .style import LOAD_LINE_GLOW_REACH, LOAD_LINE_WIDTH
 
-NEAR_LINE_PIXELS = 6  # how close (screen pixels) the pointer must be to count as on the load line
+# How close (screen pixels from the middle of the line) the pointer must be to count as on the load line:
+# as far as the glow shown around the line reaches
+NEAR_LINE_PIXELS = LOAD_LINE_WIDTH / 2 + LOAD_LINE_GLOW_REACH
 
 
 class LoadLineTool:
@@ -23,7 +26,7 @@ class LoadLineTool:
 
     def update_near(self, here):
         """The pointer moved to viewport position `here` ((x, y) in pixels; None = it left the view):
-        brighten the load line while it is within NEAR_LINE_PIXELS of it, which is also when the
+        show the glow around the load line while it is within NEAR_LINE_PIXELS of it, which is also when the
         right-click menu is the load line's."""
         on_line = here is not None and self.near(here)
         if on_line != self.highlighted:

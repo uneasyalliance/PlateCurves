@@ -97,7 +97,7 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
   rules are each mode's `menu_state()`)
   (hiding top-level menus is unreliable): File always; Graph in Template and Load Line modes (its items
   are rebuilt from the mode's `graph_menu_entries()` on every update: ONE axes item, "Define axes" /
-  "Hide axes" / "Show axes" ("Define axes" only in Template mode, while there are no axes), then for each
+  a checkable "Show axes" ("Define axes" instead in Template mode while there are no axes), then for each
   electrical limit one of "Define max X" / "Remove max X" (Define grayed out without axes) and a checkable
   "Show max X ..." that is grayed out until the limit is defined); Load Line
   in Template and Load Line modes; View when a file is open; Help always. Submenus use a
@@ -116,13 +116,14 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
   Wording: "curve" for power, "line" for voltage and current ("Define max power", "Remove max
   power", "Hide max power curve").
 - Right click anywhere on the image. Template mode near an axis point (see Axes model): only
-  "Edit <point>" and "Select new <point>". Load Line mode within `NEAR_LINE_PIXELS` (6 screen pixels)
+  "Edit <point>" and "Select new <point>". Load Line mode within `NEAR_LINE_PIXELS` (5 screen pixels: as far as the glow reaches)
   of the drawn load line (`LoadLineTool.near`): only "Delete DC load line". Elsewhere the general menu:
   exactly the Graph menu (the same `graph_menu_entries()` list, same grayed-out and checked items,
   built by `menus.add_entries`). The two "near" tests each exist in one mode only, so they never compete.
   Entries are `modes.MenuEntry` tuples (text, slot, enabled, checked). While the pointer is within the load line
-  distance the load line is drawn brighter (`LOAD_LINE_HIGHLIGHT_COLOR`, the same blue lightened;
-  `LoadLineTool.update_near`, `OverlayRenderer.redraw(load_line_highlighted=)`). Visibility is saved in the
+  distance the load line gets a soft glow: 8 stacked translucent lines of the same blue under it, 10 down to 3
+  screen pixels wide, reaching `LOAD_LINE_GLOW_REACH` (2 line widths) beyond each edge (`LOAD_LINE_GLOW_*` in
+  `style.py`; `LoadLineTool.update_near`, `OverlayRenderer.redraw(load_line_highlighted=)`). Visibility is saved in the
   files. There is deliberately **no command to remove the axes** (to start over, re-import the image).
 
 ## Axes model (tilted scans)

@@ -268,12 +268,12 @@ def menu(mode_id, axes, pw=False, at=(200, 200), axes_visible=True, power_visibl
 
 level = AC(ox=50, oy=400, angle=0, x_len=300, y_len=350, x0=0, y0=0, x1=300, y1=50)
 GENERAL = [
-    "Hide axes", "--", "Define max power", "Show max power curve", "--", "Define max voltage", "Show max voltage line",
+    "Show axes", "--", "Define max power", "Show max power curve", "--", "Define max voltage", "Show max voltage line",
     "--", "Define max current", "Show max current line"]
 assert menu(S.TEMPLATE, None)[0] == "Define axes" and len(menu(S.TEMPLATE, None)) == len(GENERAL)
 assert menu(S.TEMPLATE, level) == GENERAL
-assert menu(S.TEMPLATE, level, pw=True)[:4] == ["Hide axes", "--", "Remove max power", "Show max power curve"]
-assert menu(S.TEMPLATE, level, axes_visible=False, power_visible=False, pw=True)[0] == "Show axes"
+assert menu(S.TEMPLATE, level, pw=True)[:4] == ["Show axes", "--", "Remove max power", "Show max power curve"]
+assert menu(S.TEMPLATE, level, axes_visible=False, power_visible=False, pw=True)[0] == "Show axes"  # (checked or not)
 # on an axis point: only the commands for that point
 assert menu(S.TEMPLATE, level, at=(60, 395)) == ["Edit origin", "Select new origin"]
 assert menu(S.TEMPLATE, level, at=(340, 420), axes_visible=False) == [
@@ -282,7 +282,7 @@ assert menu(S.TEMPLATE, level, at=(45, 60)) == ["Edit Y axis reference point", "
 assert menu(S.TEMPLATE, level, at=(100, 395)) == GENERAL  # beyond the circle's radius
 # Load Line mode has no axis point menu: on a point it is the general menu
 assert menu(S.LOAD_LINE, level, pw=True, at=(60, 395))[:4] == [
-    "Hide axes", "--", "Remove max power", "Show max power curve"]
+    "Show axes", "--", "Remove max power", "Show max power curve"]
 assert menu(S.LOAD_LINE, None)[0] == "Define max power"  # no axes: nothing but the grayed-out items
 assert menu(S.EMPTY, level) is None
 assert menu(S.TEMPLATE, level, picking=True) is None  # not while picking

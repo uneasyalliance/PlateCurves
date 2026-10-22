@@ -171,11 +171,11 @@ class ImageMode(EmptyMode):
         return self._voltage_current_tooltip_text(scene_pt)
 
     def _axes_entries(self):
-        """The Graph menu item for the axes: Hide or Show (Template mode adds Define)."""
+        """The Graph menu item for the axes: a checkable Show (Template mode adds Define)."""
         d = self.host.doc
         if d.axes is None:
             return []
-        return [MenuEntry("Hide axes" if d.axes_visible else "Show axes", self.toggle_axes_visible)]
+        return [MenuEntry("Show axes", self.toggle_axes_visible, checked=d.axes_visible)]
 
     def graph_menu_entries(self):
         """The Graph menu: the axes item, then for each electrical limit Define or Remove and a checkable

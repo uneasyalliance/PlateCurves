@@ -260,7 +260,7 @@ assert m._load_line_menu.act.enabled is False and m._load_line_menu.act.visible 
 assert m._draw_off_act.visible is True
 present(ModeId.TEMPLATE, axes=True, power_watts=2.0, power_visible=False)
 assert graph_texts() == [
-    "Hide axes", "--", "Remove max power", "Show max power curve", "--", "Define max voltage",
+    "Show axes", "--", "Remove max power", "Show max power curve", "--", "Define max voltage",
     "Show max voltage line", "--", "Define max current", "Show max current line"]
 power_show = m._graph_menu.entries[3]
 assert (power_show.enabled, power_show.checked) == (True, False)  # defined, but hidden
@@ -270,10 +270,10 @@ assert m._graph_menu.entries[5].enabled is True  # Define max voltage
 assert m._load_line_menu.act.enabled and m._load_line_menu.act.visible and m._draw_off_act.visible is False
 assert m._clear_load_line_act.enabled is False  # in Template mode there is no load line to clear
 present(ModeId.TEMPLATE, axes=True, axes_visible=False)
-assert graph_texts()[0] == "Show axes"
+assert graph_texts()[0] == "Show axes" and m._graph_menu.entries[0].checked is False
 present(ModeId.LOAD_LINE, axes=True, load_line={"kind": "current", "current_ma": 1.0})
 assert m._clear_load_line_act.enabled is True
-assert "Define axes" not in graph_texts() and graph_texts()[0] == "Hide axes"  # axes can't be defined here
+assert "Define axes" not in graph_texts() and graph_texts()[0] == "Show axes"  # axes can't be defined here
 assert m._graph_menu.entries[2].enabled is True  # the limits can be defined here too
 present(ModeId.LOAD_LINE, axes=True)
 assert m._clear_load_line_act.enabled is False

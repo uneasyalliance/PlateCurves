@@ -91,11 +91,11 @@ assert graph(S.TEMPLATE, axes=None) == [
     ("Define max voltage", False, None), ("Show max voltage line", False, True), None,
     ("Define max current", False, None), ("Show max current line", False, True)]
 assert graph(S.TEMPLATE) == [
-    ("Hide axes", True, None), None, ("Define max power", True, None), ("Show max power curve", False, True), None,
+    ("Show axes", True, True), None, ("Define max power", True, None), ("Show max power curve", False, True), None,
     ("Define max voltage", True, None), ("Show max voltage line", False, True), None,
     ("Define max current", True, None), ("Show max current line", False, True)]
 assert graph(S.LOAD_LINE, power_watts=2.0, power_visible=False, axes_visible=False) == [
-    ("Show axes", True, None), None, ("Remove max power", True, None), ("Show max power curve", True, False), None,
+    ("Show axes", True, False), None, ("Remove max power", True, None), ("Show max power curve", True, False), None,
     ("Define max voltage", True, None), ("Show max voltage line", False, True), None,
     ("Define max current", True, None), ("Show max current line", False, True)]
 assert [e and e[0] for e in graph(S.LOAD_LINE, axes=None)][:2] == ["Define max power", "Show max power curve"]
