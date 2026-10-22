@@ -51,6 +51,8 @@ for kind in (T, G):  # round trip, and the ways a file can be wrong
 assert any("no axis definitions" in p for p in validate_document(
     dict(mini(G.format), load_line={"kind": "current", "current_ma": 1.0}), G))
 
+assert any("unknown kind" in p for p in validate_document(
+    dict(mini(G.format), axes=data["axes"], load_line={"kind": ["x"]}), G))  # not a text value: still a message
 ends = Document(axes=level, load_line={"kind": "resistor", "ra_kohm": 2.0, "b_plus_v": 250.0}).load_line_data_ends()
 assert ends == ((0.0, 125.0), (250.0, 0.0)), ends
 ends = Document(axes=level, load_line={"kind": "current", "current_ma": 5.0}).load_line_data_ends()

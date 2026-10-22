@@ -361,21 +361,27 @@ class MainWindow(QMainWindow):
         self.axis_tool.update_near(scene_pt)
         if self.axis_tool.picking:
             self.axis_tool.on_pick_hover(scene_pt)
+            text = None
+        else:
+            text = self._reading_text(scene_pt)
+        if text is None:
             self.view.hide_tip()
-            return
+        else:
+            self.view.show_tip(text=text, vp_pos=vp_pos)
+
+    def _reading_text(self, scene_pt):
+        """The "V, mA" readout for a point on the graph, or None when it is not inside the plot
+        (or there are no axes yet)."""
         a = self.doc.axes
         if a is None or self.image is None:
-            self.view.hide_tip()
-            return
+            return None
         sx, sy = scene_pt.x(), scene_pt.y()
         if not a.contains(px=sx, py=sy):
-            self.view.hide_tip()
-            return
+            return None
         volts, ma = a.to_data(px=sx, py=sy)
         dec_v = reading_decimals(a=a.x0, b=a.x1)
         dec_i = reading_decimals(a=a.y0, b=a.y1)
-        text = f"{fmt_fixed(v=volts, decimals=dec_v)} V,  {fmt_fixed(v=ma, decimals=dec_i)} mA"
-        self.view.show_tip(text=text, vp_pos=vp_pos)
+        return f"{fmt_fixed(v=volts, decimals=dec_v)} V,  {fmt_fixed(v=ma, decimals=dec_i)} mA"
 
     # ------------------------------------------------------ Max power curve and visibility
     def start_define_axes(self):

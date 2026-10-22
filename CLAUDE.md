@@ -44,7 +44,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   `popup_position`, `blend_view`, `anchored_center`, `default_window_size`).
 - Qt helpers: `style` (colors, `cosmetic_pen`), `shortcuts` (`SC_*`), `help_text` (help rows),
   `dialogs` (`ask_numbers`, `place_popup`, `show_help_table`), `graph_view` (`GraphView`, input
-  handling), `recent` (`RecentFiles`), `files` (reading/writing images, templates, graphs, with
+  handling, zoom limits), `view_animation` (`ViewAnimator`: the automatic zoom / pan), `recent` (`RecentFiles`), `files` (reading/writing images, templates, graphs, with
   message boxes parented on `parent`).
 - Parts of the window: `overlay` (`OverlayRenderer`: axes, power curve, load line drawing),
   `axis_tool` (everything about axis points, in one file: `AxisTool` is the facade the window uses
@@ -65,8 +65,8 @@ real PySide6, headless (needs PySide6; never run in the sandbox, so run it local
 
 Room left for later refactors (not done; ask first): per-state mode classes
 (`EmptyMode` / `TemplateMode` / `LoadLineMode` over an `ImageMode` base) taking the state-specific
-parts of `MainWindow` (menus, context menu, hover, Esc); flattening `validate_document`;
-splitting `MainWindow._on_hover`. (Done: load line tool, define / select-new tools, temp items.)
+parts of `MainWindow` (menus, context menu, hover, Esc). (Done: load line tool, define /
+select-new tools, temp items, `_on_hover` split, `validate_document` flattened, `ViewAnimator`.)
 
 ## States and menus
 - States: `EMPTY`, `TEMPLATE_EDIT` (a graphic file opened), `LOAD_LINE_EDIT` (template or `.pcg`
@@ -190,4 +190,4 @@ splitting `MainWindow._on_hover`. (Done: load line tool, define / select-new too
 - Behave like a normal app when run from source: set application name/display name/version,
   icon, runtime macOS menu-bar name fix, open files from the command line and `QFileOpenEvent`,
   Windows AppUserModelID, Linux `.desktop` file, py2app alias build for macOS.
-- Remaining lint nits: long lines, nested `if`s in `validate_document`.
+- Remaining lint nit: long lines.

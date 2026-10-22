@@ -1,13 +1,12 @@
-"""The graphics view: zoom, pan, automatic zoom animation, and point picking."""
-from PySide6.QtCore import QEasingCurve, QEvent, QPointF, Qt, Signal, QVariantAnimation
-from PySide6.QtGui import QColor, QCursor, QPainter, QPen, QPixmap, QTransform
+"""The graphics view: zoom, pan, and point picking. The automatic zoom animation is in view_animation."""
+from PySide6.QtCore import QEvent, QPointF, Qt, Signal
+from PySide6.QtGui import QColor, QCursor, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QApplication, QGraphicsView, QLabel
 
-from .geometry import anchored_center, blend_view
 from .style import MARKER_SIZE
+from .view_animation import ViewAnimator
 
 WHEEL_ZOOM_STEP = 1.15  # zoom factor of one wheel notch (Ctrl/Cmd + wheel)
-AUTO_ZOOM_MS = 1000  # duration of one automatic zoom / pan
 ZOOM_MAX = 10.0  # zoom in up to 10 times the baseline size (original size, or the fitted size)
 ZOOM_MIN = 0.25  # zoom out to 1/4 of the baseline size
 
@@ -34,7 +33,7 @@ class GraphView(QGraphicsView):
         self._picking = False
         self._blocked = False  # picking, but the pointer is where a click would be refused
         self._space_down = False  # Space held: dragging pans
-        self._animation = None  # running automatic zoom / pan, if any
+        self._animator = ViewAnimator(self, on_finished=self._update_zoom_base)  # automatic zoom / pan
         self._pan_start = None
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)  # so the arrow keys and Space work
         self._zoom_base = 1.0  # size the zoom limits are measured from (1.0 = original image size)
@@ -155,59 +154,15 @@ class GraphView(QGraphicsView):
         self._zoom_base = 1.0 if ZOOM_MIN <= current <= ZOOM_MAX else current
 
     def is_animating(self):
-        return self._animation is not None
+        return self._animator.is_running()
 
     def stop_animation(self):
-        if self._animation is not None:
-            animation, self._animation = self._animation, None
-            animation.stop()
-            animation.deleteLater()
+        self._animator.stop()
 
     def animate_to(self, x, y, bounds, magnification):
-        """Smoothly zoom and pan (taking AUTO_ZOOM_MS) to `magnification` times the zoom that
-        fits `bounds` (a QRectF) in the window. x and y say what is in the middle of the window
-        horizontally and vertically: a scene coordinate, or "low" / "high" to put that edge of
-        `bounds` against that edge of the window (see anchored_center)."""
-        self.stop_animation()
-        view = self.viewport().size()
-        if bounds.isEmpty() or view.width() <= 0 or view.height() <= 0:
-            return
-        fit = min(view.width() / bounds.width(), view.height() / bounds.height())
-        start_scale = self.zoom_scale()
-        start_center = self.mapToScene(self.viewport().rect().center())
-        start = (start_center.x(), start_center.y())
-        end_scale = fit * magnification
-        end = (
-            anchored_center(
-                low=bounds.left(), high=bounds.right(), half=view.width() / 2 / end_scale, where=x
-            ),
-            anchored_center(
-                low=bounds.top(), high=bounds.bottom(), half=view.height() / 2 / end_scale, where=y
-            ),
-        )
-
-        def step(t):
-            scale, x, y = blend_view(
-                start_scale=start_scale, end_scale=end_scale, start_center=start, end_center=end, t=t
-            )
-            self.setTransform(QTransform.fromScale(scale, scale))
-            self.centerOn(QPointF(x, y))
-
-        animation = QVariantAnimation(self)
-        animation.setStartValue(0.0)
-        animation.setEndValue(1.0)
-        animation.setDuration(AUTO_ZOOM_MS)
-        animation.setEasingCurve(QEasingCurve.Type.InOutCubic)
-        animation.valueChanged.connect(step)
-        animation.finished.connect(lambda: self._animation_finished(animation))
-        self._animation = animation
-        animation.start()
-
-    def _animation_finished(self, animation):
-        if self._animation is animation:  # not one that was replaced or stopped
-            self._animation = None
-            animation.deleteLater()
-            self._update_zoom_base()
+        """Smoothly zoom and pan to `magnification` times the zoom that fits `bounds` (see
+        ViewAnimator.start)."""
+        self._animator.start(x=x, y=y, bounds=bounds, magnification=magnification)
 
     def wheelEvent(self, event):
         """Ctrl + wheel (Cmd + wheel on macOS) zooms, Shift + wheel scrolls sideways, and the
