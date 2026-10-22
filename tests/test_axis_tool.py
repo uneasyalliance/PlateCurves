@@ -9,6 +9,7 @@ from qt_stubs import MSGS, FakeItem, FakeScene, FakeImage, PF, close  # noqa: F4
 import pcg.axis_tool as at
 from pcg.axis_calibration import AxisCalibration as AC, axis_directions
 from pcg.document import Document
+from pcg.modes import mode_for
 from pcg.state import State
 
 level = AC(ox=50, oy=400, angle=0, x_len=300, y_len=350, x0=0, y0=0, x1=300, y1=50)
@@ -25,7 +26,7 @@ at.QGraphicsItem = types.SimpleNamespace(GraphicsItemFlag=types.SimpleNamespace(
 at.QMessageBox = types.SimpleNamespace(warning=lambda parent, title, text: MSGS.append((title, text)))
 
 host = types.SimpleNamespace(
-    state=State.TEMPLATE_EDIT, doc=Document(), image=FakeImage(450, 450),
+    doc=Document(), image=FakeImage(450, 450),
     image_item=types.SimpleNamespace(sceneBoundingRect=lambda: "bounds"),
     show_message=lambda text: log.append(("status", text)),
     commit=lambda message=None: log.append(("commit", message)),
@@ -40,6 +41,7 @@ view = types.SimpleNamespace(
     mapToScene=lambda p: PF(*clicked[0]))
 clicked = [(0.0, 0.0)]
 scene = FakeScene()
+host.mode = mode_for(State.TEMPLATE_EDIT, host)
 tool = at.AxisTool(view=view, scene=scene, host=host)
 asked = []
 answer = None
@@ -56,7 +58,7 @@ at.ask_numbers = fake_ask
 def reset(axes=None, visible=True):
     tool.cancel(message=None)
     host.doc = Document(axes=axes, axes_visible=visible)
-    host.state = State.TEMPLATE_EDIT
+    host.mode = mode_for(State.TEMPLATE_EDIT, host)
     log.clear()
     asked.clear()
     MSGS.clear()
@@ -166,7 +168,7 @@ reset(axes=level)
 tool.start_define()
 assert not tool.picking
 reset()
-host.state = State.LOAD_LINE_EDIT
+host.mode = mode_for(State.LOAD_LINE_EDIT, host)
 tool.start_define()
 assert not tool.picking
 print("define axes: ok")
@@ -211,7 +213,7 @@ assert host.doc.axes == level and len(MSGS) == 1
 lg = edit("origin", [0.0, 0.0], axes=AC(ox=50, oy=400, angle=1.5, x_len=300, y_len=350, x0=0.1, y0=-2.5, x1=300, y1=50))
 assert asked[0][1] == [("Plate Volts:", "0.1"), ("Plate milliamps:", "-2.5")], asked  # the exact stored numbers
 reset(axes=level)  # never in load line editing
-host.state = State.LOAD_LINE_EDIT
+host.mode = mode_for(State.LOAD_LINE_EDIT, host)
 tool.edit_axis_point("x")
 assert asked == [] and host.doc.axes == level
 print("edit points: ok")
@@ -335,10 +337,10 @@ assert log == [("redraw", False)]
 hover(200, 200, visible=False)
 assert log == [("redraw", False), ("redraw", False)] and tool.near_point is None
 hover(60, 390)  # not in load line editing, not without axes, not while picking
-host.state = State.LOAD_LINE_EDIT
+host.mode = mode_for(State.LOAD_LINE_EDIT, host)
 hover(60, 390)
 assert tool.near_point is None
-host.state = State.TEMPLATE_EDIT
+host.mode = mode_for(State.TEMPLATE_EDIT, host)
 hover(60, 390)
 host.doc.axes = None
 tool.update_near(PF(60, 390))

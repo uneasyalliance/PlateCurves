@@ -11,6 +11,8 @@ import pcg.main_window as mw
 from pcg.axis_calibration import AxisCalibration as AC
 from pcg.document import Document
 from pcg.filekinds import GRAPH_FILE, IMAGE_FILE, TEMPLATE_FILE
+import pcg.modes as modes
+from pcg.modes import mode_for
 from pcg.state import State
 
 S = State
@@ -28,7 +30,7 @@ def make_window(state=S.TEMPLATE_EDIT, axes=cal, **doc_kw):
     f = w.f = Fakes()
     f.status, f.titles, f.menu_updates, f.recent, f.redraws, f.calls = [], [], [], [], [], []
     w.doc = Document(axes=axes, **doc_kw)
-    w.state = state
+    w.mode = mode_for(state, w)
     w.image = None if state == S.EMPTY else FakeImage(450, 450)
     w.image_item = None
     w._menu_open = False
@@ -203,7 +205,7 @@ assert w.state == S.TEMPLATE_EDIT
 print("close: ok")
 
 # ================================================================ max power curve and visibility
-mw.ask_numbers = lambda **k: [12.5]
+modes.ask_numbers = lambda **k: [12.5]
 w = make_window(S.TEMPLATE_EDIT)
 w.graph_max_power_curve()
 assert w.doc.power_watts == 12.5 and w.f.status[-1] == "Max power curve set to 12.5 W."
@@ -265,7 +267,7 @@ assert menu(S.TEMPLATE_EDIT, level, at=(45, 60))[2:4] == [
     "Edit Y axis reference point", "Select new Y axis reference point"]
 # not in load line editing
 assert menu(S.LOAD_LINE_EDIT, level, pw=True, at=(60, 395)) == ["Hide axes", "Hide max power curve"]
-assert menu(S.LOAD_LINE_EDIT, None) == []  # nothing to offer: no menu is shown
+assert menu(S.LOAD_LINE_EDIT, None) is None  # nothing to offer: no menu is shown
 assert menu(S.EMPTY, level) is None
 assert menu(S.TEMPLATE_EDIT, level, picking=True) is None  # not while picking
 for st in (S.TEMPLATE_EDIT, S.LOAD_LINE_EDIT):  # nothing ever offers to remove the axes
@@ -294,8 +296,8 @@ assert w.f.calls == [("tip", "200.0 V,  46.2 mA")], w.f.calls
 w.f.calls.clear()
 w._on_hover(PF(300, 300), "vp")  # outside the plot
 assert w.f.calls == ["hide_tip"]
-assert w._voltage_current_tooltip_text(PF(50, 40)) == "200.0 V,  46.2 mA"
-assert w._voltage_current_tooltip_text(PF(300, 300)) is None
-assert make_window(S.TEMPLATE_EDIT, axes=None)._voltage_current_tooltip_text(PF(50, 40)) is None  # no axes yet
+assert w.mode._voltage_current_tooltip_text(PF(50, 40)) == "200.0 V,  46.2 mA"
+assert w.mode._voltage_current_tooltip_text(PF(300, 300)) is None
+assert make_window(S.TEMPLATE_EDIT, axes=None).mode._voltage_current_tooltip_text(PF(50, 40)) is None  # no axes yet
 print("pointer: ok")
 print("ALL OK")

@@ -4,7 +4,7 @@ new position for an axis point, and the circle shown when the pointer is near a 
 `AxisTool` is what the window uses. It owns the things the parts share (the view, the temporary
 markers and guide lines in `TempItems`) and starts one picking tool at a time: `DefineAxesTool` or
 `SelectNewTool`. Editing the values of a point and the hover circle are in `AxisTool` itself.
-The window gives it these things (`host`): the attributes state, doc, image and image_item, and
+The window gives it these things (`host`): the attributes mode, doc, image and image_item, and
 the methods show_message(text), commit(message=), redraw_overlays() and animate_to_fit()."""
 import math
 from dataclasses import replace
@@ -26,7 +26,6 @@ from .axis_calibration import (
 from .constants import X_UNITS, Y_UNITS
 from .dialogs import ask_numbers
 from .geometry import clip_segment
-from .state import State
 from .style import MARKER_COLOR, MARKER_SIZE, cosmetic_pen
 
 AUTO_ZOOM = 5.0  # while defining axes, zoom this many times the "fit the image" size
@@ -366,7 +365,7 @@ class AxisTool:
         return True
 
     def start_define(self):
-        if self.host.state != State.TEMPLATE_EDIT or self.host.image is None:
+        if not self.host.mode.edits_axes or self.host.image is None:
             return
         if self.host.doc.axes is not None:
             return  # axes already defined; they are changed with the right-click menu
@@ -428,7 +427,7 @@ class AxisTool:
     # --------------------------------------------- Editing the axes (right-click menu)
     def can_edit(self):
         return (
-            self.host.state == State.TEMPLATE_EDIT and self.host.doc.axes is not None
+            self.host.mode.edits_axes and self.host.doc.axes is not None
             and self.host.image is not None and self._active is None)
 
     def axis_point_near(self, global_pos):
@@ -498,7 +497,7 @@ class AxisTool:
         Only in TemplateEdit; in any other case the circle is taken away."""
         host = self.host
         if (
-            self._active is None and host.state == State.TEMPLATE_EDIT
+            self._active is None and host.mode.edits_axes
             and host.doc.axes is not None and host.image is not None):
             self.set_near(nearest_axis_point(
                 axes=host.doc.axes, x=scene_pt.x(), y=scene_pt.y(),

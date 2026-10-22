@@ -14,9 +14,8 @@ from PySide6.QtWidgets import (
     QMessageBox)
 
 from .axis_tool import AxisTool
-from .axis_calibration import AXIS_POINT_NAMES
 from .constants import VERSION, WINDOW_FRAME_HEIGHT
-from .dialogs import ask_numbers, show_help_table
+from .dialogs import show_help_table
 from .document import Document
 from .files import (
     ask_save_path,
@@ -24,27 +23,25 @@ from .files import (
     load_saved_document,
     report_display_error,
     write_document)
-from .filekinds import GRAPH_FILE, IMAGE_FILE, TEMPLATE_FILE, kind_for_path
-from .geometry import axis_value_decimals, default_window_size, fmt_fixed
+from .filekinds import IMAGE_FILE, TEMPLATE_FILE, kind_for_path
+from .geometry import default_window_size
 from .graph_view import GraphView
 from .help_text import keyboard_help_rows, mouse_help_rows
-from .load_line_tool import UNTITLED_GRAPH, LoadLineTool
+from .load_line_tool import LoadLineTool
 from .menus import AppMenus, add_action
+from .modes import UNTITLED_GRAPH, EmptyMode, mode_for
 from .overlay import OverlayRenderer
 from .recent import RecentFiles
 from .state import State
 
 EMPTY_MESSAGE = "File > Import graph image to begin, or File > Load graph template."
 
-# Window title name of a template made from an imported image that has been changed
-UNTITLED_TEMPLATE = "(Untitled template)"
-
 
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.doc = Document()  # the data of the open file (axes, curves, image path, modified...)
-        self.state = State.EMPTY
+        self.mode = EmptyMode(self)  # what the program does now (see modes.py)
         self.image = None  # QImage of the graphics file being displayed
         self.image_item = None
         self._menu_open = False  # a context menu is open
@@ -72,6 +69,10 @@ class MainWindow(QMainWindow):
         self._update_title()
 
     # ------------------------------------------------- What the tools use (their "host")
+    @property
+    def state(self):
+        return self.mode.state
+
     def show_message(self, text):
         self.statusBar().showMessage(text)
 
@@ -131,24 +132,21 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(EMPTY_MESSAGE)
 
     def _can_save_as(self):
-        if self.state == State.EMPTY or self.image is None:
-            return False
-        if self.state == State.TEMPLATE_EDIT and self.doc.axes is None:
-            return False  # a template must have its axes defined
-        return True
+        return self.mode.can_save_as()
 
     def _can_save(self):
         return self.doc.modified and self._can_save_as()
 
     def set_state(self, state):
-        self.state = state
+        self.mode.leave()
+        self.mode = mode_for(state, self)
+        self.mode.enter()
         self._update_menu_state()
 
     def set_modified(self, modified):
         self.doc.modified = modified
-        if modified and self.state == State.TEMPLATE_EDIT and TEMPLATE_FILE.key not in self.doc.file_paths:
-            # Changes to a freshly imported image: from now on this is an unsaved template
-            self.doc.title_name = UNTITLED_TEMPLATE
+        if modified:
+            self.mode.document_modified()
         self._update_title()
         self._update_menu_state()
 
@@ -205,7 +203,7 @@ class MainWindow(QMainWindow):
             event.ignore()
 
     def keyPressEvent(self, event):
-        if event.key() == Qt.Key.Key_Escape and self.axis_tool.handle_escape():
+        if event.key() == Qt.Key.Key_Escape and self.mode.handle_escape():
             event.accept()
             return
         super().keyPressEvent(event)
@@ -306,9 +304,8 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------------ Saving files
     def _save_kind(self):
-        """The kind of file the current state saves: a template in TemplateEdit, a load line
-        graph in LoadLineEdit."""
-        return TEMPLATE_FILE if self.state == State.TEMPLATE_EDIT else GRAPH_FILE
+        """The kind of file the current mode saves: a template or a load line graph."""
+        return self.mode.save_kind()
 
     def save(self):
         """File > Save: write to the file this document already has a name for, without asking;
@@ -348,112 +345,41 @@ class MainWindow(QMainWindow):
             self.axis_tool.set_near(None)
 
     def _on_hover(self, scene_pt, vp_pos):
-        self.axis_tool.update_near(scene_pt)
-        if self.axis_tool.picking:
-            self.axis_tool.on_pick_hover(scene_pt)
-            text = None
-        else:
-            text = self._voltage_current_tooltip_text(scene_pt)
+        text = self.mode.hover(scene_pt)
         if text is None:
             self.view.hide_tip()
         else:
             self.view.show_tip(text=text, vp_pos=vp_pos)
 
-    def _voltage_current_tooltip_text(self, scene_pt):
-        """The tooltip text for the pointer at `scene_pt`: the graph's volts and milliamps at that
-        spot, like "200.0 V,  46.2 mA". None when the pointer is not inside the plot rectangle
-        or the axes are not defined yet (no tooltip then)."""
-        a = self.doc.axes
-        if a is None or self.image is None:
-            return None
-        sx, sy = scene_pt.x(), scene_pt.y()
-        if not a.contains(px=sx, py=sy):
-            return None
-        volts, ma = a.to_data(px=sx, py=sy)
-        dec_v = axis_value_decimals(a=a.x0, b=a.x1)
-        dec_i = axis_value_decimals(a=a.y0, b=a.y1)
-        return f"{fmt_fixed(v=volts, decimals=dec_v)} V,  {fmt_fixed(v=ma, decimals=dec_i)} mA"
-
-    # ------------------------------------------------------ Max power curve and visibility
+    # ------------------------------------------------------ Commands (what they do depends on the mode)
     def start_define_axes(self):
-        self.axis_tool.start_define()
+        self.mode.start_define_axes()
 
     def graph_max_power_curve(self):
-        if self.state != State.TEMPLATE_EDIT or self.image is None or self.doc.axes is None:
-            return
-        vals = ask_numbers(
-            parent=self,
-            title="Graph max power curve",
-            fields=[("Max plate dissipation (watts):", "")],
-            positive=True)
-        if vals is None:
-            return
-        watts = vals[0]
-        self.doc.power_watts = watts  # only one max power curve at a time; replaces any existing one
-        self.doc.power_visible = True
-        self.commit(message=f"Max power curve set to {watts:g} W.")
+        self.mode.graph_max_power_curve()
 
     def clear_power_curves(self):
-        if self.state != State.TEMPLATE_EDIT or self.doc.power_watts is None:
-            return
-        self.doc.power_watts = None
-        self.doc.power_visible = True
-        self.commit()
+        self.mode.clear_power_curves()
 
     def toggle_axes_visible(self):
-        """Right-click menu: show or hide the axes (and their ticks and labels)."""
-        if self.state == State.EMPTY or self.doc.axes is None:
-            return
-        self.doc.axes_visible = not self.doc.axes_visible
-        self.commit(message="Axes shown." if self.doc.axes_visible else "Axes hidden.")
+        self.mode.toggle_axes_visible()
 
     def toggle_power_visible(self):
-        """Right-click menu: show or hide the max power curve."""
-        if self.state == State.EMPTY or self.doc.power_watts is None:
-            return
-        self.doc.power_visible = not self.doc.power_visible
-        self.commit(
-            message="Max power curve shown." if self.doc.power_visible else "Max power curve hidden.")
+        self.mode.toggle_power_visible()
 
     def _show_context_menu(self, global_pos):
-        """Right-click menu, available anywhere on the image. Show / hide are offered in both
-        TemplateEdit and LoadLineEdit; defining and editing the axes, and the max power curve
-        commands, only in TemplateEdit."""
-        tool = self.axis_tool
-        if self.state == State.EMPTY or self.image is None or tool.picking:
+        """Right-click menu, available anywhere on the image; the mode says what is in it."""
+        entries = self.mode.context_menu_entries(global_pos)
+        if not entries:
             return
-        d = self.doc
         menu = QMenu(self)
-        if d.axes is not None:
-            self._add_action(
-                menu=menu, text="Hide axes" if d.axes_visible else "Show axes",
-                slot=self.toggle_axes_visible)
-        if d.power_watts is not None:
-            self._add_action(
-                menu=menu, text="Hide max power curve" if d.power_visible else "Show max power curve",
-                slot=self.toggle_power_visible)
-        if self.state == State.TEMPLATE_EDIT:
-            if not menu.isEmpty():
+        for entry in entries:
+            if entry is None:
                 menu.addSeparator()
-            if d.axes is None:
-                self._add_action(menu=menu, text="Define Axes", slot=self.start_define_axes)
             else:
-                near = tool.axis_point_near(global_pos)
-                if near is not None:
-                    name = AXIS_POINT_NAMES[near]
-                    self._add_action(menu=menu, text=f"Edit {name}", slot=lambda: tool.edit_axis_point(near))
-                    self._add_action(
-                        menu=menu, text=f"Select new {name}", slot=lambda: tool.select_new_axis_point(near))
-                menu.addSeparator()
-                if d.power_watts is None:
-                    self._add_action(
-                        menu=menu, text="Graph max power curve", slot=self.graph_max_power_curve)
-                else:
-                    self._add_action(
-                        menu=menu, text="Remove max power curve", slot=self.clear_power_curves)
-        if not menu.isEmpty():
-            self._menu_open = True  # the pointer may "leave" the view while the menu is open
-            try:
-                menu.exec(global_pos)
-            finally:
-                self._menu_open = False
+                self._add_action(menu=menu, text=entry[0], slot=entry[1])
+        self._menu_open = True  # the pointer may "leave" the view while the menu is open
+        try:
+            menu.exec(global_pos)
+        finally:
+            self._menu_open = False

@@ -54,23 +54,38 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   `axis_tool` (everything about axis points, in one file: `AxisTool` is the facade the window uses
   and owns Edit and the hover circle; `DefineAxesTool` and `SelectNewTool` are the two picking
   tools, one active at a time; `TempItems` owns the markers and guide lines in the scene),
-  `load_line_tool` (`LoadLineTool`: draw / clear the DC load line, TemplateEdit -> LoadLineEdit),
-  `menus` (`AppMenus`: menu bar per state, recent files menu).
-- `main_window` (`MainWindow`: wires the parts, state, title, save/open, context menu, hover).
+  `load_line_tool` (`LoadLineTool`: draw / clear the DC load line), `menus` (`AppMenus`: menu bar
+  per state, recent files menu), `modes` (what the program does in each state, below).
+- `main_window` (`MainWindow`: wires the parts, title, save/open, window; forwards everything that
+  depends on the state to `self.mode`).
 
-Host pattern: `AxisTool(view, scene, host)` calls back the host (MainWindow) through `state, doc,
+Modes (`modes.py`): `EmptyMode` is the base (answers "no" / does nothing), `ImageMode` adds what the
+two states with an image share (show / hide, the V/mA tooltip, saving), `TemplateMode` (define / edit
+axes, hover circle, power curve commands, the "(Untitled template)" title rule, Esc, the save prompt
+when moving on) and `LoadLineMode` (save as graph, clear load line). The window creates the mode in
+`set_state` (`mode_for`), calls `leave()` on the old one, and `MainWindow.state` is just
+`mode.state`. A mode's methods: `can_save_as`, `save_kind`, `document_modified`, `handle_escape`,
+`hover` (returns the tooltip text), `context_menu_entries` (list of (text, slot), None = separator),
+the commands, `start_load_line` (TemplateMode: asks to save the template, then enters LoadLineEdit)
+and `can_clear_load_line`; `edits_axes` tells the axis tool whether axes can be changed. Nothing
+outside `modes.py`, `menus.py` and `filekinds.py` compares states. The tools are still owned by the
+window (thin modes), not by the modes.
+
+Host pattern: `AxisTool(view, scene, host)` calls back the host (MainWindow) through `mode, doc,
 image, image_item, show_message, commit, redraw_overlays, animate_to_fit`; `LoadLineTool(host)`
-through `state, doc, image, save, set_state, set_modified, commit` (the host is also the dialog parent); `AppMenus(window)` calls
-window methods; `OverlayRenderer.redraw(doc, image, axes_forced)`.
+through `mode, doc, commit` (the host is also the dialog parent); the modes use `doc, image,
+axis_tool, save, set_state, set_modified, commit`; `AppMenus(window)` calls window methods;
+`OverlayRenderer.redraw(doc, image, axes_forced)`.
 
 Tests: `tests/run_all.py` runs each `tests/test_*.py` as a script (module-level asserts, prints
 "ALL OK") against a stand-in for Qt; `python tests_qt/test_real_qt.py` runs the real window against
-real PySide6, headless (needs PySide6; never run in the sandbox, so run it locally); the Qt-free tests (`test_axis_calibration.py`, `test_file_validation.py`, `test_geometry.py`) assert PySide6 is never imported.
+real PySide6, headless (needs PySide6; never run in the sandbox, so run it locally); the Qt-free tests
+(`test_axis_calibration.py`, `test_file_validation.py`, `test_geometry.py`) assert PySide6 is never imported.
 
-Room left for later refactors (not done; ask first): per-state mode classes
-(`EmptyMode` / `TemplateMode` / `LoadLineMode` over an `ImageMode` base) taking the state-specific
-parts of `MainWindow` (menus, context menu, hover, Esc). (Done: load line tool, define /
-select-new tools, temp items, `_on_hover` split, `validate_document` flattened, `ViewAnimator`.)
+Room left for later refactors (not done; ask first): moving the per-state menu bar rules out of
+`menus.py` into the modes; modes that own their tools (`TemplateMode` creating its `AxisTool`,
+`LoadLineMode` its `LoadLineTool`). (Done: load line tool, define / select-new tools, temp items,
+`_on_hover` split, `validate_document` flattened, `ViewAnimator`, thin modes.)
 
 ## States and menus
 - States: `EMPTY`, `TEMPLATE_EDIT` (a graphic file opened), `LOAD_LINE_EDIT` (template or `.pcg`
