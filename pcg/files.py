@@ -57,8 +57,7 @@ def _load_referenced_image(parent, data):
             "(its SHA-256 checksum is different; the image has been changed or replaced):\n"
             f"{stored}\n\n"
             f"checksum stored in file: {expected}\n"
-            f"checksum of image file:  {actual}",
-        )
+            f"checksum of image file:  {actual}")
         return None
     return stored, actual, read_image_file(stored)
 
@@ -69,8 +68,7 @@ def load_saved_document(parent, kind, path):
 
     def fail(detail):
         QMessageBox.warning(
-            parent, "Open failed", f"Could not open {kind.key}:\n{path}\n\n{detail}"
-        )
+            parent, "Open failed", f"Could not open {kind.key}:\n{path}\n\n{detail}")
 
     try:
         with open(path, "r", encoding="utf-8") as f:
@@ -101,8 +99,7 @@ def load_saved_document(parent, kind, path):
         frame = traceback.extract_tb(exc.__traceback__)[-1]
         fail(
             f"Unexpected program error: {type(exc).__name__}: {exc}\n"
-            f"(in {frame.name}, line {frame.lineno})"
-        )
+            f"(in {frame.name}, line {frame.lineno})")
         return None
     return doc, img
 
@@ -114,8 +111,7 @@ def report_display_error(parent, kind, path, exc):
         parent, "Open failed",
         f"Could not open {kind.key}:\n{path}\n\n"
         f"Unexpected program error while displaying the file: {type(exc).__name__}: {exc}\n"
-        f"(in {frame.name}, line {frame.lineno})",
-    )
+        f"(in {frame.name}, line {frame.lineno})")
 
 
 def write_document(parent, doc, kind, path):
@@ -150,6 +146,5 @@ def _confirm_replace(parent, path):
         "Save As",
         f"{os.path.basename(path)} already exists.\nDo you want to replace it?",
         QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-        QMessageBox.StandardButton.No,
-    )
+        QMessageBox.StandardButton.No)
     return answer == QMessageBox.StandardButton.Yes

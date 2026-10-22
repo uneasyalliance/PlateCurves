@@ -66,7 +66,8 @@ assert h.state == S.LOAD_LINE_EDIT and h.doc.load_line == {"kind": "resistor", "
 assert h.status[-1] == "DC load line drawn: Ra = 2 kΩ, B+ = 300 V." and h.doc.modified
 llt.ask_numbers = lambda **k: [5.0]
 h.tool.draw_constant_current()
-assert h.doc.load_line == {"kind": "current", "current_ma": 5.0} and h.status[-1] == "Constant current load line drawn at 5 mA."
+assert h.doc.load_line == {"kind": "current", "current_ma": 5.0}
+assert h.status[-1] == "Constant current load line drawn at 5 mA."
 h.tool.clear()
 assert h.doc.load_line is None and h.status[-1] == "DC load line cleared."
 llt.ask_numbers = lambda **k: None  # cancelled: nothing is drawn

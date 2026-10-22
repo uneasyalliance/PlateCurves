@@ -36,20 +36,17 @@ IMAGE_FILE = FileKind(
     key="image", description="an image", ext="",
     file_filter="Images (*.jpg *.jpeg *.png *.gif *.bmp *.tif *.tiff *.webp)",
     format="", open_title="Import graph image", shortcut="Ctrl+I", save_title="",
-    open_state=State.TEMPLATE_EDIT,
-)
+    open_state=State.TEMPLATE_EDIT)
 TEMPLATE_FILE = FileKind(
     key="template", description="a template", ext=".pcg_tmpl",
     file_filter="Plate Graph Template (*.pcg_tmpl)",
     format="plate-graph-template", open_title="Load graph template", shortcut="Ctrl+L",
-    save_title="Save Graph Template", open_state=State.LOAD_LINE_EDIT,
-)
+    save_title="Save Graph Template", open_state=State.LOAD_LINE_EDIT)
 GRAPH_FILE = FileKind(
     key="graph", description="a load line graph", ext=".pcg",
     file_filter="Plate Curve Graph (*.pcg)",
     format="plate-curve-graph", open_title="Open load line graph", shortcut="Ctrl+O",
-    save_title="Save Load Line Graph", open_state=State.LOAD_LINE_EDIT, has_load_line=True,
-)
+    save_title="Save Load Line Graph", open_state=State.LOAD_LINE_EDIT, has_load_line=True)
 OPEN_KINDS = (IMAGE_FILE, TEMPLATE_FILE, GRAPH_FILE)  # order of the File menu items
 SAVED_KINDS = (TEMPLATE_FILE, GRAPH_FILE)  # kinds that we save (they have a "format")
 

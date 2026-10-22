@@ -35,20 +35,19 @@ def make_window(state=S.TEMPLATE_EDIT, axes=cal, **doc_kw):
     w.statusBar = lambda: types.SimpleNamespace(showMessage=f.status.append)
     w.setWindowTitle = f.titles.append
     w.menus = types.SimpleNamespace(
-        update=lambda **k: f.menu_updates.append(k), rebuild_recent=lambda paths: None
-    )
-    w.recent = types.SimpleNamespace(add=f.recent.append, remove=lambda p: f.calls.append(("forget", p)), clear=lambda: None)
+        update=lambda **k: f.menu_updates.append(k), rebuild_recent=lambda paths: None)
+    w.recent = types.SimpleNamespace(
+        add=f.recent.append, remove=lambda p: f.calls.append(("forget", p)), clear=lambda: None)
     w.axis_tool = types.SimpleNamespace(
         picking=False, near_point=None,
         cancel=lambda message: f.calls.append(("cancel", message)),
         set_near=lambda which: f.calls.append(("near", which)),
-        update_near=lambda pt: None,
-    )
+        update_near=lambda pt: None)
     w.overlay = types.SimpleNamespace(
-        forget=lambda: f.calls.append("forget"), redraw=lambda **k: f.redraws.append(k)
-    )
+        forget=lambda: f.calls.append("forget"), redraw=lambda **k: f.redraws.append(k))
     w.scene = types.SimpleNamespace(clear=lambda: None, setSceneRect=lambda r: None)
-    w.view = types.SimpleNamespace(hide_tip=lambda: f.calls.append("hide_tip"), show_tip=lambda **k: f.calls.append(("tip", k["text"])))
+    w.view = types.SimpleNamespace(
+        hide_tip=lambda: f.calls.append("hide_tip"), show_tip=lambda **k: f.calls.append(("tip", k["text"])))
     w._set_image = lambda img: f.calls.append(("set_image", w.doc.title_name))
     return w
 
@@ -75,8 +74,7 @@ print("title: ok")
 for state, axes, modified, can_as, can in [
     (S.EMPTY, None, True, False, False), (S.TEMPLATE_EDIT, None, True, False, False),
     (S.TEMPLATE_EDIT, cal, False, True, False), (S.TEMPLATE_EDIT, cal, True, True, True),
-    (S.LOAD_LINE_EDIT, cal, False, True, False), (S.LOAD_LINE_EDIT, cal, True, True, True),
-]:
+    (S.LOAD_LINE_EDIT, cal, False, True, False), (S.LOAD_LINE_EDIT, cal, True, True, True)]:
     w = make_window(state, axes, modified=modified)
     assert (w._can_save_as(), w._can_save()) == (can_as, can), (state, axes, modified)
 assert make_window(S.TEMPLATE_EDIT)._save_kind() is TEMPLATE_FILE
@@ -111,10 +109,8 @@ print("open image: ok")
 
 # ================================================================ opening saved files: titles
 real_load = mw.load_saved_document
-for kind, name, expected in [
-    (TEMPLATE_FILE, "t.pcg_tmpl", mw.UNTITLED_GRAPH),  # a template starts an untitled load line graph
-    (GRAPH_FILE, "g.pcg", "g.pcg"),  # a load line graph keeps its own name
-]:
+# a template starts an untitled load line graph; a load line graph keeps its own name
+for kind, name, expected in [(TEMPLATE_FILE, "t.pcg_tmpl", mw.UNTITLED_GRAPH), (GRAPH_FILE, "g.pcg", "g.pcg")]:
     w = make_window(S.EMPTY, axes=None)
     w._maybe_save = lambda: True
     mw.load_saved_document = lambda parent, kind, path, name=name: (
@@ -140,7 +136,8 @@ w.save()
 data = json.load(open(dialog["path"]))
 assert data["format"] == TEMPLATE_FILE.format and data["image_path"] == "/x"
 assert (w.doc.title_name, w.doc.modified, w.doc.file_paths["template"]) == ("t1.pcg_tmpl", False, dialog["path"])
-assert w.doc.base_template == dialog["path"] and w.f.recent[-1] == dialog["path"] and w.f.status[-1] == "Saved: " + dialog["path"]
+assert w.doc.base_template == dialog["path"] and w.f.recent[-1] == dialog["path"]
+assert w.f.status[-1] == "Saved: " + dialog["path"]
 w.doc.modified = True
 n = len(dialog["asked"])
 w.save()  # it has a name now: no dialog
@@ -158,7 +155,8 @@ assert w.doc.file_paths["template"].endswith("t2.pcg_tmpl")
 w2 = make_window(S.TEMPLATE_EDIT, axes=None, modified=True)  # a template needs its axes
 w2.save_as()
 assert len(dialog["asked"]) == before + 1  # only the cancelled one above; none for w2
-w3 = make_window(S.LOAD_LINE_EDIT, modified=True, image_path="/x", image_sha256="a", load_line={"kind": "current", "current_ma": 3.0})
+w3 = make_window(S.LOAD_LINE_EDIT, modified=True, image_path="/x", image_sha256="a",
+                 load_line={"kind": "current", "current_ma": 3.0})
 dialog["path"] = os.path.join(tmp, "g1.pcg")
 w3.save()
 assert json.load(open(dialog["path"]))["format"] == GRAPH_FILE.format and "graph" in w3.doc.file_paths
@@ -255,14 +253,18 @@ def menu(state, axes, pw=False, at=(200, 200), axes_visible=True, power_visible=
 level = AC(ox=50, oy=400, angle=0, x_len=300, y_len=350, x0=0, y0=0, x1=300, y1=50)
 assert menu(S.TEMPLATE_EDIT, None) == ["Define Axes"]
 assert menu(S.TEMPLATE_EDIT, level) == ["Hide axes", "--", "--", "Graph max power curve"]
-assert menu(S.TEMPLATE_EDIT, level, pw=True) == ["Hide axes", "Hide max power curve", "--", "--", "Remove max power curve"]
-assert menu(S.TEMPLATE_EDIT, level, axes_visible=False, power_visible=False, pw=True)[:2] == ["Show axes", "Show max power curve"]
+assert menu(S.TEMPLATE_EDIT, level, pw=True) == [
+    "Hide axes", "Hide max power curve", "--", "--", "Remove max power curve"]
+assert menu(S.TEMPLATE_EDIT, level, axes_visible=False, power_visible=False, pw=True)[:2] == [
+    "Show axes", "Show max power curve"]
 assert menu(S.TEMPLATE_EDIT, level, at=(60, 395)) == [
     "Hide axes", "--", "Edit origin", "Select new origin", "--", "Graph max power curve"]
 assert menu(S.TEMPLATE_EDIT, level, at=(340, 420), axes_visible=False)[2:4] == [
     "Edit X axis reference point", "Select new X axis reference point"]
-assert menu(S.TEMPLATE_EDIT, level, at=(45, 60))[2:4] == ["Edit Y axis reference point", "Select new Y axis reference point"]
-assert menu(S.LOAD_LINE_EDIT, level, pw=True, at=(60, 395)) == ["Hide axes", "Hide max power curve"]  # not in load line editing
+assert menu(S.TEMPLATE_EDIT, level, at=(45, 60))[2:4] == [
+    "Edit Y axis reference point", "Select new Y axis reference point"]
+# not in load line editing
+assert menu(S.LOAD_LINE_EDIT, level, pw=True, at=(60, 395)) == ["Hide axes", "Hide max power curve"]
 assert menu(S.LOAD_LINE_EDIT, None) == []  # nothing to offer: no menu is shown
 assert menu(S.EMPTY, level) is None
 assert menu(S.TEMPLATE_EDIT, level, picking=True) is None  # not while picking
@@ -292,7 +294,8 @@ assert w.f.calls == [("tip", "200.0 V,  46.2 mA")], w.f.calls
 w.f.calls.clear()
 w._on_hover(PF(300, 300), "vp")  # outside the plot
 assert w.f.calls == ["hide_tip"]
-assert w._voltage_current_tooltip_text(PF(50, 40)) == "200.0 V,  46.2 mA" and w._voltage_current_tooltip_text(PF(300, 300)) is None
+assert w._voltage_current_tooltip_text(PF(50, 40)) == "200.0 V,  46.2 mA"
+assert w._voltage_current_tooltip_text(PF(300, 300)) is None
 assert make_window(S.TEMPLATE_EDIT, axes=None)._voltage_current_tooltip_text(PF(50, 40)) is None  # no axes yet
 print("pointer: ok")
 print("ALL OK")

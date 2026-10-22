@@ -12,8 +12,7 @@ from pcg.axis_calibration import (  # noqa: E402
     AxisCalibration as AC,
     axes_acceptable,
     axis_directions,
-    nearest_axis_point,
-)
+    nearest_axis_point)
 
 
 def close(a, b, tol=1e-9):
@@ -30,7 +29,8 @@ ALL = [("level", level), ("tilted", tilted), ("rotated", rotated), ("flipped", f
 
 # ---------------------------------------------------------------- calibration math
 def check_round_trip(cal, label):
-    for volts, ma in [(cal.x0, cal.y0), (cal.x1, cal.y1), (cal.x1, cal.y0), (cal.x0, cal.y1), (123.456, 7.89), (-5.0, 400.0)]:
+    for volts, ma in [(cal.x0, cal.y0), (cal.x1, cal.y1), (cal.x1, cal.y0), (cal.x0, cal.y1),
+                      (123.456, 7.89), (-5.0, 400.0)]:
         px, py = cal.to_image(volts=volts, ma=ma)
         v2, m2 = cal.to_data(px=px, py=py)
         assert close(v2, volts) and close(m2, ma), (label, volts, ma, v2, m2)

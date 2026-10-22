@@ -11,8 +11,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMessageBox,
-    QVBoxLayout,
-)
+    QVBoxLayout)
 
 from .constants import WINDOW_FRAME_HEIGHT
 from .geometry import popup_position
@@ -30,8 +29,7 @@ def place_popup(dlg, near, clearance):
         point=(near.x(), near.y()),
         size=(dlg.width(), dlg.height() + WINDOW_FRAME_HEIGHT),
         area=(area.left(), area.top(), area.right(), area.bottom()),
-        clearance=clearance,
-    )
+        clearance=clearance)
     dlg.move(x, y)
 
 
@@ -53,8 +51,7 @@ def ask_numbers(parent, title, fields, positive=False, near=None, clearance=0):
         form.addRow(label, edit)
         edits.append(edit)
     buttons = QDialogButtonBox(
-        QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
-    )
+        QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
     form.addRow(buttons)
     buttons.rejected.connect(dlg.reject)
 

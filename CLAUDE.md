@@ -18,7 +18,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
 - Keep `VERSION = "0.1"`; it is unreleased and unstable. Do not bump it and do not add version
   checks to file loading.
 - Never use the middle mouse button for anything.
-- After a change: `python tests/run_all.py`, `python tests_qt/test_real_qt.py`, `ruff check`, and
+- After a change: `python tests/run_all.py`, `python tests_qt/test_real_qt.py`, `ruff check` (config in `ruff.toml`), and
   run the app. The sandbox sessions had no PySide6, so the GUI and `tests_qt` were never run
   there; `tests/` use a stubbed Qt (`tests/qt_stubs.py`). `tests_qt/test_real_qt.py` was written
   without being run: if it fails, suspect the test as well as the program.
@@ -29,6 +29,10 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   the approved keeps: `message=` for `AxisTool.cancel()` and `commit()`, `step=` for
   `_show_expected_point`, `key=` for `keyboard_help_rows`. Qt/library calls stay positional
   (so `GraphView(self.scene)`).
+- When a bracketed list (argument list, list, dict, tuple) is broken over several lines, the
+  closing bracket goes at the end of the last line, never alone on its own line. No trailing comma
+  before a closing bracket, except in a one-element tuple like `(Dummy,)`.
+- A long line is one over 120 characters (`ruff.toml`: `line-length = 120`, `ruff check` reports E501).
 - Use `X | None` annotations, not `Optional`. Two blank lines between top-level definitions.
 - Shortcut strings live in `SC_*` constants; Help text is built from them.
 - A constant used by one module is defined in that module (e.g. `NEAR_FRACTION` in `axis_calibration`,

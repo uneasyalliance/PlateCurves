@@ -49,14 +49,12 @@ view = types.SimpleNamespace(
     zoom_scale=lambda: 1.0,
     mapToScene=lambda c: PF(225.0, 225.0),
     setTransform=lambda t: calls.append(t),
-    centerOn=lambda p: calls.append(("center", p.x(), p.y())),
-)
+    centerOn=lambda p: calls.append(("center", p.x(), p.y())))
 finished = []
 anim = va.ViewAnimator(view, on_finished=lambda: finished.append(1))
 bounds = types.SimpleNamespace(
     isEmpty=lambda: False, width=lambda: 450, height=lambda: 450,
-    left=lambda: 0, right=lambda: 450, top=lambda: 0, bottom=lambda: 450,
-)
+    left=lambda: 0, right=lambda: 450, top=lambda: 0, bottom=lambda: 450)
 
 assert not anim.is_running()
 anim.start(x=200, y=250, bounds=bounds, magnification=2.0)

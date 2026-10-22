@@ -40,8 +40,7 @@ class Document:
             "axes": asdict(self.axes) if self.axes else None,
             "axes_visible": self.axes_visible,
             "max_power_watts": self.power_watts,
-            "power_visible": self.power_visible,
-        }
+            "power_visible": self.power_visible}
         if kind.has_load_line:
             data["template_path"] = self.base_template  # the template this graph is based on
             data["load_line"] = dict(self.load_line) if self.load_line else None
@@ -75,8 +74,7 @@ class Document:
                 load_line = {
                     "kind": "resistor",
                     "ra_kohm": float(ll["ra_kohm"]),
-                    "b_plus_v": float(ll["b_plus_v"]),
-                }
+                    "b_plus_v": float(ll["b_plus_v"])}
             else:
                 load_line = {"kind": "current", "current_ma": float(ll["current_ma"])}
         return cls(
@@ -89,11 +87,9 @@ class Document:
             load_line=load_line,
             base_template=(
                 data.get("template_path", default.base_template)
-                if kind.has_load_line else os.path.abspath(path)
-            ),
+                if kind.has_load_line else os.path.abspath(path)),
             title_name=os.path.basename(path),
-            file_paths={kind.key: path},
-        )
+            file_paths={kind.key: path})
 
 
 def file_sha256(path):

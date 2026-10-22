@@ -26,8 +26,8 @@ open(img, "wb").write(b"fake")
 mw.QPixmap = type("P", (), {"fromImage": staticmethod(lambda i: i)})
 w.scene = type("S", (), {
     "clear": lambda s: None, "setSceneRect": lambda s, r: None,
-    "addPixmap": lambda s, p: type("I", (), {"setTransformationMode": lambda s, m: None, "setZValue": lambda s, z: None})(),
-})()
+    "addPixmap": lambda s, p: type(
+        "I", (), {"setTransformationMode": lambda s, m: None, "setZValue": lambda s, z: None})()})()
 w.view = type("V", (), {"resetTransform": lambda s: None, "fit_item": lambda s, i: None, "hide_tip": lambda s: None})()
 w.axis_tool.view = type("V", (), {"set_picking": lambda s, on: None})()
 w.overlay.scene = w.scene

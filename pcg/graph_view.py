@@ -21,8 +21,7 @@ class GraphView(QGraphicsView):
     def __init__(self, scene):
         super().__init__(scene)
         self.setRenderHints(
-            QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform
-        )
+            QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform)
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
         self.setResizeAnchor(QGraphicsView.ViewportAnchor.AnchorViewCenter)
         # Panning is done by hand (below) so the pointer stays the standard arrow.
@@ -43,8 +42,7 @@ class GraphView(QGraphicsView):
         self._tip.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self._tip.setStyleSheet(
             "QLabel { background-color: #ffffe1; color: black; border: 1px solid #767676;"
-            " padding: 1px 4px; }"
-        )
+            " padding: 1px 4px; }")
         self._tip.hide()
 
     def set_picking(self, on):
@@ -113,8 +111,7 @@ class GraphView(QGraphicsView):
             self.left_viewport.emit()
         elif (
             event.type() == QEvent.Type.NativeGesture
-            and event.gestureType() == Qt.NativeGestureType.ZoomNativeGesture
-        ):
+            and event.gestureType() == Qt.NativeGestureType.ZoomNativeGesture):
             self.zoom_by(1.0 + event.value())  # trackpad pinch
             event.accept()
             return True

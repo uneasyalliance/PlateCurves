@@ -30,16 +30,14 @@ host = types.SimpleNamespace(
     show_message=lambda text: log.append(("status", text)),
     commit=lambda message=None: log.append(("commit", message)),
     redraw_overlays=lambda: log.append(("redraw", host.doc.axes_visible)),
-    animate_to_fit=lambda: log.append("fit"),
-)
+    animate_to_fit=lambda: log.append("fit"))
 view = types.SimpleNamespace(
     set_picking=lambda on: log.append(("picking", on)),
     set_blocked=lambda b: log.append(("blocked", b)),
     animate_to=lambda **k: log.append(("zoom", k.get("x"), k.get("y"), k.get("magnification"))),
     viewport=lambda: types.SimpleNamespace(mapToGlobal=lambda p: ("global", p), mapFromGlobal=lambda pos: pos),
     mapFromScene=lambda pt: (pt.x(), pt.y()),
-    mapToScene=lambda p: PF(*clicked[0]),
-)
+    mapToScene=lambda p: PF(*clicked[0]))
 clicked = [(0.0, 0.0)]
 scene = FakeScene()
 tool = at.AxisTool(view=view, scene=scene, host=host)
@@ -117,7 +115,8 @@ assert msgs == [("Define axes", "This point must have a different value from the
 lg, msgs = click(1, 350, 380, 300.0)
 assert not msgs and tool.define.step == 2, (lg, msgs)
 p = tool.define.pending
-assert close(p["angle"], math.degrees(math.atan2(20, 300))) and close(p["x_len"], math.hypot(300, 20)) and p["x1"] == 300.0, p
+assert close(p["angle"], math.degrees(math.atan2(20, 300))) and close(p["x_len"], math.hypot(300, 20)), p
+assert p["x1"] == 300.0, p
 assert tool.define.snap_cross is not None and tool.define.snap_cross.visible is False
 
 # the guide goes through the origin at right angles to the X axis, across the whole image
@@ -190,7 +189,8 @@ def edit(which, reply, axes=level):
 
 
 lg = edit("origin", [10.0, 5.0])
-assert asked[0][:2] == ("Origin", [("Plate Volts:", "0.0"), ("Plate milliamps:", "0.0")]) and asked[0][2:] == ("near", 49), asked
+assert asked[0][:2] == ("Origin", [("Plate Volts:", "0.0"), ("Plate milliamps:", "0.0")]), asked
+assert asked[0][2:] == ("near", 49), asked
 assert markers == [("marker", 50, 400), "dropped"], markers
 assert (host.doc.axes.x0, host.doc.axes.y0) == (10.0, 5.0) and ("commit", "Origin values changed.") in lg
 lg = edit("x", [250.0])
@@ -204,7 +204,8 @@ assert host.doc.axes == level and lg == [("status", "No change.")], lg
 lg = edit("x", None)  # cancelled
 assert host.doc.axes == level and lg == [] and markers[-1] == "dropped"
 lg = edit("x", [0.0])  # the same as the origin's value
-assert host.doc.axes == level and lg == [] and MSGS == [("Edit axes", "A reference point must have a different value from the origin.")], (lg, MSGS)
+same_value_msg = ("Edit axes", "A reference point must have a different value from the origin.")
+assert host.doc.axes == level and lg == [] and MSGS == [same_value_msg], (lg, MSGS)
 lg = edit("origin", [300.0, 0.0])  # the origin's volts would equal the X point's
 assert host.doc.axes == level and len(MSGS) == 1
 lg = edit("origin", [0.0, 0.0], axes=AC(ox=50, oy=400, angle=1.5, x_len=300, y_len=350, x0=0.1, y0=-2.5, x1=300, y1=50))
@@ -235,15 +236,19 @@ def committed():
 start("x")  # starting: zoom in on the point, picking cursor, the warning in the message area, no circle
 assert ("picking", True) in log and ("zoom", 350.0, 400.0, at.AUTO_ZOOM) in log, log
 status = [e[1] for e in log if isinstance(e, tuple) and e[0] == "status"][0]
-assert status.startswith("Select new X axis reference point: click its new position.") and at.SELECT_NEW_WARNINGS["x"] in status
+assert status.startswith("Select new X axis reference point: click its new position.")
+assert at.SELECT_NEW_WARNINGS["x"] in status
 assert [m for m in markers if m != "dropped"] == [], markers
 assert tool.select_new.cross is not None and tool.select_new.guide is not None
 start("origin")
 assert at.SELECT_NEW_WARNINGS["origin"] in [e[1] for e in log if e[0] == "status"][0] and tool.select_new.cross is None
 start("y")
 assert at.SELECT_NEW_WARNINGS["y"] in [e[1] for e in log if e[0] == "status"][0]
-assert at.SELECT_NEW_WARNINGS["x"] == "Adjusting the X axis reference point may change the Y axis reference point, check for best fit to underlying graph"
-assert at.SELECT_NEW_WARNINGS["origin"].startswith("Adjusting the origin reference point will change the X and Y axis reference point, check")
+assert at.SELECT_NEW_WARNINGS["x"] == (
+    "Adjusting the X axis reference point may change the Y axis reference point, "
+    "check for best fit to underlying graph")
+assert at.SELECT_NEW_WARNINGS["origin"].startswith(
+    "Adjusting the origin reference point will change the X and Y axis reference point, check")
 tool.handle_escape()
 assert not tool.picking and ("status", "Selecting cancelled.") in log
 
@@ -257,7 +262,8 @@ cand = level.with_x_end_at(345, 380)
 (ux, uy), (vx, vy) = cand.directions()
 guide, cross = tool.select_new.guide.line, tool.select_new.cross.line
 assert guide[:2] == (50, 400) and close(guide[2], vx) and close(guide[3], vy)
-assert close(cross[0], cand.y_end()[0]) and close(cross[1], cand.y_end()[1]) and close(cross[2], ux) and close(cross[3], uy)
+assert close(cross[0], cand.y_end()[0]) and close(cross[1], cand.y_end()[1])
+assert close(cross[2], ux) and close(cross[3], uy)
 assert log[-1] == ("blocked", False)
 start("y")  # moving Y: the mirror image
 tool.on_pick_hover(PF(40, 70))
@@ -275,14 +281,16 @@ for which, pos, expect in (("x", (60, 400), True), ("x", (500, 400), True), ("x"
 
 # a click: no popup; the point lands there and the other follows; the view zooms back out
 pick("x", (345, 380))
-assert close(host.doc.axes.x_end()[0], 345) and close(host.doc.axes.x_end()[1], 380) and host.doc.axes.y_len == level.y_len
+assert close(host.doc.axes.x_end()[0], 345) and close(host.doc.axes.x_end()[1], 380)
+assert host.doc.axes.y_len == level.y_len
 assert committed() == [("commit", "X axis reference point moved.  " + at.SELECT_NEW_WARNINGS["x"])] and "fit" in log
 assert not tool.picking and host.doc.axes_visible is False
 assert asked == []  # no value popup
 pick("origin", (60, 390))
 assert (host.doc.axes.ox, host.doc.axes.oy) == (60, 390) and committed()[0][1].startswith("Origin moved.")
 pick("y", (40, 60))
-assert close(host.doc.axes.y_end()[0], 40) and close(host.doc.axes.y_end()[1], 60) and host.doc.axes.x_len == level.x_len
+assert close(host.doc.axes.y_end()[0], 40) and close(host.doc.axes.y_end()[1], 60)
+assert host.doc.axes.x_len == level.x_len
 assert committed()[0][1].startswith("Y axis reference point moved.")
 for which, pos in (("x", (500, 400)), ("x", (60, 400)), ("origin", (-5, 400)), ("y", (50, 399))):
     pick(which, pos)  # refused: nothing changes, and it is still picking
@@ -291,7 +299,8 @@ pick("origin", (50, 400))  # the same place: no change
 assert host.doc.axes == level and ("status", "No change.") in log and not committed() and not tool.picking
 start("x")
 tool.on_click(PF(345, 380))
-assert tool.define.pending == {} and tool.select_new.which is None and tool.select_new.cross is None and tool.select_new.guide is None
+assert tool.define.pending == {} and tool.select_new.which is None
+assert tool.select_new.cross is None and tool.select_new.guide is None
 print("select new position: ok")
 
 # ================================================================ the circle near an axis point

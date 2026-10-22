@@ -9,8 +9,7 @@ from PySide6.QtWidgets import (
     QGraphicsLineItem,
     QGraphicsPathItem,
     QGraphicsPolygonItem,
-    QGraphicsSimpleTextItem,
-)
+    QGraphicsSimpleTextItem)
 
 from .constants import OHM, X_UNITS, Y_UNITS
 from .geometry import clip_segment, tick_values
@@ -20,8 +19,7 @@ from .style import (
     LOAD_LINE_WIDTH,
     POWER_CURVE_COLOR,
     POWER_CURVE_WIDTH,
-    cosmetic_pen,
-)
+    cosmetic_pen)
 
 
 class OverlayRenderer:
@@ -108,11 +106,9 @@ class OverlayRenderer:
             return (x, y, x - tick * ux, y - tick * uy), (lx - br.width(), ly - br.height() / 2)
 
         x_label_h = self._draw_ticks(
-            values=tick_values(a=a.x0, b=a.x1), geometry=x_geometry, extent=lambda br: br.height(), pen=pen
-        )
+            values=tick_values(a=a.x0, b=a.x1), geometry=x_geometry, extent=lambda br: br.height(), pen=pen)
         y_label_w = self._draw_ticks(
-            values=tick_values(a=a.y0, b=a.y1), geometry=y_geometry, extent=lambda br: br.width(), pen=pen
-        )
+            values=tick_values(a=a.y0, b=a.y1), geometry=y_geometry, extent=lambda br: br.width(), pen=pen)
 
         # Axis titles: X centered beyond the X tick labels, Y beyond the Y tick labels, each turned
         # to run along its axis.
@@ -185,8 +181,7 @@ class OverlayRenderer:
         self._add_clipped(
             clip=self._plot_clip_polygon(), z=2,
             make_child=lambda parent: QGraphicsLineItem(QLineF(p1, p2), parent),
-            pen=cosmetic_pen(color=LOAD_LINE_COLOR, width=LOAD_LINE_WIDTH),
-        )
+            pen=cosmetic_pen(color=LOAD_LINE_COLOR, width=LOAD_LINE_WIDTH))
 
         # Label (not clipped to the plot rectangle; only kept on the image). The visible part of
         # the line is found in data units, where the plot rectangle is upright.
@@ -201,15 +196,13 @@ class OverlayRenderer:
             # just above and to the right of the midpoint of the visible part of the line
             self._overlay_label(
                 text=f"Rp = {ll['ra_kohm']:g} k{OHM}", color=LOAD_LINE_COLOR,
-                position=lambda br: ((q1[0] + q2[0]) / 2 + pad, (q1[1] + q2[1]) / 2 - pad - br.height()),
-            )
+                position=lambda br: ((q1[0] + q2[0]) / 2 + pad, (q1[1] + q2[1]) / 2 - pad - br.height()))
         else:
             # above the right-hand end of the line
             right = q2 if q2[0] >= q1[0] else q1
             self._overlay_label(
                 text=f"Ip = {ll['current_ma']:g} mA", color=LOAD_LINE_COLOR,
-                position=lambda br: (right[0] - br.width() - pad, right[1] - pad - br.height()),
-            )
+                position=lambda br: (right[0] - br.width() - pad, right[1] - pad - br.height()))
 
     def _draw_power_curve(self, watts):
         """Draw I(mA) = 1000 * P / V, clipped to the plot rectangle (the label is not clipped)."""
@@ -242,12 +235,10 @@ class OverlayRenderer:
 
         self._add_clipped(
             clip=self._plot_clip_polygon(), z=1, make_child=lambda parent: QGraphicsPathItem(path, parent),
-            pen=cosmetic_pen(color=POWER_CURVE_COLOR, width=POWER_CURVE_WIDTH),
-        )
+            pen=cosmetic_pen(color=POWER_CURVE_COLOR, width=POWER_CURVE_WIDTH))
 
         if last_visible is not None:
             pad = self._font_px() * 0.3
             self._overlay_label(
                 text=f"{watts:g} W max", color=QColor(150, 150, 150),
-                position=lambda br: (last_visible[0] - br.width() - pad, last_visible[1] + pad),
-            )
+                position=lambda br: (last_visible[0] - br.width() - pad, last_visible[1] + pad))

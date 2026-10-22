@@ -29,16 +29,14 @@ class LoadLineTool:
             title="Resistor Loaded DC Load Line",
             fields=[(f"Ra (k{OHM}):", ""), ("B+ voltage (V):", "")],
             make_line=lambda v: {"kind": "resistor", "ra_kohm": v[0], "b_plus_v": v[1]},
-            message=lambda v: f"DC load line drawn: Ra = {v[0]:g} k{OHM}, B+ = {v[1]:g} V.",
-        )
+            message=lambda v: f"DC load line drawn: Ra = {v[0]:g} k{OHM}, B+ = {v[1]:g} V.")
 
     def draw_constant_current(self):
         self._ask_and_set(
             title="Constant Current DC Load Line",
             fields=[("Current (mA):", "")],
             make_line=lambda v: {"kind": "current", "current_ma": v[0]},
-            message=lambda v: f"Constant current load line drawn at {v[0]:g} mA.",
-        )
+            message=lambda v: f"Constant current load line drawn at {v[0]:g} mA.")
 
     def enter_load_line_edit(self):
         """Drawing a load line moves TemplateEdit -> LoadLineEdit (before any dialog is shown).
@@ -66,8 +64,7 @@ class LoadLineTool:
                 QMessageBox.StandardButton.Save
                 | QMessageBox.StandardButton.Discard
                 | QMessageBox.StandardButton.Cancel,
-                QMessageBox.StandardButton.Save,
-            )
+                QMessageBox.StandardButton.Save)
             if answer == QMessageBox.StandardButton.Cancel:
                 return False
             if answer == QMessageBox.StandardButton.Save:

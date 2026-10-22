@@ -42,17 +42,13 @@ class ViewAnimator:
         end_scale = fit * magnification
         end = (
             anchored_center(
-                low=bounds.left(), high=bounds.right(), half=size.width() / 2 / end_scale, where=x
-            ),
+                low=bounds.left(), high=bounds.right(), half=size.width() / 2 / end_scale, where=x),
             anchored_center(
-                low=bounds.top(), high=bounds.bottom(), half=size.height() / 2 / end_scale, where=y
-            ),
-        )
+                low=bounds.top(), high=bounds.bottom(), half=size.height() / 2 / end_scale, where=y))
 
         def step(t):
             scale, cx, cy = blend_view(
-                start_scale=start_scale, end_scale=end_scale, start_center=start, end_center=end, t=t
-            )
+                start_scale=start_scale, end_scale=end_scale, start_center=start, end_center=end, t=t)
             view.setTransform(QTransform.fromScale(scale, scale))
             view.centerOn(QPointF(cx, cy))
 

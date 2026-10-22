@@ -35,8 +35,7 @@ class AppMenus:
         self._file_menu = file_menu = mb.addMenu("&File")
         for kind in OPEN_KINDS:  # Import graph image / Load graph template / Open load line graph
             self._add(
-                menu=file_menu, text=kind.open_title, slot=lambda k=kind: w.open_file(kind=k), shortcut=kind.shortcut
-            )
+                menu=file_menu, text=kind.open_title, slot=lambda k=kind: w.open_file(kind=k), shortcut=kind.shortcut)
         self._recent_menu = file_menu.addMenu("Open Recent")
         self._save_act = self._add(menu=file_menu, text="Save", slot=w.save, shortcut=SC_SAVE)
         self._save_as_act = self._add(menu=file_menu, text="Save As...", slot=w.save_as, shortcut=SC_SAVE_AS)

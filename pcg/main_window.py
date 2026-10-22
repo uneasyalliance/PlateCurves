@@ -11,8 +11,7 @@ from PySide6.QtWidgets import (
     QGraphicsScene,
     QMainWindow,
     QMenu,
-    QMessageBox,
-)
+    QMessageBox)
 
 from .axis_tool import AxisTool
 from .axis_calibration import AXIS_POINT_NAMES
@@ -24,8 +23,7 @@ from .files import (
     load_image_document,
     load_saved_document,
     report_display_error,
-    write_document,
-)
+    write_document)
 from .filekinds import GRAPH_FILE, IMAGE_FILE, TEMPLATE_FILE, kind_for_path
 from .geometry import axis_value_decimals, default_window_size, fmt_fixed
 from .graph_view import GraphView
@@ -87,15 +85,13 @@ class MainWindow(QMainWindow):
 
     def redraw_overlays(self):
         self.overlay.redraw(
-            doc=self.doc, image=self.image, axes_forced=self.axis_tool.near_point is not None
-        )
+            doc=self.doc, image=self.image, axes_forced=self.axis_tool.near_point is not None)
 
     def animate_to_fit(self):
         """Smoothly zoom and pan back to the whole image."""
         bounds = self.image_item.sceneBoundingRect()
         self.view.animate_to(
-            x=bounds.center().x(), y=bounds.center().y(), bounds=bounds, magnification=1.0
-        )
+            x=bounds.center().x(), y=bounds.center().y(), bounds=bounds, magnification=1.0)
 
     # ------------------------------------------------------------------ Menus and state
     def _add_action(self, menu, text, slot):
@@ -103,8 +99,7 @@ class MainWindow(QMainWindow):
 
     def _update_menu_state(self):
         self.menus.update(
-            state=self.state, doc=self.doc, can_save=self._can_save(), can_save_as=self._can_save_as()
-        )
+            state=self.state, doc=self.doc, can_save=self._can_save(), can_save_as=self._can_save_as())
 
     def _recent_changed(self):
         self.menus.rebuild_recent(self.recent.paths)
@@ -176,8 +171,7 @@ class MainWindow(QMainWindow):
                 f"{name} has been modified, but a template can't be saved without axes defined.\n"
                 "Discard your changes?",
                 QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
-                QMessageBox.StandardButton.Cancel,
-            )
+                QMessageBox.StandardButton.Cancel)
             return answer == QMessageBox.StandardButton.Discard
         answer = QMessageBox.question(
             self,
@@ -186,8 +180,7 @@ class MainWindow(QMainWindow):
             QMessageBox.StandardButton.Save
             | QMessageBox.StandardButton.Discard
             | QMessageBox.StandardButton.Cancel,
-            QMessageBox.StandardButton.Save,
-        )
+            QMessageBox.StandardButton.Save)
         if answer == QMessageBox.StandardButton.Cancel:
             return False
         if answer == QMessageBox.StandardButton.Save:
@@ -200,8 +193,7 @@ class MainWindow(QMainWindow):
         the middle of it."""
         screen = QApplication.primaryScreen().availableGeometry()
         w, h = default_window_size(
-            available_width=screen.width(), available_height=screen.height()
-        )
+            available_width=screen.width(), available_height=screen.height())
         left = screen.x() + (screen.width() - w) // 2
         top = screen.y() + WINDOW_FRAME_HEIGHT + (screen.height() - WINDOW_FRAME_HEIGHT - h) // 2
         self.setGeometry(QRect(left, top, w, h))
@@ -237,8 +229,7 @@ class MainWindow(QMainWindow):
             "Calibrate the axes of an image of an electronic device's plate characteristic "
             "graph, overlay a maximum power dissipation curve, draw DC load lines, and save "
             "the result as a re-usable template or a load line graph.\n\n"
-            "Written by Claude, an AI assistant made by Anthropic, using Python and PySide6.",
-        )
+            "Written by Claude, an AI assistant made by Anthropic, using Python and PySide6.")
 
     def show_mouse_help(self):
         show_help_table(parent=self, title="Mouse", rows=mouse_help_rows(sys.platform))
@@ -248,8 +239,7 @@ class MainWindow(QMainWindow):
         show_help_table(
             parent=self,
             title="Keyboard",
-            rows=keyboard_help_rows(key=lambda k: QKeySequence(k).toString(native)),
-        )
+            rows=keyboard_help_rows(key=lambda k: QKeySequence(k).toString(native)))
 
     # ------------------------------------------------------- Opening files
     def _set_image(self, img):
@@ -395,8 +385,7 @@ class MainWindow(QMainWindow):
             parent=self,
             title="Graph max power curve",
             fields=[("Max plate dissipation (watts):", "")],
-            positive=True,
-        )
+            positive=True)
         if vals is None:
             return
         watts = vals[0]
@@ -424,8 +413,7 @@ class MainWindow(QMainWindow):
             return
         self.doc.power_visible = not self.doc.power_visible
         self.commit(
-            message="Max power curve shown." if self.doc.power_visible else "Max power curve hidden."
-        )
+            message="Max power curve shown." if self.doc.power_visible else "Max power curve hidden.")
 
     def _show_context_menu(self, global_pos):
         """Right-click menu, available anywhere on the image. Show / hide are offered in both
@@ -439,13 +427,11 @@ class MainWindow(QMainWindow):
         if d.axes is not None:
             self._add_action(
                 menu=menu, text="Hide axes" if d.axes_visible else "Show axes",
-                slot=self.toggle_axes_visible,
-            )
+                slot=self.toggle_axes_visible)
         if d.power_watts is not None:
             self._add_action(
                 menu=menu, text="Hide max power curve" if d.power_visible else "Show max power curve",
-                slot=self.toggle_power_visible,
-            )
+                slot=self.toggle_power_visible)
         if self.state == State.TEMPLATE_EDIT:
             if not menu.isEmpty():
                 menu.addSeparator()
@@ -457,17 +443,14 @@ class MainWindow(QMainWindow):
                     name = AXIS_POINT_NAMES[near]
                     self._add_action(menu=menu, text=f"Edit {name}", slot=lambda: tool.edit_axis_point(near))
                     self._add_action(
-                        menu=menu, text=f"Select new {name}", slot=lambda: tool.select_new_axis_point(near)
-                    )
+                        menu=menu, text=f"Select new {name}", slot=lambda: tool.select_new_axis_point(near))
                 menu.addSeparator()
                 if d.power_watts is None:
                     self._add_action(
-                        menu=menu, text="Graph max power curve", slot=self.graph_max_power_curve
-                    )
+                        menu=menu, text="Graph max power curve", slot=self.graph_max_power_curve)
                 else:
                     self._add_action(
-                        menu=menu, text="Remove max power curve", slot=self.clear_power_curves
-                    )
+                        menu=menu, text="Remove max power curve", slot=self.clear_power_curves)
         if not menu.isEmpty():
             self._menu_open = True  # the pointer may "leave" the view while the menu is open
             try:

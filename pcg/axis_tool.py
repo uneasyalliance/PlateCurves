@@ -14,8 +14,7 @@ from PySide6.QtWidgets import (
     QGraphicsEllipseItem,
     QGraphicsItem,
     QGraphicsLineItem,
-    QMessageBox,
-)
+    QMessageBox)
 
 from .axis_calibration import (
     AXIS_POINT_NAMES,
@@ -23,8 +22,7 @@ from .axis_calibration import (
     AxisCalibration,
     axes_acceptable,
     axis_directions,
-    nearest_axis_point,
-)
+    nearest_axis_point)
 from .constants import X_UNITS, Y_UNITS
 from .dialogs import ask_numbers
 from .geometry import clip_segment
@@ -39,21 +37,18 @@ DEFINE_PROMPTS = [
     "Define axes (2/3): click a point ON THE X AXIS whose Plate Volts value you know "
     "(farther from the origin is more accurate).  Esc cancels.",
     "Define axes (3/3): click a point ON THE Y AXIS whose Plate milliamps value you know "
-    "(farther from the origin is more accurate). The point snaps to the guide line.  Esc cancels.",
-]
+    "(farther from the origin is more accurate). The point snaps to the guide line.  Esc cancels."]
 # Steps 2 and 3 of defining axes: the title and the units of the value popup
 AXIS_POINT_STEPS = [
     ("X axis reference point", X_UNITS),
-    ("Y axis reference point", Y_UNITS),
-]
+    ("Y axis reference point", Y_UNITS)]
 SELECT_NEW_WARNINGS = {  # shown in the message area at the bottom of the window
     "origin": "Adjusting the origin reference point will change the X and Y axis reference point, "
     "check for best fit to underlying graph and adjust those points as necessary.",
     "x": "Adjusting the X axis reference point may change the Y axis reference point, "
     "check for best fit to underlying graph",
     "y": "Adjusting the Y axis reference point may change the X axis reference point, "
-    "check for best fit to underlying graph",
-}
+    "check for best fit to underlying graph"}
 
 
 class TempItems:
@@ -204,8 +199,7 @@ class DefineAxesTool:
                 title="Origin",
                 fields=[(f"{X_UNITS}:", "0.0"), (f"{Y_UNITS}:", "0.0")],
                 near=near,
-                clearance=clearance,
-            )
+                clearance=clearance)
             if vals is None:
                 owner.items.drop(marker)  # stay on this step; click again
                 return
@@ -214,15 +208,13 @@ class DefineAxesTool:
         else:  # steps 1 and 2: the X and Y axis reference points
             title, units = AXIS_POINT_STEPS[step - 1]
             vals = ask_numbers(
-                parent=host, title=title, fields=[(f"{units}:", "")], near=near, clearance=clearance
-            )
+                parent=host, title=title, fields=[(f"{units}:", "")], near=near, clearance=clearance)
             if vals is None:
                 owner.items.drop(marker)  # stay on this step; click again
                 return
             if vals[0] == p["x0" if step == 1 else "y0"]:
                 QMessageBox.warning(
-                    host, "Define axes", "This point must have a different value from the origin."
-                )
+                    host, "Define axes", "This point must have a different value from the origin.")
                 owner.items.drop(marker)
                 return
             if step == 1:
@@ -286,11 +278,10 @@ class SelectNewTool:
         if which != "origin":
             self._start_guide()
         owner.host.show_message(
-            f"Select new {AXIS_POINT_NAMES[which]}: click its new position.  Esc cancels.  {SELECT_NEW_WARNINGS[which]}"
-        )
+            f"Select new {AXIS_POINT_NAMES[which]}: click its new position.  Esc cancels.  "
+            f"{SELECT_NEW_WARNINGS[which]}")
         owner.view.animate_to(
-            x=pt.x(), y=pt.y(), bounds=owner.host.image_item.sceneBoundingRect(), magnification=AUTO_ZOOM
-        )
+            x=pt.x(), y=pt.y(), bounds=owner.host.image_item.sceneBoundingRect(), magnification=AUTO_ZOOM)
 
     def _candidate(self, pt):
         """The axes with the point being moved put at scene position `pt`."""
@@ -298,15 +289,13 @@ class SelectNewTool:
         move = {
             "origin": original.with_origin_at,
             "x": original.with_x_end_at,
-            "y": original.with_y_end_at,
-        }[self.which]
+            "y": original.with_y_end_at}[self.which]
         return move(pt.x(), pt.y())
 
     def _acceptable(self, candidate):
         image = self.owner.host.image
         return axes_acceptable(
-            axes=candidate, width=image.width(), height=image.height(), lengths=self.which != "origin"
-        )
+            axes=candidate, width=image.width(), height=image.height(), lengths=self.which != "origin")
 
     def _start_guide(self):
         """Two image-sized lines, drawn when the pointer moves: the line the other reference point
@@ -341,8 +330,7 @@ class SelectNewTool:
         if not self._acceptable(candidate):
             QMessageBox.warning(
                 host, "Select new point",
-                "That position would put an axis point off the image or make an axis too short.",
-            )
+                "That position would put an axis point off the image or make an axis too short.")
             return
         owner.cancel(message=None)
         if candidate == original:
@@ -428,8 +416,7 @@ class AxisTool:
         reach = 3 * math.hypot(w, h)
         seg = clip_segment(
             x1=x - reach * dx, y1=y - reach * dy, x2=x + reach * dx, y2=y + reach * dy,
-            left=0, top=0, right=w, bottom=h,
-        )
+            left=0, top=0, right=w, bottom=h)
         return None if seg is None else QLineF(*seg)
 
     def axis_point_position(self, which):
@@ -442,15 +429,13 @@ class AxisTool:
     def can_edit(self):
         return (
             self.host.state == State.TEMPLATE_EDIT and self.host.doc.axes is not None
-            and self.host.image is not None and self._active is None
-        )
+            and self.host.image is not None and self._active is None)
 
     def axis_point_near(self, global_pos):
         """Which axis point (if any) a right click at this screen position is near."""
         p = self.view.mapToScene(self.view.viewport().mapFromGlobal(global_pos))
         return nearest_axis_point(
-            axes=self.host.doc.axes, x=p.x(), y=p.y(), width=self.host.image.width(), height=self.host.image.height()
-        )
+            axes=self.host.doc.axes, x=p.x(), y=p.y(), width=self.host.image.width(), height=self.host.image.height())
 
     def edit_axis_point(self, which):
         """Change the data value(s) of an axis point, with the same popup used to define it (but
@@ -484,8 +469,7 @@ class AxisTool:
             new.validate()
         except ValueError:
             QMessageBox.warning(
-                self.host, "Edit axes", "A reference point must have a different value from the origin."
-            )
+                self.host, "Edit axes", "A reference point must have a different value from the origin.")
             return
         if new == a:
             self.host.show_message("No change.")
@@ -515,11 +499,9 @@ class AxisTool:
         host = self.host
         if (
             self._active is None and host.state == State.TEMPLATE_EDIT
-            and host.doc.axes is not None and host.image is not None
-        ):
+            and host.doc.axes is not None and host.image is not None):
             self.set_near(nearest_axis_point(
                 axes=host.doc.axes, x=scene_pt.x(), y=scene_pt.y(),
-                width=host.image.width(), height=host.image.height(),
-            ))
+                width=host.image.width(), height=host.image.height()))
         else:
             self.set_near(None)

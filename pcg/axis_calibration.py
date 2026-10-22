@@ -101,8 +101,7 @@ class AxisCalibration:
         t = dx * vx + dy * vy
         return (
             self.x0 + s / self.x_len * (self.x1 - self.x0),
-            self.y0 + t / self.y_len * (self.y1 - self.y0),
-        )
+            self.y0 + t / self.y_len * (self.y1 - self.y0))
 
     def contains(self, px, py):
         """True if the image position is inside the plot rectangle."""

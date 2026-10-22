@@ -50,8 +50,7 @@ def _basic_problems(data, kind):
     if image_data:
         problems.append(
             "contains image data (" + ", ".join(image_data) + "); the image must be referred to "
-            "by image_path and image_sha256 instead"
-        )
+            "by image_path and image_sha256 instead")
 
     if "image_path" in data and not (isinstance(data["image_path"], str) and data["image_path"]):
         problems.append("image_path must be a non-empty text value")

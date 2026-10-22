@@ -43,8 +43,7 @@ for name, obj in dict(
     QGraphicsPolygonItem=type("GPoly", (FakeItem,), {}), QGraphicsLineItem=type("GLine", (FakeItem,), {}),
     QGraphicsPathItem=type("GPath", (FakeItem,), {}), QGraphicsSimpleTextItem=Text,
     QBrush=lambda *a: None, QPen=lambda *a: None, QGraphicsItem=Anything(), Qt=Anything(),
-    QColor=lambda *a: a, QFont=lambda: Anything(), cosmetic_pen=lambda color, width: ("pen", width),
-).items():
+    QColor=lambda *a: a, QFont=lambda: Anything(), cosmetic_pen=lambda color, width: ("pen", width)).items():
     setattr(ov, name, obj)
 
 level = AC(ox=50, oy=400, angle=0, x_len=300, y_len=350, x0=0, y0=0, x1=300, y1=50)
@@ -88,7 +87,8 @@ print("drawing: ok")
 # on a level scan the ticks are where the old axis-aligned code put them
 lines = [e[1] for e in drawn(r._draw_axes, Document(axes=level)) if e[0] == "line"]
 assert (150.0, 400.0, 150.0, 404.5) in lines, lines  # X tick at 100 V, pointing down
-assert any(abs(l[0] - 50.0) < 1e-9 and abs(l[2] - 45.5) < 1e-9 and abs(l[1] - l[3]) < 1e-9 for l in lines), lines  # Y ticks go left
+# Y ticks go left
+assert any(abs(l[0] - 50.0) < 1e-9 and abs(l[2] - 45.5) < 1e-9 and abs(l[1] - l[3]) < 1e-9 for l in lines), lines
 print("ticks on a level scan: ok")
 
 # the power curve label sits at the last visible point
