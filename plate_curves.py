@@ -50,6 +50,7 @@ from PySide6.QtGui import (
     QPainterPath,
     QPen,
     QPixmap,
+    QPolygonF,
     QTransform,
 )
 from PySide6.QtWidgets import (
@@ -63,7 +64,7 @@ from PySide6.QtWidgets import (
     QGraphicsItem,
     QGraphicsLineItem,
     QGraphicsPathItem,
-    QGraphicsRectItem,
+    QGraphicsPolygonItem,
     QGraphicsScene,
     QGraphicsSimpleTextItem,
     QGraphicsView,
@@ -94,10 +95,12 @@ MAX_RECENT = 8  # entries kept in File > Open Recent
 WHEEL_ZOOM_STEP = 1.15  # zoom factor of one wheel notch (Ctrl/Cmd + wheel)
 AUTO_ZOOM = 5.0  # while defining axes, zoom this many times the "fit the image" size
 WINDOW_FRAME_HEIGHT = 32  # room for a window's title bar above its contents
-MARKER_RADIUS = 0.4  # radius of a picked point's circle, as a fraction of the label font size
-CROSSHAIR_MIN = 17  # smallest and largest size (logical pixels, odd) of the picking cursor
-CROSSHAIR_MAX = 129
+MARKER_SIZE = 49  # screen pixels across the picked-point circle and the picking cursor (odd)
 AUTO_ZOOM_MS = 1000  # duration of one automatic zoom / pan
+# Shortest allowed axis, as a fraction of the image width (X axis) or height (Y axis): short
+# reference distances make the calibration less accurate.
+MIN_AXIS_FRACTION = 0.2
+AXIS_TOO_SHORT = "Axis too short, use the farthest available reference point for greatest accuracy"
 
 # Keyboard shortcuts. Qt shows "Ctrl" as Cmd on macOS and swaps the keys itself.
 SC_SAVE = "Ctrl+S"
@@ -201,62 +204,119 @@ DEFINE_PROMPTS = [
     "Define axes (2/3): click a point ON THE X AXIS whose Plate Volts value you know "
     "(farther from the origin is more accurate).  Esc cancels.",
     "Define axes (3/3): click a point ON THE Y AXIS whose Plate milliamps value you know "
-    "(farther from the origin is more accurate).  Esc cancels.",
+    "(farther from the origin is more accurate). The point snaps to the guide line.  Esc cancels.",
 ]
 
 
 # --------------------------------------------------------------------------
 # Axis calibration (pixel <-> data conversion)
 # --------------------------------------------------------------------------
-# Steps 2 and 3 of defining axes: dialog title, units, the clicked point's coordinate, then the
-# pending-dict keys for the origin's pixel and value and for this point's pixel and value.
+# Steps 2 and 3 of defining axes: the title and the units of the value popup
 AXIS_POINT_STEPS = [
-    ("X axis reference point", X_UNITS, "x", "ox", "x0", "x1_px", "x1"),
-    ("Y axis reference point", Y_UNITS, "y", "oy", "y0", "y1_px", "y1"),
+    ("X axis reference point", X_UNITS),
+    ("Y axis reference point", Y_UNITS),
 ]
+
+
+def axis_directions(angle):
+    """Unit vectors (x, y) of the X axis and of the Y axis for a scan tilt of `angle` degrees
+    (counterclockwise as seen on the screen), in image pixel coordinates (y points down). The
+    Y axis is the X axis turned 90 degrees counterclockwise: straight up when angle is 0."""
+    a = math.radians(angle)
+    ux, uy = math.cos(a), -math.sin(a)
+    return (ux, uy), (uy, -ux)
 
 
 @dataclass
 class AxisCalibration:
-    """Linear mapping between image pixels (scene coordinates) and data values.
+    """The axes of the graph on the image: a rectangle that may be tilted (a tilted scan).
 
-    ox, oy      pixel location of the origin point
-    x0, y0      data values (volts, mA) at the origin point
-    x1_px, x1   pixel x and data value of a second point on the X axis
-    y1_px, y1   pixel y and data value of a second point on the Y axis
+    All positions and lengths are in image pixels: scene coordinates, where one unit is one
+    pixel of the image, x grows to the right and y grows downward (the pixel at column i, row j
+    spans i..i+1, j..j+1). Nothing here depends on the zoom or the window.
+
+    ox, oy      origin point
+    angle       direction of the X axis from the origin, in degrees, counterclockwise as seen on
+                the screen (0 = to the right; a scan whose X axis climbs to the right is positive)
+    x_len       distance from the origin to the X reference point (greater than 0)
+    y_len       signed distance from the origin to the Y reference point, along the Y axis (the
+                X axis turned 90 degrees counterclockwise); negative = on the other side
+    x0, y0      data values (volts, mA) at the origin
+    x1          volts at the X reference point
+    y1          mA at the Y reference point
     """
 
     ox: float
     oy: float
+    angle: float
+    x_len: float
+    y_len: float
     x0: float
     y0: float
-    x1_px: float
     x1: float
-    y1_px: float
     y1: float
 
     def validate(self):
-        if (
-            abs(self.x1_px - self.ox) < 1e-6
-            or abs(self.y1_px - self.oy) < 1e-6
-            or self.x1 == self.x0
-            or self.y1 == self.y0
-        ):
+        numbers = (self.ox, self.oy, self.angle, self.x_len, self.y_len, self.x0, self.y0, self.x1, self.y1)
+        if not all(math.isfinite(n) for n in numbers):
+            raise ValueError("Axis calibration values must be finite numbers.")
+        if self.x_len < 1e-6 or abs(self.y_len) < 1e-6 or self.x1 == self.x0 or self.y1 == self.y0:
             raise ValueError("Axis calibration points must be distinct.")
 
-    # data -> pixel
-    def x_to_px(self, volts):
-        return self.ox + (volts - self.x0) * (self.x1_px - self.ox) / (self.x1 - self.x0)
+    def directions(self):
+        """Unit vectors of the X axis and of the Y axis (see axis_directions)."""
+        return axis_directions(self.angle)
 
-    def y_to_py(self, ma):
-        return self.oy + (ma - self.y0) * (self.y1_px - self.oy) / (self.y1 - self.y0)
+    def x_end(self):
+        """The X reference point, (x, y) in image pixels."""
+        (ux, uy), _ = self.directions()
+        return self.ox + self.x_len * ux, self.oy + self.x_len * uy
 
-    # pixel -> data (use these for any later point/line/curve tools)
-    def px_to_x(self, px):
-        return self.x0 + (px - self.ox) * (self.x1 - self.x0) / (self.x1_px - self.ox)
+    def y_end(self):
+        """The Y reference point, (x, y) in image pixels."""
+        _, (vx, vy) = self.directions()
+        return self.ox + self.y_len * vx, self.oy + self.y_len * vy
 
-    def py_to_y(self, py):
-        return self.y0 + (py - self.oy) * (self.y1 - self.y0) / (self.y1_px - self.oy)
+    def corners(self):
+        """The four corners of the plot rectangle (origin, X end, far corner, Y end), (x, y) each."""
+        (ux, uy), (vx, vy) = self.directions()
+        fx = self.ox + self.x_len * ux + self.y_len * vx
+        fy = self.oy + self.x_len * uy + self.y_len * vy
+        return [(self.ox, self.oy), self.x_end(), (fx, fy), self.y_end()]
+
+    def data_range(self):
+        """(x_low, y_low, x_high, y_high): the data covered by the plot rectangle."""
+        x_lo, x_hi = sorted((self.x0, self.x1))
+        y_lo, y_hi = sorted((self.y0, self.y1))
+        return x_lo, y_lo, x_hi, y_hi
+
+    # data -> image pixels
+    def to_image(self, volts, ma):
+        """Image position (x, y) of a data point."""
+        (ux, uy), (vx, vy) = self.directions()
+        s = (volts - self.x0) / (self.x1 - self.x0) * self.x_len  # distance along the X axis
+        t = (ma - self.y0) / (self.y1 - self.y0) * self.y_len  # distance along the Y axis
+        return self.ox + s * ux + t * vx, self.oy + s * uy + t * vy
+
+    # image pixels -> data (use these for any later point/line/curve tools)
+    def to_data(self, px, py):
+        """Data point (volts, mA) at an image position."""
+        (ux, uy), (vx, vy) = self.directions()
+        dx, dy = px - self.ox, py - self.oy
+        s = dx * ux + dy * uy
+        t = dx * vx + dy * vy
+        return (
+            self.x0 + s / self.x_len * (self.x1 - self.x0),
+            self.y0 + t / self.y_len * (self.y1 - self.y0),
+        )
+
+    def contains(self, px, py):
+        """True if the image position is inside the plot rectangle."""
+        (ux, uy), (vx, vy) = self.directions()
+        dx, dy = px - self.ox, py - self.oy
+        s = dx * ux + dy * uy
+        t = dx * vx + dy * vy
+        return 0 <= s <= self.x_len and min(0.0, self.y_len) <= t <= max(0.0, self.y_len)
 
 
 # --------------------------------------------------------------------------
@@ -371,7 +431,7 @@ def file_sha256(path):
     return h.hexdigest()
 
 
-AXIS_FIELDS = ("ox", "oy", "x0", "y0", "x1_px", "x1", "y1_px", "y1")
+AXIS_FIELDS = ("ox", "oy", "angle", "x_len", "y_len", "x0", "y0", "x1", "y1")
 
 
 def _is_number(v):
@@ -704,9 +764,9 @@ class GraphView(QGraphicsView):
         self.setMouseTracking(True)
         self.viewport().setMouseTracking(True)
         self._picking = False
+        self._blocked = False  # picking, but the pointer is where a click would be refused
         self._space_down = False  # Space held: dragging pans
         self._animation = None  # running automatic zoom / pan, if any
-        self._marker_diameter = 0.0
         self._pan_start = None
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)  # so the arrow keys and Space work
         self._zoom_base = 1.0  # size the zoom limits are measured from (1.0 = original image size)
@@ -722,36 +782,35 @@ class GraphView(QGraphicsView):
 
     def set_picking(self, on):
         self._picking = on
+        self._blocked = False
         self._update_cursor()
+
+    def set_blocked(self, blocked):
+        """While picking: show the "not allowed" pointer instead of the crosshair."""
+        if blocked != self._blocked:
+            self._blocked = blocked
+            self._update_cursor()
 
     def _update_cursor(self):
         """Closed hand while panning, open hand while Space is held, a crosshair while picking
-        points, otherwise the standard arrow."""
+        points (a "not allowed" pointer where a click would be refused), otherwise the standard
+        arrow."""
         if self._pan_start is not None:
             self.viewport().setCursor(Qt.CursorShape.ClosedHandCursor)
         elif self._space_down:
             self.viewport().setCursor(Qt.CursorShape.OpenHandCursor)
+        elif self._picking and self._blocked:
+            self.viewport().setCursor(Qt.CursorShape.ForbiddenCursor)
         elif self._picking:
             self.viewport().setCursor(self._crosshair_cursor())
         else:
             self.viewport().unsetCursor()  # back to the standard arrow
 
-    def set_marker_diameter(self, diameter):
-        """Size (scene pixels) of a picked point's circle; the picking cursor matches it."""
-        self._marker_diameter = diameter
-        self._update_cursor()
-
-    def _crosshair_size(self):
-        """Size of the picking cursor: as big on the screen as a picked point's circle is at the
-        current zoom (within limits), and odd so that the lines cross in the middle of a pixel."""
-        size = round(self._marker_diameter * self.zoom_scale())
-        return max(CROSSHAIR_MIN, min(size, CROSSHAIR_MAX)) // 2 * 2 + 1
-
     def _crosshair_cursor(self):
         """A large crosshair: a thin dark line with a light edge so it shows on any background.
         Its hot spot (the default, the middle of the picture) is where the lines cross."""
         ratio = self.devicePixelRatioF()
-        size = self._crosshair_size()
+        size = MARKER_SIZE
         pixmap = QPixmap(round(size * ratio), round(size * ratio))
         pixmap.setDevicePixelRatio(ratio)
         pixmap.fill(Qt.GlobalColor.transparent)
@@ -812,14 +871,12 @@ class GraphView(QGraphicsView):
         if factor < 1 and current < lo * (1 - eps):
             return  # already beyond the shrink limit
         self.scale(factor, factor)
-        self._update_cursor()  # the picking cursor follows the zoom
 
     def fit_item(self, item):
         """Fit an item to the window, ignoring the zoom limits."""
         self.stop_animation()
         self.fitInView(item, Qt.AspectRatioMode.KeepAspectRatio)
         self._update_zoom_base()
-        self._update_cursor()
 
     def _update_zoom_base(self):
         """The baseline for the zoom limits is the original size, unless the current size is
@@ -876,7 +933,6 @@ class GraphView(QGraphicsView):
             self._animation = None
             animation.deleteLater()
             self._update_zoom_base()
-            self._update_cursor()
 
     def wheelEvent(self, event):
         """Ctrl + wheel (Cmd + wheel on macOS) zooms, Shift + wheel scrolls sideways, and the
@@ -986,6 +1042,7 @@ class MainWindow(QMainWindow):
         self._temp_items = []  # click markers shown while defining axes
         self._pick_step = None  # None = not defining axes, else 0..2
         self._pending = {}
+        self._snap_cross = None  # line across the Y snap guide that follows the pointer
 
         # Recently opened files (images, templates, .pcg graphs), remembered between runs
         self._settings = QSettings("PlateCurveGrapher", "PlateCurveGrapher")
@@ -1358,7 +1415,6 @@ class MainWindow(QMainWindow):
         m = 0.15 * max(img.width(), img.height())
         self.scene.setSceneRect(QRectF(-m, -m, img.width() + 2 * m, img.height() + 2 * m))
         self.view.resetTransform()
-        self.view.set_marker_diameter(diameter=2 * MARKER_RADIUS * self._font_px())
         self.fit_to_window()
         self._update_title()
 
@@ -1422,6 +1478,7 @@ class MainWindow(QMainWindow):
     def _cancel_define_axes(self, message):
         self._pick_step = None
         self._pending = {}
+        self._snap_cross = None
         self.view.set_picking(False)
         for m in self._temp_items:
             if m.scene() is not None:
@@ -1431,17 +1488,17 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(message)
 
     def _add_marker(self, pt):
-        r = self._font_px() * MARKER_RADIUS  # radius of the circle
+        """A circle with cross-hairs as long as its diameter, at a picked point. It has the
+        same size on the screen at any zoom, and the same size as the picking cursor. The
+        cross-hairs are children of the circle, so they go when it goes."""
+        r = MARKER_SIZE / 2  # screen pixels
         pen = self._cosmetic_pen(color=MARKER_COLOR, width=2)
-        m = QGraphicsEllipseItem(pt.x() - r, pt.y() - r, 2 * r, 2 * r)
+        m = QGraphicsEllipseItem(-r, -r, 2 * r, 2 * r)
+        m.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
+        m.setPos(pt)
         m.setPen(pen)
         m.setZValue(5)
-        # Cross-hairs as long as the circle's diameter, drawn the same way and removed with the
-        # circle (they are its children).
-        for x1, y1, x2, y2 in (
-            (pt.x() - r, pt.y(), pt.x() + r, pt.y()),
-            (pt.x(), pt.y() - r, pt.x(), pt.y() + r),
-        ):
+        for x1, y1, x2, y2 in ((-r, 0, r, 0), (0, -r, 0, r)):
             QGraphicsLineItem(x1, y1, x2, y2, m).setPen(pen)
         self.scene.addItem(m)
         self._temp_items.append(m)
@@ -1451,19 +1508,85 @@ class MainWindow(QMainWindow):
         """Where a scene point is on the screen, and how far a popup has to stay from it to
         clear the point's marker."""
         near = self.view.viewport().mapToGlobal(self.view.mapFromScene(pt))
-        marker_radius = self._font_px() * MARKER_RADIUS * self.view.zoom_scale()
-        return near, round(marker_radius) + 24
+        return near, MARKER_SIZE // 2 + 24
 
     def _drop_marker(self, marker):
         if marker in self._temp_items:
             self._temp_items.remove(marker)
         self.scene.removeItem(marker)
 
+    def _snap_axis_point(self, step, pt):
+        """The point picked for step 1 or 2 as it will be used, and its distance from the origin
+        along its axis (signed for the Y axis). The X point is used as clicked. The Y point is
+        snapped onto the line through the origin at right angles to the X axis."""
+        p = self._pending
+        dx, dy = pt.x() - p["ox"], pt.y() - p["oy"]
+        if step == 1:
+            return pt, math.hypot(dx, dy)
+        _, (vx, vy) = axis_directions(p["angle"])
+        d = dx * vx + dy * vy
+        return QPointF(p["ox"] + d * vx, p["oy"] + d * vy), d
+
+    def _min_axis_length(self, step):
+        """Shortest allowed axis for step 1 (X, against the image width) or 2 (Y, height)."""
+        return MIN_AXIS_FRACTION * (self.image.width() if step == 1 else self.image.height())
+
+    def _image_line(self, x, y, dx, dy):
+        """The part of the line through (x, y) with direction (dx, dy) that lies on the image,
+        as a QLineF, or None if none of it does."""
+        w, h = self.image.width(), self.image.height()
+        reach = 3 * math.hypot(w, h)
+        seg = clip_segment(
+            x1=x - reach * dx, y1=y - reach * dy, x2=x + reach * dx, y2=y + reach * dy,
+            left=0, top=0, right=w, bottom=h,
+        )
+        return None if seg is None else QLineF(*seg)
+
+    def _start_snap_guide(self):
+        """For the Y point: draw the line it snaps to (through the origin, at right angles to the
+        X axis, as long as the image) and a line across it that follows the pointer."""
+        p = self._pending
+        _, (vx, vy) = axis_directions(p["angle"])
+        guide = self._image_line(x=p["ox"], y=p["oy"], dx=vx, dy=vy)
+        if guide is not None:
+            item = QGraphicsLineItem(guide)
+            item.setPen(self._cosmetic_pen(color=MARKER_COLOR, width=1))
+            item.setZValue(4)
+            self.scene.addItem(item)
+            self._temp_items.append(item)
+        cross = QGraphicsLineItem()
+        cross.setPen(self._cosmetic_pen(color=MARKER_COLOR, width=2))
+        cross.setZValue(4)
+        cross.setVisible(False)  # shown when the pointer moves
+        self.scene.addItem(cross)
+        self._temp_items.append(cross)
+        self._snap_cross = cross
+
+    def _on_pick_hover(self, scene_pt):
+        """While picking the X or Y point: show the "not allowed" pointer where the axis would
+        be too short, and move the line across the snap guide to where the Y point would go."""
+        step = self._pick_step
+        if step == 0:
+            return
+        pt, length = self._snap_axis_point(step=step, pt=scene_pt)
+        self.view.set_blocked(abs(length) < self._min_axis_length(step))
+        if step == 2 and self._snap_cross is not None:
+            (ux, uy), _ = axis_directions(self._pending["angle"])
+            line = self._image_line(x=pt.x(), y=pt.y(), dx=ux, dy=uy)
+            self._snap_cross.setVisible(line is not None)
+            if line is not None:
+                self._snap_cross.setLine(line)
+
     def _on_view_clicked(self, pt):
         step = self._pick_step
         if step is None:
             return
         p = self._pending
+        if step > 0:
+            pt, length = self._snap_axis_point(step=step, pt=pt)
+            if abs(length) < self._min_axis_length(step):
+                QMessageBox.warning(self, "Define axes", AXIS_TOO_SHORT)
+                return
         marker = self._add_marker(pt)
         near, clearance = self._popup_anchor(pt=pt)  # popups must not cover the point
 
@@ -1481,27 +1604,31 @@ class MainWindow(QMainWindow):
             p.update(ox=pt.x(), oy=pt.y(), x0=vals[0], y0=vals[1])
 
         else:  # steps 1 and 2: the X and Y axis reference points
-            title, units, coord, o_px, o_val, px_key, val_key = AXIS_POINT_STEPS[step - 1]
+            title, units = AXIS_POINT_STEPS[step - 1]
             vals = ask_numbers(
                 parent=self, title=title, fields=[(f"{units}:", "")], near=near, clearance=clearance
             )
             if vals is None:
                 self._drop_marker(marker)  # stay on this step; click again
                 return
-            px = getattr(pt, coord)()
-            if abs(px - p[o_px]) < 2 or vals[0] == p[o_val]:
+            if vals[0] == p["x0" if step == 1 else "y0"]:
                 QMessageBox.warning(
-                    self,
-                    "Define axes",
-                    "This point must be a different position AND a different value from the origin.",
+                    self, "Define axes", "This point must have a different value from the origin."
                 )
                 self._drop_marker(marker)
                 return
-            p[px_key], p[val_key] = px, vals[0]
+            if step == 1:
+                # The X axis sets the tilt of the whole rectangle
+                angle = math.degrees(math.atan2(p["oy"] - pt.y(), pt.x() - p["ox"]))
+                p.update(angle=angle, x_len=length, x1=vals[0])
+            else:
+                p.update(y_len=length, y1=vals[0])
 
         if step < 2:
             self._pick_step = step + 1
             self.statusBar().showMessage(DEFINE_PROMPTS[step + 1])
+            if step == 1:
+                self._start_snap_guide()
             self._show_expected_point(step=step + 1)
             return
 
@@ -1532,26 +1659,35 @@ class MainWindow(QMainWindow):
         self._commit(message="Axis definitions removed. Template > Define axes is available again.")
 
     def _on_hover(self, scene_pt, vp_pos):
+        if self._pick_step is not None:
+            self._on_pick_hover(scene_pt)
+            self.view.hide_tip()
+            return
         a = self.doc.axes
-        if a is None or self.image is None or self._pick_step is not None:
+        if a is None or self.image is None:
             self.view.hide_tip()
             return
         sx, sy = scene_pt.x(), scene_pt.y()
-        x_lo, x_hi = sorted((a.ox, a.x1_px))
-        y_lo, y_hi = sorted((a.oy, a.y1_px))
-        if not (x_lo <= sx <= x_hi and y_lo <= sy <= y_hi):
+        if not a.contains(px=sx, py=sy):
             self.view.hide_tip()
             return
+        volts, ma = a.to_data(px=sx, py=sy)
         dec_v = reading_decimals(a=a.x0, b=a.x1)
         dec_i = reading_decimals(a=a.y0, b=a.y1)
-        text = f"{fmt_fixed(v=a.px_to_x(sx), decimals=dec_v)} V,  {fmt_fixed(v=a.py_to_y(sy), decimals=dec_i)} mA"
+        text = f"{fmt_fixed(v=volts, decimals=dec_v)} V,  {fmt_fixed(v=ma, decimals=dec_i)} mA"
         self.view.show_tip(text=text, vp_pos=vp_pos)
 
-    def _resistor_line_points(self):
-        """Scene endpoints of the resistor-loaded line: (0 V, B+/Ra mA) to (B+ V, 0 mA)."""
+    def _load_line_data_ends(self):
+        """Endpoints (volts, mA) of the load line, before it is clipped to the plot: a resistor
+        line runs from (0 V, B+/Ra mA) to (B+ V, 0 mA); a constant current line goes across the
+        whole plot."""
         a = self.doc.axes
-        ra, b = self.doc.load_line["ra_kohm"], self.doc.load_line["b_plus_v"]
-        return QPointF(a.x_to_px(0.0), a.y_to_py(b / ra)), QPointF(a.x_to_px(b), a.y_to_py(0.0))
+        ll = self.doc.load_line
+        if ll["kind"] == "resistor":
+            ra, b = ll["ra_kohm"], ll["b_plus_v"]
+            return (0.0, b / ra), (b, 0.0)
+        x_lo, _, x_hi, _ = a.data_range()
+        return (x_lo, ll["current_ma"]), (x_hi, ll["current_ma"])
 
     # ------------------------------------------------------ Max power curve
     def graph_max_power_curve(self):
@@ -1756,49 +1892,61 @@ class MainWindow(QMainWindow):
     def _draw_axes(self):
         a = self.doc.axes
         pen = self._cosmetic_pen(color=AXIS_COLOR, width=1.5)
-        self._overlay_line(x1=a.ox, y1=a.oy, x2=a.x1_px, y2=a.oy, pen=pen)
-        self._overlay_line(x1=a.ox, y1=a.oy, x2=a.ox, y2=a.y1_px, pen=pen)
+        (ux, uy), (vx, vy) = a.directions()
+        ex, ey = a.x_end()
+        fx, fy = a.y_end()
+        self._overlay_line(x1=a.ox, y1=a.oy, x2=ex, y2=ey, pen=pen)
+        self._overlay_line(x1=a.ox, y1=a.oy, x2=fx, y2=fy, pen=pen)
 
         fpx = self._font_px()
         tick = fpx * 0.45
         pad = fpx * 0.3
 
-        # X ticks hang below the axis, labels centered under them; Y ticks stick out to the
-        # left, labels right-aligned against them.
+        # X ticks stick out on the side of the X axis away from the plot (below it for a level
+        # scan), labels centered beyond them; Y ticks stick out to the left, labels right-aligned
+        # against them. Labels stay upright however the scan is tilted.
+        side = -1.0 if a.y_len > 0 else 1.0
+        xo, yo = side * vx, side * vy  # unit vector pointing away from the plot, from the X axis
+
+        def x_geometry(v, br):
+            x, y = a.to_image(volts=v, ma=a.y0)
+            lx, ly = x + (tick + pad) * xo, y + (tick + pad) * yo
+            return (x, y, x + tick * xo, y + tick * yo), (lx - br.width() / 2, ly if yo >= 0 else ly - br.height())
+
+        def y_geometry(v, br):
+            x, y = a.to_image(volts=a.x0, ma=v)
+            lx, ly = x - (tick + pad) * ux, y - (tick + pad) * uy
+            return (x, y, x - tick * ux, y - tick * uy), (lx - br.width(), ly - br.height() / 2)
+
         x_label_h = self._draw_ticks(
-            values=tick_values(a=a.x0, b=a.x1),
-            geometry=lambda v, br: (
-                (a.x_to_px(v), a.oy, a.x_to_px(v), a.oy + tick),
-                (a.x_to_px(v) - br.width() / 2, a.oy + tick + pad),
-            ),
-            extent=lambda br: br.height(),
-            pen=pen,
+            values=tick_values(a=a.x0, b=a.x1), geometry=x_geometry, extent=lambda br: br.height(), pen=pen
         )
         y_label_w = self._draw_ticks(
-            values=tick_values(a=a.y0, b=a.y1),
-            geometry=lambda v, br: (
-                (a.ox - tick, a.y_to_py(v), a.ox, a.y_to_py(v)),
-                (a.ox - tick - pad - br.width(), a.y_to_py(v) - br.height() / 2),
-            ),
-            extent=lambda br: br.width(),
-            pen=pen,
+            values=tick_values(a=a.y0, b=a.y1), geometry=y_geometry, extent=lambda br: br.width(), pen=pen
         )
 
+        # Axis titles: X centered beyond the X tick labels, Y beyond the Y tick labels, each turned
+        # to run along its axis.
         t = self._overlay_text(text=X_UNITS, bold=True)
         br = t.boundingRect()
-        t.setPos((a.ox + a.x1_px) / 2 - br.width() / 2, a.oy + tick + pad + x_label_h + pad)
+        gap = tick + pad + x_label_h + pad + br.height() / 2
+        tx, ty = (a.ox + ex) / 2 + gap * xo, (a.oy + ey) / 2 + gap * yo
+        t.setTransformOriginPoint(br.center())  # turn about the middle of the text
+        t.setRotation(-a.angle)
+        t.setPos(tx - br.center().x(), ty - br.center().y())
 
         t = self._overlay_text(text=Y_UNITS, bold=True)
         br = t.boundingRect()
-        cx = a.ox - tick - pad - y_label_w - pad - br.height() / 2
-        cy = (a.oy + a.y1_px) / 2
-        t.setRotation(-90)  # rotates about the item's top-left corner
-        t.setPos(cx - br.height() / 2, cy + br.width() / 2)
+        gap = tick + pad + y_label_w + pad + br.height() / 2
+        cx, cy = (a.ox + fx) / 2 - gap * ux, (a.oy + fy) / 2 - gap * uy
+        t.setTransformOriginPoint(br.center())  # turn about the middle of the text
+        t.setRotation(-(90 + a.angle))
+        t.setPos(cx - br.center().x(), cy - br.center().y())
 
     def _add_clipped(self, clip, z, make_child, pen):
-        """Add an overlay item (made by make_child(parent)) that is clipped to the rectangle
-        `clip`: an invisible rectangle with "clips children" set, holding the item as its child."""
-        clip_item = QGraphicsRectItem(clip)
+        """Add an overlay item (made by make_child(parent)) that is clipped to the polygon
+        `clip`: an invisible polygon with "clips children" set, holding the item as its child."""
+        clip_item = QGraphicsPolygonItem(clip)
         clip_item.setPen(QPen(Qt.PenStyle.NoPen))
         clip_item.setBrush(QBrush(Qt.BrushStyle.NoBrush))
         clip_item.setFlag(QGraphicsItem.GraphicsItemFlag.ItemClipsChildrenToShape, True)
@@ -1833,83 +1981,78 @@ class MainWindow(QMainWindow):
             biggest = max(biggest, extent(br))
         return biggest
 
-    def _plot_clip_rect(self):
-        """The rectangle defined by the points clicked when defining the axes (origin and the
-        X and Y reference points). Load lines and max power curves are clipped to it."""
-        a = self.doc.axes
-        return QRectF(QPointF(a.ox, a.oy), QPointF(a.x1_px, a.y1_px)).normalized()
+    def _plot_clip_polygon(self):
+        """The plot rectangle (a tilted scan makes it a tilted rectangle), found from the axes.
+        Load lines and max power curves are clipped to it."""
+        return QPolygonF([QPointF(x, y) for x, y in self.doc.axes.corners()])
 
     def _draw_load_line(self):
-        """Draw the DC load line, clipped to the axes rectangle."""
+        """Draw the DC load line, clipped to the plot rectangle."""
         a = self.doc.axes
         ll = self.doc.load_line
-        clip = self._plot_clip_rect()
-        if clip.isEmpty():
-            return
-        if ll["kind"] == "resistor":
-            # Ohm's law: I(mA) = (B+ - V) / Ra(kOhm), from (0 V, B+/Ra) to (B+ V, 0 mA)
-            p1, p2 = self._resistor_line_points()
-        else:
-            y = a.y_to_py(ll["current_ma"])
-            p1 = QPointF(clip.left(), y)
-            p2 = QPointF(clip.right(), y)
-
+        (v1, i1), (v2, i2) = self._load_line_data_ends()
+        p1 = QPointF(*a.to_image(volts=v1, ma=i1))
+        p2 = QPointF(*a.to_image(volts=v2, ma=i2))
         self._add_clipped(
-            clip=clip, z=2, make_child=lambda parent: QGraphicsLineItem(QLineF(p1, p2), parent),
+            clip=self._plot_clip_polygon(), z=2,
+            make_child=lambda parent: QGraphicsLineItem(QLineF(p1, p2), parent),
             pen=self._cosmetic_pen(color=LOAD_LINE_COLOR, width=LOAD_LINE_WIDTH),
         )
 
-        # Label (not clipped to the axes rectangle; only kept on the image)
-        seg = clip_segment(
-            x1=p1.x(), y1=p1.y(), x2=p2.x(), y2=p2.y(), left=clip.left(), top=clip.top(), right=clip.right(), bottom=clip.bottom()
-        )
+        # Label (not clipped to the plot rectangle; only kept on the image). The visible part of
+        # the line is found in data units, where the plot rectangle is upright.
+        x_lo, y_lo, x_hi, y_hi = a.data_range()
+        seg = clip_segment(x1=v1, y1=i1, x2=v2, y2=i2, left=x_lo, top=y_lo, right=x_hi, bottom=y_hi)
         if seg is None:
-            return  # no part of the line is inside the axes rectangle
+            return  # no part of the line is inside the plot rectangle
+        q1 = a.to_image(volts=seg[0], ma=seg[1])
+        q2 = a.to_image(volts=seg[2], ma=seg[3])
         pad = self._font_px() * 0.3
         if ll["kind"] == "resistor":
             # just above and to the right of the midpoint of the visible part of the line
             self._overlay_label(
                 text=f"Rp = {ll['ra_kohm']:g} k{OHM}", color=LOAD_LINE_COLOR,
-                position=lambda br: ((seg[0] + seg[2]) / 2 + pad, (seg[1] + seg[3]) / 2 - pad - br.height()),
+                position=lambda br: ((q1[0] + q2[0]) / 2 + pad, (q1[1] + q2[1]) / 2 - pad - br.height()),
             )
         else:
             # above the right-hand end of the line
+            right = q2 if q2[0] >= q1[0] else q1
             self._overlay_label(
                 text=f"Ip = {ll['current_ma']:g} mA", color=LOAD_LINE_COLOR,
-                position=lambda br: (seg[2] - br.width() - pad, seg[3] - pad - br.height()),
+                position=lambda br: (right[0] - br.width() - pad, right[1] - pad - br.height()),
             )
 
     def _draw_power_curve(self, watts):
-        """Draw I(mA) = 1000 * P / V, clipped to the axes rectangle (the label is not clipped)."""
+        """Draw I(mA) = 1000 * P / V, clipped to the plot rectangle (the label is not clipped)."""
         a = self.doc.axes
         w, h = self.image.width(), self.image.height()
-        clip = self._plot_clip_rect()
-        if clip.isEmpty():
-            return
+        x_lo, y_lo, x_hi, y_hi = a.data_range()
 
+        # Sample along the X axis about every half image pixel. Near 0 V the curve runs off to
+        # infinity; keep it within a limited distance of the plot.
         limit = 20.0 * max(w, h)
+        reach = limit * abs(a.y1 - a.y0) / abs(a.y_len)  # mA that is `limit` pixels along the Y axis
+        steps = max(2, math.ceil(a.x_len / 0.5))
         path = QPainterPath()
         started = False
         last_visible = None
-        x = clip.left()
-        step = 0.5
-        while x <= clip.right() + step:
-            v = a.px_to_x(x)
+        for i in range(steps + 1):
+            v = x_lo + (x_hi - x_lo) * i / steps
             if v > 0:
-                py = max(-limit, min(limit, a.y_to_py(1000.0 * watts / v)))
+                ma = 1000.0 * watts / v
+                x, y = a.to_image(volts=v, ma=max(a.y0 - reach, min(a.y0 + reach, ma)))
                 if not started:
-                    path.moveTo(x, py)
+                    path.moveTo(x, y)
                     started = True
                 else:
-                    path.lineTo(x, py)
-                if clip.contains(QPointF(x, py)):
-                    last_visible = (x, py)
+                    path.lineTo(x, y)
+                if y_lo <= ma <= y_hi:
+                    last_visible = (x, y)
             else:
                 started = False
-            x += step
 
         self._add_clipped(
-            clip=clip, z=1, make_child=lambda parent: QGraphicsPathItem(path, parent),
+            clip=self._plot_clip_polygon(), z=1, make_child=lambda parent: QGraphicsPathItem(path, parent),
             pen=self._cosmetic_pen(color=POWER_CURVE_COLOR, width=POWER_CURVE_WIDTH),
         )
 
