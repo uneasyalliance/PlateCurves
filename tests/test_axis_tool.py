@@ -37,6 +37,8 @@ view = types.SimpleNamespace(
     animate_to=lambda **k: log.append(("zoom", k.get("x"), k.get("y"), k.get("magnification"))),
     viewport=lambda: types.SimpleNamespace(mapToGlobal=lambda p: ("global", p), mapFromGlobal=lambda pos: pos),
     mapFromScene=lambda pt: (pt.x(), pt.y()),
+    viewport_point=lambda x, y: (x, y),  # the screen is the image, unzoomed
+    viewport_point_of_global=lambda pos: clicked[0],
     mapToScene=lambda p: PF(*clicked[0]))
 clicked = [(0.0, 0.0)]
 scene = FakeScene()
@@ -337,6 +339,16 @@ reset(axes=level)
 made.clear(); dropped.clear()
 hover(200, 200)  # away from every point
 assert tool.near_point is None and made == [] and log == []
+hover(50 + 25, 400)  # just outside the blue circle (radius 24.5): not near
+assert tool.near_point is None and made == []
+hover(50 + 24, 400)
+assert tool.near_point == "origin" and made == [(50, 400)]
+hover(200, 200)
+made.clear(); dropped.clear()
+host.doc.axes = level
+for pos, expect in (((60, 390), "origin"), ((50 + 25, 400), None), ((350, 400 - 24), "x"), ((200, 200), None)):
+    clicked[0] = pos  # a right click at this screen position (the screen is the image here)
+    assert tool.axis_point_near(pos) == expect, pos
 hover(60, 390)  # near the origin, axes visible: the circle, no redraw
 assert tool.near_point == "origin" and made == [(50, 400)] and log == []
 hover(62, 388)

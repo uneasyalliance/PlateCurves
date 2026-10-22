@@ -4,7 +4,6 @@ import os
 
 from PySide6.QtGui import QAction, QKeySequence
 
-from .electrical_limits import ELECTRICAL_LIMITS
 from .filekinds import OPEN_KINDS
 from .shortcuts import SC_CLOSE, SC_FIT, SC_QUIT, SC_SAVE, SC_SAVE_AS, SC_ZOOM_IN, SC_ZOOM_OUT
 
@@ -20,12 +19,25 @@ def add_action(parent, menu, text, slot, shortcut=None):
     return act
 
 
+def add_entries(parent, menu, entries):
+    """Fill `menu` with modes.MenuEntry items (None = separator); a checkable item shows its state."""
+    for entry in entries:
+        if entry is None:
+            menu.addSeparator()
+            continue
+        act = add_action(parent=parent, menu=menu, text=entry.text, slot=entry.slot)
+        act.setEnabled(entry.enabled)
+        if entry.checked is not None:
+            act.setCheckable(True)
+            act.setChecked(entry.checked)
+
+
 class AppMenus:
     """Builds the menu bar of `window` and keeps it right for the mode. The window must have
     these methods: open_file(kind=), open_recent(path), clear_recent(), save, save_as, close_file, close,
-    start_define_axes, toggle_axes_visible, define_limit(limit), remove_limit(limit),
-    toggle_limit_visible(limit), draw_resistor_load_line, draw_constant_current_load_line,
-    clear_load_line, zoom_in, zoom_out, fit_to_window, show_about, show_mouse_help, show_keyboard_help.
+    draw_resistor_load_line, draw_constant_current_load_line, clear_load_line, zoom_in, zoom_out,
+    fit_to_window, show_about, show_mouse_help, show_keyboard_help (the Graph menu's items call
+    whatever its entries say).
     Which menus and items are on or enabled is decided by the modes (modes.MenuState), not here."""
 
     def __init__(self, window):
@@ -44,24 +56,9 @@ class AppMenus:
         file_menu.addSeparator()
         self._add(menu=file_menu, text="Quit", slot=w.close, shortcut=SC_QUIT)
 
-        # "Graph" menu: the axes and the electrical limits (Template and Load Line modes; "Define axes"
-        # only in Template mode)
-        self._graph_menu = graph_menu = mb.addMenu("&Graph")
-        self._define_axes_act = self._add(menu=graph_menu, text="Define axes", slot=w.start_define_axes)
-        self._define_axes_separator = graph_menu.addSeparator()
-        self._show_axes_act = self._add(menu=graph_menu, text="Show axes", slot=w.toggle_axes_visible)
-        self._show_axes_act.setCheckable(True)
-        self._limit_acts = []  # (limit, define, remove, show) for each of ELECTRICAL_LIMITS
-        for limit in ELECTRICAL_LIMITS:
-            graph_menu.addSeparator()
-            define = self._add(
-                menu=graph_menu, text=limit.define_text, slot=lambda limit=limit: w.define_limit(limit))
-            remove = self._add(
-                menu=graph_menu, text=limit.remove_text, slot=lambda limit=limit: w.remove_limit(limit))
-            show = self._add(
-                menu=graph_menu, text=limit.show_text, slot=lambda limit=limit: w.toggle_limit_visible(limit))
-            show.setCheckable(True)
-            self._limit_acts.append((limit, define, remove, show))
+        # "Graph" menu: the axes and the electrical limits (Template and Load Line modes). Its items come
+        # from the mode (graph_menu_entries) and are rebuilt by update().
+        self._graph_menu = mb.addMenu("&Graph")
 
         # "Load Line" menu: DC load line items (Template and Load Line modes)
         self._load_line_top_menu = load_menu = mb.addMenu("&Load Line")
@@ -110,21 +107,12 @@ class AppMenus:
             self._recent_menu.addAction(clear_act)
         self._recent_menu.setEnabled(bool(paths))
 
-    def update(self, menu_state, can_save, can_save_as):
-        """Put on the menu bar the menus the mode wants and enable / gray out the items.
-        `menu_state` is a modes.MenuState; the rules for it are in the modes."""
+    def update(self, menu_state, graph_entries, can_save, can_save_as):
+        """Put on the menu bar the menus the mode wants, fill the Graph menu with `graph_entries` and
+        enable / gray out the items. `menu_state` is a modes.MenuState; the rules for both are in the
+        modes."""
         self._refresh_menubar(menu_state.menus)
-
-        self._define_axes_act.setVisible(menu_state.define_axes_item)
-        self._define_axes_separator.setVisible(menu_state.define_axes_item)
-        self._define_axes_act.setEnabled(menu_state.define_axes)
-        self._show_axes_act.setEnabled(menu_state.show_axes)
-        self._show_axes_act.setChecked(menu_state.axes_visible)
-        for (_limit, define, remove, show), state in zip(self._limit_acts, menu_state.limits):
-            define.setEnabled(state.can_define)
-            remove.setEnabled(state.defined)
-            show.setEnabled(state.defined)
-            show.setChecked(state.visible)
+        self._fill_graph_menu(graph_entries)
 
         # The submenu is replaced by a plain disabled item when drawing isn't available
         can_draw = menu_state.can_draw
@@ -137,6 +125,13 @@ class AppMenus:
         self._save_act.setEnabled(can_save)
         self._save_as_act.setEnabled(can_save_as)
         self._close_act.setEnabled(menu_state.close)
+
+    def _fill_graph_menu(self, entries):
+        menu = self._graph_menu
+        for act in menu.actions():
+            menu.removeAction(act)
+            act.deleteLater()
+        add_entries(parent=self.window, menu=menu, entries=entries)
 
     def _refresh_menubar(self, names):
         """Put exactly these menus on the menu bar, in order.

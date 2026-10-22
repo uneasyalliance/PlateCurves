@@ -18,6 +18,7 @@ from .geometry import clip_segment, tick_values
 from .style import (
     AXIS_COLOR,
     LOAD_LINE_COLOR,
+    LOAD_LINE_HIGHLIGHT_COLOR,
     LOAD_LINE_WIDTH,
     POWER_CURVE_COLOR,
     POWER_CURVE_WIDTH,
@@ -30,6 +31,7 @@ class OverlayRenderer:
         self.doc = None  # the document and image being drawn (set by redraw)
         self.image = None
         self._items = []  # the overlay items now in the scene
+        self._load_line_highlighted = False
         self._limit_drawers = {
             POWER.key: self._draw_power_curve, VOLTAGE.key: self._draw_voltage_line,
             CURRENT.key: self._draw_current_line}
@@ -64,10 +66,12 @@ class OverlayRenderer:
         """The scene was cleared (a new image): its items are gone, so forget them."""
         self._items.clear()
 
-    def redraw(self, doc, image, axes_forced):
+    def redraw(self, doc, image, axes_forced, load_line_highlighted=False):
         """Rebuild every overlay from the document. The axes are drawn when `doc.axes_visible`, or
-        when `axes_forced` (the pointer is near an axis point)."""
+        when `axes_forced` (the pointer is near an axis point). The load line is brighter when
+        `load_line_highlighted` (the pointer is on it)."""
         self.doc, self.image = doc, image
+        self._load_line_highlighted = load_line_highlighted
         for it in self._items:
             if it.scene() is not None:
                 self.scene.removeItem(it)
@@ -187,7 +191,9 @@ class OverlayRenderer:
         self._add_clipped(
             clip=self._plot_clip_polygon(), z=2,
             make_child=lambda parent: QGraphicsLineItem(QLineF(p1, p2), parent),
-            pen=cosmetic_pen(color=LOAD_LINE_COLOR, width=LOAD_LINE_WIDTH))
+            pen=cosmetic_pen(
+                color=LOAD_LINE_HIGHLIGHT_COLOR if self._load_line_highlighted else LOAD_LINE_COLOR,
+                width=LOAD_LINE_WIDTH))
 
         # Label (not clipped to the plot rectangle; only kept on the image). The visible part of
         # the line is found in data units, where the plot rectangle is upright.

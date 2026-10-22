@@ -49,7 +49,8 @@ def make_window(mode_id=S.TEMPLATE, axes=cal, **doc_kw):
         forget=lambda: f.calls.append("forget"), redraw=lambda **k: f.redraws.append(k))
     w.scene = types.SimpleNamespace(clear=lambda: None, setSceneRect=lambda r: None)
     w.view = types.SimpleNamespace(
-        hide_tip=lambda: f.calls.append("hide_tip"), show_tip=lambda **k: f.calls.append(("tip", k["text"])))
+        hide_tip=lambda: f.calls.append("hide_tip"), show_tip=lambda **k: f.calls.append(("tip", k["text"])),
+        viewport_point=lambda x, y: (x, y), viewport_point_of_global=lambda pos: (-1000, -1000))
     w._set_image = lambda img: f.calls.append(("set_image", w.doc.title_name))
     w.mode = mode_for(mode_id, w)
     if hasattr(w.mode, "axis_tool"):
@@ -245,7 +246,7 @@ class Menu:
 
 
 mw.QMenu = Menu
-mw.add_action = lambda parent, menu, text, slot, shortcut=None: menu.items.append(text)
+mw.add_entries = lambda parent, menu, entries: menu.items.extend("--" if e is None else e.text for e in entries)
 clicked = [(0.0, 0.0)]
 tool_calls = []
 
@@ -258,7 +259,7 @@ def menu(mode_id, axes, pw=False, at=(200, 200), axes_visible=True, power_visibl
     near = None
     if axes is not None:
         from pcg.axis_calibration import nearest_axis_point
-        near = nearest_axis_point(axes=axes, x=at[0], y=at[1], width=450, height=450)
+        near = nearest_axis_point(points=axes.axis_points(), x=at[0], y=at[1], radius=24.5)
     w.f.axis_tool.axis_point_near = lambda pos: near
     Menu.last = None
     w._show_context_menu("pos")
@@ -266,22 +267,23 @@ def menu(mode_id, axes, pw=False, at=(200, 200), axes_visible=True, power_visibl
 
 
 level = AC(ox=50, oy=400, angle=0, x_len=300, y_len=350, x0=0, y0=0, x1=300, y1=50)
-GENERAL = ["Hide axes", "--", "Define max power", "Define max voltage", "Define max current"]
-assert menu(S.TEMPLATE, None) == ["Define Axes"]
+GENERAL = [
+    "Hide axes", "--", "Define max power", "Show max power curve", "--", "Define max voltage", "Show max voltage line",
+    "--", "Define max current", "Show max current line"]
+assert menu(S.TEMPLATE, None)[0] == "Define axes" and len(menu(S.TEMPLATE, None)) == len(GENERAL)
 assert menu(S.TEMPLATE, level) == GENERAL
-assert menu(S.TEMPLATE, level, pw=True) == [
-    "Hide axes", "Hide max power curve", "--", "Remove max power", "Define max voltage", "Define max current"]
-assert menu(S.TEMPLATE, level, axes_visible=False, power_visible=False, pw=True)[:2] == [
-    "Show axes", "Show max power curve"]
-# near an axis point: only the commands for that point
+assert menu(S.TEMPLATE, level, pw=True)[:4] == ["Hide axes", "--", "Remove max power", "Show max power curve"]
+assert menu(S.TEMPLATE, level, axes_visible=False, power_visible=False, pw=True)[0] == "Show axes"
+# on an axis point: only the commands for that point
 assert menu(S.TEMPLATE, level, at=(60, 395)) == ["Edit origin", "Select new origin"]
 assert menu(S.TEMPLATE, level, at=(340, 420), axes_visible=False) == [
     "Edit X axis reference point", "Select new X axis reference point"]
 assert menu(S.TEMPLATE, level, at=(45, 60)) == ["Edit Y axis reference point", "Select new Y axis reference point"]
-# Load Line mode has no axis point menu: near a point it is the general menu
-assert menu(S.LOAD_LINE, level, pw=True, at=(60, 395)) == [
-    "Hide axes", "Hide max power curve", "--", "Remove max power", "Define max voltage", "Define max current"]
-assert menu(S.LOAD_LINE, None) is None  # nothing to offer: no menu is shown
+assert menu(S.TEMPLATE, level, at=(100, 395)) == GENERAL  # beyond the circle's radius
+# Load Line mode has no axis point menu: on a point it is the general menu
+assert menu(S.LOAD_LINE, level, pw=True, at=(60, 395))[:4] == [
+    "Hide axes", "--", "Remove max power", "Show max power curve"]
+assert menu(S.LOAD_LINE, None)[0] == "Define max power"  # no axes: nothing but the grayed-out items
 assert menu(S.EMPTY, level) is None
 assert menu(S.TEMPLATE, level, picking=True) is None  # not while picking
 for st in (S.TEMPLATE, S.LOAD_LINE):  # nothing ever offers to remove the axes

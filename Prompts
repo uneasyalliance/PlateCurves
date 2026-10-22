@@ -216,6 +216,31 @@ you implementing this all in one go. Let me know if this is all ok,
 but don't implement yet.
 
 ----
+test_real_qt.py passes. The things you mention to try also work.
+
+Some changes:
+
+Only show one of "Define / Remove Max (power, voltage, current)" in Graph menu
+Gray out "Show Max (power, voltage, current)" in Graph menu if not defined
+Only show one of "Define / Show / Hide" axes in Graph menu
+make general context menu on the graph identical to the Main menu Graph menu
+
+reduce the axis control point edit/context menu hit test to a radius
+equal to the blue circle indicator.
+
+while near enough to the load line for the context menu to be active,
+show the line brighter in the same color.
+----
+to be consistent, instead of "Show/Hide Axes" us "Show Axes" with or
+without a check mark.
+
+The lighter blue indicator for nearness to the load line doesn't look
+great. Instead how about keeping the line the same color, with a
+lighter gradient of 2 line widths on either side of the line? Come
+back with your implementation ideas, don't implement yet.
+
+
+----
 
 FUTURE:
 AC load line

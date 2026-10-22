@@ -16,7 +16,7 @@ import tempfile
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from PySide6.QtCore import QPointF, QSettings, Qt, QTimer  # noqa: E402
+from PySide6.QtCore import QPoint, QPointF, QSettings, Qt, QTimer  # noqa: E402
 from PySide6.QtGui import QColor, QImage  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import (  # noqa: E402
@@ -53,11 +53,15 @@ for _name in ("warning", "question", "information", "critical", "about"):
 recent.QSettings = lambda *a: QSettings(os.path.join(tmp, "settings.ini"), QSettings.Format.IniFormat)
 
 menus_seen = []
+menu_states = []  # (text, enabled, checked) of every item, separators as None
 
 
 class CaptureMenu(QMenu):
     def exec(self, *args):  # the right-click menu: record it instead of running it
         menus_seen.append([a.text() for a in self.actions() if not a.isSeparator()])
+        menu_states.append([
+            None if a.isSeparator() else (a.text(), a.isEnabled(), a.isChecked() if a.isCheckable() else None)
+            for a in self.actions()])
 
 
 main_window.QMenu = CaptureMenu
@@ -76,6 +80,17 @@ def settle():
 
 
 GRAPH_MODE_MENUS = {"File", "Graph", "Load Line", "View", "Help"}
+
+
+def graph_items(win):
+    """The Graph menu's items by text."""
+    return {act.text(): act for act in win.menus._graph_menu.actions() if act.text()}
+
+
+def graph_states(win):
+    return [
+        None if a.isSeparator() else (a.text(), a.isEnabled(), a.isChecked() if a.isCheckable() else None)
+        for a in win.menus._graph_menu.actions()]
 
 
 def top_menus(win):
@@ -115,9 +130,9 @@ win.open_file(IMAGE_FILE, image_path)
 settle()
 assert win.mode_id == ModeId.TEMPLATE and win.image_item is not None
 assert top_menus(win) == GRAPH_MODE_MENUS, top_menus(win)
-graph_items = {act.text(): act for act in win.menus._graph_menu.actions() if act.text()}
-assert graph_items["Define axes"].isVisible() and graph_items["Define axes"].isEnabled()
-assert not graph_items["Show axes"].isEnabled() and not graph_items["Define max power"].isEnabled()
+items = graph_items(win)  # no axes yet: only "Define axes" is usable, and only one axes item is shown
+assert items["Define axes"].isEnabled() and "Hide axes" not in items and "Show axes" not in items
+assert not items["Define max power"].isEnabled() and not items["Show max power curve"].isEnabled()
 print("open image: ok")
 
 # ================================================================ defining the axes with real clicks
@@ -132,23 +147,32 @@ assert a is not None and not win.mode.axis_tool.picking, "the three clicks did n
 assert abs(a.ox - 50) < 3 and abs(a.oy - 400) < 3 and abs(a.angle) < 1.5, a
 assert abs(a.x_len - 300) < 4 and abs(abs(a.y_len) - 350) < 4, a
 assert (a.x0, a.y0, a.x1, a.y1) == (0.0, 0.0, 300.0, 50.0) and win.doc.modified
-graph_items = {act.text(): act for act in win.menus._graph_menu.actions() if act.text()}
-assert not graph_items["Define axes"].isEnabled() and graph_items["Show axes"].isChecked()
-assert graph_items["Define max voltage"].isEnabled() and not graph_items["Remove max voltage"].isEnabled()
+items = graph_items(win)
+assert "Define axes" not in items and "Show axes" not in items and items["Hide axes"].isEnabled()
+assert items["Define max voltage"].isEnabled() and "Remove max voltage" not in items
+assert not items["Show max voltage line"].isEnabled()  # grayed out until it is defined
 print("define axes: ok")
 
 # ================================================================ hover circle and the right-click menu
 before = circles(win)
-win.mode.axis_tool.update_near(QPointF(a.ox + 10, a.oy - 10))
+origin_vp = win.view.viewport_point(a.ox, a.oy)  # on the screen, the blue circle has a radius of 24.5 pixels
+win.mode.axis_tool.update_near(win.view.mapToScene(round(origin_vp[0]) + 20, round(origin_vp[1])))
+assert win.mode.axis_tool.near_point == "origin" and circles(win) == before + 1
+win.mode.axis_tool.update_near(win.view.mapToScene(round(origin_vp[0]) + 30, round(origin_vp[1])))
+assert win.mode.axis_tool.near_point is None and circles(win) == before
+win.mode.axis_tool.update_near(win.view.mapToScene(round(origin_vp[0]) + 10, round(origin_vp[1]) - 10))
 assert win.mode.axis_tool.near_point == "origin" and circles(win) == before + 1
 win.mode.axis_tool.update_near(QPointF(200, 200))
 assert win.mode.axis_tool.near_point is None and circles(win) == before
-global_pos = win.view.viewport().mapToGlobal(win.view.mapFromScene(QPointF(a.ox + 5, a.oy - 5)))
+global_pos = win.view.viewport().mapToGlobal(win.view.mapFromScene(QPointF(a.ox, a.oy)))
 win._show_context_menu(global_pos)
+far_pos = win.view.viewport().mapToGlobal(win.view.mapFromScene(QPointF(a.ox, a.oy)) + QPoint(30, 0))
 name = AXIS_POINT_NAMES["origin"]
 assert menus_seen[-1] == [f"Edit {name}", f"Select new {name}"], menus_seen  # only the point's commands
-win._show_context_menu(win.view.viewport().mapToGlobal(win.view.mapFromScene(QPointF(200, 200))))
-assert menus_seen[-1] == ["Hide axes", "Define max power", "Define max voltage", "Define max current"], menus_seen
+win._show_context_menu(far_pos)  # outside the circle: the general menu, identical to the Graph menu
+assert menu_states[-1] == graph_states(win), (menu_states[-1], graph_states(win))
+assert menus_seen[-1] == ["Hide axes", "Define max power", "Show max power curve", "Define max voltage",
+                          "Show max voltage line", "Define max current", "Show max current line"], menus_seen
 print("hover circle and context menu: ok")
 
 # ================================================================ Select new (X point), with a real click
@@ -176,10 +200,13 @@ answers[:] = [[2.0]]
 win.define_limit(POWER)
 assert (win.doc.max_voltage, win.doc.max_current, win.doc.power_watts) == (150.0, 20.0, 2.0)
 assert len(win.scene.items()) > items_before + 3  # a clipped line (and a label) for each
-graph_items = {act.text(): act for act in win.menus._graph_menu.actions() if act.text()}
-assert graph_items["Remove max voltage"].isEnabled() and graph_items["Show max power curve"].isChecked()
+items = graph_items(win)
+assert items["Remove max voltage"].isEnabled() and "Define max voltage" not in items
+assert items["Show max power curve"].isEnabled() and items["Show max power curve"].isChecked()
 win.toggle_limit_visible(CURRENT)
-assert not win.doc.current_visible and not win.menus._limit_acts[2][3].isChecked()
+assert not win.doc.current_visible and not graph_items(win)["Show max current line"].isChecked()
+win._show_context_menu(far_pos)
+assert menu_states[-1] == graph_states(win)
 win.remove_limit(CURRENT)
 win.remove_limit(POWER)
 assert win.doc.max_current is None and win.doc.power_watts is None
@@ -234,8 +261,8 @@ assert "(Untitled)" in win2.windowTitle() and not win2.doc.modified
 assert top_menus(win2) == GRAPH_MODE_MENUS, top_menus(win2)
 assert not hasattr(win2.mode, "axis_tool")  # no axis editing once the template is opened
 assert len(win2.scene.items()) > 1  # the overlays were drawn
-graph_items = {act.text(): act for act in win2.menus._graph_menu.actions() if act.text()}
-assert not graph_items["Define axes"].isVisible() and graph_items["Define max power"].isEnabled()
+items = graph_items(win2)
+assert "Define axes" not in items and items["Define max power"].isEnabled() and items["Hide axes"].isEnabled()
 print("open template: ok")
 
 # ================================================================ load line, save, reopen
@@ -252,6 +279,13 @@ on_line = a2.to_image(volts=250, ma=25)
 near_line = win2.view.viewport().mapToGlobal(win2.view.mapFromScene(QPointF(*on_line)))
 win2._show_context_menu(near_line)
 assert menus_seen[-1] == ["Delete DC load line"], menus_seen
+win2.mode.hover(QPointF(*on_line))  # the pointer on the line: drawn brighter
+assert win2.mode.load_line_highlighted() is True
+win2.mode.hover(QPointF(on_line[0] - 60, on_line[1] + 60))
+assert win2.mode.load_line_highlighted() is False
+win2.mode.hover(QPointF(*on_line))
+win2.mode.pointer_left_viewport()
+assert win2.mode.load_line_highlighted() is False
 far = win2.view.viewport().mapToGlobal(win2.view.mapFromScene(QPointF(on_line[0] - 60, on_line[1] + 60)))
 win2._show_context_menu(far)
 assert "Define max power" in menus_seen[-1] and "Delete DC load line" not in menus_seen[-1], menus_seen

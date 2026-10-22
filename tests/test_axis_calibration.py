@@ -7,7 +7,6 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from pcg import axis_calibration  # noqa: E402
 from pcg.axis_calibration import (  # noqa: E402
     AxisCalibration as AC,
     axes_acceptable,
@@ -75,11 +74,12 @@ for bad in (dict(x_len=0.0), dict(x_len=-5.0), dict(y_len=0.0), dict(x1=0.0), di
     raise AssertionError(("validate accepted", bad))
 print("calibration math: ok")
 
-# ---------------------------------------------------------------- hit test (within 10% of the width / height)
-near = lambda cal, x, y: nearest_axis_point(axes=cal, x=x, y=y, width=450, height=450)
-assert axis_calibration.NEAR_FRACTION == 0.10
-assert near(level, 95, 355) == "origin"  # 10% of 450 = 45, the edge counts
-assert near(level, 50 + 45.1, 400) is None and near(level, 50, 400 - 45.1) is None
+# ---------------------------------------------------------------- hit test (within a radius of the point)
+near = lambda cal, x, y: nearest_axis_point(points=cal.axis_points(), x=x, y=y, radius=24.5)
+assert level.axis_points() == {"origin": (50, 400), "x": level.x_end(), "y": level.y_end()}
+assert near(level, 50 + 24.5, 400) == "origin"  # the edge of the circle counts
+assert near(level, 50 + 24.6, 400) is None and near(level, 50, 400 - 24.6) is None
+assert near(level, 50 + 17, 400 - 17) == "origin" and near(level, 50 + 18, 400 - 18) is None  # a radius, not a box
 assert near(level, 340, 420) == "x" and near(level, 45, 60) == "y" and near(level, 200, 200) is None
 short = AC(ox=50, oy=400, angle=0, x_len=20, y_len=350, x0=0, y0=0, x1=300, y1=50)  # origin and X point close
 assert near(short, 62, 400) == "x" and near(short, 56, 400) == "origin"  # the nearest one wins

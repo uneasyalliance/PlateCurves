@@ -12,7 +12,9 @@ their items are enabled (`menu_state()`).
 
 The host is the main window. The modes use its attributes doc, image, view and scene and the methods
 save(), set_mode(mode_id), set_modified(modified) and commit(message=)."""
+from collections.abc import Callable
 from dataclasses import dataclass
+from typing import NamedTuple
 
 from PySide6.QtWidgets import QMessageBox
 
@@ -31,26 +33,22 @@ UNTITLED_TEMPLATE = "(Untitled template)"
 UNTITLED_GRAPH = "(Untitled)"
 
 
-@dataclass(frozen=True)
-class LimitMenuState:
-    """The Graph menu items of one electrical limit (max power, max voltage or max current)."""
+class MenuEntry(NamedTuple):
+    """One item of a menu built from the modes' answers (the Graph menu and the right-click menus)."""
 
-    can_define: bool = False  # Define ... (needs axes)
-    defined: bool = False  # Remove ... and Show ... are enabled
-    visible: bool = True  # the Show ... item is checked
+    text: str
+    slot: Callable
+    enabled: bool = True
+    checked: bool | None = None  # None = not a checkable item
 
 
 @dataclass(frozen=True)
 class MenuState:
     """The menu bar for a mode: `menus` are the top-level menus present, in order ("file", "graph",
-    "load_line", "view", "help"); the other fields say which items are shown, enabled or checked."""
+    "load_line", "view", "help"); the other fields say which items are enabled. (The contents of the
+    Graph menu come from `graph_menu_entries()`.)"""
 
     menus: tuple
-    define_axes_item: bool = False  # Graph > Define axes is present at all (Template mode only)
-    define_axes: bool = False  # ... and enabled
-    show_axes: bool = False  # Graph > Show axes is enabled
-    axes_visible: bool = True  # ... and checked
-    limits: tuple = ()  # a LimitMenuState for each of ELECTRICAL_LIMITS, in order
     can_draw: bool = False  # Load Line > Draw DC Load Line
     clear_load_line: bool = False
     close: bool = False  # File > Close
@@ -96,6 +94,10 @@ class EmptyMode:
         """True if the axes are to be drawn even if they are hidden."""
         return False
 
+    def load_line_highlighted(self):
+        """True if the load line is to be drawn brighter (the pointer is on it)."""
+        return False
+
     def handle_escape(self):
         """Esc was pressed. Returns True if it was used."""
         return False
@@ -104,8 +106,13 @@ class EmptyMode:
         """The pointer moved over the image. Returns the tooltip text, or None for no tooltip."""
         return None
 
+    def graph_menu_entries(self):
+        """The items of the Graph menu (MenuEntry, None for a separator). The general right-click menu
+        is the same list."""
+        return []
+
     def context_menu_entries(self, global_pos):
-        """The right-click menu as a list of (text, slot), with None for a separator."""
+        """The right-click menu as a list of MenuEntry, with None for a separator."""
         return []
 
     # ---- commands
@@ -163,33 +170,38 @@ class ImageMode(EmptyMode):
     def hover(self, scene_pt):
         return self._voltage_current_tooltip_text(scene_pt)
 
-    def _graph_menu_fields(self):
-        """The MenuState fields for the Graph menu items that both image modes have."""
+    def _axes_entries(self):
+        """The Graph menu item for the axes: Hide or Show (Template mode adds Define)."""
         d = self.host.doc
-        has_axes = d.axes is not None
-        return {
-            "show_axes": has_axes, "axes_visible": d.axes_visible,
-            "limits": tuple(
-                LimitMenuState(can_define=has_axes, defined=limit.value(d) is not None, visible=limit.visible(d))
-                for limit in ELECTRICAL_LIMITS)}
-
-    def context_menu_entries(self, global_pos):
-        """The general right-click menu: show / hide the axes and the limits, define / remove the limits."""
-        d = self.host.doc
-        if self.host.image is None or d.axes is None:
+        if d.axes is None:
             return []
-        entries = [("Hide axes" if d.axes_visible else "Show axes", self.toggle_axes_visible)]
-        for limit in ELECTRICAL_LIMITS:
-            if limit.value(d) is not None:
-                text = limit.hide_text if limit.visible(d) else limit.show_text
-                entries.append((text, lambda limit=limit: self.toggle_limit_visible(limit)))
-        entries.append(None)
+        return [MenuEntry("Hide axes" if d.axes_visible else "Show axes", self.toggle_axes_visible)]
+
+    def graph_menu_entries(self):
+        """The Graph menu: the axes item, then for each electrical limit Define or Remove and a checkable
+        Show (grayed out until the limit is defined), in groups separated by lines."""
+        d = self.host.doc
+        groups = [group for group in (self._axes_entries(),) if group]
         for limit in ELECTRICAL_LIMITS:
             if limit.value(d) is None:
-                entries.append((limit.define_text, lambda limit=limit: self.define_limit(limit)))
+                first = MenuEntry(
+                    limit.define_text, lambda limit=limit: self.define_limit(limit), enabled=d.axes is not None)
             else:
-                entries.append((limit.remove_text, lambda limit=limit: self.remove_limit(limit)))
+                first = MenuEntry(limit.remove_text, lambda limit=limit: self.remove_limit(limit))
+            show = MenuEntry(
+                limit.show_text, lambda limit=limit: self.toggle_limit_visible(limit),
+                enabled=limit.value(d) is not None, checked=limit.visible(d))
+            groups.append([first, show])
+        entries = []
+        for group in groups:
+            if entries:
+                entries.append(None)
+            entries += group
         return entries
+
+    def context_menu_entries(self, global_pos):
+        """The general right-click menu: exactly the Graph menu."""
+        return self.graph_menu_entries() if self.host.image is not None else []
 
     def toggle_axes_visible(self):
         """Show or hide the axes (and their ticks and labels)."""
@@ -258,7 +270,6 @@ class TemplateMode(ImageMode):
         d = self.host.doc
         return MenuState(
             menus=("file", "graph", "load_line", "view", "help"),
-            define_axes_item=True, define_axes=d.axes is None, **self._graph_menu_fields(),
             can_draw=d.axes is not None, close=True)
 
     def can_save_as(self):
@@ -293,21 +304,23 @@ class TemplateMode(ImageMode):
             return None
         return super().hover(scene_pt)
 
+    def _axes_entries(self):
+        if self.host.doc.axes is None:
+            return [MenuEntry("Define axes", self.start_define_axes)]
+        return super()._axes_entries()
+
     def context_menu_entries(self, global_pos):
-        """Near an axis point: only the commands for that point. Elsewhere the general menu (and
-        "Define Axes" while there are no axes)."""
+        """On an axis point: only the commands for that point. Elsewhere the general menu."""
         tool = self.axis_tool
         if self.host.image is None or tool.picking:
             return []
-        if self.host.doc.axes is None:
-            return [("Define Axes", self.start_define_axes)]
-        near = tool.axis_point_near(global_pos)
+        near = tool.axis_point_near(global_pos) if self.host.doc.axes is not None else None
         if near is None:
             return super().context_menu_entries(global_pos)
         name = AXIS_POINT_NAMES[near]
         return [
-            (f"Edit {name}", lambda: tool.edit_axis_point(near)),
-            (f"Select new {name}", lambda: tool.select_new_axis_point(near))]
+            MenuEntry(f"Edit {name}", lambda: tool.edit_axis_point(near)),
+            MenuEntry(f"Select new {name}", lambda: tool.select_new_axis_point(near))]
 
     def start_define_axes(self):
         self.axis_tool.start_define()
@@ -360,17 +373,26 @@ class LoadLineMode(ImageMode):
         d = self.host.doc
         return MenuState(
             menus=("file", "graph", "load_line", "view", "help"),
-            **self._graph_menu_fields(), can_draw=d.axes is not None, clear_load_line=d.load_line is not None,
-            close=True)
+            can_draw=d.axes is not None, clear_load_line=d.load_line is not None, close=True)
 
     def save_kind(self):
         return GRAPH_FILE
 
     def context_menu_entries(self, global_pos):
-        """Near the load line: only deleting it. Elsewhere the general menu."""
-        if self.host.image is not None and self.load_lines.near(global_pos):
-            return [("Delete DC load line", self.clear_load_line)]
+        """On the load line: only deleting it. Elsewhere the general menu."""
+        if self.host.image is not None and self.load_lines.near(self.host.view.viewport_point_of_global(global_pos)):
+            return [MenuEntry("Delete DC load line", self.clear_load_line)]
         return super().context_menu_entries(global_pos)
+
+    def hover(self, scene_pt):
+        self.load_lines.update_near(self.host.view.viewport_point(scene_pt.x(), scene_pt.y()))
+        return super().hover(scene_pt)
+
+    def pointer_left_viewport(self):
+        self.load_lines.update_near(None)
+
+    def load_line_highlighted(self):
+        return self.load_lines.highlighted
 
     def clear_load_line(self):
         if self.host.doc.load_line is not None:

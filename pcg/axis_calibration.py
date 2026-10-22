@@ -6,9 +6,6 @@ from dataclasses import dataclass, replace
 # Shortest allowed axis, as a fraction of the image width (X axis) or height (Y axis): short
 # reference distances make the calibration less accurate.
 MIN_AXIS_FRACTION = 0.2
-# A right click is "near" an axis point when it is within this fraction of the image width
-# (horizontally) and of the image height (vertically) of it.
-NEAR_FRACTION = 0.10
 
 
 
@@ -70,6 +67,10 @@ class AxisCalibration:
         """The Y reference point, (x, y) in image pixels."""
         _, (vx, vy) = self.directions()
         return self.ox + self.y_len * vx, self.oy + self.y_len * vy
+
+    def axis_points(self):
+        """The three axis points by name ("origin", "x", "y"), each (x, y) in image pixels."""
+        return {"origin": (self.ox, self.oy), "x": self.x_end(), "y": self.y_end()}
 
     def corners(self):
         """The four corners of the plot rectangle (origin, X end, far corner, Y end), (x, y) each."""
@@ -140,17 +141,14 @@ class AxisCalibration:
 AXIS_POINT_NAMES = {"origin": "origin", "x": "X axis reference point", "y": "Y axis reference point"}
 
 
-def nearest_axis_point(axes, x, y, width, height):
-    """Which axis point ("origin", "x" or "y") is nearest image position (x, y), if one is within
-    NEAR_FRACTION of the image width horizontally and of the image height vertically; else None."""
-    points = {"origin": (axes.ox, axes.oy), "x": axes.x_end(), "y": axes.y_end()}
+def nearest_axis_point(points, x, y, radius):
+    """Which of the named points ({name: (x, y)}, e.g. AxisCalibration.axis_points() in screen pixels)
+    is nearest position (x, y), if one is within `radius` of it (the edge counts); else None."""
     best, best_distance = None, None
     for name, (px, py) in points.items():
-        dx, dy = abs(x - px) / width, abs(y - py) / height
-        if dx <= NEAR_FRACTION and dy <= NEAR_FRACTION:
-            distance = math.hypot(dx, dy)
-            if best_distance is None or distance < best_distance:
-                best, best_distance = name, distance
+        distance = math.hypot(x - px, y - py)
+        if distance <= radius and (best_distance is None or distance < best_distance):
+            best, best_distance = name, distance
     return best
 
 

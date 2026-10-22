@@ -26,7 +26,7 @@ from .filekinds import IMAGE_FILE, TEMPLATE_FILE, kind_for_path
 from .geometry import default_window_size
 from .graph_view import GraphView
 from .help_text import keyboard_help_rows, mouse_help_rows
-from .menus import AppMenus, add_action
+from .menus import AppMenus, add_entries
 from .modes import UNTITLED_GRAPH, EmptyMode, mode_for
 from .overlay import OverlayRenderer
 from .recent import RecentFiles
@@ -82,7 +82,8 @@ class MainWindow(QMainWindow):
 
     def redraw_overlays(self):
         self.overlay.redraw(
-            doc=self.doc, image=self.image, axes_forced=self.mode.axes_forced())
+            doc=self.doc, image=self.image, axes_forced=self.mode.axes_forced(),
+            load_line_highlighted=self.mode.load_line_highlighted())
 
     def animate_to_fit(self):
         """Smoothly zoom and pan back to the whole image."""
@@ -91,12 +92,10 @@ class MainWindow(QMainWindow):
             x=bounds.center().x(), y=bounds.center().y(), bounds=bounds, magnification=1.0)
 
     # ------------------------------------------------------------------ Menus and mode
-    def _add_action(self, menu, text, slot):
-        add_action(parent=self, menu=menu, text=text, slot=slot)
-
     def _update_menu_state(self):
         self.menus.update(
-            menu_state=self.mode.menu_state(), can_save=self._can_save(), can_save_as=self._can_save_as())
+            menu_state=self.mode.menu_state(), graph_entries=self.mode.graph_menu_entries(),
+            can_save=self._can_save(), can_save_as=self._can_save_as())
 
     def _recent_changed(self):
         self.menus.rebuild_recent(self.recent.paths)
@@ -380,11 +379,7 @@ class MainWindow(QMainWindow):
         if not entries:
             return
         menu = QMenu(self)
-        for entry in entries:
-            if entry is None:
-                menu.addSeparator()
-            else:
-                self._add_action(menu=menu, text=entry[0], slot=entry[1])
+        add_entries(parent=self, menu=menu, entries=entries)
         self._menu_open = True  # the pointer may "leave" the view while the menu is open
         try:
             menu.exec(global_pos)

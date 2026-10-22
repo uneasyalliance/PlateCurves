@@ -98,6 +98,29 @@ drawn(r._draw_power_curve, Document(axes=level, power_watts=5.0), 5.0)
 assert labels and labels[0][0] == "5 W max", labels
 del r._overlay_label
 
+# the load line is drawn in the brighter color while the pointer is on it
+pen_colors = []
+real_pen = ov.cosmetic_pen
+ov.cosmetic_pen = lambda color, width: pen_colors.append(color) or real_pen(color=color, width=width)
+doc = Document(axes=level, load_line={"kind": "current", "current_ma": 5.0})
+r._load_line_highlighted = False
+drawn(r._draw_load_line, doc)
+r._load_line_highlighted = True
+drawn(r._draw_load_line, doc)
+assert pen_colors[0] is ov.LOAD_LINE_COLOR and pen_colors[1] is ov.LOAD_LINE_HIGHLIGHT_COLOR, pen_colors
+assert pen_colors[0] is not pen_colors[1]
+r._load_line_highlighted = False
+pen_colors.clear()
+r.redraw(doc=doc, image=r.image, axes_forced=False, load_line_highlighted=True)
+assert r._load_line_highlighted is True and ov.LOAD_LINE_HIGHLIGHT_COLOR in pen_colors
+assert ov.LOAD_LINE_COLOR not in pen_colors
+pen_colors.clear()
+r.redraw(doc=doc, image=r.image, axes_forced=False)
+assert r._load_line_highlighted is False and ov.LOAD_LINE_COLOR in pen_colors
+assert ov.LOAD_LINE_HIGHLIGHT_COLOR not in pen_colors
+ov.cosmetic_pen = real_pen
+print("load line highlight: ok")
+
 # the max voltage and max current lines: drawn clipped to the plot, labeled, and skipped when off the plot
 for label, cal in [("level", level), ("tilted", tilted), ("rotated", rotated), ("mirrored", mirrored)]:
     x_lo, y_lo, x_hi, y_hi = cal.data_range()

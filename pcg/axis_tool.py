@@ -29,6 +29,7 @@ from .dialogs import ask_numbers
 from .geometry import clip_segment
 from .style import MARKER_COLOR, MARKER_SIZE, cosmetic_pen
 
+NEAR_RADIUS = MARKER_SIZE / 2  # screen pixels: the pointer is "on" an axis point inside its blue circle
 AUTO_ZOOM = 5.0  # while defining axes, zoom this many times the "fit the image" size
 AXIS_TOO_SHORT = "Axis too short, use the farthest available reference point for greatest accuracy"
 
@@ -433,18 +434,23 @@ class AxisTool:
     def axis_point_position(self, which):
         """Scene position of the "origin", "x" or "y" axis point."""
         a = self.host.doc.axes
-        x, y = {"origin": (a.ox, a.oy), "x": a.x_end(), "y": a.y_end()}[which]
+        x, y = a.axis_points()[which]
         return QPointF(x, y)
+
+    def _point_at(self, here):
+        """Which axis point (if any) the viewport position `here` ((x, y) in pixels) is on: within the
+        radius of the blue circle shown at a point (NEAR_RADIUS screen pixels, whatever the zoom)."""
+        points = {
+            name: self.view.viewport_point(x, y) for name, (x, y) in self.host.doc.axes.axis_points().items()}
+        return nearest_axis_point(points=points, x=here[0], y=here[1], radius=NEAR_RADIUS)
 
     # --------------------------------------------- Editing the axes (right-click menu)
     def can_edit(self):
         return self.host.doc.axes is not None and self.host.image is not None and self._active is None
 
     def axis_point_near(self, global_pos):
-        """Which axis point (if any) a right click at this screen position is near."""
-        p = self.view.mapToScene(self.view.viewport().mapFromGlobal(global_pos))
-        return nearest_axis_point(
-            axes=self.host.doc.axes, x=p.x(), y=p.y(), width=self.host.image.width(), height=self.host.image.height())
+        """Which axis point (if any) a right click at this screen position is on."""
+        return self._point_at(self.view.viewport_point_of_global(global_pos))
 
     def edit_axis_point(self, which):
         """Change the data value(s) of an axis point, with the popup used to define it (but filled in
@@ -516,8 +522,6 @@ class AxisTool:
         When picking, or without axes, the circle is taken away."""
         host = self.host
         if self._active is None and host.doc.axes is not None and host.image is not None:
-            self.set_near(nearest_axis_point(
-                axes=host.doc.axes, x=scene_pt.x(), y=scene_pt.y(),
-                width=host.image.width(), height=host.image.height()))
+            self.set_near(self._point_at(self.view.viewport_point(scene_pt.x(), scene_pt.y())))
         else:
             self.set_near(None)

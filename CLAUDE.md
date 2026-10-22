@@ -35,7 +35,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
 - A long line is one over 120 characters (`ruff.toml`: `line-length = 120`, `ruff check` reports E501).
 - Use `X | None` annotations, not `Optional`. Two blank lines between top-level definitions.
 - Shortcut strings live in `SC_*` constants; Help text is built from them.
-- A constant used by one module is defined in that module (e.g. `NEAR_FRACTION` in `axis_calibration`,
+- A constant used by one module is defined in that module (e.g. `NEAR_LINE_PIXELS` in `load_line_tool`,
   `ZOOM_MAX` in `graph_view`, `AUTO_ZOOM` in `axis_tool`); `constants.py` keeps only shared ones
   (`X_UNITS`, `Y_UNITS`, `OHM`, `VERSION`, `WINDOW_FRAME_HEIGHT`); `MARKER_SIZE` and `PICK_CURSOR_SIZE` are in `style.py`.
 
@@ -95,9 +95,11 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
   opened, or a load line being drawn). `Document.modified` drives the "(modified)" title suffix.
 - Menus are really added to / removed from the menu bar per mode (`AppMenus._refresh_menubar`, the
   rules are each mode's `menu_state()`)
-  (hiding top-level menus is unreliable): File always; Graph in Template and Load Line modes (its
-  "Define axes" item only in Template mode; the rest: Show axes, and Define / Remove / Show for each
-  electrical limit, with checkable Show items); Load Line
+  (hiding top-level menus is unreliable): File always; Graph in Template and Load Line modes (its items
+  are rebuilt from the mode's `graph_menu_entries()` on every update: ONE axes item, "Define axes" /
+  "Hide axes" / "Show axes" ("Define axes" only in Template mode, while there are no axes), then for each
+  electrical limit one of "Define max X" / "Remove max X" (Define grayed out without axes) and a checkable
+  "Show max X ..." that is grayed out until the limit is defined); Load Line
   in Template and Load Line modes; View when a file is open; Help always. Submenus use a
   disabled stand-in item to gray out reliably.
 - Draw DC Load Line from a modified template first offers to save it; afterwards the document is
@@ -116,8 +118,11 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
 - Right click anywhere on the image. Template mode near an axis point (see Axes model): only
   "Edit <point>" and "Select new <point>". Load Line mode within `NEAR_LINE_PIXELS` (6 screen pixels)
   of the drawn load line (`LoadLineTool.near`): only "Delete DC load line". Elsewhere the general menu:
-  show/hide axes and limits, define / remove limits (and "Define Axes" in Template mode while there are
-  none). The two "near" tests each exist in one mode only, so they never compete. Visibility is saved in the
+  exactly the Graph menu (the same `graph_menu_entries()` list, same grayed-out and checked items,
+  built by `menus.add_entries`). The two "near" tests each exist in one mode only, so they never compete.
+  Entries are `modes.MenuEntry` tuples (text, slot, enabled, checked). While the pointer is within the load line
+  distance the load line is drawn brighter (`LOAD_LINE_HIGHLIGHT_COLOR`, the same blue lightened;
+  `LoadLineTool.update_near`, `OverlayRenderer.redraw(load_line_highlighted=)`). Visibility is saved in the
   files. There is deliberately **no command to remove the axes** (to start over, re-import the image).
 
 ## Axes model (tilted scans)
@@ -138,13 +143,12 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
   grid is the oriented image. Undecided whether to use the raw pixel grid instead.
 
 ## Editing the axes (Template mode only, never in Load Line mode)
-- "Near" an axis point = within `NEAR_FRACTION` (10%) of the image width horizontally and height
-  vertically. In Template mode, while the pointer is near one (`MainWindow._on_hover` ->
+- "On" an axis point = within the radius of the blue circle shown there (`NEAR_RADIUS` = `MARKER_SIZE` / 2
+  = 24.5 screen pixels, so it does not depend on the zoom; `AxisTool._point_at`, `nearest_axis_point`). In Template mode, while the pointer is near one (`MainWindow._on_hover` ->
   `AxisTool.update_near` -> `set_near`), its blue circle with cross-hairs is shown and the axes are
   drawn even if hidden (`OverlayRenderer` `axes_forced`; the document is not changed). It goes when the pointer
   leaves the point or the view (not while the context menu is open), and when Select new starts.
-  Right click near an axis point (origin, X axis reference point, Y axis reference point; nearest wins,
-  `nearest_axis_point`) offers only "Edit <point>" and "Select new <point>" (the names are `AXIS_POINT_NAMES`).
+  Right click on an axis point (origin, X axis reference point, Y axis reference point; nearest wins) offers only "Edit <point>" and "Select new <point>" (the names are `AXIS_POINT_NAMES`).
   No dragging of points. (A nudge-by-steps design, with arrow-button popups, was tried and removed
   as awkward to use.)
 - Edit: the same popup as when defining the point, filled in with the current values (no zoom).

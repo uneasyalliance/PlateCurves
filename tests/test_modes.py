@@ -9,7 +9,7 @@ from pcg.axis_calibration import AXIS_POINT_NAMES, AxisCalibration as AC
 from pcg.document import Document
 from pcg.electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE
 from pcg.filekinds import GRAPH_FILE, TEMPLATE_FILE
-from pcg.modes import UNTITLED_GRAPH, UNTITLED_TEMPLATE, LimitMenuState, MenuState, mode_for
+from pcg.modes import UNTITLED_GRAPH, UNTITLED_TEMPLATE, MenuState, mode_for
 from pcg.mode_id import ModeId
 
 S = ModeId
@@ -24,6 +24,8 @@ def make_host(mode_id=S.TEMPLATE, axes=cal, **doc_kw):
         view=types.SimpleNamespace(
             set_picking=lambda on: None, viewport_point=lambda x, y: (x, y),
             viewport_point_of_global=lambda pos: pos))  # the screen is the image, unzoomed
+    h.redraws = []
+    h.redraw_overlays = lambda: h.redraws.append(h.mode.load_line_highlighted())
     calls.clear()
     h.image = None if mode_id == S.EMPTY else FakeImage(450, 450)
     h.save = lambda: calls.append("save")
@@ -69,22 +71,35 @@ print("tools: ok")
 
 # ---------------------------------------------------------------- the menu bar
 ALL = ("file", "graph", "load_line", "view", "help")
-NONE_DEFINED = (LimitMenuState(),) * 3
-CAN_DEFINE = (LimitMenuState(can_define=True),) * 3
 assert make_host(S.EMPTY).mode.menu_state() == MenuState(menus=("file", "help"))
-assert make_host(S.TEMPLATE, axes=None).mode.menu_state() == MenuState(
-    menus=ALL, define_axes_item=True, define_axes=True, limits=NONE_DEFINED, close=True)
-assert make_host(S.TEMPLATE).mode.menu_state() == MenuState(
-    menus=ALL, define_axes_item=True, show_axes=True, limits=CAN_DEFINE, can_draw=True, close=True)
-power_defined = (LimitMenuState(can_define=True, defined=True, visible=False),) + CAN_DEFINE[1:]
-assert make_host(S.TEMPLATE, power_watts=2.0, power_visible=False, axes_visible=False).mode.menu_state() == MenuState(
-    menus=ALL, define_axes_item=True, show_axes=True, axes_visible=False, limits=power_defined, can_draw=True,
-    close=True)
-assert make_host(S.LOAD_LINE).mode.menu_state() == MenuState(  # the same Graph menu, without "Define axes"
-    menus=ALL, show_axes=True, limits=CAN_DEFINE, can_draw=True, close=True)
+assert make_host(S.TEMPLATE, axes=None).mode.menu_state() == MenuState(menus=ALL, close=True)
+assert make_host(S.TEMPLATE).mode.menu_state() == MenuState(menus=ALL, can_draw=True, close=True)
+assert make_host(S.LOAD_LINE).mode.menu_state() == MenuState(menus=ALL, can_draw=True, close=True)
 assert make_host(S.LOAD_LINE, load_line={"kind": "current", "current_ma": 1.0}).mode.menu_state() == MenuState(
-    menus=ALL, show_axes=True, limits=CAN_DEFINE, can_draw=True, clear_load_line=True, close=True)
+    menus=ALL, can_draw=True, clear_load_line=True, close=True)
 assert make_host(S.LOAD_LINE, axes=None).mode.menu_state().can_draw is False
+
+
+def graph(mode_id, **kw):
+    entries = make_host(mode_id, **kw).mode.graph_menu_entries()
+    return [e if e is None else (e.text, e.enabled, e.checked) for e in entries]
+
+
+assert make_host(S.EMPTY).mode.graph_menu_entries() == []
+assert graph(S.TEMPLATE, axes=None) == [
+    ("Define axes", True, None), None, ("Define max power", False, None), ("Show max power curve", False, True), None,
+    ("Define max voltage", False, None), ("Show max voltage line", False, True), None,
+    ("Define max current", False, None), ("Show max current line", False, True)]
+assert graph(S.TEMPLATE) == [
+    ("Hide axes", True, None), None, ("Define max power", True, None), ("Show max power curve", False, True), None,
+    ("Define max voltage", True, None), ("Show max voltage line", False, True), None,
+    ("Define max current", True, None), ("Show max current line", False, True)]
+assert graph(S.LOAD_LINE, power_watts=2.0, power_visible=False, axes_visible=False) == [
+    ("Show axes", True, None), None, ("Remove max power", True, None), ("Show max power curve", True, False), None,
+    ("Define max voltage", True, None), ("Show max voltage line", False, True), None,
+    ("Define max current", True, None), ("Show max current line", False, True)]
+assert [e and e[0] for e in graph(S.LOAD_LINE, axes=None)][:2] == ["Define max power", "Show max power curve"]
+assert not any(e and e[1] for e in graph(S.LOAD_LINE, axes=None) if e and e[0].startswith("Define"))  # no axes yet
 print("menu states: ok")
 
 # ---------------------------------------------------------------- the title of a changed fresh image
@@ -139,15 +154,15 @@ def texts(entries):
 
 
 assert make_host(S.EMPTY).mode.context_menu_entries("pos") == []
-assert texts(make_host(S.TEMPLATE, axes=None).mode.context_menu_entries("pos")) == ["Define Axes"]
-GENERAL = ["Hide axes", "--", "Define max power", "Define max voltage", "Define max current"]
-assert texts(make_host(S.TEMPLATE).mode.context_menu_entries("pos")) == GENERAL
-assert texts(make_host(S.LOAD_LINE).mode.context_menu_entries("pos")) == GENERAL
-assert texts(make_host(S.LOAD_LINE, power_watts=1.0, max_current=5.0, current_visible=False, axes_visible=False)
-             .mode.context_menu_entries("pos")) == [
-    "Show axes", "Hide max power curve", "Show max current line", "--",
-    "Remove max power", "Define max voltage", "Remove max current"]
-# near an axis point (Template mode): only the commands for that point, none of the general ones
+for mode_id in (S.TEMPLATE, S.LOAD_LINE):  # the general menu is exactly the Graph menu: same items, same state
+    for kw in ({}, {"power_watts": 1.0, "max_current": 5.0, "current_visible": False, "axes_visible": False},
+               {"axes": None}):
+        h = make_host(mode_id, **kw)
+        general = [e and (e.text, e.enabled, e.checked) for e in h.mode.context_menu_entries("pos")]
+        assert general == [e and (e.text, e.enabled, e.checked) for e in h.mode.graph_menu_entries()], (mode_id, kw)
+assert texts(make_host(S.TEMPLATE, axes=None).mode.context_menu_entries("pos"))[0] == "Define axes"
+GENERAL = texts(make_host(S.LOAD_LINE).mode.graph_menu_entries())
+# on an axis point (Template mode): only the commands for that point, none of the general ones
 h = make_host(power_watts=1.0)
 h.mode.axis_tool.axis_point_near = lambda pos: "x"
 name = AXIS_POINT_NAMES["x"]
@@ -155,18 +170,37 @@ assert texts(h.mode.context_menu_entries("pos")) == [f"Edit {name}", f"Select ne
 h = make_host()
 h.mode.axis_tool.picking = True
 assert h.mode.context_menu_entries("pos") == []
-# near the load line (Load Line mode): only deleting it
+# on the load line (Load Line mode): only deleting it
 line = {"kind": "current", "current_ma": 50.0}
 on_line = cal.to_image(volts=200, ma=50)
 h = make_host(S.LOAD_LINE, load_line=line)
 assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 3))) == ["Delete DC load line"]
-assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 30))) == GENERAL[:1] + ["--"] + GENERAL[2:]
+assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 30))) == GENERAL
 assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] - 5))) == ["Delete DC load line"]
 assert len(h.mode.context_menu_entries((cal.ox - 20, on_line[1]))) > 1  # beyond the end of the drawn line
 entries = h.mode.context_menu_entries((on_line[0], on_line[1] + 3))
 entries[0][1]()
 assert h.doc.load_line is None and h.committed == ["DC load line cleared."]
 assert texts(make_host(S.LOAD_LINE).mode.context_menu_entries((on_line[0], on_line[1]))) == GENERAL  # no line
+
+# the load line is brighter while the pointer is on it (the same distance as for its right-click menu)
+h = make_host(S.LOAD_LINE, load_line=line)
+assert h.mode.load_line_highlighted() is False
+h.mode.hover(PF(on_line[0], on_line[1] + 3))
+assert h.mode.load_line_highlighted() is True and h.redraws == [True]
+h.mode.hover(PF(on_line[0] + 10, on_line[1] + 4))  # still on it: no more redraws
+assert h.redraws == [True]
+h.mode.hover(PF(on_line[0], on_line[1] + 30))
+assert h.mode.load_line_highlighted() is False and h.redraws == [True, False]
+h.mode.hover(PF(on_line[0], on_line[1] - 2))
+h.mode.pointer_left_viewport()  # leaving the view (not for a menu) puts it back
+assert h.mode.load_line_highlighted() is False and h.redraws[-2:] == [True, False]
+h.mode.hover(PF(on_line[0], on_line[1] + 3))
+h.mode.clear_load_line()  # (the highlight goes with the line)
+assert h.mode.load_line_highlighted() is False
+h = make_host(S.LOAD_LINE)
+h.mode.hover(PF(on_line[0], on_line[1]))  # no load line: nothing to highlight
+assert h.redraws == [] and make_host(S.TEMPLATE).mode.load_line_highlighted() is False
 print("context menu: ok")
 
 # ---------------------------------------------------------------- moving to the Load Line mode

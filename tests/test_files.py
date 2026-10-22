@@ -12,9 +12,8 @@ import pcg.menus as menus
 import pcg.recent as recent
 from pcg.axis_calibration import AxisCalibration as AC
 from pcg.document import Document, file_sha256
-from pcg.electrical_limits import ELECTRICAL_LIMITS
 from pcg.filekinds import GRAPH_FILE, TEMPLATE_FILE
-from pcg.modes import mode_for
+from pcg.modes import MenuEntry, mode_for
 from pcg.mode_id import ModeId
 
 Btn = QMessageBox.StandardButton
@@ -170,16 +169,18 @@ print("recent files: ok")
 
 # ================================================================ which menus are present, which items enabled
 class Act:
-    def __init__(self): self.enabled, self.visible, self.checked = None, None, None
+    def __init__(self): self.enabled, self.visible, self.checked, self.checkable = None, None, None, False
     def setEnabled(self, on): self.enabled = on
     def setVisible(self, on): self.visible = on
     def setChecked(self, on): self.checked = on
+    def setCheckable(self, on): self.checkable = on
 
 
 class Menu:
-    def __init__(self, name): self.name, self.act = name, Act()
+    def __init__(self, name): self.name, self.act, self.entries = name, Act(), None
     def menuAction(self): return self.act
     def setEnabled(self, on): self.act.enabled = on
+    def actions(self): return []
 
 
 class MenuBar:
@@ -188,6 +189,38 @@ class MenuBar:
     def removeAction(self, act): self.menus = [m for m in self.menus if m.act is not act]
     def addMenu(self, menu): self.menus.append(menu)
 
+
+# add_entries: what the Graph menu and the right-click menu are filled by
+real_add_entries = menus.add_entries
+made = []
+
+
+class EntryAct(Act):
+    def __init__(self, text, slot): super().__init__(); self.text, self.slot = text, slot
+
+
+class EntryMenu:
+    def __init__(self): self.items = []
+    def addSeparator(self): self.items.append("--")
+
+
+def fake_add_action(parent, menu, text, slot, shortcut=None):
+    act = EntryAct(text, slot)
+    menu.items.append(act)
+    return act
+
+
+menus.add_action = fake_add_action
+entry_menu = EntryMenu()
+real_add_entries(parent=None, menu=entry_menu, entries=[
+    MenuEntry("a", print), None, MenuEntry("b", print, enabled=False), MenuEntry("c", print, checked=False),
+    MenuEntry("d", print, checked=True)])
+items = entry_menu.items
+assert [i if i == "--" else i.text for i in items] == ["a", "--", "b", "c", "d"]
+assert [(i.enabled, i.checkable, i.checked) for i in items if i != "--"] == [
+    (True, False, None), (False, False, None), (True, True, False), (True, True, True)]
+assert items[0].slot is print
+menus.add_entries = lambda parent, menu, entries: setattr(menu, "entries", entries)
 
 bar = MenuBar()
 m = menus.AppMenus.__new__(menus.AppMenus)
@@ -198,44 +231,50 @@ for key, attr in (("file", "_file_menu"), ("graph", "_graph_menu"), ("load_line"
     m._top_menus[key] = Menu(key)
     setattr(m, attr, m._top_menus[key])
 m._load_line_menu = Menu("draw")
-for name in ("save", "save_as", "close", "define_axes", "show_axes", "draw_off", "clear_load_line"):
+for name in ("save", "save_as", "close", "draw_off", "clear_load_line"):
     setattr(m, f"_{name}_act", Act())
-m._define_axes_separator = Act()
-m._limit_acts = [(limit, Act(), Act(), Act()) for limit in ELECTRICAL_LIMITS]  # (limit, define, remove, show)
-POWER_ACTS = m._limit_acts[0][1:]
-VOLTAGE_ACTS = m._limit_acts[1][1:]
 
 
 def present(mode_id, axes=None, can_save=True, **doc_kw):
     """Show the menus the mode of this mode asks for."""
     doc = Document(axes=cal if axes else None, **doc_kw)
     host = types.SimpleNamespace(doc=doc, image=object(), view=None, scene=None)
-    m.update(menu_state=mode_for(mode_id, host).menu_state(), can_save=can_save, can_save_as=True)
+    mode = mode_for(mode_id, host)
+    m.update(menu_state=mode.menu_state(), graph_entries=mode.graph_menu_entries(), can_save=can_save, can_save_as=True)
     return [mm.name for mm in bar.menus]
 
 
-assert present(ModeId.EMPTY) == ["file", "help"]
+def graph_texts():
+    return ["--" if e is None else e.text for e in m._graph_menu.entries]
+
+
+assert present(ModeId.EMPTY) == ["file", "help"] and m._graph_menu.entries == []
 assert present(ModeId.TEMPLATE) == ["file", "graph", "load_line", "view", "help"]
 assert present(ModeId.LOAD_LINE) == ["file", "graph", "load_line", "view", "help"]
-present(ModeId.TEMPLATE)  # a template with no axes: only "Define axes"
-assert (m._define_axes_act.enabled, m._define_axes_act.visible, m._define_axes_separator.visible) == (True, True, True)
-assert m._show_axes_act.enabled is False
-assert [[a.enabled for a in acts[1:]] for acts in m._limit_acts] == [[False, False, False]] * 3
+present(ModeId.TEMPLATE)  # a template with no axes: only "Define axes"; the limits are grayed out
+assert graph_texts() == [
+    "Define axes", "--", "Define max power", "Show max power curve", "--", "Define max voltage",
+    "Show max voltage line", "--", "Define max current", "Show max current line"]
+assert [e.enabled for e in m._graph_menu.entries if e] == [True] + [False] * 6
 assert m._load_line_menu.act.enabled is False and m._load_line_menu.act.visible is False
 assert m._draw_off_act.visible is True
 present(ModeId.TEMPLATE, axes=True, power_watts=2.0, power_visible=False)
-assert (m._define_axes_act.enabled, m._define_axes_act.visible) == (False, True)
-assert (m._show_axes_act.enabled, m._show_axes_act.checked) == (True, True)
-assert [a.enabled for a in POWER_ACTS] == [True, True, True] and POWER_ACTS[2].checked is False
-assert [a.enabled for a in VOLTAGE_ACTS] == [True, False, False] and VOLTAGE_ACTS[2].checked is True
+assert graph_texts() == [
+    "Hide axes", "--", "Remove max power", "Show max power curve", "--", "Define max voltage",
+    "Show max voltage line", "--", "Define max current", "Show max current line"]
+power_show = m._graph_menu.entries[3]
+assert (power_show.enabled, power_show.checked) == (True, False)  # defined, but hidden
+voltage_show = m._graph_menu.entries[6]
+assert (voltage_show.enabled, voltage_show.checked) == (False, True)  # not defined: grayed out
+assert m._graph_menu.entries[5].enabled is True  # Define max voltage
 assert m._load_line_menu.act.enabled and m._load_line_menu.act.visible and m._draw_off_act.visible is False
 assert m._clear_load_line_act.enabled is False  # in Template mode there is no load line to clear
 present(ModeId.TEMPLATE, axes=True, axes_visible=False)
-assert m._show_axes_act.checked is False
+assert graph_texts()[0] == "Show axes"
 present(ModeId.LOAD_LINE, axes=True, load_line={"kind": "current", "current_ma": 1.0})
 assert m._clear_load_line_act.enabled is True
-assert m._define_axes_act.visible is False and m._define_axes_separator.visible is False  # not in this mode
-assert [a.enabled for a in POWER_ACTS] == [True, False, False]  # the limits can be defined here too
+assert "Define axes" not in graph_texts() and graph_texts()[0] == "Hide axes"  # axes can't be defined here
+assert m._graph_menu.entries[2].enabled is True  # the limits can be defined here too
 present(ModeId.LOAD_LINE, axes=True)
 assert m._clear_load_line_act.enabled is False
 present(ModeId.EMPTY)
