@@ -242,6 +242,30 @@ assert dialogs.ask_numbers(parent=win, title="t", fields=[("V:", "")], positive=
 assert seen == [(True, []), (False, ["That value is off the graph."])], seen
 print("number popup warning: ok")
 
+# the question before a modified template moves on to a load line
+seen_box = []
+
+
+def drive_box(button_to_click):
+    def act():
+        box = QApplication.activeModalWidget()
+        buttons = QMessageBox.StandardButton
+        seen_box.append((  # (macOS message boxes have no title, so the title is not checked)
+            box.text(), box.button(buttons.Save).text() != "",
+            box.button(buttons.Discard).text(), box.defaultButton() is box.button(buttons.Save)))
+        box.button(button_to_click).click()
+    QTimer.singleShot(0, act)
+
+
+for clicked, expected in ((QMessageBox.StandardButton.Save, QMessageBox.StandardButton.Save),
+                          (QMessageBox.StandardButton.Discard, QMessageBox.StandardButton.Discard),
+                          (QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Cancel)):
+    drive_box(clicked)
+    assert dialogs.ask_save_template_first(parent=win, name="x.png") == expected
+assert seen_box[0] == ("x.png has been modified.\nSave as template before drawing load line?",
+                       True, "Continue without saving", True), seen_box
+print("save template question: ok")
+
 # the crosshair cursor used while picking is 127 pixels across
 cursor = win.view._crosshair_cursor().pixmap()
 assert round(cursor.width() / cursor.devicePixelRatio()) == 127, cursor.width()

@@ -20,7 +20,7 @@ from PySide6.QtWidgets import QMessageBox
 
 from .axis_calibration import AXIS_POINT_NAMES
 from .axis_tool import AxisTool
-from .dialogs import ask_numbers
+from .dialogs import ask_numbers, ask_save_template_first
 from .electrical_limits import ELECTRICAL_LIMITS
 from .filekinds import GRAPH_FILE, TEMPLATE_FILE
 from .geometry import axis_value_decimals, fmt_fixed
@@ -269,8 +269,9 @@ class TemplateMode(ImageMode):
     def menu_state(self):
         d = self.host.doc
         # The Load Line menu (drawing a load line needs axes) appears once the axes are defined
-        menus = ("file", "graph", "load_line", "view", "help") if d.axes is not None else ("file", "graph", "view", "help")
-        return MenuState(menus=menus, can_draw=d.axes is not None, close=True)
+        if d.axes is None:
+            return MenuState(menus=("file", "graph", "view", "help"), close=True)
+        return MenuState(menus=("file", "graph", "load_line", "view", "help"), can_draw=True, close=True)
 
     def can_save_as(self):
         return super().can_save_as() and self.host.doc.axes is not None  # a template needs its axes
@@ -335,15 +336,7 @@ class TemplateMode(ImageMode):
         doc = host.doc
         unsaved = doc.modified
         if unsaved:
-            answer = QMessageBox.question(
-                host,
-                "Save template?",
-                f"{doc.title_name} has been modified.\n"
-                "Do you want to save it as a template before drawing a load line?",
-                QMessageBox.StandardButton.Save
-                | QMessageBox.StandardButton.Discard
-                | QMessageBox.StandardButton.Cancel,
-                QMessageBox.StandardButton.Save)
+            answer = ask_save_template_first(parent=host, name=doc.title_name)
             if answer == QMessageBox.StandardButton.Cancel:
                 return False
             if answer == QMessageBox.StandardButton.Save:

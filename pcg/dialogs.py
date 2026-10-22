@@ -123,6 +123,25 @@ def ask_numbers(parent, title, fields, positive=False, near=None, clearance=0, c
     return None
 
 
+def ask_save_template_first(parent, name):
+    """The question before a modified template moves on to a load line: "Save as template before drawing
+    load line?" Returns QMessageBox.StandardButton.Save, .Discard (the button reads "Continue without
+    saving") or .Cancel."""
+    buttons = QMessageBox.StandardButton
+    box = QMessageBox(
+        QMessageBox.Icon.Question, "Save template?",
+        f"{name} has been modified.\nSave as template before drawing load line?",
+        buttons.Save | buttons.Discard | buttons.Cancel, parent)
+    box.setDefaultButton(buttons.Save)
+    box.button(buttons.Discard).setText("Continue without saving")
+    box.exec()
+    clicked = box.clickedButton()
+    for answer in (buttons.Save, buttons.Discard):
+        if clicked is box.button(answer):
+            return answer
+    return buttons.Cancel  # the Cancel button, Esc or closing the window
+
+
 def show_help_table(parent, title, rows):
     """A small popup with the rows in two columns; Esc (or OK) closes it."""
     dialog = QDialog(parent)

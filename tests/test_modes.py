@@ -208,7 +208,7 @@ print("context menu: ok")
 def entering(modified, answer, save_ok=True):
     h = make_host(modified=modified, title_name="g.png", base_template="/t.pcg_tmpl")
     asked = []
-    QMessageBox.question = staticmethod(lambda *a, **k: asked.append(a[1]) or answer)
+    modes.ask_save_template_first = lambda parent, name: asked.append(name) or answer
 
     def save():
         calls.append("save")
