@@ -9,8 +9,6 @@ from qt_stubs import MSGS, FakeItem, FakeScene, FakeImage, PF, close  # noqa: F4
 import pcg.axis_tool as at
 from pcg.axis_calibration import AxisCalibration as AC, axis_directions
 from pcg.document import Document
-from pcg.modes import mode_for
-from pcg.state import State
 
 level = AC(ox=50, oy=400, angle=0, x_len=300, y_len=350, x0=0, y0=0, x1=300, y1=50)
 log = []
@@ -41,7 +39,6 @@ view = types.SimpleNamespace(
     mapToScene=lambda p: PF(*clicked[0]))
 clicked = [(0.0, 0.0)]
 scene = FakeScene()
-host.mode = mode_for(State.TEMPLATE_EDIT, host)
 tool = at.AxisTool(view=view, scene=scene, host=host)
 asked = []
 answer = None
@@ -58,7 +55,6 @@ at.ask_numbers = fake_ask
 def reset(axes=None, visible=True):
     tool.cancel(message=None)
     host.doc = Document(axes=axes, axes_visible=visible)
-    host.mode = mode_for(State.TEMPLATE_EDIT, host)
     log.clear()
     asked.clear()
     MSGS.clear()
@@ -167,10 +163,6 @@ assert host.doc.axes.y_len < 0 and close(host.doc.axes.y_len, -200.0), host.doc.
 reset(axes=level)
 tool.start_define()
 assert not tool.picking
-reset()
-host.mode = mode_for(State.LOAD_LINE_EDIT, host)
-tool.start_define()
-assert not tool.picking
 print("define axes: ok")
 
 # ================================================================ Edit (the definition popup, filled in)
@@ -212,10 +204,6 @@ lg = edit("origin", [300.0, 0.0])  # the origin's volts would equal the X point'
 assert host.doc.axes == level and len(MSGS) == 1
 lg = edit("origin", [0.0, 0.0], axes=AC(ox=50, oy=400, angle=1.5, x_len=300, y_len=350, x0=0.1, y0=-2.5, x1=300, y1=50))
 assert asked[0][1] == [("Plate Volts:", "0.1"), ("Plate milliamps:", "-2.5")], asked  # the exact stored numbers
-reset(axes=level)  # never in load line editing
-host.mode = mode_for(State.LOAD_LINE_EDIT, host)
-tool.edit_axis_point("x")
-assert asked == [] and host.doc.axes == level
 print("edit points: ok")
 
 # ================================================================ choosing a new position
@@ -336,12 +324,7 @@ hover(340, 420, visible=False)  # from point to point: the axes stay shown, no e
 assert log == [("redraw", False)]
 hover(200, 200, visible=False)
 assert log == [("redraw", False), ("redraw", False)] and tool.near_point is None
-hover(60, 390)  # not in load line editing, not without axes, not while picking
-host.mode = mode_for(State.LOAD_LINE_EDIT, host)
-hover(60, 390)
-assert tool.near_point is None
-host.mode = mode_for(State.TEMPLATE_EDIT, host)
-hover(60, 390)
+hover(60, 390)  # not without axes, not while picking
 host.doc.axes = None
 tool.update_near(PF(60, 390))
 assert tool.near_point is None

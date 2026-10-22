@@ -60,21 +60,25 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   depends on the state to `self.mode`).
 
 Modes (`modes.py`): `EmptyMode` is the base (answers "no" / does nothing), `ImageMode` adds what the
-two states with an image share (show / hide, the V/mA tooltip, saving), `TemplateMode` (define / edit
-axes, hover circle, power curve commands, the "(Untitled template)" title rule, Esc, the save prompt
-when moving on) and `LoadLineMode` (save as graph, clear load line). The window creates the mode in
-`set_state` (`mode_for`), calls `leave()` on the old one, and `MainWindow.state` is just
-`mode.state`. A mode's methods: `can_save_as`, `save_kind`, `document_modified`, `handle_escape`,
-`hover` (returns the tooltip text), `context_menu_entries` (list of (text, slot), None = separator),
-the commands, `start_load_line` (TemplateMode: asks to save the template, then enters LoadLineEdit)
-and `can_clear_load_line`; `edits_axes` tells the axis tool whether axes can be changed. Nothing
-outside `modes.py`, `menus.py` and `filekinds.py` compares states. The tools are still owned by the
-window (thin modes), not by the modes.
+two states with an image share (show / hide, the V/mA tooltip, saving, drawing a load line),
+`TemplateMode` (define / edit axes, hover circle, power curve commands, the "(Untitled template)"
+title rule, Esc, the save prompt when moving on) and `LoadLineMode` (save as graph, clear load
+line). The window creates the mode in `set_state` (`mode_for`), calls `leave()` on the old one, and
+`MainWindow.state` is just `mode.state`. A mode owns the tools of its state: `TemplateMode.axis_tool`
+(an `AxisTool`) and `LoadLineMode.load_lines` (a `LoadLineTool`); they exist only while that mode is
+current, so nothing in them checks the state. A mode's methods: `can_save_as`, `save_kind`,
+`document_modified`, `on_click`, `pointer_left_viewport`, `axes_forced`, `handle_escape`, `hover`
+(returns the tooltip text), `context_menu_entries` (list of (text, slot), None = separator), the
+commands, `start_load_line` (TemplateMode: asks to save the template, then enters LoadLineEdit),
+`reset()` (drop a picking in progress; the window calls it before clearing the scene) and
+`menu_state()` (a `MenuState`: which top-level menus are on the menu bar and which items are
+enabled; `AppMenus.update` only applies it). Outside `modes.py` and `filekinds.py` nothing compares
+states.
 
-Host pattern: `AxisTool(view, scene, host)` calls back the host (MainWindow) through `mode, doc,
-image, image_item, show_message, commit, redraw_overlays, animate_to_fit`; `LoadLineTool(host)`
-through `mode, doc, commit` (the host is also the dialog parent); the modes use `doc, image,
-axis_tool, save, set_state, set_modified, commit`; `AppMenus(window)` calls window methods;
+Host pattern: `AxisTool(view, scene, host)` calls back the host (MainWindow) through `doc, image,
+image_item, show_message, commit, redraw_overlays, animate_to_fit`; `LoadLineTool(host)` through
+`doc, commit` (the host is also the dialog parent); the modes use `doc, image, view, scene, save,
+set_state, set_modified, commit`; `AppMenus(window)` calls window methods;
 `OverlayRenderer.redraw(doc, image, axes_forced)`.
 
 Tests: `tests/run_all.py` runs each `tests/test_*.py` as a script (module-level asserts, prints
@@ -82,15 +86,14 @@ Tests: `tests/run_all.py` runs each `tests/test_*.py` as a script (module-level 
 real PySide6, headless (needs PySide6; never run in the sandbox, so run it locally); the Qt-free tests
 (`test_axis_calibration.py`, `test_file_validation.py`, `test_geometry.py`) assert PySide6 is never imported.
 
-Room left for later refactors (not done; ask first): moving the per-state menu bar rules out of
-`menus.py` into the modes; modes that own their tools (`TemplateMode` creating its `AxisTool`,
-`LoadLineMode` its `LoadLineTool`). (Done: load line tool, define / select-new tools, temp items,
-`_on_hover` split, `validate_document` flattened, `ViewAnimator`, thin modes.)
+Refactors done: load line tool, define / select-new tools, temp items, `_on_hover` split,
+`validate_document` flattened, `ViewAnimator`, modes (with their tools and menu rules).
 
 ## States and menus
 - States: `EMPTY`, `TEMPLATE_EDIT` (a graphic file opened), `LOAD_LINE_EDIT` (template or `.pcg`
   opened, or a load line being drawn). `Document.modified` drives the "(modified)" title suffix.
-- Menus are really added to / removed from the menu bar per state in `_refresh_menubar`
+- Menus are really added to / removed from the menu bar per state (`AppMenus._refresh_menubar`, the
+  rules are each mode's `menu_state()`)
   (hiding top-level menus is unreliable): File always; Template only in TemplateEdit; Load Line
   in TemplateEdit and LoadLineEdit; View when a file is open; Help always. Submenus use a
   disabled stand-in item to gray out reliably.

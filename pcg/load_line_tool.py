@@ -1,8 +1,8 @@
-"""The DC load line commands: drawing a load line and clearing it. (Moving from TemplateEdit to
-LoadLineEdit when the first one is drawn is done by the mode: `mode.start_load_line()`.)
+"""The DC load line commands: drawing a load line and clearing it. It belongs to `LoadLineMode`, which
+checks that the commands are allowed (and moves to its state from the template state first).
 
 `LoadLineTool(host)`: the host (the main window) is also the parent of the dialogs and provides
-`mode, doc, commit(message=)`."""
+`doc` and `commit(message=)`."""
 from .constants import OHM
 from .dialogs import ask_numbers
 
@@ -12,11 +12,8 @@ class LoadLineTool:
         self.host = host
 
     def clear(self):
-        host = self.host
-        if not host.mode.can_clear_load_line():
-            return
-        host.doc.load_line = None
-        host.commit(message="DC load line cleared.")
+        self.host.doc.load_line = None
+        self.host.commit(message="DC load line cleared.")
 
     def draw_resistor(self):
         self._ask_and_set(
@@ -33,10 +30,8 @@ class LoadLineTool:
             message=lambda v: f"Constant current load line drawn at {v[0]:g} mA.")
 
     def _ask_and_set(self, title, fields, make_line, message):
-        """Shared by both drawing commands: enter LoadLineEdit, ask for the values, store the
+        """Shared by both drawing commands: ask for the values, store the
         line built by make_line(values), and report message(values)."""
-        if not self.host.mode.start_load_line():
-            return
         vals = ask_numbers(parent=self.host, title=title, fields=fields, positive=True)
         if vals is None:
             return

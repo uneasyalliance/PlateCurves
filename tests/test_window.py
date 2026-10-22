@@ -30,7 +30,6 @@ def make_window(state=S.TEMPLATE_EDIT, axes=cal, **doc_kw):
     f = w.f = Fakes()
     f.status, f.titles, f.menu_updates, f.recent, f.redraws, f.calls = [], [], [], [], [], []
     w.doc = Document(axes=axes, **doc_kw)
-    w.mode = mode_for(state, w)
     w.image = None if state == S.EMPTY else FakeImage(450, 450)
     w.image_item = None
     w._menu_open = False
@@ -40,7 +39,7 @@ def make_window(state=S.TEMPLATE_EDIT, axes=cal, **doc_kw):
         update=lambda **k: f.menu_updates.append(k), rebuild_recent=lambda paths: None)
     w.recent = types.SimpleNamespace(
         add=f.recent.append, remove=lambda p: f.calls.append(("forget", p)), clear=lambda: None)
-    w.axis_tool = types.SimpleNamespace(
+    f.axis_tool = types.SimpleNamespace(
         picking=False, near_point=None,
         cancel=lambda message: f.calls.append(("cancel", message)),
         set_near=lambda which: f.calls.append(("near", which)),
@@ -51,6 +50,9 @@ def make_window(state=S.TEMPLATE_EDIT, axes=cal, **doc_kw):
     w.view = types.SimpleNamespace(
         hide_tip=lambda: f.calls.append("hide_tip"), show_tip=lambda **k: f.calls.append(("tip", k["text"])))
     w._set_image = lambda img: f.calls.append(("set_image", w.doc.title_name))
+    w.mode = mode_for(state, w)
+    if hasattr(w.mode, "axis_tool"):
+        w.mode.axis_tool = f.axis_tool  # the template mode's tool, replaced by a fake
     return w
 
 
@@ -63,7 +65,7 @@ w._update_title()
 assert w.f.titles[-1] == "Plate Curve Grapher — g.png"
 w.set_modified(True)  # a change to a freshly imported image: from now on an unsaved template
 assert w.f.titles[-1] == "Plate Curve Grapher — (Untitled template) (modified)", w.f.titles
-assert w.f.menu_updates and w.f.menu_updates[-1]["state"] == S.TEMPLATE_EDIT
+assert w.f.menu_updates and "template" in w.f.menu_updates[-1]["menu_state"].menus
 w.doc.file_paths["template"] = "/x.pcg_tmpl"
 w.doc.title_name = "x.pcg_tmpl"
 w.set_modified(True)
@@ -241,12 +243,12 @@ def menu(state, axes, pw=False, at=(200, 200), axes_visible=True, power_visible=
     w = make_window(state, axes)
     w.doc.power_watts = 1.0 if pw else None
     w.doc.axes_visible, w.doc.power_visible = axes_visible, power_visible
-    w.axis_tool.picking = picking
+    w.f.axis_tool.picking = picking
     near = None
     if axes is not None:
         from pcg.axis_calibration import nearest_axis_point
         near = nearest_axis_point(axes=axes, x=at[0], y=at[1], width=450, height=450)
-    w.axis_tool.axis_point_near = lambda pos: near
+    w.f.axis_tool.axis_point_near = lambda pos: near
     Menu.last = None
     w._show_context_menu("pos")
     return Menu.last.items if Menu.last else None
@@ -284,12 +286,12 @@ assert ("near", None) not in w.f.calls
 w._menu_open = False
 w._on_left_viewport()
 assert ("near", None) in w.f.calls
-w.axis_tool.picking = True  # while picking: the tool handles it, no readout
+w.f.axis_tool.picking = True  # while picking: the tool handles it, no readout
 picked = []
-w.axis_tool.on_pick_hover = lambda pt: picked.append(pt)
+w.f.axis_tool.on_pick_hover = lambda pt: picked.append(pt)
 w._on_hover(PF(100, 200), None)
 assert picked and "hide_tip" in w.f.calls
-w.axis_tool.picking = False
+w.f.axis_tool.picking = False
 w.f.calls.clear()
 w._on_hover(PF(50, 40), "vp")  # inside the plot: V / I readout
 assert w.f.calls == [("tip", "200.0 V,  46.2 mA")], w.f.calls

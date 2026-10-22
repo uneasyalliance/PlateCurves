@@ -4,8 +4,9 @@ new position for an axis point, and the circle shown when the pointer is near a 
 `AxisTool` is what the window uses. It owns the things the parts share (the view, the temporary
 markers and guide lines in `TempItems`) and starts one picking tool at a time: `DefineAxesTool` or
 `SelectNewTool`. Editing the values of a point and the hover circle are in `AxisTool` itself.
-The window gives it these things (`host`): the attributes mode, doc, image and image_item, and
-the methods show_message(text), commit(message=), redraw_overlays() and animate_to_fit()."""
+It belongs to `TemplateMode`, so it exists only in the template state. The window gives it these
+things (`host`): the attributes doc, image and image_item, and the methods show_message(text),
+commit(message=), redraw_overlays() and animate_to_fit()."""
 import math
 from dataclasses import replace
 
@@ -365,7 +366,7 @@ class AxisTool:
         return True
 
     def start_define(self):
-        if not self.host.mode.edits_axes or self.host.image is None:
+        if self.host.image is None:
             return
         if self.host.doc.axes is not None:
             return  # axes already defined; they are changed with the right-click menu
@@ -426,9 +427,7 @@ class AxisTool:
 
     # --------------------------------------------- Editing the axes (right-click menu)
     def can_edit(self):
-        return (
-            self.host.mode.edits_axes and self.host.doc.axes is not None
-            and self.host.image is not None and self._active is None)
+        return self.host.doc.axes is not None and self.host.image is not None and self._active is None
 
     def axis_point_near(self, global_pos):
         """Which axis point (if any) a right click at this screen position is near."""
@@ -494,11 +493,9 @@ class AxisTool:
 
     def update_near(self, scene_pt):
         """The pointer moved (while not picking): show the circle when it is near an axis point.
-        Only in TemplateEdit; in any other case the circle is taken away."""
+        When picking, or without axes, the circle is taken away."""
         host = self.host
-        if (
-            self._active is None and host.mode.edits_axes
-            and host.doc.axes is not None and host.image is not None):
+        if self._active is None and host.doc.axes is not None and host.image is not None:
             self.set_near(nearest_axis_point(
                 axes=host.doc.axes, x=scene_pt.x(), y=scene_pt.y(),
                 width=host.image.width(), height=host.image.height()))

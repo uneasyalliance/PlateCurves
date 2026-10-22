@@ -1,12 +1,11 @@
-"""The menu bar: building the menus, which menus are present in each state, and which items are
-enabled. The actions call methods of the window that owns the menus (see AppMenus)."""
+"""The menu bar: building the menus and showing the menus and enabled items the current mode asks
+for. The actions call methods of the window that owns the menus (see AppMenus)."""
 import os
 
 from PySide6.QtGui import QAction, QKeySequence
 
 from .filekinds import OPEN_KINDS
 from .shortcuts import SC_CLOSE, SC_FIT, SC_QUIT, SC_SAVE, SC_SAVE_AS, SC_ZOOM_IN, SC_ZOOM_OUT
-from .state import State
 
 
 def add_action(parent, menu, text, slot, shortcut=None):
@@ -24,8 +23,9 @@ class AppMenus:
     """Builds the menu bar of `window` and keeps it right for the state. The window must have
     these methods: open_file(kind=), open_recent(path), clear_recent(), save, save_as,
     close_file, close, start_define_axes, graph_max_power_curve, clear_power_curves,
-    zoom_in, zoom_out, fit_to_window, show_about, show_mouse_help, show_keyboard_help; and the
-    attribute load_lines (draw_resistor(), draw_constant_current(), clear())."""
+    draw_resistor_load_line, draw_constant_current_load_line, clear_load_line, zoom_in, zoom_out,
+    fit_to_window, show_about, show_mouse_help, show_keyboard_help. Which menus and items are on
+    or enabled is decided by the modes (modes.MenuState), not here."""
 
     def __init__(self, window):
         self.window = window
@@ -53,14 +53,14 @@ class AppMenus:
         # "Load Line" menu: DC load line items (TemplateEdit and LoadLineEdit)
         self._load_line_top_menu = load_menu = mb.addMenu("&Load Line")
         self._load_line_menu = load_menu.addMenu("Draw DC Load Line")
-        self._add(menu=self._load_line_menu, text="Resistor Loaded", slot=w.load_lines.draw_resistor)
-        self._add(menu=self._load_line_menu, text="Constant Current", slot=w.load_lines.draw_constant_current)
+        self._add(menu=self._load_line_menu, text="Resistor Loaded", slot=w.draw_resistor_load_line)
+        self._add(menu=self._load_line_menu, text="Constant Current", slot=w.draw_constant_current_load_line)
         # Same idea as "Define axes": a plain disabled item stands in for the submenu when
         # drawing isn't available.
         self._draw_off_act = QAction("Draw DC Load Line", w)
         self._draw_off_act.setEnabled(False)
         load_menu.addAction(self._draw_off_act)
-        self._clear_load_line_act = self._add(menu=load_menu, text="Clear DC load line", slot=w.load_lines.clear)
+        self._clear_load_line_act = self._add(menu=load_menu, text="Clear DC load line", slot=w.clear_load_line)
 
         self._view_menu = view_menu = mb.addMenu("&View")
         self._add(menu=view_menu, text="Zoom In", slot=w.zoom_in, shortcut=SC_ZOOM_IN)
@@ -71,6 +71,11 @@ class AppMenus:
         self._add(menu=help_menu, text="About Plate Curve Grapher", slot=w.show_about)
         self._add(menu=help_menu, text="Mouse", slot=w.show_mouse_help)
         self._add(menu=help_menu, text="Keyboard", slot=w.show_keyboard_help)
+
+        # The names the modes use for the top-level menus (modes.MenuState.menus)
+        self._top_menus = {
+            "file": self._file_menu, "template": self._template_menu, "load_line": self._load_line_top_menu,
+            "view": self._view_menu, "help": self._help_menu}
 
     def _add(self, menu, text, slot, shortcut=None):
         return add_action(parent=self.window, menu=menu, text=text, slot=slot, shortcut=shortcut)
@@ -92,55 +97,33 @@ class AppMenus:
             self._recent_menu.addAction(clear_act)
         self._recent_menu.setEnabled(bool(paths))
 
-    def update(self, state, doc, can_save, can_save_as):
-        """Show/hide and enable/gray out the state-dependent menu items.
+    def update(self, menu_state, can_save, can_save_as):
+        """Put on the menu bar the menus the mode wants and enable / gray out the items.
+        `menu_state` is a modes.MenuState; the rules for it are in the modes."""
+        self._refresh_menubar(menu_state.menus)
 
-        "Template" menu:   present only in TemplateEdit
-        "Load Line" menu:  present in TemplateEdit and LoadLineEdit
-        "View" menu:       present in every state except Empty
-        """
-        tmpl = state == State.TEMPLATE_EDIT
-        load = state == State.LOAD_LINE_EDIT
-        has_axes = doc.axes is not None
+        self._define_axes_act.setEnabled(menu_state.define_axes)
+        self._max_power_act.setEnabled(menu_state.max_power)
+        self._clear_power_act.setEnabled(menu_state.clear_power)
 
-        self._refresh_menubar(state)
-
-        # Template menu
-        self._define_axes_act.setEnabled(tmpl and not has_axes)
-        self._max_power_act.setEnabled(tmpl and has_axes)
-        self._clear_power_act.setEnabled(tmpl and doc.power_watts is not None)
-
-        # Load Line menu. Drawing needs axes (in TemplateEdit, choosing it moves to LoadLineEdit).
-        can_draw = (tmpl or load) and has_axes
+        # The submenu is replaced by a plain disabled item when drawing isn't available
+        can_draw = menu_state.can_draw
         self._load_line_menu.setEnabled(can_draw)
         self._load_line_menu.menuAction().setEnabled(can_draw)
         self._load_line_menu.menuAction().setVisible(can_draw)
         self._draw_off_act.setVisible(not can_draw)
-        self._clear_load_line_act.setEnabled(load and doc.load_line is not None)
+        self._clear_load_line_act.setEnabled(menu_state.clear_load_line)
 
-        # Save: any non-Empty state, only while the file has unsaved changes, and never for a
-        # template without axes defined
         self._save_act.setEnabled(can_save)
         self._save_as_act.setEnabled(can_save_as)
-        # Close: available whenever a file is open
-        self._close_act.setEnabled(state != State.EMPTY)
+        self._close_act.setEnabled(menu_state.close)
 
-    def _refresh_menubar(self, state):
-        """Put exactly the menus for the state on the menu bar, in order.
+    def _refresh_menubar(self, names):
+        """Put exactly these menus on the menu bar, in order.
 
         Menus are really added to / removed from the menu bar (rather than just hidden)
         because hiding top-level menus is not reliable on every platform."""
-        tmpl = state == State.TEMPLATE_EDIT
-        load = state == State.LOAD_LINE_EDIT
-        wanted = [self._file_menu]
-        if tmpl:
-            wanted.append(self._template_menu)
-        if tmpl or load:
-            wanted.append(self._load_line_top_menu)
-        if state != State.EMPTY:
-            wanted.append(self._view_menu)
-        wanted.append(self._help_menu)
-
+        wanted = [self._top_menus[name] for name in names]
         mb = self.window.menuBar()
         if mb.actions() == [m.menuAction() for m in wanted]:
             return

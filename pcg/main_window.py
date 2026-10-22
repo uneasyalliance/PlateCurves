@@ -13,7 +13,6 @@ from PySide6.QtWidgets import (
     QMenu,
     QMessageBox)
 
-from .axis_tool import AxisTool
 from .constants import VERSION, WINDOW_FRAME_HEIGHT
 from .dialogs import show_help_table
 from .document import Document
@@ -27,7 +26,6 @@ from .filekinds import IMAGE_FILE, TEMPLATE_FILE, kind_for_path
 from .geometry import default_window_size
 from .graph_view import GraphView
 from .help_text import keyboard_help_rows, mouse_help_rows
-from .load_line_tool import LoadLineTool
 from .menus import AppMenus, add_action
 from .modes import UNTITLED_GRAPH, EmptyMode, mode_for
 from .overlay import OverlayRenderer
@@ -52,9 +50,7 @@ class MainWindow(QMainWindow):
         self.view = GraphView(self.scene)
         self.setCentralWidget(self.view)
         self.overlay = OverlayRenderer(self.scene)  # draws axes, load line and max power curve
-        self.axis_tool = AxisTool(view=self.view, scene=self.scene, host=self)
-        self.load_lines = LoadLineTool(self)  # drawing and clearing the DC load line
-        self.view.clicked.connect(self.axis_tool.on_click)
+        self.view.clicked.connect(self._on_click)
         self.view.hovered.connect(self._on_hover)
         self.view.pointer_left.connect(self.view.hide_tip)
         self.view.left_viewport.connect(self._on_left_viewport)
@@ -86,7 +82,7 @@ class MainWindow(QMainWindow):
 
     def redraw_overlays(self):
         self.overlay.redraw(
-            doc=self.doc, image=self.image, axes_forced=self.axis_tool.near_point is not None)
+            doc=self.doc, image=self.image, axes_forced=self.mode.axes_forced())
 
     def animate_to_fit(self):
         """Smoothly zoom and pan back to the whole image."""
@@ -100,7 +96,7 @@ class MainWindow(QMainWindow):
 
     def _update_menu_state(self):
         self.menus.update(
-            state=self.state, doc=self.doc, can_save=self._can_save(), can_save_as=self._can_save_as())
+            menu_state=self.mode.menu_state(), can_save=self._can_save(), can_save_as=self._can_save_as())
 
     def _recent_changed(self):
         self.menus.rebuild_recent(self.recent.paths)
@@ -119,7 +115,7 @@ class MainWindow(QMainWindow):
         """File > Close: warn about unsaved changes, then return to the Empty state."""
         if self.state == State.EMPTY or not self._maybe_save():
             return
-        self.axis_tool.cancel(message=None)
+        self.mode.reset()
         self.overlay.forget()
         self.scene.clear()
         self.scene.setSceneRect(QRectF())
@@ -140,7 +136,6 @@ class MainWindow(QMainWindow):
     def set_state(self, state):
         self.mode.leave()
         self.mode = mode_for(state, self)
-        self.mode.enter()
         self._update_menu_state()
 
     def set_modified(self, modified):
@@ -242,7 +237,7 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------- Opening files
     def _set_image(self, img):
         """Display a new image. self.doc must already be the new document."""
-        self.axis_tool.cancel(message=None)
+        self.mode.reset()
         self.overlay.forget()
         self.scene.clear()
 
@@ -342,7 +337,10 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------ Pointer
     def _on_left_viewport(self):
         if not self._menu_open:  # the pointer "leaves" the view while a context menu is open
-            self.axis_tool.set_near(None)
+            self.mode.pointer_left_viewport()
+
+    def _on_click(self, pt):
+        self.mode.on_click(pt)
 
     def _on_hover(self, scene_pt, vp_pos):
         text = self.mode.hover(scene_pt)
@@ -360,6 +358,15 @@ class MainWindow(QMainWindow):
 
     def clear_power_curves(self):
         self.mode.clear_power_curves()
+
+    def draw_resistor_load_line(self):
+        self.mode.draw_resistor_load_line()
+
+    def draw_constant_current_load_line(self):
+        self.mode.draw_constant_current_load_line()
+
+    def clear_load_line(self):
+        self.mode.clear_load_line()
 
     def toggle_axes_visible(self):
         self.mode.toggle_axes_visible()

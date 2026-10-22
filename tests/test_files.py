@@ -13,6 +13,7 @@ import pcg.recent as recent
 from pcg.axis_calibration import AxisCalibration as AC
 from pcg.document import Document, file_sha256
 from pcg.filekinds import GRAPH_FILE, TEMPLATE_FILE
+from pcg.modes import mode_for
 from pcg.state import State
 
 Btn = QMessageBox.StandardButton
@@ -189,22 +190,27 @@ class MenuBar:
 bar = MenuBar()
 m = menus.AppMenus.__new__(menus.AppMenus)
 m.window = types.SimpleNamespace(menuBar=lambda: bar)
-for name in ("file", "template", "load_line_top", "view", "help"):
-    setattr(m, f"_{name}_menu", Menu(name))
+m._top_menus = {}
+for key, attr in (("file", "_file_menu"), ("template", "_template_menu"), ("load_line", "_load_line_top_menu"),
+                  ("view", "_view_menu"), ("help", "_help_menu")):
+    m._top_menus[key] = Menu(key)
+    setattr(m, attr, m._top_menus[key])
 m._load_line_menu = Menu("draw")
 for name in ("save", "save_as", "close", "define_axes", "max_power", "clear_power", "draw_off", "clear_load_line"):
     setattr(m, f"_{name}_act", Act())
 
 
-def present(state, axes=None, **doc_kw):
+def present(state, axes=None, can_save=True, **doc_kw):
+    """Show the menus the mode of this state asks for."""
     doc = Document(axes=cal if axes else None, **doc_kw)
-    m.update(state=state, doc=doc, can_save=True, can_save_as=True)
+    host = types.SimpleNamespace(doc=doc, image=object(), view=None, scene=None)
+    m.update(menu_state=mode_for(state, host).menu_state(), can_save=can_save, can_save_as=True)
     return [mm.name for mm in bar.menus]
 
 
 assert present(State.EMPTY) == ["file", "help"]
-assert present(State.TEMPLATE_EDIT) == ["file", "template", "load_line_top", "view", "help"]
-assert present(State.LOAD_LINE_EDIT) == ["file", "load_line_top", "view", "help"]
+assert present(State.TEMPLATE_EDIT) == ["file", "template", "load_line", "view", "help"]
+assert present(State.LOAD_LINE_EDIT) == ["file", "load_line", "view", "help"]
 present(State.TEMPLATE_EDIT)  # a template with no axes: only "Define axes"
 assert (m._define_axes_act.enabled, m._max_power_act.enabled, m._clear_power_act.enabled) == (True, False, False)
 assert m._load_line_menu.act.enabled is False and m._load_line_menu.act.visible is False
@@ -220,8 +226,8 @@ present(State.LOAD_LINE_EDIT, axes=True)
 assert m._clear_load_line_act.enabled is False
 present(State.EMPTY)
 assert m._close_act.enabled is False and m._save_act.enabled is True  # (Save follows what the window says)
-present(State.TEMPLATE_EDIT)
-assert m._close_act.enabled is True
+present(State.TEMPLATE_EDIT, can_save=False)
+assert m._close_act.enabled is True and m._save_act.enabled is False
 before = list(bar.menus)
 present(State.TEMPLATE_EDIT)
 assert bar.menus == before  # unchanged: the menu bar is left alone

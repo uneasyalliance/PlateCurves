@@ -13,8 +13,7 @@ from pcg.state import State
 
 mw.MainWindow._set_default_window = lambda self: None  # needs a real screen
 w = mw.MainWindow()
-assert w.state == State.EMPTY and w.axis_tool.host is w and w.overlay.scene is w.scene
-assert w.axis_tool.view is w.view and w.recent.paths == []
+assert w.state == State.EMPTY and w.overlay.scene is w.scene and w.recent.paths == []
 
 shown = []
 w.statusBar = lambda: type("Bar", (), {"showMessage": staticmethod(shown.append)})()
@@ -28,8 +27,8 @@ w.scene = type("S", (), {
     "clear": lambda s: None, "setSceneRect": lambda s, r: None,
     "addPixmap": lambda s, p: type(
         "I", (), {"setTransformationMode": lambda s, m: None, "setZValue": lambda s, z: None})()})()
-w.view = type("V", (), {"resetTransform": lambda s: None, "fit_item": lambda s, i: None, "hide_tip": lambda s: None})()
-w.axis_tool.view = type("V", (), {"set_picking": lambda s, on: None})()
+w.view = type("V", (), {"resetTransform": lambda s: None, "fit_item": lambda s, i: None, "hide_tip": lambda s: None,
+                          "set_picking": lambda s, on: None})()
 w.overlay.scene = w.scene
 mw.QRectF = lambda *a: a
 
@@ -38,9 +37,9 @@ assert w.state == State.TEMPLATE_EDIT and w.doc.title_name == "g.png" and w.rece
 assert "Image imported. Next: Template > Define axes." in shown
 w.image = FakeImage(450, 450)
 w.redraw_overlays()  # nothing to draw without axes
-w.axis_tool.cancel(message="Axis definition cancelled.")
+w.mode.axis_tool.cancel(message="Axis definition cancelled.")
 assert shown[-1] == "Axis definition cancelled."
-assert w.axis_tool.near_point is None and w.axis_tool.picking is False
+assert w.mode.axis_tool.near_point is None and w.mode.axis_tool.picking is False
 w.close_file()
 assert w.state == State.EMPTY and w.image is None
 print("ALL OK")
