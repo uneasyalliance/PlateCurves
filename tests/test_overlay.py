@@ -98,6 +98,21 @@ drawn(r._draw_power_curve, Document(axes=level, power_watts=5.0), 5.0)
 assert labels and labels[0][0] == "5 W max", labels
 del r._overlay_label
 
+# the max voltage and max current lines: drawn clipped to the plot, labeled, and skipped when off the plot
+for label, cal in [("level", level), ("tilted", tilted), ("rotated", rotated), ("mirrored", mirrored)]:
+    x_lo, y_lo, x_hi, y_hi = cal.data_range()
+    mid_v, mid_ma = (x_lo + x_hi) / 2, (y_lo + y_hi) / 2
+    labels.clear()
+    r._overlay_label = lambda text, color, position: labels.append(text)
+    assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_voltage_line, Document(axes=cal), mid_v)), label
+    assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_current_line, Document(axes=cal), mid_ma)), label
+    assert labels == [f"{mid_v:g} V max", f"{mid_ma:g} mA max"], (label, labels)
+    labels.clear()
+    assert drawn(r._draw_voltage_line, Document(axes=cal), x_hi + 1) == []  # axes changed after it was set
+    assert drawn(r._draw_current_line, Document(axes=cal), y_lo - 1) == [] and labels == []
+    del r._overlay_label
+print("limit lines: ok")
+
 # ---------------------------------------------------------------- redraw: what is drawn when
 def count_axes(doc, forced):
     scene.log.clear()
@@ -112,6 +127,15 @@ assert count_axes(Document(axes=level, axes_visible=False), True) > 2  # hidden,
 scene.log.clear()
 r.redraw(doc=Document(axes=level, axes_visible=False, power_watts=5.0), image=r.image, axes_forced=False)
 assert any(e[:2] == ("item", "GPoly") for e in scene.log) and not any(e[0] == "line" for e in scene.log)
+polys = []
+for doc in (Document(axes=level, axes_visible=False), Document(axes=level, axes_visible=False, max_voltage=100.0),
+            Document(axes=level, axes_visible=False, max_voltage=100.0, max_current=20.0),
+            Document(axes=level, axes_visible=False, max_voltage=100.0, max_current=20.0, power_watts=5.0),
+            Document(axes=level, axes_visible=False, max_voltage=100.0, current_visible=False, max_current=20.0)):
+    scene.log.clear()
+    r.redraw(doc=doc, image=r.image, axes_forced=False)
+    polys.append(sum(1 for e in scene.log if e[:2] == ("item", "GPoly")))
+assert polys == [0, 1, 2, 3, 1], polys  # each defined and visible limit is drawn; the hidden one is not
 scene.log.clear()
 n = len(r._items)
 r.redraw(doc=Document(axes=level), image=r.image, axes_forced=False)  # the old items are taken out first

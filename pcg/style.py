@@ -1,4 +1,4 @@
-"""Colors, pens and the marker size."""
+"""Colors, pens and the marker and cursor sizes."""
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QPen
 
@@ -8,7 +8,8 @@ POWER_CURVE_WIDTH = 4  # screen pixels
 MARKER_COLOR = QColor(0, 120, 255)
 LOAD_LINE_COLOR = QColor(30, 115, 255)  # bright blue
 LOAD_LINE_WIDTH = 2  # screen pixels
-MARKER_SIZE = 49  # screen pixels across the picked-point circle and the picking cursor (odd)
+MARKER_SIZE = 49  # screen pixels across the picked-point circle (odd)
+PICK_CURSOR_SIZE = 127  # screen pixels across the crosshair cursor used while picking points (odd)
 
 
 def cosmetic_pen(color, width):

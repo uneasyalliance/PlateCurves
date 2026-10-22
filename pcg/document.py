@@ -5,6 +5,7 @@ from dataclasses import asdict, dataclass, field
 
 from .axis_calibration import AxisCalibration
 from .constants import VERSION
+from .electrical_limits import ELECTRICAL_LIMITS
 
 
 @dataclass
@@ -18,6 +19,10 @@ class Document:
     axes_visible: bool = True  # False = axes are defined but hidden (right-click menu)
     power_watts: float | None = None  # max-power value in watts, or None if no curve
     power_visible: bool = True  # False = the max power curve is hidden
+    max_voltage: float | None = None  # max-voltage line in volts, or None
+    voltage_visible: bool = True
+    max_current: float | None = None  # max-current line in mA, or None
+    current_visible: bool = True
     # DC load line, or None. Only stored in .pcg files, never in templates.
     #   {"kind": "resistor", "ra_kohm": float, "b_plus_v": float}
     #   {"kind": "current", "current_ma": float}
@@ -38,9 +43,10 @@ class Document:
             "image_path": self.image_path,
             "image_sha256": self.image_sha256,
             "axes": asdict(self.axes) if self.axes else None,
-            "axes_visible": self.axes_visible,
-            "max_power_watts": self.power_watts,
-            "power_visible": self.power_visible}
+            "axes_visible": self.axes_visible}
+        for limit in ELECTRICAL_LIMITS:
+            data[limit.file_value_key] = limit.value(self)
+            data[limit.file_visible_key] = limit.visible(self)
         if kind.has_load_line:
             data["template_path"] = self.base_template  # the template this graph is based on
             data["load_line"] = dict(self.load_line) if self.load_line else None
@@ -66,7 +72,11 @@ class Document:
             axes = AxisCalibration(**{k: float(v) for k, v in data["axes"].items()})
             axes.validate()
         default = cls()  # values for anything the file leaves out
-        watts = data.get("max_power_watts", default.power_watts)
+        limits = {}
+        for limit in ELECTRICAL_LIMITS:
+            value = data.get(limit.file_value_key, limit.value(default))
+            limits[limit.value_attr] = None if value is None else float(value)
+            limits[limit.visible_attr] = data.get(limit.file_visible_key, limit.visible(default))
         load_line = default.load_line
         if kind.has_load_line and data.get("load_line"):
             ll = data["load_line"]
@@ -82,8 +92,7 @@ class Document:
             image_sha256=data["image_sha256"],
             axes=axes,
             axes_visible=data.get("axes_visible", default.axes_visible),
-            power_watts=None if watts is None else float(watts),
-            power_visible=data.get("power_visible", default.power_visible),
+            **limits,
             load_line=load_line,
             base_template=(
                 data.get("template_path", default.base_template)

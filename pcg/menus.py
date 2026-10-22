@@ -4,6 +4,7 @@ import os
 
 from PySide6.QtGui import QAction, QKeySequence
 
+from .electrical_limits import ELECTRICAL_LIMITS
 from .filekinds import OPEN_KINDS
 from .shortcuts import SC_CLOSE, SC_FIT, SC_QUIT, SC_SAVE, SC_SAVE_AS, SC_ZOOM_IN, SC_ZOOM_OUT
 
@@ -21,11 +22,11 @@ def add_action(parent, menu, text, slot, shortcut=None):
 
 class AppMenus:
     """Builds the menu bar of `window` and keeps it right for the mode. The window must have
-    these methods: open_file(kind=), open_recent(path), clear_recent(), save, save_as,
-    close_file, close, start_define_axes, graph_max_power_curve, clear_power_curves,
-    draw_resistor_load_line, draw_constant_current_load_line, clear_load_line, zoom_in, zoom_out,
-    fit_to_window, show_about, show_mouse_help, show_keyboard_help. Which menus and items are on
-    or enabled is decided by the modes (modes.MenuState), not here."""
+    these methods: open_file(kind=), open_recent(path), clear_recent(), save, save_as, close_file, close,
+    start_define_axes, toggle_axes_visible, define_limit(limit), remove_limit(limit),
+    toggle_limit_visible(limit), draw_resistor_load_line, draw_constant_current_load_line,
+    clear_load_line, zoom_in, zoom_out, fit_to_window, show_about, show_mouse_help, show_keyboard_help.
+    Which menus and items are on or enabled is decided by the modes (modes.MenuState), not here."""
 
     def __init__(self, window):
         self.window = window
@@ -43,12 +44,24 @@ class AppMenus:
         file_menu.addSeparator()
         self._add(menu=file_menu, text="Quit", slot=w.close, shortcut=SC_QUIT)
 
-        # "Template" menu: axes and max power curve (Template mode only)
-        self._template_menu = graph_menu = mb.addMenu("&Template")
+        # "Graph" menu: the axes and the electrical limits (Template and Load Line modes; "Define axes"
+        # only in Template mode)
+        self._graph_menu = graph_menu = mb.addMenu("&Graph")
         self._define_axes_act = self._add(menu=graph_menu, text="Define axes", slot=w.start_define_axes)
-        self._max_power_act = self._add(menu=graph_menu, text="Graph max power curve", slot=w.graph_max_power_curve)
-        graph_menu.addSeparator()
-        self._clear_power_act = self._add(menu=graph_menu, text="Clear max power curve", slot=w.clear_power_curves)
+        self._define_axes_separator = graph_menu.addSeparator()
+        self._show_axes_act = self._add(menu=graph_menu, text="Show axes", slot=w.toggle_axes_visible)
+        self._show_axes_act.setCheckable(True)
+        self._limit_acts = []  # (limit, define, remove, show) for each of ELECTRICAL_LIMITS
+        for limit in ELECTRICAL_LIMITS:
+            graph_menu.addSeparator()
+            define = self._add(
+                menu=graph_menu, text=limit.define_text, slot=lambda limit=limit: w.define_limit(limit))
+            remove = self._add(
+                menu=graph_menu, text=limit.remove_text, slot=lambda limit=limit: w.remove_limit(limit))
+            show = self._add(
+                menu=graph_menu, text=limit.show_text, slot=lambda limit=limit: w.toggle_limit_visible(limit))
+            show.setCheckable(True)
+            self._limit_acts.append((limit, define, remove, show))
 
         # "Load Line" menu: DC load line items (Template and Load Line modes)
         self._load_line_top_menu = load_menu = mb.addMenu("&Load Line")
@@ -74,7 +87,7 @@ class AppMenus:
 
         # The names the modes use for the top-level menus (modes.MenuState.menus)
         self._top_menus = {
-            "file": self._file_menu, "template": self._template_menu, "load_line": self._load_line_top_menu,
+            "file": self._file_menu, "graph": self._graph_menu, "load_line": self._load_line_top_menu,
             "view": self._view_menu, "help": self._help_menu}
 
     def _add(self, menu, text, slot, shortcut=None):
@@ -102,9 +115,16 @@ class AppMenus:
         `menu_state` is a modes.MenuState; the rules for it are in the modes."""
         self._refresh_menubar(menu_state.menus)
 
+        self._define_axes_act.setVisible(menu_state.define_axes_item)
+        self._define_axes_separator.setVisible(menu_state.define_axes_item)
         self._define_axes_act.setEnabled(menu_state.define_axes)
-        self._max_power_act.setEnabled(menu_state.max_power)
-        self._clear_power_act.setEnabled(menu_state.clear_power)
+        self._show_axes_act.setEnabled(menu_state.show_axes)
+        self._show_axes_act.setChecked(menu_state.axes_visible)
+        for (_limit, define, remove, show), state in zip(self._limit_acts, menu_state.limits):
+            define.setEnabled(state.can_define)
+            remove.setEnabled(state.defined)
+            show.setEnabled(state.defined)
+            show.setChecked(state.visible)
 
         # The submenu is replaced by a plain disabled item when drawing isn't available
         can_draw = menu_state.can_draw

@@ -33,13 +33,16 @@ def place_popup(dlg, near, clearance):
     dlg.move(x, y)
 
 
-def ask_numbers(parent, title, fields, positive=False, near=None, clearance=0):
+def ask_numbers(parent, title, fields, positive=False, near=None, clearance=0, check=None):
     """Modal popup with one ordinary text box per (label, default_text) pair.
 
     Returns a list of floats (one per field), or None if the user cancels.
     An empty default_text gives an empty box.
     If `near` (a screen position) is given, the popup is placed above and to the right of it,
     `clearance` pixels away, so it does not cover that spot.
+    `check`, if given, is called with the list of numbers whenever the boxes hold valid numbers and
+    returns a warning (text) or None. The warning is shown in the popup and OK is refused while there
+    is one.
     """
     dlg = QDialog(parent)
     dlg.setWindowTitle(title)
@@ -52,8 +55,38 @@ def ask_numbers(parent, title, fields, positive=False, near=None, clearance=0):
         edits.append(edit)
     buttons = QDialogButtonBox(
         QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+    warning = QLabel("")
+    warning.setWordWrap(True)
+    warning.setStyleSheet("color: #b00020;")
+    warning.setMinimumHeight(2 * warning.fontMetrics().height())  # room kept, so the popup doesn't jump
+    if check is not None:
+        form.addRow(warning)
     form.addRow(buttons)
     buttons.rejected.connect(dlg.reject)
+    ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
+
+    def typed_numbers():
+        """The numbers now in the boxes, or None if any box is not a number."""
+        try:
+            values = [float(edit.text().strip()) for edit in edits]
+        except ValueError:
+            return None
+        return values if all(math.isfinite(v) for v in values) else None
+
+    def current_warning():
+        values = typed_numbers()
+        if check is None or values is None or (positive and min(values) <= 0):
+            return None
+        return check(values)
+
+    def show_warning():
+        text = current_warning()
+        warning.setText(text or "")
+        ok_button.setEnabled(text is None)
+
+    for edit in edits:
+        edit.textChanged.connect(lambda _text: show_warning())
+    show_warning()
 
     result = []
 
@@ -76,6 +109,8 @@ def ask_numbers(parent, title, fields, positive=False, near=None, clearance=0):
                 edit.selectAll()
                 return
             values.append(v)
+        if current_warning() is not None:  # (OK is disabled then; this is for the Enter key)
+            return
         result.extend(values)
         dlg.accept()
 

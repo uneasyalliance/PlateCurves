@@ -1,5 +1,6 @@
-"""Drawing the overlays on the image: axes with ticks and titles, the DC load line and the max
-power curve. Everything is rebuilt from the document by OverlayRenderer.redraw()."""
+"""Drawing the overlays on the image: axes with ticks and titles, the DC load line and the max power
+curve, max voltage line and max current line. Everything is rebuilt from the document by
+OverlayRenderer.redraw()."""
 import math
 
 from PySide6.QtCore import QLineF, QPointF, Qt
@@ -12,6 +13,7 @@ from PySide6.QtWidgets import (
     QGraphicsSimpleTextItem)
 
 from .constants import OHM, X_UNITS, Y_UNITS
+from .electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE
 from .geometry import clip_segment, tick_values
 from .style import (
     AXIS_COLOR,
@@ -28,6 +30,9 @@ class OverlayRenderer:
         self.doc = None  # the document and image being drawn (set by redraw)
         self.image = None
         self._items = []  # the overlay items now in the scene
+        self._limit_drawers = {
+            POWER.key: self._draw_power_curve, VOLTAGE.key: self._draw_voltage_line,
+            CURRENT.key: self._draw_current_line}
 
     def _font_px(self):
         if self.image is None:
@@ -69,8 +74,9 @@ class OverlayRenderer:
         self._items.clear()
         if image is None or doc.axes is None:
             return
-        if doc.power_watts is not None and doc.power_visible:
-            self._draw_power_curve(doc.power_watts)
+        for limit in ELECTRICAL_LIMITS:
+            if limit.value(doc) is not None and limit.visible(doc):
+                self._limit_drawers[limit.key](limit.value(doc))
         if doc.load_line is not None:
             self._draw_load_line()
         if doc.axes_visible or axes_forced:
@@ -242,3 +248,35 @@ class OverlayRenderer:
             self._overlay_label(
                 text=f"{watts:g} W max", color=QColor(150, 150, 150),
                 position=lambda br: (last_visible[0] - br.width() - pad, last_visible[1] + pad))
+
+    def _draw_limit_line(self, p1, p2, label, label_position):
+        """A max voltage / max current line from data point `p1` to `p2` (volts, mA), clipped to the
+        plot rectangle; the label is placed by label_position(label_rect, image_p1, image_p2)."""
+        a = self.doc.axes
+        q1, q2 = a.to_image(*p1), a.to_image(*p2)
+        self._add_clipped(
+            clip=self._plot_clip_polygon(), z=1,
+            make_child=lambda parent: QGraphicsLineItem(QLineF(QPointF(*q1), QPointF(*q2)), parent),
+            pen=cosmetic_pen(color=POWER_CURVE_COLOR, width=POWER_CURVE_WIDTH))
+        self._overlay_label(
+            text=label, color=QColor(150, 150, 150), position=lambda br: label_position(br, q1, q2))
+
+    def _draw_voltage_line(self, volts):
+        """A vertical line at `volts`, labeled at its top end."""
+        x_lo, y_lo, x_hi, y_hi = self.doc.axes.data_range()
+        if not x_lo <= volts <= x_hi:
+            return  # not on the graph (the axes were changed after the value was set)
+        pad = self._font_px() * 0.3
+        self._draw_limit_line(
+            p1=(volts, y_lo), p2=(volts, y_hi), label=f"{volts:g} V max",
+            label_position=lambda br, q1, q2: (q2[0] - br.width() - pad, q2[1] + pad))
+
+    def _draw_current_line(self, ma):
+        """A horizontal line at `ma`, labeled above its left end."""
+        x_lo, y_lo, x_hi, y_hi = self.doc.axes.data_range()
+        if not y_lo <= ma <= y_hi:
+            return
+        pad = self._font_px() * 0.3
+        self._draw_limit_line(
+            p1=(x_lo, ma), p2=(x_hi, ma), label=f"{ma:g} mA max",
+            label_position=lambda br, q1, q2: (q1[0] + pad, q1[1] - pad - br.height()))

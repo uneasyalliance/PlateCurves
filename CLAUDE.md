@@ -3,8 +3,8 @@
 Native desktop GUI (Python + PySide6). `plate_curve_grapher.py` is only a launcher; the program is
 the package `pcg/` next to it (see Structure).
 The user imports an image of an electronic device's characteristic graph, calibrates its axes
-(X = "Plate Volts", Y = "Plate milliamps"), overlays a translucent light-gray max power
-dissipation curve, draws a DC load line (resistor-loaded or constant-current), and saves
+(X = "Plate Volts", Y = "Plate milliamps"), overlays translucent light-gray electrical limits (a max power
+dissipation curve, max voltage and max current lines), draws a DC load line (resistor-loaded or constant-current), and saves
 templates (`.pcg_tmpl`) and load line graphs (`.pcg`).
 
 Run: `pip install PySide6` then `python plate_curve_grapher.py`. The user runs it from source on
@@ -37,33 +37,34 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
 - Shortcut strings live in `SC_*` constants; Help text is built from them.
 - A constant used by one module is defined in that module (e.g. `NEAR_FRACTION` in `axis_calibration`,
   `ZOOM_MAX` in `graph_view`, `AUTO_ZOOM` in `axis_tool`); `constants.py` keeps only shared ones
-  (`X_UNITS`, `Y_UNITS`, `OHM`, `VERSION`, `WINDOW_FRAME_HEIGHT`); `MARKER_SIZE` is in `style.py`.
+  (`X_UNITS`, `Y_UNITS`, `OHM`, `VERSION`, `WINDOW_FRAME_HEIGHT`); `MARKER_SIZE` and `PICK_CURSOR_SIZE` are in `style.py`.
 
 ## Structure (top to bottom)
 `plate_curve_grapher.py` -> `pcg.app.main()`. Modules in `pcg/`:
 - Qt-free (tested without PySide6): `constants`, `mode_id` (ModeId enum), `filekinds` (FileKind table,
   `kind_for_path`), `axis_calibration` (`axis_directions`, `AxisCalibration` with `with_origin_at` /
-  `with_x_end_at` / `with_y_end_at`, `nearest_axis_point`, `axes_acceptable`), `document`
-  (`Document`, `file_sha256`), `file_validation` (`validate_document`), `geometry` (ticks, `clip_segment`,
-  `popup_position`, `blend_view`, `anchored_center`, `default_window_size`).
+  `with_x_end_at` / `with_y_end_at`, `nearest_axis_point`, `axes_acceptable`), `electrical_limits` (the
+  `ELECTRICAL_LIMITS` table: max power, voltage, current), `document` (`Document`, `file_sha256`), `file_validation` (`validate_document`), `geometry` (ticks, `clip_segment`,
+  `point_segment_distance`, `popup_position`, `blend_view`, `anchored_center`, `default_window_size`).
 - Qt helpers: `style` (colors, `cosmetic_pen`), `shortcuts` (`SC_*`), `help_text` (help rows),
   `dialogs` (`ask_numbers`, `place_popup`, `show_help_table`), `graph_view` (`GraphView`, input
   handling, zoom limits), `view_animation` (`ViewAnimator`: the automatic zoom / pan), `recent` (`RecentFiles`), `files` (reading/writing images, templates, graphs, with
   message boxes parented on `parent`).
-- Parts of the window: `overlay` (`OverlayRenderer`: axes, power curve, load line drawing),
+- Parts of the window: `overlay` (`OverlayRenderer`: axes, electrical limits, load line drawing),
   `axis_tool` (everything about axis points, in one file: `AxisTool` is the facade the window uses
   and owns Edit and the hover circle; `DefineAxesTool` and `SelectNewTool` are the two picking
   tools, one active at a time; `TempItems` owns the markers and guide lines in the scene),
-  `load_line_tool` (`LoadLineTool`: draw / clear the DC load line), `menus` (`AppMenus`: menu bar
+  `load_line_tool` (`LoadLineTool`: draw / clear the DC load line, `near` = pointer on the line), `menus` (`AppMenus`: menu bar
   per mode, recent files menu), `modes` (what the program does in each mode, below).
 - `main_window` (`MainWindow`: wires the parts, title, save/open, window; forwards everything that
   depends on the mode to `self.mode`).
 
 Modes (`modes.py`): `EmptyMode` is the base (answers "no" / does nothing), `ImageMode` adds what the
-two modes with an image share (show / hide, the V/mA tooltip, saving, drawing a load line),
-`TemplateMode` (define / edit axes, hover circle, power curve commands, the "(Untitled template)"
+two modes with an image share (show / hide, the electrical limits commands, the general right-click
+menu, the V/mA tooltip, saving, drawing a load line),
+`TemplateMode` (define / edit axes, hover circle, the axis point right-click menu, the "(Untitled template)"
 title rule, Esc, the save prompt when moving on) and `LoadLineMode` (save as graph, clear load
-line). The window creates the mode in `set_mode` (`mode_for`), calls `leave()` on the old one, and
+line, the load line right-click menu). The window creates the mode in `set_mode` (`mode_for`), calls `leave()` on the old one, and
 `MainWindow.mode_id` is just `mode.mode_id`. A mode owns the tools of its mode: `TemplateMode.axis_tool`
 (an `AxisTool`) and `LoadLineMode.load_lines` (a `LoadLineTool`); they exist only while that mode is
 current, so nothing in them checks the mode. A mode's methods: `can_save_as`, `save_kind`,
@@ -84,7 +85,7 @@ set_mode, set_modified, commit`; `AppMenus(window)` calls window methods;
 Tests: `tests/run_all.py` runs each `tests/test_*.py` as a script (module-level asserts, prints
 "ALL OK") against a stand-in for Qt; `python tests_qt/test_real_qt.py` runs the real window against
 real PySide6, headless (needs PySide6; never run in the sandbox, so run it locally); the Qt-free tests
-(`test_axis_calibration.py`, `test_file_validation.py`, `test_geometry.py`) assert PySide6 is never imported.
+(`test_axis_calibration.py`, `test_electrical_limits.py`, `test_file_validation.py`, `test_geometry.py`) assert PySide6 is never imported.
 
 Refactors done: load line tool, define / select-new tools, temp items, `_on_hover` split,
 `validate_document` flattened, `ViewAnimator`, modes (with their tools and menu rules).
@@ -94,18 +95,30 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
   opened, or a load line being drawn). `Document.modified` drives the "(modified)" title suffix.
 - Menus are really added to / removed from the menu bar per mode (`AppMenus._refresh_menubar`, the
   rules are each mode's `menu_state()`)
-  (hiding top-level menus is unreliable): File always; Template only in Template mode; Load Line
+  (hiding top-level menus is unreliable): File always; Graph in Template and Load Line modes (its
+  "Define axes" item only in Template mode; the rest: Show axes, and Define / Remove / Show for each
+  electrical limit, with checkable Show items); Load Line
   in Template and Load Line modes; View when a file is open; Help always. Submenus use a
   disabled stand-in item to gray out reliably.
 - Draw DC Load Line from a modified template first offers to save it; afterwards the document is
-  "(Untitled load line graph)". Opening a saved template does the same: it starts an untitled load
-  line graph (the title shows "(Untitled load line graph)", Save asks for a .pcg name). No route back to template editing. A changed freshly imported
+  "(Untitled)". Opening a saved template does the same: it starts an untitled load
+  line graph (the title shows "(Untitled)", Save asks for a .pcg name). No route back to template editing. A changed freshly imported
   image shows "(Untitled template)". Save writes silently once the file has a name; Save As
   warns before replacing an existing file. Closing or quitting with unsaved changes asks first.
-- Right click anywhere on the image: show/hide axes and power curve (both image modes);
-  in Template mode only: define axes (when there are none), edit/nudge the axes (below), and
-  graph/remove the max power curve. Visibility is saved in the files. There is deliberately **no
-  command to remove the axes** (to start over, re-import the image).
+- Electrical limits (`electrical_limits.py`, one table `ELECTRICAL_LIMITS`): max power (a curve,
+  I = 1000 P / V), max voltage (a vertical line) and max current (a horizontal line), each with a value
+  and a visible flag in the `Document` and the files. Define / Remove / Show / Hide work the same for
+  all three, in both image modes (`ImageMode.define_limit` etc.), from the Graph menu or the right-click
+  menu; defining replaces the old value and shows it. The number popup refuses a value that would be
+  completely off the graph (the `check` argument of `ask_numbers`, `ElectricalLimit.problem`).
+  Wording: "curve" for power, "line" for voltage and current ("Define max power", "Remove max
+  power", "Hide max power curve").
+- Right click anywhere on the image. Template mode near an axis point (see Axes model): only
+  "Edit <point>" and "Select new <point>". Load Line mode within `NEAR_LINE_PIXELS` (6 screen pixels)
+  of the drawn load line (`LoadLineTool.near`): only "Delete DC load line". Elsewhere the general menu:
+  show/hide axes and limits, define / remove limits (and "Define Axes" in Template mode while there are
+  none). The two "near" tests each exist in one mode only, so they never compete. Visibility is saved in the
+  files. There is deliberately **no command to remove the axes** (to start over, re-import the image).
 
 ## Axes model (tilted scans)
 - The scan may be tilted, so the axes are a **rectangle that may be rotated**; the axes are always
@@ -131,7 +144,7 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
   drawn even if hidden (`OverlayRenderer` `axes_forced`; the document is not changed). It goes when the pointer
   leaves the point or the view (not while the context menu is open), and when Select new starts.
   Right click near an axis point (origin, X axis reference point, Y axis reference point; nearest wins,
-  `nearest_axis_point`) offers "Edit <point>" and "Select new <point>" (the names are `AXIS_POINT_NAMES`).
+  `nearest_axis_point`) offers only "Edit <point>" and "Select new <point>" (the names are `AXIS_POINT_NAMES`).
   No dragging of points. (A nudge-by-steps design, with arrow-button popups, was tried and removed
   as awkward to use.)
 - Edit: the same popup as when defining the point, filled in with the current values (no zoom).
@@ -141,8 +154,10 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
   the hover ones); the picking cursor is on (`SelectNewTool` is the active tool), the next click is the new
   position, Esc cancels (keeps the zoom). The warning text (`SELECT_NEW_WARNINGS`, one per point) is in
   the message area at the bottom of the window (no popups; also appended to the "moved" message). A
-  click commits at once and the view zooms back out to fit; no value popup (use Edit for values).
-  The data values never change.
+  click then brings up the Edit popup (`AxisTool.ask_point_values`, filled in with the current values) with
+  a marker at the new position; the move and the values are accepted or rejected **together** (Cancel or
+  invalid values reject the whole move). No popup if the position did not change ("No change."), or when
+  the point moved is the origin and it was defined as (0, 0). The view zooms back out to fit afterwards.
   - X point: free click, it sets the tilt (`with_x_end_at`: angle and `x_len` follow, the Y axis turns
     with it keeping `y_len`). While hovering, a guide shows where the Y point will be: a line through
     the origin at right angles to the new X axis, and a line across it, parallel to the X axis, at the
@@ -157,7 +172,7 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
 ## File formats (JSON, image not embedded)
 - Required: `format`, `version`, `image_path`, `image_sha256`. Everything else defaults to the
   fresh `Document()` value when missing: `axes`, `axes_visible`, `max_power_watts`,
-  `power_visible`; `.pcg` also `template_path`, `load_line`.
+  `power_visible`, `max_voltage_v`, `voltage_visible`, `max_current_ma`, `current_visible`; `.pcg` also `template_path`, `load_line`.
 - `axes` is null or an object with exactly the `AXIS_FIELDS` (`ox, oy, angle, x_len, y_len, x0, y0,
   x1, y1`). Files from before the tilt-aware axes (`x1_px`, `y1_px`) fail validation as invalid;
   they are deliberately not repaired.
@@ -193,9 +208,10 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
   applied only when defining, not when loading files.
 - The window always opens 4:3, as tall as the main screen's usable area allows
   (`default_window_size`), centered. Its size and position are deliberately not saved.
-- Point-picking uses a custom crosshair cursor (thin dark line with a light edge). It and the
-  picked-point circle (with full-diameter cross-hairs, ignoring view transformations) are both
-  `MARKER_SIZE` screen pixels (49, odd) at any zoom; nothing about the size depends on the image,
+- Point-picking uses a custom crosshair cursor (thin dark line with a light edge), `PICK_CURSOR_SIZE`
+  (127, odd) screen pixels across on every platform (browsers refuse custom cursors above 128; no
+  platform limit was found for Qt, so this is the conservative choice). The picked-point circle (with
+  full-diameter cross-hairs, ignoring view transformations) is `MARKER_SIZE` (49, odd) at any zoom; nothing about the size depends on the image,
   font or window. The value popups
   are placed above and to the right of the picked point, clear of its marker (`popup_position`: flips left/below when there is no room).
 - Hover inside the plot rectangle (`AxisCalibration.contains`) shows a fixed-decimals "V / I" tooltip.
@@ -203,7 +219,7 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
   running).
 
 ## Drawing details
-- Max power curve and load line are clipped to the (possibly tilted) plot rectangle; their labels
+- The electrical limits (power curve, voltage and current lines) and load line are clipped to the (possibly tilted) plot rectangle; their labels
   are not clipped but kept on the image. Axis ticks point away from the plot, perpendicular to
   each axis; tick labels stay upright; the X and Y titles are rotated to run along their axes. Load line labels: `Rp = {} kΩ` and
   `Ip = {} mA`. Load line width 2 px, bright blue; axes use cosmetic pens.

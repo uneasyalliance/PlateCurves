@@ -19,13 +19,17 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from PySide6.QtCore import QPointF, QSettings, Qt, QTimer  # noqa: E402
 from PySide6.QtGui import QColor, QImage  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
-from PySide6.QtWidgets import QApplication, QGraphicsEllipseItem, QMenu, QMessageBox  # noqa: E402
+from PySide6.QtWidgets import (  # noqa: E402
+    QApplication, QDialogButtonBox, QGraphicsEllipseItem, QLabel, QLineEdit, QMenu, QMessageBox)
 
 import pcg.axis_tool as axis_tool  # noqa: E402
+import pcg.dialogs as dialogs  # noqa: E402
 import pcg.load_line_tool as load_line_tool  # noqa: E402
 import pcg.main_window as main_window  # noqa: E402
+import pcg.modes as modes  # noqa: E402
 import pcg.recent as recent  # noqa: E402
 from pcg.axis_calibration import AXIS_POINT_NAMES  # noqa: E402
+from pcg.electrical_limits import CURRENT, POWER, VOLTAGE  # noqa: E402
 from pcg.filekinds import GRAPH_FILE, IMAGE_FILE, TEMPLATE_FILE  # noqa: E402
 from pcg.mode_id import ModeId  # noqa: E402
 
@@ -61,6 +65,7 @@ main_window.QMenu = CaptureMenu
 answers = []
 axis_tool.ask_numbers = lambda **k: answers.pop(0)
 load_line_tool.ask_numbers = lambda **k: answers.pop(0)
+modes.ask_numbers = lambda **k: answers.pop(0)
 save_to = []
 main_window.ask_save_path = lambda parent, kind, default: save_to.pop(0)
 
@@ -68,6 +73,9 @@ main_window.ask_save_path = lambda parent, kind, default: save_to.pop(0)
 def settle():
     for _ in range(3):
         app.processEvents()
+
+
+GRAPH_MODE_MENUS = {"File", "Graph", "Load Line", "View", "Help"}
 
 
 def top_menus(win):
@@ -106,7 +114,10 @@ print("start-up: ok")
 win.open_file(IMAGE_FILE, image_path)
 settle()
 assert win.mode_id == ModeId.TEMPLATE and win.image_item is not None
-assert top_menus(win) == {"File", "Template", "Load Line", "View", "Help"}, top_menus(win)
+assert top_menus(win) == GRAPH_MODE_MENUS, top_menus(win)
+graph_items = {act.text(): act for act in win.menus._graph_menu.actions() if act.text()}
+assert graph_items["Define axes"].isVisible() and graph_items["Define axes"].isEnabled()
+assert not graph_items["Show axes"].isEnabled() and not graph_items["Define max power"].isEnabled()
 print("open image: ok")
 
 # ================================================================ defining the axes with real clicks
@@ -121,6 +132,9 @@ assert a is not None and not win.mode.axis_tool.picking, "the three clicks did n
 assert abs(a.ox - 50) < 3 and abs(a.oy - 400) < 3 and abs(a.angle) < 1.5, a
 assert abs(a.x_len - 300) < 4 and abs(abs(a.y_len) - 350) < 4, a
 assert (a.x0, a.y0, a.x1, a.y1) == (0.0, 0.0, 300.0, 50.0) and win.doc.modified
+graph_items = {act.text(): act for act in win.menus._graph_menu.actions() if act.text()}
+assert not graph_items["Define axes"].isEnabled() and graph_items["Show axes"].isChecked()
+assert graph_items["Define max voltage"].isEnabled() and not graph_items["Remove max voltage"].isEnabled()
 print("define axes: ok")
 
 # ================================================================ hover circle and the right-click menu
@@ -132,14 +146,18 @@ assert win.mode.axis_tool.near_point is None and circles(win) == before
 global_pos = win.view.viewport().mapToGlobal(win.view.mapFromScene(QPointF(a.ox + 5, a.oy - 5)))
 win._show_context_menu(global_pos)
 name = AXIS_POINT_NAMES["origin"]
-assert f"Edit {name}" in menus_seen[-1] and f"Select new {name}" in menus_seen[-1], menus_seen
+assert menus_seen[-1] == [f"Edit {name}", f"Select new {name}"], menus_seen  # only the point's commands
+win._show_context_menu(win.view.viewport().mapToGlobal(win.view.mapFromScene(QPointF(200, 200))))
+assert menus_seen[-1] == ["Hide axes", "Define max power", "Define max voltage", "Define max current"], menus_seen
 print("hover circle and context menu: ok")
 
 # ================================================================ Select new (X point), with a real click
 win.mode.axis_tool.select_new_axis_point("x")
 assert win.mode.axis_tool.picking and win.mode.axis_tool.near_point is None
 win.mode.axis_tool.on_pick_hover(QPointF(360, 380))
+answers[:] = [[300.0]]  # the popup with the point's value (filled in) comes up; OK
 click_scene(win, 360, 380)
+assert not answers
 a2 = win.doc.axes
 assert not win.mode.axis_tool.picking and 3.0 < a2.angle < 4.6, a2
 assert "moved" in win.statusBar().currentMessage()
@@ -147,6 +165,58 @@ win.mode.axis_tool.select_new_axis_point("y")  # Esc cancels
 QTest.keyClick(win, Qt.Key.Key_Escape)
 assert not win.mode.axis_tool.picking and win.doc.axes == a2
 print("select new: ok")
+
+# ================================================================ the electrical limits (Graph menu commands)
+items_before = len(win.scene.items())
+answers[:] = [[150.0]]
+win.define_limit(VOLTAGE)
+answers[:] = [[20.0]]
+win.define_limit(CURRENT)
+answers[:] = [[2.0]]
+win.define_limit(POWER)
+assert (win.doc.max_voltage, win.doc.max_current, win.doc.power_watts) == (150.0, 20.0, 2.0)
+assert len(win.scene.items()) > items_before + 3  # a clipped line (and a label) for each
+graph_items = {act.text(): act for act in win.menus._graph_menu.actions() if act.text()}
+assert graph_items["Remove max voltage"].isEnabled() and graph_items["Show max power curve"].isChecked()
+win.toggle_limit_visible(CURRENT)
+assert not win.doc.current_visible and not win.menus._limit_acts[2][3].isChecked()
+win.remove_limit(CURRENT)
+win.remove_limit(POWER)
+assert win.doc.max_current is None and win.doc.power_watts is None
+print("electrical limits: ok")
+
+# the real number popup: a value that is completely off the graph is warned about and can't be accepted
+seen = []
+
+
+def drive(text):
+    def act():
+        dlg = QApplication.activeModalWidget()
+        dlg.findChildren(QLineEdit)[0].setText(text)
+        ok = dlg.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Ok)
+        seen.append((ok.isEnabled(), [lab.text() for lab in dlg.findChildren(QLabel) if "off" in lab.text()]))
+        if ok.isEnabled():
+            ok.click()
+        else:
+            dlg.reject()
+    QTimer.singleShot(0, act)
+
+
+def off_the_graph(values):
+    return "That value is off the graph." if values[0] > 10 else None
+
+
+drive("5")
+assert dialogs.ask_numbers(parent=win, title="t", fields=[("V:", "")], positive=True, check=off_the_graph) == [5.0]
+drive("50")
+assert dialogs.ask_numbers(parent=win, title="t", fields=[("V:", "")], positive=True, check=off_the_graph) is None
+assert seen == [(True, []), (False, ["That value is off the graph."])], seen
+print("number popup warning: ok")
+
+# the crosshair cursor used while picking is 127 pixels across
+cursor = win.view._crosshair_cursor().pixmap()
+assert round(cursor.width() / cursor.devicePixelRatio()) == 127, cursor.width()
+print("cursor: ok")
 
 # ================================================================ save the template, reopen it
 template_path = os.path.join(tmp, "t.pcg_tmpl")
@@ -160,10 +230,12 @@ win2.show()
 win2.open_file(TEMPLATE_FILE, template_path)
 settle()
 assert win2.mode_id == ModeId.LOAD_LINE and win2.doc.axes == a2
-assert "Untitled load line graph" in win2.windowTitle() and not win2.doc.modified
-assert top_menus(win2) == {"File", "Load Line", "View", "Help"}, top_menus(win2)
+assert "(Untitled)" in win2.windowTitle() and not win2.doc.modified
+assert top_menus(win2) == GRAPH_MODE_MENUS, top_menus(win2)
 assert not hasattr(win2.mode, "axis_tool")  # no axis editing once the template is opened
 assert len(win2.scene.items()) > 1  # the overlays were drawn
+graph_items = {act.text(): act for act in win2.menus._graph_menu.actions() if act.text()}
+assert not graph_items["Define axes"].isVisible() and graph_items["Define max power"].isEnabled()
 print("open template: ok")
 
 # ================================================================ load line, save, reopen
@@ -174,6 +246,15 @@ graph_path = os.path.join(tmp, "g.pcg")
 save_to[:] = [graph_path]
 win2.save_as()
 assert os.path.isfile(graph_path) and "g.pcg" in win2.windowTitle()
+
+# the right-click menu near the load line is only "Delete DC load line"
+on_line = a2.to_image(volts=250, ma=25)
+near_line = win2.view.viewport().mapToGlobal(win2.view.mapFromScene(QPointF(*on_line)))
+win2._show_context_menu(near_line)
+assert menus_seen[-1] == ["Delete DC load line"], menus_seen
+far = win2.view.viewport().mapToGlobal(win2.view.mapFromScene(QPointF(on_line[0] - 60, on_line[1] + 60)))
+win2._show_context_menu(far)
+assert "Define max power" in menus_seen[-1] and "Delete DC load line" not in menus_seen[-1], menus_seen
 
 win3 = main_window.MainWindow()
 win3.show()
@@ -188,16 +269,16 @@ print("load line: ok")
 # ================================================================ drawing from the Template mode, and closing
 answers[:] = [[3.0]]
 win.draw_constant_current_load_line()  # the saved template moves on to an untitled load line graph
-assert win.mode_id == ModeId.LOAD_LINE and "Untitled load line graph" in win.windowTitle()
+assert win.mode_id == ModeId.LOAD_LINE and "(Untitled)" in win.windowTitle()
 assert win.doc.load_line == {"kind": "current", "current_ma": 3.0} and not hasattr(win.mode, "axis_tool")
-assert top_menus(win) == {"File", "Load Line", "View", "Help"}, top_menus(win)
+assert top_menus(win) == GRAPH_MODE_MENUS, top_menus(win)
 print("draw from template: ok")
 
 win4 = main_window.MainWindow()
 win4.show()
 win4.open_file(IMAGE_FILE, image_path)
 settle()
-assert top_menus(win4) == {"File", "Template", "Load Line", "View", "Help"}
+assert top_menus(win4) == GRAPH_MODE_MENUS
 win4.close_file()
 settle()
 assert win4.mode_id == ModeId.EMPTY and top_menus(win4) == {"File", "Help"}, top_menus(win4)

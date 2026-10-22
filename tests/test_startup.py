@@ -34,7 +34,7 @@ mw.QRectF = lambda *a: a
 
 w.open_file(IMAGE_FILE, img)  # the real loader, tool, renderer and recent list together
 assert w.mode_id == ModeId.TEMPLATE and w.doc.title_name == "g.png" and w.recent.paths == [img]
-assert "Image imported. Next: Template > Define axes." in shown
+assert "Image imported. Next: Graph > Define axes." in shown
 w.image = FakeImage(450, 450)
 w.redraw_overlays()  # nothing to draw without axes
 w.mode.axis_tool.cancel(message="Axis definition cancelled.")

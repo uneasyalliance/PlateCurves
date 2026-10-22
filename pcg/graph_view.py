@@ -3,7 +3,7 @@ from PySide6.QtCore import QEvent, QPointF, Qt, Signal
 from PySide6.QtGui import QColor, QCursor, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QApplication, QGraphicsView, QLabel
 
-from .style import MARKER_SIZE
+from .style import PICK_CURSOR_SIZE
 from .view_animation import ViewAnimator
 
 WHEEL_ZOOM_STEP = 1.15  # zoom factor of one wheel notch (Ctrl/Cmd + wheel)
@@ -71,11 +71,21 @@ class GraphView(QGraphicsView):
         else:
             self.viewport().unsetCursor()  # back to the standard arrow
 
+    def viewport_point(self, x, y):
+        """Where the scene point (x, y) is in the viewport, as (x, y) in viewport pixels."""
+        p = self.mapFromScene(QPointF(x, y))
+        return p.x(), p.y()
+
+    def viewport_point_of_global(self, global_pos):
+        """A screen position in viewport pixels, as (x, y)."""
+        p = self.viewport().mapFromGlobal(global_pos)
+        return p.x(), p.y()
+
     def _crosshair_cursor(self):
         """A large crosshair: a thin dark line with a light edge so it shows on any background.
         Its hot spot (the default, the middle of the picture) is where the lines cross."""
         ratio = self.devicePixelRatioF()
-        size = MARKER_SIZE
+        size = PICK_CURSOR_SIZE
         pixmap = QPixmap(round(size * ratio), round(size * ratio))
         pixmap.setDevicePixelRatio(ratio)
         pixmap.fill(Qt.GlobalColor.transparent)

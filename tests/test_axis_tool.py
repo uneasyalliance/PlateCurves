@@ -3,6 +3,7 @@ axes by clicking (snap guide, minimum length), editing the values of a point, ch
 position for a point, and the circle shown near a point."""
 import math
 import types
+from dataclasses import replace
 
 from qt_stubs import MSGS, FakeItem, FakeScene, FakeImage, PF, close  # noqa: F401
 
@@ -269,15 +270,19 @@ for which, pos, expect in (("x", (60, 400), True), ("x", (500, 400), True), ("x"
     tool.on_pick_hover(PF(*pos))
     assert log[-1] == ("blocked", expect), (which, pos, log[-1])
 
-# a click: no popup; the point lands there and the other follows; the view zooms back out
+# a click: the value popup (filled in) comes up; accepting it keeps the move, and the view zooms back out
+answer = [level.x1]  # OK with the values as they are
 pick("x", (345, 380))
 assert close(host.doc.axes.x_end()[0], 345) and close(host.doc.axes.x_end()[1], 380)
 assert host.doc.axes.y_len == level.y_len
 assert committed() == [("commit", "X axis reference point moved.  " + at.SELECT_NEW_WARNINGS["x"])] and "fit" in log
 assert not tool.picking and host.doc.axes_visible is False
-assert asked == []  # no value popup
-pick("origin", (60, 390))
+assert len(asked) == 1 and asked[0][:2] == ("X axis reference point", [("Plate Volts:", "300.0")]), asked
+assert markers == [("marker", 345, 380), "dropped"], markers  # the marker is at the new position
+pick("origin", (60, 390))  # the origin was (0, 0): no popup
 assert (host.doc.axes.ox, host.doc.axes.oy) == (60, 390) and committed()[0][1].startswith("Origin moved.")
+assert asked == [] and "fit" in log
+answer = [level.y1]
 pick("y", (40, 60))
 assert close(host.doc.axes.y_end()[0], 40) and close(host.doc.axes.y_end()[1], 60)
 assert host.doc.axes.x_len == level.x_len
@@ -285,6 +290,29 @@ assert committed()[0][1].startswith("Y axis reference point moved.")
 for which, pos in (("x", (500, 400)), ("x", (60, 400)), ("origin", (-5, 400)), ("y", (50, 399))):
     pick(which, pos)  # refused: nothing changes, and it is still picking
     assert MSGS and host.doc.axes == level and tool.picking and not committed(), (which, pos)
+# the move and the values are accepted or rejected together
+answer = [400.0]
+pick("x", (345, 380))
+assert close(host.doc.axes.x_end()[0], 345) and host.doc.axes.x1 == 400.0
+assert committed()[0][1] == "X axis reference point moved and its values changed.  " + at.SELECT_NEW_WARNINGS["x"]
+answer = None  # cancelled
+pick("x", (345, 380))
+assert host.doc.axes == level and not committed() and not tool.picking and "fit" in log
+assert ("status", "X axis reference point not moved.") in log
+assert markers == [("marker", 345, 380), "dropped"], markers
+answer = [level.x0]  # a value equal to the origin's: refused with a warning
+MSGS.clear()
+pick("x", (345, 380))
+assert host.doc.axes == level and not committed() and MSGS and ("status", "X axis reference point not moved.") in log
+nonzero = replace(level, x0=1.0, y0=2.0)
+answer = [1.0, 2.0]  # an origin that was not (0, 0) does get the popup, with its values
+pick("origin", (60, 390), axes=nonzero)
+assert asked[0][:2] == ("Origin", [("Plate Volts:", "1.0"), ("Plate milliamps:", "2.0")]), asked
+assert (host.doc.axes.ox, host.doc.axes.oy) == (60, 390)
+answer = None
+pick("origin", (60, 390), axes=nonzero)
+assert host.doc.axes == nonzero and not committed()
+answer = [level.x1]
 pick("origin", (50, 400))  # the same place: no change
 assert host.doc.axes == level and ("status", "No change.") in log and not committed() and not tool.picking
 start("x")

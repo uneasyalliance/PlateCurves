@@ -63,6 +63,17 @@ def clip_segment(x1, y1, x2, y2, left, top, right, bottom):
             t1 = min(t1, r)
     return (x1 + t0 * dx, y1 + t0 * dy, x1 + t1 * dx, y1 + t1 * dy)
 
+def point_segment_distance(point, start, end):
+    """The distance from `point` to the line segment from `start` to `end` (all (x, y) pairs)."""
+    px, py = point
+    x1, y1 = start
+    x2, y2 = end
+    dx, dy = x2 - x1, y2 - y1
+    length_sq = dx * dx + dy * dy
+    t = 0.0 if length_sq == 0 else max(0.0, min(1.0, ((px - x1) * dx + (py - y1) * dy) / length_sq))
+    return math.hypot(px - (x1 + t * dx), py - (y1 + t * dy))
+
+
 def popup_position(point, size, area, clearance):
     """Top left corner for a popup of `size` (width, height, title bar included) that stays out
     of the way of `point` (x, y), inside `area` (left, top, right, bottom): above and to the

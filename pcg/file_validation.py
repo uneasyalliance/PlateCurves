@@ -1,5 +1,6 @@
 """Checking the structure of a loaded template / .pcg file. No Qt."""
 from .axis_calibration import AXIS_FIELDS
+from .electrical_limits import ELECTRICAL_LIMITS
 from .filekinds import SAVED_KINDS
 
 LOAD_LINE_FIELDS = {"resistor": ("kind", "ra_kohm", "b_plus_v"), "current": ("kind", "current_ma")}
@@ -56,12 +57,13 @@ def _basic_problems(data, kind):
         problems.append("image_path must be a non-empty text value")
     if "image_sha256" in data and not isinstance(data["image_sha256"], str):
         problems.append("image_sha256 must be a text value")
-    for key in ("axes_visible", "power_visible"):
+    for key in ["axes_visible"] + [limit.file_visible_key for limit in ELECTRICAL_LIMITS]:
         if key in data and not isinstance(data[key], bool):
             problems.append(f"{key} must be true or false")
-    watts = data.get("max_power_watts")
-    if watts is not None and not _is_number(watts):
-        problems.append("max_power_watts must be a number or null")
+    for limit in ELECTRICAL_LIMITS:
+        value = data.get(limit.file_value_key)
+        if value is not None and not _is_number(value):
+            problems.append(f"{limit.file_value_key} must be a number or null")
     if kind.has_load_line:
         template_path = data.get("template_path")
         if template_path is not None and not isinstance(template_path, str):

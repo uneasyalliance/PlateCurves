@@ -60,7 +60,7 @@ class TempItems:
 
     def marker(self, pt):
         """A circle with cross-hairs as long as its diameter, at a picked point. It has the
-        same size on the screen at any zoom, and the same size as the picking cursor. The
+        same size on the screen at any zoom. The
         cross-hairs are children of the circle, so they go when it goes."""
         r = MARKER_SIZE / 2  # screen pixels
         pen = cosmetic_pen(color=MARKER_COLOR, width=2)
@@ -323,7 +323,10 @@ class SelectNewTool:
                 item.setLine(line)
 
     def click(self, pt):
-        """A click while choosing a new position: the point goes there (and the other one follows)."""
+        """A click while choosing a new position. The move and the data values are accepted or rejected
+        together: the popup with the point's values (filled in) must be accepted with valid values,
+        or nothing changes. There is no popup if the position did not change, or if the origin was
+        (0, 0) and is the point moved."""
         owner, host = self.owner, self.owner.host
         which, original = self.which, self.original
         candidate = self._candidate(pt)
@@ -333,11 +336,19 @@ class SelectNewTool:
                 "That position would put an axis point off the image or make an axis too short.")
             return
         owner.cancel(message=None)
+        name = AXIS_POINT_NAMES[which].capitalize()
         if candidate == original:
             host.show_message("No change.")
         else:
-            host.doc.axes = candidate
-            host.commit(message=f"{AXIS_POINT_NAMES[which].capitalize()} moved.  {SELECT_NEW_WARNINGS[which]}")
+            accepted = candidate
+            if not (which == "origin" and original.x0 == 0 and original.y0 == 0):
+                accepted = owner.ask_point_values(axes=candidate, which=which, at=pt)
+            if accepted is None:
+                host.show_message(f"{name} not moved.")
+            else:
+                host.doc.axes = accepted
+                changed = " and its values changed" if accepted != candidate else ""
+                host.commit(message=f"{name} moved{changed}.  {SELECT_NEW_WARNINGS[which]}")
         host.animate_to_fit()  # back to the whole image
 
 
@@ -436,44 +447,53 @@ class AxisTool:
             axes=self.host.doc.axes, x=p.x(), y=p.y(), width=self.host.image.width(), height=self.host.image.height())
 
     def edit_axis_point(self, which):
-        """Change the data value(s) of an axis point, with the same popup used to define it (but
-        filled in with the current values)."""
+        """Change the data value(s) of an axis point, with the popup used to define it (but filled in
+        with the current values)."""
         if not self.can_edit():
             return
         a = self.host.doc.axes
-        pt = self.axis_point_position(which)
-        marker = self.items.marker(pt)
-        near, clearance = self.popup_anchor(pt)
-        if which == "origin":
-            title = "Origin"
-            fields = [(f"{X_UNITS}:", repr(float(a.x0))), (f"{Y_UNITS}:", repr(float(a.y0)))]
-        elif which == "x":
-            title, units = AXIS_POINT_STEPS[0]
-            fields = [(f"{units}:", repr(float(a.x1)))]
-        else:
-            title, units = AXIS_POINT_STEPS[1]
-            fields = [(f"{units}:", repr(float(a.y1)))]
-        vals = ask_numbers(parent=self.host, title=title, fields=fields, near=near, clearance=clearance)
-        self.items.drop(marker)
-        if vals is None:
-            return
-        if which == "origin":
-            new = replace(a, x0=vals[0], y0=vals[1])
-        elif which == "x":
-            new = replace(a, x1=vals[0])
-        else:
-            new = replace(a, y1=vals[0])
-        try:
-            new.validate()
-        except ValueError:
-            QMessageBox.warning(
-                self.host, "Edit axes", "A reference point must have a different value from the origin.")
+        new = self.ask_point_values(axes=a, which=which, at=self.axis_point_position(which))
+        if new is None:
             return
         if new == a:
             self.host.show_message("No change.")
             return
         self.host.doc.axes = new
-        self.host.commit(message=f"{title} values changed.")
+        self.host.commit(message=f"{AXIS_POINT_NAMES[which].capitalize()} values changed.")
+
+    def ask_point_values(self, axes, which, at):
+        """The popup for the data value(s) of axis point `which` of `axes`, filled in with the
+        current values; a marker shows the point at scene position `at`. Returns the axes with the
+        new values, or None if the popup was cancelled or the values are not valid (a warning is
+        shown then)."""
+        marker = self.items.marker(at)
+        near, clearance = self.popup_anchor(at)
+        if which == "origin":
+            title = "Origin"
+            fields = [(f"{X_UNITS}:", repr(float(axes.x0))), (f"{Y_UNITS}:", repr(float(axes.y0)))]
+        elif which == "x":
+            title, units = AXIS_POINT_STEPS[0]
+            fields = [(f"{units}:", repr(float(axes.x1)))]
+        else:
+            title, units = AXIS_POINT_STEPS[1]
+            fields = [(f"{units}:", repr(float(axes.y1)))]
+        vals = ask_numbers(parent=self.host, title=title, fields=fields, near=near, clearance=clearance)
+        self.items.drop(marker)
+        if vals is None:
+            return None
+        if which == "origin":
+            new = replace(axes, x0=vals[0], y0=vals[1])
+        elif which == "x":
+            new = replace(axes, x1=vals[0])
+        else:
+            new = replace(axes, y1=vals[0])
+        try:
+            new.validate()
+        except ValueError:
+            QMessageBox.warning(
+                self.host, "Edit axes", "A reference point must have a different value from the origin.")
+            return None
+        return new
 
     # --------------------------------------------- The circle shown near an axis point
     def set_near(self, which):

@@ -275,7 +275,7 @@ class MainWindow(QMainWindow):
         self._set_image(img)
         self.set_mode(IMAGE_FILE.open_mode)  # a graphics file opens into Template mode
         self.recent.add(path)
-        self.statusBar().showMessage("Image imported. Next: Template > Define axes.")
+        self.statusBar().showMessage("Image imported. Next: Graph > Define axes.")
 
     def _open_saved(self, kind, path):
         """Open a template or a .pcg graph file (kind says which)."""
@@ -353,11 +353,14 @@ class MainWindow(QMainWindow):
     def start_define_axes(self):
         self.mode.start_define_axes()
 
-    def graph_max_power_curve(self):
-        self.mode.graph_max_power_curve()
+    def define_limit(self, limit):
+        self.mode.define_limit(limit)
 
-    def clear_power_curves(self):
-        self.mode.clear_power_curves()
+    def remove_limit(self, limit):
+        self.mode.remove_limit(limit)
+
+    def toggle_limit_visible(self, limit):
+        self.mode.toggle_limit_visible(limit)
 
     def draw_resistor_load_line(self):
         self.mode.draw_resistor_load_line()
@@ -370,9 +373,6 @@ class MainWindow(QMainWindow):
 
     def toggle_axes_visible(self):
         self.mode.toggle_axes_visible()
-
-    def toggle_power_visible(self):
-        self.mode.toggle_power_visible()
 
     def _show_context_menu(self, global_pos):
         """Right-click menu, available anywhere on the image; the mode says what is in it."""

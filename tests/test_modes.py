@@ -5,10 +5,11 @@ import types
 from qt_stubs import FakeImage, PF, QMessageBox
 
 import pcg.modes as modes
-from pcg.axis_calibration import AxisCalibration as AC
+from pcg.axis_calibration import AXIS_POINT_NAMES, AxisCalibration as AC
 from pcg.document import Document
+from pcg.electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE
 from pcg.filekinds import GRAPH_FILE, TEMPLATE_FILE
-from pcg.modes import UNTITLED_GRAPH, UNTITLED_TEMPLATE, MenuState, mode_for
+from pcg.modes import UNTITLED_GRAPH, UNTITLED_TEMPLATE, LimitMenuState, MenuState, mode_for
 from pcg.mode_id import ModeId
 
 S = ModeId
@@ -20,7 +21,9 @@ calls = []
 def make_host(mode_id=S.TEMPLATE, axes=cal, **doc_kw):
     h = types.SimpleNamespace(
         doc=Document(axes=axes, **doc_kw), calls=calls, committed=[], scene=None,
-        view=types.SimpleNamespace(set_picking=lambda on: None))
+        view=types.SimpleNamespace(
+            set_picking=lambda on: None, viewport_point=lambda x, y: (x, y),
+            viewport_point_of_global=lambda pos: pos))  # the screen is the image, unzoomed
     calls.clear()
     h.image = None if mode_id == S.EMPTY else FakeImage(450, 450)
     h.save = lambda: calls.append("save")
@@ -65,18 +68,22 @@ for mode_id, absent in [
 print("tools: ok")
 
 # ---------------------------------------------------------------- the menu bar
-ALL = ("file", "template", "load_line", "view", "help")
+ALL = ("file", "graph", "load_line", "view", "help")
+NONE_DEFINED = (LimitMenuState(),) * 3
+CAN_DEFINE = (LimitMenuState(can_define=True),) * 3
 assert make_host(S.EMPTY).mode.menu_state() == MenuState(menus=("file", "help"))
 assert make_host(S.TEMPLATE, axes=None).mode.menu_state() == MenuState(
-    menus=ALL, define_axes=True, close=True)
+    menus=ALL, define_axes_item=True, define_axes=True, limits=NONE_DEFINED, close=True)
 assert make_host(S.TEMPLATE).mode.menu_state() == MenuState(
-    menus=ALL, max_power=True, can_draw=True, close=True)
-assert make_host(S.TEMPLATE, power_watts=2.0).mode.menu_state() == MenuState(
-    menus=ALL, max_power=True, clear_power=True, can_draw=True, close=True)
-assert make_host(S.LOAD_LINE).mode.menu_state() == MenuState(
-    menus=("file", "load_line", "view", "help"), can_draw=True, close=True)
+    menus=ALL, define_axes_item=True, show_axes=True, limits=CAN_DEFINE, can_draw=True, close=True)
+power_defined = (LimitMenuState(can_define=True, defined=True, visible=False),) + CAN_DEFINE[1:]
+assert make_host(S.TEMPLATE, power_watts=2.0, power_visible=False, axes_visible=False).mode.menu_state() == MenuState(
+    menus=ALL, define_axes_item=True, show_axes=True, axes_visible=False, limits=power_defined, can_draw=True,
+    close=True)
+assert make_host(S.LOAD_LINE).mode.menu_state() == MenuState(  # the same Graph menu, without "Define axes"
+    menus=ALL, show_axes=True, limits=CAN_DEFINE, can_draw=True, close=True)
 assert make_host(S.LOAD_LINE, load_line={"kind": "current", "current_ma": 1.0}).mode.menu_state() == MenuState(
-    menus=("file", "load_line", "view", "help"), can_draw=True, clear_load_line=True, close=True)
+    menus=ALL, show_axes=True, limits=CAN_DEFINE, can_draw=True, clear_load_line=True, close=True)
 assert make_host(S.LOAD_LINE, axes=None).mode.menu_state().can_draw is False
 print("menu states: ok")
 
@@ -133,13 +140,33 @@ def texts(entries):
 
 assert make_host(S.EMPTY).mode.context_menu_entries("pos") == []
 assert texts(make_host(S.TEMPLATE, axes=None).mode.context_menu_entries("pos")) == ["Define Axes"]
-assert texts(make_host(S.TEMPLATE).mode.context_menu_entries("pos")) == [
-    "Hide axes", "--", "--", "Graph max power curve"]
-assert texts(make_host(S.LOAD_LINE, power_watts=1.0).mode.context_menu_entries("pos")) == [
-    "Hide axes", "Hide max power curve"]
+GENERAL = ["Hide axes", "--", "Define max power", "Define max voltage", "Define max current"]
+assert texts(make_host(S.TEMPLATE).mode.context_menu_entries("pos")) == GENERAL
+assert texts(make_host(S.LOAD_LINE).mode.context_menu_entries("pos")) == GENERAL
+assert texts(make_host(S.LOAD_LINE, power_watts=1.0, max_current=5.0, current_visible=False, axes_visible=False)
+             .mode.context_menu_entries("pos")) == [
+    "Show axes", "Hide max power curve", "Show max current line", "--",
+    "Remove max power", "Define max voltage", "Remove max current"]
+# near an axis point (Template mode): only the commands for that point, none of the general ones
+h = make_host(power_watts=1.0)
+h.mode.axis_tool.axis_point_near = lambda pos: "x"
+name = AXIS_POINT_NAMES["x"]
+assert texts(h.mode.context_menu_entries("pos")) == [f"Edit {name}", f"Select new {name}"]
 h = make_host()
 h.mode.axis_tool.picking = True
 assert h.mode.context_menu_entries("pos") == []
+# near the load line (Load Line mode): only deleting it
+line = {"kind": "current", "current_ma": 50.0}
+on_line = cal.to_image(volts=200, ma=50)
+h = make_host(S.LOAD_LINE, load_line=line)
+assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 3))) == ["Delete DC load line"]
+assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 30))) == GENERAL[:1] + ["--"] + GENERAL[2:]
+assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] - 5))) == ["Delete DC load line"]
+assert len(h.mode.context_menu_entries((cal.ox - 20, on_line[1]))) > 1  # beyond the end of the drawn line
+entries = h.mode.context_menu_entries((on_line[0], on_line[1] + 3))
+entries[0][1]()
+assert h.doc.load_line is None and h.committed == ["DC load line cleared."]
+assert texts(make_host(S.LOAD_LINE).mode.context_menu_entries((on_line[0], on_line[1]))) == GENERAL  # no line
 print("context menu: ok")
 
 # ---------------------------------------------------------------- moving to the Load Line mode
@@ -173,20 +200,54 @@ assert make_host(axes=None).mode.start_load_line() is False  # drawing needs axe
 print("entering load line edit: ok")
 
 # ---------------------------------------------------------------- commands
-h = make_host()
-modes.ask_numbers = lambda **k: [12.5]
-h.mode.graph_max_power_curve()
+def define(mode_id, limit, reply, **kw):
+    """Run Define for `limit` with the popup answered by `reply`; returns the host and the popup's arguments."""
+    h = make_host(mode_id, **kw)
+    shown = []
+    modes.ask_numbers = lambda **k: shown.append(k) or reply
+    h.mode.define_limit(limit)
+    return h, shown
+
+
+h, shown = define(S.TEMPLATE, POWER, [12.5])
 assert h.doc.power_watts == 12.5 and h.doc.power_visible and h.committed == ["Max power curve set to 12.5 W."]
-h.mode.toggle_power_visible()
-assert not h.doc.power_visible
+assert shown[0]["title"] == "Define max power" and shown[0]["positive"] is True
+assert shown[0]["fields"] == [("Max plate dissipation (watts):", "")]
+check = shown[0]["check"]  # the popup refuses values that would be completely off the graph
+assert check([12.5]) is None and check([40.0]) is None and "off the graph" in check([41.0])
+h, shown = define(S.LOAD_LINE, VOLTAGE, [250.0])  # the limits can be defined in Load Line mode too
+assert h.doc.max_voltage == 250.0 and h.committed == ["Max voltage line set to 250 V."]
+assert shown[0]["check"]([400.0]) is None and "0 to 400 V" in shown[0]["check"]([401.0])
+h, shown = define(S.LOAD_LINE, CURRENT, [60.0], max_current=10.0, current_visible=False)  # replaces, shows again
+assert h.doc.max_current == 60.0 and h.doc.current_visible and h.committed == ["Max current line set to 60 mA."]
+assert shown[0]["check"]([100.0]) is None and shown[0]["check"]([-1.0]) is not None
+h, shown = define(S.TEMPLATE, POWER, None)  # cancelled
+assert h.doc.power_watts is None and h.committed == []
+h, shown = define(S.TEMPLATE, POWER, [1.0], axes=None)  # no axes: no popup
+assert shown == [] and h.doc.power_watts is None
+h, shown = define(S.EMPTY, POWER, [1.0])
+assert shown == [] and h.doc.power_watts is None and h.committed == []
+
+h = make_host(S.LOAD_LINE, power_watts=2.0, max_voltage=100.0)
+h.mode.toggle_limit_visible(POWER)
+assert not h.doc.power_visible and h.committed[-1] == "Max power curve hidden."
+h.mode.toggle_limit_visible(POWER)
+assert h.doc.power_visible and h.committed[-1] == "Max power curve shown."
+h.mode.toggle_limit_visible(CURRENT)  # not defined: nothing
+assert h.doc.current_visible and len(h.committed) == 2
+h.doc.voltage_visible = False
+h.mode.remove_limit(VOLTAGE)
+assert h.doc.max_voltage is None and h.doc.voltage_visible and h.committed[-1] == "Max voltage line removed."
+h.mode.remove_limit(CURRENT)  # not defined: nothing
+assert len(h.committed) == 3
 h.mode.toggle_axes_visible()
 assert not h.doc.axes_visible
-h.mode.clear_power_curves()
-assert h.doc.power_watts is None
-h = make_host(S.LOAD_LINE)  # no power curve commands once the template is opened
-h.mode.graph_max_power_curve()
-h.mode.clear_power_curves()
+h = make_host(S.LOAD_LINE)  # the axes can't be defined once the template is opened
 h.mode.start_define_axes()
-assert h.doc.power_watts is None and h.committed == [] and calls == []
+assert h.committed == [] and calls == []
+for limit in ELECTRICAL_LIMITS:  # the Empty mode ignores every command
+    e = make_host(S.EMPTY).mode
+    e.remove_limit(limit)
+    e.toggle_limit_visible(limit)
 print("commands: ok")
 print("ALL OK")

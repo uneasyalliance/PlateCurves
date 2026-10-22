@@ -33,6 +33,12 @@ x, y = geometry.popup_position(point=(500, 500), size=(100, 50), area=(0, 0, 100
 assert (x, y) == (520, 430)  # above and to the right
 x, y = geometry.popup_position(point=(950, 20), size=(100, 50), area=(0, 0, 1000, 1000), clearance=20)
 assert (x, y) == (830, 40)  # no room to the right or above: left and below
+d = geometry.point_segment_distance
+assert close(d(point=(5, 3), start=(0, 0), end=(10, 0)), 3)  # beside the segment
+assert close(d(point=(-3, 4), start=(0, 0), end=(10, 0)), 5)  # beyond the start: distance to the start
+assert close(d(point=(13, 4), start=(0, 0), end=(10, 0)), 5)  # beyond the end
+assert close(d(point=(3, 4), start=(0, 0), end=(0, 0)), 5)  # a zero length segment is a point
+assert close(d(point=(0, 10), start=(0, 0), end=(10, 10)), 10 / 2 ** 0.5)  # a sloping segment
 print("geometry: ok")
 
 assert "PySide6" not in sys.modules, "a logic module imported Qt"

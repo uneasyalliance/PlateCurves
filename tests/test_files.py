@@ -12,6 +12,7 @@ import pcg.menus as menus
 import pcg.recent as recent
 from pcg.axis_calibration import AxisCalibration as AC
 from pcg.document import Document, file_sha256
+from pcg.electrical_limits import ELECTRICAL_LIMITS
 from pcg.filekinds import GRAPH_FILE, TEMPLATE_FILE
 from pcg.modes import mode_for
 from pcg.mode_id import ModeId
@@ -169,9 +170,10 @@ print("recent files: ok")
 
 # ================================================================ which menus are present, which items enabled
 class Act:
-    def __init__(self): self.enabled, self.visible = None, None
+    def __init__(self): self.enabled, self.visible, self.checked = None, None, None
     def setEnabled(self, on): self.enabled = on
     def setVisible(self, on): self.visible = on
+    def setChecked(self, on): self.checked = on
 
 
 class Menu:
@@ -191,13 +193,17 @@ bar = MenuBar()
 m = menus.AppMenus.__new__(menus.AppMenus)
 m.window = types.SimpleNamespace(menuBar=lambda: bar)
 m._top_menus = {}
-for key, attr in (("file", "_file_menu"), ("template", "_template_menu"), ("load_line", "_load_line_top_menu"),
+for key, attr in (("file", "_file_menu"), ("graph", "_graph_menu"), ("load_line", "_load_line_top_menu"),
                   ("view", "_view_menu"), ("help", "_help_menu")):
     m._top_menus[key] = Menu(key)
     setattr(m, attr, m._top_menus[key])
 m._load_line_menu = Menu("draw")
-for name in ("save", "save_as", "close", "define_axes", "max_power", "clear_power", "draw_off", "clear_load_line"):
+for name in ("save", "save_as", "close", "define_axes", "show_axes", "draw_off", "clear_load_line"):
     setattr(m, f"_{name}_act", Act())
+m._define_axes_separator = Act()
+m._limit_acts = [(limit, Act(), Act(), Act()) for limit in ELECTRICAL_LIMITS]  # (limit, define, remove, show)
+POWER_ACTS = m._limit_acts[0][1:]
+VOLTAGE_ACTS = m._limit_acts[1][1:]
 
 
 def present(mode_id, axes=None, can_save=True, **doc_kw):
@@ -209,19 +215,27 @@ def present(mode_id, axes=None, can_save=True, **doc_kw):
 
 
 assert present(ModeId.EMPTY) == ["file", "help"]
-assert present(ModeId.TEMPLATE) == ["file", "template", "load_line", "view", "help"]
-assert present(ModeId.LOAD_LINE) == ["file", "load_line", "view", "help"]
+assert present(ModeId.TEMPLATE) == ["file", "graph", "load_line", "view", "help"]
+assert present(ModeId.LOAD_LINE) == ["file", "graph", "load_line", "view", "help"]
 present(ModeId.TEMPLATE)  # a template with no axes: only "Define axes"
-assert (m._define_axes_act.enabled, m._max_power_act.enabled, m._clear_power_act.enabled) == (True, False, False)
+assert (m._define_axes_act.enabled, m._define_axes_act.visible, m._define_axes_separator.visible) == (True, True, True)
+assert m._show_axes_act.enabled is False
+assert [[a.enabled for a in acts[1:]] for acts in m._limit_acts] == [[False, False, False]] * 3
 assert m._load_line_menu.act.enabled is False and m._load_line_menu.act.visible is False
 assert m._draw_off_act.visible is True
-present(ModeId.TEMPLATE, axes=True, power_watts=2.0)
-assert (m._define_axes_act.enabled, m._max_power_act.enabled, m._clear_power_act.enabled) == (False, True, True)
+present(ModeId.TEMPLATE, axes=True, power_watts=2.0, power_visible=False)
+assert (m._define_axes_act.enabled, m._define_axes_act.visible) == (False, True)
+assert (m._show_axes_act.enabled, m._show_axes_act.checked) == (True, True)
+assert [a.enabled for a in POWER_ACTS] == [True, True, True] and POWER_ACTS[2].checked is False
+assert [a.enabled for a in VOLTAGE_ACTS] == [True, False, False] and VOLTAGE_ACTS[2].checked is True
 assert m._load_line_menu.act.enabled and m._load_line_menu.act.visible and m._draw_off_act.visible is False
 assert m._clear_load_line_act.enabled is False  # in Template mode there is no load line to clear
+present(ModeId.TEMPLATE, axes=True, axes_visible=False)
+assert m._show_axes_act.checked is False
 present(ModeId.LOAD_LINE, axes=True, load_line={"kind": "current", "current_ma": 1.0})
-assert m._clear_load_line_act.enabled is True and m._define_axes_act.enabled is False
-assert m._max_power_act.enabled is False
+assert m._clear_load_line_act.enabled is True
+assert m._define_axes_act.visible is False and m._define_axes_separator.visible is False  # not in this mode
+assert [a.enabled for a in POWER_ACTS] == [True, False, False]  # the limits can be defined here too
 present(ModeId.LOAD_LINE, axes=True)
 assert m._clear_load_line_act.enabled is False
 present(ModeId.EMPTY)

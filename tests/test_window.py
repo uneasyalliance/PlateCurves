@@ -12,6 +12,7 @@ from pcg.axis_calibration import AxisCalibration as AC
 from pcg.document import Document
 from pcg.filekinds import GRAPH_FILE, IMAGE_FILE, TEMPLATE_FILE
 import pcg.modes as modes
+from pcg.electrical_limits import CURRENT, POWER, VOLTAGE
 from pcg.modes import mode_for
 from pcg.mode_id import ModeId
 
@@ -65,7 +66,7 @@ w._update_title()
 assert w.f.titles[-1] == "Plate Curve Grapher — g.png"
 w.set_modified(True)  # a change to a freshly imported image: from now on an unsaved template
 assert w.f.titles[-1] == "Plate Curve Grapher — (Untitled template) (modified)", w.f.titles
-assert w.f.menu_updates and "template" in w.f.menu_updates[-1]["menu_state"].menus
+assert w.f.menu_updates and "graph" in w.f.menu_updates[-1]["menu_state"].menus
 w.doc.file_paths["template"] = "/x.pcg_tmpl"
 w.doc.title_name = "x.pcg_tmpl"
 w.set_modified(True)
@@ -206,22 +207,32 @@ w.close_file()
 assert w.mode_id == S.TEMPLATE
 print("close: ok")
 
-# ================================================================ max power curve and visibility
-modes.ask_numbers = lambda **k: [12.5]
+# ================================================================ electrical limits and visibility
+answers = [[12.5]]
+modes.ask_numbers = lambda **k: answers[0]
 w = make_window(S.TEMPLATE)
-w.graph_max_power_curve()
+w.define_limit(POWER)
 assert w.doc.power_watts == 12.5 and w.f.status[-1] == "Max power curve set to 12.5 W."
-w.toggle_power_visible()
+w.toggle_limit_visible(POWER)
 assert not w.doc.power_visible and w.f.status[-1] == "Max power curve hidden."
 w.toggle_axes_visible()
 assert not w.doc.axes_visible and w.f.status[-1] == "Axes hidden."
-w.clear_power_curves()
+w.remove_limit(POWER)
 assert w.doc.power_watts is None and w.doc.power_visible
-w = make_window(S.LOAD_LINE)
-w.graph_max_power_curve()
-w.clear_power_curves()
-assert w.doc.power_watts is None and w.f.status == []  # only in Template mode
-print("power curve: ok")
+w = make_window(S.LOAD_LINE)  # the same commands in Load Line mode
+answers[0] = [150.0]
+w.define_limit(VOLTAGE)
+assert w.doc.max_voltage == 150.0 and w.f.status[-1] == "Max voltage line set to 150 V."
+answers[0] = [20.0]
+w.define_limit(CURRENT)
+assert w.doc.max_current == 20.0 and w.doc.modified
+w.remove_limit(VOLTAGE)
+assert w.doc.max_voltage is None and w.doc.max_current == 20.0
+w = make_window(S.EMPTY, axes=None)
+w.define_limit(POWER)
+w.remove_limit(POWER)
+assert w.doc.power_watts is None and w.f.status == []
+print("electrical limits: ok")
 
 # ================================================================ right-click menu
 class Menu:
@@ -255,20 +266,21 @@ def menu(mode_id, axes, pw=False, at=(200, 200), axes_visible=True, power_visibl
 
 
 level = AC(ox=50, oy=400, angle=0, x_len=300, y_len=350, x0=0, y0=0, x1=300, y1=50)
+GENERAL = ["Hide axes", "--", "Define max power", "Define max voltage", "Define max current"]
 assert menu(S.TEMPLATE, None) == ["Define Axes"]
-assert menu(S.TEMPLATE, level) == ["Hide axes", "--", "--", "Graph max power curve"]
+assert menu(S.TEMPLATE, level) == GENERAL
 assert menu(S.TEMPLATE, level, pw=True) == [
-    "Hide axes", "Hide max power curve", "--", "--", "Remove max power curve"]
+    "Hide axes", "Hide max power curve", "--", "Remove max power", "Define max voltage", "Define max current"]
 assert menu(S.TEMPLATE, level, axes_visible=False, power_visible=False, pw=True)[:2] == [
     "Show axes", "Show max power curve"]
-assert menu(S.TEMPLATE, level, at=(60, 395)) == [
-    "Hide axes", "--", "Edit origin", "Select new origin", "--", "Graph max power curve"]
-assert menu(S.TEMPLATE, level, at=(340, 420), axes_visible=False)[2:4] == [
+# near an axis point: only the commands for that point
+assert menu(S.TEMPLATE, level, at=(60, 395)) == ["Edit origin", "Select new origin"]
+assert menu(S.TEMPLATE, level, at=(340, 420), axes_visible=False) == [
     "Edit X axis reference point", "Select new X axis reference point"]
-assert menu(S.TEMPLATE, level, at=(45, 60))[2:4] == [
-    "Edit Y axis reference point", "Select new Y axis reference point"]
-# not in load line editing
-assert menu(S.LOAD_LINE, level, pw=True, at=(60, 395)) == ["Hide axes", "Hide max power curve"]
+assert menu(S.TEMPLATE, level, at=(45, 60)) == ["Edit Y axis reference point", "Select new Y axis reference point"]
+# Load Line mode has no axis point menu: near a point it is the general menu
+assert menu(S.LOAD_LINE, level, pw=True, at=(60, 395)) == [
+    "Hide axes", "Hide max power curve", "--", "Remove max power", "Define max voltage", "Define max current"]
 assert menu(S.LOAD_LINE, None) is None  # nothing to offer: no menu is shown
 assert menu(S.EMPTY, level) is None
 assert menu(S.TEMPLATE, level, picking=True) is None  # not while picking

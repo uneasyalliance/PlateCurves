@@ -19,6 +19,7 @@ from PySide6.QtWidgets import QMessageBox
 from .axis_calibration import AXIS_POINT_NAMES
 from .axis_tool import AxisTool
 from .dialogs import ask_numbers
+from .electrical_limits import ELECTRICAL_LIMITS
 from .filekinds import GRAPH_FILE, TEMPLATE_FILE
 from .geometry import axis_value_decimals, fmt_fixed
 from .load_line_tool import LoadLineTool
@@ -27,18 +28,29 @@ from .mode_id import ModeId
 # Window title name of a template made from an imported image that has been changed
 UNTITLED_TEMPLATE = "(Untitled template)"
 # Window title name of a load line graph that has not been saved yet
-UNTITLED_GRAPH = "(Untitled load line graph)"
+UNTITLED_GRAPH = "(Untitled)"
+
+
+@dataclass(frozen=True)
+class LimitMenuState:
+    """The Graph menu items of one electrical limit (max power, max voltage or max current)."""
+
+    can_define: bool = False  # Define ... (needs axes)
+    defined: bool = False  # Remove ... and Show ... are enabled
+    visible: bool = True  # the Show ... item is checked
 
 
 @dataclass(frozen=True)
 class MenuState:
-    """The menu bar for a mode: `menus` are the top-level menus present, in order ("file", "template",
-    "load_line", "view", "help"); the other fields say which items are enabled."""
+    """The menu bar for a mode: `menus` are the top-level menus present, in order ("file", "graph",
+    "load_line", "view", "help"); the other fields say which items are shown, enabled or checked."""
 
     menus: tuple
-    define_axes: bool = False
-    max_power: bool = False
-    clear_power: bool = False
+    define_axes_item: bool = False  # Graph > Define axes is present at all (Template mode only)
+    define_axes: bool = False  # ... and enabled
+    show_axes: bool = False  # Graph > Show axes is enabled
+    axes_visible: bool = True  # ... and checked
+    limits: tuple = ()  # a LimitMenuState for each of ELECTRICAL_LIMITS, in order
     can_draw: bool = False  # Load Line > Draw DC Load Line
     clear_load_line: bool = False
     close: bool = False  # File > Close
@@ -100,16 +112,16 @@ class EmptyMode:
     def start_define_axes(self):
         pass
 
-    def graph_max_power_curve(self):
-        pass
-
-    def clear_power_curves(self):
-        pass
-
     def toggle_axes_visible(self):
         pass
 
-    def toggle_power_visible(self):
+    def define_limit(self, limit):
+        pass
+
+    def remove_limit(self, limit):
+        pass
+
+    def toggle_limit_visible(self, limit):
         pass
 
     def start_load_line(self):
@@ -151,37 +163,72 @@ class ImageMode(EmptyMode):
     def hover(self, scene_pt):
         return self._voltage_current_tooltip_text(scene_pt)
 
-    def _visibility_entries(self):
-        """Show / hide the axes and the max power curve (in the right-click menu)."""
+    def _graph_menu_fields(self):
+        """The MenuState fields for the Graph menu items that both image modes have."""
         d = self.host.doc
-        entries = []
-        if d.axes is not None:
-            entries.append(("Hide axes" if d.axes_visible else "Show axes", self.toggle_axes_visible))
-        if d.power_watts is not None:
-            entries.append((
-                "Hide max power curve" if d.power_visible else "Show max power curve",
-                self.toggle_power_visible))
-        return entries
+        has_axes = d.axes is not None
+        return {
+            "show_axes": has_axes, "axes_visible": d.axes_visible,
+            "limits": tuple(
+                LimitMenuState(can_define=has_axes, defined=limit.value(d) is not None, visible=limit.visible(d))
+                for limit in ELECTRICAL_LIMITS)}
 
     def context_menu_entries(self, global_pos):
-        return self._visibility_entries() if self.host.image is not None else []
+        """The general right-click menu: show / hide the axes and the limits, define / remove the limits."""
+        d = self.host.doc
+        if self.host.image is None or d.axes is None:
+            return []
+        entries = [("Hide axes" if d.axes_visible else "Show axes", self.toggle_axes_visible)]
+        for limit in ELECTRICAL_LIMITS:
+            if limit.value(d) is not None:
+                text = limit.hide_text if limit.visible(d) else limit.show_text
+                entries.append((text, lambda limit=limit: self.toggle_limit_visible(limit)))
+        entries.append(None)
+        for limit in ELECTRICAL_LIMITS:
+            if limit.value(d) is None:
+                entries.append((limit.define_text, lambda limit=limit: self.define_limit(limit)))
+            else:
+                entries.append((limit.remove_text, lambda limit=limit: self.remove_limit(limit)))
+        return entries
 
     def toggle_axes_visible(self):
-        """Right-click menu: show or hide the axes (and their ticks and labels)."""
+        """Show or hide the axes (and their ticks and labels)."""
         host = self.host
         if host.doc.axes is None:
             return
         host.doc.axes_visible = not host.doc.axes_visible
         host.commit(message="Axes shown." if host.doc.axes_visible else "Axes hidden.")
 
-    def toggle_power_visible(self):
-        """Right-click menu: show or hide the max power curve."""
+    def define_limit(self, limit):
+        """Ask for the value of a max power / voltage / current and draw it (replacing any earlier one).
+        The popup refuses a value that would be completely off the graph."""
         host = self.host
-        if host.doc.power_watts is None:
+        axes = host.doc.axes
+        if host.image is None or axes is None:
             return
-        host.doc.power_visible = not host.doc.power_visible
-        host.commit(
-            message="Max power curve shown." if host.doc.power_visible else "Max power curve hidden.")
+        vals = ask_numbers(
+            parent=host, title=limit.define_text, fields=[(limit.field_label, "")], positive=True,
+            check=lambda values: limit.problem(axes=axes, value=values[0]))
+        if vals is None:
+            return
+        limit.define(host.doc, vals[0])
+        host.commit(message=f"{limit.description} set to {vals[0]:g} {limit.unit}.")
+
+    def remove_limit(self, limit):
+        host = self.host
+        if limit.value(host.doc) is None:
+            return
+        limit.remove(host.doc)
+        host.commit(message=f"{limit.description} removed.")
+
+    def toggle_limit_visible(self, limit):
+        """Show or hide a limit."""
+        host = self.host
+        if limit.value(host.doc) is None:
+            return
+        limit.toggle_visible(host.doc)
+        shown = "shown" if limit.visible(host.doc) else "hidden"
+        host.commit(message=f"{limit.description} {shown}.")
 
     def start_load_line(self):
         return self.host.image is not None and self.host.doc.axes is not None
@@ -196,7 +243,7 @@ class ImageMode(EmptyMode):
 
 
 class TemplateMode(ImageMode):
-    """A graphic file was opened: define the axes, edit them, graph the max power curve."""
+    """A graphic file was opened: define and edit the axes, and mark the electrical limits."""
 
     mode_id = ModeId.TEMPLATE
 
@@ -210,8 +257,8 @@ class TemplateMode(ImageMode):
     def menu_state(self):
         d = self.host.doc
         return MenuState(
-            menus=("file", "template", "load_line", "view", "help"),
-            define_axes=d.axes is None, max_power=d.axes is not None, clear_power=d.power_watts is not None,
+            menus=("file", "graph", "load_line", "view", "help"),
+            define_axes_item=True, define_axes=d.axes is None, **self._graph_menu_fields(),
             can_draw=d.axes is not None, close=True)
 
     def can_save_as(self):
@@ -247,54 +294,23 @@ class TemplateMode(ImageMode):
         return super().hover(scene_pt)
 
     def context_menu_entries(self, global_pos):
+        """Near an axis point: only the commands for that point. Elsewhere the general menu (and
+        "Define Axes" while there are no axes)."""
         tool = self.axis_tool
         if self.host.image is None or tool.picking:
             return []
-        d = self.host.doc
-        entries = self._visibility_entries()
-        if entries:
-            entries.append(None)
-        if d.axes is None:
-            entries.append(("Define Axes", self.start_define_axes))
-            return entries
+        if self.host.doc.axes is None:
+            return [("Define Axes", self.start_define_axes)]
         near = tool.axis_point_near(global_pos)
-        if near is not None:
-            name = AXIS_POINT_NAMES[near]
-            entries.append((f"Edit {name}", lambda: tool.edit_axis_point(near)))
-            entries.append((f"Select new {name}", lambda: tool.select_new_axis_point(near)))
-        entries.append(None)
-        if d.power_watts is None:
-            entries.append(("Graph max power curve", self.graph_max_power_curve))
-        else:
-            entries.append(("Remove max power curve", self.clear_power_curves))
-        return entries
+        if near is None:
+            return super().context_menu_entries(global_pos)
+        name = AXIS_POINT_NAMES[near]
+        return [
+            (f"Edit {name}", lambda: tool.edit_axis_point(near)),
+            (f"Select new {name}", lambda: tool.select_new_axis_point(near))]
 
     def start_define_axes(self):
         self.axis_tool.start_define()
-
-    def graph_max_power_curve(self):
-        host = self.host
-        if host.image is None or host.doc.axes is None:
-            return
-        vals = ask_numbers(
-            parent=host,
-            title="Graph max power curve",
-            fields=[("Max plate dissipation (watts):", "")],
-            positive=True)
-        if vals is None:
-            return
-        watts = vals[0]
-        host.doc.power_watts = watts  # only one max power curve at a time; replaces any existing one
-        host.doc.power_visible = True
-        host.commit(message=f"Max power curve set to {watts:g} W.")
-
-    def clear_power_curves(self):
-        host = self.host
-        if host.doc.power_watts is None:
-            return
-        host.doc.power_watts = None
-        host.doc.power_visible = True
-        host.commit()
 
     def start_load_line(self):
         """Template mode -> Load Line mode. Offers to save a modified template first; from then on
@@ -343,11 +359,18 @@ class LoadLineMode(ImageMode):
     def menu_state(self):
         d = self.host.doc
         return MenuState(
-            menus=("file", "load_line", "view", "help"),
-            can_draw=d.axes is not None, clear_load_line=d.load_line is not None, close=True)
+            menus=("file", "graph", "load_line", "view", "help"),
+            **self._graph_menu_fields(), can_draw=d.axes is not None, clear_load_line=d.load_line is not None,
+            close=True)
 
     def save_kind(self):
         return GRAPH_FILE
+
+    def context_menu_entries(self, global_pos):
+        """Near the load line: only deleting it. Elsewhere the general menu."""
+        if self.host.image is not None and self.load_lines.near(global_pos):
+            return [("Delete DC load line", self.clear_load_line)]
+        return super().context_menu_entries(global_pos)
 
     def clear_load_line(self):
         if self.host.doc.load_line is not None:

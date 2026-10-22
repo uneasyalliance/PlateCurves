@@ -180,6 +180,42 @@ behavior and UI changes:
   prefill with data. One exception: If selecting and changing the
   origin, and the origin was defined as (0, 0), don't show the popup.
 
+My responses to your questions and some further notes:
+
+Q1: keep parentheses
+Q2: use your choices here
+Q3: yes same color
+Q4: if any max value would be completely off the graph, warn user in the entry
+popup, and don't allow saving the value.
+Q5: yes
+Q6: no, don't highlight load line
+Q7: use the name "Graph"
+Q8: yes, move "Define Axes" into "Graph menu" in Template mode. In
+   LoadLine mode it should not appear at all.
+Q9: go with your suggestions
+Q10: No popup if the position doesn't change.
+
+use 127 px on all platforms for the axis point selection cursor.
+
+use the name "electrical_limits" instead of "limits" for the max
+power/voltage/current table.
+
+In #5 Priority: The axis point 'near' test should only be applicable
+in Template mode, and the load-line 'near' test sould only be
+applicable in LoadLine mode, so there's no need for any contention
+logic, yes?
+
+In #9 Popup after "Select new.."
+accept or reject the position change and the data as a unit. If the
+user cancels in the popup or there's a validation failure, the change
+shall be rejected. If the user clicks OK and validation succeeds, the
+position change is accepted.
+
+Your order sounds good. Any further unresolved questions? I'm ok with
+you implementing this all in one go. Let me know if this is all ok,
+but don't implement yet.
+
+----
 
 FUTURE:
 AC load line
