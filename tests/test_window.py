@@ -109,6 +109,26 @@ w.open_recent(os.path.join(tmp, "gone.pcg"))
 assert MSGS[0][0] == "Open Recent" and w.f.calls[-1] == ("forget", os.path.join(tmp, "gone.pcg"))
 print("open image: ok")
 
+# ================================================================ opening saved files: titles
+real_load = mw.load_saved_document
+for kind, name, expected in [
+    (TEMPLATE_FILE, "t.pcg_tmpl", mw.UNTITLED_GRAPH),  # a template starts an untitled load line graph
+    (GRAPH_FILE, "g.pcg", "g.pcg"),  # a load line graph keeps its own name
+]:
+    w = make_window(S.EMPTY, axes=None)
+    w._maybe_save = lambda: True
+    mw.load_saved_document = lambda parent, kind, path, name=name: (
+        Document(axes=cal, title_name=name, file_paths={kind.key: path}), FakeImage(450, 450))
+    w._open_saved(kind, os.path.join(tmp, name))
+    assert w.state == S.LOAD_LINE_EDIT and w.doc.title_name == expected, (kind, w.doc.title_name)
+    assert ("set_image", expected) in w.f.calls and not w.doc.modified
+    w._update_title()
+    assert w.f.titles[-1] == f"Plate Curve Grapher — {expected}"
+    if kind is TEMPLATE_FILE:  # Save asks for a .pcg name instead of overwriting the template
+        assert w._save_kind() is GRAPH_FILE and GRAPH_FILE.key not in w.doc.file_paths
+mw.load_saved_document = real_load
+print("open saved: ok")
+
 # ================================================================ saving
 w = make_window(S.TEMPLATE_EDIT, title_name="g.png", image_path="/x", image_sha256="a", modified=True)
 dialog = {"path": None, "asked": []}

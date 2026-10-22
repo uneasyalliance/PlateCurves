@@ -303,6 +303,8 @@ class MainWindow(QMainWindow):
         doc, img = loaded
         if not self._maybe_save():  # offer to save the file being replaced
             return
+        if kind is TEMPLATE_FILE:
+            doc.title_name = UNTITLED_GRAPH  # the new work is an untitled load line graph
         try:
             self.doc = doc
             self._set_image(img)  # the title shows the file just opened

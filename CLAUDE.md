@@ -70,7 +70,8 @@ splitting `MainWindow._on_hover`.
   in TemplateEdit and LoadLineEdit; View when a file is open; Help always. Submenus use a
   disabled stand-in item to gray out reliably.
 - Draw DC Load Line from a modified template first offers to save it; afterwards the document is
-  "(Untitled load line graph)". No route back to template editing. A changed freshly imported
+  "(Untitled load line graph)". Opening a saved template does the same: it starts an untitled load
+  line graph (the title shows "(Untitled load line graph)", Save asks for a .pcg name). No route back to template editing. A changed freshly imported
   image shows "(Untitled template)". Save writes silently once the file has a name; Save As
   warns before replacing an existing file. Closing or quitting with unsaved changes asks first.
 - Right click anywhere on the image: show/hide axes and power curve (both edit states);
