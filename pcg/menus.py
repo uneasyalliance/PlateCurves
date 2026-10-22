@@ -20,7 +20,7 @@ def add_action(parent, menu, text, slot, shortcut=None):
 
 
 class AppMenus:
-    """Builds the menu bar of `window` and keeps it right for the state. The window must have
+    """Builds the menu bar of `window` and keeps it right for the mode. The window must have
     these methods: open_file(kind=), open_recent(path), clear_recent(), save, save_as,
     close_file, close, start_define_axes, graph_max_power_curve, clear_power_curves,
     draw_resistor_load_line, draw_constant_current_load_line, clear_load_line, zoom_in, zoom_out,
@@ -43,14 +43,14 @@ class AppMenus:
         file_menu.addSeparator()
         self._add(menu=file_menu, text="Quit", slot=w.close, shortcut=SC_QUIT)
 
-        # "Template" menu: axes and max power curve (TemplateEdit only)
+        # "Template" menu: axes and max power curve (Template mode only)
         self._template_menu = graph_menu = mb.addMenu("&Template")
         self._define_axes_act = self._add(menu=graph_menu, text="Define axes", slot=w.start_define_axes)
         self._max_power_act = self._add(menu=graph_menu, text="Graph max power curve", slot=w.graph_max_power_curve)
         graph_menu.addSeparator()
         self._clear_power_act = self._add(menu=graph_menu, text="Clear max power curve", slot=w.clear_power_curves)
 
-        # "Load Line" menu: DC load line items (TemplateEdit and LoadLineEdit)
+        # "Load Line" menu: DC load line items (Template and Load Line modes)
         self._load_line_top_menu = load_menu = mb.addMenu("&Load Line")
         self._load_line_menu = load_menu.addMenu("Draw DC Load Line")
         self._add(menu=self._load_line_menu, text="Resistor Loaded", slot=w.draw_resistor_load_line)

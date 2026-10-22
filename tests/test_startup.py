@@ -9,11 +9,11 @@ from qt_stubs import FakeImage
 
 import pcg.main_window as mw
 from pcg.filekinds import IMAGE_FILE
-from pcg.state import State
+from pcg.mode_id import ModeId
 
 mw.MainWindow._set_default_window = lambda self: None  # needs a real screen
 w = mw.MainWindow()
-assert w.state == State.EMPTY and w.overlay.scene is w.scene and w.recent.paths == []
+assert w.mode_id == ModeId.EMPTY and w.overlay.scene is w.scene and w.recent.paths == []
 
 shown = []
 w.statusBar = lambda: type("Bar", (), {"showMessage": staticmethod(shown.append)})()
@@ -33,7 +33,7 @@ w.overlay.scene = w.scene
 mw.QRectF = lambda *a: a
 
 w.open_file(IMAGE_FILE, img)  # the real loader, tool, renderer and recent list together
-assert w.state == State.TEMPLATE_EDIT and w.doc.title_name == "g.png" and w.recent.paths == [img]
+assert w.mode_id == ModeId.TEMPLATE and w.doc.title_name == "g.png" and w.recent.paths == [img]
 assert "Image imported. Next: Template > Define axes." in shown
 w.image = FakeImage(450, 450)
 w.redraw_overlays()  # nothing to draw without axes
@@ -41,5 +41,5 @@ w.mode.axis_tool.cancel(message="Axis definition cancelled.")
 assert shown[-1] == "Axis definition cancelled."
 assert w.mode.axis_tool.near_point is None and w.mode.axis_tool.picking is False
 w.close_file()
-assert w.state == State.EMPTY and w.image is None
+assert w.mode_id == ModeId.EMPTY and w.image is None
 print("ALL OK")

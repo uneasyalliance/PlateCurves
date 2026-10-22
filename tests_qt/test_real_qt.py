@@ -27,7 +27,7 @@ import pcg.main_window as main_window  # noqa: E402
 import pcg.recent as recent  # noqa: E402
 from pcg.axis_calibration import AXIS_POINT_NAMES  # noqa: E402
 from pcg.filekinds import GRAPH_FILE, IMAGE_FILE, TEMPLATE_FILE  # noqa: E402
-from pcg.state import State  # noqa: E402
+from pcg.mode_id import ModeId  # noqa: E402
 
 app = QApplication.instance() or QApplication(sys.argv)
 QTimer.singleShot(60_000, lambda: (print("TIMEOUT: the test hung"), os._exit(2)))
@@ -100,12 +100,12 @@ win = main_window.MainWindow()
 win.resize(900, 700)
 win.show()
 settle()
-assert win.state == State.EMPTY and top_menus(win) == {"File", "Help"}, top_menus(win)
+assert win.mode_id == ModeId.EMPTY and top_menus(win) == {"File", "Help"}, top_menus(win)
 print("start-up: ok")
 
 win.open_file(IMAGE_FILE, image_path)
 settle()
-assert win.state == State.TEMPLATE_EDIT and win.image_item is not None
+assert win.mode_id == ModeId.TEMPLATE and win.image_item is not None
 assert top_menus(win) == {"File", "Template", "Load Line", "View", "Help"}, top_menus(win)
 print("open image: ok")
 
@@ -159,7 +159,7 @@ win2 = main_window.MainWindow()
 win2.show()
 win2.open_file(TEMPLATE_FILE, template_path)
 settle()
-assert win2.state == State.LOAD_LINE_EDIT and win2.doc.axes == a2
+assert win2.mode_id == ModeId.LOAD_LINE and win2.doc.axes == a2
 assert "Untitled load line graph" in win2.windowTitle() and not win2.doc.modified
 assert top_menus(win2) == {"File", "Load Line", "View", "Help"}, top_menus(win2)
 assert not hasattr(win2.mode, "axis_tool")  # no axis editing once the template is opened
@@ -179,16 +179,16 @@ win3 = main_window.MainWindow()
 win3.show()
 win3.open_file(GRAPH_FILE, graph_path)
 settle()
-assert win3.state == State.LOAD_LINE_EDIT and win3.doc.load_line == win2.doc.load_line
+assert win3.mode_id == ModeId.LOAD_LINE and win3.doc.load_line == win2.doc.load_line
 assert "g.pcg" in win3.windowTitle()
 win3.clear_load_line()
 assert win3.doc.load_line is None
 print("load line: ok")
 
-# ================================================================ drawing from the template state, and closing
+# ================================================================ drawing from the Template mode, and closing
 answers[:] = [[3.0]]
 win.draw_constant_current_load_line()  # the saved template moves on to an untitled load line graph
-assert win.state == State.LOAD_LINE_EDIT and "Untitled load line graph" in win.windowTitle()
+assert win.mode_id == ModeId.LOAD_LINE and "Untitled load line graph" in win.windowTitle()
 assert win.doc.load_line == {"kind": "current", "current_ma": 3.0} and not hasattr(win.mode, "axis_tool")
 assert top_menus(win) == {"File", "Load Line", "View", "Help"}, top_menus(win)
 print("draw from template: ok")
@@ -200,7 +200,7 @@ settle()
 assert top_menus(win4) == {"File", "Template", "Load Line", "View", "Help"}
 win4.close_file()
 settle()
-assert win4.state == State.EMPTY and top_menus(win4) == {"File", "Help"}, top_menus(win4)
+assert win4.mode_id == ModeId.EMPTY and top_menus(win4) == {"File", "Help"}, top_menus(win4)
 print("close: ok")
 
 assert not boxes, boxes

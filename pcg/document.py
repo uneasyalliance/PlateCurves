@@ -10,7 +10,7 @@ from .constants import VERSION
 @dataclass
 class Document:
     """All the data of the open file, with no Qt objects in it (so it can be tested alone).
-    A fresh Document() is the Empty state; opening or closing a file replaces it as a whole."""
+    A fresh Document() is the Empty mode; opening or closing a file replaces it as a whole."""
 
     image_path: str = ""  # graphics file behind the displayed image
     image_sha256: str = ""  # checksum of that file; saved files store both

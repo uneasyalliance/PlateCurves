@@ -41,7 +41,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
 
 ## Structure (top to bottom)
 `plate_curve_grapher.py` -> `pcg.app.main()`. Modules in `pcg/`:
-- Qt-free (tested without PySide6): `constants`, `state` (State enum), `filekinds` (FileKind table,
+- Qt-free (tested without PySide6): `constants`, `mode_id` (ModeId enum), `filekinds` (FileKind table,
   `kind_for_path`), `axis_calibration` (`axis_directions`, `AxisCalibration` with `with_origin_at` /
   `with_x_end_at` / `with_y_end_at`, `nearest_axis_point`, `axes_acceptable`), `document`
   (`Document`, `file_sha256`), `file_validation` (`validate_document`), `geometry` (ticks, `clip_segment`,
@@ -55,30 +55,30 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   and owns Edit and the hover circle; `DefineAxesTool` and `SelectNewTool` are the two picking
   tools, one active at a time; `TempItems` owns the markers and guide lines in the scene),
   `load_line_tool` (`LoadLineTool`: draw / clear the DC load line), `menus` (`AppMenus`: menu bar
-  per state, recent files menu), `modes` (what the program does in each state, below).
+  per mode, recent files menu), `modes` (what the program does in each mode, below).
 - `main_window` (`MainWindow`: wires the parts, title, save/open, window; forwards everything that
-  depends on the state to `self.mode`).
+  depends on the mode to `self.mode`).
 
 Modes (`modes.py`): `EmptyMode` is the base (answers "no" / does nothing), `ImageMode` adds what the
-two states with an image share (show / hide, the V/mA tooltip, saving, drawing a load line),
+two modes with an image share (show / hide, the V/mA tooltip, saving, drawing a load line),
 `TemplateMode` (define / edit axes, hover circle, power curve commands, the "(Untitled template)"
 title rule, Esc, the save prompt when moving on) and `LoadLineMode` (save as graph, clear load
-line). The window creates the mode in `set_state` (`mode_for`), calls `leave()` on the old one, and
-`MainWindow.state` is just `mode.state`. A mode owns the tools of its state: `TemplateMode.axis_tool`
+line). The window creates the mode in `set_mode` (`mode_for`), calls `leave()` on the old one, and
+`MainWindow.mode_id` is just `mode.mode_id`. A mode owns the tools of its mode: `TemplateMode.axis_tool`
 (an `AxisTool`) and `LoadLineMode.load_lines` (a `LoadLineTool`); they exist only while that mode is
-current, so nothing in them checks the state. A mode's methods: `can_save_as`, `save_kind`,
+current, so nothing in them checks the mode. A mode's methods: `can_save_as`, `save_kind`,
 `document_modified`, `on_click`, `pointer_left_viewport`, `axes_forced`, `handle_escape`, `hover`
 (returns the tooltip text), `context_menu_entries` (list of (text, slot), None = separator), the
-commands, `start_load_line` (TemplateMode: asks to save the template, then enters LoadLineEdit),
+commands, `start_load_line` (TemplateMode: asks to save the template, then enters Load Line mode),
 `reset()` (drop a picking in progress; the window calls it before clearing the scene) and
 `menu_state()` (a `MenuState`: which top-level menus are on the menu bar and which items are
 enabled; `AppMenus.update` only applies it). Outside `modes.py` and `filekinds.py` nothing compares
-states.
+modes.
 
 Host pattern: `AxisTool(view, scene, host)` calls back the host (MainWindow) through `doc, image,
 image_item, show_message, commit, redraw_overlays, animate_to_fit`; `LoadLineTool(host)` through
 `doc, commit` (the host is also the dialog parent); the modes use `doc, image, view, scene, save,
-set_state, set_modified, commit`; `AppMenus(window)` calls window methods;
+set_mode, set_modified, commit`; `AppMenus(window)` calls window methods;
 `OverlayRenderer.redraw(doc, image, axes_forced)`.
 
 Tests: `tests/run_all.py` runs each `tests/test_*.py` as a script (module-level asserts, prints
@@ -89,21 +89,21 @@ real PySide6, headless (needs PySide6; never run in the sandbox, so run it local
 Refactors done: load line tool, define / select-new tools, temp items, `_on_hover` split,
 `validate_document` flattened, `ViewAnimator`, modes (with their tools and menu rules).
 
-## States and menus
-- States: `EMPTY`, `TEMPLATE_EDIT` (a graphic file opened), `LOAD_LINE_EDIT` (template or `.pcg`
+## Modes and menus
+- Modes: `EMPTY`, `TEMPLATE` (a graphic file opened), `LOAD_LINE` (template or `.pcg`
   opened, or a load line being drawn). `Document.modified` drives the "(modified)" title suffix.
-- Menus are really added to / removed from the menu bar per state (`AppMenus._refresh_menubar`, the
+- Menus are really added to / removed from the menu bar per mode (`AppMenus._refresh_menubar`, the
   rules are each mode's `menu_state()`)
-  (hiding top-level menus is unreliable): File always; Template only in TemplateEdit; Load Line
-  in TemplateEdit and LoadLineEdit; View when a file is open; Help always. Submenus use a
+  (hiding top-level menus is unreliable): File always; Template only in Template mode; Load Line
+  in Template and Load Line modes; View when a file is open; Help always. Submenus use a
   disabled stand-in item to gray out reliably.
 - Draw DC Load Line from a modified template first offers to save it; afterwards the document is
   "(Untitled load line graph)". Opening a saved template does the same: it starts an untitled load
   line graph (the title shows "(Untitled load line graph)", Save asks for a .pcg name). No route back to template editing. A changed freshly imported
   image shows "(Untitled template)". Save writes silently once the file has a name; Save As
   warns before replacing an existing file. Closing or quitting with unsaved changes asks first.
-- Right click anywhere on the image: show/hide axes and power curve (both edit states);
-  in TemplateEdit only: define axes (when there are none), edit/nudge the axes (below), and
+- Right click anywhere on the image: show/hide axes and power curve (both image modes);
+  in Template mode only: define axes (when there are none), edit/nudge the axes (below), and
   graph/remove the max power curve. Visibility is saved in the files. There is deliberately **no
   command to remove the axes** (to start over, re-import the image).
 
@@ -124,9 +124,9 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
 - Image orientation: images are read with EXIF auto-rotation on (`read_image_file`), so the pixel
   grid is the oriented image. Undecided whether to use the raw pixel grid instead.
 
-## Editing the axes (TemplateEdit only, never in LoadLineEdit)
+## Editing the axes (Template mode only, never in Load Line mode)
 - "Near" an axis point = within `NEAR_FRACTION` (10%) of the image width horizontally and height
-  vertically. In TemplateEdit, while the pointer is near one (`MainWindow._on_hover` ->
+  vertically. In Template mode, while the pointer is near one (`MainWindow._on_hover` ->
   `AxisTool.update_near` -> `set_near`), its blue circle with cross-hairs is shown and the axes are
   drawn even if hidden (`OverlayRenderer` `axes_forced`; the document is not changed). It goes when the pointer
   leaves the point or the view (not while the context menu is open), and when Select new starts.

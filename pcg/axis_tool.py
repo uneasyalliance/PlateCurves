@@ -4,7 +4,7 @@ new position for an axis point, and the circle shown when the pointer is near a 
 `AxisTool` is what the window uses. It owns the things the parts share (the view, the temporary
 markers and guide lines in `TempItems`) and starts one picking tool at a time: `DefineAxesTool` or
 `SelectNewTool`. Editing the values of a point and the hover circle are in `AxisTool` itself.
-It belongs to `TemplateMode`, so it exists only in the template state. The window gives it these
+It belongs to `TemplateMode`, so it exists only in Template mode. The window gives it these
 things (`host`): the attributes doc, image and image_item, and the methods show_message(text),
 commit(message=), redraw_overlays() and animate_to_fit()."""
 import math
@@ -350,7 +350,7 @@ class AxisTool:
         self.define = DefineAxesTool(self)
         self.select_new = SelectNewTool(self)
         self._active = None  # the picking tool in use (define or select_new), or None
-        self.near_point = None  # TemplateEdit: the axis point the pointer is near ("origin", "x", "y")
+        self.near_point = None  # Template mode: the axis point the pointer is near ("origin", "x", "y")
         self._near_marker = None  # its circle and cross-hairs
 
     @property

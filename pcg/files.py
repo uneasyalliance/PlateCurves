@@ -1,7 +1,7 @@
 """Reading and writing the files: images, templates (.pcg_tmpl) and load line graphs (.pcg).
 
 These functions do only the file work and tell the user about problems (with message boxes
-parented on `parent`). What happens to the window afterwards (state, title, recent files, the
+parented on `parent`). What happens to the window afterwards (mode, title, recent files, the
 offer to save the file being replaced) is decided by the caller."""
 import json
 import os

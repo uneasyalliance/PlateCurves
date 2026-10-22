@@ -1,5 +1,5 @@
 """The DC load line commands: drawing a load line and clearing it. It belongs to `LoadLineMode`, which
-checks that the commands are allowed (and moves to its state from the template state first).
+checks that the commands are allowed (and moves to Load Line mode from Template mode first).
 
 `LoadLineTool(host)`: the host (the main window) is also the parent of the dialogs and provides
 `doc` and `commit(message=)`."""

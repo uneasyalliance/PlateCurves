@@ -1,4 +1,4 @@
-"""Tests of MainWindow's own logic (pcg/main_window.py) with the Qt parts faked: states, saving and
+"""Tests of MainWindow's own logic (pcg/main_window.py) with the Qt parts faked: modes, saving and
 opening, the window title, the load line commands, the right-click menu and the pointer readout."""
 import json
 import os
@@ -13,9 +13,9 @@ from pcg.document import Document
 from pcg.filekinds import GRAPH_FILE, IMAGE_FILE, TEMPLATE_FILE
 import pcg.modes as modes
 from pcg.modes import mode_for
-from pcg.state import State
+from pcg.mode_id import ModeId
 
-S = State
+S = ModeId
 Btn = QMessageBox.StandardButton
 cal = AC(ox=10, oy=70, angle=0, x_len=80, y_len=65, x0=0, y0=0, x1=400, y1=100)
 tmp = tempfile.mkdtemp()
@@ -25,12 +25,12 @@ class Fakes:
     """What the window's collaborators were asked to do."""
 
 
-def make_window(state=S.TEMPLATE_EDIT, axes=cal, **doc_kw):
+def make_window(mode_id=S.TEMPLATE, axes=cal, **doc_kw):
     w = mw.MainWindow.__new__(mw.MainWindow)
     f = w.f = Fakes()
     f.status, f.titles, f.menu_updates, f.recent, f.redraws, f.calls = [], [], [], [], [], []
     w.doc = Document(axes=axes, **doc_kw)
-    w.image = None if state == S.EMPTY else FakeImage(450, 450)
+    w.image = None if mode_id == S.EMPTY else FakeImage(450, 450)
     w.image_item = None
     w._menu_open = False
     w.statusBar = lambda: types.SimpleNamespace(showMessage=f.status.append)
@@ -50,7 +50,7 @@ def make_window(state=S.TEMPLATE_EDIT, axes=cal, **doc_kw):
     w.view = types.SimpleNamespace(
         hide_tip=lambda: f.calls.append("hide_tip"), show_tip=lambda **k: f.calls.append(("tip", k["text"])))
     w._set_image = lambda img: f.calls.append(("set_image", w.doc.title_name))
-    w.mode = mode_for(state, w)
+    w.mode = mode_for(mode_id, w)
     if hasattr(w.mode, "axis_tool"):
         w.mode.axis_tool = f.axis_tool  # the template mode's tool, replaced by a fake
     return w
@@ -75,14 +75,14 @@ assert w.f.redraws and w.f.status[-1] == "hello" and w.doc.modified
 print("title: ok")
 
 # ================================================================ what can be saved
-for state, axes, modified, can_as, can in [
-    (S.EMPTY, None, True, False, False), (S.TEMPLATE_EDIT, None, True, False, False),
-    (S.TEMPLATE_EDIT, cal, False, True, False), (S.TEMPLATE_EDIT, cal, True, True, True),
-    (S.LOAD_LINE_EDIT, cal, False, True, False), (S.LOAD_LINE_EDIT, cal, True, True, True)]:
-    w = make_window(state, axes, modified=modified)
-    assert (w._can_save_as(), w._can_save()) == (can_as, can), (state, axes, modified)
-assert make_window(S.TEMPLATE_EDIT)._save_kind() is TEMPLATE_FILE
-assert make_window(S.LOAD_LINE_EDIT)._save_kind() is GRAPH_FILE
+for mode_id, axes, modified, can_as, can in [
+    (S.EMPTY, None, True, False, False), (S.TEMPLATE, None, True, False, False),
+    (S.TEMPLATE, cal, False, True, False), (S.TEMPLATE, cal, True, True, True),
+    (S.LOAD_LINE, cal, False, True, False), (S.LOAD_LINE, cal, True, True, True)]:
+    w = make_window(mode_id, axes, modified=modified)
+    assert (w._can_save_as(), w._can_save()) == (can_as, can), (mode_id, axes, modified)
+assert make_window(S.TEMPLATE)._save_kind() is TEMPLATE_FILE
+assert make_window(S.LOAD_LINE)._save_kind() is GRAPH_FILE
 
 # ================================================================ opening an image
 img = os.path.join(tmp, "g.png")
@@ -90,22 +90,22 @@ open(img, "wb").write(b"fakeimage")
 w = make_window(S.EMPTY, axes=None)
 w._maybe_save = lambda: True
 w.open_file(IMAGE_FILE, img)
-assert w.state == S.TEMPLATE_EDIT and w.doc.title_name == "g.png" and w.doc.image_path == img
+assert w.mode_id == S.TEMPLATE and w.doc.title_name == "g.png" and w.doc.image_path == img
 assert len(w.doc.image_sha256) == 64 and not w.doc.modified and w.doc.axes is None
 assert w.f.recent == [img] and ("set_image", "g.png") in w.f.calls and w.f.status[-1].startswith("Image imported")
 w = make_window(S.EMPTY, axes=None)  # an unreadable file: told so, nothing changes
 MSGS.clear()
 w.open_file(IMAGE_FILE, os.path.join(tmp, "missing.png"))
-assert w.state == S.EMPTY and MSGS and MSGS[0][0] == "Import failed" and w.f.recent == []
+assert w.mode_id == S.EMPTY and MSGS and MSGS[0][0] == "Import failed" and w.f.recent == []
 w = make_window(S.EMPTY, axes=None)  # cancelling the offer to save the file being replaced
 w._maybe_save = lambda: False
 w.open_file(IMAGE_FILE, img)
-assert w.state == S.EMPTY and w.doc.image_path == "" and w.f.recent == []
+assert w.mode_id == S.EMPTY and w.doc.image_path == "" and w.f.recent == []
 w = make_window(S.EMPTY, axes=None)  # no file name chosen in the dialog
 QFileDialog.result = ""
 w.open_file(IMAGE_FILE)
-assert w.state == S.EMPTY
-w = make_window(S.TEMPLATE_EDIT)  # a recent file that is gone
+assert w.mode_id == S.EMPTY
+w = make_window(S.TEMPLATE)  # a recent file that is gone
 MSGS.clear()
 w.open_recent(os.path.join(tmp, "gone.pcg"))
 assert MSGS[0][0] == "Open Recent" and w.f.calls[-1] == ("forget", os.path.join(tmp, "gone.pcg"))
@@ -120,7 +120,7 @@ for kind, name, expected in [(TEMPLATE_FILE, "t.pcg_tmpl", mw.UNTITLED_GRAPH), (
     mw.load_saved_document = lambda parent, kind, path, name=name: (
         Document(axes=cal, title_name=name, file_paths={kind.key: path}), FakeImage(450, 450))
     w._open_saved(kind, os.path.join(tmp, name))
-    assert w.state == S.LOAD_LINE_EDIT and w.doc.title_name == expected, (kind, w.doc.title_name)
+    assert w.mode_id == S.LOAD_LINE and w.doc.title_name == expected, (kind, w.doc.title_name)
     assert ("set_image", expected) in w.f.calls and not w.doc.modified
     w._update_title()
     assert w.f.titles[-1] == f"Plate Curve Grapher — {expected}"
@@ -130,7 +130,7 @@ mw.load_saved_document = real_load
 print("open saved: ok")
 
 # ================================================================ saving
-w = make_window(S.TEMPLATE_EDIT, title_name="g.png", image_path="/x", image_sha256="a", modified=True)
+w = make_window(S.TEMPLATE, title_name="g.png", image_path="/x", image_sha256="a", modified=True)
 dialog = {"path": None, "asked": []}
 mw.ask_save_path = lambda parent, kind, default: dialog["asked"].append((kind.key, default)) or dialog["path"]
 w.save()  # an untitled document asks for a name; cancelled
@@ -156,29 +156,29 @@ dialog["path"] = None
 before = len(dialog["asked"])
 w.save_as()  # cancelled: nothing changes
 assert w.doc.file_paths["template"].endswith("t2.pcg_tmpl")
-w2 = make_window(S.TEMPLATE_EDIT, axes=None, modified=True)  # a template needs its axes
+w2 = make_window(S.TEMPLATE, axes=None, modified=True)  # a template needs its axes
 w2.save_as()
 assert len(dialog["asked"]) == before + 1  # only the cancelled one above; none for w2
-w3 = make_window(S.LOAD_LINE_EDIT, modified=True, image_path="/x", image_sha256="a",
+w3 = make_window(S.LOAD_LINE, modified=True, image_path="/x", image_sha256="a",
                  load_line={"kind": "current", "current_ma": 3.0})
 dialog["path"] = os.path.join(tmp, "g1.pcg")
 w3.save()
 assert json.load(open(dialog["path"]))["format"] == GRAPH_FILE.format and "graph" in w3.doc.file_paths
 mw.write_document = lambda parent, doc, kind, path: False  # a failed write changes nothing
-w4 = make_window(S.TEMPLATE_EDIT, modified=True)
+w4 = make_window(S.TEMPLATE, modified=True)
 dialog["path"] = os.path.join(tmp, "nope.pcg_tmpl")
 w4.save()
 assert w4.doc.modified and w4.doc.file_paths == {} and w4.f.recent == []
 print("save: ok")
 
 # ================================================================ unsaved changes
-w = make_window(S.TEMPLATE_EDIT, modified=False)
+w = make_window(S.TEMPLATE, modified=False)
 assert w._maybe_save() is True
-w = make_window(S.TEMPLATE_EDIT, axes=None, modified=True)  # can't be saved: discard or cancel only
+w = make_window(S.TEMPLATE, axes=None, modified=True)  # can't be saved: discard or cancel only
 for answer, result in ((Btn.Discard, True), (Btn.Cancel, False)):
     QMessageBox.question = staticmethod(lambda *a, **k: answer)
     assert w._maybe_save() is result
-w = make_window(S.TEMPLATE_EDIT, modified=True)
+w = make_window(S.TEMPLATE, modified=True)
 QMessageBox.question = staticmethod(lambda *a, **k: Btn.Cancel)
 assert w._maybe_save() is False
 QMessageBox.question = staticmethod(lambda *a, **k: Btn.Discard)
@@ -192,23 +192,23 @@ assert w._maybe_save() is False  # the save was cancelled or failed
 print("unsaved changes: ok")
 
 # ================================================================ close
-w = make_window(S.TEMPLATE_EDIT, modified=False, title_name="g.png")
+w = make_window(S.TEMPLATE, modified=False, title_name="g.png")
 w._maybe_save = lambda: True
 w.close_file()
-assert w.state == S.EMPTY and w.doc == Document() and w.image is None and w.f.status[-1] == mw.EMPTY_MESSAGE
+assert w.mode_id == S.EMPTY and w.doc == Document() and w.image is None and w.f.status[-1] == mw.EMPTY_MESSAGE
 assert ("cancel", None) in w.f.calls and "forget" in w.f.calls
 w = make_window(S.EMPTY, axes=None)
 w.close_file()  # nothing open: nothing happens
 assert w.f.status == []
-w = make_window(S.TEMPLATE_EDIT)
+w = make_window(S.TEMPLATE)
 w._maybe_save = lambda: False
 w.close_file()
-assert w.state == S.TEMPLATE_EDIT
+assert w.mode_id == S.TEMPLATE
 print("close: ok")
 
 # ================================================================ max power curve and visibility
 modes.ask_numbers = lambda **k: [12.5]
-w = make_window(S.TEMPLATE_EDIT)
+w = make_window(S.TEMPLATE)
 w.graph_max_power_curve()
 assert w.doc.power_watts == 12.5 and w.f.status[-1] == "Max power curve set to 12.5 W."
 w.toggle_power_visible()
@@ -217,10 +217,10 @@ w.toggle_axes_visible()
 assert not w.doc.axes_visible and w.f.status[-1] == "Axes hidden."
 w.clear_power_curves()
 assert w.doc.power_watts is None and w.doc.power_visible
-w = make_window(S.LOAD_LINE_EDIT)
+w = make_window(S.LOAD_LINE)
 w.graph_max_power_curve()
 w.clear_power_curves()
-assert w.doc.power_watts is None and w.f.status == []  # only in TemplateEdit
+assert w.doc.power_watts is None and w.f.status == []  # only in Template mode
 print("power curve: ok")
 
 # ================================================================ right-click menu
@@ -239,8 +239,8 @@ clicked = [(0.0, 0.0)]
 tool_calls = []
 
 
-def menu(state, axes, pw=False, at=(200, 200), axes_visible=True, power_visible=True, picking=False):
-    w = make_window(state, axes)
+def menu(mode_id, axes, pw=False, at=(200, 200), axes_visible=True, power_visible=True, picking=False):
+    w = make_window(mode_id, axes)
     w.doc.power_watts = 1.0 if pw else None
     w.doc.axes_visible, w.doc.power_visible = axes_visible, power_visible
     w.f.axis_tool.picking = picking
@@ -255,31 +255,31 @@ def menu(state, axes, pw=False, at=(200, 200), axes_visible=True, power_visible=
 
 
 level = AC(ox=50, oy=400, angle=0, x_len=300, y_len=350, x0=0, y0=0, x1=300, y1=50)
-assert menu(S.TEMPLATE_EDIT, None) == ["Define Axes"]
-assert menu(S.TEMPLATE_EDIT, level) == ["Hide axes", "--", "--", "Graph max power curve"]
-assert menu(S.TEMPLATE_EDIT, level, pw=True) == [
+assert menu(S.TEMPLATE, None) == ["Define Axes"]
+assert menu(S.TEMPLATE, level) == ["Hide axes", "--", "--", "Graph max power curve"]
+assert menu(S.TEMPLATE, level, pw=True) == [
     "Hide axes", "Hide max power curve", "--", "--", "Remove max power curve"]
-assert menu(S.TEMPLATE_EDIT, level, axes_visible=False, power_visible=False, pw=True)[:2] == [
+assert menu(S.TEMPLATE, level, axes_visible=False, power_visible=False, pw=True)[:2] == [
     "Show axes", "Show max power curve"]
-assert menu(S.TEMPLATE_EDIT, level, at=(60, 395)) == [
+assert menu(S.TEMPLATE, level, at=(60, 395)) == [
     "Hide axes", "--", "Edit origin", "Select new origin", "--", "Graph max power curve"]
-assert menu(S.TEMPLATE_EDIT, level, at=(340, 420), axes_visible=False)[2:4] == [
+assert menu(S.TEMPLATE, level, at=(340, 420), axes_visible=False)[2:4] == [
     "Edit X axis reference point", "Select new X axis reference point"]
-assert menu(S.TEMPLATE_EDIT, level, at=(45, 60))[2:4] == [
+assert menu(S.TEMPLATE, level, at=(45, 60))[2:4] == [
     "Edit Y axis reference point", "Select new Y axis reference point"]
 # not in load line editing
-assert menu(S.LOAD_LINE_EDIT, level, pw=True, at=(60, 395)) == ["Hide axes", "Hide max power curve"]
-assert menu(S.LOAD_LINE_EDIT, None) is None  # nothing to offer: no menu is shown
+assert menu(S.LOAD_LINE, level, pw=True, at=(60, 395)) == ["Hide axes", "Hide max power curve"]
+assert menu(S.LOAD_LINE, None) is None  # nothing to offer: no menu is shown
 assert menu(S.EMPTY, level) is None
-assert menu(S.TEMPLATE_EDIT, level, picking=True) is None  # not while picking
-for st in (S.TEMPLATE_EDIT, S.LOAD_LINE_EDIT):  # nothing ever offers to remove the axes
+assert menu(S.TEMPLATE, level, picking=True) is None  # not while picking
+for st in (S.TEMPLATE, S.LOAD_LINE):  # nothing ever offers to remove the axes
     for at in ((200, 200), (60, 395)):
         items = menu(st, level, pw=True, at=at) or []
         assert not any("emove axes" in i or "elete" in i for i in items), items
 print("context menu: ok")
 
 # ================================================================ pointer
-w = make_window(S.TEMPLATE_EDIT, cal)
+w = make_window(S.TEMPLATE, cal)
 w._menu_open = True  # the pointer "leaves" the view while a context menu is open: keep the circle
 w._on_left_viewport()
 assert ("near", None) not in w.f.calls
@@ -300,6 +300,6 @@ w._on_hover(PF(300, 300), "vp")  # outside the plot
 assert w.f.calls == ["hide_tip"]
 assert w.mode._voltage_current_tooltip_text(PF(50, 40)) == "200.0 V,  46.2 mA"
 assert w.mode._voltage_current_tooltip_text(PF(300, 300)) is None
-assert make_window(S.TEMPLATE_EDIT, axes=None).mode._voltage_current_tooltip_text(PF(50, 40)) is None  # no axes yet
+assert make_window(S.TEMPLATE, axes=None).mode._voltage_current_tooltip_text(PF(50, 40)) is None  # no axes yet
 print("pointer: ok")
 print("ALL OK")

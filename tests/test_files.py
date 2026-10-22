@@ -14,7 +14,7 @@ from pcg.axis_calibration import AxisCalibration as AC
 from pcg.document import Document, file_sha256
 from pcg.filekinds import GRAPH_FILE, TEMPLATE_FILE
 from pcg.modes import mode_for
-from pcg.state import State
+from pcg.mode_id import ModeId
 
 Btn = QMessageBox.StandardButton
 tmp = tempfile.mkdtemp()
@@ -200,36 +200,36 @@ for name in ("save", "save_as", "close", "define_axes", "max_power", "clear_powe
     setattr(m, f"_{name}_act", Act())
 
 
-def present(state, axes=None, can_save=True, **doc_kw):
-    """Show the menus the mode of this state asks for."""
+def present(mode_id, axes=None, can_save=True, **doc_kw):
+    """Show the menus the mode of this mode asks for."""
     doc = Document(axes=cal if axes else None, **doc_kw)
     host = types.SimpleNamespace(doc=doc, image=object(), view=None, scene=None)
-    m.update(menu_state=mode_for(state, host).menu_state(), can_save=can_save, can_save_as=True)
+    m.update(menu_state=mode_for(mode_id, host).menu_state(), can_save=can_save, can_save_as=True)
     return [mm.name for mm in bar.menus]
 
 
-assert present(State.EMPTY) == ["file", "help"]
-assert present(State.TEMPLATE_EDIT) == ["file", "template", "load_line", "view", "help"]
-assert present(State.LOAD_LINE_EDIT) == ["file", "load_line", "view", "help"]
-present(State.TEMPLATE_EDIT)  # a template with no axes: only "Define axes"
+assert present(ModeId.EMPTY) == ["file", "help"]
+assert present(ModeId.TEMPLATE) == ["file", "template", "load_line", "view", "help"]
+assert present(ModeId.LOAD_LINE) == ["file", "load_line", "view", "help"]
+present(ModeId.TEMPLATE)  # a template with no axes: only "Define axes"
 assert (m._define_axes_act.enabled, m._max_power_act.enabled, m._clear_power_act.enabled) == (True, False, False)
 assert m._load_line_menu.act.enabled is False and m._load_line_menu.act.visible is False
 assert m._draw_off_act.visible is True
-present(State.TEMPLATE_EDIT, axes=True, power_watts=2.0)
+present(ModeId.TEMPLATE, axes=True, power_watts=2.0)
 assert (m._define_axes_act.enabled, m._max_power_act.enabled, m._clear_power_act.enabled) == (False, True, True)
 assert m._load_line_menu.act.enabled and m._load_line_menu.act.visible and m._draw_off_act.visible is False
-assert m._clear_load_line_act.enabled is False  # in TemplateEdit there is no load line to clear
-present(State.LOAD_LINE_EDIT, axes=True, load_line={"kind": "current", "current_ma": 1.0})
+assert m._clear_load_line_act.enabled is False  # in Template mode there is no load line to clear
+present(ModeId.LOAD_LINE, axes=True, load_line={"kind": "current", "current_ma": 1.0})
 assert m._clear_load_line_act.enabled is True and m._define_axes_act.enabled is False
 assert m._max_power_act.enabled is False
-present(State.LOAD_LINE_EDIT, axes=True)
+present(ModeId.LOAD_LINE, axes=True)
 assert m._clear_load_line_act.enabled is False
-present(State.EMPTY)
+present(ModeId.EMPTY)
 assert m._close_act.enabled is False and m._save_act.enabled is True  # (Save follows what the window says)
-present(State.TEMPLATE_EDIT, can_save=False)
+present(ModeId.TEMPLATE, can_save=False)
 assert m._close_act.enabled is True and m._save_act.enabled is False
 before = list(bar.menus)
-present(State.TEMPLATE_EDIT)
+present(ModeId.TEMPLATE)
 assert bar.menus == before  # unchanged: the menu bar is left alone
 print("menu rules: ok")
 print("ALL OK")

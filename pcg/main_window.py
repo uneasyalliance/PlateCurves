@@ -1,4 +1,4 @@
-"""The main window: the document and the application state, the commands, and the wiring between
+"""The main window: the document and the application mode, the commands, and the wiring between
 the view, the menus, the axis tool, the overlay renderer and the file functions."""
 import os
 import sys
@@ -30,7 +30,7 @@ from .menus import AppMenus, add_action
 from .modes import UNTITLED_GRAPH, EmptyMode, mode_for
 from .overlay import OverlayRenderer
 from .recent import RecentFiles
-from .state import State
+from .mode_id import ModeId
 
 EMPTY_MESSAGE = "File > Import graph image to begin, or File > Load graph template."
 
@@ -66,8 +66,8 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------- What the tools use (their "host")
     @property
-    def state(self):
-        return self.mode.state
+    def mode_id(self):
+        return self.mode.mode_id
 
     def show_message(self, text):
         self.statusBar().showMessage(text)
@@ -90,7 +90,7 @@ class MainWindow(QMainWindow):
         self.view.animate_to(
             x=bounds.center().x(), y=bounds.center().y(), bounds=bounds, magnification=1.0)
 
-    # ------------------------------------------------------------------ Menus and state
+    # ------------------------------------------------------------------ Menus and mode
     def _add_action(self, menu, text, slot):
         add_action(parent=self, menu=menu, text=text, slot=slot)
 
@@ -112,8 +112,8 @@ class MainWindow(QMainWindow):
         self.open_file(kind=kind_for_path(path), path=path)
 
     def close_file(self):
-        """File > Close: warn about unsaved changes, then return to the Empty state."""
-        if self.state == State.EMPTY or not self._maybe_save():
+        """File > Close: warn about unsaved changes, then return to Empty mode."""
+        if self.mode_id == ModeId.EMPTY or not self._maybe_save():
             return
         self.mode.reset()
         self.overlay.forget()
@@ -123,7 +123,7 @@ class MainWindow(QMainWindow):
         self.image = None
         self.image_item = None
         self.doc = Document()
-        self.set_state(State.EMPTY)
+        self.set_mode(ModeId.EMPTY)
         self._update_title()
         self.statusBar().showMessage(EMPTY_MESSAGE)
 
@@ -133,9 +133,9 @@ class MainWindow(QMainWindow):
     def _can_save(self):
         return self.doc.modified and self._can_save_as()
 
-    def set_state(self, state):
+    def set_mode(self, mode_id):
         self.mode.leave()
-        self.mode = mode_for(state, self)
+        self.mode = mode_for(mode_id, self)
         self._update_menu_state()
 
     def set_modified(self, modified):
@@ -273,7 +273,7 @@ class MainWindow(QMainWindow):
             return
         self.doc = doc
         self._set_image(img)
-        self.set_state(IMAGE_FILE.open_state)  # a graphics file opens into TemplateEdit
+        self.set_mode(IMAGE_FILE.open_mode)  # a graphics file opens into Template mode
         self.recent.add(path)
         self.statusBar().showMessage("Image imported. Next: Template > Define axes.")
 
@@ -291,7 +291,7 @@ class MainWindow(QMainWindow):
             self.doc = doc
             self._set_image(img)  # the title shows the file just opened
             self.redraw_overlays()
-            self.set_state(kind.open_state)  # templates and .pcg files open into LoadLineEdit
+            self.set_mode(kind.open_mode)  # templates and .pcg files open into Load Line mode
             self.recent.add(path)
             self.statusBar().showMessage(f"{kind.key.capitalize()} opened: {path}")
         except Exception as exc:  # a bug in the program, not a bad file: say where

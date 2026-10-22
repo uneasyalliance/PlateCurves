@@ -1,17 +1,17 @@
-"""The modes of the main window: what the program does in each state.
+"""The modes of the main window: what the program does in each mode.
 
 `EmptyMode` (no file open), `TemplateMode` (a graphic file is being turned into a template) and
 `LoadLineMode` (a template or .pcg file is open, or a load line is being drawn) both build on
 `ImageMode`, which has what they share. The window asks its current mode what is allowed and what
 to do (saving, the right-click menu, the pointer, Esc, the commands); nothing else in the program
-has to compare states. The mode is created by `mode_for(state, host)` when the state is entered and
-`leave()` is called when it is left. A mode owns the tools that only make sense in its state:
+has to compare modes. The mode is created by `mode_for(mode_id, host)` when it is entered and
+`leave()` is called when it is left. A mode owns the tools that only make sense in that mode:
 `TemplateMode.axis_tool` (an `AxisTool`) and `LoadLineMode.load_lines` (a `LoadLineTool`), which exist
 only while that mode is the current one. The mode also says which menus the menu bar has and which of
 their items are enabled (`menu_state()`).
 
 The host is the main window. The modes use its attributes doc, image, view and scene and the methods
-save(), set_state(state), set_modified(modified) and commit(message=)."""
+save(), set_mode(mode_id), set_modified(modified) and commit(message=)."""
 from dataclasses import dataclass
 
 from PySide6.QtWidgets import QMessageBox
@@ -22,7 +22,7 @@ from .dialogs import ask_numbers
 from .filekinds import GRAPH_FILE, TEMPLATE_FILE
 from .geometry import axis_value_decimals, fmt_fixed
 from .load_line_tool import LoadLineTool
-from .state import State
+from .mode_id import ModeId
 
 # Window title name of a template made from an imported image that has been changed
 UNTITLED_TEMPLATE = "(Untitled template)"
@@ -47,7 +47,7 @@ class MenuState:
 class EmptyMode:
     """No file is open: nothing can be done. The base class answers "no" to everything."""
 
-    state = State.EMPTY
+    mode_id = ModeId.EMPTY
 
     def __init__(self, host):
         self.host = host
@@ -113,7 +113,7 @@ class EmptyMode:
         pass
 
     def start_load_line(self):
-        """Called before a DC load line is drawn: moves to the load line state if needed.
+        """Called before a DC load line is drawn: moves to Load Line mode if needed.
         Returns False if a load line can't be drawn now (nothing has changed then)."""
         return False
 
@@ -187,7 +187,7 @@ class ImageMode(EmptyMode):
         return self.host.image is not None and self.host.doc.axes is not None
 
     def draw_resistor_load_line(self):
-        if self.start_load_line():  # may move to the load line state: its tool does the drawing
+        if self.start_load_line():  # may move to Load Line mode: its tool does the drawing
             self.host.mode.load_lines.draw_resistor()
 
     def draw_constant_current_load_line(self):
@@ -198,7 +198,7 @@ class ImageMode(EmptyMode):
 class TemplateMode(ImageMode):
     """A graphic file was opened: define the axes, edit them, graph the max power curve."""
 
-    state = State.TEMPLATE_EDIT
+    mode_id = ModeId.TEMPLATE
 
     def __init__(self, host):
         super().__init__(host)
@@ -297,7 +297,7 @@ class TemplateMode(ImageMode):
         host.commit()
 
     def start_load_line(self):
-        """TemplateEdit -> LoadLineEdit. Offers to save a modified template first; from then on
+        """Template mode -> Load Line mode. Offers to save a modified template first; from then on
         the document is an untitled load line graph until it is saved. Returns False if a load line
         can't be drawn or the user cancelled (or cancelled the save), in which case nothing changes."""
         if not super().start_load_line():
@@ -325,7 +325,7 @@ class TemplateMode(ImageMode):
             else:
                 doc.base_template = None  # the saved template (if any) no longer matches
         doc.title_name = UNTITLED_GRAPH
-        host.set_state(State.LOAD_LINE_EDIT)
+        host.set_mode(ModeId.LOAD_LINE)
         # Template changes that weren't saved are carried into the new load line graph
         host.set_modified(unsaved)
         return True
@@ -334,7 +334,7 @@ class TemplateMode(ImageMode):
 class LoadLineMode(ImageMode):
     """A template or .pcg file is open: draw, save and clear a DC load line. The axes are fixed."""
 
-    state = State.LOAD_LINE_EDIT
+    mode_id = ModeId.LOAD_LINE
 
     def __init__(self, host):
         super().__init__(host)
@@ -354,9 +354,9 @@ class LoadLineMode(ImageMode):
             self.load_lines.clear()
 
 
-_MODES = {mode.state: mode for mode in (EmptyMode, TemplateMode, LoadLineMode)}
+_MODES = {mode.mode_id: mode for mode in (EmptyMode, TemplateMode, LoadLineMode)}
 
 
-def mode_for(state, host):
-    """A new mode object for this state."""
-    return _MODES[state](host)
+def mode_for(mode_id, host):
+    """A new mode object for this mode."""
+    return _MODES[mode_id](host)

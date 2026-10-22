@@ -155,6 +155,30 @@ change "Esc" description to "Cancel multi-step operation"
 What is the purpose of "Help > Search", nothing seems to be found for any input I tried. Is this a mac specific thing that needs to be populated? can it be removed?
 --------
 Implement the per-step region zoom and pan to the expected corner. Let's try 3x zoom to start. No user preferences or user override yet. Keep current pan/zoom if the user escapes out of a point definition, the assumption being they didn't like the selection and will try again. Don't save previous zoom/pan state before the auto-zoom/pan, after the axes are defined just zoom to fit the image. If possible, animate the zoom taking about a second to do each one.
+----------
+behavior and UI changes:
+
+- change "Untitled load line graph" to "Untitled"
+- change "Graph max power curve" to "Define max power"
+- Allow defining/removing max power in LoadLine mode as well as
+  Template mode
+- add "max voltage" and "max current" capability which behave the same
+  as max power as much as possible except the wording will use "line"
+  instead of "curve"
+- separate the general context menu from the context menu shown near
+  an axis control point, removing all general context menu items from
+  the axis control point context menu.
+- add a context menu for when the cursor is very close to a load line
+  which for now, will only have "Delete DC load line"
+- Make a new main menu category with sub-menus for
+  showing/hiding/defining/removing the "Max ..." curves/lines and the
+  axes.
+- triple the size of the crosshair cursor used when placing an axis point.
+  leave the blue circle indicator at the current size.
+- After selecting and changing an existing axis definition point,
+  bring up the axis data popup in the same way as if creating new (but
+  prefill with data. One exception: If selecting and changing the
+  origin, and the origin was defined as (0, 0), don't show the popup.
 
 
 FUTURE:
