@@ -3,12 +3,12 @@ from __future__ import annotations
 
 import hashlib
 import os
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 
 from .aliases import JsonDict
 from .axis_calibration import AxisCalibration
 from .constants import VERSION
-from .electrical_limits import ELECTRICAL_LIMITS
+from .electrical_limits import ELECTRICAL_LIMITS, DefinedLimit
 from .filekinds import FileKind
 from .load_line_model import LoadLine
 
@@ -21,13 +21,8 @@ class Document:
     image_path: str = ""  # graphics file behind the displayed image
     image_sha256: str = ""  # checksum of that file; saved files store both
     axes: AxisCalibration | None = None
-    axes_visible: bool = True  # False = axes are defined but hidden (right-click menu)
-    power_watts: float | None = None  # max-power value in watts, or None if no curve
-    power_visible: bool = True  # False = the max power curve is hidden
-    max_voltage: float | None = None  # max-voltage line in volts, or None
-    voltage_visible: bool = True
-    max_current: float | None = None  # max-current line in mA, or None
-    current_visible: bool = True
+    # The defined limits by ElectricalLimit.key ("power", "voltage", "current"); one that is absent is not defined
+    limits: dict[str, DefinedLimit] = field(default_factory=dict)
     # DC load line (with its bias point, if any), or None. Only stored in .pcg files, never in templates.
     load_line: LoadLine | None = None
     base_template: str | None = None  # template file a .pcg is based on (stored in .pcg)
@@ -37,6 +32,10 @@ class Document:
     # the default name in the save dialogs
     file_paths: dict = field(default_factory=dict)
 
+    def axes_hidden(self) -> bool:
+        """True if axes are defined but hidden (the right-click menu shows them again)."""
+        return self.axes is not None and not self.axes.visible
+
     def to_dict(self, kind: FileKind) -> JsonDict:
         """The contents of a saved file of this kind. The image itself is not stored, only its
         path and a checksum of the file."""
@@ -45,11 +44,10 @@ class Document:
                 "version": VERSION,
                 "image_path": self.image_path,
                 "image_sha256": self.image_sha256,
-                "axes": asdict(self.axes) if self.axes else None,
-                "axes_visible": self.axes_visible}
+                "axes": self.axes.to_dict() if self.axes else None}
         for limit in ELECTRICAL_LIMITS:
-            data[limit.file_value_key] = limit.value(self)
-            data[limit.file_visible_key] = limit.visible(self)
+            defined = limit.defined(self)
+            data[limit.file_key] = limit.to_dict(defined) if defined else None
         if kind.has_load_line:
             data["template_path"] = self.base_template  # the template this graph is based on
             data["load_line"] = self.load_line.to_dict() if self.load_line else None
@@ -61,14 +59,13 @@ class Document:
         passed validate_document(). Raises ValueError if the values can't be used."""
         axes = None
         if data.get("axes"):
-            axes = AxisCalibration(**{k: float(v) for k, v in data["axes"].items()})
+            axes = AxisCalibration.from_dict(data["axes"])
             axes.validate()
-        default = cls()  # values for anything the file leaves out
-        limits: JsonDict = {}
+        limits: dict[str, DefinedLimit] = {}
         for limit in ELECTRICAL_LIMITS:
-            value = data.get(limit.file_value_key, limit.value(default))
-            limits[limit.value_attr] = None if value is None else float(value)
-            limits[limit.visible_attr] = data.get(limit.file_visible_key, limit.visible(default))
+            if data.get(limit.file_key) is not None:
+                limits[limit.key] = limit.from_dict(data[limit.file_key])
+        default = cls()  # values for anything the file leaves out
         load_line = default.load_line
         if kind.has_load_line and data.get("load_line"):
             load_line = LoadLine.from_dict(data["load_line"])
@@ -81,8 +78,7 @@ class Document:
                 image_path=data["image_path"],
                 image_sha256=data["image_sha256"],
                 axes=axes,
-                axes_visible=data.get("axes_visible", default.axes_visible),
-                **limits,
+                limits=limits,
                 load_line=load_line,
                 base_template=base_template,
                 title_name=os.path.basename(path),

@@ -4,7 +4,9 @@ import json
 import os
 import tempfile
 import types
+from dataclasses import replace
 
+from helpers import limits
 from qt_stubs import MSGS, FakeImage, PF, QFileDialog, QMessageBox
 
 import pcg.main_window as mw
@@ -248,26 +250,26 @@ answers = [[12.5]]
 modes.ask_numbers = lambda **k: answers[0]
 w = make_window(S.TEMPLATE)
 w.define_limit(POWER)
-assert w.doc.power_watts == 12.5 and w.f.status[-1] == "Max power curve set to 12.5 W."
+assert POWER.value(w.doc) == 12.5 and w.f.status[-1] == "Max power curve set to 12.5 W."
 w.toggle_limit_visible(POWER)
-assert not w.doc.power_visible and w.f.status[-1] == "Max power curve hidden."
+assert not POWER.visible(w.doc) and w.f.status[-1] == "Max power curve hidden."
 w.toggle_axes_visible()
-assert not w.doc.axes_visible and w.f.status[-1] == "Axes hidden."
+assert not w.doc.axes.visible and w.f.status[-1] == "Axes hidden."
 w.remove_limit(POWER)
-assert w.doc.power_watts is None and w.doc.power_visible
+assert POWER.value(w.doc) is None and POWER.visible(w.doc)
 w = make_window(S.LOAD_LINE)  # the same commands in Load Line mode
 answers[0] = [150.0]
 w.define_limit(VOLTAGE)
-assert w.doc.max_voltage == 150.0 and w.f.status[-1] == "Max voltage line set to 150 V."
+assert VOLTAGE.value(w.doc) == 150.0 and w.f.status[-1] == "Max voltage line set to 150 V."
 answers[0] = [20.0]
 w.define_limit(CURRENT)
-assert w.doc.max_current == 20.0 and w.doc.modified
+assert CURRENT.value(w.doc) == 20.0 and w.doc.modified
 w.remove_limit(VOLTAGE)
-assert w.doc.max_voltage is None and w.doc.max_current == 20.0
+assert VOLTAGE.value(w.doc) is None and CURRENT.value(w.doc) == 20.0
 w = make_window(S.EMPTY, axes=None)
 w.define_limit(POWER)
 w.remove_limit(POWER)
-assert w.doc.power_watts is None and w.f.status == []
+assert POWER.value(w.doc) is None and w.f.status == []
 print("electrical limits: ok")
 
 
@@ -289,8 +291,9 @@ tool_calls = []
 
 def menu(mode_id, axes, pw=False, at=(200, 200), axes_visible=True, power_visible=True, picking=False):
     w = make_window(mode_id, axes)
-    w.doc.power_watts = 1.0 if pw else None
-    w.doc.axes_visible, w.doc.power_visible = axes_visible, power_visible
+    w.doc.limits = limits(power=1.0 if pw else None, hidden=() if power_visible else ("power",))
+    if axes is not None:
+        w.doc.axes = replace(axes, visible=axes_visible)
     w.f.axis_tool.picking = picking
     near = None
     if axes is not None:

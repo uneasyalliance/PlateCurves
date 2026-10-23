@@ -201,18 +201,18 @@ answers[:] = [[20.0]]
 win.define_limit(CURRENT)
 answers[:] = [[2.0]]
 win.define_limit(POWER)
-assert (win.doc.max_voltage, win.doc.max_current, win.doc.power_watts) == (150.0, 20.0, 2.0)
+assert (VOLTAGE.value(win.doc), CURRENT.value(win.doc), POWER.value(win.doc)) == (150.0, 20.0, 2.0)
 assert len(win.scene.items()) > items_before + 3  # a clipped line (and a label) for each
 items = graph_items(win)
 assert items["Remove max voltage"].isEnabled() and "Define max voltage" not in items
 assert items["Show max power curve"].isEnabled() and items["Show max power curve"].isChecked()
 win.toggle_limit_visible(CURRENT)
-assert not win.doc.current_visible and not graph_items(win)["Show max current line"].isChecked()
+assert not CURRENT.visible(win.doc) and not graph_items(win)["Show max current line"].isChecked()
 win._show_context_menu(far_pos)
 assert menu_states[-1] == graph_states(win)
 win.remove_limit(CURRENT)
 win.remove_limit(POWER)
-assert win.doc.max_current is None and win.doc.power_watts is None
+assert CURRENT.value(win.doc) is None and POWER.value(win.doc) is None
 print("electrical limits: ok")
 
 # the real number popup: a value that is completely off the graph is warned about and can't be accepted

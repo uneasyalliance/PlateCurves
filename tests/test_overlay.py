@@ -3,6 +3,10 @@ axes, the max power curve and the load line, on level, tilted, rotated and mirro
 
 from qt_stubs import FakeItem, FakeImage, FakeScene, PF, close
 
+from dataclasses import replace
+
+from helpers import limits
+
 import pcg.overlay as ov
 from pcg.axis_calibration import AxisCalibration as AC
 from pcg.constants import X_UNITS, Y_UNITS
@@ -78,7 +82,7 @@ for label, cal in [("level", level), ("tilted", tilted), ("rotated", rotated), (
     assert X_UNITS in titles and Y_UNITS in titles, label
     assert close(titles[X_UNITS].rot, -cal.angle), (label, titles[X_UNITS].rot)  # both titles follow the tilt
     assert close(titles[Y_UNITS].rot, -(90 + cal.angle)), (label, titles[Y_UNITS].rot)
-    doc.power_watts = 5.0
+    doc.limits = limits(power=5.0)
     assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_power_curve, doc, 5.0)), label
     for ll in (LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0), LoadLine.constant_current(current_ma=5.0)):
         doc.load_line = ll
@@ -95,7 +99,7 @@ print("ticks on a level scan: ok")
 # the power curve label sits at the last visible point
 labels = []
 r._overlay_label = lambda text, color, position: labels.append((text, position(BR())))
-drawn(r._draw_power_curve, Document(axes=level, power_watts=5.0), 5.0)
+drawn(r._draw_power_curve, Document(axes=level, limits=limits(power=5.0)), 5.0)
 assert labels and labels[0][0] == "5 W max", labels
 del r._overlay_label
 
@@ -180,18 +184,19 @@ def count_axes(doc, forced):
     return sum(1 for e in scene.log if e[0] == "line")
 
 
+hid = replace(level, visible=False)
 assert count_axes(Document(), False) == 0  # no axes: nothing
 assert count_axes(Document(axes=level), False) > 2  # axes visible: axis lines and ticks
-assert count_axes(Document(axes=level, axes_visible=False), False) == 0  # hidden
-assert count_axes(Document(axes=level, axes_visible=False), True) > 2  # hidden, but the pointer is near a point
+assert count_axes(Document(axes=hid), False) == 0  # hidden
+assert count_axes(Document(axes=hid), True) > 2  # hidden, but the pointer is near a point
 scene.log.clear()
-r.redraw(doc=Document(axes=level, axes_visible=False, power_watts=5.0), image=r.image, axes_forced=False)
+r.redraw(doc=Document(axes=hid, limits=limits(power=5.0)), image=r.image, axes_forced=False)
 assert any(e[:2] == ("item", "GPoly") for e in scene.log) and not any(e[0] == "line" for e in scene.log)
 polys = []
-for doc in (Document(axes=level, axes_visible=False), Document(axes=level, axes_visible=False, max_voltage=100.0),
-            Document(axes=level, axes_visible=False, max_voltage=100.0, max_current=20.0),
-            Document(axes=level, axes_visible=False, max_voltage=100.0, max_current=20.0, power_watts=5.0),
-            Document(axes=level, axes_visible=False, max_voltage=100.0, current_visible=False, max_current=20.0)):
+for doc in (Document(axes=hid), Document(axes=hid, limits=limits(voltage=100.0)),
+            Document(axes=hid, limits=limits(voltage=100.0, current=20.0)),
+            Document(axes=hid, limits=limits(power=5.0, voltage=100.0, current=20.0)),
+            Document(axes=hid, limits=limits(voltage=100.0, current=20.0, hidden=("current",)))):
     scene.log.clear()
     r.redraw(doc=doc, image=r.image, axes_forced=False)
     polys.append(sum(1 for e in scene.log if e[:2] == ("item", "GPoly")))
@@ -201,7 +206,7 @@ n = len(r._items)
 r.redraw(doc=Document(axes=level), image=r.image, axes_forced=False)  # the old items are taken out first
 assert sum(1 for e in scene.log if e[0] == "removed") == n and n > 0
 scene.log.clear()
-r.redraw(doc=Document(axes=level, power_watts=1.0, power_visible=False), image=None, axes_forced=False)
+r.redraw(doc=Document(axes=level, limits=limits(power=1.0, hidden=("power",))), image=None, axes_forced=False)
 assert sum(1 for e in scene.log if e[0] == "line") == 0  # no image: nothing is drawn
 r.forget()
 assert r._items == []

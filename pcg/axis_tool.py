@@ -278,7 +278,7 @@ class DefineAxesTool:
 
         # All three points collected
         try:
-            cal = AxisCalibration(**p)
+            cal = AxisCalibration.from_dict(p)
             cal.validate()
         except (TypeError, ValueError) as exc:
             owner.cancel(message=None)
@@ -287,7 +287,6 @@ class DefineAxesTool:
 
         owner.cancel(message=None)
         host.doc.axes = cal
-        host.doc.axes_visible = True
         host.commit(message="Axes defined and labels added.")
         host.animate_to_fit()  # back to the whole image
 
@@ -611,14 +610,14 @@ class AxisTool:
         if which == self.near_point:
             return
 
-        was_forced = self.near_point is not None and not self.host.doc.axes_visible
+        was_forced = self.near_point is not None and self.host.doc.axes_hidden()
         if self._near_marker is not None:
             self.items.drop(self._near_marker)
             self._near_marker = None
         self.near_point = which
         if which is not None:
             self._near_marker = self.items.marker(self.axis_point_position(which))
-        if was_forced != (which is not None and not self.host.doc.axes_visible):
+        if was_forced != (which is not None and self.host.doc.axes_hidden()):
             self.host.redraw_overlays()
 
     def update_near(self, scene_pt: QPointF) -> None:

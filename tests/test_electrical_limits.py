@@ -5,9 +5,11 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from helpers import limits  # noqa: E402
 from pcg.axis_calibration import AxisCalibration as AC  # noqa: E402
+from pcg.display import Background, ElementDisplay, Placement, Visibility  # noqa: E402
 from pcg.document import Document  # noqa: E402
-from pcg.electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE  # noqa: E402
+from pcg.electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE, DefinedLimit  # noqa: E402
 from pcg.file_validation import validate_document  # noqa: E402
 from pcg.filekinds import GRAPH_FILE, TEMPLATE_FILE  # noqa: E402
 
@@ -33,7 +35,20 @@ for limit in ELECTRICAL_LIMITS:
     assert limit.value(doc) == 7.0 and limit.visible(doc)
     limit.toggle_visible(doc)
     limit.remove(doc)
-    assert limit.value(doc) is None and limit.visible(doc)
+    assert limit.value(doc) is None and limit.visible(doc) and limit.key not in doc.limits
+    limit.toggle_visible(doc)  # nothing to hide
+    assert limit.key not in doc.limits
+# the three visibility states: hiding hides the label too, showing brings both back; a moved label stays put
+moved = Placement(dx=5.0, dy=-3.0, background=Background.OPAQUE)
+doc.limits["power"] = DefinedLimit(value=2.0, display=ElementDisplay(Visibility.LABEL_HIDDEN, moved))
+assert POWER.visible(doc) and POWER.visibility(doc) is Visibility.LABEL_HIDDEN
+POWER.toggle_visible(doc)
+assert not POWER.visible(doc) and doc.limits["power"].display == ElementDisplay(Visibility.HIDDEN, moved)
+POWER.toggle_visible(doc)
+assert doc.limits["power"].display == ElementDisplay(Visibility.SHOWN, moved)
+doc.limits["power"] = DefinedLimit(value=2.0, display=ElementDisplay(Visibility.HIDDEN, moved))
+POWER.define(doc, 3.0)  # redefining shows it, and keeps the moved label's placement
+assert doc.limits["power"] == DefinedLimit(value=3.0, display=ElementDisplay(Visibility.SHOWN, moved))
 print("table: ok")
 
 # ---------------------------------------------------------------- completely off the graph?
@@ -58,25 +73,40 @@ print("off the graph: ok")
 
 # ---------------------------------------------------------------- files
 d = Document(
-    image_path="g.png", image_sha256="x", axes=a, power_watts=2.0, power_visible=False, max_voltage=250.0,
-    max_current=60.0, current_visible=False)
+    image_path="g.png", image_sha256="x", axes=a, limits=limits(power=2.0, voltage=250.0, current=60.0,
+                                                                hidden=("power", "current")))
+d.limits["voltage"] = DefinedLimit(value=250.0, display=ElementDisplay(Visibility.LABEL_HIDDEN, moved))
 for kind in (TEMPLATE_FILE, GRAPH_FILE):
     data = d.to_dict(kind)
-    assert data["max_power_watts"] == 2.0 and data["power_visible"] is False
-    assert data["max_voltage_v"] == 250.0 and data["voltage_visible"] is True
-    assert data["max_current_ma"] == 60.0 and data["current_visible"] is False
+    assert data["max_power"] == {"watts": 2.0, "visibility": "hidden",
+                                 "label": {"dx": 0.0, "dy": 0.0, "background": "transparent"}}
+    assert data["max_voltage"] == {"plate_V": 250.0, "visibility": "label_hidden",
+                                   "label": {"dx": 5.0, "dy": -3.0, "background": "opaque"}}
+    assert data["max_current"]["plate_mA"] == 60.0 and data["max_current"]["visibility"] == "hidden"
     assert validate_document(data, kind) == []
     back = Document.from_dict(data, kind, "/x/file")
     for limit in ELECTRICAL_LIMITS:
-        assert (limit.value(back), limit.visible(back)) == (limit.value(d), limit.visible(d)), limit.key
+        assert limit.defined(back) == limit.defined(d), limit.key
+    assert back.limits == d.limits
 old = {k: v for k, v in d.to_dict(TEMPLATE_FILE).items() if "voltage" not in k and "current" not in k}
-assert validate_document(old, TEMPLATE_FILE) == []  # files from before the new limits still load
+assert validate_document(old, TEMPLATE_FILE) == []  # a limit that is left out is not defined
 back = Document.from_dict(old, TEMPLATE_FILE, "/x/t.pcg_tmpl")
-assert back.max_voltage is None and back.max_current is None and back.power_watts == 2.0
-for key, bad in (("max_voltage_v", "5"), ("max_current_ma", True), ("voltage_visible", 1), ("current_visible", "no")):
+assert list(back.limits) == ["power"] and back.limits["power"].value == 2.0
+bare = dict(d.to_dict(TEMPLATE_FILE), max_power={"watts": 2.0})  # display data may be left out: the defaults apply
+assert validate_document(bare, TEMPLATE_FILE) == []
+assert Document.from_dict(bare, TEMPLATE_FILE, "/x/t.pcg_tmpl").limits["power"] == DefinedLimit(value=2.0)
+for key, bad, word in (
+        ("max_voltage", "5", "object"), ("max_voltage", {"plate_V": "5"}, "numbers"), ("max_current", {}, "missing"),
+        ("max_current", {"plate_mA": 5, "extra": 1}, "unexpected"),
+        ("max_power", {"watts": 5, "visibility": "gone"}, "visibility"),
+        ("max_power", {"watts": 5, "visibility": True}, "visibility"),
+        ("max_power", {"watts": 5, "label": {"dx": "1"}}, "numbers"),
+        ("max_power", {"watts": 5, "label": {"background": "red"}}, "background"),
+        ("max_power", {"watts": 5, "label": {"dx": float("inf")}}, "finite"),
+        ("max_power", {"watts": 5, "label": 3}, "object")):
     data = d.to_dict(TEMPLATE_FILE)
     data[key] = bad
     problems = validate_document(data, TEMPLATE_FILE)
-    assert len(problems) == 1 and key in problems[0], (key, problems)
+    assert len(problems) == 1 and key in problems[0] and word in problems[0], (key, bad, problems)
 print("files: ok")
 print("ALL OK")

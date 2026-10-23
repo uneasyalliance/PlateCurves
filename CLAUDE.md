@@ -74,7 +74,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
 - Qt-free (tested without PySide6): `constants`, `mode_id` (ModeId enum), `filekinds` (FileKind table,
   `kind_for_path`), `axis_calibration` (`axis_directions`, `AxisCalibration` with `with_origin_at` /
   `with_x_end_at` / `with_y_end_at`, `nearest_axis_point`, `axes_acceptable`), `electrical_limits` (the
-  `ELECTRICAL_LIMITS` table: max power, voltage, current), `load_line_model` (`LoadLine`: the DC load line and its calculations; `BiasPoint`: `plate_V`, `plate_mA`),
+  `ELECTRICAL_LIMITS` table: max power, voltage, current), `display` (how things are shown: `Visibility`, `Placement`, `Background`, `ElementDisplay`, `LabelDisplay`), `load_line_model` (`LoadLine`: the DC load line and its calculations; `BiasPoint`: `plate_V`, `plate_mA`),
   `document` (`Document`, `file_sha256`), `file_validation` (`validate_document`), `geometry` (ticks, `clip_segment`,
   `point_segment_distance`, `segment_fraction`, `popup_position`, `blend_view`, `anchored_center`, `default_window_size`).
 - Type aliases: `aliases` (`Point`, `Rect`, `Anchor`, `JsonDict`).
@@ -117,7 +117,7 @@ set_mode, set_modified, commit`; `AppMenus(window)` calls window methods;
 Tests: `tests/run_all.py` runs each `tests/test_*.py` as a script (module-level asserts, prints
 "ALL OK") against a stand-in for Qt; `python tests_qt/test_real_qt.py` runs the real window against
 real PySide6, headless (needs PySide6; never run in the sandbox, so run it locally); the Qt-free tests
-(`test_axis_calibration.py`, `test_electrical_limits.py`, `test_file_validation.py`, `test_geometry.py`) assert PySide6 is never imported.
+(`test_axis_calibration.py`, `test_display.py`, `test_electrical_limits.py`, `test_file_validation.py`, `test_geometry.py`) assert PySide6 is never imported.
 
 Refactors done: load line tool, define / select-new tools, temp items, `_on_hover` split,
 `validate_document` flattened, `ViewAnimator`, modes (with their tools and menu rules).
@@ -223,13 +223,14 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
   "no axes" branches). A template without axes can't be saved (Save and Save As are grayed out).
 - Files are written as standard indented JSON (`json.dump(..., indent=2)` plus a final newline), not in the project's
   own code layout style; the reader ignores whitespace, so older single-line files still load.
-- Required: `format`, `version`, `image_path`, `image_sha256`. Everything else defaults to the
-  fresh `Document()` value when missing: `axes`, `axes_visible`, `max_power_watts`,
-  `power_visible`, `max_voltage_v`, `voltage_visible`, `max_current_ma`, `current_visible`; `.pcg` also `template_path`, `load_line`
-  (`{kind, ra_kohm, b_plus_v}` or `{kind, current_ma}`, plus an optional `bias_point`: `{plate_V, plate_mA}`).
-- `axes` is null or an object with exactly the `AXIS_FIELDS` (`ox, oy, angle, x_len, y_len, x0, y0,
-  x1, y1`). Files from before the tilt-aware axes (`x1_px`, `y1_px`) fail validation as invalid;
-  they are deliberately not repaired.
+- Required: `format`, `version`, `image_path`, `image_sha256`, `axes`. Everything else defaults to the
+  fresh `Document()` value when missing: `max_power`, `max_voltage`, `max_current` (null = not defined, else an object:
+  the value as `watts` / `plate_V` / `plate_mA`, plus optional `visibility` and `label`, see "Display data");
+  `.pcg` also `template_path`, `load_line` (`{kind, ra_kohm, b_plus_v}` or `{kind, current_ma}`, plus optional `label`
+  and an optional `bias_point`: `{plate_V, plate_mA}` plus optional `readout`).
+- `axes` is an object with exactly the `AXIS_FIELDS` (`ox, oy, angle, x_len, y_len, x0, y0, x1, y1`) and the optional
+  `visible` (true / false), `x_title` and `y_title` (placements). Files from before the tilt-aware axes (`x1_px`,
+  `y1_px`) fail validation as invalid; they are deliberately not repaired.
 - Unrecognized fields are ignored, **except** anything image-like (embedded image data) is
   invalid. The image is loaded only from the stored path and checked against its SHA-256.
 - Problems are reported in detail (missing data, wrong types, wrong file kind, load line without
@@ -277,6 +278,25 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
   are not clipped but kept on the image. Axis ticks point away from the plot, perpendicular to
   each axis; tick labels stay upright; the X and Y titles are rotated to run along their axes. Load line labels: `Rp = {} kΩ` and
   `Ip = {} mA`. Load line width 2 px, bright blue; axes use cosmetic pens.
+
+## Display data (`pcg/display.py`, Qt-free)
+- How things are shown is stored with the thing it belongs to, never in separate flags on the document, so invalid
+  combinations (a label shown without its element) cannot be represented.
+- `Placement(dx, dy, background)`: a label's offset (image pixels) from where it would go by default, so a moved label
+  follows its element when the element changes; (0, 0) = not moved. `Background` is opaque / translucent / transparent
+  (default transparent, which is how labels look today).
+- `Visibility` (SHOWN / LABEL_HIDDEN / HIDDEN) is the three states of an element with a label: both shown, element
+  alone, both hidden. `ElementDisplay(visibility, label: Placement)` goes with each defined limit
+  (`DefinedLimit(value, display)`; `Document.limits` maps `ElectricalLimit.key` to it; an undefined limit is simply
+  absent). Hiding an element hides its label too; showing it brings both back.
+- `LabelDisplay(shown, placement)` is for a label of something that is always shown: `LoadLine.label` (the Rp / Ip
+  text) and `BiasPoint.readout`. A new bias point keeps the old one's readout display.
+- Axes: `AxisCalibration.visible` (axes with ticks and tick values are one unit) and the two title placements
+  `x_title`, `y_title`. `Document.axes_hidden()` says axes exist but are hidden.
+- Saved forms: `Placement` = `{dx, dy, background}`; `ElementDisplay` = `{visibility, label: Placement}`; `LabelDisplay`
+  = `{shown, dx, dy, background}`. Anything left out takes the default; wrong types are validation errors.
+- Not drawn or editable yet: the data is saved and loaded, but offsets and backgrounds have no effect on drawing until
+  the label features are added (label drawing, label and element context menus, press-and-hold drag).
 
 ## Bias point (Load Line mode)
 - `Document.load_line` is a `LoadLine` (`pcg/load_line_model.py`, Qt-free); its optional `bias_point` is a `BiasPoint` with

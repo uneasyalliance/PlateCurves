@@ -122,7 +122,7 @@ class OverlayRenderer:
             axes_forced: bool,
             load_line_highlighted: bool = False,
             bias_preview: BiasPoint | None = None) -> None:
-        """Rebuild every overlay from the document. The axes are drawn when `doc.axes_visible`, or
+        """Rebuild every overlay from the document. The axes are drawn when they are visible, or
         when `axes_forced` (the pointer is near an axis point). The load line is brighter when
         `load_line_highlighted` (the pointer is on it). The bias point dot is drawn at `bias_preview`
         (where the point would go if the pointer clicked now) instead of at the load line's bias point."""
@@ -144,7 +144,7 @@ class OverlayRenderer:
             point = bias_preview or doc.load_line.bias_point
             if point is not None:
                 self._draw_bias_point(point)
-        if doc.axes_visible or axes_forced:
+        if doc.axes.visible or axes_forced:
             self._draw_axes()
 
     def _draw_axes(self) -> None:

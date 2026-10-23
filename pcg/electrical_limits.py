@@ -4,10 +4,12 @@ alike. No Qt in here."""
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
+from .aliases import JsonDict
 from .axis_calibration import AxisCalibration
+from .display import ElementDisplay, Visibility
 
 if TYPE_CHECKING:
     from .document import Document
@@ -48,16 +50,23 @@ def _power_off_graph(axes: AxisCalibration, watts: float, noun: str) -> str | No
 
 
 @dataclass(frozen=True)
+class DefinedLimit:
+    """A limit that has been defined: its value (in the limit's unit) and how it is shown. (A limit that
+    is not defined is simply absent from `Document.limits`, so there is no "hidden but not defined".)"""
+
+    value: float
+    display: ElementDisplay = ElementDisplay()
+
+
+@dataclass(frozen=True)
 class ElectricalLimit:
     key: str  # "power", "voltage" or "current"
     name: str  # as shown in menus and messages: "max power"
     noun: str  # "curve" or "line"
     unit: str  # "W", "V" or "mA"
     field_label: str  # label of the number box in the define popup
-    value_attr: str  # the Document attribute holding the value (None = not set)
-    visible_attr: str  # the Document attribute that is False when the limit is hidden
-    file_value_key: str  # the keys of the saved files
-    file_visible_key: str
+    file_key: str  # the key of the saved files holding the limit (null if it is not defined)
+    value_key: str  # the key in that object holding the value
     off_graph: OffGraphCheck
 
     @property
@@ -81,23 +90,47 @@ class ElectricalLimit:
         """For status messages: "Max power curve"."""
         return f"{self.name} {self.noun}".capitalize()
 
+    def defined(self, doc: Document) -> DefinedLimit | None:
+        return doc.limits.get(self.key)
+
     def value(self, doc: Document) -> float | None:
-        return getattr(doc, self.value_attr)
+        defined = self.defined(doc)
+        return None if defined is None else defined.value
+
+    def visibility(self, doc: Document) -> Visibility:
+        """How the limit is shown (SHOWN for one that is not defined)."""
+        defined = self.defined(doc)
+        return Visibility.SHOWN if defined is None else defined.display.visibility
 
     def visible(self, doc: Document) -> bool:
-        return getattr(doc, self.visible_attr)
+        """True unless the limit is hidden (also true for one that is not defined)."""
+        return self.visibility(doc).element_shown()
 
     def define(self, doc: Document, value: float) -> None:
-        """Set the value (replacing any earlier one) and show the limit."""
-        setattr(doc, self.value_attr, value)
-        setattr(doc, self.visible_attr, True)
+        """Set the value (replacing any earlier one) and show the limit. A label that was moved stays
+        where it was put (relative to its new default position)."""
+        defined = self.defined(doc)
+        label = ElementDisplay().label if defined is None else defined.display.label
+        doc.limits[self.key] = DefinedLimit(value=value, display=ElementDisplay(label=label))
 
     def remove(self, doc: Document) -> None:
-        setattr(doc, self.value_attr, None)
-        setattr(doc, self.visible_attr, True)
+        doc.limits.pop(self.key, None)
 
     def toggle_visible(self, doc: Document) -> None:
-        setattr(doc, self.visible_attr, not self.visible(doc))
+        """Hide a limit that is shown (with its label), or show one that is hidden (with its label)."""
+        defined = self.defined(doc)
+        if defined is None:
+            return
+
+        shown = Visibility.HIDDEN if defined.display.visibility.element_shown() else Visibility.SHOWN
+        doc.limits[self.key] = replace(defined, display=replace(defined.display, visibility=shown))
+
+    def to_dict(self, defined: DefinedLimit) -> JsonDict:
+        return {self.value_key: defined.value, **defined.display.to_dict()}
+
+    def from_dict(self, data: JsonDict) -> DefinedLimit:
+        """From the saved form (the data must already have passed validate_document())."""
+        return DefinedLimit(value=float(data[self.value_key]), display=ElementDisplay.from_dict(data))
 
     def problem(self, axes: AxisCalibration, value: float) -> str | None:
         """A warning (text) if this value would put the limit completely off the graph, else None."""
@@ -110,10 +143,8 @@ POWER = ElectricalLimit(
         noun="curve",
         unit="W",
         field_label="Max plate dissipation (watts):",
-        value_attr="power_watts",
-        visible_attr="power_visible",
-        file_value_key="max_power_watts",
-        file_visible_key="power_visible",
+        file_key="max_power",
+        value_key="watts",
         off_graph=_power_off_graph)
 VOLTAGE = ElectricalLimit(
         key="voltage",
@@ -121,10 +152,8 @@ VOLTAGE = ElectricalLimit(
         noun="line",
         unit="V",
         field_label="Max plate voltage (V):",
-        value_attr="max_voltage",
-        visible_attr="voltage_visible",
-        file_value_key="max_voltage_v",
-        file_visible_key="voltage_visible",
+        file_key="max_voltage",
+        value_key="plate_V",
         off_graph=_outside_range(low=lambda a: a.data_range()[0], high=lambda a: a.data_range()[2], unit="V"))
 CURRENT = ElectricalLimit(
         key="current",
@@ -132,10 +161,8 @@ CURRENT = ElectricalLimit(
         noun="line",
         unit="mA",
         field_label="Max plate current (mA):",
-        value_attr="max_current",
-        visible_attr="current_visible",
-        file_value_key="max_current_ma",
-        file_visible_key="current_visible",
+        file_key="max_current",
+        value_key="plate_mA",
         off_graph=_outside_range(low=lambda a: a.data_range()[1], high=lambda a: a.data_range()[3], unit="mA"))
 
 ELECTRICAL_LIMITS = (POWER, VOLTAGE, CURRENT)  # the order of the menus

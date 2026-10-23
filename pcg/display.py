@@ -1,0 +1,96 @@
+"""How things are shown on the graph, apart from what they are: whether an element and its label are
+visible, where its label has been moved to, and what is behind the label. These are saved in the files
+together with the thing they belong to. No Qt."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import Enum
+
+from .aliases import JsonDict
+
+
+class Background(Enum):
+    """What is behind a label's text."""
+
+    OPAQUE = "opaque"
+    TRANSLUCENT = "translucent"
+    TRANSPARENT = "transparent"
+
+
+DEFAULT_BACKGROUND = Background.TRANSPARENT
+
+
+class Visibility(Enum):
+    """The three states of an element that has a label: both shown, the element alone shown, or both
+    hidden. (A label can't be shown without its element, so there is no fourth state.)"""
+
+    SHOWN = "shown"
+    LABEL_HIDDEN = "label_hidden"
+    HIDDEN = "hidden"
+
+    def element_shown(self) -> bool:
+        return self is not Visibility.HIDDEN
+
+    def label_shown(self) -> bool:
+        return self is Visibility.SHOWN
+
+
+@dataclass(frozen=True)
+class Placement:
+    """Where a label is relative to its default position (image pixels; 0, 0 = not moved), and what
+    is behind its text. Being an offset, a moved label follows its element when the element changes."""
+
+    dx: float = 0.0
+    dy: float = 0.0
+    background: Background = DEFAULT_BACKGROUND
+
+    def to_dict(self) -> JsonDict:
+        return {"dx": self.dx, "dy": self.dy, "background": self.background.value}
+
+    @classmethod
+    def from_dict(cls, data: JsonDict | None) -> Placement:
+        """From the saved form (the data must already have passed validate_document()); None or
+        missing values give the defaults."""
+        if data is None:
+            return cls()
+
+        return cls(
+                dx=float(data.get("dx", 0.0)),
+                dy=float(data.get("dy", 0.0)),
+                background=Background(data.get("background", DEFAULT_BACKGROUND.value)))
+
+
+@dataclass(frozen=True)
+class ElementDisplay:
+    """How an element that can be hidden (a max power / voltage / current limit) and its label are shown."""
+
+    visibility: Visibility = Visibility.SHOWN
+    label: Placement = Placement()
+
+    def to_dict(self) -> JsonDict:
+        return {"visibility": self.visibility.value, "label": self.label.to_dict()}
+
+    @classmethod
+    def from_dict(cls, data: JsonDict) -> ElementDisplay:
+        return cls(
+                visibility=Visibility(data.get("visibility", Visibility.SHOWN.value)),
+                label=Placement.from_dict(data.get("label")))
+
+
+@dataclass(frozen=True)
+class LabelDisplay:
+    """How a label that belongs to something that is always shown (the load line, the bias point) is
+    shown: whether it is, and its placement."""
+
+    shown: bool = True
+    placement: Placement = Placement()
+
+    def to_dict(self) -> JsonDict:
+        return {"shown": self.shown, **self.placement.to_dict()}
+
+    @classmethod
+    def from_dict(cls, data: JsonDict | None) -> LabelDisplay:
+        if data is None:
+            return cls()
+
+        return cls(shown=data.get("shown", True), placement=Placement.from_dict(data))

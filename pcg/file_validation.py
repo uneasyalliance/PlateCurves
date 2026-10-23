@@ -1,14 +1,17 @@
 """Checking the structure of a loaded template / .pcg file. No Qt."""
+import math
 from collections.abc import Sequence
 
 from .aliases import JsonDict
 from .axis_calibration import AXIS_FIELDS, AxisCalibration
-from .electrical_limits import ELECTRICAL_LIMITS
+from .display import Background, Visibility
+from .electrical_limits import ELECTRICAL_LIMITS, ElectricalLimit
 from .filekinds import SAVED_KINDS, FileKind
 from .load_line_model import LoadLine
 
 LOAD_LINE_FIELDS = {"resistor": ("kind", "ra_kohm", "b_plus_v"), "current": ("kind", "current_ma")}
 BIAS_POINT_FIELDS = ("plate_V", "plate_mA")
+PLACEMENT_FIELDS = ("dx", "dy", "background")
 
 
 def _is_number(v: object) -> bool:
@@ -19,12 +22,13 @@ def _field_problems(
         label: str,
         obj: JsonDict,
         fields: Sequence[str],
-        numeric: Sequence[str]) -> list[str]:
-    """Problems with the keys of `obj` (a dict): missing ones, ones not in `fields`, and ones in
-    `numeric` that are not numbers."""
+        numeric: Sequence[str],
+        optional: Sequence[str] = ()) -> list[str]:
+    """Problems with the keys of `obj` (a dict): missing ones, ones not in `fields` or `optional`,
+    and ones in `numeric` that are not numbers. (The `optional` keys may be left out.)"""
     problems = []
     missing = [k for k in fields if k not in obj]
-    extra = [k for k in obj if k not in fields]
+    extra = [k for k in obj if k not in fields and k not in optional]
     bad = [k for k in numeric if k in obj and not _is_number(obj[k])]
     if missing:
         problems.append(f"{label}: missing data: " + ", ".join(missing))
@@ -69,18 +73,65 @@ def _basic_problems(data: JsonDict, kind: FileKind) -> list[str]:
         problems.append("image_path must be a non-empty text value")
     if "image_sha256" in data and not isinstance(data["image_sha256"], str):
         problems.append("image_sha256 must be a text value")
-    for key in ["axes_visible"] + [limit.file_visible_key for limit in ELECTRICAL_LIMITS]:
-        if key in data and not isinstance(data[key], bool):
-            problems.append(f"{key} must be true or false")
     for limit in ELECTRICAL_LIMITS:
-        value = data.get(limit.file_value_key)
-        if value is not None and not _is_number(value):
-            problems.append(f"{limit.file_value_key} must be a number or null")
+        problems += _limit_problems(limit, data.get(limit.file_key))
     if kind.has_load_line:
         template_path = data.get("template_path")
         if template_path is not None and not isinstance(template_path, str):
             problems.append("template_path must be a text value or null")
     return problems
+
+
+def _placement_problems(label: str, placement: object, optional: Sequence[str] = ()) -> list[str]:
+    """Problems with a label's placement: offsets that are numbers and a known background. (`optional` are
+    other keys the object may have.)"""
+    if placement is None:
+        return []
+
+    if not isinstance(placement, dict):
+        return [f"{label} must be an object"]
+
+    problems = _field_problems(
+            label,
+            placement,
+            fields=(),
+            numeric=("dx", "dy"),
+            optional=PLACEMENT_FIELDS + tuple(optional))
+    if any(_is_number(placement.get(k)) and not math.isfinite(placement[k]) for k in ("dx", "dy")):
+        problems.append(f"{label}: dx and dy must be finite")
+    background = placement.get("background")
+    if "background" in placement and background not in [b.value for b in Background]:
+        problems.append(f"{label}: unknown background {background!r}")
+    return problems
+
+
+def _label_display_problems(label: str, display: object) -> list[str]:
+    """Problems with a label that is shown or hidden on its own: its placement and a true / false `shown`."""
+    problems = _placement_problems(label, display, optional=("shown",))
+    if isinstance(display, dict) and "shown" in display and not isinstance(display["shown"], bool):
+        problems.append(f"{label}: shown must be true or false")
+    return problems
+
+
+def _limit_problems(limit: ElectricalLimit, defined: object) -> list[str]:
+    """Problems with the saved form of a limit (null = not defined)."""
+    label = limit.file_key
+    if defined is None:
+        return []
+
+    if not isinstance(defined, dict):
+        return [f"{label} must be an object or null"]
+
+    problems = _field_problems(
+            label,
+            defined,
+            fields=(limit.value_key,),
+            numeric=(limit.value_key,),
+            optional=("visibility", "label"))
+    visibility = defined.get("visibility")
+    if "visibility" in defined and visibility not in [v.value for v in Visibility]:
+        problems.append(f"{label}: unknown visibility {visibility!r}")
+    return problems + _placement_problems(f"{label} label", defined.get("label"))
 
 
 def _axes_problems(axes: object) -> list[str]:
@@ -90,11 +141,17 @@ def _axes_problems(axes: object) -> list[str]:
     if not isinstance(axes, dict):
         return ["axes must be an object"]
 
-    return _field_problems(
+    problems = _field_problems(
             "axes",
             axes,
             fields=AXIS_FIELDS,
-            numeric=AXIS_FIELDS)
+            numeric=AXIS_FIELDS,
+            optional=("visible", "x_title", "y_title"))
+    if "visible" in axes and not isinstance(axes["visible"], bool):
+        problems.append("axes: visible must be true or false")
+    problems += _placement_problems("axes x_title", axes.get("x_title"))
+    problems += _placement_problems("axes y_title", axes.get("y_title"))
+    return problems
 
 
 def _load_line_problems(load_line: object) -> list[str]:
@@ -111,9 +168,10 @@ def _load_line_problems(load_line: object) -> list[str]:
     fields = LOAD_LINE_FIELDS[line_kind]
     problems = _field_problems(
             "load_line",
-            {k: v for k, v in load_line.items() if k != "bias_point"},
+            {k: v for k, v in load_line.items() if k not in ("bias_point", "label")},
             fields=fields,
             numeric=fields[1:])
+    problems += _label_display_problems("load_line label", load_line.get("label"))
     if line_kind == "resistor" and _is_number(load_line.get("ra_kohm")) and load_line["ra_kohm"] <= 0:
         problems.append("load_line: ra_kohm must be greater than zero")
     bias_point = load_line.get("bias_point")
@@ -131,17 +189,18 @@ def _bias_point_problems(bias_point: object) -> list[str]:
     if not isinstance(bias_point, dict):
         return ["load_line: bias_point must be an object or null"]
 
-    return _field_problems(
+    problems = _field_problems(
             "load_line bias_point",
-            bias_point,
+            {k: v for k, v in bias_point.items() if k != "readout"},
             fields=BIAS_POINT_FIELDS,
             numeric=BIAS_POINT_FIELDS)
+    return problems + _label_display_problems("load_line bias_point readout", bias_point.get("readout"))
 
 
 def _off_graph_problems(axes: JsonDict, load_line: JsonDict) -> list[str]:
     """A problem if the load line has no useful part inside the plot rectangle (both must already be well formed)."""
     try:
-        calibration = AxisCalibration(**{k: float(v) for k, v in axes.items()})
+        calibration = AxisCalibration.from_dict(axes)
         calibration.validate()
     except ValueError:
         return []  # unusable axes are reported when the file is loaded

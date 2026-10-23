@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from .aliases import JsonDict, Point
 from .axis_calibration import AxisCalibration
+from .display import LabelDisplay
 from .geometry import axis_value_decimals, clip_segment, fmt_fixed
 
 # How far a bias point may be from its load line and still count as on it, as a fraction of the
@@ -21,17 +22,21 @@ class BiasPoint:
 
     plate_V: float
     plate_mA: float
+    readout: LabelDisplay = LabelDisplay()  # the label with its values
 
     def power_watts(self) -> float:
         """The power dissipated at this point (not shown yet; later calculations use it)."""
         return self.plate_V * self.plate_mA / 1000.0
 
     def to_dict(self) -> JsonDict:
-        return {"plate_V": self.plate_V, "plate_mA": self.plate_mA}
+        return {"plate_V": self.plate_V, "plate_mA": self.plate_mA, "readout": self.readout.to_dict()}
 
     @classmethod
     def from_dict(cls, data: JsonDict) -> BiasPoint:
-        return cls(plate_V=float(data["plate_V"]), plate_mA=float(data["plate_mA"]))
+        return cls(
+                plate_V=float(data["plate_V"]),
+                plate_mA=float(data["plate_mA"]),
+                readout=LabelDisplay.from_dict(data.get("readout")))
 
     def _values(self, axes: AxisCalibration) -> tuple[str, str]:
         """(volts, mA) as text, with the decimals the axes use."""
@@ -60,6 +65,7 @@ class LoadLine:
     b_plus_v: float = 0.0
     current_ma: float = 0.0
     bias_point: BiasPoint | None = None
+    label: LabelDisplay = LabelDisplay()  # the label with the line's Rp or Ip
 
     @classmethod
     def resistor(cls, ra_kohm: float, b_plus_v: float) -> LoadLine:
@@ -75,7 +81,7 @@ class LoadLine:
         return self.kind == "current"
 
     def to_dict(self) -> JsonDict:
-        data: JsonDict = {"kind": self.kind}
+        data: JsonDict = {"kind": self.kind, "label": self.label.to_dict()}
         if self.is_constant_current():
             data["current_ma"] = self.current_ma
         else:
@@ -94,6 +100,7 @@ class LoadLine:
         else:
             line = cls.resistor(ra_kohm=float(data["ra_kohm"]), b_plus_v=float(data["b_plus_v"]))
 
+        line.label = LabelDisplay.from_dict(data.get("label"))
         if data.get("bias_point") is not None:
             line.bias_point = BiasPoint.from_dict(data["bias_point"])
         return line

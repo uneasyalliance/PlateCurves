@@ -4,14 +4,18 @@ import json
 import os
 import tempfile
 import types
+from dataclasses import replace
 
 from qt_stubs import MSGS, FakeImage, QFileDialog, QMessageBox
+
+from helpers import limits
 
 import pcg.files as files
 import pcg.menus as menus
 import pcg.recent as recent
 from pcg.axis_calibration import AxisCalibration as AC
 from pcg.document import Document, file_sha256
+from pcg.electrical_limits import POWER
 from pcg.filekinds import GRAPH_FILE, TEMPLATE_FILE
 from pcg.load_line_model import LoadLine
 from pcg.modes import MenuEntry, mode_for
@@ -61,7 +65,7 @@ assert last_msg()[0] == "Import failed"
 print("images: ok")
 
 # ================================================================ writing and the save dialog
-d = Document(image_path=png, image_sha256=file_sha256(png), axes=cal, power_watts=3.0)
+d = Document(image_path=png, image_sha256=file_sha256(png), axes=cal, limits=limits(power=3.0))
 out = os.path.join(tmp, "a.pcg_tmpl")
 assert files.write_document(parent=None, doc=d, kind=TEMPLATE_FILE, path=out) is True
 assert json.load(open(out)) == d.to_dict(TEMPLATE_FILE)
@@ -103,7 +107,7 @@ good = d.to_dict(TEMPLATE_FILE)
 result = load(TEMPLATE_FILE, good)
 assert result is not None and not MSGS
 doc, img = result
-assert doc.axes == cal and doc.power_watts == 3.0 and doc.image_sha256 == file_sha256(png)
+assert doc.axes == cal and POWER.value(doc) == 3.0 and doc.image_sha256 == file_sha256(png)
 assert doc.title_name == "x.pcg_tmpl"
 template_file = os.path.join(tmp, "x.pcg_tmpl")
 assert doc.base_template == template_file and doc.file_paths == {"template": template_file}
@@ -238,9 +242,9 @@ for name in ("save", "save_as", "close", "draw_off", "clear_load_line", "select_
     setattr(m, f"_{name}_act", Act())
 
 
-def present(mode_id, axes=None, can_save=True, **doc_kw):
+def present(mode_id, axes=None, can_save=True, axes_visible=True, **doc_kw):
     """Show the menus the mode of this mode asks for."""
-    doc = Document(axes=cal if axes else None, **doc_kw)
+    doc = Document(axes=replace(cal, visible=axes_visible) if axes else None, **doc_kw)
     host = types.SimpleNamespace(doc=doc, image=object(), view=None, scene=None)
     mode = mode_for(mode_id, host)
     m.update(menu_state=mode.menu_state(), graph_entries=mode.graph_menu_entries(), can_save=can_save, can_save_as=True)
@@ -262,7 +266,7 @@ assert graph_texts() == [
 assert [e.enabled for e in m._graph_menu.entries if e] == [True] + [False] * 6
 assert m._load_line_menu.act.enabled is False and m._load_line_menu.act.visible is False
 assert m._draw_off_act.visible is True
-present(ModeId.TEMPLATE, axes=True, power_watts=2.0, power_visible=False)
+present(ModeId.TEMPLATE, axes=True, limits=limits(power=2.0, hidden=("power",)))
 assert graph_texts() == [
     "Show axes", "--", "Remove max power", "Show max power curve", "--", "Define max voltage",
     "Show max voltage line", "--", "Define max current", "Show max current line"]

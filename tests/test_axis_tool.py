@@ -29,7 +29,7 @@ host = types.SimpleNamespace(
     image_item=types.SimpleNamespace(sceneBoundingRect=lambda: "bounds"),
     show_message=lambda text: log.append(("status", text)),
     commit=lambda message=None: log.append(("commit", message)),
-    redraw_overlays=lambda: log.append(("redraw", host.doc.axes_visible)),
+    redraw_overlays=lambda: log.append(("redraw", host.doc.axes is None or host.doc.axes.visible)),
     animate_to_fit=lambda: log.append("fit"))
 view = types.SimpleNamespace(
     set_picking=lambda on: log.append(("picking", on)),
@@ -57,7 +57,7 @@ at.ask_numbers = fake_ask
 
 def reset(axes=None, visible=True):
     tool.cancel(message=None)
-    host.doc = Document(axes=axes, axes_visible=visible)
+    host.doc = Document(axes=None if axes is None else replace(axes, visible=visible))
     log.clear()
     asked.clear()
     MSGS.clear()
@@ -147,7 +147,7 @@ assert msgs == [("Define axes", at.AXIS_TOO_SHORT)] and tool.define.step == 2, m
 lg, msgs = click(2, 90, 100, 100.0)  # a good click far off the guide snaps onto it
 assert not msgs and ("commit", "Axes defined and labels added.") in lg and "fit" in lg, (lg, msgs)
 cal = host.doc.axes
-assert close(cal.y_len, d) and host.doc.axes_visible and not tool.picking and tool.define.pending == {}
+assert close(cal.y_len, d) and cal.visible and not tool.picking and tool.define.pending == {}
 fx, fy = cal.y_end()
 assert close(fx, sx) and close(fy, sy)
 (ux, uy), _ = cal.directions()
@@ -211,6 +211,9 @@ print("edit points: ok")
 
 
 # ================================================================ choosing a new position
+hidden_level = replace(level, visible=False)  # (these tests start with the axes hidden)
+
+
 def start(which, axes=level, visible=False):
     reset(axes=axes, visible=visible)
     markers.clear()
@@ -279,7 +282,7 @@ pick("x", (345, 380))
 assert close(host.doc.axes.x_end()[0], 345) and close(host.doc.axes.x_end()[1], 380)
 assert host.doc.axes.y_len == level.y_len
 assert committed() == [("commit", "X axis reference point moved.  " + at.SELECT_NEW_WARNINGS["x"])] and "fit" in log
-assert not tool.picking and host.doc.axes_visible is False
+assert not tool.picking and host.doc.axes.visible is False
 assert len(asked) == 1 and asked[0][:2] == ("X axis reference point", [("Plate Volts:", "300.0")]), asked
 assert markers == [("marker", 345, 380), "dropped"], markers  # the marker is at the new position
 pick("origin", (60, 390))  # the origin was (0, 0): no popup
@@ -292,7 +295,7 @@ assert host.doc.axes.x_len == level.x_len
 assert committed()[0][1].startswith("Y axis reference point moved.")
 for which, pos in (("x", (500, 400)), ("x", (60, 400)), ("origin", (-5, 400)), ("y", (50, 399))):
     pick(which, pos)  # refused: nothing changes, and it is still picking
-    assert MSGS and host.doc.axes == level and tool.picking and not committed(), (which, pos)
+    assert MSGS and host.doc.axes == hidden_level and tool.picking and not committed(), (which, pos)
 # the move and the values are accepted or rejected together
 answer = [400.0]
 pick("x", (345, 380))
@@ -300,13 +303,14 @@ assert close(host.doc.axes.x_end()[0], 345) and host.doc.axes.x1 == 400.0
 assert committed()[0][1] == "X axis reference point moved and its values changed.  " + at.SELECT_NEW_WARNINGS["x"]
 answer = None  # cancelled
 pick("x", (345, 380))
-assert host.doc.axes == level and not committed() and not tool.picking and "fit" in log
+assert host.doc.axes == hidden_level and not committed() and not tool.picking and "fit" in log
 assert ("status", "X axis reference point not moved.") in log
 assert markers == [("marker", 345, 380), "dropped"], markers
 answer = [level.x0]  # a value equal to the origin's: refused with a warning
 MSGS.clear()
 pick("x", (345, 380))
-assert host.doc.axes == level and not committed() and MSGS and ("status", "X axis reference point not moved.") in log
+assert host.doc.axes == hidden_level and not committed() and MSGS
+assert ("status", "X axis reference point not moved.") in log
 nonzero = replace(level, x0=1.0, y0=2.0)
 answer = [1.0, 2.0]  # an origin that was not (0, 0) does get the popup, with its values
 pick("origin", (60, 390), axes=nonzero)
@@ -314,10 +318,11 @@ assert asked[0][:2] == ("Origin", [("Plate Volts:", "1.0"), ("Plate milliamps:",
 assert (host.doc.axes.ox, host.doc.axes.oy) == (60, 390)
 answer = None
 pick("origin", (60, 390), axes=nonzero)
-assert host.doc.axes == nonzero and not committed()
+assert host.doc.axes == replace(nonzero, visible=False) and not committed()
 answer = [level.x1]
 pick("origin", (50, 400))  # the same place: no change
-assert host.doc.axes == level and ("status", "No change.") in log and not committed() and not tool.picking
+assert host.doc.axes == hidden_level and ("status", "No change.") in log
+assert not committed() and not tool.picking
 start("x")
 tool.on_click(PF(345, 380))
 assert tool.define.pending == {} and tool.select_new.which is None
@@ -332,7 +337,7 @@ tool.items.drop = lambda m: dropped.append(m)
 
 
 def hover(x, y, visible=True, axes=level):
-    host.doc.axes, host.doc.axes_visible = axes, visible
+    host.doc.axes = None if axes is None else replace(axes, visible=visible)
     tool.update_near(PF(x, y))
 
 

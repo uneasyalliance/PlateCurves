@@ -219,7 +219,7 @@ class ImageMode(EmptyMode):
         if d.axes is None:
             return []
 
-        return [MenuEntry("Show axes", self.toggle_axes_visible, checked=d.axes_visible)]
+        return [MenuEntry("Show axes", self.toggle_axes_visible, checked=d.axes.visible)]
 
     def graph_menu_entries(self) -> list[MenuEntry | None]:
         """The Graph menu: the axes item, then for each electrical limit Define or Remove and a checkable
@@ -257,8 +257,8 @@ class ImageMode(EmptyMode):
         if host.doc.axes is None:
             return
 
-        host.doc.axes_visible = not host.doc.axes_visible
-        host.commit(message="Axes shown." if host.doc.axes_visible else "Axes hidden.")
+        host.doc.axes.visible = not host.doc.axes.visible
+        host.commit(message="Axes shown." if host.doc.axes.visible else "Axes hidden.")
 
     def define_limit(self, limit: ElectricalLimit) -> None:
         """Ask for the value of a max power / voltage / current and draw it (replacing any earlier one).

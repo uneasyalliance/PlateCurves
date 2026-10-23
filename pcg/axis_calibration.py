@@ -5,7 +5,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, replace
 
-from .aliases import Point, Rect
+from .aliases import JsonDict, Point, Rect
+from .display import Placement
 
 # Shortest allowed axis, as a fraction of the image width (X axis) or height (Y axis): short
 # reference distances make the calibration less accurate.
@@ -38,6 +39,9 @@ class AxisCalibration:
     x0, y0      data values (volts, mA) at the origin
     x1          volts at the X reference point
     y1          mA at the Y reference point
+    visible     False = the axes (with their ticks and labels) are hidden
+    x_title     where the X axis title (the units label) has been moved to, and its background
+    y_title     the same for the Y axis title
     """
 
     ox: float
@@ -49,6 +53,33 @@ class AxisCalibration:
     y0: float
     x1: float
     y1: float
+    visible: bool = True
+    x_title: Placement = Placement()
+    y_title: Placement = Placement()
+
+    def to_dict(self) -> JsonDict:
+        data: JsonDict = {k: getattr(self, k) for k in AXIS_FIELDS}
+        data["visible"] = self.visible
+        data["x_title"] = self.x_title.to_dict()
+        data["y_title"] = self.y_title.to_dict()
+        return data
+
+    @classmethod
+    def from_dict(cls, data: JsonDict) -> AxisCalibration:
+        """From the saved form (the data must already have passed validate_document())."""
+        return cls(
+                ox=float(data["ox"]),
+                oy=float(data["oy"]),
+                angle=float(data["angle"]),
+                x_len=float(data["x_len"]),
+                y_len=float(data["y_len"]),
+                x0=float(data["x0"]),
+                y0=float(data["y0"]),
+                x1=float(data["x1"]),
+                y1=float(data["y1"]),
+                visible=data.get("visible", True),
+                x_title=Placement.from_dict(data.get("x_title")),
+                y_title=Placement.from_dict(data.get("y_title")))
 
     def validate(self) -> None:
         numbers = (

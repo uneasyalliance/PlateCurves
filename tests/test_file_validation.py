@@ -3,11 +3,15 @@ and the ways a file can be wrong. Also checks that those modules do not import Q
 import json
 import os
 import sys
+from dataclasses import replace
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from helpers import limits  # noqa: E402
 from pcg.axis_calibration import AXIS_FIELDS, AxisCalibration as AC  # noqa: E402
+from pcg.display import Background, LabelDisplay, Placement  # noqa: E402
 from pcg.document import Document  # noqa: E402
+from pcg.electrical_limits import POWER  # noqa: E402
 from pcg.filekinds import GRAPH_FILE, OPEN_KINDS, TEMPLATE_FILE, kind_for_path  # noqa: E402
 from pcg.file_validation import validate_document  # noqa: E402
 from pcg.load_line_model import BiasPoint, LoadLine  # noqa: E402
@@ -24,7 +28,7 @@ assert [k.shortcut for k in OPEN_KINDS] == ["Ctrl+I", "Ctrl+L", "Ctrl+O"]
 mini = lambda f: {"format": f, "version": "0.1", "image_path": "/x.png", "image_sha256": "ab"}
 doc = Document(image_path="/x.png", image_sha256="ab", axes=tilted)
 data = doc.to_dict(T)
-assert list(data["axes"]) == list(AXIS_FIELDS) and validate_document(data, T) == []
+assert list(data["axes"]) == list(AXIS_FIELDS) + ["visible", "x_title", "y_title"] and validate_document(data, T) == []
 assert Document.from_dict(data, T, "/a/b.pcg_tmpl").axes == tilted
 old = dict(mini(T.format), axes=dict(ox=10, oy=70, x0=0, y0=0, x1_px=90, x1=400, y1_px=5, y1=100))
 problems = validate_document(old, T)  # files from before the tilt-aware axes are invalid, not repaired
@@ -32,8 +36,8 @@ assert any("missing data" in p and "angle" in p for p in problems), problems
 assert any("unexpected data" in p and "x1_px" in p for p in problems), problems
 
 for kind in (T, G):  # round trip, and the ways a file can be wrong
-    d = Document(image_path="/x.png", image_sha256="ab", axes=level, axes_visible=False,
-                 power_watts=2.0, power_visible=False)
+    hidden_axes = replace(level, visible=False, x_title=Placement(dx=4.0, dy=2.0, background=Background.OPAQUE))
+    d = Document(image_path="/x.png", image_sha256="ab", axes=hidden_axes, limits=limits(power=2.0, hidden=("power",)))
     if kind.has_load_line:
         d.load_line = LoadLine.constant_current(current_ma=3.0)
     data = json.loads(json.dumps(d.to_dict(kind)))
@@ -41,10 +45,17 @@ for kind in (T, G):  # round trip, and the ways a file can be wrong
     if kind.has_load_line:
         data["template_path"] = None
     r = Document.from_dict(data, kind, "/a/b" + kind.ext)
-    assert (r.axes_visible, r.power_visible, r.power_watts, r.axes) == (False, False, 2.0, level)
+    assert r.axes == hidden_axes and r.axes.visible is False and r.axes.y_title == Placement()
+    assert (POWER.visible(r), POWER.value(r)) == (False, 2.0)
     assert r.load_line == (LoadLine.constant_current(current_ma=3.0) if kind.has_load_line else None)
-    bad = dict(data, power_visible="yes")
-    assert any("power_visible" in p for p in validate_document(bad, kind))
+    bad = dict(data, axes=dict(data["axes"], visible="yes"))
+    assert any("axes: visible must be true or false" in p for p in validate_document(bad, kind))
+    for title in ("x_title", "y_title"):
+        for junk, word in (({"dx": "1"}, "numbers"), ({"background": "pink"}, "background"), ("x", "object"),
+                           ({"dx": 1, "sideways": 2}, "unexpected")):
+            bad = dict(data, axes=dict(data["axes"], **{title: junk}))
+            problems = validate_document(bad, kind)
+            assert len(problems) == 1 and title in problems[0] and word in problems[0], (title, junk, problems)
     other = G if kind is T else T
     assert any("expected" in p for p in validate_document(data, other))
     assert validate_document([], kind) == ["the file does not contain a JSON object"]
@@ -65,10 +76,14 @@ assert ends == ((0.0, 125.0), (250.0, 0.0)), ends
 ends = LoadLine.constant_current(current_ma=5.0).data_ends(level)
 assert ends == ((0.0, 5.0), (300.0, 5.0)), ends
 
+assert not Document().axes_hidden() and not Document(axes=level).axes_hidden()
+assert Document(axes=replace(level, visible=False)).axes_hidden()
+
 # the bias point is saved with the load line, only in graph files, and must be on the line
 res = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
 res.bias_point = BiasPoint(plate_V=150.0, plate_mA=50.0)
-assert res.to_dict()["bias_point"] == {"plate_V": 150.0, "plate_mA": 50.0}
+assert res.to_dict()["bias_point"] == {
+    "plate_V": 150.0, "plate_mA": 50.0, "readout": {"shown": True, "dx": 0.0, "dy": 0.0, "background": "transparent"}}
 assert LoadLine.from_dict(json.loads(json.dumps(res.to_dict()))) == res
 assert "bias_point" not in LoadLine.constant_current(current_ma=5.0).to_dict()
 graph = Document(image_path="/x.png", image_sha256="ab", axes=level, load_line=res)
@@ -91,6 +106,29 @@ saved["load_line"] = {"kind": "current", "current_ma": 5.0, "bias_point": {"plat
 assert validate_document(saved, G) == []
 saved["load_line"]["bias_point"]["plate_mA"] = 5.5
 assert any("not on the load line" in p for p in validate_document(saved, G))
+
+# the load line's label and the bias point's readout: shown or hidden, moved, with a background
+res.label = LabelDisplay(shown=False, placement=Placement(dx=-8.0, dy=3.5, background=Background.TRANSLUCENT))
+res.bias_point = BiasPoint(plate_V=150.0, plate_mA=50.0, readout=LabelDisplay(placement=Placement(dx=1.0, dy=2.0)))
+assert res.to_dict()["label"] == {"shown": False, "dx": -8.0, "dy": 3.5, "background": "translucent"}
+assert LoadLine.from_dict(json.loads(json.dumps(res.to_dict()))) == res
+styled = json.loads(json.dumps(Document(image_path="/x.png", image_sha256="ab", axes=level, load_line=res).to_dict(G)))
+assert validate_document(styled, G) == [] and Document.from_dict(styled, G, "/a/b.pcg").load_line == res
+styled["load_line"]["label"] = {"dx": 5}  # only the given values; the others are the defaults
+assert validate_document(styled, G) == []
+assert Document.from_dict(styled, G, "/a/b.pcg").load_line.label == LabelDisplay(placement=Placement(dx=5.0))
+for where, junk, word in (
+        ("label", {"shown": "yes"}, "shown must be true or false"), ("label", {"dx": None}, "numbers"),
+        ("label", {"background": 1}, "background"), ("label", [1], "object"),
+        ("label", {"visibility": "shown"}, "unexpected"),
+        ("readout", {"shown": 0}, "shown must be true or false"), ("readout", {"dy": "2"}, "numbers")):
+    bad = json.loads(json.dumps(graph.to_dict(G)))
+    if where == "label":
+        bad["load_line"]["label"] = junk
+    else:
+        bad["load_line"]["bias_point"]["readout"] = junk
+    problems = validate_document(bad, G)
+    assert len(problems) == 1 and word in problems[0] and ("load_line" in problems[0]), (where, junk, problems)
 
 # a load line with no useful part inside the plot is an error (a constant current line along an edge too)
 off = json.loads(json.dumps(graph.to_dict(G)))

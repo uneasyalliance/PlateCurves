@@ -1,3 +1,6 @@
+
+TODO add to if/else chain rule separate from a return
+----
 Implement this with Python + PySide6. The units of the graph shall be "Plate Volts" on the X axis, and "Plate milliamps" on the Y axis. Give the user the following choices via menus: "Import graph image" which imports an image file of an electronic device, "Define axes" which allows the user to define the location and scale of the X and Y axes relative to the graph image by using mouse clicks and popups to type values, "Graph max power curve", which allows the user to input a max wattage which will then have its curve overlay the graph (in light gray), "Save Graph Template" which allows the user to save the work up to this point as a re-usable starting point. The "Define axes" menu selection should have 2 sub-menus "label axes" and "use existing labels", and of course only the "label axes" will add labels to the graph. Otherwise, the axis definitions will be used for later operations by the user, and should be saved with the graph template.
 
 Combine 2 popups for origin's plate volts and plate milliamperes into a single popup containing 2 input fields, with default 0.0 values already shown, and no need for an additional "usually zero" prompt. For the following X and Y axis prompts, do not give a default value. Do not give a default value in "Max plate dissipation" popup. Do not use an up-down arrow widget for any numerical input, just an ordinary text box accepting a decimal number. Make the plate dissipation curve use a translucent effect, so the underlying image will show through. Use default file extension ".pcg_tmpl" for graph template. 
@@ -313,4 +316,38 @@ give your analysis without implementing.
  Answers to questions:
  1. 
  2. Yes
-  
+------
+That's a lot of text for this, and it seems like there's a lot of
+special cases. Let me distill my requirements again and you can tell
+me if they answer your questions
+
+1. The text for the load line should be a label like the others.
+2. The axis tick labels are fixed to the axis and can't be shown or
+  hidden separately from the axis. In other words, their behavior
+  doesn't change from what it is now.
+3. All other labels have the same behavior:
+- each label belongs to some element on the drawing,
+  except the load line label belongs to the drawing itself.
+- context menu item on the label to edit label
+- context menu item on the associated element to bring a hidden label back
+- use your press and hold drag plan for moving labels
+- labels can have 3 background states: opaque, translucent, transparent
+- element/label pairs have three states:
+  - both shown
+  - element shown, label hidden
+  - both hidden
+  TBD: how to package this pair relationship up in code.
+  save the current element/label pair visibility state in the data file.
+4. all label related changes count towards document modification state.
+5. no extra items in the label context menu besides what applies to
+  the label
+
+I don't think there's any need to 'reset' a label position.
+No existing menu wording needs to change. I think your priority list
+for the pointer is ok, except I would think any visible menu has
+priority within its area, and then it disappears if the user clicks
+outside of it.
+
+Does this make sense and answer questions or ambiguities?
+
+

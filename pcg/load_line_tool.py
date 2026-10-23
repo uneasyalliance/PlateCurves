@@ -12,6 +12,7 @@ turned into the nearest point of the part of the line inside the plot rectangle.
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from .aliases import Point
@@ -173,6 +174,8 @@ class LoadLineTool:
         if line is None or axes is None:
             return
 
+        if line.bias_point is not None:
+            point = replace(point, readout=line.bias_point.readout)  # a moved readout stays where it was put
         line.bias_point = point
         self.host.commit(message="Bias point set: " + point.text(axes) + ".")
 
