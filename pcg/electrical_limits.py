@@ -1,14 +1,26 @@
 """The electrical limits that can be marked on the graph: max power (a curve), max voltage and max
 current (lines). One table describes them all, so the commands, menus, files and drawing treat them
 alike. No Qt in here."""
+from __future__ import annotations
+
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from .axis_calibration import AxisCalibration
+
+if TYPE_CHECKING:
+    from .document import Document
+
+AxisValue = Callable[[AxisCalibration], float]  # picks one number out of the axes
+# (axes, value, noun) -> a warning if the limit would be off the graph, else None
+OffGraphCheck = Callable[[AxisCalibration, float, str], str | None]
 
 
-def _outside_range(low, high, unit):
+def _outside_range(low: AxisValue, high: AxisValue, unit: str) -> OffGraphCheck:
     """A function that checks a value against the graph's range in data units (picks `low` and `high`
     out of the axes)."""
-    def check(axes, value, noun):
+    def check(axes: AxisCalibration, value: float, noun: str) -> str | None:
         lo, hi = low(axes), high(axes)
         if lo <= value <= hi:
             return None
@@ -17,7 +29,7 @@ def _outside_range(low, high, unit):
     return check
 
 
-def _power_off_graph(axes, watts, noun):
+def _power_off_graph(axes: AxisCalibration, watts: float, noun: str) -> str | None:
     """The curve I(mA) = 1000 * P / V falls as V rises, so it is on the graph exactly when its value at
     the right edge is not above the top and its value at the left edge (infinite at 0 V) is not below
     the bottom."""
@@ -46,48 +58,48 @@ class ElectricalLimit:
     visible_attr: str  # the Document attribute that is False when the limit is hidden
     file_value_key: str  # the keys of the saved files
     file_visible_key: str
-    off_graph: Callable  # (axes, value, noun) -> a warning if the limit would be off the graph, else None
+    off_graph: OffGraphCheck
 
     @property
-    def define_text(self):
+    def define_text(self) -> str:
         return f"Define {self.name}"
 
     @property
-    def remove_text(self):
+    def remove_text(self) -> str:
         return f"Remove {self.name}"
 
     @property
-    def show_text(self):
+    def show_text(self) -> str:
         return f"Show {self.name} {self.noun}"
 
     @property
-    def hide_text(self):
+    def hide_text(self) -> str:
         return f"Hide {self.name} {self.noun}"
 
     @property
-    def description(self):
+    def description(self) -> str:
         """For status messages: "Max power curve"."""
         return f"{self.name} {self.noun}".capitalize()
 
-    def value(self, doc):
+    def value(self, doc: Document) -> float | None:
         return getattr(doc, self.value_attr)
 
-    def visible(self, doc):
+    def visible(self, doc: Document) -> bool:
         return getattr(doc, self.visible_attr)
 
-    def define(self, doc, value):
+    def define(self, doc: Document, value: float) -> None:
         """Set the value (replacing any earlier one) and show the limit."""
         setattr(doc, self.value_attr, value)
         setattr(doc, self.visible_attr, True)
 
-    def remove(self, doc):
+    def remove(self, doc: Document) -> None:
         setattr(doc, self.value_attr, None)
         setattr(doc, self.visible_attr, True)
 
-    def toggle_visible(self, doc):
+    def toggle_visible(self, doc: Document) -> None:
         setattr(doc, self.visible_attr, not self.visible(doc))
 
-    def problem(self, axes, value):
+    def problem(self, axes: AxisCalibration, value: float) -> str | None:
         """A warning (text) if this value would put the limit completely off the graph, else None."""
         return self.off_graph(axes, value, self.noun)
 

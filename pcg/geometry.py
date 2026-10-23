@@ -2,10 +2,12 @@
 and window sizing. No Qt."""
 import math
 
+from .aliases import Anchor, Point, Rect
 from .constants import WINDOW_FRAME_HEIGHT
 
 
-def nice_step(span, target=8):
+def nice_step(span: float, target: int = 8) -> float:
+    """A round step (1, 2, 5 or 10 times a power of 10) that divides `span` into about `target` parts."""
     raw = abs(span) / target
     mag = 10 ** math.floor(math.log10(raw))
     for m in (
@@ -18,7 +20,8 @@ def nice_step(span, target=8):
     return 10 * mag
 
 
-def tick_values(a, b, target=8):
+def tick_values(a: float, b: float, target: int = 8) -> list[float]:
+    """Round tick values from data value `a` to `b` (either order), about `target` of them."""
     lo, hi = sorted((a, b))
     if hi - lo <= 0:
         return []
@@ -26,10 +29,11 @@ def tick_values(a, b, target=8):
     step = nice_step(span=hi - lo, target=target)
     n0 = math.ceil(lo / step - 1e-9)
     n1 = math.floor(hi / step + 1e-9)
+    # rounded to drop floating point noise (0.30000000000000004)
     return [round(n * step, 10) for n in range(n0, n1 + 1)]
 
 
-def axis_value_decimals(a, b):
+def axis_value_decimals(a: float, b: float) -> int:
     """How many decimal places to show for values on an axis that runs from data value `a` to
     data value `b`: enough for 4 significant digits at the largest value on the axis, so every
     value on that axis is shown with the same number of decimals (0 to 400 V gives 1 decimal,
@@ -41,7 +45,7 @@ def axis_value_decimals(a, b):
     return max(0, min(6, 3 - math.floor(math.log10(top))))
 
 
-def fmt_fixed(v, decimals):
+def fmt_fixed(v: float, decimals: int) -> str:
     """Format with a fixed number of decimals (zero-filled); never shows '-0.0'."""
     if round(v, decimals) == 0:
         v = 0.0
@@ -49,14 +53,14 @@ def fmt_fixed(v, decimals):
 
 
 def clip_segment(
-        x1,
-        y1,
-        x2,
-        y2,
-        left,
-        top,
-        right,
-        bottom):
+        x1: float,
+        y1: float,
+        x2: float,
+        y2: float,
+        left: float,  # the rectangle to clip to
+        top: float,
+        right: float,
+        bottom: float) -> Rect | None:
     """Liang-Barsky: the part of segment (x1,y1)-(x2,y2) inside the rectangle, as
     (x1, y1, x2, y2), or None if none of it is inside."""
     dx, dy = x2 - x1, y2 - y1
@@ -88,7 +92,8 @@ def clip_segment(
             x1 + t1 * dx,
             y1 + t1 * dy)
 
-def point_segment_distance(point, start, end):
+
+def point_segment_distance(point: Point, start: Point, end: Point) -> float:
     """The distance from `point` to the line segment from `start` to `end` (all (x, y) pairs)."""
     px, py = point
     x1, y1 = start
@@ -100,10 +105,10 @@ def point_segment_distance(point, start, end):
 
 
 def popup_position(
-        point,
-        size,
-        area,
-        clearance):
+        point: Point,
+        size: tuple[int, int],
+        area: Rect,
+        clearance: float) -> Point:
     """Top left corner for a popup of `size` (width, height, title bar included) that stays out
     of the way of `point` (x, y), inside `area` (left, top, right, bottom): above and to the
     right of the point, `clearance` away from it; moved to the other side of the point if
@@ -123,11 +128,11 @@ def popup_position(
 
 
 def blend_view(
-        start_scale,
-        end_scale,
-        start_center,
-        end_center,
-        t):
+        start_scale: float,
+        end_scale: float,
+        start_center: Point,
+        end_center: Point,
+        t: float) -> tuple[float, float, float]:
     """The view part of the way (t = 0..1) from one zoom and center to another: (scale, x, y).
     The zoom changes by the same factor in equal times, so it looks even."""
     scale = start_scale * (end_scale / start_scale) ** t
@@ -136,7 +141,7 @@ def blend_view(
     return scale, x, y
 
 
-def default_window_size(available_width, available_height):
+def default_window_size(available_width: int, available_height: int) -> tuple[int, int]:
     """Width and height of the first window's contents: 4:3, as tall as the screen's usable
     area allows (leaving room for the title bar), but no wider than that area."""
     height = available_height - WINDOW_FRAME_HEIGHT
@@ -148,10 +153,10 @@ def default_window_size(available_width, available_height):
 
 
 def anchored_center(
-        low,
-        high,
-        half,
-        where):
+        low: float,
+        high: float,
+        half: float,
+        where: Anchor) -> float:
     """One coordinate of the center of a view that shows `half` on each side of it, kept inside
     the range low..high. `where` is "low" or "high" (that end of the range is flush with that
     edge of the view) or a coordinate to center on (moved only as far as needed to stay inside

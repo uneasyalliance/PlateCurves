@@ -6,7 +6,7 @@ from PySide6.QtWidgets import QApplication
 from .main_window import MainWindow
 
 
-def main():
+def main() -> None:
     app = QApplication(sys.argv)
     win = MainWindow()
     win.show()

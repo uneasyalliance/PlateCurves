@@ -1,7 +1,8 @@
 """Popups: number entry (plain text boxes), the help tables, and popup placement."""
 import math
+from collections.abc import Callable, Sequence
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import (
         QApplication,
         QDialog,
@@ -11,13 +12,14 @@ from PySide6.QtWidgets import (
         QLabel,
         QLineEdit,
         QMessageBox,
-        QVBoxLayout)
+        QVBoxLayout,
+        QWidget)
 
 from .constants import WINDOW_FRAME_HEIGHT
 from .geometry import popup_position
 
 
-def place_popup(dlg, near, clearance):
+def place_popup(dlg: QDialog, near: QPoint | None, clearance: int) -> None:
     """Move a popup so that it does not cover the screen position `near` (see popup_position);
     nothing is done if `near` is None."""
     if near is None:
@@ -39,13 +41,13 @@ def place_popup(dlg, near, clearance):
 
 
 def ask_numbers(
-        parent,
-        title,
-        fields,
-        positive=False,
-        near=None,
-        clearance=0,
-        check=None):
+        parent: QWidget,
+        title: str,
+        fields: list[tuple[str, str]],  # (label, default text) of each box
+        positive: bool = False,  # every number must be above zero
+        near: QPoint | None = None,  # screen position the popup keeps clear of
+        clearance: int = 0,  # pixels to keep away from `near`
+        check: Callable[[list[float]], str | None] | None = None) -> list[float] | None:  # numbers -> warning or None
     """Modal popup with one ordinary text box per (label, default_text) pair.
 
     Returns a list of floats (one per field), or None if the user cancels.
@@ -76,7 +78,7 @@ def ask_numbers(
     buttons.rejected.connect(dlg.reject)
     ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
 
-    def typed_numbers():
+    def typed_numbers() -> list[float] | None:
         """The numbers now in the boxes, or None if any box is not a number."""
         try:
             values = [float(edit.text().strip()) for edit in edits]
@@ -85,14 +87,14 @@ def ask_numbers(
 
         return values if all(math.isfinite(v) for v in values) else None
 
-    def current_warning():
+    def current_warning() -> str | None:
         values = typed_numbers()
         if check is None or values is None or (positive and min(values) <= 0):
             return None
 
         return check(values)
 
-    def show_warning():
+    def show_warning() -> None:
         text = current_warning()
         warning.setText(text or "")
         ok_button.setEnabled(text is None)
@@ -103,7 +105,7 @@ def ask_numbers(
 
     result = []
 
-    def on_accept():
+    def on_accept() -> None:
         values = []
         for (label, _), edit in zip(fields, edits):
             name = label.rstrip(":")
@@ -140,7 +142,7 @@ def ask_numbers(
     return None
 
 
-def ask_save_template_first(parent, name):
+def ask_save_template_first(parent: QWidget, name: str) -> QMessageBox.StandardButton:
     """The question before a modified template moves on to a load line: "Save as template before drawing
     load line?" Returns QMessageBox.StandardButton.Save, .Discard (the button reads "Continue without
     saving") or .Cancel."""
@@ -161,7 +163,7 @@ def ask_save_template_first(parent, name):
     return buttons.Cancel  # the Cancel button, Esc or closing the window
 
 
-def show_help_table(parent, title, rows):
+def show_help_table(parent: QWidget, title: str, rows: Sequence[tuple[str, str | None]]) -> None:
     """A small popup with the rows in two columns; Esc (or OK) closes it."""
     dialog = QDialog(parent)
     dialog.setWindowTitle(title)

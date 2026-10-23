@@ -3,11 +3,22 @@ the view, the menus, the axis tool, the overlay renderer and the file functions.
 import os
 import sys
 
-from PySide6.QtCore import QRect, QRectF, Qt
-from PySide6.QtGui import QKeySequence, QPixmap
+from PySide6.QtCore import (
+        QPoint,
+        QPointF,
+        QRect,
+        QRectF,
+        Qt)
+from PySide6.QtGui import (
+        QCloseEvent,
+        QImage,
+        QKeyEvent,
+        QKeySequence,
+        QPixmap)
 from PySide6.QtWidgets import (
         QApplication,
         QFileDialog,
+        QGraphicsPixmapItem,
         QGraphicsScene,
         QMainWindow,
         QMenu,
@@ -16,32 +27,39 @@ from PySide6.QtWidgets import (
 from .constants import VERSION, WINDOW_FRAME_HEIGHT
 from .dialogs import show_help_table
 from .document import Document
+from .electrical_limits import ElectricalLimit
+from .filekinds import (
+        IMAGE_FILE,
+        TEMPLATE_FILE,
+        FileKind,
+        kind_for_path)
 from .files import (
         ask_save_path,
         load_image_document,
         load_saved_document,
         report_display_error,
         write_document)
-from .filekinds import IMAGE_FILE, TEMPLATE_FILE, kind_for_path
 from .geometry import default_window_size
 from .graph_view import GraphView
 from .help_text import keyboard_help_rows, mouse_help_rows
 from .menus import AppMenus, add_entries
+from .mode_id import ModeId
 from .modes import UNTITLED_GRAPH, EmptyMode, mode_for
 from .overlay import OverlayRenderer
 from .recent import RecentFiles
-from .mode_id import ModeId
+from .style import Z_IMAGE
 
+MENU_ZOOM_STEP = 1.25  # View > Zoom in multiplies the zoom by this, Zoom out divides by it
 EMPTY_MESSAGE = "File > Import graph image to begin, or File > Load graph template."
 
 
 class MainWindow(QMainWindow):
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         self.doc = Document()  # the data of the open file (axes, curves, image path, modified...)
         self.mode = EmptyMode(self)  # what the program does now (see modes.py)
         self.image = None  # QImage of the graphics file being displayed
-        self.image_item = None
+        self.image_item: QGraphicsPixmapItem | None = None
         self._menu_open = False  # a context menu is open
 
         self._set_default_window()
@@ -66,13 +84,13 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------- What the tools use (their "host")
     @property
-    def mode_id(self):
+    def mode_id(self) -> ModeId:
         return self.mode.mode_id
 
-    def show_message(self, text):
+    def show_message(self, text: str) -> None:
         self.statusBar().showMessage(text)
 
-    def commit(self, message=None):
+    def commit(self, message: str | None = None) -> None:
         """Finish an edit command: redraw the overlays, mark the document modified, and show
         an optional status message."""
         self.redraw_overlays()
@@ -80,15 +98,16 @@ class MainWindow(QMainWindow):
         if message:
             self.statusBar().showMessage(message)
 
-    def redraw_overlays(self):
+    def redraw_overlays(self) -> None:
         self.overlay.redraw(
                 doc=self.doc,
                 image=self.image,
                 axes_forced=self.mode.axes_forced(),
                 load_line_highlighted=self.mode.load_line_highlighted())
 
-    def animate_to_fit(self):
+    def animate_to_fit(self) -> None:
         """Smoothly zoom and pan back to the whole image."""
+        assert self.image_item is not None
         bounds = self.image_item.sceneBoundingRect()
         self.view.animate_to(
                 x=bounds.center().x(),
@@ -97,20 +116,20 @@ class MainWindow(QMainWindow):
                 magnification=1.0)
 
     # ------------------------------------------------------------------ Menus and mode
-    def _update_menu_state(self):
+    def _update_menu_state(self) -> None:
         self.menus.update(
                 menu_state=self.mode.menu_state(),
                 graph_entries=self.mode.graph_menu_entries(),
                 can_save=self._can_save(),
                 can_save_as=self._can_save_as())
 
-    def _recent_changed(self):
+    def _recent_changed(self) -> None:
         self.menus.rebuild_recent(self.recent.paths)
 
-    def clear_recent(self):
+    def clear_recent(self) -> None:
         self.recent.clear()
 
-    def open_recent(self, path):
+    def open_recent(self, path: str) -> None:
         if not os.path.exists(path):
             QMessageBox.warning(self, "Open Recent", f"This file no longer exists:\n{path}")
             self.recent.remove(path)
@@ -118,7 +137,7 @@ class MainWindow(QMainWindow):
 
         self.open_file(kind=kind_for_path(path), path=path)
 
-    def close_file(self):
+    def close_file(self) -> None:
         """File > Close: warn about unsaved changes, then return to Empty mode."""
         if self.mode_id == ModeId.EMPTY or not self._maybe_save():
             return
@@ -135,30 +154,30 @@ class MainWindow(QMainWindow):
         self._update_title()
         self.statusBar().showMessage(EMPTY_MESSAGE)
 
-    def _can_save_as(self):
+    def _can_save_as(self) -> bool:
         return self.mode.can_save_as()
 
-    def _can_save(self):
+    def _can_save(self) -> bool:
         return self.doc.modified and self._can_save_as()
 
-    def set_mode(self, mode_id):
+    def set_mode(self, mode_id: ModeId) -> None:
         self.mode.leave()
         self.mode = mode_for(mode_id, self)
         self._update_menu_state()
 
-    def set_modified(self, modified):
+    def set_modified(self, modified: bool) -> None:
         self.doc.modified = modified
         if modified:
             self.mode.document_modified()
         self._update_title()
         self._update_menu_state()
 
-    def _update_title(self):
+    def _update_title(self) -> None:
         name = f" — {self.doc.title_name}" if self.doc.title_name else ""
         suffix = " (modified)" if self.doc.modified else ""
         self.setWindowTitle(f"Plate Curve Grapher{name}{suffix}")
 
-    def _maybe_save(self):
+    def _maybe_save(self) -> bool:
         """If the loaded file has unsaved changes, ask what to do.
         Returns True if it is OK to continue (saved, discarded, or nothing to save)."""
         if not self.doc.modified:
@@ -193,7 +212,7 @@ class MainWindow(QMainWindow):
 
         return True  # Discard
 
-    def _set_default_window(self):
+    def _set_default_window(self) -> None:
         """The window is always opened as a 4:3 window, as tall as the main screen allows, in
         the middle of it."""
         screen = QApplication.primaryScreen().availableGeometry()
@@ -209,13 +228,13 @@ class MainWindow(QMainWindow):
                         w,
                         h))
 
-    def closeEvent(self, event):
+    def closeEvent(self, event: QCloseEvent) -> None:
         if self._maybe_save():
             event.accept()
         else:
             event.ignore()
 
-    def keyPressEvent(self, event):
+    def keyPressEvent(self, event: QKeyEvent) -> None:
         if event.key() == Qt.Key.Key_Escape and self.mode.handle_escape():
             event.accept()
             return
@@ -223,17 +242,17 @@ class MainWindow(QMainWindow):
         super().keyPressEvent(event)
 
     # ------------------------------------------------------------------ View and Help
-    def fit_to_window(self):
+    def fit_to_window(self) -> None:
         if self.image_item is not None:
             self.view.fit_item(self.image_item)
 
-    def zoom_in(self):
-        self.view.zoom_by(1.25)
+    def zoom_in(self) -> None:
+        self.view.zoom_by(MENU_ZOOM_STEP)
 
-    def zoom_out(self):
-        self.view.zoom_by(0.8)
+    def zoom_out(self) -> None:
+        self.view.zoom_by(1 / MENU_ZOOM_STEP)
 
-    def show_about(self):
+    def show_about(self) -> None:
         QMessageBox.about(
                 self,
                 "About Plate Curve Grapher",
@@ -243,10 +262,10 @@ class MainWindow(QMainWindow):
                 "the result as a re-usable template or a load line graph.\n\n"
                 "Written by Claude, an AI assistant made by Anthropic, using Python and PySide6.")
 
-    def show_mouse_help(self):
+    def show_mouse_help(self) -> None:
         show_help_table(parent=self, title="Mouse", rows=mouse_help_rows(sys.platform))
 
-    def show_keyboard_help(self):
+    def show_keyboard_help(self) -> None:
         native = QKeySequence.SequenceFormat.NativeText
         show_help_table(
                 parent=self,
@@ -254,7 +273,7 @@ class MainWindow(QMainWindow):
                 rows=keyboard_help_rows(key=lambda k: QKeySequence(k).toString(native)))
 
     # ------------------------------------------------------- Opening files
-    def _set_image(self, img):
+    def _set_image(self, img: QImage) -> None:
         """Display a new image. self.doc must already be the new document."""
         self.mode.reset()
         self.overlay.forget()
@@ -262,9 +281,9 @@ class MainWindow(QMainWindow):
 
         self.image = img
         pix = QPixmap.fromImage(img)
-        self.image_item = self.scene.addPixmap(pix)
-        self.image_item.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
-        self.image_item.setZValue(0)
+        self.image_item = item = self.scene.addPixmap(pix)
+        item.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
+        item.setZValue(Z_IMAGE)
 
         m = 0.15 * max(img.width(), img.height())
         self.scene.setSceneRect(
@@ -277,7 +296,7 @@ class MainWindow(QMainWindow):
         self.fit_to_window()
         self._update_title()
 
-    def open_file(self, kind, path=None):
+    def open_file(self, kind: FileKind, path: str | None = None) -> None:
         """Open a file of the given kind (the file name is asked for if path is None)."""
         if path is None:
             path, _ = QFileDialog.getOpenFileName(
@@ -293,7 +312,7 @@ class MainWindow(QMainWindow):
         else:
             self._open_saved(kind=kind, path=path)
 
-    def _open_image(self, path):
+    def _open_image(self, path: str) -> None:
         loaded = load_image_document(parent=self, path=path)
         if loaded is None:
             return
@@ -308,7 +327,7 @@ class MainWindow(QMainWindow):
         self.recent.add(path)
         self.statusBar().showMessage("Image imported. Next: Graph > Define axes.")
 
-    def _open_saved(self, kind, path):
+    def _open_saved(self, kind: FileKind, path: str) -> None:
         """Open a template or a .pcg graph file (kind says which)."""
         loaded = load_saved_document(parent=self, kind=kind, path=path)
         if loaded is None:
@@ -335,34 +354,38 @@ class MainWindow(QMainWindow):
                     exc=exc)
 
     # ------------------------------------------------------------------ Saving files
-    def _save_kind(self):
+    def _save_kind(self) -> FileKind | None:
         """The kind of file the current mode saves: a template or a load line graph."""
         return self.mode.save_kind()
 
-    def save(self):
+    def save(self) -> None:
         """File > Save: write to the file this document already has a name for, without asking;
         an untitled document asks for a name first (like Save As)."""
         if not self._can_save():
             return
 
-        path = self.doc.file_paths.get(self._save_kind().key)
+        kind = self._save_kind()
+        assert kind is not None
+        path = self.doc.file_paths.get(kind.key)
         if path:
             self._save_to(path)
         else:
             self.save_as()
 
-    def save_as(self):
+    def save_as(self) -> None:
         """File > Save As: ask for a file name (warning before replacing an existing file)."""
         if not self._can_save_as():
             return
 
         kind = self._save_kind()
+        assert kind is not None
         path = ask_save_path(parent=self, kind=kind, default=self.doc.file_paths.get(kind.key, ""))
         if path:
             self._save_to(path)
 
-    def _save_to(self, path):
+    def _save_to(self, path: str) -> None:
         kind = self._save_kind()
+        assert kind is not None
         if not write_document(
                 parent=self,
                 doc=self.doc,
@@ -379,14 +402,14 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(f"Saved: {path}")
 
     # ------------------------------------------------------------------ Pointer
-    def _on_left_viewport(self):
+    def _on_left_viewport(self) -> None:
         if not self._menu_open:  # the pointer "leaves" the view while a context menu is open
             self.mode.pointer_left_viewport()
 
-    def _on_click(self, pt):
+    def _on_click(self, pt: QPointF) -> None:
         self.mode.on_click(pt)
 
-    def _on_hover(self, scene_pt, vp_pos):
+    def _on_hover(self, scene_pt: QPointF, vp_pos: QPoint) -> None:
         text = self.mode.hover(scene_pt)
         if text is None:
             self.view.hide_tip()
@@ -394,31 +417,31 @@ class MainWindow(QMainWindow):
             self.view.show_tip(text=text, vp_pos=vp_pos)
 
     # ------------------------------------------------------ Commands (what they do depends on the mode)
-    def start_define_axes(self):
+    def start_define_axes(self) -> None:
         self.mode.start_define_axes()
 
-    def define_limit(self, limit):
+    def define_limit(self, limit: ElectricalLimit) -> None:
         self.mode.define_limit(limit)
 
-    def remove_limit(self, limit):
+    def remove_limit(self, limit: ElectricalLimit) -> None:
         self.mode.remove_limit(limit)
 
-    def toggle_limit_visible(self, limit):
+    def toggle_limit_visible(self, limit: ElectricalLimit) -> None:
         self.mode.toggle_limit_visible(limit)
 
-    def draw_resistor_load_line(self):
+    def draw_resistor_load_line(self) -> None:
         self.mode.draw_resistor_load_line()
 
-    def draw_constant_current_load_line(self):
+    def draw_constant_current_load_line(self) -> None:
         self.mode.draw_constant_current_load_line()
 
-    def clear_load_line(self):
+    def clear_load_line(self) -> None:
         self.mode.clear_load_line()
 
-    def toggle_axes_visible(self):
+    def toggle_axes_visible(self) -> None:
         self.mode.toggle_axes_visible()
 
-    def _show_context_menu(self, global_pos):
+    def _show_context_menu(self, global_pos: QPoint) -> None:
         """Right-click menu, available anywhere on the image; the mode says what is in it."""
         entries = self.mode.context_menu_entries(global_pos)
         if not entries:

@@ -24,11 +24,21 @@ LOAD_LINE_GLOW_LAYERS = 8
 LOAD_LINE_GLOW_WIDTHS = tuple(
         LOAD_LINE_WIDTH + 2 * LOAD_LINE_GLOW_REACH * (LOAD_LINE_GLOW_LAYERS - i) / LOAD_LINE_GLOW_LAYERS for i in range(
                 LOAD_LINE_GLOW_LAYERS))  # 10 down to 3 pixels
+AXIS_WIDTH = 1.5  # screen pixels: axis lines and ticks
+# Stacking order of the scene items, lowest first
+Z_IMAGE = 0
+Z_LIMIT = 1  # max power curve, max voltage / current lines
+Z_LOAD_LINE_GLOW = 1.5
+Z_LINE = 2  # the axes and the load line
+Z_TEXT = 3  # labels
+Z_GUIDE = 4  # guide lines while picking a point
+Z_MARKER = 5  # the circle with cross-hairs at a picked point
 MARKER_SIZE = 49  # screen pixels across the picked-point circle (odd)
 PICK_CURSOR_SIZE = 127  # screen pixels across the crosshair cursor used while picking points (odd)
 
 
-def cosmetic_pen(color, width):
+def cosmetic_pen(color: QColor, width: float) -> QPen:
+    """A pen `width` screen pixels wide at any zoom."""
     pen = QPen(color)
     pen.setCosmetic(True)  # constant on-screen width at any zoom
     pen.setWidthF(width)

@@ -1,19 +1,29 @@
 """The menu bar: building the menus and showing the menus and enabled items the current mode asks
 for. The actions call methods of the window that owns the menus (see AppMenus)."""
+from __future__ import annotations
+
 import os
+from collections.abc import Callable, Iterable, Sequence
+from functools import partial
+from typing import TYPE_CHECKING
 
 from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtWidgets import QMenu, QWidget
 
 from .filekinds import OPEN_KINDS
+from .modes import MenuEntry, MenuState
 from .shortcuts import SC_CLOSE, SC_FIT, SC_QUIT, SC_SAVE, SC_SAVE_AS, SC_ZOOM_IN, SC_ZOOM_OUT
+
+if TYPE_CHECKING:
+    from .main_window import MainWindow
 
 
 def add_action(
-        parent,
-        menu,
-        text,
-        slot,
-        shortcut=None):
+        parent: QWidget,
+        menu: QMenu,
+        text: str,
+        slot: Callable[[], object],  # called with no arguments
+        shortcut: str | list[str] | None = None) -> QAction:
     """Add an item to a menu. `shortcut` is a shortcut string or a list of them."""
     act = QAction(text, parent)
     act.triggered.connect(lambda _checked=False, s=slot: s())
@@ -24,7 +34,7 @@ def add_action(
     return act
 
 
-def add_entries(parent, menu, entries):
+def add_entries(parent: QWidget, menu: QMenu, entries: Iterable[MenuEntry | None]) -> None:
     """Fill `menu` with modes.MenuEntry items (None = separator); a checkable item shows its state."""
     for entry in entries:
         if entry is None:
@@ -49,7 +59,7 @@ class AppMenus:
     whatever its entries say).
     Which menus and items are on or enabled is decided by the modes (modes.MenuState), not here."""
 
-    def __init__(self, window):
+    def __init__(self, window: MainWindow) -> None:
         self.window = window
         w = window
         mb = w.menuBar()
@@ -59,7 +69,7 @@ class AppMenus:
             self._add(
                     menu=file_menu,
                     text=kind.open_title,
-                    slot=lambda k=kind: w.open_file(kind=k),
+                    slot=partial(w.open_file, kind=kind),
                     shortcut=kind.shortcut)
         self._recent_menu = file_menu.addMenu("Open Recent")
         self._save_act = self._add(
@@ -132,10 +142,10 @@ class AppMenus:
 
     def _add(
             self,
-            menu,
-            text,
-            slot,
-            shortcut=None):
+            menu: QMenu,
+            text: str,
+            slot: Callable[[], object],
+            shortcut: str | list[str] | None = None) -> QAction:
         return add_action(
                 parent=self.window,
                 menu=menu,
@@ -143,7 +153,7 @@ class AppMenus:
                 slot=slot,
                 shortcut=shortcut)
 
-    def rebuild_recent(self, paths):
+    def rebuild_recent(self, paths: list[str]) -> None:
         """Fill File > Open Recent with these file paths."""
         w = self.window
         self._recent_menu.clear()
@@ -162,10 +172,10 @@ class AppMenus:
 
     def update(
             self,
-            menu_state,
-            graph_entries,
-            can_save,
-            can_save_as):
+            menu_state: MenuState,
+            graph_entries: list[MenuEntry | None],
+            can_save: bool,  # File > Save is enabled
+            can_save_as: bool) -> None:  # File > Save As is enabled
         """Put on the menu bar the menus the mode wants, fill the Graph menu with `graph_entries` and
         enable / gray out the items. `menu_state` is a modes.MenuState; the rules for both are in the
         modes."""
@@ -184,14 +194,14 @@ class AppMenus:
         self._save_as_act.setEnabled(can_save_as)
         self._close_act.setEnabled(menu_state.close)
 
-    def _fill_graph_menu(self, entries):
+    def _fill_graph_menu(self, entries: list[MenuEntry | None]) -> None:
         menu = self._graph_menu
         for act in menu.actions():
             menu.removeAction(act)
             act.deleteLater()
         add_entries(parent=self.window, menu=menu, entries=entries)
 
-    def _refresh_menubar(self, names):
+    def _refresh_menubar(self, names: Sequence[str]) -> None:
         """Put exactly these menus on the menu bar, in order.
 
         Menus are really added to / removed from the menu bar (rather than just hidden)

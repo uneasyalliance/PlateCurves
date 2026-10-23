@@ -139,6 +139,7 @@ for label, cal in [("level", level), ("tilted", tilted), ("rotated", rotated), (
     del r._overlay_label
 print("limit lines: ok")
 
+
 # ---------------------------------------------------------------- redraw: what is drawn when
 def count_axes(doc, forced):
     scene.log.clear()

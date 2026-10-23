@@ -1,11 +1,15 @@
 """The document: everything about the file being worked on. No Qt."""
+from __future__ import annotations
+
 import hashlib
 import os
 from dataclasses import asdict, dataclass, field
 
+from .aliases import JsonDict, Point
 from .axis_calibration import AxisCalibration
 from .constants import VERSION
 from .electrical_limits import ELECTRICAL_LIMITS
+from .filekinds import FileKind
 
 
 @dataclass
@@ -34,10 +38,10 @@ class Document:
     # the default name in the save dialogs
     file_paths: dict = field(default_factory=dict)
 
-    def to_dict(self, kind):
+    def to_dict(self, kind: FileKind) -> JsonDict:
         """The contents of a saved file of this kind. The image itself is not stored, only its
         path and a checksum of the file."""
-        data = {
+        data: JsonDict = {
                 "format": kind.format,
                 "version": VERSION,
                 "image_path": self.image_path,
@@ -52,11 +56,12 @@ class Document:
             data["load_line"] = dict(self.load_line) if self.load_line else None
         return data
 
-    def load_line_data_ends(self):
+    def load_line_data_ends(self) -> tuple[Point, Point]:
         """Endpoints (volts, mA) of the load line, before it is clipped to the plot: a resistor
         line runs from (0 V, B+/Ra mA) to (B+ V, 0 mA); a constant current line goes across the
         whole plot."""
         ll = self.load_line
+        assert ll is not None and self.axes is not None
         if ll["kind"] == "resistor":
             ra, b = ll["ra_kohm"], ll["b_plus_v"]
             return (0.0, b / ra), (b, 0.0)
@@ -65,7 +70,7 @@ class Document:
         return (x_lo, ll["current_ma"]), (x_hi, ll["current_ma"])
 
     @classmethod
-    def from_dict(cls, data, kind, path):
+    def from_dict(cls, data: JsonDict, kind: FileKind, path: str) -> Document:
         """Build a Document from the contents of the file at `path`. The data must already have
         passed validate_document(). Raises ValueError if the values can't be used."""
         axes = None
@@ -73,7 +78,7 @@ class Document:
             axes = AxisCalibration(**{k: float(v) for k, v in data["axes"].items()})
             axes.validate()
         default = cls()  # values for anything the file leaves out
-        limits = {}
+        limits: JsonDict = {}
         for limit in ELECTRICAL_LIMITS:
             value = data.get(limit.file_value_key, limit.value(default))
             limits[limit.value_attr] = None if value is None else float(value)
@@ -102,7 +107,7 @@ class Document:
                 file_paths={kind.key: path})
 
 
-def file_sha256(path):
+def file_sha256(path: str) -> str:
     """SHA-256 (hex) of a file's bytes; used to check that a referenced image is the right one."""
     h = hashlib.sha256()
     with open(path, "rb") as f:

@@ -88,6 +88,7 @@ asked.clear()
 assert files.ask_save_path(parent=None, kind=TEMPLATE_FILE, default="") == out and len(asked) == 1
 print("write and save dialog: ok")
 
+
 # ================================================================ reading templates and graphs
 def load(kind, data=None, path=None, text=None):
     path = path or os.path.join(tmp, "x" + kind.ext)

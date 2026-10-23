@@ -8,13 +8,15 @@ import os
 import traceback
 
 from PySide6.QtGui import QImage, QImageReader
-from PySide6.QtWidgets import QFileDialog, QMessageBox
+from PySide6.QtWidgets import QFileDialog, QMessageBox, QWidget
 
+from .aliases import JsonDict
 from .document import Document, file_sha256
 from .file_validation import validate_document
+from .filekinds import FileKind
 
 
-def read_image_file(path):
+def read_image_file(path: str) -> QImage:
     """Load an image file (EXIF orientation applied) as ARGB32. Raises ValueError if unreadable."""
     reader = QImageReader(path)
     reader.setAutoTransform(True)
@@ -25,7 +27,7 @@ def read_image_file(path):
     return img.convertToFormat(QImage.Format.Format_ARGB32)
 
 
-def load_image_document(parent, path):
+def load_image_document(parent: QWidget, path: str) -> tuple[Document, QImage] | None:
     """A new Document for an image file and the image itself, as (doc, image). Returns None if
     the image can't be read (the user has been told). Saved files refer to the image by its path
     and checksum."""
@@ -40,7 +42,7 @@ def load_image_document(parent, path):
     return Document(image_path=path, image_sha256=sha, title_name=os.path.basename(path)), img
 
 
-def _load_referenced_image(parent, data):
+def _load_referenced_image(parent: QWidget, data: JsonDict) -> tuple[str, str, QImage] | None:
     """Load the image a template / .pcg file refers to, from exactly the stored path, and
     check it against the stored checksum.
     Returns (path, sha256, QImage), or None if the image is missing or the checksum differs
@@ -66,11 +68,11 @@ def _load_referenced_image(parent, data):
     return stored, actual, read_image_file(stored)
 
 
-def load_saved_document(parent, kind, path):
+def load_saved_document(parent: QWidget, kind: FileKind, path: str) -> tuple[Document, QImage] | None:
     """Read a template or a .pcg graph file (kind says which) and the image it refers to.
     Returns (doc, image), or None if the file can't be used (the user has been told)."""
 
-    def fail(detail):
+    def fail(detail: str) -> None:
         QMessageBox.warning(
                 parent,
                 "Open failed",
@@ -113,10 +115,10 @@ def load_saved_document(parent, kind, path):
 
 
 def report_display_error(
-        parent,
-        kind,
-        path,
-        exc):
+        parent: QWidget,
+        kind: FileKind,
+        path: str,
+        exc: Exception) -> None:
     """Tell the user about a program error (not a bad file) while showing an opened file."""
     frame = traceback.extract_tb(exc.__traceback__)[-1]
     QMessageBox.warning(
@@ -128,10 +130,10 @@ def report_display_error(
 
 
 def write_document(
-        parent,
-        doc,
-        kind,
-        path):
+        parent: QWidget,
+        doc: Document,
+        kind: FileKind,
+        path: str) -> bool:
     """Write `doc` as a file of this kind. Returns False if it could not be written (the user
     has been told)."""
     try:
@@ -144,9 +146,10 @@ def write_document(
     return True
 
 
-def ask_save_path(parent, kind, default):
-    """Ask for the name to save a file of this kind under, warning before replacing an existing
-    file. Returns the path (with the extension added if it was left off), or None if cancelled."""
+def ask_save_path(parent: QWidget, kind: FileKind, default: str) -> str | None:
+    """Ask for the name to save a file of this kind under (`default` is offered first), warning
+    before replacing an existing file. Returns the path (with the extension added if it was left
+    off), or None if cancelled."""
     path, _ = QFileDialog.getSaveFileName(
             parent,
             kind.save_title,
@@ -163,7 +166,7 @@ def ask_save_path(parent, kind, default):
     return path
 
 
-def _confirm_replace(parent, path):
+def _confirm_replace(parent: QWidget, path: str) -> bool:
     answer = QMessageBox.question(
             parent,
             "Save As",

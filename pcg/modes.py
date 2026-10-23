@@ -12,20 +12,26 @@ their items are enabled (`menu_state()`).
 
 The host is the main window. The modes use its attributes doc, image, view and scene and the methods
 save(), set_mode(mode_id), set_modified(modified) and commit(message=)."""
+from __future__ import annotations
+
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
+from PySide6.QtCore import QPoint, QPointF
 from PySide6.QtWidgets import QMessageBox
 
 from .axis_calibration import AXIS_POINT_NAMES
 from .axis_tool import AxisTool
 from .dialogs import ask_numbers, ask_save_template_first
-from .electrical_limits import ELECTRICAL_LIMITS
-from .filekinds import GRAPH_FILE, TEMPLATE_FILE
+from .electrical_limits import ELECTRICAL_LIMITS, ElectricalLimit
+from .filekinds import GRAPH_FILE, TEMPLATE_FILE, FileKind
 from .geometry import axis_value_decimals, fmt_fixed
 from .load_line_tool import LoadLineTool
 from .mode_id import ModeId
+
+if TYPE_CHECKING:
+    from .main_window import MainWindow
 
 # Window title name of a template made from an imported image that has been changed
 UNTITLED_TEMPLATE = "(Untitled template)"
@@ -59,100 +65,100 @@ class EmptyMode:
 
     mode_id = ModeId.EMPTY
 
-    def __init__(self, host):
+    def __init__(self, host: MainWindow) -> None:
         self.host = host
 
-    def reset(self):
+    def reset(self) -> None:
         """Drop whatever this mode has in progress or in the scene (a point being picked, a circle
         near a point). Called before the scene is cleared and when the mode is left."""
 
-    def leave(self):
+    def leave(self) -> None:
         self.reset()
 
-    def menu_state(self):
+    def menu_state(self) -> MenuState:
         return MenuState(menus=("file", "help"))
 
     # ---- saving
-    def can_save_as(self):
+    def can_save_as(self) -> bool:
         return False
 
-    def save_kind(self):
+    def save_kind(self) -> FileKind | None:
         """The kind of file this mode saves (None if it saves nothing)."""
         return None
 
-    def document_modified(self):
+    def document_modified(self) -> None:
         """The document was just marked as modified."""
 
     # ---- input
-    def on_click(self, pt):
-        """A click on the image (the view only sends it while a point is being picked)."""
+    def on_click(self, pt: QPointF) -> None:
+        """A click on the image at scene position `pt` (sent only while a point is being picked)."""
 
-    def pointer_left_viewport(self):
+    def pointer_left_viewport(self) -> None:
         """The pointer left the view (but not for a context menu)."""
 
-    def axes_forced(self):
+    def axes_forced(self) -> bool:
         """True if the axes are to be drawn even if they are hidden."""
         return False
 
-    def load_line_highlighted(self):
+    def load_line_highlighted(self) -> bool:
         """True if the load line is to be drawn brighter (the pointer is on it)."""
         return False
 
-    def handle_escape(self):
+    def handle_escape(self) -> bool:
         """Esc was pressed. Returns True if it was used."""
         return False
 
-    def hover(self, scene_pt):
+    def hover(self, scene_pt: QPointF) -> str | None:
         """The pointer moved over the image. Returns the tooltip text, or None for no tooltip."""
         return None
 
-    def graph_menu_entries(self):
+    def graph_menu_entries(self) -> list[MenuEntry | None]:
         """The items of the Graph menu (MenuEntry, None for a separator). The general right-click menu
         is the same list."""
         return []
 
-    def context_menu_entries(self, global_pos):
+    def context_menu_entries(self, global_pos: QPoint) -> list[MenuEntry | None]:
         """The right-click menu as a list of MenuEntry, with None for a separator."""
         return []
 
     # ---- commands
-    def start_define_axes(self):
+    def start_define_axes(self) -> None:
         pass
 
-    def toggle_axes_visible(self):
+    def toggle_axes_visible(self) -> None:
         pass
 
-    def define_limit(self, limit):
+    def define_limit(self, limit: ElectricalLimit) -> None:
         pass
 
-    def remove_limit(self, limit):
+    def remove_limit(self, limit: ElectricalLimit) -> None:
         pass
 
-    def toggle_limit_visible(self, limit):
+    def toggle_limit_visible(self, limit: ElectricalLimit) -> None:
         pass
 
-    def start_load_line(self):
+    def start_load_line(self) -> bool:
         """Called before a DC load line is drawn: moves to Load Line mode if needed.
         Returns False if a load line can't be drawn now (nothing has changed then)."""
         return False
 
-    def draw_resistor_load_line(self):
+    def draw_resistor_load_line(self) -> None:
         pass
 
-    def draw_constant_current_load_line(self):
+    def draw_constant_current_load_line(self) -> None:
         pass
 
-    def clear_load_line(self):
+    def clear_load_line(self) -> None:
         pass
 
 
 class ImageMode(EmptyMode):
     """What the two modes with an image have in common."""
 
-    def can_save_as(self):
+    def can_save_as(self) -> bool:
         return self.host.image is not None
 
-    def _voltage_current_tooltip_text(self, scene_pt):
+    def _voltage_current_tooltip_text(self, scene_pt: QPointF) -> str | None:
         """The tooltip text for the pointer at `scene_pt`: the graph's volts and milliamps at that
         spot, like "200.0 V,  46.2 mA". None when the pointer is not inside the plot rectangle
         or the axes are not defined yet (no tooltip then)."""
@@ -169,10 +175,10 @@ class ImageMode(EmptyMode):
         dec_i = axis_value_decimals(a=a.y0, b=a.y1)
         return f"{fmt_fixed(v=volts, decimals=dec_v)} V,  {fmt_fixed(v=ma, decimals=dec_i)} mA"
 
-    def hover(self, scene_pt):
+    def hover(self, scene_pt: QPointF) -> str | None:
         return self._voltage_current_tooltip_text(scene_pt)
 
-    def _axes_entries(self):
+    def _axes_entries(self) -> list[MenuEntry]:
         """The Graph menu item for the axes: a checkable Show (Template mode adds Define)."""
         d = self.host.doc
         if d.axes is None:
@@ -180,7 +186,7 @@ class ImageMode(EmptyMode):
 
         return [MenuEntry("Show axes", self.toggle_axes_visible, checked=d.axes_visible)]
 
-    def graph_menu_entries(self):
+    def graph_menu_entries(self) -> list[MenuEntry | None]:
         """The Graph menu: the axes item, then for each electrical limit Define or Remove and a checkable
         Show (grayed out until the limit is defined), in groups separated by lines."""
         d = self.host.doc
@@ -199,18 +205,18 @@ class ImageMode(EmptyMode):
                     enabled=limit.value(d) is not None,
                     checked=limit.visible(d))
             groups.append([first, show])
-        entries = []
+        entries: list[MenuEntry | None] = []
         for group in groups:
             if entries:
                 entries.append(None)
             entries += group
         return entries
 
-    def context_menu_entries(self, global_pos):
+    def context_menu_entries(self, global_pos: QPoint) -> list[MenuEntry | None]:
         """The general right-click menu: exactly the Graph menu."""
         return self.graph_menu_entries() if self.host.image is not None else []
 
-    def toggle_axes_visible(self):
+    def toggle_axes_visible(self) -> None:
         """Show or hide the axes (and their ticks and labels)."""
         host = self.host
         if host.doc.axes is None:
@@ -219,7 +225,7 @@ class ImageMode(EmptyMode):
         host.doc.axes_visible = not host.doc.axes_visible
         host.commit(message="Axes shown." if host.doc.axes_visible else "Axes hidden.")
 
-    def define_limit(self, limit):
+    def define_limit(self, limit: ElectricalLimit) -> None:
         """Ask for the value of a max power / voltage / current and draw it (replacing any earlier one).
         The popup refuses a value that would be completely off the graph."""
         host = self.host
@@ -239,7 +245,7 @@ class ImageMode(EmptyMode):
         limit.define(host.doc, vals[0])
         host.commit(message=f"{limit.description} set to {vals[0]:g} {limit.unit}.")
 
-    def remove_limit(self, limit):
+    def remove_limit(self, limit: ElectricalLimit) -> None:
         host = self.host
         if limit.value(host.doc) is None:
             return
@@ -247,7 +253,7 @@ class ImageMode(EmptyMode):
         limit.remove(host.doc)
         host.commit(message=f"{limit.description} removed.")
 
-    def toggle_limit_visible(self, limit):
+    def toggle_limit_visible(self, limit: ElectricalLimit) -> None:
         """Show or hide a limit."""
         host = self.host
         if limit.value(host.doc) is None:
@@ -257,16 +263,22 @@ class ImageMode(EmptyMode):
         shown = "shown" if limit.visible(host.doc) else "hidden"
         host.commit(message=f"{limit.description} {shown}.")
 
-    def start_load_line(self):
+    def start_load_line(self) -> bool:
         return self.host.image is not None and self.host.doc.axes is not None
 
-    def draw_resistor_load_line(self):
-        if self.start_load_line():  # may move to Load Line mode: its tool does the drawing
-            self.host.mode.load_lines.draw_resistor()
+    def _load_line_tool(self) -> LoadLineTool:
+        """The drawing tool of Load Line mode (which start_load_line() has moved to)."""
+        mode = self.host.mode
+        assert isinstance(mode, LoadLineMode)
+        return mode.load_lines
 
-    def draw_constant_current_load_line(self):
+    def draw_resistor_load_line(self) -> None:
+        if self.start_load_line():  # may move to Load Line mode: its tool does the drawing
+            self._load_line_tool().draw_resistor()
+
+    def draw_constant_current_load_line(self) -> None:
         if self.start_load_line():
-            self.host.mode.load_lines.draw_constant_current()
+            self._load_line_tool().draw_constant_current()
 
 
 class TemplateMode(ImageMode):
@@ -274,14 +286,14 @@ class TemplateMode(ImageMode):
 
     mode_id = ModeId.TEMPLATE
 
-    def __init__(self, host):
+    def __init__(self, host: MainWindow) -> None:
         super().__init__(host)
         self.axis_tool = AxisTool(view=host.view, scene=host.scene, host=host)
 
-    def reset(self):
+    def reset(self) -> None:
         self.axis_tool.cancel(message=None)  # a point being picked, the circle near a point
 
-    def menu_state(self):
+    def menu_state(self) -> MenuState:
         d = self.host.doc
         # The Load Line menu (drawing a load line needs axes) appears once the axes are defined
         if d.axes is None:
@@ -303,31 +315,31 @@ class TemplateMode(ImageMode):
                 can_draw=True,
                 close=True)
 
-    def can_save_as(self):
+    def can_save_as(self) -> bool:
         return super().can_save_as() and self.host.doc.axes is not None  # a template needs its axes
 
-    def save_kind(self):
+    def save_kind(self) -> FileKind:
         return TEMPLATE_FILE
 
-    def document_modified(self):
+    def document_modified(self) -> None:
         doc = self.host.doc
         if TEMPLATE_FILE.key not in doc.file_paths:
             # Changes to a freshly imported image: from now on this is an unsaved template
             doc.title_name = UNTITLED_TEMPLATE
 
-    def on_click(self, pt):
+    def on_click(self, pt: QPointF) -> None:
         self.axis_tool.on_click(pt)
 
-    def pointer_left_viewport(self):
+    def pointer_left_viewport(self) -> None:
         self.axis_tool.set_near(None)
 
-    def axes_forced(self):
+    def axes_forced(self) -> bool:
         return self.axis_tool.near_point is not None
 
-    def handle_escape(self):
+    def handle_escape(self) -> bool:
         return self.axis_tool.handle_escape()
 
-    def hover(self, scene_pt):
+    def hover(self, scene_pt: QPointF) -> str | None:
         tool = self.axis_tool
         tool.update_near(scene_pt)
         if tool.picking:
@@ -336,13 +348,13 @@ class TemplateMode(ImageMode):
 
         return super().hover(scene_pt)
 
-    def _axes_entries(self):
+    def _axes_entries(self) -> list[MenuEntry]:
         if self.host.doc.axes is None:
             return [MenuEntry("Define axes", self.start_define_axes)]
 
         return super()._axes_entries()
 
-    def context_menu_entries(self, global_pos):
+    def context_menu_entries(self, global_pos: QPoint) -> list[MenuEntry | None]:
         """On an axis point: only the commands for that point. Elsewhere the general menu."""
         tool = self.axis_tool
         if self.host.image is None or tool.picking:
@@ -357,10 +369,10 @@ class TemplateMode(ImageMode):
                 MenuEntry(f"Edit {name}", lambda: tool.edit_axis_point(near)),
                 MenuEntry(f"Select new {name}", lambda: tool.select_new_axis_point(near))]
 
-    def start_define_axes(self):
+    def start_define_axes(self) -> None:
         self.axis_tool.start_define()
 
-    def start_load_line(self):
+    def start_load_line(self) -> bool:
         """Template mode -> Load Line mode. Offers to save a modified template first; from then on
         the document is an untitled load line graph until it is saved. Returns False if a load line
         can't be drawn or the user cancelled (or cancelled the save), in which case nothing changes."""
@@ -395,11 +407,11 @@ class LoadLineMode(ImageMode):
 
     mode_id = ModeId.LOAD_LINE
 
-    def __init__(self, host):
+    def __init__(self, host: MainWindow) -> None:
         super().__init__(host)
         self.load_lines = LoadLineTool(host)
 
-    def menu_state(self):
+    def menu_state(self) -> MenuState:
         d = self.host.doc
         return MenuState(
                 menus=(
@@ -412,27 +424,27 @@ class LoadLineMode(ImageMode):
                 clear_load_line=d.load_line is not None,
                 close=True)
 
-    def save_kind(self):
+    def save_kind(self) -> FileKind:
         return GRAPH_FILE
 
-    def context_menu_entries(self, global_pos):
+    def context_menu_entries(self, global_pos: QPoint) -> list[MenuEntry | None]:
         """On the load line: only deleting it. Elsewhere the general menu."""
         if self.host.image is not None and self.load_lines.near(self.host.view.viewport_point_of_global(global_pos)):
             return [MenuEntry("Delete DC load line", self.clear_load_line)]
 
         return super().context_menu_entries(global_pos)
 
-    def hover(self, scene_pt):
+    def hover(self, scene_pt: QPointF) -> str | None:
         self.load_lines.update_near(self.host.view.viewport_point(scene_pt.x(), scene_pt.y()))
         return super().hover(scene_pt)
 
-    def pointer_left_viewport(self):
+    def pointer_left_viewport(self) -> None:
         self.load_lines.update_near(None)
 
-    def load_line_highlighted(self):
+    def load_line_highlighted(self) -> bool:
         return self.load_lines.highlighted
 
-    def clear_load_line(self):
+    def clear_load_line(self) -> None:
         if self.host.doc.load_line is not None:
             self.load_lines.clear()
 
@@ -440,6 +452,6 @@ class LoadLineMode(ImageMode):
 _MODES = {mode.mode_id: mode for mode in (EmptyMode, TemplateMode, LoadLineMode)}
 
 
-def mode_for(mode_id, host):
+def mode_for(mode_id: ModeId, host: MainWindow) -> EmptyMode:
     """A new mode object for this mode."""
     return _MODES[mode_id](host)

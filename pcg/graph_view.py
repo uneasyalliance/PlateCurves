@@ -1,8 +1,32 @@
 """The graphics view: zoom, pan, and point picking. The automatic zoom animation is in view_animation."""
-from PySide6.QtCore import QEvent, QPointF, Qt, Signal
-from PySide6.QtGui import QColor, QCursor, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import QApplication, QGraphicsView, QLabel
+from __future__ import annotations
 
+from PySide6.QtCore import (
+        QEvent,
+        QPoint,
+        QPointF,
+        QRectF,
+        Qt,
+        Signal)
+from PySide6.QtGui import (
+        QColor,
+        QContextMenuEvent,
+        QCursor,
+        QFocusEvent,
+        QKeyEvent,
+        QMouseEvent,
+        QPainter,
+        QPen,
+        QPixmap,
+        QWheelEvent)
+from PySide6.QtWidgets import (
+        QApplication,
+        QGraphicsItem,
+        QGraphicsScene,
+        QGraphicsView,
+        QLabel)
+
+from .aliases import Anchor, Point
 from .style import PICK_CURSOR_SIZE
 from .view_animation import ViewAnimator
 
@@ -18,7 +42,7 @@ class GraphView(QGraphicsView):
     pointer_left = Signal()  # pointer left the viewport, or a pan started
     context_requested = Signal(object)  # right click: global screen QPoint (not while picking)
 
-    def __init__(self, scene):
+    def __init__(self, scene: QGraphicsScene) -> None:
         super().__init__(scene)
         self.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform)
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
@@ -44,18 +68,18 @@ class GraphView(QGraphicsView):
                 " padding: 1px 4px; }")
         self._tip.hide()
 
-    def set_picking(self, on):
+    def set_picking(self, on: bool) -> None:
         self._picking = on
         self._blocked = False
         self._update_cursor()
 
-    def set_blocked(self, blocked):
+    def set_blocked(self, blocked: bool) -> None:
         """While picking: show the "not allowed" pointer instead of the crosshair."""
         if blocked != self._blocked:
             self._blocked = blocked
             self._update_cursor()
 
-    def _update_cursor(self):
+    def _update_cursor(self) -> None:
         """Closed hand while panning, open hand while Space is held, a crosshair while picking
         points (a "not allowed" pointer where a click would be refused), otherwise the standard
         arrow."""
@@ -70,17 +94,17 @@ class GraphView(QGraphicsView):
         else:
             self.viewport().unsetCursor()  # back to the standard arrow
 
-    def viewport_point(self, x, y):
+    def viewport_point(self, x: float, y: float) -> Point:
         """Where the scene point (x, y) is in the viewport, as (x, y) in viewport pixels."""
         p = self.mapFromScene(QPointF(x, y))
         return p.x(), p.y()
 
-    def viewport_point_of_global(self, global_pos):
+    def viewport_point_of_global(self, global_pos: QPoint) -> Point:
         """A screen position in viewport pixels, as (x, y)."""
         p = self.viewport().mapFromGlobal(global_pos)
         return p.x(), p.y()
 
-    def _crosshair_cursor(self):
+    def _crosshair_cursor(self) -> QCursor:
         """A large crosshair: a thin dark line with a light edge so it shows on any background.
         Its hot spot (the default, the middle of the picture) is where the lines cross."""
         ratio = self.devicePixelRatioF()
@@ -99,7 +123,8 @@ class GraphView(QGraphicsView):
         painter.end()
         return QCursor(pixmap)
 
-    def show_tip(self, text, vp_pos):
+    def show_tip(self, text: str, vp_pos: QPoint) -> None:
+        """Show the tooltip `text` next to viewport position `vp_pos`."""
         self._tip.setText(text)
         self._tip.adjustSize()
         w, h = self._tip.width(), self._tip.height()
@@ -111,10 +136,10 @@ class GraphView(QGraphicsView):
         self._tip.show()
         self._tip.raise_()
 
-    def hide_tip(self):
+    def hide_tip(self) -> None:
         self._tip.hide()
 
-    def viewportEvent(self, event):
+    def viewportEvent(self, event: QEvent) -> bool:
         if event.type() == QEvent.Type.Leave:
             self.pointer_left.emit()
             self.left_viewport.emit()
@@ -127,11 +152,11 @@ class GraphView(QGraphicsView):
 
         return super().viewportEvent(event)
 
-    def zoom_scale(self):
+    def zoom_scale(self) -> float:
         """Current zoom relative to the original image size (1.0 = original pixels)."""
         return self.transform().m11()
 
-    def zoom_by(self, factor):
+    def zoom_by(self, factor: float) -> None:
         """Zoom by a factor. The zoom limits are ZOOM_MIN .. ZOOM_MAX times the baseline size.
         A step that crosses a limit is applied in full, but once a limit has been exceeded
         no further zooming in that direction is allowed."""
@@ -150,31 +175,31 @@ class GraphView(QGraphicsView):
 
         self.scale(factor, factor)
 
-    def fit_item(self, item):
+    def fit_item(self, item: QGraphicsItem) -> None:
         """Fit an item to the window, ignoring the zoom limits."""
         self.stop_animation()
         self.fitInView(item, Qt.AspectRatioMode.KeepAspectRatio)
         self._update_zoom_base()
 
-    def _update_zoom_base(self):
+    def _update_zoom_base(self) -> None:
         """The baseline for the zoom limits is the original size, unless the current size is
         outside the limits (it was fitted or zoomed automatically); then the current size
         becomes the baseline."""
         current = self.zoom_scale()
         self._zoom_base = 1.0 if ZOOM_MIN <= current <= ZOOM_MAX else current
 
-    def is_animating(self):
+    def is_animating(self) -> bool:
         return self._animator.is_running()
 
-    def stop_animation(self):
+    def stop_animation(self) -> None:
         self._animator.stop()
 
     def animate_to(
             self,
-            x,
-            y,
-            bounds,
-            magnification):
+            x: Anchor,  # what is in the middle of the window: a scene coordinate, or "low" / "high"
+            y: Anchor,
+            bounds: QRectF,  # scene rectangle to fit
+            magnification: float) -> None:  # times the zoom that fits `bounds`
         """Smoothly zoom and pan to `magnification` times the zoom that fits `bounds` (see
         ViewAnimator.start)."""
         self._animator.start(
@@ -183,7 +208,7 @@ class GraphView(QGraphicsView):
                 bounds=bounds,
                 magnification=magnification)
 
-    def wheelEvent(self, event):
+    def wheelEvent(self, event: QWheelEvent) -> None:
         """Ctrl + wheel (Cmd + wheel on macOS) zooms, Shift + wheel scrolls sideways, and the
         wheel or a trackpad swipe scrolls as usual for the platform."""
         self.pointer_left.emit()  # the readout would be out of date
@@ -205,7 +230,7 @@ class GraphView(QGraphicsView):
         else:
             super().wheelEvent(event)
 
-    def keyPressEvent(self, event):
+    def keyPressEvent(self, event: QKeyEvent) -> None:
         if event.key() == Qt.Key.Key_Space:
             if not event.isAutoRepeat():
                 self._space_down = True
@@ -215,7 +240,7 @@ class GraphView(QGraphicsView):
 
         super().keyPressEvent(event)
 
-    def keyReleaseEvent(self, event):
+    def keyReleaseEvent(self, event: QKeyEvent) -> None:
         if event.key() == Qt.Key.Key_Space:
             if not event.isAutoRepeat():
                 self._space_down = False
@@ -225,14 +250,14 @@ class GraphView(QGraphicsView):
 
         super().keyReleaseEvent(event)
 
-    def focusOutEvent(self, event):
+    def focusOutEvent(self, event: QFocusEvent) -> None:
         # A released Space key would never be seen
         self._space_down = False
         self._pan_start = None
         self._update_cursor()
         super().focusOutEvent(event)
 
-    def mousePressEvent(self, event):
+    def mousePressEvent(self, event: QMouseEvent) -> None:
         left = event.button() == Qt.MouseButton.LeftButton
         if left and self._space_down:  # Space + drag pans
             self.stop_animation()
@@ -253,13 +278,13 @@ class GraphView(QGraphicsView):
 
         super().mousePressEvent(event)
 
-    def contextMenuEvent(self, event):
+    def contextMenuEvent(self, event: QContextMenuEvent) -> None:
         if not self._picking:
             self.pointer_left.emit()  # hide the readout while the menu is open
             self.context_requested.emit(event.globalPos())
         event.accept()
 
-    def mouseMoveEvent(self, event):
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
         pos = event.position().toPoint()
         if self._pan_start is not None:
             d = pos - self._pan_start
@@ -272,7 +297,7 @@ class GraphView(QGraphicsView):
         self.hovered.emit(self.mapToScene(pos), pos)
         super().mouseMoveEvent(event)
 
-    def mouseReleaseEvent(self, event):
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         if event.button() == Qt.MouseButton.LeftButton and self._pan_start is not None:
             self._pan_start = None
             self._update_cursor()

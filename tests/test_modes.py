@@ -149,6 +149,7 @@ assert make_host(S.EMPTY).mode.hover(PF(50, 40)) is None
 assert make_host(S.TEMPLATE, axes=None).mode.hover(PF(50, 40)) is None  # no axes yet
 print("pointer: ok")
 
+
 # ---------------------------------------------------------------- the right-click menu entries
 def texts(entries):
     return ["--" if e is None else e[0] for e in entries]
@@ -204,6 +205,7 @@ h.mode.hover(PF(on_line[0], on_line[1]))  # no load line: nothing to highlight
 assert h.redraws == [] and make_host(S.TEMPLATE).mode.load_line_highlighted() is False
 print("context menu: ok")
 
+
 # ---------------------------------------------------------------- moving to the Load Line mode
 def entering(modified, answer, save_ok=True):
     h = make_host(modified=modified, title_name="g.png", base_template="/t.pcg_tmpl")
@@ -233,6 +235,7 @@ h, ok, asked = entering(True, Btn.Discard)
 assert ("cancel", None) in calls  # the template mode was left
 assert make_host(axes=None).mode.start_load_line() is False  # drawing needs axes
 print("entering load line edit: ok")
+
 
 # ---------------------------------------------------------------- commands
 def define(mode_id, limit, reply, **kw):

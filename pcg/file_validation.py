@@ -1,20 +1,23 @@
 """Checking the structure of a loaded template / .pcg file. No Qt."""
+from collections.abc import Sequence
+
+from .aliases import JsonDict
 from .axis_calibration import AXIS_FIELDS
 from .electrical_limits import ELECTRICAL_LIMITS
-from .filekinds import SAVED_KINDS
+from .filekinds import SAVED_KINDS, FileKind
 
 LOAD_LINE_FIELDS = {"resistor": ("kind", "ra_kohm", "b_plus_v"), "current": ("kind", "current_ma")}
 
 
-def _is_number(v):
+def _is_number(v: object) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
 def _field_problems(
-        label,
-        obj,
-        fields,
-        numeric):
+        label: str,
+        obj: JsonDict,
+        fields: Sequence[str],
+        numeric: Sequence[str]) -> list[str]:
     """Problems with the keys of `obj` (a dict): missing ones, ones not in `fields`, and ones in
     `numeric` that are not numbers."""
     problems = []
@@ -30,7 +33,7 @@ def _field_problems(
     return problems
 
 
-def _wrong_format(data, kind):
+def _wrong_format(data: JsonDict, kind: FileKind) -> list[str] | None:
     """A one-item list of problems if the file is not of this kind, else None."""
     fmt = data.get("format")
     if fmt == kind.format:
@@ -45,7 +48,7 @@ def _wrong_format(data, kind):
     return [f"wrong file format: format is {fmt!r}, expected {kind.format!r}"]
 
 
-def _basic_problems(data, kind):
+def _basic_problems(data: JsonDict, kind: FileKind) -> list[str]:
     """Problems with the required keys and the simple values."""
     required = kind.required_keys
     problems = []
@@ -79,7 +82,7 @@ def _basic_problems(data, kind):
     return problems
 
 
-def _axes_problems(axes):
+def _axes_problems(axes: object) -> list[str]:
     if axes is None:
         return []
 
@@ -93,7 +96,7 @@ def _axes_problems(axes):
             numeric=AXIS_FIELDS)
 
 
-def _load_line_problems(load_line):
+def _load_line_problems(load_line: object) -> list[str]:
     if load_line is None:
         return []
 
@@ -115,7 +118,7 @@ def _load_line_problems(load_line):
     return problems
 
 
-def validate_document(data, kind):
+def validate_document(data: object, kind: FileKind) -> list[str]:
     """Check the structure of a loaded template / .pcg file (kind is TEMPLATE_FILE or GRAPH_FILE).
     Returns a list of human-readable problems (empty if the file is well formed)."""
     if not isinstance(data, dict):

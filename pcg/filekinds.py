@@ -27,11 +27,11 @@ class FileKind:
     has_load_line: bool = False  # also stores the template path and the DC load line
 
     @property
-    def open_filter(self):
+    def open_filter(self) -> str:
         return self.file_filter + ";;All files (*)"
 
     @property
-    def required_keys(self):
+    def required_keys(self) -> tuple[str, ...]:
         """The fields a saved file of this kind must contain."""
         return REQUIRED_KEYS
 
@@ -71,7 +71,7 @@ OPEN_KINDS = (IMAGE_FILE, TEMPLATE_FILE, GRAPH_FILE)  # order of the File menu i
 SAVED_KINDS = (TEMPLATE_FILE, GRAPH_FILE)  # kinds that we save (they have a "format")
 
 
-def kind_for_path(path):
+def kind_for_path(path: str) -> FileKind:
     """Which kind of file this is, going by its extension (anything else is an image)."""
     low = path.lower()
     for kind in SAVED_KINDS:

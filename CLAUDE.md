@@ -18,8 +18,8 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
 - Keep `VERSION = "0.1"`; it is unreleased and unstable. Do not bump it and do not add version
   checks to file loading.
 - Never use the middle mouse button for anything.
-- After a change: `python tests/run_all.py`, `python tests_qt/test_real_qt.py`, `ruff check` (config in `ruff.toml`), and
-  run the app. The sandbox sessions had no PySide6, so the GUI and `tests_qt` were never run
+- After a change: `python tests/run_all.py`, `python tests_qt/test_real_qt.py`, `ruff check` (config in `ruff.toml`), `mypy`
+  (config in `mypy.ini`), and run the app. The sandbox sessions had no PySide6, so the GUI and `tests_qt` were never run
   there; `tests/` use a stubbed Qt (`tests/qt_stubs.py`). `tests_qt/test_real_qt.py` was written
   without being run: if it fails, suspect the test as well as the program.
 
@@ -43,6 +43,16 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
     try/except (after its last clause) that is not at the end of a function.
   - An if/elif/else chain next to another chain, a plain `if`, or a `for`/`while`/`try` has a blank line between
     them. Consecutive plain `if`s (no elif/else) need none, unless the first ends in `return`/`raise`.
+- **Type hints** on every function in `pcg/` (parameters and return, `-> None` included), in the `X | None` style.
+  Shared shapes are aliases in `pcg/aliases.py` (`Point`, `Rect`, `Anchor`, `JsonDict`). Qt-facing modules use
+  `from __future__ import annotations` and import `MainWindow` / `GraphView` only under `TYPE_CHECKING`. An attribute
+  that starts as `None` is declared (`self.step: int | None = None`); where code relies on a value being set, use a
+  local `assert x is not None` rather than a cast. Check with `mypy` (config in `mypy.ini`); it was clean without
+  PySide6 installed, so run it on a machine with PySide6 too and fix what the real Qt types show.
+- **Comments on parameters:** a parameter whose meaning, unit or coordinate space is not clear from its name and type
+  gets a short trailing comment when the parameter list is one-per-line, else a note in the docstring. A positional
+  argument or magic number in a call whose meaning is not implied by the function name gets a comment on the line(s)
+  above the call (or a named constant, as `Z_*` in `style.py`). Never split a call just to attach comments.
 - A long line is one over 120 characters (`ruff.toml`: `line-length = 120`, `ruff check` reports E501).
 - Use `X | None` annotations, not `Optional`. Two blank lines between top-level definitions.
 - Shortcut strings live in `SC_*` constants; Help text is built from them.
@@ -57,7 +67,8 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   `with_x_end_at` / `with_y_end_at`, `nearest_axis_point`, `axes_acceptable`), `electrical_limits` (the
   `ELECTRICAL_LIMITS` table: max power, voltage, current), `document` (`Document`, `file_sha256`), `file_validation` (`validate_document`), `geometry` (ticks, `clip_segment`,
   `point_segment_distance`, `popup_position`, `blend_view`, `anchored_center`, `default_window_size`).
-- Qt helpers: `style` (colors, `cosmetic_pen`), `shortcuts` (`SC_*`), `help_text` (help rows),
+- Type aliases: `aliases` (`Point`, `Rect`, `Anchor`, `JsonDict`).
+- Qt helpers: `style` (colors, `cosmetic_pen`, the `Z_*` stacking order of scene items), `shortcuts` (`SC_*`), `help_text` (help rows),
   `dialogs` (`ask_numbers`, `place_popup`, `show_help_table`), `graph_view` (`GraphView`, input
   handling, zoom limits), `view_animation` (`ViewAnimator`: the automatic zoom / pan), `recent` (`RecentFiles`), `files` (reading/writing images, templates, graphs, with
   message boxes parented on `parent`).

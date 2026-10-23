@@ -235,6 +235,7 @@ w.remove_limit(POWER)
 assert w.doc.power_watts is None and w.f.status == []
 print("electrical limits: ok")
 
+
 # ================================================================ right-click menu
 class Menu:
     last = None

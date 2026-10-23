@@ -1,8 +1,8 @@
 """The recently opened files, remembered between runs."""
 import os
+from collections.abc import Callable
 
 from PySide6.QtCore import QSettings
-
 
 MAX_RECENT = 8  # entries kept in File > Open Recent
 
@@ -11,7 +11,7 @@ class RecentFiles:
     """The list of recently opened files (images, templates, .pcg graphs), newest first.
     `on_change()` is called after every change, so the menu can be rebuilt."""
 
-    def __init__(self, on_change):
+    def __init__(self, on_change: Callable[[], None]) -> None:
         self._settings = QSettings("PlateCurveGrapher", "PlateCurveGrapher")
         self._on_change = on_change
         recent = self._settings.value("recentFiles", [])
@@ -19,20 +19,20 @@ class RecentFiles:
             recent = [recent]
         self.paths = [str(p) for p in (recent or [])][:MAX_RECENT]
 
-    def _save(self):
+    def _save(self) -> None:
         self._settings.setValue("recentFiles", self.paths)
         self._on_change()
 
-    def add(self, path):
+    def add(self, path: str) -> None:
         path = os.path.abspath(path)
         self.paths = [path] + [p for p in self.paths if p != path]
         self.paths = self.paths[:MAX_RECENT]
         self._save()
 
-    def remove(self, path):
+    def remove(self, path: str) -> None:
         self.paths = [p for p in self.paths if p != path]
         self._save()
 
-    def clear(self):
+    def clear(self) -> None:
         self.paths = []
         self._save()
