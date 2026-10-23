@@ -116,7 +116,7 @@ class TempItems:
         self.items.append(item)
         return item
 
-    def drop(self, item: QGraphicsItem | None) -> None:
+    def drop(self, item: QGraphicsItem) -> None:
         if item in self.items:
             self.items.remove(item)
         self.scene.removeItem(item)

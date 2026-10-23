@@ -2,7 +2,7 @@
 from collections.abc import Callable, Iterable
 
 from .filekinds import OPEN_KINDS
-from .shortcuts import SC_CLOSE, SC_FIT, SC_QUIT, SC_SAVE, SC_SAVE_AS, SC_ZOOM_IN, SC_ZOOM_OUT
+from .shortcuts import SC_CLOSE, SC_FIT, SC_QUIT, SC_SAVE, SC_SAVE_AS, SC_ZOOM_IN, SC_ZOOM_OUT, Shortcut
 
 
 def mouse_help_rows(platform: str) -> list[tuple[str, str | None]]:
@@ -28,11 +28,11 @@ def mouse_help_rows(platform: str) -> list[tuple[str, str | None]]:
     return rows
 
 
-def keyboard_help_rows(key: Callable[[str], str]) -> list[tuple[str, str]]:
+def keyboard_help_rows(key: Callable[[Shortcut], str]) -> list[tuple[str, str]]:
     """(key, what it does) rows for the Help > Keyboard popup. key(shortcut) gives a shortcut
     as the platform writes it (Cmd symbols on macOS, Ctrl+ elsewhere)."""
 
-    def keys(shortcuts: Iterable[str]) -> str:
+    def keys(shortcuts: Iterable[Shortcut]) -> str:
         return " or ".join(dict.fromkeys(key(k) for k in shortcuts))  # without repeats
 
     rows = [

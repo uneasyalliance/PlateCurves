@@ -37,7 +37,7 @@ def place_popup(dlg: QDialog, near: QPoint | None, clearance: int) -> None:
                     area.right(),
                     area.bottom()),
             clearance=clearance)
-    dlg.move(x, y)
+    dlg.move(round(x), round(y))
 
 
 def ask_numbers(

@@ -1,6 +1,8 @@
 """The graphics view: zoom, pan, and point picking. The automatic zoom animation is in view_animation."""
 from __future__ import annotations
 
+from typing import cast
+
 from PySide6.QtCore import (
         QEvent,
         QPoint,
@@ -15,6 +17,7 @@ from PySide6.QtGui import (
         QFocusEvent,
         QKeyEvent,
         QMouseEvent,
+        QNativeGestureEvent,
         QPainter,
         QPen,
         QPixmap,
@@ -56,7 +59,7 @@ class GraphView(QGraphicsView):
         self._blocked = False  # picking, but the pointer is where a click would be refused
         self._space_down = False  # Space held: dragging pans
         self._animator = ViewAnimator(self, on_finished=self._update_zoom_base)  # automatic zoom / pan
-        self._pan_start = None
+        self._pan_start: QPoint | None = None
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)  # so the arrow keys and Space work
         self._zoom_base = 1.0  # size the zoom limits are measured from (1.0 = original image size)
 
@@ -140,13 +143,14 @@ class GraphView(QGraphicsView):
         self._tip.hide()
 
     def viewportEvent(self, event: QEvent) -> bool:
+        gesture = cast(QNativeGestureEvent, event)  # used only when event.type() is NativeGesture
         if event.type() == QEvent.Type.Leave:
             self.pointer_left.emit()
             self.left_viewport.emit()
         elif (
                 event.type() == QEvent.Type.NativeGesture
-                and event.gestureType() == Qt.NativeGestureType.ZoomNativeGesture):
-            self.zoom_by(1.0 + event.value())  # trackpad pinch
+                and gesture.gestureType() == Qt.NativeGestureType.ZoomNativeGesture):
+            self.zoom_by(1.0 + gesture.value())  # trackpad pinch
             event.accept()
             return True
 
@@ -221,7 +225,7 @@ class GraphView(QGraphicsView):
         elif modifiers & Qt.KeyboardModifier.ShiftModifier:
             # Some systems already turn Shift + wheel into a sideways wheel; others don't
             amount = delta.x() or delta.y()
-            pixels = event.pixelDelta().x() or event.pixelDelta().y()
+            pixels: float = event.pixelDelta().x() or event.pixelDelta().y()
             bar = self.horizontalScrollBar()
             if not pixels:
                 pixels = amount / 120 * QApplication.wheelScrollLines() * bar.singleStep()

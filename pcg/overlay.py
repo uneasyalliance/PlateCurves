@@ -117,7 +117,7 @@ class OverlayRenderer:
     def redraw(
             self,
             doc: Document,
-            image: QImage,
+            image: QImage | None,
             axes_forced: bool,
             load_line_highlighted: bool = False) -> None:
         """Rebuild every overlay from the document. The axes are drawn when `doc.axes_visible`, or

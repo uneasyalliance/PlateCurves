@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QMenu, QWidget
 
 from .filekinds import OPEN_KINDS
 from .modes import MenuEntry, MenuState
-from .shortcuts import SC_CLOSE, SC_FIT, SC_QUIT, SC_SAVE, SC_SAVE_AS, SC_ZOOM_IN, SC_ZOOM_OUT
+from .shortcuts import SC_CLOSE, SC_FIT, SC_QUIT, SC_SAVE, SC_SAVE_AS, SC_ZOOM_IN, SC_ZOOM_OUT, Shortcut
 
 if TYPE_CHECKING:
     from .main_window import MainWindow
@@ -23,7 +23,7 @@ def add_action(
         menu: QMenu,
         text: str,
         slot: Callable[[], object],  # called with no arguments
-        shortcut: str | list[str] | None = None) -> QAction:
+        shortcut: Shortcut | list[Shortcut] | None = None) -> QAction:
     """Add an item to a menu. `shortcut` is a shortcut string or a list of them."""
     act = QAction(text, parent)
     act.triggered.connect(lambda _checked=False, s=slot: s())
@@ -145,7 +145,7 @@ class AppMenus:
             menu: QMenu,
             text: str,
             slot: Callable[[], object],
-            shortcut: str | list[str] | None = None) -> QAction:
+            shortcut: Shortcut | list[Shortcut] | None = None) -> QAction:
         return add_action(
                 parent=self.window,
                 menu=menu,

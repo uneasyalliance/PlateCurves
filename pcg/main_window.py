@@ -58,7 +58,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.doc = Document()  # the data of the open file (axes, curves, image path, modified...)
         self.mode = EmptyMode(self)  # what the program does now (see modes.py)
-        self.image = None  # QImage of the graphics file being displayed
+        self.image: QImage | None = None  # the graphics file being displayed
         self.image_item: QGraphicsPixmapItem | None = None
         self._menu_open = False  # a context menu is open
 

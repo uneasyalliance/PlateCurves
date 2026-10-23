@@ -17,7 +17,7 @@ class RecentFiles:
         recent = self._settings.value("recentFiles", [])
         if isinstance(recent, str):
             recent = [recent]
-        self.paths = [str(p) for p in (recent or [])][:MAX_RECENT]
+        self.paths = [str(p) for p in (recent if isinstance(recent, (list, tuple)) else [])][:MAX_RECENT]
 
     def _save(self) -> None:
         self._settings.setValue("recentFiles", self.paths)
