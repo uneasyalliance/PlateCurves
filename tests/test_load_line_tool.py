@@ -19,7 +19,10 @@ def make_host(mode_id=S.LOAD_LINE, axes=cal, **doc_kw):
     h = types.SimpleNamespace(doc=Document(axes=axes, **doc_kw), status=[], scene=None, picking_calls=[], redraws=0)
     h.view = types.SimpleNamespace(
         set_picking=lambda on, small_cursor=False: h.picking_calls.append((on, small_cursor)),
-        viewport_point=lambda x, y: (x, y), viewport_point_of_global=lambda pos: pos)  # the screen is the image
+        viewport_point=lambda x, y: (x, y), viewport_point_of_global=lambda pos: pos,
+        scene_point_of_global=lambda pos: pos)  # the screen is the image
+    h.label_under = None  # the label the pointer is on
+    h.overlay = types.SimpleNamespace(label_at=lambda pt: h.label_under)
     h.show_message = h.status.append
     h.redraw_overlays = lambda: setattr(h, "redraws", h.redraws + 1)
     h.image = None if mode_id == S.EMPTY else FakeImage(450, 450)
@@ -145,9 +148,10 @@ assert pointer(h, dot[0] + 20, dot[1] + 20) != "Bias point: " + point.text(cal)
 ends = ((30, 5), (70, 70))
 far_end = max(ends, key=lambda e: abs(e[0] - dot[0]) + abs(e[1] - dot[1]))
 away = [e.text for e in mode.context_menu_entries(far_end)]
-assert away == ["Set bias point", "Delete DC load line"], away  # on the line, but not on the dot
+assert away == ["Set bias point", "Show load line label", "Delete DC load line"], away  # not on the dot
 entries = mode.context_menu_entries((dot[0] + 2, dot[1]))
-assert [e.text for e in entries] == ["Set bias point", "Remove bias point", "Delete DC load line"]
+assert [e.text for e in entries] == [
+    "Set bias point", "Remove bias point", "Show load line label", "Delete DC load line"]
 mode.context_menu_entries(far_end)[0].slot()
 assert h.doc.load_line.bias_point is not None and h.doc.load_line.bias_point != point
 entries[1].slot()

@@ -19,6 +19,7 @@ class BR:
     def height(self): return 10.0
     def center(self): return PF(10.0, 5.0)
     def adjusted(self, *a): return self
+    def contains(self, p): return 0 <= p.x() <= 20 and 0 <= p.y() <= 10
 
 
 class Text(FakeItem):
@@ -30,6 +31,7 @@ class Text(FakeItem):
     def setTransformOriginPoint(self, p): pass
     def setFont(self, f): pass
     def boundingRect(self): return BR()
+    def mapFromScene(self, p): return PF(p.x() - self.pos[0], p.y() - self.pos[1])
     def setPos(self, x, y): self.pos = (round(x, 2), round(y, 2))
 
 
@@ -101,7 +103,7 @@ print("ticks on a level scan: ok")
 
 # the power curve label sits at the last visible point
 labels = []
-r._overlay_label = lambda text, color, position, placement=None: labels.append((text, position(BR())))
+r._overlay_label = lambda text, color, position, placement=None, ref=None: labels.append((text, position(BR())))
 drawn(r._draw_power_curve, Document(axes=level, limits=limits(power=5.0)), 5.0)
 assert labels and labels[0][0] == "5 W max", labels
 del r._overlay_label
@@ -169,7 +171,7 @@ for label, cal in [("level", level), ("tilted", tilted), ("rotated", rotated), (
     x_lo, y_lo, x_hi, y_hi = cal.data_range()
     mid_v, mid_ma = (x_lo + x_hi) / 2, (y_lo + y_hi) / 2
     labels.clear()
-    r._overlay_label = lambda text, color, position, placement=None: labels.append(text)
+    r._overlay_label = lambda text, color, position, placement=None, ref=None: labels.append(text)
     assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_voltage_line, Document(axes=cal), mid_v)), label
     assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_current_line, Document(axes=cal), mid_ma)), label
     assert labels == [f"{mid_v:g} V max", f"{mid_ma:g} mA max"], (label, labels)
@@ -303,4 +305,31 @@ assert len(backgrounds) == 1
 doc.data_label = LabelDisplay(shown=False)
 assert text not in texts_drawn(doc) and other.corner_text(hid) not in texts_drawn(doc, preview=other)
 print("labels: ok")
+
+# finding the label under a scene position (for the right-click menu)
+from pcg.labels import DATA_LABEL, LOAD_LINE_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL, limit_label  # noqa: E402
+
+line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
+line.bias_point = BiasPoint(plate_V=200.0, plate_mA=25.0)
+doc = Document(axes=level, limits=limits(power=5.0, voltage=100.0, current=20.0), load_line=line)
+positions = texts_drawn(doc)
+by_text = {
+    "5 W max": limit_label("power"), "100 V max": limit_label("voltage"), "20 mA max": limit_label("current"),
+    "Rp = 2 k\u03a9": LOAD_LINE_LABEL, line.bias_point.corner_text(level): DATA_LABEL, X_UNITS: X_TITLE_LABEL,
+    Y_UNITS: Y_TITLE_LABEL}
+assert set(by_text) <= set(positions), set(by_text) - set(positions)
+for text, ref in by_text.items():
+    x, y = positions[text]
+    assert r.label_at((x + 5, y + 4)) == ref, (text, r.label_at((x + 5, y + 4)))  # inside the text
+assert [t for t in positions if t not in by_text]  # (the tick values are drawn too, but are not labels)
+assert r.label_at((-500.0, -500.0)) is None
+x, y = positions["100 V max"]
+assert r.label_at((x + 5, y + 40)) not in (limit_label("voltage"),)  # well below its text
+# labels that are not drawn can't be found: hidden ones, and none after the scene is forgotten
+doc.limits["power"] = DefinedLimit(5.0, ElementDisplay(Visibility.LABEL_HIDDEN))
+texts_drawn(doc)
+assert limit_label("power") not in [ref for ref, item in r._labels]
+r.forget()
+assert r._labels == [] and r.label_at(positions["100 V max"]) is None
+print("label hit test: ok")
 print("ALL OK")

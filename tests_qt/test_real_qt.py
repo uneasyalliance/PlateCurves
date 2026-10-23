@@ -33,6 +33,7 @@ import pcg.recent as recent  # noqa: E402
 from pcg.axis_calibration import AXIS_POINT_NAMES  # noqa: E402
 from pcg.electrical_limits import CURRENT, POWER, VOLTAGE  # noqa: E402
 from pcg.display import Background  # noqa: E402
+from pcg.labels import DATA_LABEL  # noqa: E402
 from pcg.filekinds import GRAPH_FILE, IMAGE_FILE, TEMPLATE_FILE  # noqa: E402
 from pcg.mode_id import ModeId  # noqa: E402
 
@@ -193,7 +194,8 @@ assert menus_seen[-1] == [f"Edit {name}", f"Select new {name}"], menus_seen  # o
 win._show_context_menu(far_pos)  # outside the circle: the general menu, identical to the Graph menu
 assert menu_states[-1] == graph_states(win), (menu_states[-1], graph_states(win))
 assert menus_seen[-1] == ["Show axes", "Define max power", "Show max power curve", "Define max voltage",
-                          "Show max voltage line", "Define max current", "Show max current line"], menus_seen
+                          "Show max voltage line", "Define max current", "Show max current line",
+                          "Change all labels background"], menus_seen
 print("hover circle and context menu: ok")
 
 # ================================================================ Select new (X point), with a real click
@@ -245,6 +247,33 @@ assert win.doc.axes.x_title.background is Background.OPAQUE
 submenu = graph_items(win)["Change all labels background"].menu()  # (the menu is rebuilt after each change)
 submenu.actions()[2].trigger()
 assert backgrounds(win) == 0
+
+
+def global_of(win, x, y):
+    """The screen position of the scene position (x, y)."""
+    return win.view.viewport().mapToGlobal(win.view.mapFromScene(QPointF(x, y)))
+
+
+# right-click menus by what is under the pointer: a label, then a limit line, else the general menu
+voltage_label = next(i for i in win.scene.items() if isinstance(i, QGraphicsSimpleTextItem) and i.text() == "150 V max")
+center = voltage_label.sceneBoundingRect().center()
+win._show_context_menu(global_of(win, center.x(), center.y()))
+assert menus_seen[-1] == ["Hide label", "Label background"], menus_seen[-1]
+entries = win.mode.context_menu_entries(global_of(win, center.x(), center.y()))
+entries[1].items[0].slot()  # Label background > Opaque
+assert VOLTAGE.defined(win.doc).display.label.background is Background.OPAQUE and backgrounds(win) >= 1
+entries[0].slot()  # Hide label: the line stays
+assert "150 V max" not in label_texts(win) and VOLTAGE.visible(win.doc)
+ax = win.doc.axes
+line_x, line_y = ax.to_image(volts=150.0, ma=(ax.y0 + ax.y1) / 2)
+on_line = global_of(win, line_x, line_y)
+win._show_context_menu(on_line)
+assert menus_seen[-1] == ["Hide max voltage line", "Show max voltage label", "Remove max voltage"], menus_seen[-1]
+win.mode.context_menu_entries(on_line)[1].slot()  # Show max voltage label
+assert "150 V max" in label_texts(win)
+win._show_context_menu(far_pos)
+assert menu_states[-1] == graph_states(win)  # elsewhere: the general menu
+win.mode.set_all_label_backgrounds(Background.TRANSPARENT)
 
 # the real number popup: a value that is completely off the graph is warned about and can't be accepted
 seen = []
@@ -336,7 +365,7 @@ assert os.path.isfile(graph_path) and "g.pcg" in win2.windowTitle()
 on_line = a2.to_image(volts=250, ma=25)
 near_line = win2.view.viewport().mapToGlobal(win2.view.mapFromScene(QPointF(*on_line)))
 win2._show_context_menu(near_line)
-assert menus_seen[-1] == ["Set bias point", "Delete DC load line"], menus_seen
+assert menus_seen[-1] == ["Set bias point", "Show load line label", "Delete DC load line"], menus_seen
 win2.mode.hover(QPointF(*on_line))  # the pointer on the line: drawn brighter
 assert win2.mode.load_line_highlighted() is True
 win2.mode.hover(QPointF(on_line[0] - 60, on_line[1] + 60))
@@ -368,6 +397,12 @@ assert data_label(win2).text() == bias.corner_text(a2)
 label = data_label(win2)  # upper right corner of the image, inside it
 assert 0 <= label.pos().y() < 40 and label.pos().x() + label.boundingRect().width() <= win2.image.width()
 assert label.pos().x() > win2.image.width() / 2
+shown_item = graph_items(win2)["Show graph data"]  # Graph > Show graph data hides and brings back the label
+assert shown_item.isEnabled() and shown_item.isChecked()
+win2.mode.toggle_label_shown(DATA_LABEL)
+assert data_label(win2) is None and not graph_items(win2)["Show graph data"].isChecked()
+win2.mode.toggle_label_shown(DATA_LABEL)
+assert data_label(win2) is not None and graph_items(win2)["Show graph data"].isChecked()
 assert win2.mode.hover(QPointF(*a2.to_image(volts=bias.plate_V, ma=bias.plate_mA))) == "Bias point: " + bias.text(a2)
 win2.mode.hover(QPointF(*on_line))
 answers[:] = [[40.0]]  # the popup's answer

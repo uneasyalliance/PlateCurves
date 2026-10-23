@@ -27,10 +27,15 @@ from .dialogs import ask_numbers, ask_save_template_first
 from .display import Background
 from .electrical_limits import ELECTRICAL_LIMITS, ElectricalLimit
 from .filekinds import GRAPH_FILE, TEMPLATE_FILE, FileKind
+from . import labels
 from .geometry import axis_value_decimals, fmt_fixed
+from .graph_data import graph_data_text
+from .labels import DATA_LABEL, LOAD_LINE_LABEL, LabelRef, limit_label
+from .limit_geometry import nearest_limit
 from .load_line_model import BiasPoint
 from .load_line_tool import LoadLineTool
 from .mode_id import ModeId
+from .style import NEAR_LIMIT_PIXELS
 
 if TYPE_CHECKING:
     from .main_window import MainWindow
@@ -246,7 +251,7 @@ class ImageMode(EmptyMode):
                     checked=limit.visible(d))
             groups.append([first, show])
         if d.axes is not None:
-            groups.append([self._label_backgrounds_entry()])
+            groups.append([*self._graph_data_entries(), self._label_backgrounds_entry()])
         entries: list[MenuEntry | None] = []
         for group in groups:
             if entries:
@@ -266,9 +271,81 @@ class ImageMode(EmptyMode):
                 None,
                 items=tuple(self._background_entry(background) for background in Background))
 
+    def _graph_data_entries(self) -> list[MenuEntry]:
+        """The Graph menu item that shows or hides the graph data label (only where there is one)."""
+        return []
+
+    def _menu_blocked(self) -> bool:
+        """True while something is being picked: there is no right-click menu then."""
+        return False
+
+    def _element_menu_entries(self, global_pos: QPoint) -> list[MenuEntry | None] | None:
+        """The right-click menu of the element of the mode (an axis point, the load line) at this screen
+        position, or None if there is none there."""
+        return None
+
+    def _limit_at(self, global_pos: QPoint) -> ElectricalLimit | None:
+        """The shown limit curve / line the screen position is on, if any."""
+        view = self.host.view
+        return nearest_limit(
+                doc=self.host.doc,
+                to_viewport=view.viewport_point,
+                here=view.viewport_point_of_global(global_pos),
+                tolerance=NEAR_LIMIT_PIXELS)
+
     def context_menu_entries(self, global_pos: QPoint) -> list[MenuEntry | None]:
-        """The general right-click menu: exactly the Graph menu."""
-        return self.graph_menu_entries() if self.host.image is not None else []
+        """The right-click menu, by what is under the pointer. First match wins: a label, an element of the mode
+        (an axis point, the load line), a limit curve / line, else the general menu (exactly the Graph menu)."""
+        host = self.host
+        if host.image is None or self._menu_blocked():
+            return []
+
+        ref = host.overlay.label_at(host.view.scene_point_of_global(global_pos))
+        if ref is not None:
+            return self.label_menu_entries(ref)
+
+        entries = self._element_menu_entries(global_pos)
+        if entries is not None:
+            return entries
+
+        limit = self._limit_at(global_pos)
+        if limit is not None:
+            return self.limit_menu_entries(limit)
+
+        return self.graph_menu_entries()
+
+    def label_menu_entries(self, ref: LabelRef) -> list[MenuEntry | None]:
+        """The menu of a label: hide it (not the axis titles, which follow the axes) and choose its background."""
+        entries: list[MenuEntry | None] = []
+        if labels.can_hide(ref):
+            entries.append(MenuEntry("Hide label", lambda: self.set_label_shown(ref=ref, shown=False)))
+        current = labels.background(doc=self.host.doc, ref=ref)
+        entries.append(
+                MenuEntry(
+                        "Label background",
+                        None,
+                        items=self._label_background_entries(ref=ref, current=current)))
+        return entries
+
+    def _label_background_entries(self, ref: LabelRef, current: Background) -> tuple[MenuEntry, ...]:
+        """The background choices for one label, the current one checked."""
+        return tuple(self._label_background_entry(ref=ref, background=b, current=current) for b in Background)
+
+    def _label_background_entry(self, ref: LabelRef, background: Background, current: Background) -> MenuEntry:
+        return MenuEntry(
+                background.value.capitalize(),
+                lambda: self.set_label_background(ref=ref, background=background),
+                checked=background is current)
+
+    def limit_menu_entries(self, limit: ElectricalLimit) -> list[MenuEntry | None]:
+        """The menu of a limit curve / line: hide it, show or hide its label, remove it."""
+        ref = limit_label(limit.key)
+        return [MenuEntry(limit.hide_text, lambda: self.toggle_limit_visible(limit)),
+                MenuEntry(
+                        f"Show {limit.name} label",
+                        lambda: self.toggle_label_shown(ref),
+                        checked=labels.is_shown(doc=self.host.doc, ref=ref)),
+                MenuEntry(limit.remove_text, lambda: self.remove_limit(limit))]
 
     def toggle_axes_visible(self) -> None:
         """Show or hide the axes (and their ticks and labels)."""
@@ -316,6 +393,27 @@ class ImageMode(EmptyMode):
         limit.toggle_visible(host.doc)
         shown = "shown" if limit.visible(host.doc) else "hidden"
         host.commit(message=f"{limit.description} {shown}.")
+
+    def set_label_shown(self, ref: LabelRef, shown: bool) -> None:
+        """Show or hide one label (not an axis title)."""
+        host = self.host
+        if not labels.can_hide(ref) or labels.is_shown(doc=host.doc, ref=ref) == shown:
+            return
+
+        labels.set_shown(doc=host.doc, ref=ref, shown=shown)
+        host.commit(message=f"{labels.name(ref)} {'shown' if shown else 'hidden'}.")
+
+    def toggle_label_shown(self, ref: LabelRef) -> None:
+        self.set_label_shown(ref=ref, shown=not labels.is_shown(doc=self.host.doc, ref=ref))
+
+    def set_label_background(self, ref: LabelRef, background: Background) -> None:
+        """Choose the background of one label."""
+        host = self.host
+        if labels.background(doc=host.doc, ref=ref) is background:
+            return
+
+        labels.set_background(doc=host.doc, ref=ref, new=background)
+        host.commit(message=f"{labels.name(ref)} background set to {background.value}.")
 
     def set_all_label_backgrounds(self, background: Background) -> None:
         """Give every label the same background."""
@@ -417,15 +515,15 @@ class TemplateMode(ImageMode):
 
         return super()._axes_entries()
 
-    def context_menu_entries(self, global_pos: QPoint) -> list[MenuEntry | None]:
-        """On an axis point: only the commands for that point. Elsewhere the general menu."""
-        tool = self.axis_tool
-        if self.host.image is None or tool.picking:
-            return []
+    def _menu_blocked(self) -> bool:
+        return self.axis_tool.picking
 
+    def _element_menu_entries(self, global_pos: QPoint) -> list[MenuEntry | None] | None:
+        """On an axis point: only the commands for that point."""
+        tool = self.axis_tool
         near = tool.axis_point_near(global_pos) if self.host.doc.axes is not None else None
         if near is None:
-            return super().context_menu_entries(global_pos)
+            return None
 
         name = AXIS_POINT_NAMES[near]
         return [MenuEntry(f"Edit {name}", lambda: tool.edit_axis_point(near)),
@@ -507,20 +605,34 @@ class LoadLineMode(ImageMode):
         if self.load_lines.picking:
             self.load_lines.on_pick_click(self.host.view.viewport_point(pt.x(), pt.y()))
 
-    def context_menu_entries(self, global_pos: QPoint) -> list[MenuEntry | None]:
-        """On the load line: set the bias point there, remove it (on the bias point), delete the line. Elsewhere
-        the general menu. (No menu while the bias point is being chosen.)"""
-        tool = self.load_lines
-        if self.host.image is None or tool.picking:
-            return []
+    def _menu_blocked(self) -> bool:
+        return self.load_lines.picking  # (no menu while the bias point is being chosen)
 
+    def _graph_data_entries(self) -> list[MenuEntry]:
+        d = self.host.doc
+        return [
+                MenuEntry(
+                        "Show graph data",
+                        lambda: self.toggle_label_shown(DATA_LABEL),
+                        enabled=graph_data_text(d) is not None,
+                        checked=d.data_label.shown)]
+
+    def _element_menu_entries(self, global_pos: QPoint) -> list[MenuEntry | None] | None:
+        """On the load line: set the bias point there, remove it (on the bias point), show or hide the line's
+        label, delete the line."""
+        tool = self.load_lines
         here = self.host.view.viewport_point_of_global(global_pos)
         if not tool.near(here):
-            return super().context_menu_entries(global_pos)
+            return None
 
         entries: list[MenuEntry | None] = [MenuEntry("Set bias point", lambda: tool.set_bias_here(here))]
         if tool.near_bias_point(here):
             entries.append(MenuEntry("Remove bias point", self.remove_bias_point))
+        entries.append(
+                MenuEntry(
+                        "Show load line label",
+                        lambda: self.toggle_label_shown(LOAD_LINE_LABEL),
+                        checked=labels.is_shown(doc=self.host.doc, ref=LOAD_LINE_LABEL)))
         entries.append(MenuEntry("Delete DC load line", self.clear_load_line))
         return entries
 

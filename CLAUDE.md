@@ -74,7 +74,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
 - Qt-free (tested without PySide6): `constants`, `mode_id` (ModeId enum), `filekinds` (FileKind table,
   `kind_for_path`), `axis_calibration` (`axis_directions`, `AxisCalibration` with `with_origin_at` /
   `with_x_end_at` / `with_y_end_at`, `nearest_axis_point`, `axes_acceptable`), `electrical_limits` (the
-  `ELECTRICAL_LIMITS` table: max power, voltage, current), `graph_data` (`graph_data_text`: the text of the graph data label), `display` (how things are shown: `Visibility`, `Placement`, `Background`, `ElementDisplay`, `LabelDisplay`), `load_line_model` (`LoadLine`: the DC load line and its calculations; `BiasPoint`: `plate_V`, `plate_mA`),
+  `ELECTRICAL_LIMITS` table: max power, voltage, current), `graph_data` (`graph_data_text`: the text of the graph data label), `labels` (`LabelRef`: which label, and reading / changing its display data), `limit_geometry` (where the limits are; which one is under the pointer), `display` (how things are shown: `Visibility`, `Placement`, `Background`, `ElementDisplay`, `LabelDisplay`), `load_line_model` (`LoadLine`: the DC load line and its calculations; `BiasPoint`: `plate_V`, `plate_mA`),
   `document` (`Document`, `file_sha256`), `file_validation` (`validate_document`), `geometry` (ticks, `clip_segment`,
   `point_segment_distance`, `segment_fraction`, `popup_position`, `blend_view`, `anchored_center`, `default_window_size`).
 - Type aliases: `aliases` (`Point`, `Rect`, `Anchor`, `JsonDict`).
@@ -117,7 +117,7 @@ set_mode, set_modified, commit`; `AppMenus(window)` calls window methods;
 Tests: `tests/run_all.py` runs each `tests/test_*.py` as a script (module-level asserts, prints
 "ALL OK") against a stand-in for Qt; `python tests_qt/test_real_qt.py` runs the real window against
 real PySide6, headless (needs PySide6; never run in the sandbox, so run it locally); the Qt-free tests
-(`test_axis_calibration.py`, `test_display.py`, `test_electrical_limits.py`, `test_file_validation.py`, `test_geometry.py`) assert PySide6 is never imported.
+(`test_axis_calibration.py`, `test_display.py`, `test_labels.py`, `test_electrical_limits.py`, `test_file_validation.py`, `test_geometry.py`) assert PySide6 is never imported.
 
 Refactors done: load line tool, define / select-new tools, temp items, `_on_hover` split,
 `validate_document` flattened, `ViewAnimator`, modes (with their tools and menu rules).
@@ -309,7 +309,19 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
 - Graph > "Change all labels background" is a submenu (Opaque / Translucent / Transparent; `MenuEntry.items`, `slot` is
   None for such an entry, `add_entries` makes the submenu) and is in the general right-click menu too; it is present when
   axes exist. `Document.set_label_backgrounds` changes every placement; no change = a status message, no edit.
-- Not editable yet: label and element context menus, "Show graph data", and press-and-hold dragging come later.
+- Right-click menus, first match wins (`ImageMode.context_menu_entries`): a label (`OverlayRenderer.label_at`, which
+  uses the `LabelRef` recorded for each label drawn) > an element of the mode (Template: an axis point; Load Line: the
+  load line and bias dot) > a limit curve / line (`limit_geometry.nearest_limit`, `NEAR_LIMIT_PIXELS`) > the general
+  menu (= Graph menu). No menu while picking. Axis lines have no menu of their own (the general menu has Show axes).
+  - Label menu: "Hide label" (not for the axis titles, which are shown with the axes) and the submenu "Label
+    background" (Opaque / Translucent / Transparent, current one checked). Commands `set_label_shown`,
+    `toggle_label_shown`, `set_label_background`; `labels.py` (Qt-free) reads and changes any label's display data by
+    `LabelRef` (`LabelKind` LIMIT / LOAD_LINE / DATA / X_TITLE / Y_TITLE) so the modes need no per-kind code.
+  - Limit menu: "Hide <limit>", checkable "Show <limit> label", "Remove <limit>". Load line menu: "Set bias point",
+    "Remove bias point" (on the dot), checkable "Show load line label", "Delete DC load line".
+  - "Show graph data" (checkable, Graph menu and general menu, Load Line mode only) brings back the graph data label;
+    grayed out when there is no data to show. The bring-back items are the only way to show a hidden label again.
+- Not done yet: press-and-hold dragging of labels.
 
 ## Bias point (Load Line mode)
 - `Document.load_line` is a `LoadLine` (`pcg/load_line_model.py`, Qt-free); its optional `bias_point` is a `BiasPoint` with

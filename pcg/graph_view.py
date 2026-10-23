@@ -108,6 +108,11 @@ class GraphView(QGraphicsView):
         p = self.mapFromScene(QPointF(x, y))
         return p.x(), p.y()
 
+    def scene_point_of_global(self, global_pos: QPoint) -> Point:
+        """A screen position in scene coordinates (image pixels), as (x, y)."""
+        p = self.mapToScene(self.viewport().mapFromGlobal(global_pos))
+        return p.x(), p.y()
+
     def viewport_point_of_global(self, global_pos: QPoint) -> Point:
         """A screen position in viewport pixels, as (x, y)."""
         p = self.viewport().mapFromGlobal(global_pos)

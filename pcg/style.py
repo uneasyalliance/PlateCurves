@@ -27,6 +27,7 @@ LABEL_BACKGROUND_COLORS = {  # behind a label's text (the transparent background
     Background.OPAQUE: QColor(255, 255, 255),
     Background.TRANSLUCENT: QColor(255, 255, 255, 170)}
 LABEL_BACKGROUND_PAD = 0.15  # how far the background reaches beyond the text, as a fraction of the font height
+NEAR_LIMIT_PIXELS = POWER_CURVE_WIDTH / 2 + 3  # how close (screen pixels) the pointer must be to a limit curve / line
 AXIS_WIDTH = 1.5  # screen pixels: axis lines and ticks
 # Stacking order of the scene items, lowest first
 Z_IMAGE = 0

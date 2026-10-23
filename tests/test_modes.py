@@ -9,9 +9,11 @@ from helpers import limits
 
 import pcg.modes as modes
 from pcg.axis_calibration import AXIS_POINT_NAMES, AxisCalibration as AC
+from pcg.display import Background, Visibility
 from pcg.document import Document
 from pcg.electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE
 from pcg.filekinds import GRAPH_FILE, TEMPLATE_FILE
+from pcg.labels import DATA_LABEL, LOAD_LINE_LABEL, X_TITLE_LABEL, limit_label
 from pcg.load_line_model import LoadLine
 from pcg.modes import UNTITLED_GRAPH, UNTITLED_TEMPLATE, MenuState, mode_for
 from pcg.mode_id import ModeId
@@ -28,8 +30,11 @@ def make_host(mode_id=S.TEMPLATE, axes=cal, axes_visible=True, **doc_kw):
         calls=calls, committed=[], scene=None,
         view=types.SimpleNamespace(
             set_picking=lambda on, small_cursor=False: None, viewport_point=lambda x, y: (x, y),
-            viewport_point_of_global=lambda pos: pos))  # the screen is the image, unzoomed
+            viewport_point_of_global=lambda pos: pos,
+            scene_point_of_global=lambda pos: pos))  # the screen is the image, unzoomed
     h.redraws = []
+    h.label_under = None  # the label the pointer is on
+    h.overlay = types.SimpleNamespace(label_at=lambda pt: h.label_under)
     h.redraw_overlays = lambda: h.redraws.append(h.mode.load_line_highlighted())
     calls.clear()
     h.image = None if mode_id == S.EMPTY else FakeImage(450, 450)
@@ -117,7 +122,7 @@ assert graph(S.LOAD_LINE, limits=limits(power=2.0, hidden=("power",)), axes_visi
     ("Show axes", True, False), None, ("Remove max power", True, None), ("Show max power curve", True, False), None,
     ("Define max voltage", True, None), ("Show max voltage line", False, True), None,
     ("Define max current", True, None), ("Show max current line", False, True), None,
-    ("Change all labels background", True, None)]
+    ("Show graph data", False, True), ("Change all labels background", True, None)]
 print("menu states: ok")
 
 # Graph > Change all labels background: a submenu with the three backgrounds
@@ -191,34 +196,37 @@ print("pointer: ok")
 
 
 # ---------------------------------------------------------------- the right-click menu entries
+FAR = (400.0, 400.0)  # a screen position away from everything on the graph
+
+
 def texts(entries):
     return ["--" if e is None else e[0] for e in entries]
 
 
-assert make_host(S.EMPTY).mode.context_menu_entries("pos") == []
+assert make_host(S.EMPTY).mode.context_menu_entries(FAR) == []
 for mode_id in (S.TEMPLATE, S.LOAD_LINE):  # the general menu is exactly the Graph menu: same items, same state
     for kw in ({}, {"limits": limits(power=1.0, current=5.0, hidden=("current",)), "axes_visible": False},
                {"axes": None}):
         if mode_id is S.LOAD_LINE and kw.get("axes", True) is None:
             continue  # (Load Line mode always has axes)
         h = make_host(mode_id, **kw)
-        general = [e and (e.text, e.enabled, e.checked) for e in h.mode.context_menu_entries("pos")]
+        general = [e and (e.text, e.enabled, e.checked) for e in h.mode.context_menu_entries(FAR)]
         assert general == [e and (e.text, e.enabled, e.checked) for e in h.mode.graph_menu_entries()], (mode_id, kw)
-assert texts(make_host(S.TEMPLATE, axes=None).mode.context_menu_entries("pos"))[0] == "Define axes"
+assert texts(make_host(S.TEMPLATE, axes=None).mode.context_menu_entries(FAR))[0] == "Define axes"
 GENERAL = texts(make_host(S.LOAD_LINE).mode.graph_menu_entries())
 # on an axis point (Template mode): only the commands for that point, none of the general ones
 h = make_host(limits=limits(power=1.0))
 h.mode.axis_tool.axis_point_near = lambda pos: "x"
 name = AXIS_POINT_NAMES["x"]
-assert texts(h.mode.context_menu_entries("pos")) == [f"Edit {name}", f"Select new {name}"]
+assert texts(h.mode.context_menu_entries(FAR)) == [f"Edit {name}", f"Select new {name}"]
 h = make_host()
 h.mode.axis_tool.picking = True
-assert h.mode.context_menu_entries("pos") == []
+assert h.mode.context_menu_entries(FAR) == []
 # on the load line (Load Line mode): set the bias point there, delete the line
 line = LoadLine.constant_current(current_ma=50.0)
 on_line = cal.to_image(volts=200, ma=50)
 h = make_host(S.LOAD_LINE, load_line=line)
-ON_LINE_MENU = ["Set bias point", "Delete DC load line"]
+ON_LINE_MENU = ["Set bias point", "Show load line label", "Delete DC load line"]
 assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 3))) == ON_LINE_MENU
 assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 30))) == GENERAL
 assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] - 5))) == ON_LINE_MENU
@@ -247,6 +255,122 @@ h = make_host(S.LOAD_LINE)
 h.mode.hover(PF(on_line[0], on_line[1]))  # no load line: nothing to highlight
 assert h.redraws == [] and make_host(S.TEMPLATE).mode.load_line_highlighted() is False
 print("context menu: ok")
+
+
+# ---------------------------------------------------------------- label menus, limit menus, graph data
+def labeled(mode_id=S.LOAD_LINE, **kw):
+    h = make_host(mode_id, **kw)
+    h.show_message = lambda text: None
+    return h
+
+
+# a label: hide it (not an axis title) and choose its background; the checked one is the current background
+h = labeled(limits=limits(power=2.0))
+h.label_under = limit_label("power")
+entries = h.mode.context_menu_entries(FAR)  # the label wins over everything else under the pointer
+assert texts(entries) == ["Hide label", "Label background"]
+background = entries[1]
+assert background.slot is None and [(e.text, e.checked) for e in background.items] == [
+    ("Opaque", False), ("Translucent", False), ("Transparent", True)]
+background.items[0].slot()
+assert POWER.defined(h.doc).display.label.background is Background.OPAQUE
+assert h.committed == ["Max power curve label background set to opaque."], h.committed
+background.items[0].slot()  # already: nothing changes
+assert len(h.committed) == 1
+assert [(e.text, e.checked) for e in h.mode.context_menu_entries(FAR)[1].items][0] == ("Opaque", True)
+entries[0].slot()
+assert POWER.visibility(h.doc) is Visibility.LABEL_HIDDEN and POWER.visible(h.doc)  # the curve stays
+assert h.committed[-1] == "Max power curve label hidden."
+h.mode.set_label_shown(ref=limit_label("power"), shown=False)  # already hidden: nothing
+assert len(h.committed) == 2
+h.label_under = X_TITLE_LABEL  # an axis title: background only (it is shown with the axes)
+assert texts(h.mode.context_menu_entries(FAR)) == ["Label background"]
+h.mode.context_menu_entries(FAR)[0].items[1].slot()
+assert h.doc.axes.x_title.background is Background.TRANSLUCENT
+assert h.committed[-1] == "X axis title background set to translucent."
+h.mode.set_label_shown(ref=X_TITLE_LABEL, shown=False)
+assert len(h.committed) == 3  # (it can't be hidden)
+for mode_id in (S.TEMPLATE, S.LOAD_LINE):  # a label wins over an axis point too, and the menu is there in both modes
+    h = labeled(mode_id)
+    h.label_under = X_TITLE_LABEL
+    if mode_id is S.TEMPLATE:
+        h.mode.axis_tool.axis_point_near = lambda pos: "x"
+    assert texts(h.mode.context_menu_entries(FAR)) == ["Label background"]
+h = labeled(S.TEMPLATE)
+h.label_under = X_TITLE_LABEL
+h.mode.axis_tool.picking = True
+assert h.mode.context_menu_entries(FAR) == []  # not while picking
+
+# the load line's label: shown / hidden with the load line's menu (and back); the label's own menu hides it
+line = LoadLine.constant_current(current_ma=50.0)
+h = labeled(load_line=line)
+show_label = h.mode.context_menu_entries((on_line[0], on_line[1] + 3))[1]
+assert (show_label.text, show_label.checked) == ("Show load line label", True)
+show_label.slot()
+assert h.doc.load_line.label.shown is False and h.committed == ["Load line label hidden."]
+assert h.mode.context_menu_entries((on_line[0], on_line[1] + 3))[1].checked is False
+h.mode.context_menu_entries((on_line[0], on_line[1] + 3))[1].slot()
+assert h.doc.load_line.label.shown is True and h.committed[-1] == "Load line label shown."
+h.label_under = LOAD_LINE_LABEL
+h.mode.context_menu_entries(FAR)[0].slot()
+assert h.doc.load_line.label.shown is False
+h.mode.context_menu_entries(FAR)[1].items[2].slot()  # (transparent already: nothing)
+assert h.committed[-1] == "Load line label hidden." and len(h.committed) == 3
+
+# limit curves and lines: the pointer on one gets its menu, after the labels, axis points and the load line
+volts_line = cal.to_image(volts=200, ma=0)  # the max voltage line is vertical here
+h = labeled(limits=limits(voltage=200.0, current=50.0))
+on_voltage = (volts_line[0] + 2, 20.0)  # near the voltage line, away from the current line
+entries = h.mode.context_menu_entries(on_voltage)
+assert texts(entries) == ["Hide max voltage line", "Show max voltage label", "Remove max voltage"]
+assert entries[1].checked is True
+far_menu = h.mode.context_menu_entries((volts_line[0] + 12, 20.0))  # too far from the line: the general menu
+assert [e.text if e else None for e in far_menu][:2] == ["Show axes", None]
+on_current = (30.0, cal.to_image(volts=0, ma=50)[1] - 2)
+assert texts(h.mode.context_menu_entries(on_current)) == [
+    "Hide max current line", "Show max current label", "Remove max current"]
+entries[1].slot()  # hide the label only
+assert VOLTAGE.visibility(h.doc) is Visibility.LABEL_HIDDEN and VOLTAGE.visible(h.doc)
+assert h.committed == ["Max voltage line label hidden."], h.committed
+assert h.mode.context_menu_entries(on_voltage)[1].checked is False
+h.mode.context_menu_entries(on_voltage)[1].slot()
+assert VOLTAGE.visibility(h.doc) is Visibility.SHOWN
+h.mode.context_menu_entries(on_voltage)[0].slot()  # hide the line (and with it the label)
+assert VOLTAGE.visibility(h.doc) is Visibility.HIDDEN and h.committed[-1] == "Max voltage line hidden."
+assert texts(h.mode.context_menu_entries(on_voltage))[0] == "Show axes"  # a hidden line isn't there to click
+h.mode.toggle_limit_visible(VOLTAGE)  # shown again with its label
+assert VOLTAGE.visibility(h.doc) is Visibility.SHOWN
+h.mode.context_menu_entries(on_current)[2].slot()
+assert CURRENT.value(h.doc) is None and h.committed[-1] == "Max current line removed."
+# the load line wins over a limit line under the same pointer; limits in Template mode work too
+h = labeled(load_line=LoadLine.constant_current(current_ma=50.0), limits=limits(voltage=200.0))
+assert texts(h.mode.context_menu_entries((volts_line[0], on_line[1] + 1))) == ON_LINE_MENU
+h = labeled(S.TEMPLATE, limits=limits(voltage=200.0))
+assert texts(h.mode.context_menu_entries(on_voltage))[0] == "Hide max voltage line"
+h.mode.axis_tool.axis_point_near = lambda pos: "x"  # an axis point wins over a limit line
+assert texts(h.mode.context_menu_entries(on_voltage)) == [f"Edit {name}", f"Select new {name}"]
+power_curve = cal.to_image(volts=200, ma=1000.0 * 5.0 / 200)  # the max power curve passes here
+h = labeled(limits=limits(power=5.0))
+assert texts(h.mode.context_menu_entries((power_curve[0], power_curve[1] + 2)))[0] == "Hide max power curve"
+
+# the graph data label: Show graph data in the Graph menu (and so in the general menu), only in Load Line mode
+h = labeled(load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0))
+item = [e for e in h.mode.graph_menu_entries() if e and e.text == "Show graph data"][0]
+assert (item.enabled, item.checked) == (False, True)  # nothing to show yet
+h.doc.load_line.bias_point = h.doc.load_line.point_at_ma(plate_mA=40.0)
+item = [e for e in h.mode.context_menu_entries(FAR) if e and e.text == "Show graph data"][0]
+assert (item.enabled, item.checked) == (True, True)
+item.slot()
+assert h.doc.data_label.shown is False and h.committed == ["Graph data label hidden."]
+item = [e for e in h.mode.graph_menu_entries() if e and e.text == "Show graph data"][0]
+assert (item.enabled, item.checked) == (True, False)
+item.slot()
+assert h.doc.data_label.shown is True and h.committed[-1] == "Graph data label shown."
+h.label_under = DATA_LABEL
+h.mode.context_menu_entries(FAR)[0].slot()  # its own menu hides it too
+assert h.doc.data_label.shown is False
+assert not [e for e in labeled(S.TEMPLATE).mode.graph_menu_entries() if e and e.text == "Show graph data"]
+print("label menus: ok")
 
 
 # ---------------------------------------------------------------- moving to the Load Line mode

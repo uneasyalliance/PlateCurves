@@ -49,12 +49,13 @@ def make_window(mode_id=S.TEMPLATE, axes=cal, **doc_kw):
         set_near=lambda which: f.calls.append(("near", which)),
         update_near=lambda pt: None)
     w.overlay = types.SimpleNamespace(
-        forget=lambda: f.calls.append("forget"), redraw=lambda **k: f.redraws.append(k))
+        forget=lambda: f.calls.append("forget"), redraw=lambda **k: f.redraws.append(k), label_at=lambda pt: None)
     w.scene = types.SimpleNamespace(clear=lambda: None, setSceneRect=lambda r: None)
     w.view = types.SimpleNamespace(
         hide_tip=lambda: f.calls.append("hide_tip"),
         show_tip=lambda **k: f.calls.append(("tip", k["text"])),
-        viewport_point=lambda x, y: (x, y), viewport_point_of_global=lambda pos: (-1000, -1000))
+        viewport_point=lambda x, y: (x, y), viewport_point_of_global=lambda pos: (-1000, -1000),
+        scene_point_of_global=lambda pos: (-1000, -1000))
     w._set_image = lambda img: f.calls.append(("set_image", w.doc.title_name))
     w.mode = mode_for(mode_id, w)
     if hasattr(w.mode, "axis_tool"):
