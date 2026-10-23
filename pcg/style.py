@@ -6,7 +6,8 @@ AXIS_COLOR = QColor(200, 30, 30)
 POWER_CURVE_COLOR = QColor(170, 170, 170, 130)  # light gray; 4th value is alpha (0-255)
 POWER_CURVE_WIDTH = 4  # screen pixels
 MARKER_COLOR = QColor(0, 120, 255)
-LOAD_LINE_COLOR = QColor(30, 115, 255)  # bright blue
+LOAD_LINE_RGB = (30, 115, 255)  # bright blue
+LOAD_LINE_COLOR = QColor(*LOAD_LINE_RGB)
 LOAD_LINE_WIDTH = 2  # screen pixels
 # While the pointer is on the load line, a soft glow of the same blue shows around it: stacked translucent
 # lines, the widest first. It reaches LOAD_LINE_GLOW_REACH screen pixels beyond each edge of the line.
@@ -16,12 +17,17 @@ LOAD_LINE_GLOW_LAYERS = 8
 LOAD_LINE_GLOW_WIDTHS = tuple(
         LOAD_LINE_WIDTH + 2 * LOAD_LINE_GLOW_REACH * (LOAD_LINE_GLOW_LAYERS - i) / LOAD_LINE_GLOW_LAYERS
         for i in range(LOAD_LINE_GLOW_LAYERS))  # 10 down to 3 pixels
+BIAS_DOT_DIAMETER = 3 * LOAD_LINE_WIDTH  # screen pixels: the bias point, a dot in the load line's color
+BIAS_DOT_RING_WIDTH = 1.5  # screen pixels: the white ring around the dot while the load line is highlighted
+BIAS_DOT_RING_COLOR = QColor(255, 255, 255)
+BIAS_HIT_PIXELS = BIAS_DOT_DIAMETER / 2 + 4  # how close (screen pixels) the pointer must be to show its readout
 AXIS_WIDTH = 1.5  # screen pixels: axis lines and ticks
 # Stacking order of the scene items, lowest first
 Z_IMAGE = 0
 Z_LIMIT = 1  # max power curve, max voltage / current lines
 Z_LOAD_LINE_GLOW = 1.5
 Z_LINE = 2  # the axes and the load line
+Z_BIAS_POINT = 2.5  # the bias point dot: on the load line, under the labels
 Z_TEXT = 3  # labels
 Z_GUIDE = 4  # guide lines while picking a point
 Z_MARKER = 5  # the circle with cross-hairs at a picked point

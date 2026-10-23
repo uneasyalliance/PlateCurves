@@ -274,7 +274,14 @@ some new code layout rules.
 
 let me know if there are any problems here, but don't implement yet.
 
-
+----
+prompted for bias point feature
+----
+tweaks to bias point feature:
+- when the load line is highlighted, the bias point is less apparent.
+  come up with a way to make it more visible in that case.
+- remove "here" from "Set bias point here" in context menu
+- have "Remove bias point" in context menu only if near bias point.
 
 FUTURE:
 AC load line

@@ -9,6 +9,7 @@ from pcg.axis_calibration import AXIS_POINT_NAMES, AxisCalibration as AC
 from pcg.document import Document
 from pcg.electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE
 from pcg.filekinds import GRAPH_FILE, TEMPLATE_FILE
+from pcg.load_line_model import LoadLine
 from pcg.modes import UNTITLED_GRAPH, UNTITLED_TEMPLATE, MenuState, mode_for
 from pcg.mode_id import ModeId
 
@@ -22,7 +23,7 @@ def make_host(mode_id=S.TEMPLATE, axes=cal, **doc_kw):
     h = types.SimpleNamespace(
         doc=Document(axes=axes, **doc_kw), calls=calls, committed=[], scene=None,
         view=types.SimpleNamespace(
-            set_picking=lambda on: None, viewport_point=lambda x, y: (x, y),
+            set_picking=lambda on, small_cursor=False: None, viewport_point=lambda x, y: (x, y),
             viewport_point_of_global=lambda pos: pos))  # the screen is the image, unzoomed
     h.redraws = []
     h.redraw_overlays = lambda: h.redraws.append(h.mode.load_line_highlighted())
@@ -76,7 +77,17 @@ assert make_host(S.EMPTY).mode.menu_state() == MenuState(menus=("file", "help"))
 assert make_host(S.TEMPLATE, axes=None).mode.menu_state() == MenuState(menus=NO_LOAD_LINE, close=True)
 assert make_host(S.TEMPLATE).mode.menu_state() == MenuState(menus=ALL, can_draw=True, close=True)
 assert make_host(S.LOAD_LINE).mode.menu_state() == MenuState(menus=ALL, can_draw=True, close=True)
-assert make_host(S.LOAD_LINE, load_line={"kind": "current", "current_ma": 1.0}).mode.menu_state() == MenuState(
+assert make_host(S.LOAD_LINE, load_line=LoadLine.constant_current(current_ma=1.0)).mode.menu_state() == MenuState(
+    menus=ALL, can_draw=True, clear_load_line=True, select_bias_point=True, close=True)
+res = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
+assert make_host(S.LOAD_LINE, load_line=res).mode.menu_state() == MenuState(
+    menus=ALL, can_draw=True, clear_load_line=True, select_bias_point=True, set_bias_by_current=True, close=True)
+res.bias_point = res.point_at_ma(plate_mA=40.0)
+assert make_host(S.LOAD_LINE, load_line=res).mode.menu_state() == MenuState(
+    menus=ALL, can_draw=True, clear_load_line=True, select_bias_point=True, set_bias_by_current=True,
+    remove_bias_point=True, close=True)
+off_plot = LoadLine.constant_current(current_ma=500.0)  # no part of it in the plot: nothing to put a point on
+assert make_host(S.LOAD_LINE, load_line=off_plot).mode.menu_state() == MenuState(
     menus=ALL, can_draw=True, clear_load_line=True, close=True)
 assert make_host(S.LOAD_LINE, axes=None).mode.menu_state().can_draw is False
 
@@ -172,16 +183,17 @@ assert texts(h.mode.context_menu_entries("pos")) == [f"Edit {name}", f"Select ne
 h = make_host()
 h.mode.axis_tool.picking = True
 assert h.mode.context_menu_entries("pos") == []
-# on the load line (Load Line mode): only deleting it
-line = {"kind": "current", "current_ma": 50.0}
+# on the load line (Load Line mode): set the bias point there, delete the line
+line = LoadLine.constant_current(current_ma=50.0)
 on_line = cal.to_image(volts=200, ma=50)
 h = make_host(S.LOAD_LINE, load_line=line)
-assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 3))) == ["Delete DC load line"]
+ON_LINE_MENU = ["Set bias point", "Delete DC load line"]
+assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 3))) == ON_LINE_MENU
 assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 30))) == GENERAL
-assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] - 5))) == ["Delete DC load line"]
+assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] - 5))) == ON_LINE_MENU
 assert len(h.mode.context_menu_entries((cal.ox - 20, on_line[1]))) > 1  # beyond the end of the drawn line
 entries = h.mode.context_menu_entries((on_line[0], on_line[1] + 3))
-entries[0][1]()
+entries[-1][1]()
 assert h.doc.load_line is None and h.committed == ["DC load line deleted."]
 assert texts(make_host(S.LOAD_LINE).mode.context_menu_entries((on_line[0], on_line[1]))) == GENERAL  # no line
 

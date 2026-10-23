@@ -54,7 +54,8 @@ def add_entries(parent: QWidget, menu: QMenu, entries: Iterable[MenuEntry | None
 class AppMenus:
     """Builds the menu bar of `window` and keeps it right for the mode. The window must have
     these methods: open_file(kind=), open_recent(path), clear_recent(), save, save_as, close_file, close,
-    draw_resistor_load_line, draw_constant_current_load_line, clear_load_line, zoom_in, zoom_out,
+    draw_resistor_load_line, draw_constant_current_load_line, clear_load_line, select_bias_point,
+    set_bias_point_by_current, remove_bias_point, zoom_in, zoom_out,
     fit_to_window, show_about, show_mouse_help, show_keyboard_help (the Graph menu's items call
     whatever its entries say).
     Which menus and items are on or enabled is decided by the modes (modes.MenuState), not here."""
@@ -109,6 +110,13 @@ class AppMenus:
         self._draw_off_act.setEnabled(False)
         load_menu.addAction(self._draw_off_act)
         self._clear_load_line_act = self._add(menu=load_menu, text="Delete DC load line", slot=w.clear_load_line)
+        load_menu.addSeparator()
+        self._select_bias_act = self._add(menu=load_menu, text="Select bias point", slot=w.select_bias_point)
+        self._bias_by_current_act = self._add(
+                menu=load_menu,
+                text="Set bias point by current...",
+                slot=w.set_bias_point_by_current)
+        self._remove_bias_act = self._add(menu=load_menu, text="Remove bias point", slot=w.remove_bias_point)
 
         self._view_menu = view_menu = mb.addMenu("&View")
         self._add(
@@ -189,6 +197,9 @@ class AppMenus:
         self._load_line_menu.menuAction().setVisible(can_draw)
         self._draw_off_act.setVisible(not can_draw)
         self._clear_load_line_act.setEnabled(menu_state.clear_load_line)
+        self._select_bias_act.setEnabled(menu_state.select_bias_point)
+        self._bias_by_current_act.setEnabled(menu_state.set_bias_by_current)
+        self._remove_bias_act.setEnabled(menu_state.remove_bias_point)
 
         self._save_act.setEnabled(can_save)
         self._save_as_act.setEnabled(can_save_as)

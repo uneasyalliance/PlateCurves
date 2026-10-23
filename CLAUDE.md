@@ -42,7 +42,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   - A group that has to be split and whose first item can start right after the opening bracket at no more than 8
     columns from the start of the line does so (`rows = [("a", 1),` / `return (x,`); the other items go on the
     following lines, lined up with the first item (indented 8, or 6 or 7 when the first item starts there; when it would start
-    at column 4 or 5, pad with 1 or 2 spaces after the bracket so it starts at 6: `fail( f"..."`). Otherwise the break goes right after the opening bracket. No line ends in a lone
+    before column 6, pad with as many spaces as needed after the bracket so it starts at 6: `fail( f"..."`). Otherwise the break goes right after the opening bracket. No line ends in a lone
     opening bracket of a parenthesised or literal group, and no bracket starts a line by itself.
   - A group of up to 6 items, each at most 4 characters long (quote characters and spaces count as half a character) and without brackets inside,
     is never split just for its own sake: `QColor(170, 170, 170, 130)`, `for m in (1, 2, 5, 10)`.
@@ -74,8 +74,9 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
 - Qt-free (tested without PySide6): `constants`, `mode_id` (ModeId enum), `filekinds` (FileKind table,
   `kind_for_path`), `axis_calibration` (`axis_directions`, `AxisCalibration` with `with_origin_at` /
   `with_x_end_at` / `with_y_end_at`, `nearest_axis_point`, `axes_acceptable`), `electrical_limits` (the
-  `ELECTRICAL_LIMITS` table: max power, voltage, current), `document` (`Document`, `file_sha256`), `file_validation` (`validate_document`), `geometry` (ticks, `clip_segment`,
-  `point_segment_distance`, `popup_position`, `blend_view`, `anchored_center`, `default_window_size`).
+  `ELECTRICAL_LIMITS` table: max power, voltage, current), `load_line_model` (`LoadLine`: the DC load line and its calculations; `BiasPoint`: `plate_V`, `plate_mA`),
+  `document` (`Document`, `file_sha256`), `file_validation` (`validate_document`), `geometry` (ticks, `clip_segment`,
+  `point_segment_distance`, `segment_fraction`, `popup_position`, `blend_view`, `anchored_center`, `default_window_size`).
 - Type aliases: `aliases` (`Point`, `Rect`, `Anchor`, `JsonDict`).
 - Qt helpers: `style` (colors, `cosmetic_pen`, the `Z_*` stacking order of scene items), `shortcuts` (`SC_*`), `help_text` (help rows),
   `dialogs` (`ask_numbers`, `place_popup`, `show_help_table`), `graph_view` (`GraphView`, input
@@ -85,7 +86,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   `axis_tool` (everything about axis points, in one file: `AxisTool` is the facade the window uses
   and owns Edit and the hover circle; `DefineAxesTool` and `SelectNewTool` are the two picking
   tools, one active at a time; `TempItems` owns the markers and guide lines in the scene),
-  `load_line_tool` (`LoadLineTool`: draw / clear the DC load line, `near` = pointer on the line), `menus` (`AppMenus`: menu bar
+  `load_line_tool` (`LoadLineTool`: draw / clear the DC load line, `near` = pointer on the line, choose / remove the bias point), `menus` (`AppMenus`: menu bar
   per mode, recent files menu), `modes` (what the program does in each mode, below).
 - `main_window` (`MainWindow`: wires the parts, title, save/open, window; forwards everything that
   depends on the mode to `self.mode`).
@@ -149,7 +150,7 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
   power", "Hide max power curve").
 - Right click anywhere on the image. Template mode near an axis point (see Axes model): only
   "Edit <point>" and "Select new <point>". Load Line mode within `NEAR_LINE_PIXELS` (5 screen pixels: as far as the glow reaches)
-  of the drawn load line (`LoadLineTool.near`): only "Delete DC load line". Elsewhere the general menu:
+  of the drawn load line (`LoadLineTool.near`): "Set bias point", "Remove bias point" (only within `BIAS_HIT_PIXELS` of the dot) and "Delete DC load line". Elsewhere the general menu:
   exactly the Graph menu (the same `graph_menu_entries()` list, same grayed-out and checked items,
   built by `menus.add_entries`). The two "near" tests each exist in one mode only, so they never compete.
   Entries are `modes.MenuEntry` tuples (text, slot, enabled, checked). While the pointer is within the load line
@@ -209,14 +210,15 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
 ## File formats (JSON, image not embedded)
 - Required: `format`, `version`, `image_path`, `image_sha256`. Everything else defaults to the
   fresh `Document()` value when missing: `axes`, `axes_visible`, `max_power_watts`,
-  `power_visible`, `max_voltage_v`, `voltage_visible`, `max_current_ma`, `current_visible`; `.pcg` also `template_path`, `load_line`.
+  `power_visible`, `max_voltage_v`, `voltage_visible`, `max_current_ma`, `current_visible`; `.pcg` also `template_path`, `load_line`
+  (`{kind, ra_kohm, b_plus_v}` or `{kind, current_ma}`, plus an optional `bias_point`: `{plate_V, plate_mA}`).
 - `axes` is null or an object with exactly the `AXIS_FIELDS` (`ox, oy, angle, x_len, y_len, x0, y0,
   x1, y1`). Files from before the tilt-aware axes (`x1_px`, `y1_px`) fail validation as invalid;
   they are deliberately not repaired.
 - Unrecognized fields are ignored, **except** anything image-like (embedded image data) is
   invalid. The image is loaded only from the stored path and checked against its SHA-256.
 - Problems are reported in detail (missing data, wrong types, wrong file kind, load line without
-  axes).
+  axes, a bias point that is not on its load line).
 
 ## Input behavior (native feel on macOS, Linux, Windows)
 - Wheel / trackpad swipe: scroll. Shift+wheel: horizontal. Ctrl+wheel (Cmd on macOS) and
@@ -260,6 +262,23 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
   are not clipped but kept on the image. Axis ticks point away from the plot, perpendicular to
   each axis; tick labels stay upright; the X and Y titles are rotated to run along their axes. Load line labels: `Rp = {} kΩ` and
   `Ip = {} mA`. Load line width 2 px, bright blue; axes use cosmetic pens.
+
+## Bias point (Load Line mode)
+- `Document.load_line` is a `LoadLine` (`pcg/load_line_model.py`, Qt-free); its optional `bias_point` is a `BiasPoint` with
+  `plate_V` and `plate_mA` (standard unit symbols: capital V, mA). One per load line, so deleting the line deletes the
+  point and a new pick replaces the old one. The point is always on the line (snapped to the part inside the plot
+  rectangle) and saved only in `.pcg` files, inside `load_line`; a saved point that is off the line is a validation error.
+  `LoadLine` holds the calculations (`data_ends`, `visible_part`, `point_at_fraction`, `point_at_ma`, `contains`);
+  later features (cathode resistor, gm, power) should build on `BiasPoint` / `LoadLine`.
+- Choosing (all in the Load Line menu, items grayed out when not applicable): "Select bias point" (standard cross-hair
+  pointer `Qt.CrossCursor`, a preview dot follows the pointer snapped to the line, click accepts, Esc cancels, no
+  right-click menu meanwhile); "Set bias point by current..." (popup for mA only, limited to the visible part of the line,
+  resistor lines only; there is deliberately no entry by plate voltage); "Remove bias point"; and "Set bias point" in
+  the right-click menu on the line. Snapping uses `segment_fraction` along the visible segment, so it works in any space.
+- Drawing: a dot in the load line's color, `BIAS_DOT_DIAMETER` (3 line widths) screen pixels, `Z_BIAS_POINT`
+  (`OverlayRenderer._draw_bias_point`, `redraw(bias_preview=)`; while the load line is highlighted the dot gets a white ring, `BIAS_DOT_RING_*`). The readout `Vp = ... V   Ip = ... mA` is a label in
+  the upper right corner of the view (`GraphView.set_corner_note`, set from `MainWindow.redraw_overlays`); the same text
+  with the preview while picking. Hovering within `BIAS_HIT_PIXELS` of the dot shows the tooltip `Bias point: ...`.
 
 ## Ideas discussed, not done (ask before starting)
 - Behave like a normal app when run from source: set application name/display name/version,

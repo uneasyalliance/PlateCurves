@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (  # noqa: E402
 import pcg.axis_tool as axis_tool  # noqa: E402
 import pcg.dialogs as dialogs  # noqa: E402
 import pcg.load_line_tool as load_line_tool  # noqa: E402
+from pcg.load_line_model import BiasPoint, LoadLine  # noqa: E402
 import pcg.main_window as main_window  # noqa: E402
 import pcg.modes as modes  # noqa: E402
 import pcg.recent as recent  # noqa: E402
@@ -294,17 +295,17 @@ print("open template: ok")
 # ================================================================ load line, save, reopen
 answers[:] = [[2.0, 300.0]]
 win2.draw_resistor_load_line()
-assert win2.doc.load_line == {"kind": "resistor", "ra_kohm": 2.0, "b_plus_v": 300.0} and win2.doc.modified
+assert win2.doc.load_line == LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0) and win2.doc.modified
 graph_path = os.path.join(tmp, "g.pcg")
 save_to[:] = [graph_path]
 win2.save_as()
 assert os.path.isfile(graph_path) and "g.pcg" in win2.windowTitle()
 
-# the right-click menu near the load line is only "Delete DC load line"
+# the right-click menu near the load line is the load line's
 on_line = a2.to_image(volts=250, ma=25)
 near_line = win2.view.viewport().mapToGlobal(win2.view.mapFromScene(QPointF(*on_line)))
 win2._show_context_menu(near_line)
-assert menus_seen[-1] == ["Delete DC load line"], menus_seen
+assert menus_seen[-1] == ["Set bias point", "Delete DC load line"], menus_seen
 win2.mode.hover(QPointF(*on_line))  # the pointer on the line: drawn brighter
 assert win2.mode.load_line_highlighted() is True
 win2.mode.hover(QPointF(on_line[0] - 60, on_line[1] + 60))
@@ -316,12 +317,41 @@ far = win2.view.viewport().mapToGlobal(win2.view.mapFromScene(QPointF(on_line[0]
 win2._show_context_menu(far)
 assert "Define max power" in menus_seen[-1] and "Delete DC load line" not in menus_seen[-1], menus_seen
 
+# choosing the bias point: the standard cross-hair pointer, a click puts the dot on the line, a readout in the corner
+assert not win2.view._note.isVisible() and not circles(win2)
+win2.select_bias_point()
+assert win2.view.viewport().cursor().shape() == Qt.CursorShape.CrossCursor
+win2.mode.hover(QPointF(*on_line))
+assert win2.view._note.isVisibleTo(win2.view.viewport()) and "Vp = " in win2.view._note.text()  # where it would go
+assert circles(win2) == 1  # the preview dot
+win2.mode.handle_escape()  # Esc cancels
+assert win2.doc.load_line.bias_point is None and not circles(win2)
+assert not win2.view._note.isVisibleTo(win2.view.viewport())
+assert win2.view.viewport().cursor().shape() != Qt.CursorShape.CrossCursor
+win2.select_bias_point()
+click_scene(win2, *on_line)
+bias = win2.doc.load_line.bias_point
+assert bias is not None and abs(bias.plate_V - 250) < 1.5 and abs(bias.plate_mA - 25) < 1.0, bias
+assert win2.doc.load_line.contains(bias) and win2.doc.modified and circles(win2) == 1
+assert win2.view._note.isVisibleTo(win2.view.viewport()) and win2.view._note.text() == bias.corner_text(a2)
+assert win2.mode.hover(QPointF(*a2.to_image(volts=bias.plate_V, ma=bias.plate_mA))) == "Bias point: " + bias.text(a2)
+win2.mode.hover(QPointF(*on_line))
+answers[:] = [[40.0]]  # the popup's answer
+win2.set_bias_point_by_current()
+assert win2.doc.load_line.bias_point.plate_mA == 40.0 and win2.doc.load_line.bias_point.plate_V == 220.0
+win2.save()  # the bias point is saved with the load line
+
 win3 = main_window.MainWindow()
 win3.show()
 win3.open_file(GRAPH_FILE, graph_path)
 settle()
 assert win3.mode_id == ModeId.LOAD_LINE and win3.doc.load_line == win2.doc.load_line
 assert "g.pcg" in win3.windowTitle()
+assert win3.doc.load_line.bias_point == BiasPoint(plate_V=220.0, plate_mA=40.0) and circles(win3) == 1
+assert win3.view._note.isVisibleTo(win3.view.viewport())
+win3.remove_bias_point()
+assert win3.doc.load_line.bias_point is None and not circles(win3)
+assert not win3.view._note.isVisibleTo(win3.view.viewport())
 win3.clear_load_line()
 assert win3.doc.load_line is None
 print("load line: ok")
@@ -330,7 +360,7 @@ print("load line: ok")
 answers[:] = [[3.0]]
 win.draw_constant_current_load_line()  # the saved template moves on to an untitled load line graph
 assert win.mode_id == ModeId.LOAD_LINE and "(Untitled)" in win.windowTitle()
-assert win.doc.load_line == {"kind": "current", "current_ma": 3.0} and not hasattr(win.mode, "axis_tool")
+assert win.doc.load_line == LoadLine.constant_current(current_ma=3.0) and not hasattr(win.mode, "axis_tool")
 assert top_menus(win) == GRAPH_MODE_MENUS, top_menus(win)
 print("draw from template: ok")
 

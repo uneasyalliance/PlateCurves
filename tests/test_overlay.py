@@ -7,6 +7,7 @@ import pcg.overlay as ov
 from pcg.axis_calibration import AxisCalibration as AC
 from pcg.constants import X_UNITS, Y_UNITS
 from pcg.document import Document
+from pcg.load_line_model import BiasPoint, LoadLine
 
 
 class BR:
@@ -79,7 +80,7 @@ for label, cal in [("level", level), ("tilted", tilted), ("rotated", rotated), (
     assert close(titles[Y_UNITS].rot, -(90 + cal.angle)), (label, titles[Y_UNITS].rot)
     doc.power_watts = 5.0
     assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_power_curve, doc, 5.0)), label
-    for ll in ({"kind": "resistor", "ra_kohm": 2.0, "b_plus_v": 250.0}, {"kind": "current", "current_ma": 5.0}):
+    for ll in (LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0), LoadLine.constant_current(current_ma=5.0)):
         doc.load_line = ll
         assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_load_line, doc)), (label, ll)
 print("drawing: ok")
@@ -102,7 +103,7 @@ del r._overlay_label
 pens = []
 real_pen = ov.cosmetic_pen
 ov.cosmetic_pen = lambda color, width: pens.append((color, width)) or real_pen(color=color, width=width)
-doc = Document(axes=level, load_line={"kind": "current", "current_ma": 5.0})
+doc = Document(axes=level, load_line=LoadLine.constant_current(current_ma=5.0))
 r._load_line_highlighted = False
 drawn(r._draw_load_line, doc)
 assert pens == [(ov.LOAD_LINE_COLOR, 2)], pens  # only the line
@@ -123,6 +124,38 @@ r.redraw(doc=doc, image=r.image, axes_forced=False)
 assert r._load_line_highlighted is False and not any(c is ov.LOAD_LINE_GLOW_COLOR for c, w in pens)
 ov.cosmetic_pen = real_pen
 print("load line highlight: ok")
+
+
+# the bias point: one dot, at the preview while one is given (instead of at the bias point)
+def dots(doc, preview=None):
+    scene.log.clear()
+    r.redraw(doc=doc, image=r.image, axes_forced=False, bias_preview=preview)
+    return [e for e in scene.log if e[:2] == ("item", "QGraphicsEllipseItem")]
+
+
+line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
+doc = Document(axes=level, load_line=line)
+assert dots(doc) == []  # no bias point, no dot
+assert len(dots(doc, BiasPoint(plate_V=200.0, plate_mA=25.0))) == 1  # the preview
+line.bias_point = BiasPoint(plate_V=200.0, plate_mA=25.0)
+assert len(dots(doc)) == 1
+assert len(dots(doc, BiasPoint(plate_V=180.0, plate_mA=35.0))) == 1  # the preview instead, not both
+assert dots(Document(axes=level)) == []  # no load line
+
+# the dot has a white ring while the load line is highlighted (the glow is its color), otherwise no outline
+pens = []
+real_pen = ov.cosmetic_pen
+ov.cosmetic_pen = lambda color, width: pens.append((color, width)) or real_pen(color=color, width=width)
+bias = BiasPoint(plate_V=200.0, plate_mA=25.0)
+r._load_line_highlighted = False
+drawn(r._draw_bias_point, doc, bias)
+assert pens == []
+r._load_line_highlighted = True
+drawn(r._draw_bias_point, doc, bias)
+assert pens == [(ov.BIAS_DOT_RING_COLOR, ov.BIAS_DOT_RING_WIDTH)], pens
+ov.cosmetic_pen = real_pen
+r._load_line_highlighted = False
+print("bias point dot: ok")
 
 # the max voltage and max current lines: drawn clipped to the plot, labeled, and skipped when off the plot
 for label, cal in [("level", level), ("tilted", tilted), ("rotated", rotated), ("mirrored", mirrored)]:

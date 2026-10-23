@@ -88,15 +88,23 @@ def clip_segment(
             y1 + t1 * dy)
 
 
-def point_segment_distance(point: Point, start: Point, end: Point) -> float:
-    """The distance from `point` to the line segment from `start` to `end` (all (x, y) pairs)."""
+def segment_fraction(point: Point, start: Point, end: Point) -> float:
+    """How far along the line segment from `start` to `end` (all (x, y) pairs) the point nearest to `point`
+    is: 0 at `start`, 1 at `end`, never outside 0..1."""
     px, py = point
     x1, y1 = start
     x2, y2 = end
     dx, dy = x2 - x1, y2 - y1
     length_sq = dx * dx + dy * dy
-    t = 0.0 if length_sq == 0 else max(0.0, min(1.0, ((px - x1) * dx + (py - y1) * dy) / length_sq))
-    return math.hypot(px - (x1 + t * dx), py - (y1 + t * dy))
+    return 0.0 if length_sq == 0 else max(0.0, min(1.0, ((px - x1) * dx + (py - y1) * dy) / length_sq))
+
+
+def point_segment_distance(point: Point, start: Point, end: Point) -> float:
+    """The distance from `point` to the line segment from `start` to `end` (all (x, y) pairs)."""
+    t = segment_fraction(point=point, start=start, end=end)
+    x = start[0] + t * (end[0] - start[0])
+    y = start[1] + t * (end[1] - start[1])
+    return math.hypot(point[0] - x, point[1] - y)
 
 
 def popup_position(

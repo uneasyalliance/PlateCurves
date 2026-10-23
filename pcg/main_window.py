@@ -103,7 +103,19 @@ class MainWindow(QMainWindow):
                 doc=self.doc,
                 image=self.image,
                 axes_forced=self.mode.axes_forced(),
-                load_line_highlighted=self.mode.load_line_highlighted())
+                load_line_highlighted=self.mode.load_line_highlighted(),
+                bias_preview=self.mode.bias_preview())
+        self.view.set_corner_note(self._bias_note())
+
+    def _bias_note(self) -> str | None:
+        """The text shown in the upper right corner of the view: the bias point (or, while one is being
+        chosen, where it would go)."""
+        line, axes = self.doc.load_line, self.doc.axes
+        point = self.mode.bias_preview() or (line.bias_point if line is not None else None)
+        if point is None or axes is None or self.image is None:
+            return None
+
+        return point.corner_text(axes)
 
     def animate_to_fit(self) -> None:
         """Smoothly zoom and pan back to the whole image."""
@@ -147,6 +159,7 @@ class MainWindow(QMainWindow):
         self.scene.clear()
         self.scene.setSceneRect(QRectF())
         self.view.hide_tip()
+        self.view.set_corner_note(None)
         self.image = None
         self.image_item = None
         self.doc = Document()
@@ -431,6 +444,15 @@ class MainWindow(QMainWindow):
 
     def clear_load_line(self) -> None:
         self.mode.clear_load_line()
+
+    def select_bias_point(self) -> None:
+        self.mode.select_bias_point()
+
+    def set_bias_point_by_current(self) -> None:
+        self.mode.set_bias_point_by_current()
+
+    def remove_bias_point(self) -> None:
+        self.mode.remove_bias_point()
 
     def toggle_axes_visible(self) -> None:
         self.mode.toggle_axes_visible()

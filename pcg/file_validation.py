@@ -5,8 +5,10 @@ from .aliases import JsonDict
 from .axis_calibration import AXIS_FIELDS
 from .electrical_limits import ELECTRICAL_LIMITS
 from .filekinds import SAVED_KINDS, FileKind
+from .load_line_model import LoadLine
 
 LOAD_LINE_FIELDS = {"resistor": ("kind", "ra_kohm", "b_plus_v"), "current": ("kind", "current_ma")}
+BIAS_POINT_FIELDS = ("plate_V", "plate_mA")
 
 
 def _is_number(v: object) -> bool:
@@ -109,12 +111,31 @@ def _load_line_problems(load_line: object) -> list[str]:
     fields = LOAD_LINE_FIELDS[line_kind]
     problems = _field_problems(
             "load_line",
-            load_line,
+            {k: v for k, v in load_line.items() if k != "bias_point"},
             fields=fields,
             numeric=fields[1:])
     if line_kind == "resistor" and _is_number(load_line.get("ra_kohm")) and load_line["ra_kohm"] <= 0:
         problems.append("load_line: ra_kohm must be greater than zero")
+    bias_point = load_line.get("bias_point")
+    if bias_point is not None:
+        problems += _bias_point_problems(bias_point)
+    if not problems and bias_point is not None:
+        line = LoadLine.from_dict(load_line)
+        assert line.bias_point is not None
+        if not line.contains(line.bias_point):
+            problems.append("load_line: the bias point is not on the load line")
     return problems
+
+
+def _bias_point_problems(bias_point: object) -> list[str]:
+    if not isinstance(bias_point, dict):
+        return ["load_line: bias_point must be an object or null"]
+
+    return _field_problems(
+            "load_line bias_point",
+            bias_point,
+            fields=BIAS_POINT_FIELDS,
+            numeric=BIAS_POINT_FIELDS)
 
 
 def validate_document(data: object, kind: FileKind) -> list[str]:

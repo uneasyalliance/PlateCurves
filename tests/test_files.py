@@ -13,6 +13,7 @@ import pcg.recent as recent
 from pcg.axis_calibration import AxisCalibration as AC
 from pcg.document import Document, file_sha256
 from pcg.filekinds import GRAPH_FILE, TEMPLATE_FILE
+from pcg.load_line_model import LoadLine
 from pcg.modes import MenuEntry, mode_for
 from pcg.mode_id import ModeId
 
@@ -124,9 +125,9 @@ assert last_msg()[0] == "Image checksum failure" and file_sha256(png) in last_ms
 upper = load(TEMPLATE_FILE, dict(good, image_sha256=file_sha256(png).upper()))
 assert upper is not None and upper[0].image_sha256 == file_sha256(png)
 graph = Document(image_path=png, image_sha256=file_sha256(png), axes=cal,
-                 load_line={"kind": "current", "current_ma": 4.0})
+                 load_line=LoadLine.constant_current(current_ma=4.0))
 g, _ = load(GRAPH_FILE, graph.to_dict(GRAPH_FILE))
-assert g.load_line == {"kind": "current", "current_ma": 4.0} and g.base_template is None
+assert g.load_line == LoadLine.constant_current(current_ma=4.0) and g.base_template is None
 MSGS.clear()
 try:
     raise RuntimeError("boom")
@@ -232,7 +233,8 @@ for key, attr in (("file", "_file_menu"), ("graph", "_graph_menu"), ("load_line"
     m._top_menus[key] = Menu(key)
     setattr(m, attr, m._top_menus[key])
 m._load_line_menu = Menu("draw")
-for name in ("save", "save_as", "close", "draw_off", "clear_load_line"):
+for name in ("save", "save_as", "close", "draw_off", "clear_load_line", "select_bias", "bias_by_current",
+             "remove_bias"):
     setattr(m, f"_{name}_act", Act())
 
 
@@ -273,12 +275,16 @@ assert m._load_line_menu.act.enabled and m._load_line_menu.act.visible and m._dr
 assert m._clear_load_line_act.enabled is False  # in Template mode there is no load line to clear
 present(ModeId.TEMPLATE, axes=True, axes_visible=False)
 assert graph_texts()[0] == "Show axes" and m._graph_menu.entries[0].checked is False
-present(ModeId.LOAD_LINE, axes=True, load_line={"kind": "current", "current_ma": 1.0})
+present(ModeId.LOAD_LINE, axes=True, load_line=LoadLine.constant_current(current_ma=1.0))
 assert m._clear_load_line_act.enabled is True
+assert (m._select_bias_act.enabled, m._bias_by_current_act.enabled, m._remove_bias_act.enabled) == (True, False, False)
+present(ModeId.LOAD_LINE, axes=True, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0))
+assert (m._select_bias_act.enabled, m._bias_by_current_act.enabled, m._remove_bias_act.enabled) == (True, True, False)
 assert "Define axes" not in graph_texts() and graph_texts()[0] == "Show axes"  # axes can't be defined here
 assert m._graph_menu.entries[2].enabled is True  # the limits can be defined here too
 present(ModeId.LOAD_LINE, axes=True)
 assert m._clear_load_line_act.enabled is False
+assert not (m._select_bias_act.enabled or m._bias_by_current_act.enabled or m._remove_bias_act.enabled)
 present(ModeId.EMPTY)
 assert m._close_act.enabled is False and m._save_act.enabled is True  # (Save follows what the window says)
 present(ModeId.TEMPLATE, can_save=False)

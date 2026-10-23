@@ -9,6 +9,7 @@ from qt_stubs import MSGS, FakeImage, PF, QFileDialog, QMessageBox
 
 import pcg.main_window as mw
 from pcg.axis_calibration import AxisCalibration as AC
+from pcg.load_line_model import LoadLine
 from pcg.document import Document
 from pcg.filekinds import GRAPH_FILE, IMAGE_FILE, TEMPLATE_FILE
 import pcg.modes as modes
@@ -49,7 +50,8 @@ def make_window(mode_id=S.TEMPLATE, axes=cal, **doc_kw):
         forget=lambda: f.calls.append("forget"), redraw=lambda **k: f.redraws.append(k))
     w.scene = types.SimpleNamespace(clear=lambda: None, setSceneRect=lambda r: None)
     w.view = types.SimpleNamespace(
-        hide_tip=lambda: f.calls.append("hide_tip"), show_tip=lambda **k: f.calls.append(("tip", k["text"])),
+        hide_tip=lambda: f.calls.append("hide_tip"), set_corner_note=lambda text: f.calls.append(("note", text)),
+        show_tip=lambda **k: f.calls.append(("tip", k["text"])),
         viewport_point=lambda x, y: (x, y), viewport_point_of_global=lambda pos: (-1000, -1000))
     w._set_image = lambda img: f.calls.append(("set_image", w.doc.title_name))
     w.mode = mode_for(mode_id, w)
@@ -74,6 +76,16 @@ w.set_modified(True)
 assert w.doc.title_name == "x.pcg_tmpl"  # a saved template keeps its name
 w.commit(message="hello")
 assert w.f.redraws and w.f.status[-1] == "hello" and w.doc.modified
+w.f.calls.clear()  # the bias point readout in the corner follows the bias point (or its preview)
+w.doc.axes = cal
+w.redraw_overlays()
+assert w.f.calls[-1] == ("note", None)
+w.doc.load_line = LoadLine.constant_current(current_ma=5.0)
+w.doc.load_line.bias_point = w.doc.load_line.point_at_fraction(axes=cal, fraction=0.5)
+w.redraw_overlays()
+assert w.f.calls[-1] == ("note", "Vp = 200.0 V   Ip = 5.0 mA"), w.f.calls[-1]
+w.doc.load_line = None
+w.doc.axes = None
 print("title: ok")
 
 # ================================================================ what can be saved
@@ -162,7 +174,7 @@ w2 = make_window(S.TEMPLATE, axes=None, modified=True)  # a template needs its a
 w2.save_as()
 assert len(dialog["asked"]) == before + 1  # only the cancelled one above; none for w2
 w3 = make_window(S.LOAD_LINE, modified=True, image_path="/x", image_sha256="a",
-                 load_line={"kind": "current", "current_ma": 3.0})
+                 load_line=LoadLine.constant_current(current_ma=3.0))
 dialog["path"] = os.path.join(tmp, "g1.pcg")
 w3.save()
 assert json.load(open(dialog["path"]))["format"] == GRAPH_FILE.format and "graph" in w3.doc.file_paths

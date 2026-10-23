@@ -27,6 +27,7 @@ from .dialogs import ask_numbers, ask_save_template_first
 from .electrical_limits import ELECTRICAL_LIMITS, ElectricalLimit
 from .filekinds import GRAPH_FILE, TEMPLATE_FILE, FileKind
 from .geometry import axis_value_decimals, fmt_fixed
+from .load_line_model import BiasPoint
 from .load_line_tool import LoadLineTool
 from .mode_id import ModeId
 
@@ -57,6 +58,9 @@ class MenuState:
     menus: tuple
     can_draw: bool = False  # Load Line > Draw DC Load Line
     clear_load_line: bool = False
+    select_bias_point: bool = False  # Load Line > Select bias point
+    set_bias_by_current: bool = False  # Load Line > Set bias point by current
+    remove_bias_point: bool = False
     close: bool = False  # File > Close
 
 
@@ -104,6 +108,10 @@ class EmptyMode:
         """True if the load line is to be drawn brighter (the pointer is on it)."""
         return False
 
+    def bias_preview(self) -> BiasPoint | None:
+        """Where the bias point would go if the pointer clicked now (None when no point is being chosen)."""
+        return None
+
     def handle_escape(self) -> bool:
         """Esc was pressed. Returns True if it was used."""
         return False
@@ -149,6 +157,15 @@ class EmptyMode:
         pass
 
     def clear_load_line(self) -> None:
+        pass
+
+    def select_bias_point(self) -> None:
+        pass
+
+    def set_bias_point_by_current(self) -> None:
+        pass
+
+    def remove_bias_point(self) -> None:
         pass
 
 
@@ -408,8 +425,13 @@ class LoadLineMode(ImageMode):
         super().__init__(host)
         self.load_lines = LoadLineTool(host)
 
+    def reset(self) -> None:
+        self.load_lines.reset()  # a bias point being chosen
+
     def menu_state(self) -> MenuState:
         d = self.host.doc
+        line = d.load_line
+        shown = line is not None and d.axes is not None and line.visible_part(d.axes) is not None
         return MenuState(
                 menus=("file",
                        "graph",
@@ -417,32 +439,71 @@ class LoadLineMode(ImageMode):
                        "view",
                        "help"),
                 can_draw=d.axes is not None,
-                clear_load_line=d.load_line is not None,
+                clear_load_line=line is not None,
+                select_bias_point=shown,
+                set_bias_by_current=shown and line is not None and not line.is_constant_current(),
+                remove_bias_point=line is not None and line.bias_point is not None,
                 close=True)
 
     def save_kind(self) -> FileKind:
         return GRAPH_FILE
 
-    def context_menu_entries(self, global_pos: QPoint) -> list[MenuEntry | None]:
-        """On the load line: only deleting it. Elsewhere the general menu."""
-        if self.host.image is not None and self.load_lines.near(self.host.view.viewport_point_of_global(global_pos)):
-            return [MenuEntry("Delete DC load line", self.clear_load_line)]
+    def on_click(self, pt: QPointF) -> None:
+        if self.load_lines.picking:
+            self.load_lines.on_pick_click(self.host.view.viewport_point(pt.x(), pt.y()))
 
-        return super().context_menu_entries(global_pos)
+    def context_menu_entries(self, global_pos: QPoint) -> list[MenuEntry | None]:
+        """On the load line: set the bias point there, remove it (on the bias point), delete the line. Elsewhere
+        the general menu. (No menu while the bias point is being chosen.)"""
+        tool = self.load_lines
+        if self.host.image is None or tool.picking:
+            return []
+
+        here = self.host.view.viewport_point_of_global(global_pos)
+        if not tool.near(here):
+            return super().context_menu_entries(global_pos)
+
+        entries: list[MenuEntry | None] = [MenuEntry("Set bias point", lambda: tool.set_bias_here(here))]
+        if tool.near_bias_point(here):
+            entries.append(MenuEntry("Remove bias point", self.remove_bias_point))
+        entries.append(MenuEntry("Delete DC load line", self.clear_load_line))
+        return entries
 
     def hover(self, scene_pt: QPointF) -> str | None:
-        self.load_lines.update_near(self.host.view.viewport_point(scene_pt.x(), scene_pt.y()))
-        return super().hover(scene_pt)
+        tool = self.load_lines
+        here = self.host.view.viewport_point(scene_pt.x(), scene_pt.y())
+        if tool.picking:
+            tool.on_pick_hover(here)
+            return None
+
+        tool.update_near(here)
+        return tool.bias_tooltip(here) or super().hover(scene_pt)
 
     def pointer_left_viewport(self) -> None:
         self.load_lines.update_near(None)
+        self.load_lines.pointer_left()
 
     def load_line_highlighted(self) -> bool:
         return self.load_lines.highlighted
 
+    def bias_preview(self) -> BiasPoint | None:
+        return self.load_lines.preview
+
+    def handle_escape(self) -> bool:
+        return self.load_lines.cancel_pick(message="Bias point not changed.")
+
     def clear_load_line(self) -> None:
         if self.host.doc.load_line is not None:
             self.load_lines.clear()
+
+    def select_bias_point(self) -> None:
+        self.load_lines.start_pick()
+
+    def set_bias_point_by_current(self) -> None:
+        self.load_lines.ask_bias_by_current()
+
+    def remove_bias_point(self) -> None:
+        self.load_lines.remove_bias_point()
 
 
 _MODES = {mode.mode_id: mode for mode in (EmptyMode, TemplateMode, LoadLineMode)}

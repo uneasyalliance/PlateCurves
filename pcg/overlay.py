@@ -19,6 +19,7 @@ from PySide6.QtGui import (
         QPen,
         QPolygonF)
 from PySide6.QtWidgets import (
+        QGraphicsEllipseItem,
         QGraphicsItem,
         QGraphicsLineItem,
         QGraphicsPathItem,
@@ -31,16 +32,21 @@ from .axis_calibration import AxisCalibration
 from .constants import OHM, X_UNITS, Y_UNITS
 from .document import Document
 from .electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE
-from .geometry import clip_segment, tick_values
+from .geometry import tick_values
+from .load_line_model import BiasPoint
 from .style import (
         AXIS_COLOR,
         AXIS_WIDTH,
+        BIAS_DOT_DIAMETER,
+        BIAS_DOT_RING_COLOR,
+        BIAS_DOT_RING_WIDTH,
         LOAD_LINE_COLOR,
         LOAD_LINE_GLOW_COLOR,
         LOAD_LINE_GLOW_WIDTHS,
         LOAD_LINE_WIDTH,
         POWER_CURVE_COLOR,
         POWER_CURVE_WIDTH,
+        Z_BIAS_POINT,
         Z_LIMIT,
         Z_LINE,
         Z_LOAD_LINE_GLOW,
@@ -114,10 +120,12 @@ class OverlayRenderer:
             doc: Document,
             image: QImage | None,
             axes_forced: bool,
-            load_line_highlighted: bool = False) -> None:
+            load_line_highlighted: bool = False,
+            bias_preview: BiasPoint | None = None) -> None:
         """Rebuild every overlay from the document. The axes are drawn when `doc.axes_visible`, or
         when `axes_forced` (the pointer is near an axis point). The load line is brighter when
-        `load_line_highlighted` (the pointer is on it)."""
+        `load_line_highlighted` (the pointer is on it). The bias point dot is drawn at `bias_preview`
+        (where the point would go if the pointer clicked now) instead of at the load line's bias point."""
         self.doc, self.image = doc, image
         self._load_line_highlighted = load_line_highlighted
         for it in self._items:
@@ -133,6 +141,9 @@ class OverlayRenderer:
                 self._limit_drawers[limit.key](value)
         if doc.load_line is not None:
             self._draw_load_line()
+            point = bias_preview or doc.load_line.bias_point
+            if point is not None:
+                self._draw_bias_point(point)
         if doc.axes_visible or axes_forced:
             self._draw_axes()
 
@@ -272,7 +283,7 @@ class OverlayRenderer:
         a = self._axes()
         ll = self.doc.load_line
         assert ll is not None
-        (v1, i1), (v2, i2) = self.doc.load_line_data_ends()
+        (v1, i1), (v2, i2) = ll.data_ends(a)
         p1 = QPointF(*a.to_image(volts=v1, ma=i1))
         p2 = QPointF(*a.to_image(volts=v2, ma=i2))
         if self._load_line_highlighted:  # the pointer is on the line: a soft glow under it, widest layer first
@@ -290,35 +301,43 @@ class OverlayRenderer:
 
         # Label (not clipped to the plot rectangle; only kept on the image). The visible part of
         # the line is found in data units, where the plot rectangle is upright.
-        x_lo, y_lo, x_hi, y_hi = a.data_range()
-        seg = clip_segment(
-                x1=v1,
-                y1=i1,
-                x2=v2,
-                y2=i2,
-                left=x_lo,
-                top=y_lo,
-                right=x_hi,
-                bottom=y_hi)
-        if seg is None:
+        part = ll.visible_part(a)
+        if part is None:
             return  # no part of the line is inside the plot rectangle
 
-        q1 = a.to_image(volts=seg[0], ma=seg[1])
-        q2 = a.to_image(volts=seg[2], ma=seg[3])
+        q1 = a.to_image(*part[0])
+        q2 = a.to_image(*part[1])
         pad = self._font_px() * 0.3
-        if ll["kind"] == "resistor":
+        if not ll.is_constant_current():
             # just above and to the right of the midpoint of the visible part of the line
             self._overlay_label(
-                    text=f"Rp = {ll['ra_kohm']:g} k{OHM}",
+                    text=f"Rp = {ll.ra_kohm:g} k{OHM}",
                     color=LOAD_LINE_COLOR,
                     position=lambda br: ((q1[0] + q2[0]) / 2 + pad, (q1[1] + q2[1]) / 2 - pad - br.height()))
         else:
             # above the right-hand end of the line
             right = q2 if q2[0] >= q1[0] else q1
             self._overlay_label(
-                    text=f"Ip = {ll['current_ma']:g} mA",
+                    text=f"Ip = {ll.current_ma:g} mA",
                     color=LOAD_LINE_COLOR,
                     position=lambda br: (right[0] - br.width() - pad, right[1] - pad - br.height()))
+
+    def _draw_bias_point(self, point: BiasPoint) -> None:
+        """The bias point: a dot in the load line's color, slightly larger than the line is wide. It has the
+        same size on the screen at any zoom. While the load line is highlighted (its glow is the dot's color)
+        the dot has a white ring so that it still shows."""
+        r = BIAS_DOT_DIAMETER / 2  # screen pixels
+        dot = QGraphicsEllipseItem(-r, -r, 2 * r, 2 * r)
+        dot.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
+        dot.setPos(QPointF(*self._axes().to_image(volts=point.plate_V, ma=point.plate_mA)))
+        if self._load_line_highlighted:
+            dot.setPen(cosmetic_pen(color=BIAS_DOT_RING_COLOR, width=BIAS_DOT_RING_WIDTH))
+        else:
+            dot.setPen(QPen(Qt.PenStyle.NoPen))
+        dot.setBrush(QBrush(LOAD_LINE_COLOR))
+        dot.setZValue(Z_BIAS_POINT)
+        self.scene.addItem(dot)
+        self._items.append(dot)
 
     def _draw_power_curve(self, watts: float) -> None:
         """Draw I(mA) = 1000 * P / V, clipped to the plot rectangle (the label is not clipped)."""
