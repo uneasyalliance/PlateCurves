@@ -41,8 +41,7 @@ def _wrong_format(data: JsonDict, kind: FileKind) -> list[str] | None:
 
     other = next((k for k in SAVED_KINDS if k.format == fmt), None)
     if other is not None:
-        return [
-                f"this is {other.description} file, but a {kind.key} file was expected "
+        return [f"this is {other.description} file, but a {kind.key} file was expected "
                 f"(format is {fmt!r}, expected {kind.format!r})"]
 
     return [f"wrong file format: format is {fmt!r}, expected {kind.format!r}"]

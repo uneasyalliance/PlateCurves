@@ -90,8 +90,7 @@ class AxisCalibration:
         (ux, uy), (vx, vy) = self.directions()
         fx = self.ox + self.x_len * ux + self.y_len * vx
         fy = self.oy + self.x_len * uy + self.y_len * vy
-        return [
-                (self.ox, self.oy),
+        return [(self.ox, self.oy),
                 self.x_end(),
                 (fx, fy),
                 self.y_end()]
@@ -117,8 +116,7 @@ class AxisCalibration:
         dx, dy = px - self.ox, py - self.oy
         s = dx * ux + dy * uy
         t = dx * vx + dy * vy
-        return (
-                self.x0 + s / self.x_len * (self.x1 - self.x0),
+        return (self.x0 + s / self.x_len * (self.x1 - self.x0),
                 self.y0 + t / self.y_len * (self.y1 - self.y0))
 
     def contains(self, px: float, py: float) -> bool:

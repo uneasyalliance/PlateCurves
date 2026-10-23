@@ -221,12 +221,7 @@ class MainWindow(QMainWindow):
                 available_height=screen.height())
         left = screen.x() + (screen.width() - w) // 2
         top = screen.y() + WINDOW_FRAME_HEIGHT + (screen.height() - WINDOW_FRAME_HEIGHT - h) // 2
-        self.setGeometry(
-                QRect(
-                        left,
-                        top,
-                        w,
-                        h))
+        self.setGeometry(QRect(left, top, w, h))
 
     def closeEvent(self, event: QCloseEvent) -> None:
         if self._maybe_save():
@@ -287,11 +282,10 @@ class MainWindow(QMainWindow):
 
         m = 0.15 * max(img.width(), img.height())
         self.scene.setSceneRect(
-                QRectF(
-                        -m,
-                        -m,
-                        img.width() + 2 * m,
-                        img.height() + 2 * m))
+                QRectF(-m,
+                       -m,
+                       img.width() + 2 * m,
+                       img.height() + 2 * m))
         self.view.resetTransform()
         self.fit_to_window()
         self._update_title()

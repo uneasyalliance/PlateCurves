@@ -60,17 +60,17 @@ class ViewAnimator:
         start_center = view.mapToScene(view.viewport().rect().center())
         start = (start_center.x(), start_center.y())
         end_scale = fit * magnification
-        end = (
-                anchored_center(
-                        low=bounds.left(),
-                        high=bounds.right(),
-                        half=size.width() / 2 / end_scale,
-                        where=x),
-                anchored_center(
-                        low=bounds.top(),
-                        high=bounds.bottom(),
-                        half=size.height() / 2 / end_scale,
-                        where=y))
+        end_x = anchored_center(
+                low=bounds.left(),
+                high=bounds.right(),
+                half=size.width() / 2 / end_scale,
+                where=x)
+        end_y = anchored_center(
+                low=bounds.top(),
+                high=bounds.bottom(),
+                half=size.height() / 2 / end_scale,
+                where=y)
+        end = (end_x, end_y)
 
         def step(t: float) -> None:
             scale, cx, cy = blend_view(

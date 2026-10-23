@@ -31,11 +31,10 @@ def place_popup(dlg: QDialog, near: QPoint | None, clearance: int) -> None:
     x, y = popup_position(
             point=(near.x(), near.y()),
             size=(dlg.width(), dlg.height() + WINDOW_FRAME_HEIGHT),
-            area=(
-                    area.left(),
-                    area.top(),
-                    area.right(),
-                    area.bottom()),
+            area=(area.left(),
+                  area.top(),
+                  area.right(),
+                  area.bottom()),
             clearance=clearance)
     dlg.move(round(x), round(y))
 

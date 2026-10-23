@@ -10,8 +10,7 @@ def mouse_help_rows(platform: str) -> list[tuple[str, str | None]]:
     platform (a sys.platform value). A row whose second item is None is a bold heading."""
     mac = platform == "darwin"
     windows = platform.startswith("win")
-    rows = [
-            ("Click", "Pick a point (when requested)"),
+    rows = [("Click", "Pick a point (when requested)"),
             ("Space + drag", "Pan the image"),
             ("Wheel", "Vertical scroll"),
             ("Shift + wheel", "Horizontal scroll"),
@@ -35,8 +34,7 @@ def keyboard_help_rows(key: Callable[[Shortcut], str]) -> list[tuple[str, str]]:
     def keys(shortcuts: Iterable[Shortcut]) -> str:
         return " or ".join(dict.fromkeys(key(k) for k in shortcuts))  # without repeats
 
-    rows = [
-            ("Arrow keys", "Scroll"),
+    rows = [("Arrow keys", "Scroll"),
             ("Page Up / Down", "Scroll a page"),
             ("Space", "Hold and drag to pan"),
             ("Esc", "Cancel multi-step operation"),

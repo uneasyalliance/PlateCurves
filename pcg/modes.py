@@ -298,20 +298,18 @@ class TemplateMode(ImageMode):
         # The Load Line menu (drawing a load line needs axes) appears once the axes are defined
         if d.axes is None:
             return MenuState(
-                    menus=(
-                            "file",
-                            "graph",
-                            "view",
-                            "help"),
+                    menus=("file",
+                           "graph",
+                           "view",
+                           "help"),
                     close=True)
 
         return MenuState(
-                menus=(
-                        "file",
-                        "graph",
-                        "load_line",
-                        "view",
-                        "help"),
+                menus=("file",
+                       "graph",
+                       "load_line",
+                       "view",
+                       "help"),
                 can_draw=True,
                 close=True)
 
@@ -365,8 +363,7 @@ class TemplateMode(ImageMode):
             return super().context_menu_entries(global_pos)
 
         name = AXIS_POINT_NAMES[near]
-        return [
-                MenuEntry(f"Edit {name}", lambda: tool.edit_axis_point(near)),
+        return [MenuEntry(f"Edit {name}", lambda: tool.edit_axis_point(near)),
                 MenuEntry(f"Select new {name}", lambda: tool.select_new_axis_point(near))]
 
     def start_define_axes(self) -> None:
@@ -414,12 +411,11 @@ class LoadLineMode(ImageMode):
     def menu_state(self) -> MenuState:
         d = self.host.doc
         return MenuState(
-                menus=(
-                        "file",
-                        "graph",
-                        "load_line",
-                        "view",
-                        "help"),
+                menus=("file",
+                       "graph",
+                       "load_line",
+                       "view",
+                       "help"),
                 can_draw=d.axes is not None,
                 clear_load_line=d.load_line is not None,
                 close=True)

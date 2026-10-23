@@ -74,32 +74,15 @@ class TempItems:
         cross-hairs are children of the circle, so they go when it goes."""
         r = MARKER_SIZE / 2  # screen pixels
         pen = cosmetic_pen(color=MARKER_COLOR, width=2)
-        m = QGraphicsEllipseItem(
-                -r,
-                -r,
-                2 * r,
-                2 * r)
+        m = QGraphicsEllipseItem(-r, -r, 2 * r, 2 * r)
         m.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
         m.setPos(pt)
         m.setPen(pen)
         m.setZValue(Z_MARKER)
         for x1, y1, x2, y2 in (
-                (
-                        -r,
-                        0,
-                        r,
-                        0),
-                (
-                        0,
-                        -r,
-                        0,
-                        r)):
-            QGraphicsLineItem(
-                    x1,
-                    y1,
-                    x2,
-                    y2,
-                    m).setPen(pen)
+                (-r, 0, r, 0),
+                (0, -r, 0, r)):
+            QGraphicsLineItem(x1, y1, x2, y2, m).setPen(pen)
         self.scene.addItem(m)
         self.items.append(m)
         return m
@@ -354,8 +337,7 @@ class SelectNewTool:
         """The axes with the point being moved put at scene position `pt`."""
         original, which = self.original, self.which
         assert original is not None and which is not None
-        move = {
-                "origin": original.with_origin_at,
+        move = {"origin": original.with_origin_at,
                 "x": original.with_x_end_at,
                 "y": original.with_y_end_at}[which]
         return move(pt.x(), pt.y())

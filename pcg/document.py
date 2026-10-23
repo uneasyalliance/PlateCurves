@@ -93,6 +93,11 @@ class Document:
                         "b_plus_v": float(ll["b_plus_v"])}
             else:
                 load_line = {"kind": "current", "current_ma": float(ll["current_ma"])}
+
+        if kind.has_load_line:
+            base_template = data.get("template_path", default.base_template)
+        else:
+            base_template = os.path.abspath(path)
         return cls(
                 image_path=data["image_path"],
                 image_sha256=data["image_sha256"],
@@ -100,9 +105,7 @@ class Document:
                 axes_visible=data.get("axes_visible", default.axes_visible),
                 **limits,
                 load_line=load_line,
-                base_template=(
-                        data.get("template_path", default.base_template) if kind.has_load_line else os.path.abspath(
-                                path)),
+                base_template=base_template,
                 title_name=os.path.basename(path),
                 file_paths={kind.key: path})
 

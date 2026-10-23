@@ -10,11 +10,7 @@ def nice_step(span: float, target: int = 8) -> float:
     """A round step (1, 2, 5 or 10 times a power of 10) that divides `span` into about `target` parts."""
     raw = abs(span) / target
     mag = 10 ** math.floor(math.log10(raw))
-    for m in (
-            1,
-            2,
-            5,
-            10):
+    for m in (1, 2, 5, 10):
         if raw <= m * mag:
             return m * mag
     return 10 * mag
@@ -86,8 +82,7 @@ def clip_segment(
                 return None
 
             t1 = min(t1, r)
-    return (
-            x1 + t0 * dx,
+    return (x1 + t0 * dx,
             y1 + t0 * dy,
             x1 + t1 * dx,
             y1 + t1 * dy)

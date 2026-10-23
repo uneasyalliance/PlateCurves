@@ -100,12 +100,7 @@ class OverlayRenderer:
             x2: float,
             y2: float,
             pen: QPen) -> QGraphicsLineItem:
-        item = self.scene.addLine(
-                x1,
-                y1,
-                x2,
-                y2,
-                pen)
+        item = self.scene.addLine(x1, y1, x2, y2, pen)
         item.setZValue(Z_LINE)
         self._items.append(item)
         return item
@@ -174,8 +169,7 @@ class OverlayRenderer:
             """Tick line and label position for data value `v`; `br` is the label's bounding rectangle."""
             x, y = a.to_image(volts=v, ma=a.y0)
             lx, ly = x + (tick + pad) * xo, y + (tick + pad) * yo
-            line = (
-                    x,
+            line = (x,
                     y,
                     x + tick * xo,
                     y + tick * yo)
@@ -185,8 +179,7 @@ class OverlayRenderer:
             """Tick line and label position for data value `v`; `br` is the label's bounding rectangle."""
             x, y = a.to_image(volts=a.x0, ma=v)
             lx, ly = x - (tick + pad) * ux, y - (tick + pad) * uy
-            line = (
-                    x,
+            line = (x,
                     y,
                     x - tick * ux,
                     y - tick * uy)

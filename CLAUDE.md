@@ -39,6 +39,15 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
     one item per line; a three-item list that has to split for any reason is also one item per line.
   - A bracketed group of three or fewer items that fits within 120 columns stays on one line; do not break after
     the opening bracket just to put the items on a continuation line.
+  - A group that has to be split and whose first item can start right after the opening bracket at no more than 8
+    columns from the start of the line does so (`rows = [("a", 1),` / `return (x,`); the other items go on the
+    following lines, lined up with the first item (indented 8, or 6 or 7 when the first item starts there; when it would start
+    at column 4 or 5, pad with 1 or 2 spaces after the bracket so it starts at 6: `fail( f"..."`). Otherwise the break goes right after the opening bracket. No line ends in a lone
+    opening bracket of a parenthesised or literal group, and no bracket starts a line by itself.
+  - A group of up to 6 items, each at most 4 characters long (quote characters and spaces count as half a character) and without brackets inside,
+    is never split just for its own sake: `QColor(170, 170, 170, 130)`, `for m in (1, 2, 5, 10)`.
+  - Subscripts (`tuple[float, float, float, float]`) are not split by the item count.
+  - A condition or expression that is too long breaks before `and`, `or` or `|`, the lines at the same indent.
   - Blank line after an early `return`; after a `raise` that is not at the end of a function; after a whole
     try/except (after its last clause) that is not at the end of a function.
   - An if/elif/else chain next to another chain, a plain `if`, or a `for`/`while`/`try` has a blank line between

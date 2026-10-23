@@ -106,9 +106,8 @@ def load_saved_document(parent: QWidget, kind: FileKind, path: str) -> tuple[Doc
         return None
     except Exception as exc:  # a bug in the program, not a bad file: say where
         frame = traceback.extract_tb(exc.__traceback__)[-1]
-        fail(
-                f"Unexpected program error: {type(exc).__name__}: {exc}\n"
-                f"(in {frame.name}, line {frame.lineno})")
+        fail( f"Unexpected program error: {type(exc).__name__}: {exc}\n"
+              f"(in {frame.name}, line {frame.lineno})")
         return None
 
     return doc, img

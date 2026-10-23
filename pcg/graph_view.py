@@ -147,9 +147,8 @@ class GraphView(QGraphicsView):
         if event.type() == QEvent.Type.Leave:
             self.pointer_left.emit()
             self.left_viewport.emit()
-        elif (
-                event.type() == QEvent.Type.NativeGesture
-                and gesture.gestureType() == Qt.NativeGestureType.ZoomNativeGesture):
+        elif (event.type() == QEvent.Type.NativeGesture
+              and gesture.gestureType() == Qt.NativeGestureType.ZoomNativeGesture):
             self.zoom_by(1.0 + gesture.value())  # trackpad pinch
             event.accept()
             return True
