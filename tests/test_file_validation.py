@@ -52,6 +52,12 @@ for kind in (T, G):  # round trip, and the ways a file can be wrong
 assert any("no axis definitions" in p for p in validate_document(
     dict(mini(G.format), load_line={"kind": "current", "current_ma": 1.0}), G))
 
+for kind in (T, G):  # a template or graph file without axes is invalid (and so can never be opened into a mode)
+    for no_axes in (dict(mini(kind.format)), dict(mini(kind.format), axes=None)):
+        assert any("no axis definitions" in p for p in validate_document(no_axes, kind)), (kind.key, no_axes)
+    assert validate_document(dict(mini(kind.format), axes=data["axes"]), kind) == []
+    assert any("axes must be an object" in p for p in validate_document(dict(mini(kind.format), axes=[1]), kind))
+
 assert any("unknown kind" in p for p in validate_document(
     dict(mini(G.format), axes=data["axes"], load_line={"kind": ["x"]}), G))  # not a text value: still a message
 ends = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0).data_ends(level)
@@ -86,6 +92,18 @@ assert validate_document(saved, G) == []
 saved["load_line"]["bias_point"]["plate_mA"] = 5.5
 assert any("not on the load line" in p for p in validate_document(saved, G))
 
+# a load line with no useful part inside the plot is an error (a constant current line along an edge too)
+off = json.loads(json.dumps(graph.to_dict(G)))
+assert validate_document(off, G) == []
+for bad_line in (dict(kind="current", current_ma=60.0), dict(kind="current", current_ma=50.0),
+                 dict(kind="resistor", ra_kohm=2.0, b_plus_v=1000.0),
+                 dict(kind="resistor", ra_kohm=2.0, b_plus_v=-5.0)):
+    off["load_line"] = bad_line
+    assert any("completely off the graph" in p for p in validate_document(off, G)), bad_line
+for fine_line in (dict(kind="current", current_ma=49.0), dict(kind="resistor", ra_kohm=2.0, b_plus_v=300.0)):
+    off["load_line"] = fine_line
+    assert validate_document(off, G) == [], fine_line
+
 # the model: snapping along the visible part, the point at a current, and "on the line"
 part = res.visible_part(level)
 assert part == ((150.0, 50.0), (250.0, 0.0)), part
@@ -95,6 +113,13 @@ assert not res.contains(BiasPoint(plate_V=170.0, plate_mA=41.0))
 assert BiasPoint(plate_V=200.0, plate_mA=50.0).power_watts() == 10.0
 assert LoadLine.resistor(ra_kohm=2.0, b_plus_v=1000.0).visible_part(level) is None  # all above the plot
 assert LoadLine.constant_current(current_ma=500.0).visible_part(level) is None  # above the plot
+# is_visible: a useful part strictly inside the plot (not on an edge, not touching a corner, not a sliver)
+assert LoadLine.constant_current(current_ma=5.0).is_visible(level)
+assert not any(LoadLine.constant_current(current_ma=i).is_visible(level) for i in (0.0, 50.0, 60.0, -1.0))
+assert LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0).is_visible(level)
+assert not LoadLine.resistor(ra_kohm=2.0, b_plus_v=1000.0).is_visible(level)  # all above the plot
+assert not LoadLine.resistor(ra_kohm=2.0, b_plus_v=400.0).is_visible(level)  # touches only the corner (300 V, 50 mA)
+assert not LoadLine.resistor(ra_kohm=1.0, b_plus_v=0.2).is_visible(level)  # a sliver at the origin
 print("document and files: ok")
 
 assert "PySide6" not in sys.modules, "a logic module imported Qt"

@@ -178,6 +178,7 @@ w3 = make_window(S.LOAD_LINE, modified=True, image_path="/x", image_sha256="a",
 dialog["path"] = os.path.join(tmp, "g1.pcg")
 w3.save()
 assert json.load(open(dialog["path"]))["format"] == GRAPH_FILE.format and "graph" in w3.doc.file_paths
+real_write_document = mw.write_document
 mw.write_document = lambda parent, doc, kind, path: False  # a failed write changes nothing
 w4 = make_window(S.TEMPLATE, modified=True)
 dialog["path"] = os.path.join(tmp, "nope.pcg_tmpl")
@@ -188,10 +189,6 @@ print("save: ok")
 # ================================================================ unsaved changes
 w = make_window(S.TEMPLATE, modified=False)
 assert w._maybe_save() is True
-w = make_window(S.TEMPLATE, axes=None, modified=True)  # can't be saved: discard or cancel only
-for answer, result in ((Btn.Discard, True), (Btn.Cancel, False)):
-    QMessageBox.question = staticmethod(lambda *a, **k: answer)
-    assert w._maybe_save() is result
 w = make_window(S.TEMPLATE, modified=True)
 QMessageBox.question = staticmethod(lambda *a, **k: Btn.Cancel)
 assert w._maybe_save() is False
@@ -203,6 +200,32 @@ assert w._maybe_save() is True  # saved
 w.doc.modified = True
 w.save = lambda: None
 assert w._maybe_save() is False  # the save was cancelled or failed
+
+# a load line graph without a load line is not saved: the user is told, nothing is written or asked
+MSGS.clear()
+w5 = make_window(S.LOAD_LINE, modified=True, image_path="/x", image_sha256="a")
+dialog["asked"].clear()
+dialog["path"] = os.path.join(tmp, "noline.pcg")
+mw.write_document = real_write_document
+for command in (w5.save, w5.save_as):
+    command()
+    assert MSGS[-1][0] == "Cannot save" and "DC load line" in MSGS[-1][1], MSGS
+assert len(MSGS) == 2 and dialog["asked"] == [] and not os.path.exists(dialog["path"])
+assert w5.doc.modified and w5.doc.file_paths == {}
+w5.doc.file_paths["graph"] = dialog["path"]  # (a name already chosen makes no difference)
+w5.save()
+assert len(MSGS) == 3 and not os.path.exists(dialog["path"])
+w5.doc.load_line = LoadLine.constant_current(current_ma=3.0)  # with a line it saves
+w5.save()
+assert len(MSGS) == 3 and os.path.exists(dialog["path"]) and not w5.doc.modified
+# closing with unsaved changes offers only discard / cancel, without the extra popup
+w6 = make_window(S.LOAD_LINE, modified=True)
+asked_texts = []
+QMessageBox.question = staticmethod(lambda parent, title, text, *a, **k: asked_texts.append(text) or Btn.Cancel)
+assert w6._maybe_save() is False
+assert asked_texts[-1].endswith("can't be saved without a DC load line.\nDiscard your changes?"), asked_texts
+QMessageBox.question = staticmethod(lambda *a, **k: Btn.Discard)
+assert w6._maybe_save() is True
 print("unsaved changes: ok")
 
 # ================================================================ close
@@ -296,7 +319,6 @@ assert menu(S.TEMPLATE, level, at=(100, 395)) == GENERAL  # beyond the circle's 
 # Load Line mode has no axis point menu: on a point it is the general menu
 assert menu(S.LOAD_LINE, level, pw=True, at=(60, 395))[:4] == [
     "Show axes", "--", "Remove max power", "Show max power curve"]
-assert menu(S.LOAD_LINE, None)[0] == "Define max power"  # no axes: nothing but the grayed-out items
 assert menu(S.EMPTY, level) is None
 assert menu(S.TEMPLATE, level, picking=True) is None  # not while picking
 for st in (S.TEMPLATE, S.LOAD_LINE):  # nothing ever offers to remove the axes

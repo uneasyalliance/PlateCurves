@@ -56,10 +56,13 @@ for mode_id, can_save_as, kind in [
     m = make_host(mode_id).mode
     assert (m.mode_id, m.can_save_as(), m.save_kind()) == (mode_id, can_save_as, kind), mode_id
 assert make_host(S.TEMPLATE, axes=None).mode.can_save_as() is False  # a template needs its axes
-assert make_host(S.LOAD_LINE, axes=None).mode.can_save_as() is True
 assert make_host(S.EMPTY).mode.start_load_line() is False
 assert make_host(S.LOAD_LINE).mode.start_load_line() is True
-assert make_host(S.LOAD_LINE, axes=None).mode.start_load_line() is False
+try:  # Load Line mode is never entered without axes (opening a file without them is refused by validation)
+    make_host(S.LOAD_LINE, axes=None)
+    raise SystemExit("Load Line mode without axes was accepted")
+except AssertionError:
+    pass
 print("capabilities: ok")
 
 # ---------------------------------------------------------------- the tools each mode owns
@@ -89,7 +92,6 @@ assert make_host(S.LOAD_LINE, load_line=res).mode.menu_state() == MenuState(
 off_plot = LoadLine.constant_current(current_ma=500.0)  # no part of it in the plot: nothing to put a point on
 assert make_host(S.LOAD_LINE, load_line=off_plot).mode.menu_state() == MenuState(
     menus=ALL, can_draw=True, clear_load_line=True, close=True)
-assert make_host(S.LOAD_LINE, axes=None).mode.menu_state().can_draw is False
 
 
 def graph(mode_id, **kw):
@@ -110,8 +112,6 @@ assert graph(S.LOAD_LINE, power_watts=2.0, power_visible=False, axes_visible=Fal
     ("Show axes", True, False), None, ("Remove max power", True, None), ("Show max power curve", True, False), None,
     ("Define max voltage", True, None), ("Show max voltage line", False, True), None,
     ("Define max current", True, None), ("Show max current line", False, True)]
-assert [e and e[0] for e in graph(S.LOAD_LINE, axes=None)][:2] == ["Define max power", "Show max power curve"]
-assert not any(e and e[1] for e in graph(S.LOAD_LINE, axes=None) if e and e[0].startswith("Define"))  # no axes yet
 print("menu states: ok")
 
 # ---------------------------------------------------------------- the title of a changed fresh image
@@ -170,6 +170,8 @@ assert make_host(S.EMPTY).mode.context_menu_entries("pos") == []
 for mode_id in (S.TEMPLATE, S.LOAD_LINE):  # the general menu is exactly the Graph menu: same items, same state
     for kw in ({}, {"power_watts": 1.0, "max_current": 5.0, "current_visible": False, "axes_visible": False},
                {"axes": None}):
+        if mode_id is S.LOAD_LINE and kw.get("axes", True) is None:
+            continue  # (Load Line mode always has axes)
         h = make_host(mode_id, **kw)
         general = [e and (e.text, e.enabled, e.checked) for e in h.mode.context_menu_entries("pos")]
         assert general == [e and (e.text, e.enabled, e.checked) for e in h.mode.graph_menu_entries()], (mode_id, kw)

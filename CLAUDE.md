@@ -208,6 +208,19 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
     nothing.
 
 ## File formats (JSON, image not embedded)
+- A load line must show on the graph: `LoadLine.is_visible(axes)` (a visible part at least `MIN_VISIBLE_PIXELS` long whose middle
+  is strictly inside the plot, so not along an edge or touching a corner). The draw popups refuse such a line through
+  `ask_numbers(check=)` (`LoadLineTool._off_graph_problem`), and `validate_document` reports a loaded one as
+  "the load line is completely off the graph" (so the app never has to draw an invisible line).
+- A load line graph (`.pcg`) is never saved without a DC load line: Save and Save As stay available, but `mode.save_problem()`
+  (Load Line mode: `NO_LOAD_LINE_TO_SAVE`, a `SaveProblem(reason, hint)`) makes the window show a "Cannot save" popup first
+  and write nothing. Any change in Load Line mode (including show / hide) counts, so closing, quitting or opening another
+  file asks "... has been modified, but can't be saved without a DC load line. Discard your changes?" (Discard / Cancel
+  only); an unmodified graph closes without a question. Template files can't be edited after they are opened (to
+  change a template, define a new one from the image).
+- Axes are required: `validate_document` rejects a template or `.pcg` with no / null `axes` ("the file has no axis
+  definitions"), so Load Line mode is never entered without axes (`LoadLineMode.__init__` asserts it, and the mode has no
+  "no axes" branches). A template without axes can't be saved (Save and Save As are grayed out).
 - Files are written as standard indented JSON (`json.dump(..., indent=2)` plus a final newline), not in the project's
   own code layout style; the reader ignores whitespace, so older single-line files still load.
 - Required: `format`, `version`, `image_path`, `image_sha256`. Everything else defaults to the

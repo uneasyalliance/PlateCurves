@@ -49,6 +49,16 @@ assert h.doc.load_line == LoadLine.constant_current(current_ma=5.0)
 assert h.status[-1] == "Constant current load line drawn at 5 mA."
 tool.clear()
 assert h.doc.load_line is None and h.status[-1] == "DC load line deleted."
+# the popups refuse a line that would not show on the graph (here 0-400 V, 0-100 mA)
+asked = []
+llt.ask_numbers = lambda **k: asked.append(k) or None
+tool.draw_resistor()
+check = asked[-1]["check"]
+assert check([2.0, 300.0]) is None and "No part" in check([0.1, 1000.0])
+tool.draw_constant_current()
+check = asked[-1]["check"]
+assert check([50.0]) is None and check([0.0]) is not None and check([100.0]) is not None
+assert "above 0 and below 100 mA" in check([150.0])
 llt.ask_numbers = lambda **k: None  # cancelled: nothing is drawn
 tool.draw_constant_current()
 assert h.doc.load_line is None

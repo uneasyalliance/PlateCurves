@@ -1,6 +1,7 @@
 """The DC load line and its bias point: the data, and the calculations on it. No Qt."""
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 from .aliases import JsonDict, Point
@@ -10,6 +11,8 @@ from .geometry import axis_value_decimals, clip_segment, fmt_fixed
 # How far a bias point may be from its load line and still count as on it, as a fraction of the
 # larger of the currents involved (or of 1 mA, if both are smaller)
 ON_LINE_TOLERANCE = 1e-6
+# A load line shorter than this (image pixels) inside the plot rectangle is as good as not there
+MIN_VISIBLE_PIXELS = 3.0
 
 
 @dataclass(frozen=True)
@@ -122,6 +125,22 @@ class LoadLine:
             return None
 
         return (seg[0], seg[1]), (seg[2], seg[3])
+
+    def is_visible(self, axes: AxisCalibration) -> bool:
+        """True if a useful part of the line is inside the plot rectangle: at least MIN_VISIBLE_PIXELS long, and
+        not just along an edge or touching a corner (the middle of that part is strictly inside)."""
+        part = self.visible_part(axes)
+        if part is None:
+            return False
+
+        (v1, i1), (v2, i2) = part
+        x1, y1 = axes.to_image(volts=v1, ma=i1)
+        x2, y2 = axes.to_image(volts=v2, ma=i2)
+        if math.hypot(x2 - x1, y2 - y1) < MIN_VISIBLE_PIXELS:
+            return False
+
+        x_lo, y_lo, x_hi, y_hi = axes.data_range()
+        return x_lo < (v1 + v2) / 2 < x_hi and y_lo < (i1 + i2) / 2 < y_hi
 
     def point_at_fraction(self, axes: AxisCalibration, fraction: float) -> BiasPoint | None:
         """The point `fraction` (0..1) of the way along the visible part of the line, from the

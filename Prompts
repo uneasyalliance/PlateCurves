@@ -285,7 +285,32 @@ tweaks to bias point feature:
 --------
 I would like the data files to be saved in a more readable json form. Use fairly standard formatting choices, not my custom python choices. Use a 2 character indent when indenting. Plan without implementing.
 --------
+I think I found a bug in the logic for template vs. load line file types:
+1. I load an existing template
+2. Title bar file name displayed as "(Untitled)"
+3. I make a change (in this case, hide the axes)
+4. CMD-S to save, I give it a name
+5. It saves as a .pcg file, which has "load_line": null
 
-FUTURE:
-AC load line
-mark operating point
+So I think the fix is either
+
+1. opening a template file does not immediately enter LoadLine mode
+allowing to modify the template
+2. don't allow saving a .pcg file that doesn't have a load line
+defined, which is the bare minimum useful load line file.
+
+give your analysis without implementing.
+--
+ think the user flow of open template -> user is now editing .pcg file
+ will be the common scenario, so I think that precludes option 1.  We
+ should prevent saving a .pcg file without a load line. Since this
+ should be atypical, to keep the UI more obvious, let's keep the save
+ commands available, but show a popup and don't save if a load-line is
+ not defined. Any holes in this logic?
+ ---
+ I think you said this, but A file with no axes defined should fail to load with a validation
+ error.
+ Answers to questions:
+ 1. 
+ 2. Yes
+  

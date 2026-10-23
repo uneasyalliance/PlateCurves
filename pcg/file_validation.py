@@ -2,7 +2,7 @@
 from collections.abc import Sequence
 
 from .aliases import JsonDict
-from .axis_calibration import AXIS_FIELDS
+from .axis_calibration import AXIS_FIELDS, AxisCalibration
 from .electrical_limits import ELECTRICAL_LIMITS
 from .filekinds import SAVED_KINDS, FileKind
 from .load_line_model import LoadLine
@@ -85,10 +85,10 @@ def _basic_problems(data: JsonDict, kind: FileKind) -> list[str]:
 
 def _axes_problems(axes: object) -> list[str]:
     if axes is None:
-        return []
+        return ["the file has no axis definitions"]  # a template or load line graph is useless without them
 
     if not isinstance(axes, dict):
-        return ["axes must be an object or null"]
+        return ["axes must be an object"]
 
     return _field_problems(
             "axes",
@@ -138,6 +138,20 @@ def _bias_point_problems(bias_point: object) -> list[str]:
             numeric=BIAS_POINT_FIELDS)
 
 
+def _off_graph_problems(axes: JsonDict, load_line: JsonDict) -> list[str]:
+    """A problem if the load line has no useful part inside the plot rectangle (both must already be well formed)."""
+    try:
+        calibration = AxisCalibration(**{k: float(v) for k, v in axes.items()})
+        calibration.validate()
+    except ValueError:
+        return []  # unusable axes are reported when the file is loaded
+
+    if LoadLine.from_dict(load_line).is_visible(calibration):
+        return []
+
+    return ["load_line: the load line is completely off the graph"]
+
+
 def validate_document(data: object, kind: FileKind) -> list[str]:
     """Check the structure of a loaded template / .pcg file (kind is TEMPLATE_FILE or GRAPH_FILE).
     Returns a list of human-readable problems (empty if the file is well formed)."""
@@ -153,6 +167,6 @@ def validate_document(data: object, kind: FileKind) -> list[str]:
     problems += _axes_problems(axes)
     if kind.has_load_line and data.get("load_line") is not None:
         problems += _load_line_problems(data["load_line"])
-        if axes is None:
-            problems.append("the file has a load line but no axis definitions")
+        if not problems and isinstance(axes, dict):
+            problems += _off_graph_problems(axes, data["load_line"])
     return problems

@@ -40,6 +40,19 @@ UNTITLED_TEMPLATE = "(Untitled template)"
 UNTITLED_GRAPH = "(Untitled)"
 
 
+class SaveProblem(NamedTuple):
+    """Why a document can't be saved now."""
+
+    reason: str  # ends the sentence "This file can't be saved ..."
+    hint: str  # what to do about it
+
+
+# A load line graph is not saved without a load line
+NO_LOAD_LINE_TO_SAVE = SaveProblem(
+        reason="without a DC load line",
+        hint="Use Load Line > Draw DC Load Line first.")
+
+
 class MenuEntry(NamedTuple):
     """One item of a menu built from the modes' answers (the Graph menu and the right-click menus)."""
 
@@ -88,6 +101,11 @@ class EmptyMode:
 
     def save_kind(self) -> FileKind | None:
         """The kind of file this mode saves (None if it saves nothing)."""
+        return None
+
+    def save_problem(self) -> SaveProblem | None:
+        """Why the document can't be saved now, or None if it can. (Saving stays available in the menus; the
+        window tells the user instead of saving.)"""
         return None
 
     def document_modified(self) -> None:
@@ -423,6 +441,7 @@ class LoadLineMode(ImageMode):
 
     def __init__(self, host: MainWindow) -> None:
         super().__init__(host)
+        assert host.doc.axes is not None  # a template or .pcg file always has axes (see validate_document)
         self.load_lines = LoadLineTool(host)
 
     def reset(self) -> None:
@@ -431,14 +450,14 @@ class LoadLineMode(ImageMode):
     def menu_state(self) -> MenuState:
         d = self.host.doc
         line = d.load_line
-        shown = line is not None and d.axes is not None and line.visible_part(d.axes) is not None
+        shown = line is not None and d.axes is not None and line.is_visible(d.axes)
         return MenuState(
                 menus=("file",
                        "graph",
                        "load_line",
                        "view",
                        "help"),
-                can_draw=d.axes is not None,
+                can_draw=True,
                 clear_load_line=line is not None,
                 select_bias_point=shown,
                 set_bias_by_current=shown and line is not None and not line.is_constant_current(),
@@ -447,6 +466,12 @@ class LoadLineMode(ImageMode):
 
     def save_kind(self) -> FileKind:
         return GRAPH_FILE
+
+    def save_problem(self) -> SaveProblem | None:
+        if self.host.doc.load_line is None:
+            return NO_LOAD_LINE_TO_SAVE
+
+        return None
 
     def on_click(self, pt: QPointF) -> None:
         if self.load_lines.picking:

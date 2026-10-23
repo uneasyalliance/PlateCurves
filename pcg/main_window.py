@@ -197,13 +197,13 @@ class MainWindow(QMainWindow):
             return True
 
         name = self.doc.title_name or "The current file"
-        if not self._can_save():
-            # Modified, but it can't be saved (template without axes): only discard or cancel
+        problem = self.mode.save_problem()
+        if problem is not None:
+            # Saving would be refused: only discard or cancel
             answer = QMessageBox.question(
                     self,
                     "Unsaved changes",
-                    f"{name} has been modified, but a template can't be saved without axes defined.\n"
-                    "Discard your changes?",
+                    f"{name} has been modified, but can't be saved {problem.reason}.\nDiscard your changes?",
                     QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
                     QMessageBox.StandardButton.Cancel)
             return answer == QMessageBox.StandardButton.Discard
@@ -368,7 +368,7 @@ class MainWindow(QMainWindow):
     def save(self) -> None:
         """File > Save: write to the file this document already has a name for, without asking;
         an untitled document asks for a name first (like Save As)."""
-        if not self._can_save():
+        if not self._can_save() or self._save_refused():
             return
 
         kind = self._save_kind()
@@ -381,7 +381,7 @@ class MainWindow(QMainWindow):
 
     def save_as(self) -> None:
         """File > Save As: ask for a file name (warning before replacing an existing file)."""
-        if not self._can_save_as():
+        if not self._can_save_as() or self._save_refused():
             return
 
         kind = self._save_kind()
@@ -389,6 +389,15 @@ class MainWindow(QMainWindow):
         path = ask_save_path(parent=self, kind=kind, default=self.doc.file_paths.get(kind.key, ""))
         if path:
             self._save_to(path)
+
+    def _save_refused(self) -> bool:
+        """True if the mode says the document can't be saved now: the user is told why (nothing is saved)."""
+        problem = self.mode.save_problem()
+        if problem is None:
+            return False
+
+        QMessageBox.warning(self, "Cannot save", f"This file can't be saved {problem.reason}.\n{problem.hint}")
+        return True
 
     def _save_to(self, path: str) -> None:
         kind = self._save_kind()

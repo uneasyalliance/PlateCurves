@@ -208,6 +208,19 @@ class LoadLineTool:
         self.host.commit(message="Bias point removed.")
 
     # ---- drawing the line
+    def _off_graph_problem(self, line: LoadLine) -> str | None:
+        """The warning for a load line that would not show on the graph (None if it would)."""
+        axes = self.host.doc.axes
+        assert axes is not None
+        if line.is_visible(axes):
+            return None
+
+        if line.is_constant_current():
+            _, low, _, high = axes.data_range()
+            return f"The current must be inside the graph: above {low:g} and below {high:g} mA."
+
+        return "No part of this load line is inside the graph."
+
     def draw_resistor(self) -> None:
         self._ask_and_set(
                 title="Resistor Loaded DC Load Line",
@@ -234,7 +247,8 @@ class LoadLineTool:
                 parent=self.host,
                 title=title,
                 fields=fields,
-                positive=True)
+                positive=True,
+                check=lambda values: self._off_graph_problem(make_line(values)))
         if vals is None:
             return
 
