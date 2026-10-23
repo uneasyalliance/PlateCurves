@@ -82,8 +82,7 @@ assert Document(axes=replace(level, visible=False)).axes_hidden()
 # the bias point is saved with the load line, only in graph files, and must be on the line
 res = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
 res.bias_point = BiasPoint(plate_V=150.0, plate_mA=50.0)
-assert res.to_dict()["bias_point"] == {
-    "plate_V": 150.0, "plate_mA": 50.0, "readout": {"shown": True, "dx": 0.0, "dy": 0.0, "background": "transparent"}}
+assert res.to_dict()["bias_point"] == {"plate_V": 150.0, "plate_mA": 50.0}
 assert LoadLine.from_dict(json.loads(json.dumps(res.to_dict()))) == res
 assert "bias_point" not in LoadLine.constant_current(current_ma=5.0).to_dict()
 graph = Document(image_path="/x.png", image_sha256="ab", axes=level, load_line=res)
@@ -107,13 +106,19 @@ assert validate_document(saved, G) == []
 saved["load_line"]["bias_point"]["plate_mA"] = 5.5
 assert any("not on the load line" in p for p in validate_document(saved, G))
 
-# the load line's label and the bias point's readout: shown or hidden, moved, with a background
+# the load line's label and the graph's data label (which belongs to the graph): shown or hidden, moved, backgrounds
 res.label = LabelDisplay(shown=False, placement=Placement(dx=-8.0, dy=3.5, background=Background.TRANSLUCENT))
-res.bias_point = BiasPoint(plate_V=150.0, plate_mA=50.0, readout=LabelDisplay(placement=Placement(dx=1.0, dy=2.0)))
 assert res.to_dict()["label"] == {"shown": False, "dx": -8.0, "dy": 3.5, "background": "translucent"}
 assert LoadLine.from_dict(json.loads(json.dumps(res.to_dict()))) == res
-styled = json.loads(json.dumps(Document(image_path="/x.png", image_sha256="ab", axes=level, load_line=res).to_dict(G)))
-assert validate_document(styled, G) == [] and Document.from_dict(styled, G, "/a/b.pcg").load_line == res
+data_label = LabelDisplay(shown=False, placement=Placement(dx=1.0, dy=2.0, background=Background.OPAQUE))
+styled = json.loads(json.dumps(Document(
+    image_path="/x.png", image_sha256="ab", axes=level, load_line=res, data_label=data_label).to_dict(G)))
+assert styled["data_label"] == {"shown": False, "dx": 1.0, "dy": 2.0, "background": "opaque"}
+assert validate_document(styled, G) == []
+back = Document.from_dict(styled, G, "/a/b.pcg")
+assert back.load_line == res and back.data_label == data_label
+assert "data_label" not in Document(axes=level, data_label=data_label).to_dict(T)  # templates have no graph data
+assert Document.from_dict(dict(styled, data_label=None), G, "/a/b.pcg").data_label == LabelDisplay()
 styled["load_line"]["label"] = {"dx": 5}  # only the given values; the others are the defaults
 assert validate_document(styled, G) == []
 assert Document.from_dict(styled, G, "/a/b.pcg").load_line.label == LabelDisplay(placement=Placement(dx=5.0))
@@ -121,14 +126,15 @@ for where, junk, word in (
         ("label", {"shown": "yes"}, "shown must be true or false"), ("label", {"dx": None}, "numbers"),
         ("label", {"background": 1}, "background"), ("label", [1], "object"),
         ("label", {"visibility": "shown"}, "unexpected"),
-        ("readout", {"shown": 0}, "shown must be true or false"), ("readout", {"dy": "2"}, "numbers")):
+        ("data_label", {"shown": 0}, "data_label: shown must be true or false"),
+        ("data_label", {"dy": "2"}, "numbers")):
     bad = json.loads(json.dumps(graph.to_dict(G)))
     if where == "label":
         bad["load_line"]["label"] = junk
     else:
-        bad["load_line"]["bias_point"]["readout"] = junk
+        bad["data_label"] = junk
     problems = validate_document(bad, G)
-    assert len(problems) == 1 and word in problems[0] and ("load_line" in problems[0]), (where, junk, problems)
+    assert len(problems) == 1 and word in problems[0] and (where in problems[0] or "label" in problems[0]), problems
 
 # a load line with no useful part inside the plot is an error (a constant current line along an edge too)
 off = json.loads(json.dumps(graph.to_dict(G)))

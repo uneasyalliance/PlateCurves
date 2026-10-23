@@ -1,4 +1,5 @@
-
+TODO revisit general right-click menu
+TODO can still save a .pcg with null load line, expected to save a template
 TODO add to if/else chain rule separate from a return
 ----
 Implement this with Python + PySide6. The units of the graph shall be "Plate Volts" on the X axis, and "Plate milliamps" on the Y axis. Give the user the following choices via menus: "Import graph image" which imports an image file of an electronic device, "Define axes" which allows the user to define the location and scale of the X and Y axes relative to the graph image by using mouse clicks and popups to type values, "Graph max power curve", which allows the user to input a max wattage which will then have its curve overlay the graph (in light gray), "Save Graph Template" which allows the user to save the work up to this point as a re-usable starting point. The "Define axes" menu selection should have 2 sub-menus "label axes" and "use existing labels", and of course only the "label axes" will add labels to the graph. Otherwise, the axis definitions will be used for later operations by the user, and should be saved with the graph template.

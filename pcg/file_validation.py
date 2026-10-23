@@ -189,12 +189,11 @@ def _bias_point_problems(bias_point: object) -> list[str]:
     if not isinstance(bias_point, dict):
         return ["load_line: bias_point must be an object or null"]
 
-    problems = _field_problems(
+    return _field_problems(
             "load_line bias_point",
-            {k: v for k, v in bias_point.items() if k != "readout"},
+            bias_point,
             fields=BIAS_POINT_FIELDS,
             numeric=BIAS_POINT_FIELDS)
-    return problems + _label_display_problems("load_line bias_point readout", bias_point.get("readout"))
 
 
 def _off_graph_problems(axes: JsonDict, load_line: JsonDict) -> list[str]:
@@ -222,6 +221,8 @@ def validate_document(data: object, kind: FileKind) -> list[str]:
         return wrong
 
     problems = _basic_problems(data, kind)
+    if kind.has_load_line:
+        problems += _label_display_problems("data_label", data.get("data_label"))
     axes = data.get("axes")
     problems += _axes_problems(axes)
     if kind.has_load_line and data.get("load_line") is not None:

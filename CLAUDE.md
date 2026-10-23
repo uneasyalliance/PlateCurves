@@ -226,8 +226,8 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
 - Required: `format`, `version`, `image_path`, `image_sha256`, `axes`. Everything else defaults to the
   fresh `Document()` value when missing: `max_power`, `max_voltage`, `max_current` (null = not defined, else an object:
   the value as `watts` / `plate_V` / `plate_mA`, plus optional `visibility` and `label`, see "Display data");
-  `.pcg` also `template_path`, `load_line` (`{kind, ra_kohm, b_plus_v}` or `{kind, current_ma}`, plus optional `label`
-  and an optional `bias_point`: `{plate_V, plate_mA}` plus optional `readout`).
+  `.pcg` also `template_path`, `data_label` (a label display), `load_line` (`{kind, ra_kohm, b_plus_v}` or
+  `{kind, current_ma}`, plus optional `label` and an optional `bias_point`: `{plate_V, plate_mA}`).
 - `axes` is an object with exactly the `AXIS_FIELDS` (`ox, oy, angle, x_len, y_len, x0, y0, x1, y1`) and the optional
   `visible` (true / false), `x_title` and `y_title` (placements). Files from before the tilt-aware axes (`x1_px`,
   `y1_px`) fail validation as invalid; they are deliberately not repaired.
@@ -290,7 +290,10 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
   (`DefinedLimit(value, display)`; `Document.limits` maps `ElectricalLimit.key` to it; an undefined limit is simply
   absent). Hiding an element hides its label too; showing it brings both back.
 - `LabelDisplay(shown, placement)` is for a label of something that is always shown: `LoadLine.label` (the Rp / Ip
-  text) and `BiasPoint.readout`. A new bias point keeps the old one's readout display.
+  text, belongs to the load line) and `Document.data_label` (the graph data label: today the bias point's `Vp` / `Ip`
+  values, later data from other elements; it belongs to the graph, so it is saved in `.pcg` files only and keeps its
+  place whatever happens to the bias point). The data itself stays with its element (`LoadLine.bias_point`).
+  Planned: Graph menu item "Show graph data" brings it back after it is hidden.
 - Axes: `AxisCalibration.visible` (axes with ticks and tick values are one unit) and the two title placements
   `x_title`, `y_title`. `Document.axes_hidden()` says axes exist but are hidden.
 - Saved forms: `Placement` = `{dx, dy, background}`; `ElementDisplay` = `{visibility, label: Placement}`; `LabelDisplay`

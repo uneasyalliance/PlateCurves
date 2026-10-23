@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from .aliases import JsonDict
 from .axis_calibration import AxisCalibration
 from .constants import VERSION
+from .display import LabelDisplay
 from .electrical_limits import ELECTRICAL_LIMITS, DefinedLimit
 from .filekinds import FileKind
 from .load_line_model import LoadLine
@@ -25,6 +26,9 @@ class Document:
     limits: dict[str, DefinedLimit] = field(default_factory=dict)
     # DC load line (with its bias point, if any), or None. Only stored in .pcg files, never in templates.
     load_line: LoadLine | None = None
+    # The label with the graph's data (the bias point's values, later more); it belongs to the graph, not to one
+    # element. Only stored in .pcg files.
+    data_label: LabelDisplay = LabelDisplay()
     base_template: str | None = None  # template file a .pcg is based on (stored in .pcg)
     title_name: str = ""  # name of the file loaded last (shown in the window title)
     modified: bool = False  # True if the file has unsaved changes
@@ -51,6 +55,7 @@ class Document:
         if kind.has_load_line:
             data["template_path"] = self.base_template  # the template this graph is based on
             data["load_line"] = self.load_line.to_dict() if self.load_line else None
+            data["data_label"] = self.data_label.to_dict()
         return data
 
     @classmethod
@@ -67,8 +72,11 @@ class Document:
                 limits[limit.key] = limit.from_dict(data[limit.file_key])
         default = cls()  # values for anything the file leaves out
         load_line = default.load_line
+        data_label = default.data_label
         if kind.has_load_line and data.get("load_line"):
             load_line = LoadLine.from_dict(data["load_line"])
+        if kind.has_load_line:
+            data_label = LabelDisplay.from_dict(data.get("data_label"))
 
         if kind.has_load_line:
             base_template = data.get("template_path", default.base_template)
@@ -80,6 +88,7 @@ class Document:
                 axes=axes,
                 limits=limits,
                 load_line=load_line,
+                data_label=data_label,
                 base_template=base_template,
                 title_name=os.path.basename(path),
                 file_paths={kind.key: path})

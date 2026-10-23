@@ -22,21 +22,17 @@ class BiasPoint:
 
     plate_V: float
     plate_mA: float
-    readout: LabelDisplay = LabelDisplay()  # the label with its values
 
     def power_watts(self) -> float:
         """The power dissipated at this point (not shown yet; later calculations use it)."""
         return self.plate_V * self.plate_mA / 1000.0
 
     def to_dict(self) -> JsonDict:
-        return {"plate_V": self.plate_V, "plate_mA": self.plate_mA, "readout": self.readout.to_dict()}
+        return {"plate_V": self.plate_V, "plate_mA": self.plate_mA}
 
     @classmethod
     def from_dict(cls, data: JsonDict) -> BiasPoint:
-        return cls(
-                plate_V=float(data["plate_V"]),
-                plate_mA=float(data["plate_mA"]),
-                readout=LabelDisplay.from_dict(data.get("readout")))
+        return cls(plate_V=float(data["plate_V"]), plate_mA=float(data["plate_mA"]))
 
     def _values(self, axes: AxisCalibration) -> tuple[str, str]:
         """(volts, mA) as text, with the decimals the axes use."""

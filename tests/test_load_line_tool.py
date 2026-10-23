@@ -1,13 +1,11 @@
 """Tests of the DC load line commands: the tool itself (pcg/load_line_tool.py) with a fake host, and
 drawing through the modes, which move from the Template mode to the Load Line mode first."""
 import types
-from dataclasses import replace
 
 from qt_stubs import FakeImage, PF
 
 import pcg.load_line_tool as llt
 from pcg.axis_calibration import AxisCalibration as AC
-from pcg.display import LabelDisplay, Placement
 from pcg.document import Document
 from pcg.load_line_model import BiasPoint, LoadLine
 from pcg.modes import mode_for
@@ -152,10 +150,6 @@ entries = mode.context_menu_entries((dot[0] + 2, dot[1]))
 assert [e.text for e in entries] == ["Set bias point", "Remove bias point", "Delete DC load line"]
 mode.context_menu_entries(far_end)[0].slot()
 assert h.doc.load_line.bias_point is not None and h.doc.load_line.bias_point != point
-readout = LabelDisplay(shown=False, placement=Placement(dx=7.0, dy=-2.0))
-h.doc.load_line.bias_point = replace(h.doc.load_line.bias_point, readout=readout)
-mode.context_menu_entries(far_end)[0].slot()  # a new bias point keeps the readout's placement and visibility
-assert h.doc.load_line.bias_point.readout == readout
 entries[1].slot()
 assert h.doc.load_line.bias_point is None and h.status[-1] == "Bias point removed."
 n = len(h.status)
