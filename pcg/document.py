@@ -3,12 +3,12 @@ from __future__ import annotations
 
 import hashlib
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from .aliases import JsonDict
 from .axis_calibration import AxisCalibration
 from .constants import VERSION
-from .display import LabelDisplay
+from .display import Background, LabelDisplay
 from .electrical_limits import ELECTRICAL_LIMITS, DefinedLimit
 from .filekinds import FileKind
 from .load_line_model import LoadLine
@@ -39,6 +39,25 @@ class Document:
     def axes_hidden(self) -> bool:
         """True if axes are defined but hidden (the right-click menu shows them again)."""
         return self.axes is not None and not self.axes.visible
+
+    def _label_displays(self) -> tuple[object, ...]:
+        """Everything about how the labels with a background are shown (to compare before and after a change)."""
+        axes = self.axes
+        titles = None if axes is None else (axes.x_title, axes.y_title)
+        return titles, dict(self.limits), None if self.load_line is None else self.load_line.label, self.data_label
+
+    def set_label_backgrounds(self, background: Background) -> bool:
+        """Give every label the same background (the axis tick values have none). Returns True if any label changed."""
+        before = self._label_displays()
+        if self.axes is not None:
+            self.axes.x_title = self.axes.x_title.with_background(background)
+            self.axes.y_title = self.axes.y_title.with_background(background)
+        for key, defined in self.limits.items():
+            self.limits[key] = replace(defined, display=defined.display.with_background(background))
+        if self.load_line is not None:
+            self.load_line.label = self.load_line.label.with_background(background)
+        self.data_label = self.data_label.with_background(background)
+        return self._label_displays() != before
 
     def to_dict(self, kind: FileKind) -> JsonDict:
         """The contents of a saved file of this kind. The image itself is not stored, only its

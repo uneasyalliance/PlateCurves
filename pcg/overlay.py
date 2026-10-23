@@ -24,15 +24,18 @@ from PySide6.QtWidgets import (
         QGraphicsLineItem,
         QGraphicsPathItem,
         QGraphicsPolygonItem,
+        QGraphicsRectItem,
         QGraphicsScene,
         QGraphicsSimpleTextItem)
 
 from .aliases import Point, Rect
 from .axis_calibration import AxisCalibration
 from .constants import OHM, X_UNITS, Y_UNITS
+from .display import Background, ElementDisplay, Placement
 from .document import Document
 from .electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE
 from .geometry import tick_values
+from .graph_data import graph_data_text
 from .load_line_model import BiasPoint
 from .style import (
         AXIS_COLOR,
@@ -40,6 +43,8 @@ from .style import (
         BIAS_DOT_DIAMETER,
         BIAS_DOT_RING_COLOR,
         BIAS_DOT_RING_WIDTH,
+        LABEL_BACKGROUND_COLORS,
+        LABEL_BACKGROUND_PAD,
         LOAD_LINE_COLOR,
         LOAD_LINE_GLOW_COLOR,
         LOAD_LINE_GLOW_WIDTHS,
@@ -61,7 +66,7 @@ class OverlayRenderer:
         self.image: QImage | None = None
         self._items: list[QGraphicsItem] = []  # the overlay items now in the scene
         self._load_line_highlighted = False
-        self._limit_drawers = {
+        self._limit_drawers: dict[str, Callable[[float, ElementDisplay], None]] = {
                 POWER.key: self._draw_power_curve,
                 VOLTAGE.key: self._draw_voltage_line,
                 CURRENT.key: self._draw_current_line}
@@ -136,9 +141,9 @@ class OverlayRenderer:
             return
 
         for limit in ELECTRICAL_LIMITS:
-            value = limit.value(doc)
-            if value is not None and limit.visible(doc):
-                self._limit_drawers[limit.key](value)
+            defined = limit.defined(doc)
+            if defined is not None and defined.display.visibility.element_shown():
+                self._limit_drawers[limit.key](defined.value, defined.display)
         if doc.load_line is not None:
             self._draw_load_line()
             point = bias_preview or doc.load_line.bias_point
@@ -146,6 +151,7 @@ class OverlayRenderer:
                 self._draw_bias_point(point)
         if doc.axes.visible or axes_forced:
             self._draw_axes()
+        self._draw_data_label(bias_preview)
 
     def _draw_axes(self) -> None:
         a = self._axes()
@@ -215,7 +221,8 @@ class OverlayRenderer:
         tx, ty = (a.ox + ex) / 2 + gap * xo, (a.oy + ey) / 2 + gap * yo
         t.setTransformOriginPoint(br.center())  # turn about the middle of the text
         t.setRotation(-a.angle)
-        t.setPos(tx - br.center().x(), ty - br.center().y())
+        t.setPos(tx - br.center().x() + a.x_title.dx, ty - br.center().y() + a.x_title.dy)
+        self._add_background(item=t, background=a.x_title.background)
 
         t = self._overlay_text(text=Y_UNITS, bold=True)
         br = t.boundingRect()
@@ -223,7 +230,8 @@ class OverlayRenderer:
         cx, cy = (a.ox + fx) / 2 - gap * ux, (a.oy + fy) / 2 - gap * uy
         t.setTransformOriginPoint(br.center())  # turn about the middle of the text
         t.setRotation(-(90 + a.angle))
-        t.setPos(cx - br.center().x(), cy - br.center().y())
+        t.setPos(cx - br.center().x() + a.y_title.dx, cy - br.center().y() + a.y_title.dy)
+        self._add_background(item=t, background=a.y_title.background)
 
     def _add_clipped(
             self,
@@ -244,14 +252,34 @@ class OverlayRenderer:
         self._items.append(clip_item)
         return clip_item
 
-    def _overlay_label(self, text: str, color: QColor, position: Callable[[QRectF], Point]) -> QGraphicsSimpleTextItem:
-        """Add a text label at position(label_rect) -> (x, y). Labels are not clipped to the
-        axes rectangle; they are only kept on the image."""
+    def _add_background(self, item: QGraphicsSimpleTextItem, background: Background) -> None:
+        """Put the background behind a label's text (none for a transparent one): a rectangle a little larger
+        than the text, a child of the text so that it moves and turns with it."""
+        color = LABEL_BACKGROUND_COLORS.get(background)
+        if color is None:
+            return
+
+        pad = self._font_px() * LABEL_BACKGROUND_PAD
+        rect = QGraphicsRectItem(item.boundingRect().adjusted(-pad, -pad, pad, pad), item)
+        rect.setPen(QPen(Qt.PenStyle.NoPen))
+        rect.setBrush(QBrush(color))
+        rect.setFlag(QGraphicsItem.GraphicsItemFlag.ItemStacksBehindParent, True)
+
+    def _overlay_label(
+            self,
+            text: str,
+            color: QColor,
+            position: Callable[[QRectF], Point],
+            placement: Placement = Placement()) -> QGraphicsSimpleTextItem:
+        """Add a text label with the background of `placement`, at position(label_rect) -> (x, y) moved by the
+        placement's offset. Labels are not clipped to the axes rectangle; they are only kept on the image."""
         t = self._overlay_text(text=text, color=color)
         br = t.boundingRect()
         x, y = position(br)
         w, h = self._image_size()
+        x, y = x + placement.dx, y + placement.dy
         t.setPos(max(0.0, min(x, w - br.width())), max(0.0, min(y, h - br.height())))
+        self._add_background(item=t, background=placement.background)
         return t
 
     def _draw_ticks(
@@ -305,6 +333,9 @@ class OverlayRenderer:
         if part is None:
             return  # no part of the line is inside the plot rectangle
 
+        if not ll.label.shown:
+            return
+
         q1 = a.to_image(*part[0])
         q2 = a.to_image(*part[1])
         pad = self._font_px() * 0.3
@@ -313,14 +344,16 @@ class OverlayRenderer:
             self._overlay_label(
                     text=f"Rp = {ll.ra_kohm:g} k{OHM}",
                     color=LOAD_LINE_COLOR,
-                    position=lambda br: ((q1[0] + q2[0]) / 2 + pad, (q1[1] + q2[1]) / 2 - pad - br.height()))
+                    position=lambda br: ((q1[0] + q2[0]) / 2 + pad, (q1[1] + q2[1]) / 2 - pad - br.height()),
+                    placement=ll.label.placement)
         else:
             # above the right-hand end of the line
             right = q2 if q2[0] >= q1[0] else q1
             self._overlay_label(
                     text=f"Ip = {ll.current_ma:g} mA",
                     color=LOAD_LINE_COLOR,
-                    position=lambda br: (right[0] - br.width() - pad, right[1] - pad - br.height()))
+                    position=lambda br: (right[0] - br.width() - pad, right[1] - pad - br.height()),
+                    placement=ll.label.placement)
 
     def _draw_bias_point(self, point: BiasPoint) -> None:
         """The bias point: a dot in the load line's color, slightly larger than the line is wide. It has the
@@ -339,8 +372,9 @@ class OverlayRenderer:
         self.scene.addItem(dot)
         self._items.append(dot)
 
-    def _draw_power_curve(self, watts: float) -> None:
-        """Draw I(mA) = 1000 * P / V, clipped to the plot rectangle (the label is not clipped)."""
+    def _draw_power_curve(self, watts: float, display: ElementDisplay = ElementDisplay()) -> None:
+        """Draw I(mA) = 1000 * P / V, clipped to the plot rectangle (the label is not clipped, and is left out
+        when `display` hides it)."""
         a = self._axes()
         w, h = self._image_size()
         x_lo, y_lo, x_hi, y_hi = a.data_range()
@@ -375,21 +409,24 @@ class OverlayRenderer:
                 make_child=lambda parent: QGraphicsPathItem(path, parent),
                 pen=cosmetic_pen(color=POWER_CURVE_COLOR, width=POWER_CURVE_WIDTH))
 
-        if last_visible is not None:
+        if last_visible is not None and display.visibility.label_shown():
             pad = self._font_px() * 0.3
             self._overlay_label(
                     text=f"{watts:g} W max",
                     color=QColor(150, 150, 150),
-                    position=lambda br: (last_visible[0] - br.width() - pad, last_visible[1] + pad))
+                    position=lambda br: (last_visible[0] - br.width() - pad, last_visible[1] + pad),
+                    placement=display.label)
 
     def _draw_limit_line(
             self,
             p1: Point,  # data points (volts, mA)
             p2: Point,
             label: str,
-            label_position: Callable[[QRectF, Point, Point], Point]) -> None:
+            label_position: Callable[[QRectF, Point, Point], Point],
+            display: ElementDisplay) -> None:
         """A max voltage / max current line from data point `p1` to `p2` (volts, mA), clipped to the
-        plot rectangle; the label is placed by label_position(label_rect, image_p1, image_p2)."""
+        plot rectangle; the label is placed by label_position(label_rect, image_p1, image_p2) (and left out
+        when `display` hides it)."""
         a = self._axes()
         q1, q2 = a.to_image(*p1), a.to_image(*p2)
         self._add_clipped(
@@ -397,12 +434,14 @@ class OverlayRenderer:
                 z=Z_LIMIT,
                 make_child=lambda parent: QGraphicsLineItem(QLineF(QPointF(*q1), QPointF(*q2)), parent),
                 pen=cosmetic_pen(color=POWER_CURVE_COLOR, width=POWER_CURVE_WIDTH))
-        self._overlay_label(
-                text=label,
-                color=QColor(150, 150, 150),
-                position=lambda br: label_position(br, q1, q2))
+        if display.visibility.label_shown():
+            self._overlay_label(
+                    text=label,
+                    color=QColor(150, 150, 150),
+                    position=lambda br: label_position(br, q1, q2),
+                    placement=display.label)
 
-    def _draw_voltage_line(self, volts: float) -> None:
+    def _draw_voltage_line(self, volts: float, display: ElementDisplay = ElementDisplay()) -> None:
         """A vertical line at `volts`, labeled at its top end."""
         x_lo, y_lo, x_hi, y_hi = self._axes().data_range()
         if not x_lo <= volts <= x_hi:
@@ -413,9 +452,10 @@ class OverlayRenderer:
                 p1=(volts, y_lo),
                 p2=(volts, y_hi),
                 label=f"{volts:g} V max",
-                label_position=lambda br, q1, q2: (q2[0] - br.width() - pad, q2[1] + pad))
+                label_position=lambda br, q1, q2: (q2[0] - br.width() - pad, q2[1] + pad),
+                display=display)
 
-    def _draw_current_line(self, ma: float) -> None:
+    def _draw_current_line(self, ma: float, display: ElementDisplay = ElementDisplay()) -> None:
         """A horizontal line at `ma`, labeled above its left end."""
         x_lo, y_lo, x_hi, y_hi = self._axes().data_range()
         if not y_lo <= ma <= y_hi:
@@ -426,4 +466,19 @@ class OverlayRenderer:
                 p1=(x_lo, ma),
                 p2=(x_hi, ma),
                 label=f"{ma:g} mA max",
-                label_position=lambda br, q1, q2: (q1[0] + pad, q1[1] - pad - br.height()))
+                label_position=lambda br, q1, q2: (q1[0] + pad, q1[1] - pad - br.height()),
+                display=display)
+
+    def _draw_data_label(self, bias_preview: BiasPoint | None) -> None:
+        """The graph data label, in the upper right corner of the image unless it was moved."""
+        text = graph_data_text(doc=self.doc, bias_preview=bias_preview)
+        if text is None or not self.doc.data_label.shown:
+            return
+
+        margin = self._font_px() * 0.5
+        w, _ = self._image_size()
+        self._overlay_label(
+                text=text,
+                color=LOAD_LINE_COLOR,
+                position=lambda br: (w - br.width() - margin, margin),
+                placement=self.doc.data_label.placement)

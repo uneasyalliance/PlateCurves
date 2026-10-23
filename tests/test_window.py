@@ -52,7 +52,7 @@ def make_window(mode_id=S.TEMPLATE, axes=cal, **doc_kw):
         forget=lambda: f.calls.append("forget"), redraw=lambda **k: f.redraws.append(k))
     w.scene = types.SimpleNamespace(clear=lambda: None, setSceneRect=lambda r: None)
     w.view = types.SimpleNamespace(
-        hide_tip=lambda: f.calls.append("hide_tip"), set_corner_note=lambda text: f.calls.append(("note", text)),
+        hide_tip=lambda: f.calls.append("hide_tip"),
         show_tip=lambda **k: f.calls.append(("tip", k["text"])),
         viewport_point=lambda x, y: (x, y), viewport_point_of_global=lambda pos: (-1000, -1000))
     w._set_image = lambda img: f.calls.append(("set_image", w.doc.title_name))
@@ -78,16 +78,6 @@ w.set_modified(True)
 assert w.doc.title_name == "x.pcg_tmpl"  # a saved template keeps its name
 w.commit(message="hello")
 assert w.f.redraws and w.f.status[-1] == "hello" and w.doc.modified
-w.f.calls.clear()  # the bias point readout in the corner follows the bias point (or its preview)
-w.doc.axes = cal
-w.redraw_overlays()
-assert w.f.calls[-1] == ("note", None)
-w.doc.load_line = LoadLine.constant_current(current_ma=5.0)
-w.doc.load_line.bias_point = w.doc.load_line.point_at_fraction(axes=cal, fraction=0.5)
-w.redraw_overlays()
-assert w.f.calls[-1] == ("note", "Vp = 200.0 V   Ip = 5.0 mA"), w.f.calls[-1]
-w.doc.load_line = None
-w.doc.axes = None
 print("title: ok")
 
 # ================================================================ what can be saved
@@ -308,8 +298,9 @@ def menu(mode_id, axes, pw=False, at=(200, 200), axes_visible=True, power_visibl
 level = AC(ox=50, oy=400, angle=0, x_len=300, y_len=350, x0=0, y0=0, x1=300, y1=50)
 GENERAL = [
     "Show axes", "--", "Define max power", "Show max power curve", "--", "Define max voltage", "Show max voltage line",
-    "--", "Define max current", "Show max current line"]
-assert menu(S.TEMPLATE, None)[0] == "Define axes" and len(menu(S.TEMPLATE, None)) == len(GENERAL)
+    "--", "Define max current", "Show max current line", "--", "Change all labels background"]
+# (without axes there is nothing to label)
+assert menu(S.TEMPLATE, None)[0] == "Define axes" and len(menu(S.TEMPLATE, None)) == len(GENERAL) - 2
 assert menu(S.TEMPLATE, level) == GENERAL
 assert menu(S.TEMPLATE, level, pw=True)[:4] == ["Show axes", "--", "Remove max power", "Show max power curve"]
 assert menu(S.TEMPLATE, level, axes_visible=False, power_visible=False, pw=True)[0] == "Show axes"  # (checked or not)

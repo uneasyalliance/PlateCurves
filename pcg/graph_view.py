@@ -21,7 +21,6 @@ from PySide6.QtGui import (
         QPainter,
         QPen,
         QPixmap,
-        QResizeEvent,
         QWheelEvent)
 from PySide6.QtWidgets import (
         QApplication,
@@ -31,13 +30,12 @@ from PySide6.QtWidgets import (
         QLabel)
 
 from .aliases import Anchor, Point
-from .style import LOAD_LINE_RGB, PICK_CURSOR_SIZE
+from .style import PICK_CURSOR_SIZE
 from .view_animation import ViewAnimator
 
 WHEEL_ZOOM_STEP = 1.15  # zoom factor of one wheel notch (Ctrl/Cmd + wheel)
 ZOOM_MAX = 10.0  # zoom in up to 10 times the baseline size (original size, or the fitted size)
 ZOOM_MIN = 0.25  # zoom out to 1/4 of the baseline size
-NOTE_MARGIN = 8  # pixels between the corner note and the edges of the view
 
 
 class GraphView(QGraphicsView):
@@ -73,14 +71,6 @@ class GraphView(QGraphicsView):
                 "QLabel { background-color: #ffffe1; color: black; border: 1px solid #767676;"
                 " padding: 1px 4px; }")
         self._tip.hide()
-
-        # Note in the upper right corner of the view (the bias point's values)
-        self._note = QLabel(self.viewport())
-        self._note.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        self._note.setStyleSheet(
-                "QLabel { background-color: #ffffe1; color: rgb(%d, %d, %d); border: 1px solid #767676;"
-                " padding: 1px 4px; }" % LOAD_LINE_RGB)
-        self._note.hide()
 
     def set_picking(self, on: bool, small_cursor: bool = False) -> None:
         """Start or stop picking: clicks are sent as `clicked`, and the pointer is a crosshair (a large one,
@@ -157,25 +147,6 @@ class GraphView(QGraphicsView):
 
     def hide_tip(self) -> None:
         self._tip.hide()
-
-    def set_corner_note(self, text: str | None) -> None:
-        """Show `text` in the upper right corner of the view (None = no note)."""
-        if text is None:
-            self._note.hide()
-            return
-
-        self._note.setText(text)
-        self._note.adjustSize()
-        self._place_note()
-        self._note.show()
-        self._note.raise_()
-
-    def _place_note(self) -> None:
-        self._note.move(self.viewport().width() - self._note.width() - NOTE_MARGIN, NOTE_MARGIN)
-
-    def resizeEvent(self, event: QResizeEvent) -> None:
-        super().resizeEvent(event)
-        self._place_note()
 
     def viewportEvent(self, event: QEvent) -> bool:
         gesture = cast(QNativeGestureEvent, event)  # used only when event.type() is NativeGesture

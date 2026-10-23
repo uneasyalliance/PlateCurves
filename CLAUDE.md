@@ -74,7 +74,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
 - Qt-free (tested without PySide6): `constants`, `mode_id` (ModeId enum), `filekinds` (FileKind table,
   `kind_for_path`), `axis_calibration` (`axis_directions`, `AxisCalibration` with `with_origin_at` /
   `with_x_end_at` / `with_y_end_at`, `nearest_axis_point`, `axes_acceptable`), `electrical_limits` (the
-  `ELECTRICAL_LIMITS` table: max power, voltage, current), `display` (how things are shown: `Visibility`, `Placement`, `Background`, `ElementDisplay`, `LabelDisplay`), `load_line_model` (`LoadLine`: the DC load line and its calculations; `BiasPoint`: `plate_V`, `plate_mA`),
+  `ELECTRICAL_LIMITS` table: max power, voltage, current), `graph_data` (`graph_data_text`: the text of the graph data label), `display` (how things are shown: `Visibility`, `Placement`, `Background`, `ElementDisplay`, `LabelDisplay`), `load_line_model` (`LoadLine`: the DC load line and its calculations; `BiasPoint`: `plate_V`, `plate_mA`),
   `document` (`Document`, `file_sha256`), `file_validation` (`validate_document`), `geometry` (ticks, `clip_segment`,
   `point_segment_distance`, `segment_fraction`, `popup_position`, `blend_view`, `anchored_center`, `default_window_size`).
 - Type aliases: `aliases` (`Point`, `Rect`, `Anchor`, `JsonDict`).
@@ -298,8 +298,18 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
   `x_title`, `y_title`. `Document.axes_hidden()` says axes exist but are hidden.
 - Saved forms: `Placement` = `{dx, dy, background}`; `ElementDisplay` = `{visibility, label: Placement}`; `LabelDisplay`
   = `{shown, dx, dy, background}`. Anything left out takes the default; wrong types are validation errors.
-- Not drawn or editable yet: the data is saved and loaded, but offsets and backgrounds have no effect on drawing until
-  the label features are added (label drawing, label and element context menus, press-and-hold drag).
+- Drawing (`OverlayRenderer._overlay_label(text, color, position, placement)`): the label goes where `position` (the
+  default place) says plus the placement's offset, clamped to the image; a non-transparent background is a rectangle
+  (`LABEL_BACKGROUND_COLORS`, `LABEL_BACKGROUND_PAD`) that is a child of the text item, stacked behind it, so it moves
+  and turns with the text. A label whose `Visibility` / `shown` says hidden is not drawn. The axis titles use their
+  placements the same way; the tick values have no placement. Labels scale with the image (font size from the image).
+- Graph data label: `graph_data.graph_data_text(doc, bias_preview)` builds its text (None = nothing to show, so no
+  label); its default place is the upper right corner of the image (`OverlayRenderer._draw_data_label`). While the
+  bias point is being chosen the preview's values are shown. Extend the text there when other data is added.
+- Graph > "Change all labels background" is a submenu (Opaque / Translucent / Transparent; `MenuEntry.items`, `slot` is
+  None for such an entry, `add_entries` makes the submenu) and is in the general right-click menu too; it is present when
+  axes exist. `Document.set_label_backgrounds` changes every placement; no change = a status message, no edit.
+- Not editable yet: label and element context menus, "Show graph data", and press-and-hold dragging come later.
 
 ## Bias point (Load Line mode)
 - `Document.load_line` is a `LoadLine` (`pcg/load_line_model.py`, Qt-free); its optional `bias_point` is a `BiasPoint` with
@@ -314,8 +324,7 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
   resistor lines only; there is deliberately no entry by plate voltage); "Remove bias point"; and "Set bias point" in
   the right-click menu on the line. Snapping uses `segment_fraction` along the visible segment, so it works in any space.
 - Drawing: a dot in the load line's color, `BIAS_DOT_DIAMETER` (3 line widths) screen pixels, `Z_BIAS_POINT`
-  (`OverlayRenderer._draw_bias_point`, `redraw(bias_preview=)`; while the load line is highlighted the dot gets a white ring, `BIAS_DOT_RING_*`). The readout `Vp = ... V   Ip = ... mA` is a label in
-  the upper right corner of the view (`GraphView.set_corner_note`, set from `MainWindow.redraw_overlays`); the same text
+  (`OverlayRenderer._draw_bias_point`, `redraw(bias_preview=)`; while the load line is highlighted the dot gets a white ring, `BIAS_DOT_RING_*`). The readout `Vp = ... V   Ip = ... mA` is the graph data label (see "Display data"); the same text
   with the preview while picking. Hovering within `BIAS_HIT_PIXELS` of the dot shows the tooltip `Bias point: ...`.
 
 ## Ideas discussed, not done (ask before starting)

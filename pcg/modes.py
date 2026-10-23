@@ -24,6 +24,7 @@ from PySide6.QtWidgets import QMessageBox
 from .axis_calibration import AXIS_POINT_NAMES
 from .axis_tool import AxisTool
 from .dialogs import ask_numbers, ask_save_template_first
+from .display import Background
 from .electrical_limits import ELECTRICAL_LIMITS, ElectricalLimit
 from .filekinds import GRAPH_FILE, TEMPLATE_FILE, FileKind
 from .geometry import axis_value_decimals, fmt_fixed
@@ -57,9 +58,10 @@ class MenuEntry(NamedTuple):
     """One item of a menu built from the modes' answers (the Graph menu and the right-click menus)."""
 
     text: str
-    slot: Callable
+    slot: Callable | None  # None for an item that opens a submenu
     enabled: bool = True
     checked: bool | None = None  # None = not a checkable item
+    items: tuple[MenuEntry | None, ...] = ()  # the submenu (MenuEntry, None for a separator)
 
 
 @dataclass(frozen=True)
@@ -163,6 +165,9 @@ class EmptyMode:
     def toggle_limit_visible(self, limit: ElectricalLimit) -> None:
         pass
 
+    def set_all_label_backgrounds(self, background: Background) -> None:
+        pass
+
     def start_load_line(self) -> bool:
         """Called before a DC load line is drawn: moves to Load Line mode if needed.
         Returns False if a load line can't be drawn now (nothing has changed then)."""
@@ -240,12 +245,26 @@ class ImageMode(EmptyMode):
                     enabled=limit.value(d) is not None,
                     checked=limit.visible(d))
             groups.append([first, show])
+        if d.axes is not None:
+            groups.append([self._label_backgrounds_entry()])
         entries: list[MenuEntry | None] = []
         for group in groups:
             if entries:
                 entries.append(None)
             entries += group
         return entries
+
+    def _background_entry(self, background: Background) -> MenuEntry:
+        return MenuEntry(
+                background.value.capitalize(),
+                lambda: self.set_all_label_backgrounds(background))
+
+    def _label_backgrounds_entry(self) -> MenuEntry:
+        """The Graph menu item with the submenu that gives every label the same background."""
+        return MenuEntry(
+                "Change all labels background",
+                None,
+                items=tuple(self._background_entry(background) for background in Background))
 
     def context_menu_entries(self, global_pos: QPoint) -> list[MenuEntry | None]:
         """The general right-click menu: exactly the Graph menu."""
@@ -297,6 +316,17 @@ class ImageMode(EmptyMode):
         limit.toggle_visible(host.doc)
         shown = "shown" if limit.visible(host.doc) else "hidden"
         host.commit(message=f"{limit.description} {shown}.")
+
+    def set_all_label_backgrounds(self, background: Background) -> None:
+        """Give every label the same background."""
+        host = self.host
+        if host.doc.axes is None:
+            return
+
+        if host.doc.set_label_backgrounds(background):
+            host.commit(message=f"All label backgrounds set to {background.value}.")
+        else:
+            host.show_message(f"All label backgrounds are already {background.value}.")
 
     def start_load_line(self) -> bool:
         return self.host.image is not None and self.host.doc.axes is not None

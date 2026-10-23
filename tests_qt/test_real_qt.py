@@ -20,7 +20,8 @@ from PySide6.QtCore import QPoint, QPointF, QSettings, Qt, QTimer  # noqa: E402
 from PySide6.QtGui import QColor, QImage  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import (  # noqa: E402
-    QApplication, QDialogButtonBox, QGraphicsEllipseItem, QLabel, QLineEdit, QMenu, QMessageBox)
+    QApplication, QDialogButtonBox, QGraphicsEllipseItem, QGraphicsRectItem, QGraphicsSimpleTextItem, QLabel,
+    QLineEdit, QMenu, QMessageBox)
 
 import pcg.axis_tool as axis_tool  # noqa: E402
 import pcg.dialogs as dialogs  # noqa: E402
@@ -31,6 +32,7 @@ import pcg.modes as modes  # noqa: E402
 import pcg.recent as recent  # noqa: E402
 from pcg.axis_calibration import AXIS_POINT_NAMES  # noqa: E402
 from pcg.electrical_limits import CURRENT, POWER, VOLTAGE  # noqa: E402
+from pcg.display import Background  # noqa: E402
 from pcg.filekinds import GRAPH_FILE, IMAGE_FILE, TEMPLATE_FILE  # noqa: E402
 from pcg.mode_id import ModeId  # noqa: E402
 
@@ -112,6 +114,22 @@ def click_scene(win, x, y):
 
 def circles(win):
     return sum(isinstance(i, QGraphicsEllipseItem) for i in win.scene.items())
+
+
+def label_texts(win):
+    """The text of every label in the scene."""
+    return [i.text() for i in win.scene.items() if isinstance(i, QGraphicsSimpleTextItem)]
+
+
+def data_label(win):
+    """The graph data label (the bias point's values), or None if it isn't drawn."""
+    found = [i for i in win.scene.items() if isinstance(i, QGraphicsSimpleTextItem) and i.text().startswith("Vp = ")]
+    return found[0] if found else None
+
+
+def backgrounds(win):
+    return sum(isinstance(i, QGraphicsRectItem) and isinstance(i.parentItem(), QGraphicsSimpleTextItem)
+               for i in win.scene.items())
 
 
 # ---- an image to work on
@@ -214,6 +232,19 @@ win.remove_limit(CURRENT)
 win.remove_limit(POWER)
 assert CURRENT.value(win.doc) is None and POWER.value(win.doc) is None
 print("electrical limits: ok")
+
+# Graph > Change all labels background: a submenu; every label gets the background (a rectangle behind its text)
+assert backgrounds(win) == 0  # transparent by default
+submenu = graph_items(win)["Change all labels background"].menu()
+assert [a.text() for a in submenu.actions()] == ["Opaque", "Translucent", "Transparent"]
+win.set_modified(False)
+submenu.actions()[0].trigger()
+assert win.doc.modified and backgrounds(win) >= 1, backgrounds(win)  # at least the voltage label
+assert VOLTAGE.defined(win.doc).display.label.background is Background.OPAQUE
+assert win.doc.axes.x_title.background is Background.OPAQUE
+submenu = graph_items(win)["Change all labels background"].menu()  # (the menu is rebuilt after each change)
+submenu.actions()[2].trigger()
+assert backgrounds(win) == 0
 
 # the real number popup: a value that is completely off the graph is warned about and can't be accepted
 seen = []
@@ -318,22 +349,25 @@ win2._show_context_menu(far)
 assert "Define max power" in menus_seen[-1] and "Delete DC load line" not in menus_seen[-1], menus_seen
 
 # choosing the bias point: the standard cross-hair pointer, a click puts the dot on the line, a readout in the corner
-assert not win2.view._note.isVisible() and not circles(win2)
+assert data_label(win2) is None and not circles(win2)
 win2.select_bias_point()
 assert win2.view.viewport().cursor().shape() == Qt.CursorShape.CrossCursor
 win2.mode.hover(QPointF(*on_line))
-assert win2.view._note.isVisibleTo(win2.view.viewport()) and "Vp = " in win2.view._note.text()  # where it would go
+assert data_label(win2) is not None  # where it would go
 assert circles(win2) == 1  # the preview dot
 win2.mode.handle_escape()  # Esc cancels
 assert win2.doc.load_line.bias_point is None and not circles(win2)
-assert not win2.view._note.isVisibleTo(win2.view.viewport())
+assert data_label(win2) is None
 assert win2.view.viewport().cursor().shape() != Qt.CursorShape.CrossCursor
 win2.select_bias_point()
 click_scene(win2, *on_line)
 bias = win2.doc.load_line.bias_point
 assert bias is not None and abs(bias.plate_V - 250) < 1.5 and abs(bias.plate_mA - 25) < 1.0, bias
 assert win2.doc.load_line.contains(bias) and win2.doc.modified and circles(win2) == 1
-assert win2.view._note.isVisibleTo(win2.view.viewport()) and win2.view._note.text() == bias.corner_text(a2)
+assert data_label(win2).text() == bias.corner_text(a2)
+label = data_label(win2)  # upper right corner of the image, inside it
+assert 0 <= label.pos().y() < 40 and label.pos().x() + label.boundingRect().width() <= win2.image.width()
+assert label.pos().x() > win2.image.width() / 2
 assert win2.mode.hover(QPointF(*a2.to_image(volts=bias.plate_V, ma=bias.plate_mA))) == "Bias point: " + bias.text(a2)
 win2.mode.hover(QPointF(*on_line))
 answers[:] = [[40.0]]  # the popup's answer
@@ -348,10 +382,10 @@ settle()
 assert win3.mode_id == ModeId.LOAD_LINE and win3.doc.load_line == win2.doc.load_line
 assert "g.pcg" in win3.windowTitle()
 assert win3.doc.load_line.bias_point == BiasPoint(plate_V=220.0, plate_mA=40.0) and circles(win3) == 1
-assert win3.view._note.isVisibleTo(win3.view.viewport())
+assert data_label(win3) is not None
 win3.remove_bias_point()
 assert win3.doc.load_line.bias_point is None and not circles(win3)
-assert not win3.view._note.isVisibleTo(win3.view.viewport())
+assert data_label(win3) is None
 win3.clear_load_line()
 assert win3.doc.load_line is None
 print("load line: ok")

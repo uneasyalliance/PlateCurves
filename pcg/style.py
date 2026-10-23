@@ -2,6 +2,8 @@
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QPen
 
+from .display import Background
+
 AXIS_COLOR = QColor(200, 30, 30)
 POWER_CURVE_COLOR = QColor(170, 170, 170, 130)  # light gray; 4th value is alpha (0-255)
 POWER_CURVE_WIDTH = 4  # screen pixels
@@ -21,6 +23,10 @@ BIAS_DOT_DIAMETER = 3 * LOAD_LINE_WIDTH  # screen pixels: the bias point, a dot 
 BIAS_DOT_RING_WIDTH = 1.5  # screen pixels: the white ring around the dot while the load line is highlighted
 BIAS_DOT_RING_COLOR = QColor(255, 255, 255)
 BIAS_HIT_PIXELS = BIAS_DOT_DIAMETER / 2 + 4  # how close (screen pixels) the pointer must be to show its readout
+LABEL_BACKGROUND_COLORS = {  # behind a label's text (the transparent background has none)
+    Background.OPAQUE: QColor(255, 255, 255),
+    Background.TRANSLUCENT: QColor(255, 255, 255, 170)}
+LABEL_BACKGROUND_PAD = 0.15  # how far the background reaches beyond the text, as a fraction of the font height
 AXIS_WIDTH = 1.5  # screen pixels: axis lines and ticks
 # Stacking order of the scene items, lowest first
 Z_IMAGE = 0

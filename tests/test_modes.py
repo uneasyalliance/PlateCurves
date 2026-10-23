@@ -111,12 +111,37 @@ assert graph(S.TEMPLATE, axes=None) == [
 assert graph(S.TEMPLATE) == [
     ("Show axes", True, True), None, ("Define max power", True, None), ("Show max power curve", False, True), None,
     ("Define max voltage", True, None), ("Show max voltage line", False, True), None,
-    ("Define max current", True, None), ("Show max current line", False, True)]
+    ("Define max current", True, None), ("Show max current line", False, True), None,
+    ("Change all labels background", True, None)]
 assert graph(S.LOAD_LINE, limits=limits(power=2.0, hidden=("power",)), axes_visible=False) == [
     ("Show axes", True, False), None, ("Remove max power", True, None), ("Show max power curve", True, False), None,
     ("Define max voltage", True, None), ("Show max voltage line", False, True), None,
-    ("Define max current", True, None), ("Show max current line", False, True)]
+    ("Define max current", True, None), ("Show max current line", False, True), None,
+    ("Change all labels background", True, None)]
 print("menu states: ok")
+
+# Graph > Change all labels background: a submenu with the three backgrounds
+entry = [e for e in make_host(S.LOAD_LINE).mode.graph_menu_entries() if e and e.items][0]
+assert entry.text == "Change all labels background" and entry.slot is None and entry.enabled
+assert [e.text for e in entry.items] == ["Opaque", "Translucent", "Transparent"]
+h = make_host(S.LOAD_LINE, limits=limits(power=2.0))
+h.show_message = lambda text: None
+sub_entries = [e for e in h.mode.graph_menu_entries() if e and e.items][0].items
+sub_entries[0].slot()
+assert POWER.defined(h.doc).display.label.background.value == "opaque"
+assert h.doc.axes.x_title.background.value == "opaque"
+assert h.committed == ["All label backgrounds set to opaque."], h.committed
+sub_entries[0].slot()  # nothing to change: no edit
+assert len(h.committed) == 1
+h = make_host(S.TEMPLATE)
+h.shown = []
+h.show_message = h.shown.append
+h.mode.set_all_label_backgrounds(modes.Background.TRANSPARENT)  # (they are transparent already)
+assert h.shown == ["All label backgrounds are already transparent."] and h.committed == []
+h = make_host(S.TEMPLATE, axes=None)
+h.mode.set_all_label_backgrounds(modes.Background.OPAQUE)  # no axes: no labels
+assert h.committed == []
+assert not any(e and e.items for e in make_host(S.TEMPLATE, axes=None).mode.graph_menu_entries())  # (no submenu)
 
 # ---------------------------------------------------------------- the title of a changed fresh image
 h = make_host(title_name="g.png")

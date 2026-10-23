@@ -3,7 +3,7 @@ visible, where its label has been moved to, and what is behind the label. These 
 together with the thing they belong to. No Qt."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 
 from .aliases import JsonDict
@@ -44,6 +44,9 @@ class Placement:
     dy: float = 0.0
     background: Background = DEFAULT_BACKGROUND
 
+    def with_background(self, background: Background) -> Placement:
+        return replace(self, background=background)
+
     def to_dict(self) -> JsonDict:
         return {"dx": self.dx, "dy": self.dy, "background": self.background.value}
 
@@ -67,6 +70,9 @@ class ElementDisplay:
     visibility: Visibility = Visibility.SHOWN
     label: Placement = Placement()
 
+    def with_background(self, background: Background) -> ElementDisplay:
+        return replace(self, label=self.label.with_background(background))
+
     def to_dict(self) -> JsonDict:
         return {"visibility": self.visibility.value, "label": self.label.to_dict()}
 
@@ -84,6 +90,9 @@ class LabelDisplay:
 
     shown: bool = True
     placement: Placement = Placement()
+
+    def with_background(self, background: Background) -> LabelDisplay:
+        return replace(self, placement=self.placement.with_background(background))
 
     def to_dict(self) -> JsonDict:
         return {"shown": self.shown, **self.placement.to_dict()}

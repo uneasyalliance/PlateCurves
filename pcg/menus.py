@@ -40,6 +40,13 @@ def add_entries(parent: QWidget, menu: QMenu, entries: Iterable[MenuEntry | None
         if entry is None:
             menu.addSeparator()
             continue
+        if entry.items:
+            submenu = menu.addMenu(entry.text)
+            submenu.setEnabled(entry.enabled)
+            add_entries(parent=parent, menu=submenu, entries=entry.items)
+            continue
+
+        assert entry.slot is not None
         act = add_action(
                 parent=parent,
                 menu=menu,
@@ -207,6 +214,8 @@ class AppMenus:
 
     def _fill_graph_menu(self, entries: list[MenuEntry | None]) -> None:
         menu = self._graph_menu
+        for submenu in menu.findChildren(QMenu):  # (the submenus made by the last fill)
+            submenu.deleteLater()
         for act in menu.actions():
             menu.removeAction(act)
             act.deleteLater()

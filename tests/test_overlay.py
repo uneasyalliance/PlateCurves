@@ -18,6 +18,7 @@ class BR:
     def width(self): return 20.0
     def height(self): return 10.0
     def center(self): return PF(10.0, 5.0)
+    def adjusted(self, *a): return self
 
 
 class Text(FakeItem):
@@ -47,10 +48,12 @@ for name, obj in dict(
     QPointF=PF, QLineF=lambda *a: tuple(a), QPolygonF=lambda pts: list(pts), QPainterPath=Path,
     QGraphicsPolygonItem=type("GPoly", (FakeItem,), {}), QGraphicsLineItem=type("GLine", (FakeItem,), {}),
     QGraphicsPathItem=type("GPath", (FakeItem,), {}), QGraphicsSimpleTextItem=Text,
+    QGraphicsRectItem=lambda *a: backgrounds.append(a) or FakeItem(),
     QBrush=lambda *a: None, QPen=lambda *a: None, QGraphicsItem=Anything(), Qt=Anything(),
     QColor=lambda *a: a, QFont=lambda: Anything(), cosmetic_pen=lambda color, width: ("pen", width)).items():
     setattr(ov, name, obj)
 
+backgrounds = []  # the background rectangles made (rect, parent)
 level = AC(ox=50, oy=400, angle=0, x_len=300, y_len=350, x0=0, y0=0, x1=300, y1=50)
 tilted = AC(ox=50, oy=400, angle=3.8, x_len=300.67, y_len=337.9, x0=0, y0=0, x1=300, y1=100)
 rotated = AC(ox=200, oy=100, angle=-171.5, x_len=250, y_len=-180, x0=10, y0=-5, x1=-40, y1=25)
@@ -98,7 +101,7 @@ print("ticks on a level scan: ok")
 
 # the power curve label sits at the last visible point
 labels = []
-r._overlay_label = lambda text, color, position: labels.append((text, position(BR())))
+r._overlay_label = lambda text, color, position, placement=None: labels.append((text, position(BR())))
 drawn(r._draw_power_curve, Document(axes=level, limits=limits(power=5.0)), 5.0)
 assert labels and labels[0][0] == "5 W max", labels
 del r._overlay_label
@@ -166,7 +169,7 @@ for label, cal in [("level", level), ("tilted", tilted), ("rotated", rotated), (
     x_lo, y_lo, x_hi, y_hi = cal.data_range()
     mid_v, mid_ma = (x_lo + x_hi) / 2, (y_lo + y_hi) / 2
     labels.clear()
-    r._overlay_label = lambda text, color, position: labels.append(text)
+    r._overlay_label = lambda text, color, position, placement=None: labels.append(text)
     assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_voltage_line, Document(axes=cal), mid_v)), label
     assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_current_line, Document(axes=cal), mid_ma)), label
     assert labels == [f"{mid_v:g} V max", f"{mid_ma:g} mA max"], (label, labels)
@@ -211,4 +214,93 @@ assert sum(1 for e in scene.log if e[0] == "line") == 0  # no image: nothing is 
 r.forget()
 assert r._items == []
 print("redraw: ok")
+
+# ---------------------------------------------------------------- labels: offsets, backgrounds, visibility
+from pcg.display import Background, ElementDisplay, LabelDisplay, Placement, Visibility  # noqa: E402
+from pcg.electrical_limits import DefinedLimit  # noqa: E402
+
+
+def texts_drawn(doc, preview=None):
+    """(text, position) of every text item drawn by a full redraw, and the backgrounds made."""
+    scene.log.clear()
+    backgrounds.clear()
+    made = []
+    real_text = ov.QGraphicsSimpleTextItem
+    ov.QGraphicsSimpleTextItem = lambda text: made.append(Text(text)) or made[-1]
+    try:
+        r.redraw(doc=doc, image=FakeImage(450, 450), axes_forced=False, bias_preview=preview)
+    finally:
+        ov.QGraphicsSimpleTextItem = real_text
+    return {t.text: t.pos for t in made}
+
+
+plain = texts_drawn(Document(axes=hid, limits=limits(voltage=100.0)))
+assert "100 V max" in plain and backgrounds == []  # transparent: no background item
+x0, y0 = plain["100 V max"]
+moved = Document(axes=hid, limits=limits(voltage=100.0))
+moved.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(label=Placement(dx=7.0, dy=-4.0)))
+assert texts_drawn(moved)["100 V max"] == (round(x0 + 7.0, 2), round(y0 - 4.0, 2))  # offset from where it would be
+moved.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(label=Placement(dx=-9999.0, dy=9999.0)))
+x, y = texts_drawn(moved)["100 V max"]
+assert x == 0.0 and y == 450.0 - 10.0  # kept on the image (the fake text is 20 x 10)
+for background, count in ((Background.OPAQUE, 1), (Background.TRANSLUCENT, 1), (Background.TRANSPARENT, 0)):
+    moved.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(label=Placement(background=background)))
+    texts_drawn(moved)
+    assert len(backgrounds) == count, background
+# the label hidden or the element hidden: the line (if shown) but no label
+for visibility, line_drawn, label_drawn in ((Visibility.SHOWN, True, True), (Visibility.LABEL_HIDDEN, True, False),
+                                            (Visibility.HIDDEN, False, False)):
+    moved.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(visibility))
+    shown = texts_drawn(moved)
+    assert ("100 V max" in shown) == label_drawn, visibility
+    assert any(e[:2] == ("item", "GPoly") for e in scene.log) == line_drawn, visibility
+for key, text in (("power", "5 W max"), ("current", "20 mA max")):  # the other limits work the same way
+    both = Document(axes=hid, limits=limits(power=5.0, current=20.0))
+    assert text in texts_drawn(both)
+    both.limits[key] = DefinedLimit(both.limits[key].value, ElementDisplay(Visibility.LABEL_HIDDEN))
+    assert text not in texts_drawn(both)
+
+# the load line's label: moved, with a background, or hidden
+line = LoadLine.constant_current(current_ma=20.0)
+doc = Document(axes=hid, load_line=line)
+x0, y0 = texts_drawn(doc)["Ip = 20 mA"]
+line.label = LabelDisplay(placement=Placement(dx=3.0, dy=5.0, background=Background.OPAQUE))
+assert texts_drawn(doc)["Ip = 20 mA"] == (round(x0 + 3.0, 2), round(y0 + 5.0, 2)) and len(backgrounds) == 1
+line.label = LabelDisplay(shown=False)
+assert "Ip = 20 mA" not in texts_drawn(doc)
+line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
+doc = Document(axes=hid, load_line=line)
+assert "Rp = 2 k\u03a9" in texts_drawn(doc)
+line.label = LabelDisplay(shown=False)
+assert "Rp = 2 k\u03a9" not in texts_drawn(doc)
+
+# the axis titles: moved and with a background; the tick values have neither
+base = texts_drawn(Document(axes=level))
+assert backgrounds == []
+titled = Document(axes=replace(level, x_title=Placement(dx=6.0, dy=-2.0, background=Background.OPAQUE)))
+moved_titles = texts_drawn(titled)
+assert len(backgrounds) == 1
+assert moved_titles[X_UNITS] == (round(base[X_UNITS][0] + 6.0, 2), round(base[X_UNITS][1] - 2.0, 2))
+assert moved_titles[Y_UNITS] == base[Y_UNITS]
+assert {k: v for k, v in moved_titles.items() if k not in (X_UNITS, Y_UNITS)} == {
+    k: v for k, v in base.items() if k not in (X_UNITS, Y_UNITS)}
+
+# the graph data label: the bias point's values, upper right of the image unless moved; nothing without data
+line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
+doc = Document(axes=hid, load_line=line)
+assert not any(t.startswith("Vp") for t in texts_drawn(doc))
+bias = BiasPoint(plate_V=200.0, plate_mA=25.0)
+line.bias_point = bias
+shown = texts_drawn(doc)
+text = bias.corner_text(hid)
+assert shown[text] == (round(450 - 20.0 - 0.5 * r._font_px(), 2), round(0.5 * r._font_px(), 2)), shown[text]
+other = BiasPoint(plate_V=180.0, plate_mA=35.0)
+assert other.corner_text(hid) in texts_drawn(doc, preview=other) and text not in texts_drawn(doc, preview=other)
+assert doc.load_line.bias_point == bias
+doc.data_label = LabelDisplay(placement=Placement(dx=-30.0, dy=40.0, background=Background.TRANSLUCENT))
+assert texts_drawn(doc)[text] == (round(shown[text][0] - 30.0, 2), round(shown[text][1] + 40.0, 2))
+assert len(backgrounds) == 1
+doc.data_label = LabelDisplay(shown=False)
+assert text not in texts_drawn(doc) and other.corner_text(hid) not in texts_drawn(doc, preview=other)
+print("labels: ok")
 print("ALL OK")

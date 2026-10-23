@@ -79,6 +79,19 @@ assert ends == ((0.0, 5.0), (300.0, 5.0)), ends
 assert not Document().axes_hidden() and not Document(axes=level).axes_hidden()
 assert Document(axes=replace(level, visible=False)).axes_hidden()
 
+# one background for every label
+every = Document(axes=level, limits=limits(power=2.0, current=5.0, hidden=("current",)),
+                 load_line=LoadLine.constant_current(current_ma=3.0))
+assert every.set_label_backgrounds(Background.OPAQUE) is True
+assert every.axes.x_title.background is every.axes.y_title.background is Background.OPAQUE
+assert all(d.display.label.background is Background.OPAQUE for d in every.limits.values())
+assert every.limits["current"].display.visibility.value == "hidden"  # nothing else about them changes
+assert every.load_line.label.placement.background is Background.OPAQUE
+assert every.data_label.placement.background is Background.OPAQUE
+assert every.set_label_backgrounds(Background.OPAQUE) is False  # already
+assert Document().set_label_backgrounds(Background.OPAQUE) is True  # (the graph data label still changes)
+assert Document().set_label_backgrounds(Background.TRANSPARENT) is False
+
 # the bias point is saved with the load line, only in graph files, and must be on the line
 res = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
 res.bias_point = BiasPoint(plate_V=150.0, plate_mA=50.0)

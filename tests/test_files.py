@@ -187,6 +187,7 @@ class Menu:
     def menuAction(self): return self.act
     def setEnabled(self, on): self.act.enabled = on
     def actions(self): return []
+    def findChildren(self, kind): return []
 
 
 class MenuBar:
@@ -206,8 +207,14 @@ class EntryAct(Act):
 
 
 class EntryMenu:
-    def __init__(self): self.items = []
+    def __init__(self, title=None): self.items, self.title, self.enabled = [], title, True
     def addSeparator(self): self.items.append("--")
+    def setEnabled(self, on): self.enabled = on
+
+    def addMenu(self, title):
+        sub = EntryMenu(title)
+        self.items.append(sub)
+        return sub
 
 
 def fake_add_action(parent, menu, text, slot, shortcut=None):
@@ -220,12 +227,16 @@ menus.add_action = fake_add_action
 entry_menu = EntryMenu()
 real_add_entries(parent=None, menu=entry_menu, entries=[
     MenuEntry("a", print), None, MenuEntry("b", print, enabled=False), MenuEntry("c", print, checked=False),
-    MenuEntry("d", print, checked=True)])
+    MenuEntry("d", print, checked=True),
+    MenuEntry("e", None, items=(MenuEntry("e1", print), None, MenuEntry("e2", print, enabled=False)))])
 items = entry_menu.items
-assert [i if i == "--" else i.text for i in items] == ["a", "--", "b", "c", "d"]
-assert [(i.enabled, i.checkable, i.checked) for i in items if i != "--"] == [
+assert [i if i == "--" else getattr(i, "text", None) or i.title for i in items] == ["a", "--", "b", "c", "d", "e"]
+assert [(i.enabled, i.checkable, i.checked) for i in items[:5] if i != "--"] == [
     (True, False, None), (False, False, None), (True, True, False), (True, True, True)]
 assert items[0].slot is print
+submenu = items[5]  # a submenu: its own items, filled the same way
+assert isinstance(submenu, EntryMenu) and submenu.title == "e"
+assert [i if i == "--" else (i.text, i.enabled) for i in submenu.items] == [("e1", True), "--", ("e2", False)]
 menus.add_entries = lambda parent, menu, entries: setattr(menu, "entries", entries)
 
 bar = MenuBar()
@@ -269,7 +280,7 @@ assert m._draw_off_act.visible is True
 present(ModeId.TEMPLATE, axes=True, limits=limits(power=2.0, hidden=("power",)))
 assert graph_texts() == [
     "Show axes", "--", "Remove max power", "Show max power curve", "--", "Define max voltage",
-    "Show max voltage line", "--", "Define max current", "Show max current line"]
+    "Show max voltage line", "--", "Define max current", "Show max current line", "--", "Change all labels background"]
 power_show = m._graph_menu.entries[3]
 assert (power_show.enabled, power_show.checked) == (True, False)  # defined, but hidden
 voltage_show = m._graph_menu.entries[6]
