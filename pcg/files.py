@@ -137,7 +137,8 @@ def write_document(
     has been told)."""
     try:
         with open(path, "w", encoding="utf-8") as f:
-            json.dump(doc.to_dict(kind), f)
+            json.dump(doc.to_dict(kind), f, indent=2)
+            f.write("\n")
     except OSError as exc:
         QMessageBox.warning(parent, "Save failed", f"Could not save {kind.key}:\n{exc}")
         return False

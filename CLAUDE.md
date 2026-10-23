@@ -208,6 +208,8 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
     nothing.
 
 ## File formats (JSON, image not embedded)
+- Files are written as standard indented JSON (`json.dump(..., indent=2)` plus a final newline), not in the project's
+  own code layout style; the reader ignores whitespace, so older single-line files still load.
 - Required: `format`, `version`, `image_path`, `image_sha256`. Everything else defaults to the
   fresh `Document()` value when missing: `axes`, `axes_visible`, `max_power_watts`,
   `power_visible`, `max_voltage_v`, `voltage_visible`, `max_current_ma`, `current_visible`; `.pcg` also `template_path`, `load_line`

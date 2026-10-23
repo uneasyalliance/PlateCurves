@@ -282,6 +282,9 @@ tweaks to bias point feature:
   come up with a way to make it more visible in that case.
 - remove "here" from "Set bias point here" in context menu
 - have "Remove bias point" in context menu only if near bias point.
+--------
+I would like the data files to be saved in a more readable json form. Use fairly standard formatting choices, not my custom python choices. Use a 2 character indent when indenting. Plan without implementing.
+--------
 
 FUTURE:
 AC load line
