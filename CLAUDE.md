@@ -74,7 +74,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
 - Qt-free (tested without PySide6): `constants`, `mode_id` (ModeId enum), `filekinds` (FileKind table,
   `kind_for_path`), `axis_calibration` (`axis_directions`, `AxisCalibration` with `with_origin_at` /
   `with_x_end_at` / `with_y_end_at`, `nearest_axis_point`, `axes_acceptable`), `electrical_limits` (the
-  `ELECTRICAL_LIMITS` table: max power, voltage, current), `graph_data` (`graph_data_text`: the text of the graph data label), `labels` (`LabelRef`: which label, and reading / changing its display data), `limit_geometry` (where the limits are; which one is under the pointer), `display` (how things are shown: `Visibility`, `Placement`, `Background`, `ElementDisplay`, `LabelDisplay`), `load_line_model` (`LoadLine`: the DC load line and its calculations; `BiasPoint`: `plate_V`, `plate_mA`),
+  `ELECTRICAL_LIMITS` table: max power, voltage, current), `label_drag` (press-and-hold label moving), `graph_data` (`graph_data_text`: the text of the graph data label), `labels` (`LabelRef`: which label, and reading / changing its display data), `limit_geometry` (where the limits are; which one is under the pointer), `display` (how things are shown: `Visibility`, `Placement`, `Background`, `ElementDisplay`, `LabelDisplay`), `load_line_model` (`LoadLine`: the DC load line and its calculations; `BiasPoint`: `plate_V`, `plate_mA`),
   `document` (`Document`, `file_sha256`), `file_validation` (`validate_document`), `geometry` (ticks, `clip_segment`,
   `point_segment_distance`, `segment_fraction`, `popup_position`, `blend_view`, `anchored_center`, `default_window_size`).
 - Type aliases: `aliases` (`Point`, `Rect`, `Anchor`, `JsonDict`).
@@ -321,7 +321,14 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
     "Remove bias point" (on the dot), checkable "Show load line label", "Delete DC load line".
   - "Show graph data" (checkable, Graph menu and general menu, Load Line mode only) brings back the graph data label;
     grayed out when there is no data to show. The bring-back items are the only way to show a hidden label again.
-- Not done yet: press-and-hold dragging of labels.
+- Moving a label: press and hold the left button on it (`LabelDrag` in `label_drag.py`, `HOLD_MS` = 350), then drag.
+  States IDLE > PENDING (button down; moving more than `QApplication.startDragDistance()` or releasing cancels it) >
+  ARMED (dashed `MARKER_COLOR` outline, four-arrow pointer via `GraphView.set_moving_label`) > DRAGGING (the item
+  moves live, kept on the image). Release stores the new offset from the label's unmoved position
+  (`OverlayRenderer.label_geometry`) with `labels.set_placement` and commits "<Label> moved."; a release without a
+  move changes nothing. Esc (checked before the mode's Esc), focus loss, closing / opening a file cancel. Only when
+  `mode.can_edit_labels()` (image shown, not picking), not while the view animates or Space-panning. The right-click
+  menu is ignored while a drag is active. `GraphView` forwards the left button events through `view.label_drag`.
 
 ## Bias point (Load Line mode)
 - `Document.load_line` is a `LoadLine` (`pcg/load_line_model.py`, Qt-free); its optional `bias_point` is a `BiasPoint` with

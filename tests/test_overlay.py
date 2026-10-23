@@ -328,8 +328,21 @@ assert r.label_at((x + 5, y + 40)) not in (limit_label("voltage"),)  # well belo
 # labels that are not drawn can't be found: hidden ones, and none after the scene is forgotten
 doc.limits["power"] = DefinedLimit(5.0, ElementDisplay(Visibility.LABEL_HIDDEN))
 texts_drawn(doc)
-assert limit_label("power") not in [ref for ref, item in r._labels]
+assert limit_label("power") not in [ref for ref, item, default in r._labels]
 r.forget()
 assert r._labels == [] and r.label_at(positions["100 V max"]) is None
+doc.limits["power"] = DefinedLimit(5.0, ElementDisplay(Visibility.SHOWN))
+doc.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(label=Placement(dx=7.0, dy=3.0)))  # moved
+positions = texts_drawn(doc)
+item, default = r.label_geometry(limit_label("voltage"))  # the unmoved place, to compute an offset from
+assert item.text == "100 V max" and item.pos == positions["100 V max"]
+assert (round(default[0] + 7.0, 2), round(default[1] + 3.0, 2)) == item.pos
+assert r.label_geometry(limit_label("current")) is not None and r.label_geometry(DATA_LABEL) is not None
+assert r.label_geometry(limit_label("power")) is not None
+item, default = r.label_geometry(X_TITLE_LABEL)
+assert item.text == X_UNITS
+doc.limits.pop("voltage")
+texts_drawn(doc)
+assert r.label_geometry(limit_label("voltage")) is None  # not drawn
 print("label hit test: ok")
 print("ALL OK")

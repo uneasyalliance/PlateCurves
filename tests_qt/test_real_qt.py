@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (  # noqa: E402
 
 import pcg.axis_tool as axis_tool  # noqa: E402
 import pcg.dialogs as dialogs  # noqa: E402
+import pcg.label_drag as label_drag  # noqa: E402
 import pcg.load_line_tool as load_line_tool  # noqa: E402
 from pcg.load_line_model import BiasPoint, LoadLine  # noqa: E402
 import pcg.main_window as main_window  # noqa: E402
@@ -418,6 +419,38 @@ assert win3.mode_id == ModeId.LOAD_LINE and win3.doc.load_line == win2.doc.load_
 assert "g.pcg" in win3.windowTitle()
 assert win3.doc.load_line.bias_point == BiasPoint(plate_V=220.0, plate_mA=40.0) and circles(win3) == 1
 assert data_label(win3) is not None
+
+# press-and-hold on the data label, then drag: it moves, and keeps the new place
+win3.view.stop_animation()
+win3.fit_to_window()
+settle()
+before = data_label(win3).pos()
+start = win3.view.mapFromScene(data_label(win3).sceneBoundingRect().center())
+viewport = win3.view.viewport()
+QTest.mousePress(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start)
+QTest.qWait(label_drag.HOLD_MS + 200)
+assert win3.label_drag.state is label_drag.DragState.ARMED
+assert viewport.cursor().shape() == Qt.CursorShape.SizeAllCursor
+QTest.mouseMove(viewport, start - QPoint(60, 0))
+QTest.mouseRelease(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start - QPoint(60, 0))
+settle()
+assert not win3.label_drag.active and viewport.cursor().shape() == Qt.CursorShape.ArrowCursor
+assert data_label(win3).pos().x() < before.x() and win3.doc.data_label.placement.dx < 0
+assert win3.doc.modified
+
+# a quick click on it moves nothing; Esc while holding puts it back
+placed = data_label(win3).pos()
+start = win3.view.mapFromScene(data_label(win3).sceneBoundingRect().center())
+QTest.mouseClick(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start)
+assert data_label(win3).pos() == placed
+QTest.mousePress(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start)
+QTest.qWait(label_drag.HOLD_MS + 200)
+QTest.mouseMove(viewport, start + QPoint(0, 40))
+QTest.keyClick(win3, Qt.Key.Key_Escape)
+QTest.mouseRelease(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start + QPoint(0, 40))
+settle()
+assert data_label(win3).pos() == placed and not win3.label_drag.active
+print("label drag: ok")
 win3.remove_bias_point()
 assert win3.doc.load_line.bias_point is None and not circles(win3)
 assert data_label(win3) is None

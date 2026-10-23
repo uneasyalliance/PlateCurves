@@ -66,7 +66,8 @@ class OverlayRenderer:
         self.doc = Document()  # the document and image being drawn (set by redraw)
         self.image: QImage | None = None
         self._items: list[QGraphicsItem] = []  # the overlay items now in the scene
-        self._labels: list[tuple[LabelRef, QGraphicsSimpleTextItem]] = []  # the labels among them, drawn last on top
+        # The labels among them, drawn last on top: which label, its text item, and where it would be unmoved
+        self._labels: list[tuple[LabelRef, QGraphicsSimpleTextItem, Point]] = []
         self._load_line_highlighted = False
         self._limit_drawers: dict[str, Callable[[float, ElementDisplay, LabelRef | None], None]] = {
                 POWER.key: self._draw_power_curve,
@@ -225,9 +226,10 @@ class OverlayRenderer:
         tx, ty = (a.ox + ex) / 2 + gap * xo, (a.oy + ey) / 2 + gap * yo
         t.setTransformOriginPoint(br.center())  # turn about the middle of the text
         t.setRotation(-a.angle)
-        t.setPos(tx - br.center().x() + a.x_title.dx, ty - br.center().y() + a.x_title.dy)
+        default = (tx - br.center().x(), ty - br.center().y())
+        t.setPos(default[0] + a.x_title.dx, default[1] + a.x_title.dy)
         self._add_background(item=t, background=a.x_title.background)
-        self._labels.append((X_TITLE_LABEL, t))
+        self._labels.append((X_TITLE_LABEL, t, default))
 
         t = self._overlay_text(text=Y_UNITS, bold=True)
         br = t.boundingRect()
@@ -235,9 +237,10 @@ class OverlayRenderer:
         cx, cy = (a.ox + fx) / 2 - gap * ux, (a.oy + fy) / 2 - gap * uy
         t.setTransformOriginPoint(br.center())  # turn about the middle of the text
         t.setRotation(-(90 + a.angle))
-        t.setPos(cx - br.center().x() + a.y_title.dx, cy - br.center().y() + a.y_title.dy)
+        default = (cx - br.center().x(), cy - br.center().y())
+        t.setPos(default[0] + a.y_title.dx, default[1] + a.y_title.dy)
         self._add_background(item=t, background=a.y_title.background)
-        self._labels.append((Y_TITLE_LABEL, t))
+        self._labels.append((Y_TITLE_LABEL, t, default))
 
     def _add_clipped(
             self,
@@ -283,13 +286,13 @@ class OverlayRenderer:
         says which label it is (for finding it again with label_at)."""
         t = self._overlay_text(text=text, color=color)
         br = t.boundingRect()
-        x, y = position(br)
+        default = position(br)
         w, h = self._image_size()
-        x, y = x + placement.dx, y + placement.dy
+        x, y = default[0] + placement.dx, default[1] + placement.dy
         t.setPos(max(0.0, min(x, w - br.width())), max(0.0, min(y, h - br.height())))
         self._add_background(item=t, background=placement.background)
         if ref is not None:
-            self._labels.append((ref, t))
+            self._labels.append((ref, t, default))
         return t
 
     def _draw_ticks(
@@ -513,13 +516,26 @@ class OverlayRenderer:
                 placement=self.doc.data_label.placement,
                 ref=DATA_LABEL)
 
+    def label_pad(self) -> float:
+        """How far the background of a label reaches beyond its text (image pixels)."""
+        return self._font_px() * LABEL_BACKGROUND_PAD
+
     def label_at(self, scene_point: Point) -> LabelRef | None:
         """The label drawn at this scene position (x, y), if any (the one on top if they overlap); a little
         margin around the text counts, as far as the background reaches."""
         pad = self._font_px() * LABEL_BACKGROUND_PAD
         point = QPointF(*scene_point)
-        for ref, item in reversed(self._labels):
+        for ref, item, _ in reversed(self._labels):
             if item.boundingRect().adjusted(-pad, -pad, pad, pad).contains(item.mapFromScene(point)):
                 return ref
+
+        return None
+
+    def label_geometry(self, ref: LabelRef) -> tuple[QGraphicsSimpleTextItem, Point] | None:
+        """The text item of a drawn label and where it would be if it were not moved (x, y), or None if the label
+        is not drawn."""
+        for found, item, default in self._labels:
+            if found == ref:
+                return item, default
 
         return None

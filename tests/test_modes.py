@@ -300,6 +300,10 @@ h = labeled(S.TEMPLATE)
 h.label_under = X_TITLE_LABEL
 h.mode.axis_tool.picking = True
 assert h.mode.context_menu_entries(FAR) == []  # not while picking
+assert not h.mode.can_edit_labels()  # nor can a label be dragged then
+h.mode.axis_tool.picking = False
+assert h.mode.can_edit_labels()
+assert not make_host(S.EMPTY).mode.can_edit_labels()
 
 # the load line's label: shown / hidden with the load line's menu (and back); the label's own menu hides it
 line = LoadLine.constant_current(current_ma=50.0)

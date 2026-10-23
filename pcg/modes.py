@@ -141,6 +141,10 @@ class EmptyMode:
         """Esc was pressed. Returns True if it was used."""
         return False
 
+    def can_edit_labels(self) -> bool:
+        """True if a label can be moved with the mouse now."""
+        return False
+
     def hover(self, scene_pt: QPointF) -> str | None:
         """The pointer moved over the image. Returns the tooltip text, or None for no tooltip."""
         return None
@@ -202,6 +206,9 @@ class ImageMode(EmptyMode):
 
     def can_save_as(self) -> bool:
         return self.host.image is not None
+
+    def can_edit_labels(self) -> bool:
+        return self.host.image is not None and not self._menu_blocked()
 
     def _voltage_current_tooltip_text(self, scene_pt: QPointF) -> str | None:
         """The tooltip text for the pointer at `scene_pt`: the graph's volts and milliamps at that

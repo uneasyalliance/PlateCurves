@@ -1,7 +1,7 @@
 """The graphics view: zoom, pan, and point picking. The automatic zoom animation is in view_animation."""
 from __future__ import annotations
 
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 from PySide6.QtCore import (
         QEvent,
@@ -33,6 +33,9 @@ from .aliases import Anchor, Point
 from .style import PICK_CURSOR_SIZE
 from .view_animation import ViewAnimator
 
+if TYPE_CHECKING:
+    from .label_drag import LabelDrag
+
 WHEEL_ZOOM_STEP = 1.15  # zoom factor of one wheel notch (Ctrl/Cmd + wheel)
 ZOOM_MAX = 10.0  # zoom in up to 10 times the baseline size (original size, or the fitted size)
 ZOOM_MIN = 0.25  # zoom out to 1/4 of the baseline size
@@ -61,6 +64,8 @@ class GraphView(QGraphicsView):
         self._space_down = False  # Space held: dragging pans
         self._animator = ViewAnimator(self, on_finished=self._update_zoom_base)  # automatic zoom / pan
         self._pan_start: QPoint | None = None
+        self._moving_label = False  # a label is being dragged: the four-arrow pointer
+        self.label_drag: LabelDrag | None = None  # set by the main window; gets the left button events
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)  # so the arrow keys and Space work
         self._zoom_base = 1.0  # size the zoom limits are measured from (1.0 = original image size)
 
@@ -80,6 +85,11 @@ class GraphView(QGraphicsView):
         self._blocked = False
         self._update_cursor()
 
+    def set_moving_label(self, on: bool) -> None:
+        """While a label is being moved: the four-arrow pointer."""
+        self._moving_label = on
+        self._update_cursor()
+
     def set_blocked(self, blocked: bool) -> None:
         """While picking: show the "not allowed" pointer instead of the crosshair."""
         if blocked != self._blocked:
@@ -87,11 +97,13 @@ class GraphView(QGraphicsView):
             self._update_cursor()
 
     def _update_cursor(self) -> None:
-        """Closed hand while panning, open hand while Space is held, a crosshair while picking
-        points (a "not allowed" pointer where a click would be refused), otherwise the standard
-        arrow."""
+        """Closed hand while panning, four arrows while a label is moved, open hand while Space is held, a
+        crosshair while picking points (a "not allowed" pointer where a click would be refused), otherwise
+        the standard arrow."""
         if self._pan_start is not None:
             self.viewport().setCursor(Qt.CursorShape.ClosedHandCursor)
+        elif self._moving_label:
+            self.viewport().setCursor(Qt.CursorShape.SizeAllCursor)
         elif self._space_down:
             self.viewport().setCursor(Qt.CursorShape.OpenHandCursor)
         elif self._picking and self._blocked:
@@ -268,6 +280,8 @@ class GraphView(QGraphicsView):
         # A released Space key would never be seen
         self._space_down = False
         self._pan_start = None
+        if self.label_drag is not None:
+            self.label_drag.cancel()
         self._update_cursor()
         super().focusOutEvent(event)
 
@@ -281,6 +295,14 @@ class GraphView(QGraphicsView):
             event.accept()
             return
 
+        drag = self.label_drag
+        if left and not self._picking and drag is not None:
+            pos = event.position().toPoint()
+            if drag.on_press(self.scene_pos(pos), (pos.x(), pos.y())):
+                self.pointer_left.emit()  # hide the readout
+                event.accept()
+                return
+
         if left and self._picking:
             if self.is_animating():
                 event.accept()  # the view is still moving: the click would land in the wrong place
@@ -292,8 +314,13 @@ class GraphView(QGraphicsView):
 
         super().mousePressEvent(event)
 
+    def scene_pos(self, viewport_pos: QPoint) -> Point:
+        p = self.mapToScene(viewport_pos)
+        return p.x(), p.y()
+
     def contextMenuEvent(self, event: QContextMenuEvent) -> None:
-        if not self._picking:
+        drag = self.label_drag
+        if not self._picking and not (drag is not None and drag.active):
             self.pointer_left.emit()  # hide the readout while the menu is open
             self.context_requested.emit(event.globalPos())
         event.accept()
@@ -308,10 +335,22 @@ class GraphView(QGraphicsView):
             event.accept()
             return
 
+        drag = self.label_drag
+        if drag is not None and drag.active:
+            if drag.on_move(self.scene_pos(pos), (pos.x(), pos.y())):
+                event.accept()
+                return
+
         self.hovered.emit(self.mapToScene(pos), pos)
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        drag = self.label_drag
+        if event.button() == Qt.MouseButton.LeftButton and drag is not None and drag.active:
+            drag.on_release(self.scene_pos(event.position().toPoint()))
+            event.accept()
+            return
+
         if event.button() == Qt.MouseButton.LeftButton and self._pan_start is not None:
             self._pan_start = None
             self._update_cursor()

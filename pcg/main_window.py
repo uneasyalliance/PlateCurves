@@ -42,6 +42,7 @@ from .files import (
 from .geometry import default_window_size
 from .graph_view import GraphView
 from .help_text import keyboard_help_rows, mouse_help_rows
+from .label_drag import LabelDrag
 from .menus import AppMenus, add_entries
 from .mode_id import ModeId
 from .modes import UNTITLED_GRAPH, EmptyMode, mode_for
@@ -68,6 +69,8 @@ class MainWindow(QMainWindow):
         self.view = GraphView(self.scene)
         self.setCentralWidget(self.view)
         self.overlay = OverlayRenderer(self.scene)  # draws axes, load line and max power curve
+        self.label_drag = LabelDrag(self)  # moving a label by press-and-hold, then drag
+        self.view.label_drag = self.label_drag
         self.view.clicked.connect(self._on_click)
         self.view.hovered.connect(self._on_hover)
         self.view.pointer_left.connect(self.view.hide_tip)
@@ -144,6 +147,7 @@ class MainWindow(QMainWindow):
             return
 
         self.mode.reset()
+        self.label_drag.cancel()
         self.overlay.forget()
         self.scene.clear()
         self.scene.setSceneRect(QRectF())
@@ -231,7 +235,7 @@ class MainWindow(QMainWindow):
             event.ignore()
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
-        if event.key() == Qt.Key.Key_Escape and self.mode.handle_escape():
+        if event.key() == Qt.Key.Key_Escape and (self.label_drag.handle_escape() or self.mode.handle_escape()):
             event.accept()
             return
 
@@ -272,6 +276,7 @@ class MainWindow(QMainWindow):
     def _set_image(self, img: QImage) -> None:
         """Display a new image. self.doc must already be the new document."""
         self.mode.reset()
+        self.label_drag.cancel()
         self.overlay.forget()
         self.scene.clear()
 

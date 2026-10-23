@@ -1,0 +1,214 @@
+"""Tests of the press-and-hold label drag (pcg/label_drag.py) with a fake timer, window, view and scene."""
+from qt_stubs import close  # noqa: F401  (installs the fake PySide6)
+
+import pcg.label_drag as ld
+from pcg import labels
+from pcg.display import Background, Placement
+from pcg.document import Document
+from pcg.labels import DATA_LABEL, LabelRef
+
+
+class Rect:
+    def __init__(self, left, top, width, height):
+        self.l, self.t, self.w, self.h = left, top, width, height
+
+    def left(self): return self.l
+    def top(self): return self.t
+    def right(self): return self.l + self.w
+    def bottom(self): return self.t + self.h
+
+
+ld.QRectF = Rect
+
+
+class Item:
+    """A text item at (x, y), 20 x 10 big."""
+
+    def __init__(self, x, y):
+        self.x, self.y = x, y
+
+    def pos(self): return type("P", (), {"x": lambda s: self.x, "y": lambda s: self.y})()
+    def setPos(self, x, y): self.x, self.y = x, y
+    def sceneBoundingRect(self): return Rect(self.x, self.y, 20, 10)
+
+
+class Outline:
+    def __init__(self, rect):
+        self.rect, self.z = rect, None
+
+    def setZValue(self, z): self.z = z
+    def setRect(self, rect): self.rect = rect
+
+
+class Scene:
+    def __init__(self):
+        self.items = []
+
+    def addRect(self, rect, pen):
+        item = Outline(rect)
+        self.items.append(item)
+        return item
+
+    def removeItem(self, item): self.items.remove(item)
+
+
+class View:
+    def __init__(self):
+        self.moving, self.animating = False, False
+
+    def set_moving_label(self, on): self.moving = on
+    def is_animating(self): return self.animating
+
+
+class Overlay:
+    def __init__(self, item):
+        self.item, self.present = item, True
+
+    def label_at(self, p):
+        return DATA_LABEL if self.item.x <= p[0] <= self.item.x + 20 and self.item.y <= p[1] <= self.item.y + 10 \
+            else None
+
+    def label_geometry(self, ref): return (self.item, (100.0, 50.0)) if self.present else None
+    def label_pad(self): return 2.0
+
+
+class Mode:
+    editable = True
+
+    def can_edit_labels(self): return self.editable
+
+
+class Image:
+    def width(self): return 400
+    def height(self): return 300
+
+
+class Timer:
+    def __init__(self, callback):
+        self.callback, self.running = callback, False
+
+    def start(self): self.running = True
+    def stop(self): self.running = False
+
+    def fire(self):
+        assert self.running
+        self.running = False
+        self.callback()
+
+
+class Host:
+    def __init__(self):
+        self.doc = Document()
+        self.item = Item(110.0, 60.0)  # moved by (10, 10) from its default (100, 50)
+        self.image, self.scene, self.view, self.mode = Image(), Scene(), View(), Mode()
+        self.overlay = Overlay(self.item)
+        self.commits, self.redraws = [], 0
+
+    def commit(self, message=None): self.commits.append(message)
+    def redraw_overlays(self): self.redraws += 1
+
+
+def make():
+    host = Host()
+    timers = []
+
+    def make_timer(callback):
+        timers.append(Timer(callback))
+        return timers[-1]
+
+    return host, ld.LabelDrag(host, make_timer=make_timer, drag_distance=lambda: 4), timers[0]
+
+
+def offset(host):
+    p = labels.placement(doc=host.doc, ref=DATA_LABEL)
+    return p.dx, p.dy
+
+
+# Press on nothing, or where editing is not allowed: ignored
+host, drag, timer = make()
+assert not drag.on_press((0.0, 0.0), (0.0, 0.0)) and not drag.active
+host.mode.editable = False
+assert not drag.on_press((115.0, 65.0), (5.0, 5.0)) and not drag.active
+host.mode.editable = True
+host.view.animating = True
+assert not drag.on_press((115.0, 65.0), (5.0, 5.0))
+host.view.animating = False
+
+# A quick release (before the hold time): nothing happens
+assert drag.on_press((115.0, 65.0), (5.0, 5.0)) and drag.active and timer.running
+assert drag.on_release((115.0, 65.0)) and not drag.active and not timer.running
+assert not host.commits and not host.scene.items and not host.view.moving
+
+# Moving away during the hold cancels it (and the event goes on as an ordinary one)
+drag.on_press((115.0, 65.0), (5.0, 5.0))
+assert drag.on_move((116.0, 66.0), (7.0, 7.0))  # within the drag distance: still waiting
+assert drag.active
+assert not drag.on_move((130.0, 70.0), (30.0, 9.0)) and not drag.active and not timer.running
+
+# Held: outline, move pointer; releasing without moving changes nothing
+drag.on_press((115.0, 65.0), (5.0, 5.0))
+timer.fire()
+assert drag.state is ld.DragState.ARMED and host.view.moving
+assert len(host.scene.items) == 1 and host.scene.items[0].z is not None
+drag.on_release((115.0, 65.0))
+assert not drag.active and not host.view.moving and not host.scene.items and not host.commits
+assert offset(host) == (0.0, 0.0)
+
+# Held, then dragged: the label follows and the outline with it; the release commits the new offset
+drag.on_press((115.0, 65.0), (5.0, 5.0))
+timer.fire()
+drag.on_move((135.0, 75.0), (25.0, 15.0))
+assert drag.state is ld.DragState.DRAGGING and (host.item.x, host.item.y) == (130.0, 70.0)
+assert host.scene.items[0].rect.l == 128.0  # 2 left of the label
+drag.on_release((135.0, 75.0))
+assert not host.scene.items and not host.view.moving and not drag.active
+assert offset(host) == (30.0, 20.0)  # from the unmoved position (100, 50)
+assert host.commits == ["Graph data label moved."], host.commits
+
+# The background is kept
+labels.set_placement(doc=host.doc, ref=DATA_LABEL, new=Placement(dx=30.0, dy=20.0, background=Background.OPAQUE))
+drag.on_press((135.0, 75.0), (5.0, 5.0))
+timer.fire()
+drag.on_move((125.0, 75.0), (0.0, 15.0))
+drag.on_release((125.0, 75.0))
+placement = labels.placement(doc=host.doc, ref=DATA_LABEL)
+assert placement.background is Background.OPAQUE and (placement.dx, placement.dy) == (20.0, 20.0)
+
+# The label is kept on the image
+host, drag, timer = make()
+drag.on_press((115.0, 65.0), (5.0, 5.0))
+timer.fire()
+drag.on_move((1115.0, 5065.0), (900.0, 900.0))
+assert (host.item.x, host.item.y) == (380.0, 290.0)
+drag.on_move((-1000.0, -1000.0), (0.0, 0.0))
+assert (host.item.x, host.item.y) == (0.0, 0.0)
+drag.on_release((-1000.0, -1000.0))
+assert offset(host) == (-100.0, -50.0)
+
+# Esc cancels (a pending press is not an armed drag, so Esc leaves it alone)
+host, drag, timer = make()
+drag.on_press((115.0, 65.0), (5.0, 5.0))
+assert not drag.handle_escape() and drag.active
+timer.fire()
+drag.on_move((135.0, 75.0), (25.0, 15.0))
+assert drag.handle_escape() and not drag.active and host.redraws == 1
+assert not host.scene.items and not host.view.moving and not host.commits and offset(host) == (0.0, 0.0)
+assert not drag.on_release((135.0, 75.0))  # the late release is ignored
+
+# cancel() (focus lost, file closed) while pending or idle
+host, drag, timer = make()
+drag.cancel()
+assert host.redraws == 0
+drag.on_press((115.0, 65.0), (5.0, 5.0))
+drag.cancel()
+assert not drag.active and not timer.running and host.redraws == 0
+
+# The label disappeared while waiting
+host, drag, timer = make()
+drag.on_press((115.0, 65.0), (5.0, 5.0))
+host.overlay.present = False
+timer.fire()
+assert not drag.active and not host.scene.items
+
+assert isinstance(DATA_LABEL, LabelRef)
+print("ALL OK")
