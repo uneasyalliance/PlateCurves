@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (  # noqa: E402
 
 import pcg.axis_tool as axis_tool  # noqa: E402
 import pcg.dialogs as dialogs  # noqa: E402
+import pcg.grid_tool as grid_tool  # noqa: E402
 import pcg.label_drag as label_drag  # noqa: E402
 import pcg.load_line_tool as load_line_tool  # noqa: E402
 from pcg.load_line_model import BiasPoint, LoadLine  # noqa: E402
@@ -368,7 +369,8 @@ assert os.path.isfile(graph_path) and "g.pcg" in win2.windowTitle()
 on_line = a2.to_image(volts=250, ma=25)
 near_line = win2.view.viewport().mapToGlobal(win2.view.mapFromScene(QPointF(*on_line)))
 win2._show_context_menu(near_line)
-assert menus_seen[-1] == ["Set bias point", "Show load line label", "Delete DC load line"], menus_seen
+assert menus_seen[-1] == ["Set bias point", "Add grid point here", "Show load line label", "Delete DC load line"], \
+    menus_seen
 win2.mode.hover(QPointF(*on_line))  # the pointer on the line: drawn brighter
 assert win2.mode.load_line_highlighted() is True
 win2.mode.hover(QPointF(on_line[0] - 60, on_line[1] + 60))
@@ -479,6 +481,52 @@ win3.remove_grid_points()
 settle()
 assert not grid_ticks(win3) and not line.grid_points and not win3.menus._grid_labels_act.isVisible()
 print("grid points: ok")
+
+# marking grid voltages: the panel, the busy menus, real clicks, Done, Cancel, moving a point
+grid_answers = []
+grid_tool.ask_numbers_or_extra = lambda **kw: ([grid_answers[0][0]], grid_answers.pop(0)[1])
+axes = win3.doc.axes
+spots = sorted((line.point_at_fraction(axes=axes, fraction=f) for f in (0.25, 0.75)), key=lambda p: p.plate_V)
+spot_xy = [axes.to_image(volts=p.plate_V, ma=p.plate_mA) for p in spots]
+assert circles(win3) == 1
+win3.mark_grid_voltages()
+settle()
+panel = win3.mode.grid_tool._panel
+assert panel.isVisible() and circles(win3) == 0  # the panel is shown, the bias dot is hidden
+assert win3.menus._done_grid_act.isVisible() and not win3.menus._mark_grid_act.isVisible()
+assert not win3.menus._open_acts[0].isEnabled() and not win3.menus._graph_menu.menuAction().isEnabled()
+grid_answers[:] = [(-1.0, False), (-3.0, False)]
+click_scene(win3, *spot_xy[0])
+assert len(line.grid_points) == 1 and "-1" in label_texts(win3)  # (the labels are shown while marking)
+QTest.keyClick(win3, Qt.Key.Key_Escape)  # cancel: nothing was there before
+settle()
+assert not line.grid_points and not panel.isVisible() and circles(win3) == 1
+win3.mark_grid_voltages()
+settle()
+grid_answers[:] = [(-1.0, False), (-3.0, True)]
+click_scene(win3, *spot_xy[0])
+click_scene(win3, *spot_xy[1])
+settle()
+assert [p.grid_V for p in line.grid_points] == [-1.0, -3.0] and not panel.isVisible()
+assert line.grid_labels_shown is False and "-1" not in label_texts(win3) and circles(win3) == 1
+assert win3.doc.modified and win3.menus._mark_grid_act.isVisible() and win3.menus._open_acts[0].isEnabled()
+grid_pos = global_of(win3, *spot_xy[0])
+win3._show_context_menu(grid_pos)
+assert menus_seen[-1] == ["Move this grid point", "Remove this grid point"], menus_seen[-1]
+win3.mode.grid_tool.start_move(0)
+settle()
+assert win3.mode.grid_tool.state is grid_tool.GridState.MOVING and "-1" in label_texts(win3)
+midway = line.point_at_fraction(axes=axes, fraction=0.45)
+assert midway is not None
+click_scene(win3, *axes.to_image(volts=midway.plate_V, ma=midway.plate_mA))
+assert win3.mode.grid_tool.state is grid_tool.GridState.IDLE
+# (the click is on a whole pixel of the fitted view, so the new place is only near the one aimed at)
+assert abs(line.grid_points[0].plate_V - midway.plate_V) < 0.02 * abs(axes.x1 - axes.x0)
+assert line.grid_points[0].plate_V != spots[0].plate_V and line.contains(line.grid_points[0].position())
+win3.remove_grid_points()
+settle()
+assert not line.grid_points
+print("marking grid voltages: ok")
 win3.remove_bias_point()
 assert win3.doc.load_line.bias_point is None and not circles(win3)
 assert data_label(win3) is None

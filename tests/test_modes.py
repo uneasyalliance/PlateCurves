@@ -90,17 +90,18 @@ assert make_host(S.TEMPLATE, axes=None).mode.menu_state() == MenuState(menus=NO_
 assert make_host(S.TEMPLATE).mode.menu_state() == MenuState(menus=ALL, can_draw=True, close=True)
 assert make_host(S.LOAD_LINE).mode.menu_state() == MenuState(menus=ALL, can_draw=True, close=True)
 assert make_host(S.LOAD_LINE, load_line=LoadLine.constant_current(current_ma=1.0)).mode.menu_state() == MenuState(
-    menus=ALL, can_draw=True, clear_load_line=True, select_bias_point=True, close=True)
+    menus=ALL, can_draw=True, clear_load_line=True, select_bias_point=True, mark_grid=True, close=True)
 res = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
 assert make_host(S.LOAD_LINE, load_line=res).mode.menu_state() == MenuState(
-    menus=ALL, can_draw=True, clear_load_line=True, select_bias_point=True, set_bias_by_current=True, close=True)
+    menus=ALL, can_draw=True, clear_load_line=True, select_bias_point=True, set_bias_by_current=True,
+    mark_grid=True, close=True)
 res.bias_point = res.point_at_ma(plate_mA=40.0)
 assert make_host(S.LOAD_LINE, load_line=res).mode.menu_state() == MenuState(
     menus=ALL, can_draw=True, clear_load_line=True, select_bias_point=True, set_bias_by_current=True,
-    remove_bias_point=True, close=True)
+    remove_bias_point=True, mark_grid=True, close=True)
 off_plot = LoadLine.constant_current(current_ma=500.0)  # no part of it in the plot: nothing to put a point on
 assert make_host(S.LOAD_LINE, load_line=off_plot).mode.menu_state() == MenuState(
-    menus=ALL, can_draw=True, clear_load_line=True, close=True)
+    menus=ALL, can_draw=True, clear_load_line=True, mark_grid=True, close=True)
 
 
 def graph(mode_id, **kw):
@@ -226,7 +227,7 @@ assert h.mode.context_menu_entries(FAR) == []
 line = LoadLine.constant_current(current_ma=50.0)
 on_line = cal.to_image(volts=200, ma=50)
 h = make_host(S.LOAD_LINE, load_line=line)
-ON_LINE_MENU = ["Set bias point", "Show load line label", "Delete DC load line"]
+ON_LINE_MENU = ["Set bias point", "Add grid point here", "Show load line label", "Delete DC load line"]
 assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 3))) == ON_LINE_MENU
 assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 30))) == GENERAL
 assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] - 5))) == ON_LINE_MENU
@@ -308,12 +309,12 @@ assert not make_host(S.EMPTY).mode.can_edit_labels()
 # the load line's label: shown / hidden with the load line's menu (and back); the label's own menu hides it
 line = LoadLine.constant_current(current_ma=50.0)
 h = labeled(load_line=line)
-show_label = h.mode.context_menu_entries((on_line[0], on_line[1] + 3))[1]
+show_label = h.mode.context_menu_entries((on_line[0], on_line[1] + 3))[2]
 assert (show_label.text, show_label.checked) == ("Show load line label", True)
 show_label.slot()
 assert h.doc.load_line.label.shown is False and h.committed == ["Load line label hidden."]
-assert h.mode.context_menu_entries((on_line[0], on_line[1] + 3))[1].checked is False
-h.mode.context_menu_entries((on_line[0], on_line[1] + 3))[1].slot()
+assert h.mode.context_menu_entries((on_line[0], on_line[1] + 3))[2].checked is False
+h.mode.context_menu_entries((on_line[0], on_line[1] + 3))[2].slot()
 assert h.doc.load_line.label.shown is True and h.committed[-1] == "Load line label shown."
 h.label_under = LOAD_LINE_LABEL
 h.mode.context_menu_entries(FAR)[0].slot()

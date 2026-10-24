@@ -57,6 +57,29 @@ def ask_numbers(
     returns a warning (text) or None. The warning is shown in the popup and OK is refused while there
     is one.
     """
+    answer = ask_numbers_or_extra(
+            parent=parent,
+            title=title,
+            fields=fields,
+            positive=positive,
+            near=near,
+            clearance=clearance,
+            check=check)
+    return None if answer is None else answer[0]
+
+
+def ask_numbers_or_extra(
+        parent: QWidget,
+        title: str,
+        fields: list[tuple[str, str]],
+        positive: bool = False,
+        near: QPoint | None = None,
+        clearance: int = 0,
+        check: Callable[[list[float]], str | None] | None = None,
+        extra_button: str | None = None) -> tuple[list[float], bool] | None:
+    """Like ask_numbers, with a second accepting button called `extra_button` (if given) beside OK. It is
+    refused and enabled exactly like OK. Returns (numbers, True if the extra button was used), or None if the user
+    cancels."""
     dlg = QDialog(parent)
     dlg.setWindowTitle(title)
     form = QFormLayout(dlg)
@@ -76,6 +99,9 @@ def ask_numbers(
     form.addRow(buttons)
     buttons.rejected.connect(dlg.reject)
     ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
+    extra = None
+    if extra_button is not None:
+        extra = buttons.addButton(extra_button, QDialogButtonBox.ButtonRole.ActionRole)
 
     def typed_numbers() -> list[float] | None:
         """The numbers now in the boxes, or None if any box is not a number."""
@@ -97,12 +123,15 @@ def ask_numbers(
         text = current_warning()
         warning.setText(text or "")
         ok_button.setEnabled(text is None)
+        if extra is not None:
+            extra.setEnabled(text is None)
 
     for edit in edits:
         edit.textChanged.connect(lambda _text: show_warning())
     show_warning()
 
-    result = []
+    result: list[float] = []
+    used_extra = [False]
 
     def on_accept() -> None:
         values = []
@@ -132,11 +161,19 @@ def ask_numbers(
         dlg.accept()
 
     buttons.accepted.connect(on_accept)
+    if extra is not None:
+        def on_extra() -> None:
+            used_extra[0] = True
+            on_accept()
+            if not result:
+                used_extra[0] = False  # (the numbers were refused: the popup stays)
+
+        extra.clicked.connect(on_extra)
     edits[0].setFocus()
     edits[0].selectAll()
     place_popup(dlg=dlg, near=near, clearance=clearance)
     if dlg.exec() == QDialog.DialogCode.Accepted:
-        return list(result)
+        return list(result), used_extra[0]
 
     return None
 

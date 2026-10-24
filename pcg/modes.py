@@ -30,6 +30,7 @@ from .filekinds import GRAPH_FILE, TEMPLATE_FILE, FileKind
 from . import labels
 from .geometry import axis_value_decimals, fmt_fixed
 from .graph_data import graph_data_text
+from .grid_tool import GridState, GridTool
 from .labels import DATA_LABEL, LOAD_LINE_LABEL, LabelRef, limit_label
 from .limit_geometry import nearest_limit
 from .load_line_model import BiasPoint
@@ -84,6 +85,9 @@ class MenuState:
     grid_labels: bool = False  # Load Line > Show grid voltage labels is there (the line has grid points)
     grid_labels_checked: bool = False  # ... and checked
     remove_grid_points: bool = False  # Load Line > Remove grid voltages
+    mark_grid: bool = False  # Load Line > Mark grid voltages... is there (a load line exists, nothing is being marked)
+    marking_grid: bool = False  # ... replaced by Done / Cancel marking grid voltages while they are marked
+    busy: bool = False  # a grid session runs: only View, Help, Done / Cancel and Quit work
     close: bool = False  # File > Close
 
 
@@ -148,6 +152,18 @@ class EmptyMode:
         """True if a label can be moved with the mouse now."""
         return False
 
+    def handle_enter(self) -> bool:
+        """Enter was pressed. Returns True if it was used."""
+        return False
+
+    def bias_hidden(self) -> bool:
+        """True if the bias point dot is not to be drawn (grid voltages are being marked)."""
+        return False
+
+    def grid_labels_forced(self) -> bool:
+        """True if the grid voltage labels are to be drawn even if the load line hides them."""
+        return False
+
     def hover(self, scene_pt: QPointF) -> str | None:
         """The pointer moved over the image. Returns the tooltip text, or None for no tooltip."""
         return None
@@ -207,6 +223,15 @@ class EmptyMode:
         pass
 
     def remove_grid_points(self) -> None:
+        pass
+
+    def mark_grid_voltages(self) -> None:
+        pass
+
+    def finish_marking_grid(self) -> None:
+        pass
+
+    def cancel_marking_grid(self) -> None:
         pass
 
 
@@ -588,13 +613,28 @@ class LoadLineMode(ImageMode):
         super().__init__(host)
         assert host.doc.axes is not None  # a template or .pcg file always has axes (see validate_document)
         self.load_lines = LoadLineTool(host)
+        self.grid_tool = GridTool(host, self.load_lines)
 
     def reset(self) -> None:
         self.load_lines.reset()  # a bias point being chosen
+        self.grid_tool.reset()  # grid voltages being marked
+
+    def can_save_as(self) -> bool:
+        return super().can_save_as() and not self.grid_tool.active
 
     def menu_state(self) -> MenuState:
         d = self.host.doc
         line = d.load_line
+        if self.grid_tool.active:  # only View, Help and Quit, and Done / Cancel while marking
+            return MenuState(
+                    menus=("file",
+                           "graph",
+                           "load_line",
+                           "view",
+                           "help"),
+                    marking_grid=self.grid_tool.state is GridState.MARKING,
+                    busy=True)
+
         shown = line is not None and d.axes is not None and line.is_visible(d.axes)
         return MenuState(
                 menus=("file",
@@ -610,6 +650,7 @@ class LoadLineMode(ImageMode):
                 grid_labels=line is not None and bool(line.grid_points),
                 grid_labels_checked=line is not None and line.grid_labels_shown,
                 remove_grid_points=line is not None and bool(line.grid_points),
+                mark_grid=line is not None,
                 close=True)
 
     def save_kind(self) -> FileKind:
@@ -622,11 +663,15 @@ class LoadLineMode(ImageMode):
         return None
 
     def on_click(self, pt: QPointF) -> None:
-        if self.load_lines.picking:
-            self.load_lines.on_pick_click(self.host.view.viewport_point(pt.x(), pt.y()))
+        here = self.host.view.viewport_point(pt.x(), pt.y())
+        if self.grid_tool.active:
+            self.grid_tool.on_click(here)
+        elif self.load_lines.picking:
+            self.load_lines.on_pick_click(here)
 
     def _menu_blocked(self) -> bool:
-        return self.load_lines.picking  # (no menu while the bias point is being chosen)
+        # (no menu while the bias point is being chosen or grid voltages are marked)
+        return self.load_lines.picking or self.grid_tool.active
 
     def _graph_data_entries(self) -> list[MenuEntry]:
         d = self.host.doc
@@ -642,12 +687,24 @@ class LoadLineMode(ImageMode):
         label, delete the line."""
         tool = self.load_lines
         here = self.host.view.viewport_point_of_global(global_pos)
+        grid = self.grid_tool
+        tick = grid.nearest_point(here)
+        if tick is not None:  # on a grid voltage tick: its commands (and the bias point's, if it is there too)
+            entries: list[MenuEntry | None] = []
+            if tool.near_bias_point(here):
+                entries += [MenuEntry("Remove bias point", self.remove_bias_point), None]
+            entries += [
+                    MenuEntry("Move this grid point", lambda: grid.start_move(tick)),
+                    MenuEntry("Remove this grid point", lambda: grid.remove_point(tick))]
+            return entries
+
         if not tool.near(here):
             return None
 
-        entries: list[MenuEntry | None] = [MenuEntry("Set bias point", lambda: tool.set_bias_here(here))]
+        entries = [MenuEntry("Set bias point", lambda: tool.set_bias_here(here))]
         if tool.near_bias_point(here):
             entries.append(MenuEntry("Remove bias point", self.remove_bias_point))
+        entries.append(MenuEntry("Add grid point here", lambda: grid.add_point_at(here)))
         line = self.host.doc.load_line
         if line is not None and line.grid_points:
             entries.append(
@@ -666,6 +723,9 @@ class LoadLineMode(ImageMode):
     def hover(self, scene_pt: QPointF) -> str | None:
         tool = self.load_lines
         here = self.host.view.viewport_point(scene_pt.x(), scene_pt.y())
+        if self.grid_tool.active:
+            return None
+
         if tool.picking:
             tool.on_pick_hover(here)
             return None
@@ -684,7 +744,25 @@ class LoadLineMode(ImageMode):
         return self.load_lines.preview
 
     def handle_escape(self) -> bool:
-        return self.load_lines.cancel_pick(message="Bias point not changed.")
+        return self.grid_tool.handle_escape() or self.load_lines.cancel_pick(message="Bias point not changed.")
+
+    def handle_enter(self) -> bool:
+        return self.grid_tool.handle_enter()
+
+    def bias_hidden(self) -> bool:
+        return self.grid_tool.busy
+
+    def grid_labels_forced(self) -> bool:
+        return self.grid_tool.busy
+
+    def mark_grid_voltages(self) -> None:
+        self.grid_tool.start_marking()
+
+    def finish_marking_grid(self) -> None:
+        self.grid_tool.finish()
+
+    def cancel_marking_grid(self) -> None:
+        self.grid_tool.cancel()
 
     def clear_load_line(self) -> None:
         if self.host.doc.load_line is not None:

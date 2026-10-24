@@ -21,6 +21,7 @@ from PySide6.QtGui import (
         QPainter,
         QPen,
         QPixmap,
+        QResizeEvent,
         QWheelEvent)
 from PySide6.QtWidgets import (
         QApplication,
@@ -47,6 +48,7 @@ class GraphView(QGraphicsView):
     left_viewport = Signal()  # pointer left the viewport (not emitted for the other reasons below)
     pointer_left = Signal()  # pointer left the viewport, or a pan started
     context_requested = Signal(object)  # right click: global screen QPoint (not while picking)
+    resized = Signal()  # the view changed size
 
     def __init__(self, scene: QGraphicsScene) -> None:
         super().__init__(scene)
@@ -114,6 +116,18 @@ class GraphView(QGraphicsView):
             self.viewport().setCursor(self._crosshair_cursor())
         else:
             self.viewport().unsetCursor()  # back to the standard arrow
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        self.resized.emit()
+
+    def visible_scene_rect(self) -> QRectF:
+        """The part of the scene now shown in the view."""
+        return self.mapToScene(self.viewport().rect()).boundingRect()
+
+    def global_point(self, x: float, y: float) -> QPoint:
+        """The screen position of the scene point (x, y)."""
+        return self.viewport().mapToGlobal(self.mapFromScene(QPointF(x, y)))
 
     def viewport_point(self, x: float, y: float) -> Point:
         """Where the scene point (x, y) is in the viewport, as (x, y) in viewport pixels."""

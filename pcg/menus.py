@@ -62,7 +62,8 @@ class AppMenus:
     """Builds the menu bar of `window` and keeps it right for the mode. The window must have
     these methods: open_file(kind=), open_recent(path), clear_recent(), save, save_as, close_file, close,
     draw_resistor_load_line, draw_constant_current_load_line, clear_load_line, select_bias_point,
-    set_bias_point_by_current, remove_bias_point, toggle_grid_labels, remove_grid_points, zoom_in, zoom_out,
+    set_bias_point_by_current, remove_bias_point, toggle_grid_labels, remove_grid_points, mark_grid_voltages,
+    finish_marking_grid, cancel_marking_grid, zoom_in, zoom_out,
     fit_to_window, show_about, show_mouse_help, show_keyboard_help (the Graph menu's items call
     whatever its entries say).
     Which menus and items are on or enabled is decided by the modes (modes.MenuState), not here."""
@@ -73,12 +74,14 @@ class AppMenus:
         mb = w.menuBar()
 
         self._file_menu = file_menu = mb.addMenu("&File")
+        self._open_acts: list[QAction] = []  # disabled while grid voltages are marked
         for kind in OPEN_KINDS:  # Import graph image / Load graph template / Open load line graph
-            self._add(
+            open_act = self._add(
                     menu=file_menu,
                     text=kind.open_title,
                     slot=partial(w.open_file, kind=kind),
                     shortcut=kind.shortcut)
+            self._open_acts.append(open_act)
         self._recent_menu = file_menu.addMenu("Open Recent")
         self._save_act = self._add(
                 menu=file_menu,
@@ -96,7 +99,7 @@ class AppMenus:
                 slot=w.close_file,
                 shortcut=SC_CLOSE)
         file_menu.addSeparator()
-        self._add(
+        self._quit_act = self._add(
                 menu=file_menu,
                 text="Quit",
                 slot=w.close,
@@ -125,6 +128,12 @@ class AppMenus:
                 slot=w.set_bias_point_by_current)
         self._remove_bias_act = self._add(menu=load_menu, text="Remove bias point", slot=w.remove_bias_point)
         load_menu.addSeparator()
+        self._mark_grid_act = self._add(menu=load_menu, text="Mark grid voltages...", slot=w.mark_grid_voltages)
+        self._done_grid_act = self._add(menu=load_menu, text="Done marking grid voltages", slot=w.finish_marking_grid)
+        self._cancel_grid_act = self._add(
+                menu=load_menu,
+                text="Cancel marking grid voltages",
+                slot=w.cancel_marking_grid)
         self._grid_labels_act = self._add(
                 menu=load_menu,
                 text="Show grid voltage labels",
@@ -214,6 +223,10 @@ class AppMenus:
         self._select_bias_act.setEnabled(menu_state.select_bias_point)
         self._bias_by_current_act.setEnabled(menu_state.set_bias_by_current)
         self._remove_bias_act.setEnabled(menu_state.remove_bias_point)
+        self._mark_grid_act.setVisible(menu_state.mark_grid)
+        self._done_grid_act.setVisible(menu_state.marking_grid)
+        self._cancel_grid_act.setVisible(menu_state.marking_grid)
+        self._set_busy(menu_state.busy)
         self._grid_labels_act.setVisible(menu_state.grid_labels)  # (there is nothing to show without grid points)
         self._grid_labels_act.setChecked(menu_state.grid_labels_checked)
         self._remove_grid_act.setEnabled(menu_state.remove_grid_points)
@@ -221,6 +234,13 @@ class AppMenus:
         self._save_act.setEnabled(can_save)
         self._save_as_act.setEnabled(can_save_as)
         self._close_act.setEnabled(menu_state.close)
+
+    def _set_busy(self, busy: bool) -> None:
+        """While grid voltages are marked only Quit is left in the File menu, and the Graph menu is off."""
+        for act in self._open_acts:
+            act.setEnabled(not busy)
+        self._recent_menu.menuAction().setEnabled(not busy)
+        self._graph_menu.menuAction().setEnabled(not busy)
 
     def _fill_graph_menu(self, entries: list[MenuEntry | None]) -> None:
         menu = self._graph_menu

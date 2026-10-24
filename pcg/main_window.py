@@ -107,7 +107,9 @@ class MainWindow(QMainWindow):
                 image=self.image,
                 axes_forced=self.mode.axes_forced(),
                 load_line_highlighted=self.mode.load_line_highlighted(),
-                bias_preview=self.mode.bias_preview())
+                bias_preview=self.mode.bias_preview(),
+                bias_hidden=self.mode.bias_hidden(),
+                grid_labels_forced=self.mode.grid_labels_forced())
 
     def animate_to_fit(self) -> None:
         """Smoothly zoom and pan back to the whole image."""
@@ -120,6 +122,10 @@ class MainWindow(QMainWindow):
                 magnification=1.0)
 
     # ------------------------------------------------------------------ Menus and mode
+    def update_menus(self) -> None:
+        """Bring the menus up to date with the mode (the tools call this when their state changes)."""
+        self._update_menu_state()
+
     def _update_menu_state(self) -> None:
         self.menus.update(
                 menu_state=self.mode.menu_state(),
@@ -229,6 +235,7 @@ class MainWindow(QMainWindow):
         self.setGeometry(QRect(left, top, w, h))
 
     def closeEvent(self, event: QCloseEvent) -> None:
+        self.mode.reset()  # grid voltages being marked are dropped first
         if self._maybe_save():
             event.accept()
         else:
@@ -236,6 +243,10 @@ class MainWindow(QMainWindow):
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         if event.key() == Qt.Key.Key_Escape and (self.label_drag.handle_escape() or self.mode.handle_escape()):
+            event.accept()
+            return
+
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and self.mode.handle_enter():
             event.accept()
             return
 
@@ -461,6 +472,15 @@ class MainWindow(QMainWindow):
 
     def remove_grid_points(self) -> None:
         self.mode.remove_grid_points()
+
+    def mark_grid_voltages(self) -> None:
+        self.mode.mark_grid_voltages()
+
+    def finish_marking_grid(self) -> None:
+        self.mode.finish_marking_grid()
+
+    def cancel_marking_grid(self) -> None:
+        self.mode.cancel_marking_grid()
 
     def toggle_axes_visible(self) -> None:
         self.mode.toggle_axes_visible()

@@ -82,7 +82,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
 - Qt-free (tested without PySide6): `constants`, `mode_id` (ModeId enum), `filekinds` (FileKind table,
   `kind_for_path`), `axis_calibration` (`axis_directions`, `AxisCalibration` with `with_origin_at` /
   `with_x_end_at` / `with_y_end_at`, `nearest_axis_point`, `axes_acceptable`), `electrical_limits` (the
-  `ELECTRICAL_LIMITS` table: max power, voltage, current), `label_drag` (press-and-hold label moving), `grid_rules` (the rules for the grid voltage crossings), `grid_geometry` (tick and label directions), `graph_data` (`graph_data_text`: the text of the graph data label), `labels` (`LabelRef`: which label, and reading / changing its display data), `limit_geometry` (where the limits are; which one is under the pointer), `display` (how things are shown: `Visibility`, `Placement`, `Background`, `ElementDisplay`, `LabelDisplay`), `load_line_model` (`LoadLine`: the DC load line and its calculations; `BiasPoint`: `plate_V`, `plate_mA`),
+  `ELECTRICAL_LIMITS` table: max power, voltage, current), `label_drag` (press-and-hold label moving), `grid_rules` (the rules for the grid voltage crossings), `grid_geometry` (tick and label directions), `grid_tool` (`GridTool`: marking, moving, adding and removing them), `grid_panel` (the control panel shown while marking), `graph_data` (`graph_data_text`: the text of the graph data label), `labels` (`LabelRef`: which label, and reading / changing its display data), `limit_geometry` (where the limits are; which one is under the pointer), `display` (how things are shown: `Visibility`, `Placement`, `Background`, `ElementDisplay`, `LabelDisplay`), `load_line_model` (`LoadLine`: the DC load line and its calculations; `BiasPoint`: `plate_V`, `plate_mA`),
   `document` (`Document`, `file_sha256`), `file_validation` (`validate_document`), `geometry` (ticks, `clip_segment`,
   `point_segment_distance`, `segment_fraction`, `popup_position`, `blend_view`, `anchored_center`, `default_window_size`).
 - Type aliases: `aliases` (`Point`, `Rect`, `Anchor`, `JsonDict`).
@@ -358,8 +358,8 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
   (`OverlayRenderer._draw_bias_point`, `redraw(bias_preview=)`; while the load line is highlighted the dot gets a white ring, `BIAS_DOT_RING_*`). The readout `Vp = ... V   Ip = ... mA` is the graph data label (see "Display data"); the same text
   with the preview while picking. Hovering within `BIAS_HIT_PIXELS` of the dot shows the tooltip `Bias point: ...`.
 
-## Grid voltage crossings (Load Line mode; delivery 5 = data and drawing, the picking process is not done yet)
-- Decided design for the whole feature (menu wording is the user's): Load Line > "Mark grid voltages..." (a load line
+## Grid voltage crossings (Load Line mode)
+- How it works (menu wording is the user's): Load Line > "Mark grid voltages..." (a load line
   exists) becomes "Done marking grid voltages" while marking, plus "Cancel marking grid voltages". A panel inside the
   main window (top right of the view, "Load line grid voltage crossing selection", Cancel / Done buttons that take no
   keyboard focus) is shown meanwhile. Marking zooms (5x) to the left end of the load line, small cross-hair pointer,
@@ -388,6 +388,15 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
   most `MAX_LABEL_TILT` (67.5 degrees; a constant current line gets north-northeast text); `grid_geometry` (Qt-free)
   does the directions. Menu: "Show grid voltage labels" (checkable; Load Line menu and the load line's right-click menu,
   present only when there are grid points) and "Remove grid voltages".
+- Code: `GridTool` (`grid_tool.py`, owned by `LoadLineMode.grid_tool`) has the states IDLE / MARKING / MOVING / ADDING
+  (`active` = MARKING or MOVING: the mode's `menu_state()` is then the busy one, `_menu_blocked()` and `can_save_as()`
+  say no, clicks go to `GridTool.on_click`; `busy` also covers ADDING: bias dot hidden, labels forced via
+  `mode.bias_hidden()` / `mode.grid_labels_forced()` into `redraw`). Esc (`handle_escape`) and Enter (`handle_enter`,
+  from `MainWindow.keyPressEvent`) end a session; `reset()` (scene cleared, mode left, window closing) drops it quietly,
+  restoring the earlier points. The popup is `dialogs.ask_numbers_or_extra` (`ask_numbers` is a wrapper) with the extra
+  button "Done selecting grid crossings"; screen spacing is checked in viewport pixels (`GRID_TICK_LENGTH`), same-place
+  with `grid_rules.same_place`. `MenuState.busy` makes `AppMenus._set_busy` gray out File (except Quit), Open Recent and
+  the Graph menu. `GridPanel` is a child of the view's viewport (`GraphView.resized` repositions it).
 
 ## Ideas discussed, not done (ask before starting)
 - Behave like a normal app when run from source: set application name/display name/version,
