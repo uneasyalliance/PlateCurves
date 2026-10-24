@@ -85,10 +85,15 @@ class Image:
 
 class Timer:
     def __init__(self, callback):
-        self.callback, self.running = callback, False
+        self.callback = callback  # what to call when the timer fires
+        self.running = False  # started and not yet fired or stopped
+        self.stops = 0  # how many times stop() was called
 
     def start(self): self.running = True
-    def stop(self): self.running = False
+
+    def stop(self):
+        self.running = False
+        self.stops += 1
 
     def fire(self):
         assert self.running
@@ -198,7 +203,7 @@ assert not drag.on_release((135.0, 75.0))  # the late release is ignored
 # cancel() (focus lost, file closed) while pending or idle
 host, drag, timer = make()
 drag.cancel()
-assert host.redraws == 0
+assert host.redraws == 0 and timer.stops == 0  # idle: the timer is not touched
 drag.on_press((115.0, 65.0), (5.0, 5.0))
 drag.cancel()
 assert not drag.active and not timer.running and host.redraws == 0

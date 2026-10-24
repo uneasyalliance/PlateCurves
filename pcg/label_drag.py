@@ -141,6 +141,9 @@ class LabelDrag:
 
     def cancel(self) -> None:
         """Stop without moving anything (the label is drawn again where the document has it)."""
+        if not self.active:
+            return  # (nothing to undo; at shutdown the timer may already be deleted, so it must not be touched)
+
         was_armed = self.state in (DragState.ARMED, DragState.DRAGGING)
         self._end()
         if was_armed:
