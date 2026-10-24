@@ -369,7 +369,7 @@ assert os.path.isfile(graph_path) and "g.pcg" in win2.windowTitle()
 on_line = a2.to_image(volts=250, ma=25)
 near_line = win2.view.viewport().mapToGlobal(win2.view.mapFromScene(QPointF(*on_line)))
 win2._show_context_menu(near_line)
-assert menus_seen[-1] == ["Set bias point", "Add grid point here", "Show load line label", "Delete DC load line"], \
+assert menus_seen[-1] == ["Set bias point", "Mark grid voltages...", "Show load line label", "Delete DC load line"], \
     menus_seen
 win2.mode.hover(QPointF(*on_line))  # the pointer on the line: drawn brighter
 assert win2.mode.load_line_highlighted() is True
@@ -493,11 +493,24 @@ win3.mark_grid_voltages()
 settle()
 panel = win3.mode.grid_tool._panel
 assert panel.isVisible() and circles(win3) == 0  # the panel is shown, the bias dot is hidden
+viewport_area = win3.view.viewport().geometry()
+assert panel.parent() is win3.view and viewport_area.contains(panel.geometry()), (panel.geometry(), viewport_area)
+for _ in range(2):  # panning and zooming the picture (as the automatic zoom does) must not take the panel along
+    win3.view.centerOn(QPointF(*spot_xy[1]))
+    win3.view.horizontalScrollBar().setValue(win3.view.horizontalScrollBar().minimum())
+    win3.view.verticalScrollBar().setValue(win3.view.verticalScrollBar().maximum())
+    settle()
+    assert panel.isVisible() and viewport_area.contains(panel.geometry()), (panel.geometry(), viewport_area)
 assert win3.menus._done_grid_act.isVisible() and not win3.menus._mark_grid_act.isVisible()
 assert not win3.menus._open_acts[0].isEnabled() and not win3.menus._graph_menu.menuAction().isEnabled()
 grid_answers[:] = [(-1.0, False), (-3.0, False)]
 click_scene(win3, *spot_xy[0])
 assert len(line.grid_points) == 1 and "-1" in label_texts(win3)  # (the labels are shown while marking)
+assert len(grid_ticks(win3)) == 1
+win3.mode.hover(QPointF(*spot_xy[1]))  # the tick at the snap point follows the pointer
+assert len(grid_ticks(win3)) == 2
+win3.mode.pointer_left_viewport()
+assert len(grid_ticks(win3)) == 1
 QTest.keyClick(win3, Qt.Key.Key_Escape)  # cancel: nothing was there before
 settle()
 assert not line.grid_points and not panel.isVisible() and circles(win3) == 1

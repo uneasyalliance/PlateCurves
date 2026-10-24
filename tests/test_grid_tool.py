@@ -214,8 +214,7 @@ check(tick_texts == ["Move this grid point", "Remove this grid point"], f"tick m
 tick[0].slot()
 check(tool.state is gt.GridState.MOVING and h.status[-1] == gt.MOVE_PROMPT and h.mode.menu_state().busy, "moving")
 check(not h.mode.menu_state().marking_grid, "no Done / Cancel items when moving")
-tick_x = cal.to_image(volts=150.0, ma=75.0)[0]
-check(any(e[0] == "zoom" and abs(e[1] - tick_x) < 0.2 for e in h.log), "zoom to the tick")
+check(not any(e[0] == "zoom" for e in h.log if isinstance(e, tuple)), "no zoom to the tick")
 click(h, 220.0)
 check(h.status[-1] == gt.BETWEEN_NEIGHBOURS and tool.state is gt.GridState.MOVING, "beyond the next point")
 click(h, 90.0)  # (the line leaves the plot at 100 V, so this snaps onto the previous point)
@@ -228,7 +227,8 @@ click(h, 105.0)
 check(h.status[-1] == gt.TOO_CLOSE, "too close to the previous point")
 click(h, 170.0)
 check(grid(h) == [(0.0, 100.0), (-2.0, 170.0), (-4.0, 200.0)], f"moved {grid(h)}")
-check(h.committed == ["Grid point moved."] and tool.state is gt.GridState.IDLE and "fit" in h.log, "move finished")
+check(h.committed == ["Grid point moved."] and tool.state is gt.GridState.IDLE, "move finished")
+check("fit" not in h.log and not any(e[0] == "zoom" for e in h.log if isinstance(e, tuple)), "no zooming back")
 check(h.doc.load_line.grid_points[1].plate_mA == (300.0 - 170.0) / 2.0, "on the line")
 check(h.mode.handle_escape() is False, "nothing left to cancel")
 
@@ -254,6 +254,30 @@ h.mode.grid_tool.remove_point(0)
 check(h.doc.load_line.grid_labels_shown is True, "labels flag stays while points remain")
 h.mode.grid_tool.remove_point(0)
 check(grid(h) == [] and h.doc.load_line.grid_labels_shown is False, "none left: the flag is reset")
+
+# ---- the preview tick follows the snap point while a crossing is picked
+h = make(points=base)
+tool = h.mode.grid_tool
+check(h.mode.grid_preview() is None, "no preview when idle")
+h.mode.hover(PF(*at(120.0)))
+check(h.mode.grid_preview() is None, "still none: nothing is being picked")
+tool.start_move(1)
+redraws = h.redraws
+h.mode.hover(PF(*at(170.0)))
+preview = h.mode.grid_preview()
+check(preview is not None and abs(preview.plate_V - 170.0) < 0.01, f"preview {preview}")
+h.mode.hover(PF(*at(170.0)))
+check(h.redraws == redraws + 1, "redrawn only when the preview changes")
+h.mode.pointer_left_viewport()
+check(h.mode.grid_preview() is None, "the preview goes with the pointer")
+h.mode.hover(PF(*at(170.0)))
+tool.cancel()
+check(h.mode.grid_preview() is None, "the preview goes with the session")
+h = make(points=[])
+entries = [e.text for e in h.mode.context_menu_entries(at(125.0))]
+check("Mark grid voltages..." in entries and "Add grid point here" not in entries, f"no points yet: {entries}")
+[e for e in h.mode.context_menu_entries(at(125.0)) if e.text == "Mark grid voltages..."][0].slot()
+check(h.mode.grid_tool.state is gt.GridState.MARKING, "the menu item starts marking")
 
 # ---- adding a point
 h = make(points=base)

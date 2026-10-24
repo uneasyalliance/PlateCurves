@@ -362,16 +362,18 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
 - How it works (menu wording is the user's): Load Line > "Mark grid voltages..." (a load line
   exists) becomes "Done marking grid voltages" while marking, plus "Cancel marking grid voltages". A panel inside the
   main window (top right of the view, "Load line grid voltage crossing selection", Cancel / Done buttons that take no
-  keyboard focus) is shown meanwhile. Marking zooms (5x) to the left end of the load line, small cross-hair pointer,
-  each click snaps to the line and opens a popup up and to the right of the point (empty box for the first two points,
+  keyboard focus; a child of the view itself, NOT of its viewport: Qt scrolls the viewport's children along with the
+  picture, which took the panel out of sight) is shown meanwhile. Marking zooms (5x) to the left end of the load line, small cross-hair pointer
+  and a tick in the marker color at the snap point that follows the pointer (`GridTool.preview`, `mode.grid_preview()`,
+  `redraw(grid_preview=)`; cleared when the pointer leaves or the session ends); each click snaps to the line and opens a popup up and to the right of the point (empty box for the first two points,
   then the last step is pre-filled; buttons OK, "Done selecting grid crossings", Cancel); picks go left to right and
   at least one tick width apart; the view shifts right after each point; Enter / Done keeps, Esc / Cancel discards the
   session's points (a new session replaces the old points); the view returns to fit. The bias dot is hidden and the
   grid labels are forced on while marking; the labels are hidden (flag False) when marking ends. While marking (or
   moving / adding a point) only View, Help, Done / Cancel and Quit work (Quit cancels first); the right-click menu is off.
-  Afterwards: right-click a tick = "Move this grid point" (zoom, click the new place; stays between its neighbours; same
-  voltage) and "Remove this grid point"; right-click the load line = "Add grid point here" (popup starts empty, shows
-  the allowed range); a tick and the bias dot in reach together give one combined menu (bias items, separator, tick
+  Afterwards: right-click a tick = "Move this grid point" (no zooming, either way; click the new place; stays between
+  its neighbours; same voltage) and "Remove this grid point"; right-click the load line = "Mark grid voltages..." while
+  there are no grid points, else "Add grid point here" (popup starts empty, shows the allowed range); a tick and the bias dot in reach together give one combined menu (bias items, separator, tick
   items); Load Line > "Remove grid voltages". No editing of a voltage: remove and add the point again.
 - Data: `LoadLine.grid_points: list[GridPoint]` (`grid_V, plate_V, plate_mA`) ordered by increasing plate voltage, and
   `grid_labels_shown` (default False). Saved in `load_line` as `grid_points` / `grid_labels_shown` only when there are
@@ -383,7 +385,7 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
   `same_place` / `suggested_grid_V` / `with_point`. `skip` leaves out the point being moved.
 - Drawing (`OverlayRenderer._draw_grid_points`, `redraw(bias_hidden=, grid_labels_forced=)`): a tick across the line,
   `GRID_TICK_LENGTH` (1.5 x the bias dot) screen pixels, `Z_GRID_TICK`, the same size at any zoom
-  (`ItemIgnoresTransformations`). A label (value only, `{:g}`, `GRID_LABEL_PIXELS` = 10 screen px, load line color,
+  (`ItemIgnoresTransformations`). A label (value only, `{:g}`, `GRID_LABEL_PIXELS` = 20 screen px, load line color,
   transparent, not movable, not hit-tested, not a `LabelRef`) past the tick's upper end, along the tick but tilted at
   most `MAX_LABEL_TILT` (67.5 degrees; a constant current line gets north-northeast text); `grid_geometry` (Qt-free)
   does the directions. Menu: "Show grid voltage labels" (checkable; Load Line menu and the load line's right-click menu,

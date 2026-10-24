@@ -55,6 +55,7 @@ from .style import (
         LOAD_LINE_GLOW_COLOR,
         LOAD_LINE_GLOW_WIDTHS,
         LOAD_LINE_WIDTH,
+        MARKER_COLOR,
         POWER_CURVE_COLOR,
         POWER_CURVE_WIDTH,
         Z_BIAS_POINT,
@@ -138,13 +139,15 @@ class OverlayRenderer:
             load_line_highlighted: bool = False,
             bias_preview: BiasPoint | None = None,
             bias_hidden: bool = False,
-            grid_labels_forced: bool = False) -> None:
+            grid_labels_forced: bool = False,
+            grid_preview: BiasPoint | None = None) -> None:
         """Rebuild every overlay from the document. The axes are drawn when they are visible, or
         when `axes_forced` (the pointer is near an axis point). The load line is brighter when
         `load_line_highlighted` (the pointer is on it). The bias point dot is drawn at `bias_preview`
         (where the point would go if the pointer clicked now) instead of at the load line's bias point, and not at
         all when `bias_hidden` (grid voltages are being marked). The grid voltage labels are drawn when the load
-        line says so, or when `grid_labels_forced`."""
+        line says so, or when `grid_labels_forced`. While a grid crossing is being picked, `grid_preview` is where it
+        would go: a tick is drawn there, in the marker color."""
         self.doc, self.image = doc, image
         self._load_line_highlighted = load_line_highlighted
         for it in self._items:
@@ -161,7 +164,9 @@ class OverlayRenderer:
                 self._limit_drawers[limit.key](defined.value, defined.display, limit_label(limit.key))
         if doc.load_line is not None:
             self._draw_load_line()
-            self._draw_grid_points(labels=grid_labels_forced or doc.load_line.grid_labels_shown)
+            self._draw_grid_points(
+                    labels=grid_labels_forced or doc.load_line.grid_labels_shown,
+                    preview=grid_preview)
             point = bias_preview or doc.load_line.bias_point
             if point is not None and not bias_hidden:
                 self._draw_bias_point(point)
@@ -381,35 +386,28 @@ class OverlayRenderer:
                     placement=ll.label.placement,
                     ref=LOAD_LINE_LABEL)
 
-    def _draw_grid_points(self, labels: bool) -> None:
+    def _draw_grid_points(self, labels: bool, preview: BiasPoint | None) -> None:
         """The grid voltage crossings: a short tick across the load line at each (the same length on the screen at
         any zoom), and with `labels` the grid voltage written beyond the tick's upper end, small, in the line's
-        color and the same size at any zoom, along the tick (see grid_geometry)."""
+        color and the same size at any zoom, along the tick (see grid_geometry). The tick of the crossing that is
+        being picked (`preview`) is in the marker color."""
         a = self._axes()
         ll = self.doc.load_line
         assert ll is not None
-        if not ll.grid_points:
+        if not ll.grid_points and preview is None:
             return
 
         (v1, i1), (v2, i2) = ll.data_ends(a)
         x1, y1 = a.to_image(volts=v1, ma=i1)
         x2, y2 = a.to_image(volts=v2, ma=i2)
         ux, uy = tick_direction((x2 - x1, y2 - y1))
-        half = GRID_TICK_LENGTH / 2
         tilt, ends_at_anchor = label_style((ux, uy))
         for point in ll.grid_points:
             at = QPointF(*a.to_image(volts=point.plate_V, ma=point.plate_mA))
-            tick = QGraphicsLineItem(
-                    -half * ux,
-                    -half * uy,
-                    half * ux,
-                    half * uy)
-            tick.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
-            tick.setPen(cosmetic_pen(color=LOAD_LINE_COLOR, width=LOAD_LINE_WIDTH))
-            tick.setPos(at)
-            tick.setZValue(Z_GRID_TICK)
-            self.scene.addItem(tick)
-            self._items.append(tick)
+            self._draw_tick(
+                    at=at,
+                    direction=(ux, uy),
+                    color=LOAD_LINE_COLOR)
             if labels:
                 self._draw_grid_label(
                         text=f"{point.grid_V:g}",
@@ -417,6 +415,27 @@ class OverlayRenderer:
                         outward=(ux, uy),
                         tilt=tilt,
                         ends_at_anchor=ends_at_anchor)
+
+        if preview is not None:
+            self._draw_tick(
+                    at=QPointF(*a.to_image(volts=preview.plate_V, ma=preview.plate_mA)),
+                    direction=(ux, uy),
+                    color=MARKER_COLOR)
+
+    def _draw_tick(self, at: QPointF, direction: Point, color: QColor) -> None:
+        """A tick across the load line, GRID_TICK_LENGTH screen pixels long, centered on `at`."""
+        half = GRID_TICK_LENGTH / 2
+        tick = QGraphicsLineItem(
+                -half * direction[0],
+                -half * direction[1],
+                half * direction[0],
+                half * direction[1])
+        tick.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
+        tick.setPen(cosmetic_pen(color=color, width=LOAD_LINE_WIDTH))
+        tick.setPos(at)
+        tick.setZValue(Z_GRID_TICK)
+        self.scene.addItem(tick)
+        self._items.append(tick)
 
     def _draw_grid_label(
             self,

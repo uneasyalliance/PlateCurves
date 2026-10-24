@@ -70,9 +70,10 @@ class GridTool:
         self._panel: Panel | None = None
         self._saved: tuple[list[GridPoint], bool] | None = None  # the points and flag from before a marking session
         self._moving = 0  # the index of the point being moved
+        self.preview: BiasPoint | None = None  # where the crossing being picked would go (a tick is drawn there)
 
     def _qt_panel(self, on_cancel: Callable[[], None], on_done: Callable[[], None]) -> Panel:
-        return GridPanel(self.host.view.viewport(), on_cancel=on_cancel, on_done=on_done)
+        return GridPanel(self.host.view, on_cancel=on_cancel, on_done=on_done)
 
     @property
     def active(self) -> bool:
@@ -185,6 +186,19 @@ class GridTool:
         elif self.state is GridState.MOVING:
             self._move_to(here)
 
+    def on_hover(self, here: Point) -> None:
+        """The pointer moved while a crossing is being picked: show where it would go."""
+        self._set_preview(self.line_tool.snapped(here) if self.active else None)
+
+    def pointer_left(self) -> None:
+        """The pointer left the view: the preview tick goes."""
+        self._set_preview(None)
+
+    def _set_preview(self, preview: BiasPoint | None) -> None:
+        if preview != self.preview:
+            self.preview = preview
+            self.host.redraw_overlays()
+
     def _mark(self, here: Point) -> None:
         point = self.line_tool.snapped(here)
         if point is None:
@@ -277,12 +291,16 @@ class GridTool:
         self._saved = None
 
     def _end_session(self) -> None:
+        zoomed = self.state is GridState.MARKING  # (marking zooms in, so it zooms back; moving a point doesn't)
         self.state = GridState.IDLE
+        self.preview = None
         self._saved = None
         self.host.view.set_picking(on=False)
         if self._panel is not None:
             self._panel.hide_panel()
-        self.host.animate_to_fit()
+        if zoomed:
+            self.host.animate_to_fit()
+
         self.host.update_menus()
 
     def reset(self) -> None:
@@ -293,6 +311,7 @@ class GridTool:
 
         self._restore()
         self.state = GridState.IDLE
+        self.preview = None
         self._saved = None
         self.host.view.set_picking(on=False)
         if self._panel is not None:
@@ -314,7 +333,7 @@ class GridTool:
 
     # ---- one point at a time
     def start_move(self, index: int) -> None:
-        """Move this grid point: zoom to it and wait for the click that gives it its new place."""
+        """Move this grid point: wait for the click that gives it its new place (the view stays as it is)."""
         points = self._points()
         if self.state is not GridState.IDLE or not 0 <= index < len(points):
             return
@@ -325,9 +344,6 @@ class GridTool:
         self.host.show_message(MOVE_PROMPT)
         self.host.redraw_overlays()
         self.host.update_menus()
-        axes = self.host.doc.axes
-        assert axes is not None
-        self._zoom_to(*axes.to_image(volts=points[index].plate_V, ma=points[index].plate_mA))
 
     def _move_to(self, here: Point) -> None:
         point = self.line_tool.snapped(here)

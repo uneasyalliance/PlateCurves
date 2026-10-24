@@ -227,7 +227,7 @@ assert h.mode.context_menu_entries(FAR) == []
 line = LoadLine.constant_current(current_ma=50.0)
 on_line = cal.to_image(volts=200, ma=50)
 h = make_host(S.LOAD_LINE, load_line=line)
-ON_LINE_MENU = ["Set bias point", "Add grid point here", "Show load line label", "Delete DC load line"]
+ON_LINE_MENU = ["Set bias point", "Mark grid voltages...", "Show load line label", "Delete DC load line"]
 assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 3))) == ON_LINE_MENU
 assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 30))) == GENERAL
 assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] - 5))) == ON_LINE_MENU

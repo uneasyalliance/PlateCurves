@@ -149,10 +149,10 @@ ends = ((30, 5), (70, 70))
 far_end = max(ends, key=lambda e: abs(e[0] - dot[0]) + abs(e[1] - dot[1]))
 away = [e.text for e in mode.context_menu_entries(far_end)]
 # (not on the dot)
-assert away == ["Set bias point", "Add grid point here", "Show load line label", "Delete DC load line"], away
+assert away == ["Set bias point", "Mark grid voltages...", "Show load line label", "Delete DC load line"], away
 entries = mode.context_menu_entries((dot[0] + 2, dot[1]))
 assert [e.text for e in entries] == [
-    "Set bias point", "Remove bias point", "Add grid point here", "Show load line label", "Delete DC load line"]
+    "Set bias point", "Remove bias point", "Mark grid voltages...", "Show load line label", "Delete DC load line"]
 mode.context_menu_entries(far_end)[0].slot()
 assert h.doc.load_line.bias_point is not None and h.doc.load_line.bias_point != point
 entries[1].slot()

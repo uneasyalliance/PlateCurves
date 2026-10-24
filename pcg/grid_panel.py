@@ -1,13 +1,18 @@
 """The small panel in the top right corner of the view that is shown while grid voltage crossings are marked: what
-to do, how many points there are so far, and Cancel and Done buttons. It is a child of the view's viewport, not a
-window, so it never takes the keyboard from the view (Esc and Enter keep working); its buttons don't take focus
-either."""
+to do, how many points there are so far, and Cancel and Done buttons. It is a child of the view itself (not of its
+viewport, which Qt scrolls together with its children when the picture is panned or zoomed, taking the panel
+away) and not a window, so it never takes the keyboard from the view (Esc and Enter keep working); its buttons
+don't take focus either. It follows the view's size changes."""
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
+
+if TYPE_CHECKING:
+    from .graph_view import GraphView
 
 PANEL_TITLE = "Load line grid voltage crossing selection"
 PANEL_HELP = (
@@ -22,9 +27,10 @@ def points_text(count: int) -> str:
 
 
 class GridPanel(QFrame):
-    def __init__(self, view_viewport: QWidget, on_cancel: Callable[[], None], on_done: Callable[[], None]) -> None:
-        super().__init__(view_viewport)
-        self._viewport = view_viewport
+    def __init__(self, view: GraphView, on_cancel: Callable[[], None], on_done: Callable[[], None]) -> None:
+        super().__init__(view)
+        self._view = view
+        view.resized.connect(self.place)
         self.setFrameShape(QFrame.Shape.StyledPanel)
         self.setAutoFillBackground(True)
         self.setFixedWidth(PANEL_WIDTH)
@@ -61,6 +67,7 @@ class GridPanel(QFrame):
         self._count.setText(points_text(count))
 
     def place(self) -> None:
-        """Put the panel in the top right corner of the view (also called when the view is resized)."""
+        """Put the panel in the top right corner of the view's viewport (also called when the view is resized)."""
         self.adjustSize()
-        self.move(max(0, self._viewport.width() - self.width() - PANEL_MARGIN), PANEL_MARGIN)
+        area = self._view.viewport().geometry()  # (in the view's coordinates: beside any scroll bar)
+        self.move(max(area.left(), area.right() + 1 - self.width() - PANEL_MARGIN), area.top() + PANEL_MARGIN)

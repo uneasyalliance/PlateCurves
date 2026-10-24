@@ -109,7 +109,8 @@ class MainWindow(QMainWindow):
                 load_line_highlighted=self.mode.load_line_highlighted(),
                 bias_preview=self.mode.bias_preview(),
                 bias_hidden=self.mode.bias_hidden(),
-                grid_labels_forced=self.mode.grid_labels_forced())
+                grid_labels_forced=self.mode.grid_labels_forced(),
+                grid_preview=self.mode.grid_preview())
 
     def animate_to_fit(self) -> None:
         """Smoothly zoom and pan back to the whole image."""

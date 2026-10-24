@@ -164,6 +164,11 @@ class EmptyMode:
         """True if the grid voltage labels are to be drawn even if the load line hides them."""
         return False
 
+    def grid_preview(self) -> BiasPoint | None:
+        """Where the grid voltage crossing being picked would go if the pointer clicked now (None when no crossing
+        is being picked)."""
+        return None
+
     def hover(self, scene_pt: QPointF) -> str | None:
         """The pointer moved over the image. Returns the tooltip text, or None for no tooltip."""
         return None
@@ -704,14 +709,17 @@ class LoadLineMode(ImageMode):
         entries = [MenuEntry("Set bias point", lambda: tool.set_bias_here(here))]
         if tool.near_bias_point(here):
             entries.append(MenuEntry("Remove bias point", self.remove_bias_point))
-        entries.append(MenuEntry("Add grid point here", lambda: grid.add_point_at(here)))
         line = self.host.doc.load_line
-        if line is not None and line.grid_points:
+        if line is None or not line.grid_points:  # (one point at a time only once there are points to add to)
+            entries.append(MenuEntry("Mark grid voltages...", self.mark_grid_voltages))
+        else:
+            entries.append(MenuEntry("Add grid point here", lambda: grid.add_point_at(here)))
             entries.append(
                     MenuEntry(
                             "Show grid voltage labels",
                             self.toggle_grid_labels,
                             checked=line.grid_labels_shown))
+
         entries.append(
                 MenuEntry(
                         "Show load line label",
@@ -724,6 +732,7 @@ class LoadLineMode(ImageMode):
         tool = self.load_lines
         here = self.host.view.viewport_point(scene_pt.x(), scene_pt.y())
         if self.grid_tool.active:
+            self.grid_tool.on_hover(here)
             return None
 
         if tool.picking:
@@ -734,6 +743,7 @@ class LoadLineMode(ImageMode):
         return tool.bias_tooltip(here) or super().hover(scene_pt)
 
     def pointer_left_viewport(self) -> None:
+        self.grid_tool.pointer_left()
         self.load_lines.update_near(None)
         self.load_lines.pointer_left()
 
@@ -754,6 +764,9 @@ class LoadLineMode(ImageMode):
 
     def grid_labels_forced(self) -> bool:
         return self.grid_tool.busy
+
+    def grid_preview(self) -> BiasPoint | None:
+        return self.grid_tool.preview
 
     def mark_grid_voltages(self) -> None:
         self.grid_tool.start_marking()

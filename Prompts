@@ -367,4 +367,33 @@ a bias point, it should be hidden while this process is happening or
 it might interfere visually. The grid voltage crossing points are only
 valid for a specific load-line.
 
+---------
+Ok, putting that aside, I ran the grid voltage marking process, and
+found 2 bugs:
+
+1. "add grid point here" appears in grid-current context menu
+before bias point process run, it shouldn't. "Mark grid voltages..."
+could however.
+
+2. I started the "Mark grid voltages..." process, and the zoom happened,
+but the instruction/cancel/done panel did not appear. I zoomed out and
+still didn't see it. I escaped from the marking process successfully
+and the zoom to image happened.
+
+Some changes I would like:
+
+- double the size of the tick labels
+
+- don't zoom in/out before/after individual point move, it's too awkward.
+
+- the crosshair cursor is confusing when selecting the points. it
+  would be more clear if there was a perpendicular line crossing at
+  the snap point similar to when selecting the Y axis reference point.
+  To be determined: what should the cursor look like during this process?
+
+zoom is a problem in the process, the grid voltage labels on the
+graphic probably won't be visible. I don't have any good ideas on this
+yet. I like to be zoomed in for the point selection, but zoomed out to
+see the grid voltage labels on the graphic.
+
 
