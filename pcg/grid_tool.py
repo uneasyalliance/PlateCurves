@@ -1,11 +1,11 @@
 """Marking, moving, adding and removing the grid voltage crossings of the load line. It belongs to `LoadLineMode`,
 which checks that the commands are allowed. The rules (which grid voltages a place may have) are in `grid_rules`.
 
-`GridTool(host, line_tool)`: the host (the main window) is the parent of the popups and provides `doc`, `image_item`,
-`view`, `commit(message=)`, `show_message(text)`, `redraw_overlays()`, `update_menus()` and `animate_to_fit()`. The
-view tells where scene points are (`viewport_point(x, y)`, `global_point(x, y)`, `visible_scene_rect()`), shows the
-cross-hair (`set_picking(on=, small_cursor=)`) and zooms (`animate_to(...)`). The LoadLineTool turns a viewport
-position into the nearest point of the load line (`snapped`).
+`GridTool(host, line_tool)`: the host (the main window) is the parent of the popups and provides `doc`, `view`,
+`commit(message=)`, `show_message(text)`, `redraw_overlays()` and `update_menus()`. The view tells where scene points
+are (`viewport_point(x, y)`, `global_point(x, y)`) and shows the standard arrow while picking (`set_picking(on=,
+arrow_cursor=)`): the tool draws a tick at the snap point instead (`preview`). The view is never zoomed or moved by
+the tool. The LoadLineTool turns a viewport position into the nearest point of the load line (`snapped`).
 
 Marking (a session): the points so far are replaced by the new ones, picked from left to right; Done keeps them, Cancel
 puts the earlier ones back. Moving one point is a session of a single click. Positions given to the tool are viewport
@@ -20,7 +20,6 @@ from typing import TYPE_CHECKING, Protocol
 
 from . import grid_rules as rules
 from .aliases import Point
-from .axis_tool import AUTO_ZOOM
 from .dialogs import ask_numbers_or_extra
 from .grid_panel import GridPanel
 from .load_line_model import BiasPoint, GridPoint
@@ -30,7 +29,6 @@ from .style import GRID_HIT_PIXELS, GRID_POPUP_CLEARANCE, GRID_TICK_LENGTH
 if TYPE_CHECKING:
     from .main_window import MainWindow
 
-SHIFT_FRACTION = 0.25  # after a point is marked the view moves so that the point is this far from the left edge
 POPUP_TITLE = "Grid Voltage"
 VOLTAGE_FIELD = "Grid voltage (V):"
 DONE_BUTTON = "Done selecting grid crossings"
@@ -121,63 +119,24 @@ class GridTool:
 
         return None if best is None else best[1]
 
-    def _end_points(self) -> tuple[Point, Point] | None:
-        """The ends of the visible part of the load line in the scene, left one (lower plate voltage) first."""
-        doc = self.host.doc
-        if doc.load_line is None or doc.axes is None:
-            return None
-
-        part = doc.load_line.visible_part(doc.axes)
-        if part is None:
-            return None
-
-        ends = sorted(part, key=lambda end: end[0])
-        return (doc.axes.to_image(volts=ends[0][0], ma=ends[0][1]), doc.axes.to_image(volts=ends[1][0], ma=ends[1][1]))
-
-    def _zoom_to(self, x: float, y: float) -> None:
-        item = self.host.image_item
-        if item is None:
-            return
-
-        self.host.view.animate_to(
-                x=x,
-                y=y,
-                bounds=item.sceneBoundingRect(),
-                magnification=AUTO_ZOOM)
-
-    def _shift_view(self, point: GridPoint) -> None:
-        """Move the view along the load line so that `point` is SHIFT_FRACTION of the way in from the left edge."""
-        ends = self._end_points()
-        axes = self.host.doc.axes
-        if ends is None or axes is None:
-            return
-
-        x, y = axes.to_image(volts=point.plate_V, ma=point.plate_mA)
-        center_x = x + (0.5 - SHIFT_FRACTION) * self.host.view.visible_scene_rect().width()
-        (x1, y1), (x2, y2) = ends
-        center_x = min(center_x, max(x1, x2))
-        center_y = y if abs(x2 - x1) < 1e-6 else y1 + (center_x - x1) * (y2 - y1) / (x2 - x1)
-        self._zoom_to(x=center_x, y=center_y)
-
     # ---- marking
     def start_marking(self) -> None:
-        """Mark grid voltages...: zoom to the left end of the load line and take clicks until Done or Cancel."""
-        ends = self._end_points()
-        line = self.host.doc.load_line
-        if ends is None or line is None or self.state is not GridState.IDLE:
+        """Mark grid voltages...: take clicks (the view stays as it is) until Done or Cancel."""
+        doc = self.host.doc
+        line = doc.load_line
+        if line is None or doc.axes is None or line.visible_part(doc.axes) is None or self.state is not GridState.IDLE:
             return
 
         self._saved = (list(line.grid_points), line.grid_labels_shown)
         line.grid_points = []
         self.state = GridState.MARKING
-        self.host.view.set_picking(on=True, small_cursor=True)
+        self.host.view.set_picking(on=True, arrow_cursor=True)
         if self._panel is None:
             self._panel = self._make_panel(self.cancel, self.finish)
         self._panel.show_panel(0)
         self.host.show_message(MARK_PROMPT)
         self.host.redraw_overlays()
         self.host.update_menus()
-        self._zoom_to(x=ends[0][0], y=ends[0][1])
 
     def on_click(self, here: Point) -> None:
         """A click at viewport position `here` while a session runs."""
@@ -231,8 +190,6 @@ class GridTool:
 
         if done:
             self.finish()
-        else:
-            self._shift_view(new)
 
     def _ask(
             self,
@@ -291,16 +248,12 @@ class GridTool:
         self._saved = None
 
     def _end_session(self) -> None:
-        zoomed = self.state is GridState.MARKING  # (marking zooms in, so it zooms back; moving a point doesn't)
         self.state = GridState.IDLE
         self.preview = None
         self._saved = None
         self.host.view.set_picking(on=False)
         if self._panel is not None:
             self._panel.hide_panel()
-        if zoomed:
-            self.host.animate_to_fit()
-
         self.host.update_menus()
 
     def reset(self) -> None:
@@ -340,7 +293,7 @@ class GridTool:
 
         self._moving = index
         self.state = GridState.MOVING
-        self.host.view.set_picking(on=True, small_cursor=True)
+        self.host.view.set_picking(on=True, arrow_cursor=True)
         self.host.show_message(MOVE_PROMPT)
         self.host.redraw_overlays()
         self.host.update_menus()

@@ -62,6 +62,7 @@ class GraphView(QGraphicsView):
         self.viewport().setMouseTracking(True)
         self._picking = False
         self._small_cursor = False  # picking with the standard cross-hair pointer, not the large crosshair
+        self._arrow_cursor = False  # picking with the standard arrow (the tool draws the target)
         self._blocked = False  # picking, but the pointer is where a click would be refused
         self._space_down = False  # Space held: dragging pans
         self._animator = ViewAnimator(self, on_finished=self._update_zoom_base)  # automatic zoom / pan
@@ -79,11 +80,13 @@ class GraphView(QGraphicsView):
                 " padding: 1px 4px; }")
         self._tip.hide()
 
-    def set_picking(self, on: bool, small_cursor: bool = False) -> None:
+    def set_picking(self, on: bool, small_cursor: bool = False, arrow_cursor: bool = False) -> None:
         """Start or stop picking: clicks are sent as `clicked`, and the pointer is a crosshair (a large one,
-        or the standard cross-hair pointer if `small_cursor`)."""
+        or the standard cross-hair pointer if `small_cursor`, or the standard arrow if `arrow_cursor`: the tool
+        shows where a click would go)."""
         self._picking = on
         self._small_cursor = small_cursor
+        self._arrow_cursor = arrow_cursor
         self._blocked = False
         self._update_cursor()
 
@@ -110,6 +113,8 @@ class GraphView(QGraphicsView):
             self.viewport().setCursor(Qt.CursorShape.OpenHandCursor)
         elif self._picking and self._blocked:
             self.viewport().setCursor(Qt.CursorShape.ForbiddenCursor)
+        elif self._picking and self._arrow_cursor:
+            self.viewport().unsetCursor()
         elif self._picking and self._small_cursor:
             self.viewport().setCursor(Qt.CursorShape.CrossCursor)
         elif self._picking:

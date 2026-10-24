@@ -45,7 +45,7 @@ def make(points=(), labels_shown=False, bias=None):
     h = types.SimpleNamespace(doc=Document(axes=cal, load_line=line), image=FakeImage(450, 450), status=[], log=[])
     h.image_item = Rect(0)
     h.view = types.SimpleNamespace(
-        set_picking=lambda on, small_cursor=False: h.log.append(("picking", on, small_cursor)),
+        set_picking=lambda on, arrow_cursor=False: h.log.append(("picking", on, arrow_cursor)),
         viewport_point=lambda x, y: (x, y), viewport_point_of_global=lambda pos: pos,
         scene_point_of_global=lambda pos: pos, global_point=lambda x, y: (x, y),
         visible_scene_rect=lambda: Rect(40.0),
@@ -109,8 +109,7 @@ check(tool.state is gt.GridState.MARKING and tool.active and tool.busy, "marking
 check(h.doc.load_line.grid_points == [], "the session starts empty")
 check(("picking", True, True) in h.log and h.panels[0].shown and h.panels[0].count == 0, "cross-hair and panel")
 check(h.status[-1] == gt.MARK_PROMPT, "prompt")
-left = cal.to_image(volts=100.0, ma=100.0)  # the visible part starts where the line leaves the plot at the top
-check(any(e[0] == "zoom" and e[3] == gt.AUTO_ZOOM and abs(e[1] - left[0]) < 0.2 for e in h.log), f"zoom {h.log}")
+check(not any(e[0] == "zoom" for e in h.log if isinstance(e, tuple)), "the view is not zoomed")
 state = h.mode.menu_state()
 check(state.busy and state.marking_grid and not state.mark_grid and not state.close, "busy menu state")
 check(h.mode.bias_hidden() and h.mode.grid_labels_forced(), "bias hidden, labels forced")
@@ -129,10 +128,7 @@ check(grid(h) == [(-1.0, 150.0), (-2.0, 200.0)] and h.panels[0].count == 2, f"tw
 check(asked[0][0] == "" and asked[1][0] == "", "no suggestion for the first two")
 check(asked[0][2] == gt.DONE_BUTTON and asked[0][5] == "Grid Voltage", "the Done button")
 check(asked[0][4] == 24 and asked[0][3] == cal.to_image(volts=150.0, ma=75.0), "popup near the point")
-shifts = [e for e in h.log if e[0] == "zoom"]
-check(len(shifts) == 3, "the view moves after each point")
-x, y = cal.to_image(volts=150.0, ma=75.0)
-check(abs(shifts[1][1] - (x + 0.25 * 40.0)) < 0.2, f"point a quarter in from the left: {shifts[1]}")
+check(not any(e[0] == "zoom" for e in h.log if isinstance(e, tuple)), "the view doesn't move after a point")
 click(h, 250.0)
 check(asked[2][0] == "-3", f"the step is continued: {asked[2][0]!r}")
 check(grid(h)[-1] == (-3.5, 250.0), "the typed value, not the suggestion")
@@ -157,7 +153,7 @@ click(h, 280.0)
 check(grid(h)[-1] == (-5.0, 280.0) and tool.state is gt.GridState.IDLE and not tool.busy, "done by the popup")
 check(h.committed[-1] == "Grid voltages marked: 4 points.", h.committed)
 check(h.doc.load_line.grid_labels_shown is False, "labels hidden when marking ends")
-check(not h.panels[0].shown and h.log[-2:] == ["fit", "menus"] or "fit" in h.log, "panel gone, view back")
+check(not h.panels[0].shown and "fit" not in h.log, "panel gone, the view left alone")
 check(("picking", False, False) in h.log, "pointer back")
 check(h.doc.modified and not h.mode.menu_state().busy, "modified, menus back")
 
@@ -228,7 +224,7 @@ check(h.status[-1] == gt.TOO_CLOSE, "too close to the previous point")
 click(h, 170.0)
 check(grid(h) == [(0.0, 100.0), (-2.0, 170.0), (-4.0, 200.0)], f"moved {grid(h)}")
 check(h.committed == ["Grid point moved."] and tool.state is gt.GridState.IDLE, "move finished")
-check("fit" not in h.log and not any(e[0] == "zoom" for e in h.log if isinstance(e, tuple)), "no zooming back")
+check("fit" not in h.log, "no zooming back")
 check(h.doc.load_line.grid_points[1].plate_mA == (300.0 - 170.0) / 2.0, "on the line")
 check(h.mode.handle_escape() is False, "nothing left to cancel")
 

@@ -363,15 +363,17 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
   exists) becomes "Done marking grid voltages" while marking, plus "Cancel marking grid voltages". A panel inside the
   main window (top right of the view, "Load line grid voltage crossing selection", Cancel / Done buttons that take no
   keyboard focus; a child of the view itself, NOT of its viewport: Qt scrolls the viewport's children along with the
-  picture, which took the panel out of sight) is shown meanwhile. Marking zooms (5x) to the left end of the load line, small cross-hair pointer
-  and a tick in the marker color at the snap point that follows the pointer (`GridTool.preview`, `mode.grid_preview()`,
+  picture, which took the panel out of sight) is shown meanwhile. Look: marker-blue frame and title band, key caps
+  (Esc, Enter) beside Cancel / Done; its height comes from `layout.totalHeightForWidth` (adjustSize cut the text off). Marking does not zoom or move the view (the user zooms with the View commands as
+  they like; a toggle or other aid for seeing the labels while zoomed in is still open); the pointer is the standard
+  arrow (`set_picking(arrow_cursor=True)`) and a tick in the marker color at the snap point follows it (`GridTool.preview`, `mode.grid_preview()`,
   `redraw(grid_preview=)`; cleared when the pointer leaves or the session ends); each click snaps to the line and opens a popup up and to the right of the point (empty box for the first two points,
   then the last step is pre-filled; buttons OK, "Done selecting grid crossings", Cancel); picks go left to right and
-  at least one tick width apart; the view shifts right after each point; Enter / Done keeps, Esc / Cancel discards the
-  session's points (a new session replaces the old points); the view returns to fit. The bias dot is hidden and the
+  at least one tick width apart; Enter / Done keeps, Esc / Cancel discards the
+  session's points (a new session replaces the old points). The bias dot is hidden and the
   grid labels are forced on while marking; the labels are hidden (flag False) when marking ends. While marking (or
   moving / adding a point) only View, Help, Done / Cancel and Quit work (Quit cancels first); the right-click menu is off.
-  Afterwards: right-click a tick = "Move this grid point" (no zooming, either way; click the new place; stays between
+  Afterwards: right-click a tick = "Move this grid point" (click the new place; stays between
   its neighbours; same voltage) and "Remove this grid point"; right-click the load line = "Mark grid voltages..." while
   there are no grid points, else "Add grid point here" (popup starts empty, shows the allowed range); a tick and the bias dot in reach together give one combined menu (bias items, separator, tick
   items); Load Line > "Remove grid voltages". No editing of a voltage: remove and add the point again.

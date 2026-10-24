@@ -21,7 +21,7 @@ from PySide6.QtGui import QColor, QImage  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import (  # noqa: E402
     QApplication, QDialogButtonBox, QGraphicsEllipseItem, QGraphicsRectItem, QGraphicsSimpleTextItem, QLabel,
-    QLineEdit, QMenu, QMessageBox)
+    QLineEdit, QMenu, QMessageBox, QPushButton)
 
 import pcg.axis_tool as axis_tool  # noqa: E402
 import pcg.dialogs as dialogs  # noqa: E402
@@ -493,6 +493,11 @@ win3.mark_grid_voltages()
 settle()
 panel = win3.mode.grid_tool._panel
 assert panel.isVisible() and circles(win3) == 0  # the panel is shown, the bias dot is hidden
+assert win3.view.viewport().cursor().shape() == Qt.CursorShape.ArrowCursor  # (the tick shows the target)
+for label in panel.findChildren(QLabel):  # no wrapped text is cut off
+    assert label.heightForWidth(label.width()) <= label.height(), (label.text(), label.height())
+buttons = panel.findChildren(QPushButton)
+assert len(buttons) == 2 and all(b.focusPolicy() == Qt.FocusPolicy.NoFocus for b in buttons)
 viewport_area = win3.view.viewport().geometry()
 assert panel.parent() is win3.view and viewport_area.contains(panel.geometry()), (panel.geometry(), viewport_area)
 for _ in range(2):  # panning and zooming the picture (as the automatic zoom does) must not take the panel along
