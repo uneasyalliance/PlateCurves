@@ -17,3 +17,36 @@ def limits(power=None, voltage=None, current=None, hidden=()):
             shown = Visibility.HIDDEN if key in hidden else Visibility.SHOWN
             result[key] = DefinedLimit(value=value, display=ElementDisplay(visibility=shown))
     return result
+
+
+class Checks:
+    """For test scripts that keep going after a failed check: `check(condition, message)` records the failure (with
+    the line of the call) and carries on; after MAX_FAILURES it stops reporting. `finish()` ends the script: it prints
+    "ALL OK" if nothing failed, else every failure and the count, and exits with a non-zero status."""
+
+    MAX_FAILURES = 20
+
+    def __init__(self) -> None:
+        self.failures: list[str] = []
+        self.count = 0
+
+    def __call__(self, condition: object, message: str = "") -> bool:
+        if condition:
+            return True
+
+        self.count += 1
+        if len(self.failures) < self.MAX_FAILURES:
+            frame = sys._getframe(1)
+            self.failures.append(f"line {frame.f_lineno}: {message or 'check failed'}")
+        return False
+
+    def finish(self) -> None:
+        if not self.count:
+            print("ALL OK")
+            return
+
+        for failure in self.failures:
+            print("FAILED " + failure)
+        more = self.count - len(self.failures)
+        print(f"{self.count} check(s) failed" + (f" ({more} more not shown)" if more else ""))
+        sys.exit(1)

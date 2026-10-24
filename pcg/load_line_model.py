@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .aliases import JsonDict, Point
 from .axis_calibration import AxisCalibration
@@ -50,6 +50,27 @@ class BiasPoint:
         return f"Vp = {volts} V   Ip = {ma} mA"
 
 
+@dataclass(frozen=True)
+class GridPoint:
+    """Where the load line crosses the plate curve of one grid voltage: the grid voltage, and the point on the
+    load line (plate_V volts, plate_mA milliamps)."""
+
+    grid_V: float
+    plate_V: float
+    plate_mA: float
+
+    def position(self) -> BiasPoint:
+        """The place on the graph."""
+        return BiasPoint(plate_V=self.plate_V, plate_mA=self.plate_mA)
+
+    def to_dict(self) -> JsonDict:
+        return {"grid_V": self.grid_V, "plate_V": self.plate_V, "plate_mA": self.plate_mA}
+
+    @classmethod
+    def from_dict(cls, data: JsonDict) -> GridPoint:
+        return cls(grid_V=float(data["grid_V"]), plate_V=float(data["plate_V"]), plate_mA=float(data["plate_mA"]))
+
+
 @dataclass
 class LoadLine:
     """A DC load line, with the bias point on it if one has been chosen. Make one with
@@ -62,6 +83,10 @@ class LoadLine:
     current_ma: float = 0.0
     bias_point: BiasPoint | None = None
     label: LabelDisplay = LabelDisplay()  # the label with the line's Rp or Ip
+    # Where the line crosses the grid voltage curves, by increasing plate voltage (so decreasing grid voltage; see
+    # grid_rules.py). They are valid for this line only and go with it.
+    grid_points: list[GridPoint] = field(default_factory=list)
+    grid_labels_shown: bool = False  # the grid voltages are written next to their ticks
 
     @classmethod
     def resistor(cls, ra_kohm: float, b_plus_v: float) -> LoadLine:
@@ -86,6 +111,9 @@ class LoadLine:
 
         if self.bias_point is not None:
             data["bias_point"] = self.bias_point.to_dict()
+        if self.grid_points:
+            data["grid_points"] = [point.to_dict() for point in self.grid_points]
+            data["grid_labels_shown"] = self.grid_labels_shown
         return data
 
     @classmethod
@@ -99,6 +127,8 @@ class LoadLine:
         line.label = LabelDisplay.from_dict(data.get("label"))
         if data.get("bias_point") is not None:
             line.bias_point = BiasPoint.from_dict(data["bias_point"])
+        line.grid_points = [GridPoint.from_dict(point) for point in data.get("grid_points") or []]
+        line.grid_labels_shown = bool(data.get("grid_labels_shown", False))
         return line
 
     def data_ends(self, axes: AxisCalibration) -> tuple[Point, Point]:

@@ -7,10 +7,18 @@ from .axis_calibration import AXIS_FIELDS, AxisCalibration
 from .display import Background, Visibility
 from .electrical_limits import ELECTRICAL_LIMITS, ElectricalLimit
 from .filekinds import SAVED_KINDS, FileKind
+from .grid_rules import order_problem
 from .load_line_model import LoadLine
 
 LOAD_LINE_FIELDS = {"resistor": ("kind", "ra_kohm", "b_plus_v"), "current": ("kind", "current_ma")}
+# These keys of a load line are checked on their own
+LOAD_LINE_OPTIONAL = (
+        "bias_point",
+        "label",
+        "grid_points",
+        "grid_labels_shown")
 BIAS_POINT_FIELDS = ("plate_V", "plate_mA")
+GRID_POINT_FIELDS = ("grid_V", "plate_V", "plate_mA")
 PLACEMENT_FIELDS = ("dx", "dy", "background")
 
 
@@ -168,7 +176,7 @@ def _load_line_problems(load_line: object) -> list[str]:
     fields = LOAD_LINE_FIELDS[line_kind]
     problems = _field_problems(
             "load_line",
-            {k: v for k, v in load_line.items() if k not in ("bias_point", "label")},
+            {k: v for k, v in load_line.items() if k not in LOAD_LINE_OPTIONAL},
             fields=fields,
             numeric=fields[1:])
     problems += _label_display_problems("load_line label", load_line.get("label"))
@@ -177,11 +185,44 @@ def _load_line_problems(load_line: object) -> list[str]:
     bias_point = load_line.get("bias_point")
     if bias_point is not None:
         problems += _bias_point_problems(bias_point)
+    problems += _grid_points_problems(load_line)
     if not problems and bias_point is not None:
         line = LoadLine.from_dict(load_line)
         assert line.bias_point is not None
         if not line.contains(line.bias_point):
             problems.append("load_line: the bias point is not on the load line")
+    if not problems and load_line.get("grid_points"):
+        line = LoadLine.from_dict(load_line)
+        if not all(line.contains(point.position()) for point in line.grid_points):
+            problems.append("load_line: a grid point is not on the load line")
+        order = order_problem(line.grid_points)
+        if order is not None:
+            problems.append(f"load_line: grid_points: {order}")
+    return problems
+
+
+def _grid_points_problems(load_line: JsonDict) -> list[str]:
+    """What is wrong with the shapes of grid_points and grid_labels_shown (not with the values' relations)."""
+    problems = []
+    if "grid_labels_shown" in load_line and not isinstance(load_line["grid_labels_shown"], bool):
+        problems.append("load_line: grid_labels_shown must be true or false")
+    points = load_line.get("grid_points")
+    if points is None:
+        return problems
+
+    if not isinstance(points, list):
+        return [*problems, "load_line: grid_points must be a list"]
+
+    for index, point in enumerate(points):
+        if not isinstance(point, dict):
+            problems.append(f"load_line: grid_points[{index}] must be an object")
+            continue
+
+        problems += _field_problems(
+                f"load_line grid_points[{index}]",
+                point,
+                fields=GRID_POINT_FIELDS,
+                numeric=GRID_POINT_FIELDS)
     return problems
 
 

@@ -350,5 +350,21 @@ priority within its area, and then it disappears if the user clicks
 outside of it.
 
 Does this make sense and answer questions or ambiguities?
+---------
+
+I'd like a process to set grid voltage values on the load line. This
+will be used in later calculations. There
+are curves on the image representing grid voltage graphed for plate
+voltage vs. plate current. The user would be finding where the load
+line crosses each grid voltage curve. a standard cross-hair cursor
+would be good, not the large one, because they're not lining up to
+verticals/horizontals. auto-zooming like when defining the axes would
+be a help. All these points would be snapped to the load line. I'm
+thinking zoom to the left end of the load-line, user picks, image
+moves over a little bit, they pick again, etc. So I think there would
+need to be a way to start the process and end the process. If there's
+a bias point, it should be hidden while this process is happening or
+it might interfere visually. The grid voltage crossing points are only
+valid for a specific load-line.
 
 

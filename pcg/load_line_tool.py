@@ -207,6 +207,27 @@ class LoadLineTool:
         line.bias_point = None
         self.host.commit(message="Bias point removed.")
 
+    # ---- the grid voltage crossings
+    def toggle_grid_labels(self) -> None:
+        """Show or hide the grid voltage labels next to the ticks."""
+        line = self._line()
+        if line is None or not line.grid_points:
+            return
+
+        line.grid_labels_shown = not line.grid_labels_shown
+        shown = line.grid_labels_shown
+        self.host.commit(message="Grid voltage labels shown." if shown else "Grid voltage labels hidden.")
+
+    def remove_grid_points(self) -> None:
+        """Remove every grid voltage crossing."""
+        line = self._line()
+        if line is None or not line.grid_points:
+            return
+
+        line.grid_points = []
+        line.grid_labels_shown = False
+        self.host.commit(message="Grid voltages removed.")
+
     # ---- drawing the line
     def _off_graph_problem(self, line: LoadLine) -> str | None:
         """The warning for a load line that would not show on the graph (None if it would)."""

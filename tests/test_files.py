@@ -17,7 +17,7 @@ from pcg.axis_calibration import AxisCalibration as AC
 from pcg.document import Document, file_sha256
 from pcg.electrical_limits import POWER
 from pcg.filekinds import GRAPH_FILE, TEMPLATE_FILE
-from pcg.load_line_model import LoadLine
+from pcg.load_line_model import GridPoint, LoadLine
 from pcg.modes import MenuEntry, mode_for
 from pcg.mode_id import ModeId
 
@@ -249,7 +249,7 @@ for key, attr in (("file", "_file_menu"), ("graph", "_graph_menu"), ("load_line"
     setattr(m, attr, m._top_menus[key])
 m._load_line_menu = Menu("draw")
 for name in ("save", "save_as", "close", "draw_off", "clear_load_line", "select_bias", "bias_by_current",
-             "remove_bias"):
+             "remove_bias", "grid_labels", "remove_grid"):
     setattr(m, f"_{name}_act", Act())
 
 
@@ -295,6 +295,14 @@ assert m._clear_load_line_act.enabled is True
 assert (m._select_bias_act.enabled, m._bias_by_current_act.enabled, m._remove_bias_act.enabled) == (True, False, False)
 present(ModeId.LOAD_LINE, axes=True, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0))
 assert (m._select_bias_act.enabled, m._bias_by_current_act.enabled, m._remove_bias_act.enabled) == (True, True, False)
+assert (m._grid_labels_act.visible, m._remove_grid_act.enabled) == (False, False)  # no grid points
+gridded = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
+gridded.grid_points = [GridPoint(grid_V=-2.0, plate_V=100.0, plate_mA=100.0)]
+present(ModeId.LOAD_LINE, axes=True, load_line=gridded)
+assert (m._grid_labels_act.visible, m._grid_labels_act.checked, m._remove_grid_act.enabled) == (True, False, True)
+gridded.grid_labels_shown = True
+present(ModeId.LOAD_LINE, axes=True, load_line=gridded)
+assert m._grid_labels_act.checked is True
 assert "Define axes" not in graph_texts() and graph_texts()[0] == "Show axes"  # axes can't be defined here
 assert m._graph_menu.entries[2].enabled is True  # the limits can be defined here too
 present(ModeId.LOAD_LINE, axes=True)

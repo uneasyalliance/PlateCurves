@@ -82,7 +82,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
 - Qt-free (tested without PySide6): `constants`, `mode_id` (ModeId enum), `filekinds` (FileKind table,
   `kind_for_path`), `axis_calibration` (`axis_directions`, `AxisCalibration` with `with_origin_at` /
   `with_x_end_at` / `with_y_end_at`, `nearest_axis_point`, `axes_acceptable`), `electrical_limits` (the
-  `ELECTRICAL_LIMITS` table: max power, voltage, current), `label_drag` (press-and-hold label moving), `graph_data` (`graph_data_text`: the text of the graph data label), `labels` (`LabelRef`: which label, and reading / changing its display data), `limit_geometry` (where the limits are; which one is under the pointer), `display` (how things are shown: `Visibility`, `Placement`, `Background`, `ElementDisplay`, `LabelDisplay`), `load_line_model` (`LoadLine`: the DC load line and its calculations; `BiasPoint`: `plate_V`, `plate_mA`),
+  `ELECTRICAL_LIMITS` table: max power, voltage, current), `label_drag` (press-and-hold label moving), `grid_rules` (the rules for the grid voltage crossings), `grid_geometry` (tick and label directions), `graph_data` (`graph_data_text`: the text of the graph data label), `labels` (`LabelRef`: which label, and reading / changing its display data), `limit_geometry` (where the limits are; which one is under the pointer), `display` (how things are shown: `Visibility`, `Placement`, `Background`, `ElementDisplay`, `LabelDisplay`), `load_line_model` (`LoadLine`: the DC load line and its calculations; `BiasPoint`: `plate_V`, `plate_mA`),
   `document` (`Document`, `file_sha256`), `file_validation` (`validate_document`), `geometry` (ticks, `clip_segment`,
   `point_segment_distance`, `segment_fraction`, `popup_position`, `blend_view`, `anchored_center`, `default_window_size`).
 - Type aliases: `aliases` (`Point`, `Rect`, `Anchor`, `JsonDict`).
@@ -125,7 +125,7 @@ set_mode, set_modified, commit`; `AppMenus(window)` calls window methods;
 Tests: `tests/run_all.py` runs each `tests/test_*.py` as a script (module-level asserts, prints
 "ALL OK") against a stand-in for Qt; `python tests_qt/test_real_qt.py` runs the real window against
 real PySide6, headless (needs PySide6; never run in the sandbox, so run it locally); the Qt-free tests
-(`test_axis_calibration.py`, `test_display.py`, `test_labels.py`, `test_electrical_limits.py`, `test_file_validation.py`, `test_geometry.py`) assert PySide6 is never imported.
+(`test_axis_calibration.py`, `test_display.py`, `test_labels.py`, `test_grid_points.py` (except its one fake host), `test_electrical_limits.py`, `test_file_validation.py`, `test_geometry.py`) assert PySide6 is never imported.
 New or substantially extended test scripts keep going after a failed check: a `check(condition, message)` helper
 records the failure (file, line, message) and carries on, stops reporting after 20 failures, prints a count, and
 exits non-zero at the end. (Older scripts still stop at their first failed `assert`.)
@@ -238,7 +238,8 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
   fresh `Document()` value when missing: `max_power`, `max_voltage`, `max_current` (null = not defined, else an object:
   the value as `watts` / `plate_V` / `plate_mA`, plus optional `visibility` and `label`, see "Display data");
   `.pcg` also `template_path`, `data_label` (a label display), `load_line` (`{kind, ra_kohm, b_plus_v}` or
-  `{kind, current_ma}`, plus optional `label` and an optional `bias_point`: `{plate_V, plate_mA}`).
+  `{kind, current_ma}`, plus optional `label`, an optional `bias_point`: `{plate_V, plate_mA}`, and optional
+  `grid_points` (a list of `{grid_V, plate_V, plate_mA}`) with `grid_labels_shown`; see "Grid voltage crossings").
 - `axes` is an object with exactly the `AXIS_FIELDS` (`ox, oy, angle, x_len, y_len, x0, y0, x1, y1`) and the optional
   `visible` (true / false), `x_title` and `y_title` (placements). Files from before the tilt-aware axes (`x1_px`,
   `y1_px`) fail validation as invalid; they are deliberately not repaired.
@@ -356,6 +357,37 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
 - Drawing: a dot in the load line's color, `BIAS_DOT_DIAMETER` (3 line widths) screen pixels, `Z_BIAS_POINT`
   (`OverlayRenderer._draw_bias_point`, `redraw(bias_preview=)`; while the load line is highlighted the dot gets a white ring, `BIAS_DOT_RING_*`). The readout `Vp = ... V   Ip = ... mA` is the graph data label (see "Display data"); the same text
   with the preview while picking. Hovering within `BIAS_HIT_PIXELS` of the dot shows the tooltip `Bias point: ...`.
+
+## Grid voltage crossings (Load Line mode; delivery 5 = data and drawing, the picking process is not done yet)
+- Decided design for the whole feature (menu wording is the user's): Load Line > "Mark grid voltages..." (a load line
+  exists) becomes "Done marking grid voltages" while marking, plus "Cancel marking grid voltages". A panel inside the
+  main window (top right of the view, "Load line grid voltage crossing selection", Cancel / Done buttons that take no
+  keyboard focus) is shown meanwhile. Marking zooms (5x) to the left end of the load line, small cross-hair pointer,
+  each click snaps to the line and opens a popup up and to the right of the point (empty box for the first two points,
+  then the last step is pre-filled; buttons OK, "Done selecting grid crossings", Cancel); picks go left to right and
+  at least one tick width apart; the view shifts right after each point; Enter / Done keeps, Esc / Cancel discards the
+  session's points (a new session replaces the old points); the view returns to fit. The bias dot is hidden and the
+  grid labels are forced on while marking; the labels are hidden (flag False) when marking ends. While marking (or
+  moving / adding a point) only View, Help, Done / Cancel and Quit work (Quit cancels first); the right-click menu is off.
+  Afterwards: right-click a tick = "Move this grid point" (zoom, click the new place; stays between its neighbours; same
+  voltage) and "Remove this grid point"; right-click the load line = "Add grid point here" (popup starts empty, shows
+  the allowed range); a tick and the bias dot in reach together give one combined menu (bias items, separator, tick
+  items); Load Line > "Remove grid voltages". No editing of a voltage: remove and add the point again.
+- Data: `LoadLine.grid_points: list[GridPoint]` (`grid_V, plate_V, plate_mA`) ordered by increasing plate voltage, and
+  `grid_labels_shown` (default False). Saved in `load_line` as `grid_points` / `grid_labels_shown` only when there are
+  points. They are valid for that line only, so they go with it (no warning). Validation: every point on the line,
+  plate voltages strictly increase, grid voltages strictly decrease (`grid_rules.order_problem`); the minimum screen
+  spacing is not checked when reading a file.
+- Rule (`grid_rules`, Qt-free): going right along a load line the grid voltage falls, so grid voltages strictly decrease
+  as plate voltages increase; `allowed_range` / `grid_problem` (text like "Must be between -2 V and -4 V.") /
+  `same_place` / `suggested_grid_V` / `with_point`. `skip` leaves out the point being moved.
+- Drawing (`OverlayRenderer._draw_grid_points`, `redraw(bias_hidden=, grid_labels_forced=)`): a tick across the line,
+  `GRID_TICK_LENGTH` (1.5 x the bias dot) screen pixels, `Z_GRID_TICK`, the same size at any zoom
+  (`ItemIgnoresTransformations`). A label (value only, `{:g}`, `GRID_LABEL_PIXELS` = 10 screen px, load line color,
+  transparent, not movable, not hit-tested, not a `LabelRef`) past the tick's upper end, along the tick but tilted at
+  most `MAX_LABEL_TILT` (67.5 degrees; a constant current line gets north-northeast text); `grid_geometry` (Qt-free)
+  does the directions. Menu: "Show grid voltage labels" (checkable; Load Line menu and the load line's right-click menu,
+  present only when there are grid points) and "Remove grid voltages".
 
 ## Ideas discussed, not done (ask before starting)
 - Behave like a normal app when run from source: set application name/display name/version,

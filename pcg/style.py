@@ -22,6 +22,9 @@ LOAD_LINE_GLOW_WIDTHS = tuple(
 BIAS_DOT_DIAMETER = 3 * LOAD_LINE_WIDTH  # screen pixels: the bias point, a dot in the load line's color
 BIAS_DOT_RING_WIDTH = 1.5  # screen pixels: the white ring around the dot while the load line is highlighted
 BIAS_DOT_RING_COLOR = QColor(255, 255, 255)
+GRID_TICK_LENGTH = 1.5 * BIAS_DOT_DIAMETER  # screen pixels: a grid voltage tick, across the load line
+GRID_LABEL_PIXELS = 10  # screen pixels: the height of the text of a grid voltage label (the same at any zoom)
+GRID_LABEL_GAP = 2  # screen pixels between the end of a tick and its label
 BIAS_HIT_PIXELS = BIAS_DOT_DIAMETER / 2 + 4  # how close (screen pixels) the pointer must be to show its readout
 LABEL_BACKGROUND_COLORS = {  # behind a label's text (the transparent background has none)
     Background.OPAQUE: QColor(255, 255, 255),
@@ -34,6 +37,7 @@ Z_IMAGE = 0
 Z_LIMIT = 1  # max power curve, max voltage / current lines
 Z_LOAD_LINE_GLOW = 1.5
 Z_LINE = 2  # the axes and the load line
+Z_GRID_TICK = 2.4  # the grid voltage ticks: on the load line, under the bias point
 Z_BIAS_POINT = 2.5  # the bias point dot: on the load line, under the labels
 Z_TEXT = 3  # labels
 Z_GUIDE = 4  # guide lines while picking a point

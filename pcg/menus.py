@@ -62,7 +62,7 @@ class AppMenus:
     """Builds the menu bar of `window` and keeps it right for the mode. The window must have
     these methods: open_file(kind=), open_recent(path), clear_recent(), save, save_as, close_file, close,
     draw_resistor_load_line, draw_constant_current_load_line, clear_load_line, select_bias_point,
-    set_bias_point_by_current, remove_bias_point, zoom_in, zoom_out,
+    set_bias_point_by_current, remove_bias_point, toggle_grid_labels, remove_grid_points, zoom_in, zoom_out,
     fit_to_window, show_about, show_mouse_help, show_keyboard_help (the Graph menu's items call
     whatever its entries say).
     Which menus and items are on or enabled is decided by the modes (modes.MenuState), not here."""
@@ -124,6 +124,13 @@ class AppMenus:
                 text="Set bias point by current...",
                 slot=w.set_bias_point_by_current)
         self._remove_bias_act = self._add(menu=load_menu, text="Remove bias point", slot=w.remove_bias_point)
+        load_menu.addSeparator()
+        self._grid_labels_act = self._add(
+                menu=load_menu,
+                text="Show grid voltage labels",
+                slot=w.toggle_grid_labels)
+        self._grid_labels_act.setCheckable(True)
+        self._remove_grid_act = self._add(menu=load_menu, text="Remove grid voltages", slot=w.remove_grid_points)
 
         self._view_menu = view_menu = mb.addMenu("&View")
         self._add(
@@ -207,6 +214,9 @@ class AppMenus:
         self._select_bias_act.setEnabled(menu_state.select_bias_point)
         self._bias_by_current_act.setEnabled(menu_state.set_bias_by_current)
         self._remove_bias_act.setEnabled(menu_state.remove_bias_point)
+        self._grid_labels_act.setVisible(menu_state.grid_labels)  # (there is nothing to show without grid points)
+        self._grid_labels_act.setChecked(menu_state.grid_labels_checked)
+        self._remove_grid_act.setEnabled(menu_state.remove_grid_points)
 
         self._save_act.setEnabled(can_save)
         self._save_as_act.setEnabled(can_save_as)

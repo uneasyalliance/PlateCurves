@@ -456,6 +456,12 @@ class MainWindow(QMainWindow):
     def remove_bias_point(self) -> None:
         self.mode.remove_bias_point()
 
+    def toggle_grid_labels(self) -> None:
+        self.mode.toggle_grid_labels()
+
+    def remove_grid_points(self) -> None:
+        self.mode.remove_grid_points()
+
     def toggle_axes_visible(self) -> None:
         self.mode.toggle_axes_visible()
 

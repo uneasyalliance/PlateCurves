@@ -32,7 +32,26 @@ class Text(FakeItem):
     def setFont(self, f): pass
     def boundingRect(self): return BR()
     def mapFromScene(self, p): return PF(p.x() - self.pos[0], p.y() - self.pos[1])
-    def setPos(self, x, y): self.pos = (round(x, 2), round(y, 2))
+
+    def setPos(self, x, y=None):
+        x, y = (x.x(), x.y()) if y is None else (x, y)
+        self.pos = (round(x, 2), round(y, 2))
+
+    def setTransform(self, t): self.transform = t
+
+
+class Transform:
+    """A QTransform that remembers the calls made on it."""
+
+    def __init__(self): self.calls = []
+
+    def translate(self, x, y):
+        self.calls.append(("translate", round(x, 3), round(y, 3)))
+        return self
+
+    def rotate(self, degrees):
+        self.calls.append(("rotate", round(degrees, 3)))
+        return self
 
 
 class Path:
@@ -52,7 +71,8 @@ for name, obj in dict(
     QGraphicsPathItem=type("GPath", (FakeItem,), {}), QGraphicsSimpleTextItem=Text,
     QGraphicsRectItem=lambda *a: backgrounds.append(a) or FakeItem(),
     QBrush=lambda *a: None, QPen=lambda *a: None, QGraphicsItem=Anything(), Qt=Anything(),
-    QColor=lambda *a: a, QFont=lambda: Anything(), cosmetic_pen=lambda color, width: ("pen", width)).items():
+    QColor=lambda *a: a, QTransform=lambda: Transform(), QFont=lambda: Anything(),
+    cosmetic_pen=lambda color, width: ("pen", width)).items():
     setattr(ov, name, obj)
 
 backgrounds = []  # the background rectangles made (rect, parent)
@@ -345,4 +365,45 @@ doc.limits.pop("voltage")
 texts_drawn(doc)
 assert r.label_geometry(limit_label("voltage")) is None  # not drawn
 print("label hit test: ok")
+
+# grid voltage ticks and labels, and the bias dot hidden while they are marked
+from pcg.load_line_model import GridPoint
+from pcg.style import GRID_TICK_LENGTH
+
+assert GRID_TICK_LENGTH == 1.5 * ov.BIAS_DOT_DIAMETER
+
+
+def ticks_and_labels(doc, **kw):
+    scene.log.clear()
+    r.redraw(doc=doc, image=r.image, axes_forced=False, **kw)
+    grid_ticks = [i for i in r._items if getattr(i, "z", None) == ov.Z_GRID_TICK]
+    texts = [i for i in r._items if isinstance(i, Text) and hasattr(i, "transform")]
+    return grid_ticks, texts
+
+
+flat = LoadLine.constant_current(current_ma=5.0)
+doc = Document(axes=level, load_line=flat)
+assert ticks_and_labels(doc) == ([], [])  # no grid points, nothing
+flat.grid_points = [
+    GridPoint(grid_V=-1.0, plate_V=100.0, plate_mA=5.0),
+    GridPoint(grid_V=-3.5, plate_V=200.0, plate_mA=5.0)]
+grid_ticks, texts = ticks_and_labels(doc)
+assert len(grid_ticks) == 2 and texts == []  # ticks always, labels only when asked for
+grid_ticks, texts = ticks_and_labels(doc, grid_labels_forced=True)
+assert len(grid_ticks) == 2 and [t.text for t in texts] == ["-1", "-3.5"]
+flat.grid_labels_shown = True
+assert [t.text for t in ticks_and_labels(doc)[1]] == ["-1", "-3.5"]  # shown by the line's flag
+# a level line: upright ticks, text tilted 67.5 degrees (north-northeast), starting past the upper end
+assert texts[0].transform.calls[1] == ("rotate", -67.5) and texts[0].transform.calls[0][2] < 0
+assert texts[0].transform.calls[2] == ("translate", 0.0, -5.0)  # (the text starts at its left edge, centered)
+assert texts[0].pos == tuple(round(v, 2) for v in level.to_image(volts=100.0, ma=5.0))
+flat.grid_labels_shown = False
+
+# the bias dot is not drawn while hidden
+flat.bias_point = BiasPoint(plate_V=150.0, plate_mA=5.0)
+assert len(dots(doc)) == 1
+scene.log.clear()
+r.redraw(doc=doc, image=r.image, axes_forced=False, bias_hidden=True)
+assert [e for e in scene.log if e[:2] == ("item", "QGraphicsEllipseItem")] == []
+print("grid points: ok")
 print("ALL OK")

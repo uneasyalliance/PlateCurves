@@ -81,6 +81,9 @@ class MenuState:
     select_bias_point: bool = False  # Load Line > Select bias point
     set_bias_by_current: bool = False  # Load Line > Set bias point by current
     remove_bias_point: bool = False
+    grid_labels: bool = False  # Load Line > Show grid voltage labels is there (the line has grid points)
+    grid_labels_checked: bool = False  # ... and checked
+    remove_grid_points: bool = False  # Load Line > Remove grid voltages
     close: bool = False  # File > Close
 
 
@@ -198,6 +201,12 @@ class EmptyMode:
         pass
 
     def remove_bias_point(self) -> None:
+        pass
+
+    def toggle_grid_labels(self) -> None:
+        pass
+
+    def remove_grid_points(self) -> None:
         pass
 
 
@@ -598,6 +607,9 @@ class LoadLineMode(ImageMode):
                 select_bias_point=shown,
                 set_bias_by_current=shown and line is not None and not line.is_constant_current(),
                 remove_bias_point=line is not None and line.bias_point is not None,
+                grid_labels=line is not None and bool(line.grid_points),
+                grid_labels_checked=line is not None and line.grid_labels_shown,
+                remove_grid_points=line is not None and bool(line.grid_points),
                 close=True)
 
     def save_kind(self) -> FileKind:
@@ -636,6 +648,13 @@ class LoadLineMode(ImageMode):
         entries: list[MenuEntry | None] = [MenuEntry("Set bias point", lambda: tool.set_bias_here(here))]
         if tool.near_bias_point(here):
             entries.append(MenuEntry("Remove bias point", self.remove_bias_point))
+        line = self.host.doc.load_line
+        if line is not None and line.grid_points:
+            entries.append(
+                    MenuEntry(
+                            "Show grid voltage labels",
+                            self.toggle_grid_labels,
+                            checked=line.grid_labels_shown))
         entries.append(
                 MenuEntry(
                         "Show load line label",
@@ -679,6 +698,12 @@ class LoadLineMode(ImageMode):
 
     def remove_bias_point(self) -> None:
         self.load_lines.remove_bias_point()
+
+    def toggle_grid_labels(self) -> None:
+        self.load_lines.toggle_grid_labels()
+
+    def remove_grid_points(self) -> None:
+        self.load_lines.remove_grid_points()
 
 
 _MODES = {mode.mode_id: mode for mode in (EmptyMode, TemplateMode, LoadLineMode)}

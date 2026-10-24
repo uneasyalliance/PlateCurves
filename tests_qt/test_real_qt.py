@@ -35,6 +35,8 @@ from pcg.axis_calibration import AXIS_POINT_NAMES  # noqa: E402
 from pcg.electrical_limits import CURRENT, POWER, VOLTAGE  # noqa: E402
 from pcg.display import Background  # noqa: E402
 from pcg.labels import DATA_LABEL  # noqa: E402
+from pcg.load_line_model import GridPoint  # noqa: E402
+from pcg.style import Z_GRID_TICK  # noqa: E402
 from pcg.filekinds import GRAPH_FILE, IMAGE_FILE, TEMPLATE_FILE  # noqa: E402
 from pcg.mode_id import ModeId  # noqa: E402
 
@@ -451,6 +453,32 @@ QTest.mouseRelease(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoMo
 settle()
 assert data_label(win3).pos() == placed and not win3.label_drag.active
 print("label drag: ok")
+
+# grid voltage crossings: a tick for each, labels only when asked for, and the menu items that go with them
+line = win3.doc.load_line
+spots = sorted((line.point_at_fraction(axes=win3.doc.axes, fraction=f) for f in (0.3, 0.6)), key=lambda p: p.plate_V)
+line.grid_points = [
+    GridPoint(grid_V=-1.0, plate_V=spots[0].plate_V, plate_mA=spots[0].plate_mA),
+    GridPoint(grid_V=-3.0, plate_V=spots[1].plate_V, plate_mA=spots[1].plate_mA)]
+win3.redraw_overlays()
+win3._update_menu_state()
+
+
+def grid_ticks(win):
+    return [i for i in win.scene.items() if i.zValue() == Z_GRID_TICK]
+
+
+assert len(grid_ticks(win3)) == 2 and "-1" not in label_texts(win3)
+assert win3.menus._grid_labels_act.isVisible() and not win3.menus._grid_labels_act.isChecked()
+win3.toggle_grid_labels()
+settle()
+assert "-1" in label_texts(win3) and "-3" in label_texts(win3) and win3.menus._grid_labels_act.isChecked()
+win3.toggle_grid_labels()
+assert "-1" not in label_texts(win3)
+win3.remove_grid_points()
+settle()
+assert not grid_ticks(win3) and not line.grid_points and not win3.menus._grid_labels_act.isVisible()
+print("grid points: ok")
 win3.remove_bias_point()
 assert win3.doc.load_line.bias_point is None and not circles(win3)
 assert data_label(win3) is None

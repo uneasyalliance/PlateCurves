@@ -1,0 +1,145 @@
+"""Tests of the grid voltage crossings of a load line: the rules (grid_rules), the tick and label geometry
+(grid_geometry), the data and file format (load_line_model, file_validation), and the commands that show the labels
+and remove the points (load_line_tool). No Qt is needed except for the tool's fake host."""
+import math
+import types
+from dataclasses import replace
+
+from qt_stubs import FakeImage  # noqa: F401  (installs the fake PySide6 for the tool)
+
+from helpers import Checks
+
+import pcg.grid_geometry as geometry
+import pcg.grid_rules as rules
+from pcg.axis_calibration import AxisCalibration as AC
+from pcg.document import Document
+from pcg.file_validation import validate_document
+from pcg.filekinds import GRAPH_FILE
+from pcg.load_line_model import GridPoint, LoadLine
+from pcg.load_line_tool import LoadLineTool
+
+check = Checks()
+cal = AC(ox=10, oy=70, angle=0, x_len=80, y_len=65, x0=0, y0=0, x1=400, y1=100)
+
+
+def point(grid_V, plate_V, line=None):
+    """A grid point on the resistor line Ra = 2 k, B+ = 300 V (current = (300 - V) / 2)."""
+    line = line or LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
+    return GridPoint(grid_V=grid_V, plate_V=plate_V, plate_mA=line.point_at_ma((300.0 - plate_V) / 2.0).plate_mA)
+
+
+points = [point(0.0, 50.0), point(-2.0, 100.0), point(-4.0, 150.0)]
+
+# ---- rules: where a point goes, and what it may be
+check(rules.insert_index(points, 10.0) == 0 and rules.insert_index(points, 120.0) == 2, "insert_index")
+check(rules.insert_index(points, 400.0) == 3 and rules.insert_index([], 5.0) == 0, "insert_index ends")
+check(rules.insert_index(points, 100.0, skip=1) == 1, "skip leaves the point out")
+check(rules.allowed_range(points, 120.0) == (-2.0, -4.0), "range between")
+check(rules.allowed_range(points, 10.0) == (None, 0.0), "range before the first")
+check(rules.allowed_range(points, 400.0) == (-4.0, None), "range after the last")
+check(rules.allowed_range([], 5.0) == (None, None), "no points, no limit")
+check(rules.allowed_range(points, 100.0, skip=1) == (0.0, -4.0), "range of a point being moved")
+check(rules.grid_problem(points, 120.0, -3.0) is None, "inside the range")
+check(rules.grid_problem(points, 120.0, -2.0) == "Must be between -2 V and -4 V.", "equal to the upper limit")
+check(rules.grid_problem(points, 120.0, -4.0) == "Must be between -2 V and -4 V.", "equal to the lower limit")
+check(rules.grid_problem(points, 120.0, 1.0) == "Must be between -2 V and -4 V.", "above the range")
+check(rules.grid_problem(points, 10.0, -1.0) == "Must be above 0 V.", "before the first, too low")
+check(rules.grid_problem(points, 10.0, 1.5) is None, "before the first, ok")
+check(rules.grid_problem(points, 400.0, -4.0) == "Must be below -4 V.", "after the last, too high")
+check(rules.grid_problem(points, 400.0, -9.0) is None, "after the last, ok")
+check(rules.grid_problem([], 5.0, 7.0) is None, "the first point can be anything")
+check(rules.same_place(points, 100.0) and not rules.same_place(points, 100.5), "same_place")
+check(not rules.same_place(points, 100.0, skip=1), "a point does not collide with itself")
+check(rules.suggested_grid_V(points[:1]) is None and rules.suggested_grid_V(points) == -6.0, "suggested value")
+added = rules.with_point(points, point(-1.0, 75.0))
+check([p.grid_V for p in added] == [0.0, -1.0, -2.0, -4.0], "with_point puts it in its place")
+check(len(points) == 3, "with_point leaves the list alone")
+check(rules.order_problem(points) is None and rules.order_problem([]) is None, "a good list")
+check(rules.order_problem([points[1], points[0]]) is not None, "plate voltages must increase")
+check(rules.order_problem([points[0], replace(points[1], grid_V=0.0)]) is not None, "grid voltages must decrease")
+check(rules.order_problem([points[0], replace(points[1], plate_V=50.0)]) is not None, "same place")
+
+# ---- geometry: which end of the tick is up, and how the label is turned
+for direction, outward, tilt, ends in (
+        ((1.0, 0.0), (0.0, -1.0), 67.5, False),  # level (constant current): upright tick, north-northeast text
+        ((-1.0, 0.0), (0.0, -1.0), 67.5, False),
+        ((1.0, 1.0), (math.sqrt(0.5), -math.sqrt(0.5)), 45.0, False),  # falling to the right: tick up and right
+        ((1.0, 10.0), (10 / math.hypot(1, 10), -1 / math.hypot(1, 10)), math.degrees(math.atan2(1, 10)), False),
+        ((1.0, -1.0), (-math.sqrt(0.5), -math.sqrt(0.5)), -45.0, True),  # rising: tick up and left, text ends there
+        ((0.0, 1.0), (1.0, 0.0), 0.0, False)):  # upright line: level tick, its right-hand end
+    got = geometry.tick_direction(direction)
+    check(all(abs(a - b) < 1e-9 for a, b in zip(got, outward)), f"tick_direction{direction} = {got}")
+    got_tilt, got_ends = geometry.label_style(got)
+    check(abs(got_tilt - tilt) < 1e-9 and got_ends is ends, f"label_style{outward} = {(got_tilt, got_ends)}")
+check(geometry.tick_direction((3.0, 0.0))[1] == -1.0, "any length of direction")
+
+# ---- data: saved and read back
+line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
+check("grid_points" not in line.to_dict() and "grid_labels_shown" not in line.to_dict(), "nothing saved without points")
+line.grid_points = list(points)
+line.grid_labels_shown = True
+saved = line.to_dict()
+check(saved["grid_points"][1] == {"grid_V": -2.0, "plate_V": 100.0, "plate_mA": 100.0}, "saved form")
+check(saved["grid_labels_shown"] is True, "saved flag")
+again = LoadLine.from_dict(saved)
+check(again.grid_points == points and again.grid_labels_shown is True, "read back")
+del saved["grid_labels_shown"]
+check(LoadLine.from_dict(saved).grid_labels_shown is False, "flag defaults to hidden")
+check(LoadLine.resistor(ra_kohm=1.0, b_plus_v=2.0).grid_points == [], "a new line has none")
+check(LoadLine.resistor(1.0, 2.0).grid_points is not LoadLine.resistor(1.0, 2.0).grid_points, "own list")
+
+# ---- the file: validation
+doc = Document(image_path="/x.png", image_sha256="ab", axes=cal, load_line=line)
+data = doc.to_dict(GRAPH_FILE)
+check(validate_document(data, GRAPH_FILE) == [], f"valid: {validate_document(data, GRAPH_FILE)}")
+check(Document.from_dict(data, GRAPH_FILE, "/a/b.pcg").load_line.grid_points == points, "document round trip")
+
+
+def problems_after(change):
+    copy = Document(image_path="/x.png", image_sha256="ab", axes=cal, load_line=LoadLine.from_dict(line.to_dict()))
+    changed = copy.to_dict(GRAPH_FILE)
+    change(changed["load_line"])
+    return validate_document(changed, GRAPH_FILE)
+
+
+def has(problems, text):
+    return any(text in p for p in problems)
+
+
+check(problems_after(lambda l: l.update(grid_points=[])) == [], "an empty list is fine")
+check(problems_after(lambda l: l.update(grid_points=None)) == [], "null is none")
+check(has(problems_after(lambda l: l.update(grid_points="x")), "must be a list"), "not a list")
+check(has(problems_after(lambda l: l["grid_points"].append(5)), "must be an object"), "not an object")
+check(has(problems_after(lambda l: l["grid_points"][0].pop("grid_V")), "missing data: grid_V"), "missing field")
+check(has(problems_after(lambda l: l["grid_points"][0].update(extra=1)), "unexpected data: extra"), "extra field")
+check(has(problems_after(lambda l: l["grid_points"][1].update(grid_V="x")), "must be numbers: grid_V"), "bad number")
+check(has(problems_after(lambda l: l.update(grid_labels_shown=1)), "grid_labels_shown must be true or false"), "flag")
+check(has(problems_after(lambda l: l["grid_points"][1].update(plate_mA=5.0)), "not on the load line"), "off the line")
+check(has(problems_after(lambda l: l["grid_points"][1].update(grid_V=1.0)), "grid voltages must decrease"), "rising")
+check(has(problems_after(lambda l: l["grid_points"].reverse()), "plate voltages must increase"), "reversed")
+check(has(problems_after(lambda l: l["grid_points"].append(dict(l["grid_points"][2]))), "must increase"), "same place")
+
+# ---- the commands: show or hide the labels, remove the points
+status = []
+host = types.SimpleNamespace(
+    doc=Document(axes=cal, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)),
+    commit=lambda message=None: status.append(message))
+tool = LoadLineTool(host)
+tool.toggle_grid_labels()
+tool.remove_grid_points()
+check(status == [] and host.doc.load_line.grid_labels_shown is False, "nothing to do without points")
+host.doc.load_line.grid_points = list(points)
+tool.toggle_grid_labels()
+check(host.doc.load_line.grid_labels_shown is True and status[-1] == "Grid voltage labels shown.", "shown")
+tool.toggle_grid_labels()
+check(host.doc.load_line.grid_labels_shown is False and status[-1] == "Grid voltage labels hidden.", "hidden")
+tool.toggle_grid_labels()
+tool.remove_grid_points()
+check(host.doc.load_line.grid_points == [] and host.doc.load_line.grid_labels_shown is False, "removed")
+check(status[-1] == "Grid voltages removed.", "removed message")
+host.doc.load_line = None
+tool.toggle_grid_labels()
+tool.remove_grid_points()  # no load line: nothing happens
+check(len(status) == 4, "no load line, no commands")
+
+check.finish()

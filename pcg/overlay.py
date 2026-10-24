@@ -17,7 +17,8 @@ from PySide6.QtGui import (
         QImage,
         QPainterPath,
         QPen,
-        QPolygonF)
+        QPolygonF,
+        QTransform)
 from PySide6.QtWidgets import (
         QGraphicsEllipseItem,
         QGraphicsItem,
@@ -35,6 +36,7 @@ from .display import Background, ElementDisplay, Placement
 from .document import Document
 from .electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE
 from .geometry import tick_values
+from .grid_geometry import label_style, tick_direction
 from .graph_data import graph_data_text
 from .labels import DATA_LABEL, LOAD_LINE_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL, LabelRef, limit_label
 from .load_line_model import BiasPoint
@@ -44,6 +46,9 @@ from .style import (
         BIAS_DOT_DIAMETER,
         BIAS_DOT_RING_COLOR,
         BIAS_DOT_RING_WIDTH,
+        GRID_LABEL_GAP,
+        GRID_LABEL_PIXELS,
+        GRID_TICK_LENGTH,
         LABEL_BACKGROUND_COLORS,
         LABEL_BACKGROUND_PAD,
         LOAD_LINE_COLOR,
@@ -53,6 +58,7 @@ from .style import (
         POWER_CURVE_COLOR,
         POWER_CURVE_WIDTH,
         Z_BIAS_POINT,
+        Z_GRID_TICK,
         Z_LIMIT,
         Z_LINE,
         Z_LOAD_LINE_GLOW,
@@ -130,11 +136,15 @@ class OverlayRenderer:
             image: QImage | None,
             axes_forced: bool,
             load_line_highlighted: bool = False,
-            bias_preview: BiasPoint | None = None) -> None:
+            bias_preview: BiasPoint | None = None,
+            bias_hidden: bool = False,
+            grid_labels_forced: bool = False) -> None:
         """Rebuild every overlay from the document. The axes are drawn when they are visible, or
         when `axes_forced` (the pointer is near an axis point). The load line is brighter when
         `load_line_highlighted` (the pointer is on it). The bias point dot is drawn at `bias_preview`
-        (where the point would go if the pointer clicked now) instead of at the load line's bias point."""
+        (where the point would go if the pointer clicked now) instead of at the load line's bias point, and not at
+        all when `bias_hidden` (grid voltages are being marked). The grid voltage labels are drawn when the load
+        line says so, or when `grid_labels_forced`."""
         self.doc, self.image = doc, image
         self._load_line_highlighted = load_line_highlighted
         for it in self._items:
@@ -151,8 +161,9 @@ class OverlayRenderer:
                 self._limit_drawers[limit.key](defined.value, defined.display, limit_label(limit.key))
         if doc.load_line is not None:
             self._draw_load_line()
+            self._draw_grid_points(labels=grid_labels_forced or doc.load_line.grid_labels_shown)
             point = bias_preview or doc.load_line.bias_point
-            if point is not None:
+            if point is not None and not bias_hidden:
                 self._draw_bias_point(point)
         if doc.axes.visible or axes_forced:
             self._draw_axes()
@@ -369,6 +380,71 @@ class OverlayRenderer:
                     position=lambda br: (right[0] - br.width() - pad, right[1] - pad - br.height()),
                     placement=ll.label.placement,
                     ref=LOAD_LINE_LABEL)
+
+    def _draw_grid_points(self, labels: bool) -> None:
+        """The grid voltage crossings: a short tick across the load line at each (the same length on the screen at
+        any zoom), and with `labels` the grid voltage written beyond the tick's upper end, small, in the line's
+        color and the same size at any zoom, along the tick (see grid_geometry)."""
+        a = self._axes()
+        ll = self.doc.load_line
+        assert ll is not None
+        if not ll.grid_points:
+            return
+
+        (v1, i1), (v2, i2) = ll.data_ends(a)
+        x1, y1 = a.to_image(volts=v1, ma=i1)
+        x2, y2 = a.to_image(volts=v2, ma=i2)
+        ux, uy = tick_direction((x2 - x1, y2 - y1))
+        half = GRID_TICK_LENGTH / 2
+        tilt, ends_at_anchor = label_style((ux, uy))
+        for point in ll.grid_points:
+            at = QPointF(*a.to_image(volts=point.plate_V, ma=point.plate_mA))
+            tick = QGraphicsLineItem(
+                    -half * ux,
+                    -half * uy,
+                    half * ux,
+                    half * uy)
+            tick.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
+            tick.setPen(cosmetic_pen(color=LOAD_LINE_COLOR, width=LOAD_LINE_WIDTH))
+            tick.setPos(at)
+            tick.setZValue(Z_GRID_TICK)
+            self.scene.addItem(tick)
+            self._items.append(tick)
+            if labels:
+                self._draw_grid_label(
+                        text=f"{point.grid_V:g}",
+                        at=at,
+                        outward=(ux, uy),
+                        tilt=tilt,
+                        ends_at_anchor=ends_at_anchor)
+
+    def _draw_grid_label(
+            self,
+            text: str,
+            at: QPointF,  # the middle of the tick
+            outward: Point,  # from the middle of the tick to its upper end
+            tilt: float,  # degrees counterclockwise
+            ends_at_anchor: bool) -> None:
+        """One grid voltage label, past the upper end of the tick at `at`."""
+        label = QGraphicsSimpleTextItem(text)
+        font = QFont()
+        font.setPixelSize(GRID_LABEL_PIXELS)
+        label.setFont(font)
+        label.setBrush(QBrush(LOAD_LINE_COLOR))
+        label.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
+        br = label.boundingRect()
+        reach = GRID_TICK_LENGTH / 2 + GRID_LABEL_GAP  # screen pixels from the middle of the tick to the text
+        edge_x = br.width() if ends_at_anchor else 0.0  # the middle of the text's edge that faces the tick
+        # (the item's own transform applies even though it ignores the view's: local units are screen pixels)
+        transform = QTransform()
+        transform.translate(outward[0] * reach, outward[1] * reach)
+        transform.rotate(-tilt)
+        transform.translate(-edge_x, -br.height() / 2)
+        label.setTransform(transform)
+        label.setPos(at)
+        label.setZValue(Z_TEXT)
+        self.scene.addItem(label)
+        self._items.append(label)
 
     def _draw_bias_point(self, point: BiasPoint) -> None:
         """The bias point: a dot in the load line's color, slightly larger than the line is wide. It has the
