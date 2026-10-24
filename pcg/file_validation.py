@@ -13,17 +13,20 @@ from .load_line_model import LoadLine
 LOAD_LINE_FIELDS = {"resistor": ("kind", "ra_kohm", "b_plus_v"), "current": ("kind", "current_ma")}
 # These keys of a load line are checked on their own
 LOAD_LINE_OPTIONAL = (
-        "bias_point",
+        "operating_point_plate_V",
         "label",
-        "grid_points",
+        "grid_tangents",
         "grid_labels_shown")
-BIAS_POINT_FIELDS = ("plate_V", "plate_mA")
-GRID_POINT_FIELDS = ("grid_V", "plate_V", "plate_mA")
+GRID_TANGENT_FIELDS = ("grid_V", "plate_V", "slope_mA_per_V")
 PLACEMENT_FIELDS = ("dx", "dy", "background")
 
 
 def _is_number(v: object) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _is_finite_number(v: object) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
 
 
 def _field_problems(
@@ -182,59 +185,53 @@ def _load_line_problems(load_line: object) -> list[str]:
     problems += _label_display_problems("load_line label", load_line.get("label"))
     if line_kind == "resistor" and _is_number(load_line.get("ra_kohm")) and load_line["ra_kohm"] <= 0:
         problems.append("load_line: ra_kohm must be greater than zero")
-    bias_point = load_line.get("bias_point")
-    if bias_point is not None:
-        problems += _bias_point_problems(bias_point)
-    problems += _grid_points_problems(load_line)
-    if not problems and bias_point is not None:
+    operating = load_line.get("operating_point_plate_V")
+    if operating is not None and not _is_finite_number(operating):
+        problems.append("load_line: operating_point_plate_V must be a number or null")
+    problems += _grid_tangents_problems(load_line)
+    if not problems and operating is not None:
+        if not LoadLine.from_dict(load_line).spans(float(operating)):
+            problems.append("load_line: the operating point is not on the load line")
+
+    if not problems and load_line.get("grid_tangents"):
         line = LoadLine.from_dict(load_line)
-        assert line.bias_point is not None
-        if not line.contains(line.bias_point):
-            problems.append("load_line: the bias point is not on the load line")
-    if not problems and load_line.get("grid_points"):
-        line = LoadLine.from_dict(load_line)
-        if not all(line.contains(point.position()) for point in line.grid_points):
-            problems.append("load_line: a grid point is not on the load line")
-        order = order_problem(line.grid_points)
+        if not all(line.spans(tangent.plate_V) for tangent in line.grid_tangents):
+            problems.append("load_line: a grid tangent is not on the load line")
+
+        order = order_problem(line.grid_tangents)
         if order is not None:
-            problems.append(f"load_line: grid_points: {order}")
+            problems.append(f"load_line: grid_tangents: {order}")
+
     return problems
 
 
-def _grid_points_problems(load_line: JsonDict) -> list[str]:
-    """What is wrong with the shapes of grid_points and grid_labels_shown (not with the values' relations)."""
+def _grid_tangents_problems(load_line: JsonDict) -> list[str]:
+    """What is wrong with the shapes of grid_tangents and grid_labels_shown (not with the values' relations)."""
     problems = []
     if "grid_labels_shown" in load_line and not isinstance(load_line["grid_labels_shown"], bool):
         problems.append("load_line: grid_labels_shown must be true or false")
-    points = load_line.get("grid_points")
+    points = load_line.get("grid_tangents")
     if points is None:
         return problems
 
     if not isinstance(points, list):
-        return [*problems, "load_line: grid_points must be a list"]
+        return [*problems, "load_line: grid_tangents must be a list"]
 
     for index, point in enumerate(points):
         if not isinstance(point, dict):
-            problems.append(f"load_line: grid_points[{index}] must be an object")
+            problems.append(f"load_line: grid_tangents[{index}] must be an object")
             continue
 
         problems += _field_problems(
-                f"load_line grid_points[{index}]",
+                f"load_line grid_tangents[{index}]",
                 point,
-                fields=GRID_POINT_FIELDS,
-                numeric=GRID_POINT_FIELDS)
+                fields=GRID_TANGENT_FIELDS,
+                numeric=GRID_TANGENT_FIELDS)
+        infinite = [k for k in GRID_TANGENT_FIELDS if _is_number(point.get(k)) and not _is_finite_number(point[k])]
+        if infinite:
+            problems.append(f"load_line grid_tangents[{index}]: must be finite numbers: " + ", ".join(infinite))
+
     return problems
-
-
-def _bias_point_problems(bias_point: object) -> list[str]:
-    if not isinstance(bias_point, dict):
-        return ["load_line: bias_point must be an object or null"]
-
-    return _field_problems(
-            "load_line bias_point",
-            bias_point,
-            fields=BIAS_POINT_FIELDS,
-            numeric=BIAS_POINT_FIELDS)
 
 
 def _off_graph_problems(axes: JsonDict, load_line: JsonDict) -> list[str]:

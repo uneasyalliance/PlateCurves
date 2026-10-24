@@ -1,0 +1,66 @@
+"""Tests of the tangent gauge geometry (gauge_geometry): angles, slopes in data units, the limit, the keyboard step.
+No Qt is needed."""
+import math
+
+from helpers import Checks
+
+import pcg.gauge_geometry as gg
+from pcg.axis_calibration import AxisCalibration as AC
+
+check = Checks()
+CALIBRATIONS = {
+    "level": AC(ox=10, oy=70, angle=0, x_len=80, y_len=65, x0=0, y0=0, x1=400, y1=100),
+    "tilted": AC(ox=30, oy=90, angle=7, x_len=300, y_len=-200, x0=0, y0=0, x1=300, y1=60),
+    "other scale": AC(ox=5, oy=400, angle=-3, x_len=500, y_len=-300, x0=50, y0=10, x1=450, y1=110)}
+
+
+def picture_angle(axes, slope):
+    """The angle of a line of this slope, found by mapping two data points to the picture."""
+    x0, y0 = axes.to_image(volts=100.0, ma=20.0)
+    x1, y1 = axes.to_image(volts=110.0, ma=20.0 + 10.0 * slope)
+    return gg.normalize(math.degrees(math.atan2(y1 - y0, x1 - x0)))
+
+
+def near(a, b, tolerance=1e-6):
+    return abs(a - b) <= tolerance
+
+
+# ---- normalize
+check(near(gg.normalize(0.0), 0.0) and near(gg.normalize(90.0), 90.0) and near(gg.normalize(-90.0), 90.0), "ends")
+check(near(gg.normalize(100.0), -80.0) and near(gg.normalize(-100.0), 80.0) and near(gg.normalize(370.0), 10.0), "wrap")
+check(near(gg.normalize(180.0), 0.0) and near(gg.normalize(-180.0), 0.0), "half turns")
+
+# ---- slopes in data units
+for name, axes in CALIBRATIONS.items():
+    for slope in (0.0, 0.01, 0.35, 2.0, -0.2, -5.0):
+        theta = gg.theta_of(axes, slope)
+        check(near(theta, picture_angle(axes, slope), 1e-7), f"{name}: angle of slope {slope}")
+        check(near(gg.slope_of(axes, theta), slope, 1e-7 * max(1.0, abs(slope))), f"{name}: slope back {slope}")
+
+    for theta in (-80.0, -45.0, -10.0, 0.0, 12.5, 60.0, 85.0):
+        phi = gg.graph_angle(axes, theta)
+        check(near(gg.from_graph_angle(axes, phi), gg.normalize(theta)), f"{name}: graph angle round trip {theta}")
+
+# ---- the limit: never vertical in the data
+for name, axes in CALIBRATIONS.items():
+    (ux, uy), (vx, vy) = axes.directions()
+    along_y = gg.normalize(math.degrees(math.atan2(vy, vx)))  # the picture angle of the milliamps axis
+    clamped = gg.clamp(axes, along_y)
+    check(near(abs(gg.graph_angle(axes, clamped)), gg.GAUGE_LIMIT, 1e-7), f"{name}: the milliamps axis is turned back")
+    check(math.isfinite(gg.slope_of(axes, clamped)), f"{name}: the slope is finite")
+    check(near(gg.clamp(axes, 20.0), 20.0), f"{name}: inside the limit nothing changes")
+    huge = gg.theta_of(axes, 1e12)
+    check(near(abs(gg.graph_angle(axes, huge)), gg.GAUGE_LIMIT, 1e-7), f"{name}: a huge slope is limited")
+
+# ---- perpendicular, aiming, step, length
+check(near(gg.perpendicular((1.0, 0.0)), 90.0) and near(gg.perpendicular((0.0, 1.0)), 0.0), "perpendicular")
+check(near(gg.perpendicular((1.0, 1.0)), -45.0) and near(gg.perpendicular((-1.0, 1.0)), 45.0), "perpendicular, slanted")
+check(gg.aim((10.0, 10.0), (12.0, 11.0)) is None, "too near to aim")
+check(near(gg.aim((10.0, 10.0), (110.0, 10.0)), 0.0) and near(gg.aim((10.0, 10.0), (10.0, 110.0)), 90.0), "aim")
+check(near(gg.aim((10.0, 10.0), (-90.0, 10.0)), 0.0), "aim to the left")
+check(near(gg.aim((10.0, 10.0), (60.0, -40.0)), -45.0), "aim up and right")
+check(near(math.tan(math.radians(gg.end_step(150.0))) * 150.0, 1.0), "a step moves the end by a pixel")
+check(near(gg.gauge_length(1000.0, 500.0, 0.4, 120.0), 200.0), "length from the shorter side")
+check(near(gg.gauge_length(200.0, 100.0, 0.4, 120.0), 120.0), "least length")
+
+check.finish()

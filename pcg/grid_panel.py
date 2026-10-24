@@ -1,4 +1,4 @@
-"""The small panel in the top right corner of the view that is shown while grid voltage crossings are marked: what
+"""The small panel in the top right corner of the view that is shown while grid tangents are marked: what
 to do, how many points there are so far, and Cancel and Done buttons. It is a child of the view itself (not of its
 viewport, which Qt scrolls together with its children when the picture is panned or zoomed, taking the panel
 away) and not a window, so it never takes the keyboard from the view (Esc and Enter keep working); its buttons
@@ -12,17 +12,26 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from .style import MARKER_COLOR
 
 if TYPE_CHECKING:
     from .graph_view import GraphView
 
-PANEL_TITLE = "Load line grid voltage crossing selection"
+PANEL_TITLE = "Load line grid tangent selection"
 PANEL_HELP = (
         "Click where the load line crosses each grid voltage curve, from left to right. "
+        "Turn the long line to lie along the curve to fit it. "
         "Done keeps the points; Cancel discards them.")
+PANEL_KEYS = (
+        "Slide: \u2190 \u2192.  Turn: \u2191 \u2193, Option + scroll, or two-finger rotate; or hold Option and "
+        "move the pointer. Shift: 10 times as much.")
+STEP_BUTTONS = [
+        ("Slide", "\u25c0", "slide", -1),
+        ("", "\u25b6", "slide", 1),
+        ("Turn", "\u21ba", "rotate", 1),
+        ("", "\u21bb", "rotate", -1)]
 PANEL_MARGIN = 12  # pixels from the top and right edges of the view
 PANEL_WIDTH = 300
 ACCENT = MARKER_COLOR.name()  # "#0078ff"
@@ -30,6 +39,7 @@ PANEL_STYLE = (
         f"QFrame#gridPanel {{ background-color: #fbfdff; border: 2px solid {ACCENT}; }}"
         f"QLabel#title {{ background-color: {ACCENT}; color: white; font-weight: bold; padding: 5px 8px; }}"
         "QLabel#help { color: #222222; }"
+        "QLabel#keys { color: #555555; font-size: 11px; }"
         "QLabel#count { color: #222222; font-weight: bold; }")
 
 
@@ -38,7 +48,12 @@ def points_text(count: int) -> str:
 
 
 class GridPanel(QFrame):
-    def __init__(self, view: GraphView, on_cancel: Callable[[], None], on_done: Callable[[], None]) -> None:
+    def __init__(
+            self,
+            view: GraphView,
+            on_cancel: Callable[[], None],
+            on_done: Callable[[], None],
+            on_step: Callable[[str, int, bool], None]) -> None:
         super().__init__(view)
         self._view = view
         view.resized.connect(self.place)
@@ -60,6 +75,25 @@ class GridPanel(QFrame):
         help_text.setObjectName("help")
         help_text.setWordWrap(True)
         layout.addWidget(help_text)
+        steps = QHBoxLayout()
+        for text, glyph, kind, direction in STEP_BUTTONS:
+            if text:
+                steps.addSpacing(8)
+                steps.addWidget(QLabel(text))
+
+            button = QPushButton(glyph)
+            button.setFixedWidth(34)
+            button.setAutoRepeat(True)  # held down, it keeps stepping
+            button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            button.clicked.connect(lambda _checked=False, k=kind, d=direction: on_step(k, d, self._shift_held()))
+            steps.addWidget(button)
+
+        steps.addStretch(1)
+        layout.addLayout(steps)
+        keys = QLabel(PANEL_KEYS)
+        keys.setObjectName("keys")
+        keys.setWordWrap(True)
+        layout.addWidget(keys)
         self._count = QLabel(points_text(0))
         self._count.setObjectName("count")
         layout.addWidget(self._count)
@@ -76,6 +110,10 @@ class GridPanel(QFrame):
         layout.addLayout(row)
         outer.addWidget(body)
         self.hide()
+
+    @staticmethod
+    def _shift_held() -> bool:
+        return bool(QApplication.keyboardModifiers() & Qt.KeyboardModifier.ShiftModifier)
 
     def show_panel(self, count: int) -> None:
         self.set_count(count)

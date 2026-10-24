@@ -28,12 +28,12 @@ from .display import Background
 from .electrical_limits import ELECTRICAL_LIMITS, ElectricalLimit
 from .filekinds import GRAPH_FILE, TEMPLATE_FILE, FileKind
 from . import labels
+from .gauge_geometry import Gauge
 from .geometry import axis_value_decimals, fmt_fixed
 from .graph_data import graph_data_text
 from .grid_tool import GridState, GridTool
 from .labels import DATA_LABEL, LOAD_LINE_LABEL, LabelRef, limit_label
 from .limit_geometry import nearest_limit
-from .load_line_model import BiasPoint
 from .load_line_tool import LoadLineTool
 from .mode_id import ModeId
 from .style import NEAR_LIMIT_PIXELS
@@ -79,14 +79,14 @@ class MenuState:
     menus: tuple
     can_draw: bool = False  # Load Line > Draw DC Load Line
     clear_load_line: bool = False
-    select_bias_point: bool = False  # Load Line > Select bias point
-    set_bias_by_current: bool = False  # Load Line > Set bias point by current
-    remove_bias_point: bool = False
-    grid_labels: bool = False  # Load Line > Show grid voltage labels is there (the line has grid points)
+    select_operating_point: bool = False  # Load Line > Select operating point
+    set_operating_by_current: bool = False  # Load Line > Set operating point by current
+    remove_operating_point: bool = False
+    grid_labels: bool = False  # Load Line > Show grid tangent labels is there (the line has grid tangents)
     grid_labels_checked: bool = False  # ... and checked
-    remove_grid_points: bool = False  # Load Line > Remove grid voltages
-    mark_grid: bool = False  # Load Line > Mark grid voltages... is there (a load line exists, nothing is being marked)
-    marking_grid: bool = False  # ... replaced by Done / Cancel marking grid voltages while they are marked
+    remove_grid_tangents: bool = False  # Load Line > Remove grid tangents
+    mark_grid: bool = False  # Load Line > Mark grid tangents... is there (a load line exists, nothing is being marked)
+    marking_grid: bool = False  # ... replaced by Done / Cancel marking grid tangents while they are marked
     busy: bool = False  # a grid session runs: only View, Help, Done / Cancel and Quit work
     close: bool = False  # File > Close
 
@@ -140,8 +140,8 @@ class EmptyMode:
         """True if the load line is to be drawn brighter (the pointer is on it)."""
         return False
 
-    def bias_preview(self) -> BiasPoint | None:
-        """Where the bias point would go if the pointer clicked now (None when no point is being chosen)."""
+    def operating_preview(self) -> float | None:
+        """Where the operating point would go if the pointer clicked now (None when no point is being chosen)."""
         return None
 
     def handle_escape(self) -> bool:
@@ -156,18 +156,29 @@ class EmptyMode:
         """Enter was pressed. Returns True if it was used."""
         return False
 
-    def bias_hidden(self) -> bool:
-        """True if the bias point dot is not to be drawn (grid voltages are being marked)."""
+    def operating_hidden(self) -> bool:
+        """True if the operating point dot is not to be drawn (grid tangents are being marked)."""
         return False
 
     def grid_labels_forced(self) -> bool:
-        """True if the grid voltage labels are to be drawn even if the load line hides them."""
+        """True if the grid tangent labels are to be drawn even if the load line hides them."""
         return False
 
-    def grid_preview(self) -> BiasPoint | None:
-        """Where the grid voltage crossing being picked would go if the pointer clicked now (None when no crossing
-        is being picked)."""
+    def grid_gauge(self) -> Gauge | None:
+        """The tangent gauge to draw (None when no grid tangent is being picked)."""
         return None
+
+    def gauge_step(self, kind: str, direction: int, fast: bool) -> bool:
+        """An arrow key or panel button that slides or turns the tangent gauge. Returns True if it was used."""
+        return False
+
+    def gauge_wheel(self, notches: float) -> bool:
+        """Option + scroll: turns the tangent gauge. Returns True if it was used."""
+        return False
+
+    def gauge_rotate(self, degrees_ccw: float) -> bool:
+        """The two-finger rotate gesture: turns the tangent gauge. Returns True if it was used."""
+        return False
 
     def hover(self, scene_pt: QPointF) -> str | None:
         """The pointer moved over the image. Returns the tooltip text, or None for no tooltip."""
@@ -215,22 +226,22 @@ class EmptyMode:
     def clear_load_line(self) -> None:
         pass
 
-    def select_bias_point(self) -> None:
+    def select_operating_point(self) -> None:
         pass
 
-    def set_bias_point_by_current(self) -> None:
+    def set_operating_point_by_current(self) -> None:
         pass
 
-    def remove_bias_point(self) -> None:
+    def remove_operating_point(self) -> None:
         pass
 
     def toggle_grid_labels(self) -> None:
         pass
 
-    def remove_grid_points(self) -> None:
+    def remove_grid_tangents(self) -> None:
         pass
 
-    def mark_grid_voltages(self) -> None:
+    def mark_grid_tangents(self) -> None:
         pass
 
     def finish_marking_grid(self) -> None:
@@ -621,8 +632,8 @@ class LoadLineMode(ImageMode):
         self.grid_tool = GridTool(host, self.load_lines)
 
     def reset(self) -> None:
-        self.load_lines.reset()  # a bias point being chosen
-        self.grid_tool.reset()  # grid voltages being marked
+        self.load_lines.reset()  # a operating point being chosen
+        self.grid_tool.reset()  # grid tangents being marked
 
     def can_save_as(self) -> bool:
         return super().can_save_as() and not self.grid_tool.active
@@ -649,12 +660,12 @@ class LoadLineMode(ImageMode):
                        "help"),
                 can_draw=True,
                 clear_load_line=line is not None,
-                select_bias_point=shown,
-                set_bias_by_current=shown and line is not None and not line.is_constant_current(),
-                remove_bias_point=line is not None and line.bias_point is not None,
-                grid_labels=line is not None and bool(line.grid_points),
+                select_operating_point=shown,
+                set_operating_by_current=shown and line is not None and not line.is_constant_current(),
+                remove_operating_point=line is not None and line.operating_point_plate_V is not None,
+                grid_labels=line is not None and bool(line.grid_tangents),
                 grid_labels_checked=line is not None and line.grid_labels_shown,
-                remove_grid_points=line is not None and bool(line.grid_points),
+                remove_grid_tangents=line is not None and bool(line.grid_tangents),
                 mark_grid=line is not None,
                 close=True)
 
@@ -675,7 +686,7 @@ class LoadLineMode(ImageMode):
             self.load_lines.on_pick_click(here)
 
     def _menu_blocked(self) -> bool:
-        # (no menu while the bias point is being chosen or grid voltages are marked)
+        # (no menu while the operating point is being chosen or grid tangents are marked)
         return self.load_lines.picking or self.grid_tool.active
 
     def _graph_data_entries(self) -> list[MenuEntry]:
@@ -688,35 +699,35 @@ class LoadLineMode(ImageMode):
                         checked=d.data_label.shown)]
 
     def _element_menu_entries(self, global_pos: QPoint) -> list[MenuEntry | None] | None:
-        """On the load line: set the bias point there, remove it (on the bias point), show or hide the line's
+        """On the load line: set the operating point there, remove it (on the operating point), show or hide the line's
         label, delete the line."""
         tool = self.load_lines
         here = self.host.view.viewport_point_of_global(global_pos)
         grid = self.grid_tool
         tick = grid.nearest_point(here)
-        if tick is not None:  # on a grid voltage tick: its commands (and the bias point's, if it is there too)
+        if tick is not None:  # on a grid tangent: its commands (and the operating point's, if it is there too)
             entries: list[MenuEntry | None] = []
-            if tool.near_bias_point(here):
-                entries += [MenuEntry("Remove bias point", self.remove_bias_point), None]
+            if tool.near_operating_point(here):
+                entries += [MenuEntry("Remove operating point", self.remove_operating_point), None]
             entries += [
-                    MenuEntry("Move this grid point", lambda: grid.start_move(tick)),
-                    MenuEntry("Remove this grid point", lambda: grid.remove_point(tick))]
+                    MenuEntry("Move this grid tangent", lambda: grid.start_move(tick)),
+                    MenuEntry("Remove this grid tangent", lambda: grid.remove_point(tick))]
             return entries
 
         if not tool.near(here):
             return None
 
-        entries = [MenuEntry("Set bias point", lambda: tool.set_bias_here(here))]
-        if tool.near_bias_point(here):
-            entries.append(MenuEntry("Remove bias point", self.remove_bias_point))
+        entries = [MenuEntry("Set operating point", lambda: tool.set_operating_here(here))]
+        if tool.near_operating_point(here):
+            entries.append(MenuEntry("Remove operating point", self.remove_operating_point))
         line = self.host.doc.load_line
-        if line is None or not line.grid_points:  # (one point at a time only once there are points to add to)
-            entries.append(MenuEntry("Mark grid voltages...", self.mark_grid_voltages))
+        if line is None or not line.grid_tangents:  # (one point at a time only once there are points to add to)
+            entries.append(MenuEntry("Mark grid tangents...", self.mark_grid_tangents))
         else:
-            entries.append(MenuEntry("Add grid point here", lambda: grid.add_point_at(here)))
+            entries.append(MenuEntry("Add grid tangent here", lambda: grid.start_add(here)))
             entries.append(
                     MenuEntry(
-                            "Show grid voltage labels",
+                            "Show grid tangent labels",
                             self.toggle_grid_labels,
                             checked=line.grid_labels_shown))
 
@@ -740,7 +751,7 @@ class LoadLineMode(ImageMode):
             return None
 
         tool.update_near(here)
-        return tool.bias_tooltip(here) or super().hover(scene_pt)
+        return tool.operating_tooltip(here) or super().hover(scene_pt)
 
     def pointer_left_viewport(self) -> None:
         self.grid_tool.pointer_left()
@@ -750,25 +761,34 @@ class LoadLineMode(ImageMode):
     def load_line_highlighted(self) -> bool:
         return self.load_lines.highlighted
 
-    def bias_preview(self) -> BiasPoint | None:
+    def operating_preview(self) -> float | None:
         return self.load_lines.preview
 
     def handle_escape(self) -> bool:
-        return self.grid_tool.handle_escape() or self.load_lines.cancel_pick(message="Bias point not changed.")
+        return self.grid_tool.handle_escape() or self.load_lines.cancel_pick(message="Operating point not changed.")
 
     def handle_enter(self) -> bool:
         return self.grid_tool.handle_enter()
 
-    def bias_hidden(self) -> bool:
+    def operating_hidden(self) -> bool:
         return self.grid_tool.busy
 
     def grid_labels_forced(self) -> bool:
         return self.grid_tool.busy
 
-    def grid_preview(self) -> BiasPoint | None:
-        return self.grid_tool.preview
+    def grid_gauge(self) -> Gauge | None:
+        return self.grid_tool.gauge()
 
-    def mark_grid_voltages(self) -> None:
+    def gauge_step(self, kind: str, direction: int, fast: bool) -> bool:
+        return self.grid_tool.step(kind, direction, fast)
+
+    def gauge_wheel(self, notches: float) -> bool:
+        return self.grid_tool.wheel(notches)
+
+    def gauge_rotate(self, degrees_ccw: float) -> bool:
+        return self.grid_tool.rotate_gesture(degrees_ccw)
+
+    def mark_grid_tangents(self) -> None:
         self.grid_tool.start_marking()
 
     def finish_marking_grid(self) -> None:
@@ -781,20 +801,20 @@ class LoadLineMode(ImageMode):
         if self.host.doc.load_line is not None:
             self.load_lines.clear()
 
-    def select_bias_point(self) -> None:
+    def select_operating_point(self) -> None:
         self.load_lines.start_pick()
 
-    def set_bias_point_by_current(self) -> None:
-        self.load_lines.ask_bias_by_current()
+    def set_operating_point_by_current(self) -> None:
+        self.load_lines.ask_operating_by_current()
 
-    def remove_bias_point(self) -> None:
-        self.load_lines.remove_bias_point()
+    def remove_operating_point(self) -> None:
+        self.load_lines.remove_operating_point()
 
     def toggle_grid_labels(self) -> None:
         self.load_lines.toggle_grid_labels()
 
-    def remove_grid_points(self) -> None:
-        self.load_lines.remove_grid_points()
+    def remove_grid_tangents(self) -> None:
+        self.load_lines.remove_grid_tangents()
 
 
 _MODES = {mode.mode_id: mode for mode in (EmptyMode, TemplateMode, LoadLineMode)}

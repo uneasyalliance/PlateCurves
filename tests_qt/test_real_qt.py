@@ -17,7 +17,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from PySide6.QtCore import QPoint, QPointF, QSettings, Qt, QTimer  # noqa: E402
-from PySide6.QtGui import QColor, QImage  # noqa: E402
+from PySide6.QtGui import QColor, QImage, QWheelEvent  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import (  # noqa: E402
     QApplication, QDialogButtonBox, QGraphicsEllipseItem, QGraphicsRectItem, QGraphicsSimpleTextItem, QLabel,
@@ -28,7 +28,7 @@ import pcg.dialogs as dialogs  # noqa: E402
 import pcg.grid_tool as grid_tool  # noqa: E402
 import pcg.label_drag as label_drag  # noqa: E402
 import pcg.load_line_tool as load_line_tool  # noqa: E402
-from pcg.load_line_model import BiasPoint, LoadLine  # noqa: E402
+from pcg.load_line_model import LoadLine  # noqa: E402
 import pcg.main_window as main_window  # noqa: E402
 import pcg.modes as modes  # noqa: E402
 import pcg.recent as recent  # noqa: E402
@@ -36,7 +36,7 @@ from pcg.axis_calibration import AXIS_POINT_NAMES  # noqa: E402
 from pcg.electrical_limits import CURRENT, POWER, VOLTAGE  # noqa: E402
 from pcg.display import Background  # noqa: E402
 from pcg.labels import DATA_LABEL  # noqa: E402
-from pcg.load_line_model import GridPoint  # noqa: E402
+from pcg.load_line_model import GridTangent  # noqa: E402
 from pcg.style import Z_GRID_TICK  # noqa: E402
 from pcg.filekinds import GRAPH_FILE, IMAGE_FILE, TEMPLATE_FILE  # noqa: E402
 from pcg.mode_id import ModeId  # noqa: E402
@@ -127,7 +127,7 @@ def label_texts(win):
 
 
 def data_label(win):
-    """The graph data label (the bias point's values), or None if it isn't drawn."""
+    """The graph data label (the operating point's values), or None if it isn't drawn."""
     found = [i for i in win.scene.items() if isinstance(i, QGraphicsSimpleTextItem) and i.text().startswith("Vp = ")]
     return found[0] if found else None
 
@@ -369,8 +369,8 @@ assert os.path.isfile(graph_path) and "g.pcg" in win2.windowTitle()
 on_line = a2.to_image(volts=250, ma=25)
 near_line = win2.view.viewport().mapToGlobal(win2.view.mapFromScene(QPointF(*on_line)))
 win2._show_context_menu(near_line)
-assert menus_seen[-1] == ["Set bias point", "Mark grid voltages...", "Show load line label", "Delete DC load line"], \
-    menus_seen
+assert menus_seen[-1] == [
+    "Set operating point", "Mark grid tangents...", "Show load line label", "Delete DC load line"], menus_seen
 win2.mode.hover(QPointF(*on_line))  # the pointer on the line: drawn brighter
 assert win2.mode.load_line_highlighted() is True
 win2.mode.hover(QPointF(on_line[0] - 60, on_line[1] + 60))
@@ -382,23 +382,24 @@ far = win2.view.viewport().mapToGlobal(win2.view.mapFromScene(QPointF(on_line[0]
 win2._show_context_menu(far)
 assert "Define max power" in menus_seen[-1] and "Delete DC load line" not in menus_seen[-1], menus_seen
 
-# choosing the bias point: the standard cross-hair pointer, a click puts the dot on the line, a readout in the corner
+# choosing the operating point: the cross-hair pointer, a click puts the dot on the line, a readout in the corner
 assert data_label(win2) is None and not circles(win2)
-win2.select_bias_point()
+win2.select_operating_point()
 assert win2.view.viewport().cursor().shape() == Qt.CursorShape.CrossCursor
 win2.mode.hover(QPointF(*on_line))
 assert data_label(win2) is not None  # where it would go
 assert circles(win2) == 1  # the preview dot
 win2.mode.handle_escape()  # Esc cancels
-assert win2.doc.load_line.bias_point is None and not circles(win2)
+assert win2.doc.load_line.operating_point_plate_V is None and not circles(win2)
 assert data_label(win2) is None
 assert win2.view.viewport().cursor().shape() != Qt.CursorShape.CrossCursor
-win2.select_bias_point()
+win2.select_operating_point()
 click_scene(win2, *on_line)
-bias = win2.doc.load_line.bias_point
-assert bias is not None and abs(bias.plate_V - 250) < 1.5 and abs(bias.plate_mA - 25) < 1.0, bias
-assert win2.doc.load_line.contains(bias) and win2.doc.modified and circles(win2) == 1
-assert data_label(win2).text() == bias.corner_text(a2)
+line2 = win2.doc.load_line
+operating = line2.operating_point_plate_V
+assert operating is not None and abs(operating - 250) < 1.5 and abs(line2.current_at(operating) - 25) < 1.0, operating
+assert line2.spans(operating) and win2.doc.modified and circles(win2) == 1
+assert data_label(win2).text() == line2.corner_text(a2, operating)
 label = data_label(win2)  # upper right corner of the image, inside it
 assert 0 <= label.pos().y() < 40 and label.pos().x() + label.boundingRect().width() <= win2.image.width()
 assert label.pos().x() > win2.image.width() / 2
@@ -408,12 +409,13 @@ win2.mode.toggle_label_shown(DATA_LABEL)
 assert data_label(win2) is None and not graph_items(win2)["Show graph data"].isChecked()
 win2.mode.toggle_label_shown(DATA_LABEL)
 assert data_label(win2) is not None and graph_items(win2)["Show graph data"].isChecked()
-assert win2.mode.hover(QPointF(*a2.to_image(volts=bias.plate_V, ma=bias.plate_mA))) == "Bias point: " + bias.text(a2)
+readout = win2.mode.hover(QPointF(*a2.to_image(volts=operating, ma=line2.current_at(operating))))
+assert readout == "Operating point: " + line2.text(a2, operating)
 win2.mode.hover(QPointF(*on_line))
 answers[:] = [[40.0]]  # the popup's answer
-win2.set_bias_point_by_current()
-assert win2.doc.load_line.bias_point.plate_mA == 40.0 and win2.doc.load_line.bias_point.plate_V == 220.0
-win2.save()  # the bias point is saved with the load line
+win2.set_operating_point_by_current()
+assert line2.current_at(line2.operating_point_plate_V) == 40.0 and line2.operating_point_plate_V == 220.0
+win2.save()  # the operating point is saved with the load line
 
 win3 = main_window.MainWindow()
 win3.show()
@@ -421,7 +423,7 @@ win3.open_file(GRAPH_FILE, graph_path)
 settle()
 assert win3.mode_id == ModeId.LOAD_LINE and win3.doc.load_line == win2.doc.load_line
 assert "g.pcg" in win3.windowTitle()
-assert win3.doc.load_line.bias_point == BiasPoint(plate_V=220.0, plate_mA=40.0) and circles(win3) == 1
+assert win3.doc.load_line.operating_point_plate_V == 220.0 and circles(win3) == 1
 assert data_label(win3) is not None
 
 # press-and-hold on the data label, then drag: it moves, and keeps the new place
@@ -456,12 +458,12 @@ settle()
 assert data_label(win3).pos() == placed and not win3.label_drag.active
 print("label drag: ok")
 
-# grid voltage crossings: a tick for each, labels only when asked for, and the menu items that go with them
+# grid tangents: a tick for each, labels only when asked for, and the menu items that go with them
 line = win3.doc.load_line
-spots = sorted((line.point_at_fraction(axes=win3.doc.axes, fraction=f) for f in (0.3, 0.6)), key=lambda p: p.plate_V)
-line.grid_points = [
-    GridPoint(grid_V=-1.0, plate_V=spots[0].plate_V, plate_mA=spots[0].plate_mA),
-    GridPoint(grid_V=-3.0, plate_V=spots[1].plate_V, plate_mA=spots[1].plate_mA)]
+spots = sorted(line.volts_at_fraction(axes=win3.doc.axes, fraction=f) for f in (0.3, 0.6))
+line.grid_tangents = [
+    GridTangent(grid_V=-1.0, plate_V=spots[0], slope_mA_per_V=0.25),
+    GridTangent(grid_V=-3.0, plate_V=spots[1], slope_mA_per_V=0.25)]
 win3.redraw_overlays()
 win3._update_menu_state()
 
@@ -477,27 +479,37 @@ settle()
 assert "-1" in label_texts(win3) and "-3" in label_texts(win3) and win3.menus._grid_labels_act.isChecked()
 win3.toggle_grid_labels()
 assert "-1" not in label_texts(win3)
-win3.remove_grid_points()
+win3.remove_grid_tangents()
 settle()
-assert not grid_ticks(win3) and not line.grid_points and not win3.menus._grid_labels_act.isVisible()
-print("grid points: ok")
+assert not grid_ticks(win3) and not line.grid_tangents and not win3.menus._grid_labels_act.isVisible()
+print("grid tangents: ok")
 
-# marking grid voltages: the panel, the busy menus, real clicks, Done, Cancel, moving a point
+# marking grid tangents: the panel, the busy menus, real clicks, Done, Cancel, moving a point
 grid_answers = []
 grid_tool.ask_numbers_or_extra = lambda **kw: ([grid_answers[0][0]], grid_answers.pop(0)[1])
 axes = win3.doc.axes
-spots = sorted((line.point_at_fraction(axes=axes, fraction=f) for f in (0.25, 0.75)), key=lambda p: p.plate_V)
-spot_xy = [axes.to_image(volts=p.plate_V, ma=p.plate_mA) for p in spots]
+spots = sorted(line.volts_at_fraction(axes=axes, fraction=f) for f in (0.25, 0.75))
+spot_xy = [axes.to_image(volts=v, ma=line.current_at(v)) for v in spots]
+
+
+def turn_click(win, x, y):
+    """A click at scene (x, y) after turning the gauge (every grid tangent has to be turned)."""
+    if not win.mode.grid_tool._adjusted:
+        win.mode.gauge_step("rotate", 1, False)
+    click_scene(win, x, y)
+
+
 assert circles(win3) == 1
-win3.mark_grid_voltages()
+win3.mark_grid_tangents()
 settle()
 panel = win3.mode.grid_tool._panel
-assert panel.isVisible() and circles(win3) == 0  # the panel is shown, the bias dot is hidden
+assert panel.isVisible() and circles(win3) == 0  # the panel is shown, the operating dot is hidden
 assert win3.view.viewport().cursor().shape() == Qt.CursorShape.ArrowCursor  # (the tick shows the target)
 for label in panel.findChildren(QLabel):  # no wrapped text is cut off
     assert label.heightForWidth(label.width()) <= label.height(), (label.text(), label.height())
 buttons = panel.findChildren(QPushButton)
-assert len(buttons) == 2 and all(b.focusPolicy() == Qt.FocusPolicy.NoFocus for b in buttons)
+assert sorted(b.text() for b in buttons) == sorted(["\u25c0", "\u25b6", "\u21ba", "\u21bb", "Cancel", "Done"])
+assert all(b.focusPolicy() == Qt.FocusPolicy.NoFocus for b in buttons)
 assert [b.text() for b in buttons if b.isDefault()] == ["Done"]
 viewport_area = win3.view.viewport().geometry()
 assert panel.parent() is win3.view and viewport_area.contains(panel.geometry()), (panel.geometry(), viewport_area)
@@ -511,43 +523,66 @@ assert win3.menus._done_grid_act.isVisible() and not win3.menus._mark_grid_act.i
 assert not win3.menus._open_acts[0].isEnabled() and not win3.menus._graph_menu.menuAction().isEnabled()
 grid_answers[:] = [(-1.0, False), (-3.0, False)]
 click_scene(win3, *spot_xy[0])
-assert len(line.grid_points) == 1 and "-1" in label_texts(win3)  # (the labels are shown while marking)
-assert len(grid_ticks(win3)) == 1
-win3.mode.hover(QPointF(*spot_xy[1]))  # the tick at the snap point follows the pointer
-assert len(grid_ticks(win3)) == 2
+assert not line.grid_tangents  # (refused: the line was not turned)
+turn_click(win3, *spot_xy[0])
+assert len(line.grid_tangents) == 1 and "-1" in label_texts(win3)  # (the labels are shown while marking)
+assert len(grid_ticks(win3)) == 3  # the tick and the two arms of the gauge (turning it gave it a center)
+win3.mode.hover(QPointF(*spot_xy[1]))  # the tangent gauge (two arms) follows the pointer
+assert len(grid_ticks(win3)) == 3
 win3.mode.pointer_left_viewport()
-assert len(grid_ticks(win3)) == 1
+assert len(grid_ticks(win3)) == 3  # it stays when the pointer leaves
+gauge_tool = win3.mode.grid_tool
+theta0 = gauge_tool.gauge().theta
+QTest.keyClick(win3.view, Qt.Key.Key_Up)  # the arrow keys turn and slide it, instead of scrolling the view
+settle()
+assert gauge_tool.gauge().theta < theta0 and len(grid_ticks(win3)) == 3  # (counterclockwise)
+center0 = gauge_tool.center
+QTest.keyClick(win3.view, Qt.Key.Key_Right, Qt.KeyboardModifier.ShiftModifier)
+settle()
+assert gauge_tool.center != center0
+step_buttons = {b.text(): b for b in panel.findChildren(QPushButton)}
+theta1 = gauge_tool.gauge().theta
+step_buttons["\u21bb"].click()  # clockwise
+assert gauge_tool.gauge().theta > theta1
+theta2 = gauge_tool.gauge().theta
+wheel = QWheelEvent(
+    QPointF(50.0, 50.0), QPointF(50.0, 50.0), QPoint(0, 0), QPoint(0, 120), Qt.MouseButton.NoButton,
+    Qt.KeyboardModifier.AltModifier, Qt.ScrollPhase.NoScrollPhase, False)
+QApplication.sendEvent(win3.view.viewport(), wheel)  # Option + scroll
+assert abs(gauge_tool.gauge().theta - (theta2 - 0.25)) < 1e-6, gauge_tool.gauge().theta
+QTest.keyClick(win3.view, Qt.Key.Key_Down, Qt.KeyboardModifier.ControlModifier)  # (not ours: the view may scroll)
+assert abs(gauge_tool.gauge().theta - (theta2 - 0.25)) < 1e-6
 QTest.keyClick(win3, Qt.Key.Key_Escape)  # cancel: nothing was there before
 settle()
-assert not line.grid_points and not panel.isVisible() and circles(win3) == 1
-win3.mark_grid_voltages()
+assert not line.grid_tangents and not panel.isVisible() and circles(win3) == 1
+win3.mark_grid_tangents()
 settle()
 grid_answers[:] = [(-1.0, False), (-3.0, True)]
-click_scene(win3, *spot_xy[0])
-click_scene(win3, *spot_xy[1])
+turn_click(win3, *spot_xy[0])
+turn_click(win3, *spot_xy[1])
 settle()
-assert [p.grid_V for p in line.grid_points] == [-1.0, -3.0] and not panel.isVisible()
+assert [p.grid_V for p in line.grid_tangents] == [-1.0, -3.0] and not panel.isVisible()
 assert line.grid_labels_shown is False and "-1" not in label_texts(win3) and circles(win3) == 1
 assert win3.doc.modified and win3.menus._mark_grid_act.isVisible() and win3.menus._open_acts[0].isEnabled()
 grid_pos = global_of(win3, *spot_xy[0])
 win3._show_context_menu(grid_pos)
-assert menus_seen[-1] == ["Move this grid point", "Remove this grid point"], menus_seen[-1]
+assert menus_seen[-1] == ["Move this grid tangent", "Remove this grid tangent"], menus_seen[-1]
 win3.mode.grid_tool.start_move(0)
 settle()
 assert win3.mode.grid_tool.state is grid_tool.GridState.MOVING and "-1" in label_texts(win3)
-midway = line.point_at_fraction(axes=axes, fraction=0.45)
+midway = line.volts_at_fraction(axes=axes, fraction=0.45)
 assert midway is not None
-click_scene(win3, *axes.to_image(volts=midway.plate_V, ma=midway.plate_mA))
+turn_click(win3, *axes.to_image(volts=midway, ma=line.current_at(midway)))
 assert win3.mode.grid_tool.state is grid_tool.GridState.IDLE
 # (the click is on a whole pixel of the fitted view, so the new place is only near the one aimed at)
-assert abs(line.grid_points[0].plate_V - midway.plate_V) < 0.02 * abs(axes.x1 - axes.x0)
-assert line.grid_points[0].plate_V != spots[0].plate_V and line.contains(line.grid_points[0].position())
-win3.remove_grid_points()
+assert abs(line.grid_tangents[0].plate_V - midway) < 0.02 * abs(axes.x1 - axes.x0)
+assert line.grid_tangents[0].plate_V != spots[0] and line.spans(line.grid_tangents[0].plate_V)
+win3.remove_grid_tangents()
 settle()
-assert not line.grid_points
-print("marking grid voltages: ok")
-win3.remove_bias_point()
-assert win3.doc.load_line.bias_point is None and not circles(win3)
+assert not line.grid_tangents
+print("marking grid tangents: ok")
+win3.remove_operating_point()
+assert win3.doc.load_line.operating_point_plate_V is None and not circles(win3)
 assert data_label(win3) is None
 win3.clear_load_line()
 assert win3.doc.load_line is None

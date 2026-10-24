@@ -71,6 +71,7 @@ class MainWindow(QMainWindow):
         self.overlay = OverlayRenderer(self.scene)  # draws axes, load line and max power curve
         self.label_drag = LabelDrag(self)  # moving a label by press-and-hold, then drag
         self.view.label_drag = self.label_drag
+        self.view.gauge_input = self  # the keys, wheel and rotate gesture that turn the tangent gauge
         self.view.clicked.connect(self._on_click)
         self.view.hovered.connect(self._on_hover)
         self.view.pointer_left.connect(self.view.hide_tip)
@@ -107,10 +108,10 @@ class MainWindow(QMainWindow):
                 image=self.image,
                 axes_forced=self.mode.axes_forced(),
                 load_line_highlighted=self.mode.load_line_highlighted(),
-                bias_preview=self.mode.bias_preview(),
-                bias_hidden=self.mode.bias_hidden(),
+                operating_preview=self.mode.operating_preview(),
+                operating_hidden=self.mode.operating_hidden(),
                 grid_labels_forced=self.mode.grid_labels_forced(),
-                grid_preview=self.mode.grid_preview())
+                gauge=self.mode.grid_gauge())
 
     def animate_to_fit(self) -> None:
         """Smoothly zoom and pan back to the whole image."""
@@ -236,11 +237,20 @@ class MainWindow(QMainWindow):
         self.setGeometry(QRect(left, top, w, h))
 
     def closeEvent(self, event: QCloseEvent) -> None:
-        self.mode.reset()  # grid voltages being marked are dropped first
+        self.mode.reset()  # grid tangents being marked are dropped first
         if self._maybe_save():
             event.accept()
         else:
             event.ignore()
+
+    def gauge_step(self, kind: str, direction: int, fast: bool) -> bool:
+        return self.mode.gauge_step(kind=kind, direction=direction, fast=fast)
+
+    def gauge_wheel(self, notches: float) -> bool:
+        return self.mode.gauge_wheel(notches)
+
+    def gauge_rotate(self, degrees_ccw: float) -> bool:
+        return self.mode.gauge_rotate(degrees_ccw)
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         if event.key() == Qt.Key.Key_Escape and (self.label_drag.handle_escape() or self.mode.handle_escape()):
@@ -459,23 +469,23 @@ class MainWindow(QMainWindow):
     def clear_load_line(self) -> None:
         self.mode.clear_load_line()
 
-    def select_bias_point(self) -> None:
-        self.mode.select_bias_point()
+    def select_operating_point(self) -> None:
+        self.mode.select_operating_point()
 
-    def set_bias_point_by_current(self) -> None:
-        self.mode.set_bias_point_by_current()
+    def set_operating_point_by_current(self) -> None:
+        self.mode.set_operating_point_by_current()
 
-    def remove_bias_point(self) -> None:
-        self.mode.remove_bias_point()
+    def remove_operating_point(self) -> None:
+        self.mode.remove_operating_point()
 
     def toggle_grid_labels(self) -> None:
         self.mode.toggle_grid_labels()
 
-    def remove_grid_points(self) -> None:
-        self.mode.remove_grid_points()
+    def remove_grid_tangents(self) -> None:
+        self.mode.remove_grid_tangents()
 
-    def mark_grid_voltages(self) -> None:
-        self.mode.mark_grid_voltages()
+    def mark_grid_tangents(self) -> None:
+        self.mode.mark_grid_tangents()
 
     def finish_marking_grid(self) -> None:
         self.mode.finish_marking_grid()

@@ -3,6 +3,7 @@ axes, the max power curve and the load line, on level, tilted, rotated and mirro
 
 from qt_stubs import FakeItem, FakeImage, FakeScene, PF, close
 
+import math
 from dataclasses import replace
 
 from helpers import limits
@@ -11,7 +12,7 @@ import pcg.overlay as ov
 from pcg.axis_calibration import AxisCalibration as AC
 from pcg.constants import X_UNITS, Y_UNITS
 from pcg.document import Document
-from pcg.load_line_model import BiasPoint, LoadLine
+from pcg.load_line_model import LoadLine
 
 
 class BR:
@@ -155,36 +156,36 @@ ov.cosmetic_pen = real_pen
 print("load line highlight: ok")
 
 
-# the bias point: one dot, at the preview while one is given (instead of at the bias point)
+# the operating point: one dot, at the preview while one is given (instead of at the operating point)
 def dots(doc, preview=None):
     scene.log.clear()
-    r.redraw(doc=doc, image=r.image, axes_forced=False, bias_preview=preview)
+    r.redraw(doc=doc, image=r.image, axes_forced=False, operating_preview=preview)
     return [e for e in scene.log if e[:2] == ("item", "QGraphicsEllipseItem")]
 
 
 line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
 doc = Document(axes=level, load_line=line)
-assert dots(doc) == []  # no bias point, no dot
-assert len(dots(doc, BiasPoint(plate_V=200.0, plate_mA=25.0))) == 1  # the preview
-line.bias_point = BiasPoint(plate_V=200.0, plate_mA=25.0)
+assert dots(doc) == []  # no operating point, no dot
+assert len(dots(doc, 200.0)) == 1  # the preview
+line.operating_point_plate_V = 200.0
 assert len(dots(doc)) == 1
-assert len(dots(doc, BiasPoint(plate_V=180.0, plate_mA=35.0))) == 1  # the preview instead, not both
+assert len(dots(doc, 180.0)) == 1  # the preview instead, not both
 assert dots(Document(axes=level)) == []  # no load line
 
 # the dot has a white ring while the load line is highlighted (the glow is its color), otherwise no outline
 pens = []
 real_pen = ov.cosmetic_pen
 ov.cosmetic_pen = lambda color, width: pens.append((color, width)) or real_pen(color=color, width=width)
-bias = BiasPoint(plate_V=200.0, plate_mA=25.0)
+operating = 200.0
 r._load_line_highlighted = False
-drawn(r._draw_bias_point, doc, bias)
+drawn(r._draw_operating_point, doc, operating)
 assert pens == []
 r._load_line_highlighted = True
-drawn(r._draw_bias_point, doc, bias)
-assert pens == [(ov.BIAS_DOT_RING_COLOR, ov.BIAS_DOT_RING_WIDTH)], pens
+drawn(r._draw_operating_point, doc, operating)
+assert pens == [(ov.OPERATING_DOT_RING_COLOR, ov.OPERATING_DOT_RING_WIDTH)], pens
 ov.cosmetic_pen = real_pen
 r._load_line_highlighted = False
-print("bias point dot: ok")
+print("operating point dot: ok")
 
 # the max voltage and max current lines: drawn clipped to the plot, labeled, and skipped when off the plot
 for label, cal in [("level", level), ("tilted", tilted), ("rotated", rotated), ("mirrored", mirrored)]:
@@ -250,7 +251,7 @@ def texts_drawn(doc, preview=None):
     real_text = ov.QGraphicsSimpleTextItem
     ov.QGraphicsSimpleTextItem = lambda text: made.append(Text(text)) or made[-1]
     try:
-        r.redraw(doc=doc, image=FakeImage(450, 450), axes_forced=False, bias_preview=preview)
+        r.redraw(doc=doc, image=FakeImage(450, 450), axes_forced=False, operating_preview=preview)
     finally:
         ov.QGraphicsSimpleTextItem = real_text
     return {t.text: t.pos for t in made}
@@ -307,35 +308,36 @@ assert moved_titles[Y_UNITS] == base[Y_UNITS]
 assert {k: v for k, v in moved_titles.items() if k not in (X_UNITS, Y_UNITS)} == {
     k: v for k, v in base.items() if k not in (X_UNITS, Y_UNITS)}
 
-# the graph data label: the bias point's values, upper right of the image unless moved; nothing without data
+# the graph data label: the operating point's values, upper right of the image unless moved; nothing without data
 line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
 doc = Document(axes=hid, load_line=line)
 assert not any(t.startswith("Vp") for t in texts_drawn(doc))
-bias = BiasPoint(plate_V=200.0, plate_mA=25.0)
-line.bias_point = bias
+operating = 200.0
+line.operating_point_plate_V = operating
 shown = texts_drawn(doc)
-text = bias.corner_text(hid)
+text = line.corner_text(hid, operating)
 assert shown[text] == (round(450 - 20.0 - 0.5 * r._font_px(), 2), round(0.5 * r._font_px(), 2)), shown[text]
-other = BiasPoint(plate_V=180.0, plate_mA=35.0)
-assert other.corner_text(hid) in texts_drawn(doc, preview=other) and text not in texts_drawn(doc, preview=other)
-assert doc.load_line.bias_point == bias
+other = 180.0
+other_text = line.corner_text(hid, other)
+assert other_text in texts_drawn(doc, preview=other) and text not in texts_drawn(doc, preview=other)
+assert doc.load_line.operating_point_plate_V == operating
 doc.data_label = LabelDisplay(placement=Placement(dx=-30.0, dy=40.0, background=Background.TRANSLUCENT))
 assert texts_drawn(doc)[text] == (round(shown[text][0] - 30.0, 2), round(shown[text][1] + 40.0, 2))
 assert len(backgrounds) == 1
 doc.data_label = LabelDisplay(shown=False)
-assert text not in texts_drawn(doc) and other.corner_text(hid) not in texts_drawn(doc, preview=other)
+assert text not in texts_drawn(doc) and other_text not in texts_drawn(doc, preview=other)
 print("labels: ok")
 
 # finding the label under a scene position (for the right-click menu)
 from pcg.labels import DATA_LABEL, LOAD_LINE_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL, limit_label  # noqa: E402
 
 line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
-line.bias_point = BiasPoint(plate_V=200.0, plate_mA=25.0)
+line.operating_point_plate_V = 200.0
 doc = Document(axes=level, limits=limits(power=5.0, voltage=100.0, current=20.0), load_line=line)
 positions = texts_drawn(doc)
 by_text = {
     "5 W max": limit_label("power"), "100 V max": limit_label("voltage"), "20 mA max": limit_label("current"),
-    "Rp = 2 k\u03a9": LOAD_LINE_LABEL, line.bias_point.corner_text(level): DATA_LABEL, X_UNITS: X_TITLE_LABEL,
+    "Rp = 2 k\u03a9": LOAD_LINE_LABEL, line.corner_text(level, 200.0): DATA_LABEL, X_UNITS: X_TITLE_LABEL,
     Y_UNITS: Y_TITLE_LABEL}
 assert set(by_text) <= set(positions), set(by_text) - set(positions)
 for text, ref in by_text.items():
@@ -366,11 +368,11 @@ texts_drawn(doc)
 assert r.label_geometry(limit_label("voltage")) is None  # not drawn
 print("label hit test: ok")
 
-# grid voltage ticks and labels, and the bias dot hidden while they are marked
-from pcg.load_line_model import GridPoint
+# grid tangent ticks and labels, and the operating dot hidden while they are marked
+from pcg.load_line_model import GridTangent
 from pcg.style import GRID_TICK_LENGTH
 
-assert GRID_TICK_LENGTH == 1.5 * ov.BIAS_DOT_DIAMETER
+assert GRID_TICK_LENGTH == 1.5 * ov.OPERATING_DOT_DIAMETER
 
 
 def ticks_and_labels(doc, **kw):
@@ -383,10 +385,10 @@ def ticks_and_labels(doc, **kw):
 
 flat = LoadLine.constant_current(current_ma=5.0)
 doc = Document(axes=level, load_line=flat)
-assert ticks_and_labels(doc) == ([], [])  # no grid points, nothing
-flat.grid_points = [
-    GridPoint(grid_V=-1.0, plate_V=100.0, plate_mA=5.0),
-    GridPoint(grid_V=-3.5, plate_V=200.0, plate_mA=5.0)]
+assert ticks_and_labels(doc) == ([], [])  # no grid tangents, nothing
+flat.grid_tangents = [
+    GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.0),
+    GridTangent(grid_V=-3.5, plate_V=200.0, slope_mA_per_V=0.0)]
 grid_ticks, texts = ticks_and_labels(doc)
 assert len(grid_ticks) == 2 and texts == []  # ticks always, labels only when asked for
 grid_ticks, texts = ticks_and_labels(doc, grid_labels_forced=True)
@@ -399,11 +401,27 @@ assert texts[0].transform.calls[2] == ("translate", 0.0, -5.0)  # (the text star
 assert texts[0].pos == tuple(round(v, 2) for v in level.to_image(volts=100.0, ma=5.0))
 flat.grid_labels_shown = False
 
-# the bias dot is not drawn while hidden
-flat.bias_point = BiasPoint(plate_V=150.0, plate_mA=5.0)
+# the operating dot is not drawn while hidden
+flat.operating_point_plate_V = 150.0
 assert len(dots(doc)) == 1
 scene.log.clear()
-r.redraw(doc=doc, image=r.image, axes_forced=False, bias_hidden=True)
+r.redraw(doc=doc, image=r.image, axes_forced=False, operating_hidden=True)
 assert [e for e in scene.log if e[:2] == ("item", "QGraphicsEllipseItem")] == []
-print("grid points: ok")
+
+# the tangent gauge: two arms (a gap between them) through the center, drawn even with no grid tangents
+from pcg.gauge_geometry import Gauge
+
+flat.grid_tangents = []
+gauge = Gauge(center_plate_V=150.0, theta=-30.0, length=200.0)
+arms, _ = ticks_and_labels(doc, gauge=gauge)
+assert len(arms) == 2, arms
+ends = sorted(tuple(round(v, 3) for v in arm.a) for arm in arms)
+c, s = math.cos(math.radians(-30.0)), math.sin(math.radians(-30.0))
+inner, outer = ov.GAUGE_GAP / 2, 100.0
+want = sorted(
+    tuple(round(v, 3) for v in (k * inner * c, k * inner * s, k * outer * c, k * outer * s)) for k in (-1.0, 1.0))
+assert ends == want, (ends, want)
+assert all(arm.pos == tuple(round(v, 2) for v in level.to_image(volts=150.0, ma=5.0)) for arm in arms)
+assert ticks_and_labels(doc)[0] == []  # not given: not drawn
+print("grid tangents: ok")
 print("ALL OK")

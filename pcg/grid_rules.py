@@ -8,21 +8,21 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from .load_line_model import GridPoint
+from .load_line_model import GridTangent
 
 SAME_PLACE_TOLERANCE = 1e-9  # plate voltages this close (relative to the larger of them and 1 V) are the same place
 
 
-def _others(points: Sequence[GridPoint], skip: int | None) -> list[GridPoint]:
+def _others(points: Sequence[GridTangent], skip: int | None) -> list[GridTangent]:
     return [point for index, point in enumerate(points) if index != skip]
 
 
-def insert_index(points: Sequence[GridPoint], plate_V: float, skip: int | None = None) -> int:
+def insert_index(points: Sequence[GridTangent], plate_V: float, skip: int | None = None) -> int:
     """Where a point at this plate voltage goes in the list (the number of points to its left)."""
     return sum(1 for point in _others(points, skip) if point.plate_V < plate_V)
 
 
-def same_place(points: Sequence[GridPoint], plate_V: float, skip: int | None = None) -> bool:
+def same_place(points: Sequence[GridTangent], plate_V: float, skip: int | None = None) -> bool:
     """True if a point is already at this plate voltage (two ticks at one place are refused)."""
     for point in _others(points, skip):
         scale = max(1.0, abs(point.plate_V), abs(plate_V))
@@ -33,7 +33,7 @@ def same_place(points: Sequence[GridPoint], plate_V: float, skip: int | None = N
 
 
 def allowed_range(
-        points: Sequence[GridPoint],
+        points: Sequence[GridTangent],
         plate_V: float,
         skip: int | None = None) -> tuple[float | None, float | None]:
     """(above, below): the grid voltage of a point at this plate voltage has to be below `above` (the grid voltage
@@ -46,7 +46,7 @@ def allowed_range(
 
 
 def grid_problem(
-        points: Sequence[GridPoint],
+        points: Sequence[GridTangent],
         plate_V: float,
         grid_V: float,
         skip: int | None = None) -> str | None:
@@ -65,7 +65,7 @@ def grid_problem(
     return f"Must be above {below:g} V."
 
 
-def suggested_grid_V(points: Sequence[GridPoint]) -> float | None:
+def suggested_grid_V(points: Sequence[GridTangent]) -> float | None:
     """The grid voltage that continues the steps of the last two points (None with fewer than two points)."""
     if len(points) < 2:
         return None
@@ -73,13 +73,13 @@ def suggested_grid_V(points: Sequence[GridPoint]) -> float | None:
     return points[-1].grid_V + (points[-1].grid_V - points[-2].grid_V)
 
 
-def with_point(points: Sequence[GridPoint], point: GridPoint) -> list[GridPoint]:
+def with_point(points: Sequence[GridTangent], point: GridTangent) -> list[GridTangent]:
     """The list with `point` added at its place."""
     index = insert_index(points=points, plate_V=point.plate_V)
     return [*points[:index], point, *points[index:]]
 
 
-def order_problem(points: Sequence[GridPoint]) -> str | None:
+def order_problem(points: Sequence[GridTangent]) -> str | None:
     """Why a whole list is not allowed (None if it is): the plate voltages must increase, and the grid voltages
     decrease."""
     for before, after in zip(points, points[1:]):

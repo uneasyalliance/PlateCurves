@@ -1,4 +1,4 @@
-"""How a grid voltage tick and its label are oriented on the screen. No Qt.
+"""How a grid tangent tick and its label are oriented on the screen. No Qt.
 
 A tick crosses the load line at right angles. Its "upper end" is the one that points up the screen (the right-hand one
 if the tick is level). The label starts at the upper end and runs outward along the tick, tilted no more than

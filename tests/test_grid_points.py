@@ -1,4 +1,4 @@
-"""Tests of the grid voltage crossings of a load line: the rules (grid_rules), the tick and label geometry
+"""Tests of the grid tangents of a load line: the rules (grid_rules), the tick and label geometry
 (grid_geometry), the data and file format (load_line_model, file_validation), and the commands that show the labels
 and remove the points (load_line_tool). No Qt is needed except for the tool's fake host."""
 import math
@@ -15,17 +15,16 @@ from pcg.axis_calibration import AxisCalibration as AC
 from pcg.document import Document
 from pcg.file_validation import validate_document
 from pcg.filekinds import GRAPH_FILE
-from pcg.load_line_model import GridPoint, LoadLine
+from pcg.load_line_model import GridTangent, LoadLine
 from pcg.load_line_tool import LoadLineTool
 
 check = Checks()
 cal = AC(ox=10, oy=70, angle=0, x_len=80, y_len=65, x0=0, y0=0, x1=400, y1=100)
 
 
-def point(grid_V, plate_V, line=None):
-    """A grid point on the resistor line Ra = 2 k, B+ = 300 V (current = (300 - V) / 2)."""
-    line = line or LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
-    return GridPoint(grid_V=grid_V, plate_V=plate_V, plate_mA=line.point_at_ma((300.0 - plate_V) / 2.0).plate_mA)
+def point(grid_V, plate_V):
+    """A grid tangent on the resistor line Ra = 2 k, B+ = 300 V (current = (300 - V) / 2)."""
+    return GridTangent(grid_V=grid_V, plate_V=plate_V, slope_mA_per_V=0.25)
 
 
 points = [point(0.0, 50.0), point(-2.0, 100.0), point(-4.0, 150.0)]
@@ -75,24 +74,34 @@ check(geometry.tick_direction((3.0, 0.0))[1] == -1.0, "any length of direction")
 
 # ---- data: saved and read back
 line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
-check("grid_points" not in line.to_dict() and "grid_labels_shown" not in line.to_dict(), "nothing saved without points")
-line.grid_points = list(points)
+check("grid_tangents" not in line.to_dict() and "grid_labels_shown" not in line.to_dict(), "no points, nothing")
+line.grid_tangents = list(points)
 line.grid_labels_shown = True
 saved = line.to_dict()
-check(saved["grid_points"][1] == {"grid_V": -2.0, "plate_V": 100.0, "plate_mA": 100.0}, "saved form")
+check(saved["grid_tangents"][1] == {"grid_V": -2.0, "plate_V": 100.0, "slope_mA_per_V": 0.25}, "saved form")
 check(saved["grid_labels_shown"] is True, "saved flag")
 again = LoadLine.from_dict(saved)
-check(again.grid_points == points and again.grid_labels_shown is True, "read back")
+check(again.grid_tangents == points and again.grid_labels_shown is True, "read back")
 del saved["grid_labels_shown"]
 check(LoadLine.from_dict(saved).grid_labels_shown is False, "flag defaults to hidden")
-check(LoadLine.resistor(ra_kohm=1.0, b_plus_v=2.0).grid_points == [], "a new line has none")
-check(LoadLine.resistor(1.0, 2.0).grid_points is not LoadLine.resistor(1.0, 2.0).grid_points, "own list")
+check(LoadLine.resistor(ra_kohm=1.0, b_plus_v=2.0).grid_tangents == [], "a new line has none")
+check(LoadLine.resistor(1.0, 2.0).grid_tangents is not LoadLine.resistor(1.0, 2.0).grid_tangents, "own list")
+
+# ---- the tangent slope: always there, saved with the point
+check(points[0].to_dict() == {"grid_V": 0.0, "plate_V": 50.0, "slope_mA_per_V": 0.25}, "the point's saved form")
+sloped = replace(points[1], slope_mA_per_V=0.35)
+check(sloped.to_dict()["slope_mA_per_V"] == 0.35, "slope saved")
+check(GridTangent.from_dict(sloped.to_dict()) == sloped, "slope round trip")
+check(sloped != points[1] and GridTangent(-2.0, 100.0, 0.25) == points[1], "the slope is part of the value")
+line_with_slope = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
+line_with_slope.grid_tangents = [points[0], sloped, points[2]]
+check(LoadLine.from_dict(line_with_slope.to_dict()).grid_tangents == [points[0], sloped, points[2]], "line round trip")
 
 # ---- the file: validation
 doc = Document(image_path="/x.png", image_sha256="ab", axes=cal, load_line=line)
 data = doc.to_dict(GRAPH_FILE)
 check(validate_document(data, GRAPH_FILE) == [], f"valid: {validate_document(data, GRAPH_FILE)}")
-check(Document.from_dict(data, GRAPH_FILE, "/a/b.pcg").load_line.grid_points == points, "document round trip")
+check(Document.from_dict(data, GRAPH_FILE, "/a/b.pcg").load_line.grid_tangents == points, "document round trip")
 
 
 def problems_after(change):
@@ -106,18 +115,30 @@ def has(problems, text):
     return any(text in p for p in problems)
 
 
-check(problems_after(lambda l: l.update(grid_points=[])) == [], "an empty list is fine")
-check(problems_after(lambda l: l.update(grid_points=None)) == [], "null is none")
-check(has(problems_after(lambda l: l.update(grid_points="x")), "must be a list"), "not a list")
-check(has(problems_after(lambda l: l["grid_points"].append(5)), "must be an object"), "not an object")
-check(has(problems_after(lambda l: l["grid_points"][0].pop("grid_V")), "missing data: grid_V"), "missing field")
-check(has(problems_after(lambda l: l["grid_points"][0].update(extra=1)), "unexpected data: extra"), "extra field")
-check(has(problems_after(lambda l: l["grid_points"][1].update(grid_V="x")), "must be numbers: grid_V"), "bad number")
+check(problems_after(lambda l: l.update(grid_tangents=[])) == [], "an empty list is fine")
+check(problems_after(lambda l: l.update(grid_tangents=None)) == [], "null is none")
+check(has(problems_after(lambda l: l.update(grid_tangents="x")), "must be a list"), "not a list")
+check(has(problems_after(lambda l: l["grid_tangents"].append(5)), "must be an object"), "not an object")
+check(has(problems_after(lambda l: l["grid_tangents"][0].pop("grid_V")), "missing data: grid_V"), "missing field")
+check(has(problems_after(lambda l: l["grid_tangents"][0].update(extra=1)), "unexpected data: extra"), "extra field")
+check(has(problems_after(lambda l: l["grid_tangents"][1].update(grid_V="x")), "must be numbers: grid_V"), "bad number")
 check(has(problems_after(lambda l: l.update(grid_labels_shown=1)), "grid_labels_shown must be true or false"), "flag")
-check(has(problems_after(lambda l: l["grid_points"][1].update(plate_mA=5.0)), "not on the load line"), "off the line")
-check(has(problems_after(lambda l: l["grid_points"][1].update(grid_V=1.0)), "grid voltages must decrease"), "rising")
-check(has(problems_after(lambda l: l["grid_points"].reverse()), "plate voltages must increase"), "reversed")
-check(has(problems_after(lambda l: l["grid_points"].append(dict(l["grid_points"][2]))), "must increase"), "same place")
+
+
+def slope_problems(value):
+    return problems_after(lambda l: l["grid_tangents"][1].update(slope_mA_per_V=value))
+
+
+check(slope_problems(0.4) == [], "a slope is fine")
+check(has(slope_problems(None), "must be numbers: slope_mA_per_V"), "a null slope")
+check(has(problems_after(lambda l: l["grid_tangents"][1].pop("slope_mA_per_V")), "missing data: slope"), "no slope")
+check(has(slope_problems("x"), "must be numbers: slope_mA_per_V"), "bad slope")
+check(has(slope_problems(float("inf")), "finite"), "infinite slope")
+check(has(slope_problems(float("nan")), "finite"), "nan slope")
+check(has(problems_after(lambda l: l["grid_tangents"][1].update(plate_V=400.0)), "not on the load"), "off the line")
+check(has(problems_after(lambda l: l["grid_tangents"][1].update(grid_V=1.0)), "grid voltages must decrease"), "rising")
+check(has(problems_after(lambda l: l["grid_tangents"].reverse()), "plate voltages must increase"), "reversed")
+check(has(problems_after(lambda l: l["grid_tangents"].append(dict(l["grid_tangents"][2]))), "increase"), "same place")
 
 # ---- the commands: show or hide the labels, remove the points
 status = []
@@ -126,20 +147,20 @@ host = types.SimpleNamespace(
     commit=lambda message=None: status.append(message))
 tool = LoadLineTool(host)
 tool.toggle_grid_labels()
-tool.remove_grid_points()
+tool.remove_grid_tangents()
 check(status == [] and host.doc.load_line.grid_labels_shown is False, "nothing to do without points")
-host.doc.load_line.grid_points = list(points)
+host.doc.load_line.grid_tangents = list(points)
 tool.toggle_grid_labels()
-check(host.doc.load_line.grid_labels_shown is True and status[-1] == "Grid voltage labels shown.", "shown")
+check(host.doc.load_line.grid_labels_shown is True and status[-1] == "Grid tangent labels shown.", "shown")
 tool.toggle_grid_labels()
-check(host.doc.load_line.grid_labels_shown is False and status[-1] == "Grid voltage labels hidden.", "hidden")
+check(host.doc.load_line.grid_labels_shown is False and status[-1] == "Grid tangent labels hidden.", "hidden")
 tool.toggle_grid_labels()
-tool.remove_grid_points()
-check(host.doc.load_line.grid_points == [] and host.doc.load_line.grid_labels_shown is False, "removed")
-check(status[-1] == "Grid voltages removed.", "removed message")
+tool.remove_grid_tangents()
+check(host.doc.load_line.grid_tangents == [] and host.doc.load_line.grid_labels_shown is False, "removed")
+check(status[-1] == "Grid tangents removed.", "removed message")
 host.doc.load_line = None
 tool.toggle_grid_labels()
-tool.remove_grid_points()  # no load line: nothing happens
+tool.remove_grid_tangents()  # no load line: nothing happens
 check(len(status) == 4, "no load line, no commands")
 
 check.finish()

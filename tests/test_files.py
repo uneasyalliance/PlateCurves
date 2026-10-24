@@ -17,7 +17,7 @@ from pcg.axis_calibration import AxisCalibration as AC
 from pcg.document import Document, file_sha256
 from pcg.electrical_limits import POWER
 from pcg.filekinds import GRAPH_FILE, TEMPLATE_FILE
-from pcg.load_line_model import GridPoint, LoadLine
+from pcg.load_line_model import GridTangent, LoadLine
 from pcg.modes import MenuEntry, MenuState, mode_for
 from pcg.mode_id import ModeId
 
@@ -250,8 +250,8 @@ for key, attr in (("file", "_file_menu"), ("graph", "_graph_menu"), ("load_line"
 m._load_line_menu = Menu("draw")
 m._open_acts = [Act(), Act()]
 m._recent_menu = Menu("recent")
-for name in ("save", "save_as", "close", "draw_off", "clear_load_line", "select_bias", "bias_by_current",
-             "remove_bias", "grid_labels", "remove_grid", "mark_grid", "done_grid", "cancel_grid"):
+for name in ("save", "save_as", "close", "draw_off", "clear_load_line", "select_operating", "operating_by_current",
+             "remove_operating", "grid_labels", "remove_grid", "mark_grid", "done_grid", "cancel_grid"):
     setattr(m, f"_{name}_act", Act())
 
 
@@ -294,12 +294,13 @@ present(ModeId.TEMPLATE, axes=True, axes_visible=False)
 assert graph_texts()[0] == "Show axes" and m._graph_menu.entries[0].checked is False
 present(ModeId.LOAD_LINE, axes=True, load_line=LoadLine.constant_current(current_ma=1.0))
 assert m._clear_load_line_act.enabled is True
-assert (m._select_bias_act.enabled, m._bias_by_current_act.enabled, m._remove_bias_act.enabled) == (True, False, False)
+operating_acts = (m._select_operating_act, m._operating_by_current_act, m._remove_operating_act)
+assert tuple(a.enabled for a in operating_acts) == (True, False, False)
 present(ModeId.LOAD_LINE, axes=True, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0))
-assert (m._select_bias_act.enabled, m._bias_by_current_act.enabled, m._remove_bias_act.enabled) == (True, True, False)
-assert (m._grid_labels_act.visible, m._remove_grid_act.enabled) == (False, False)  # no grid points
+assert tuple(a.enabled for a in operating_acts) == (True, True, False)
+assert (m._grid_labels_act.visible, m._remove_grid_act.enabled) == (False, False)  # no grid tangents
 gridded = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
-gridded.grid_points = [GridPoint(grid_V=-2.0, plate_V=100.0, plate_mA=100.0)]
+gridded.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.25)]
 present(ModeId.LOAD_LINE, axes=True, load_line=gridded)
 assert (m._grid_labels_act.visible, m._grid_labels_act.checked, m._remove_grid_act.enabled) == (True, False, True)
 gridded.grid_labels_shown = True
@@ -309,8 +310,8 @@ assert "Define axes" not in graph_texts() and graph_texts()[0] == "Show axes"  #
 assert m._graph_menu.entries[2].enabled is True  # the limits can be defined here too
 present(ModeId.LOAD_LINE, axes=True)
 assert m._clear_load_line_act.enabled is False
-assert not (m._select_bias_act.enabled or m._bias_by_current_act.enabled or m._remove_bias_act.enabled)
-# grid voltages being marked: only Quit is left in the File menu, the Graph menu is off, Done / Cancel are shown
+assert not (m._select_operating_act.enabled or m._operating_by_current_act.enabled or m._remove_operating_act.enabled)
+# grid tangents being marked: only Quit is left in the File menu, the Graph menu is off, Done / Cancel are shown
 present(ModeId.LOAD_LINE, axes=True, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0))
 assert (m._mark_grid_act.visible, m._done_grid_act.visible, m._cancel_grid_act.visible) == (True, False, False)
 assert all(act.enabled for act in m._open_acts) and m._recent_menu.act.enabled and m._graph_menu.act.enabled
@@ -322,7 +323,7 @@ m.update(
 assert (m._mark_grid_act.visible, m._done_grid_act.visible, m._cancel_grid_act.visible) == (False, True, True)
 assert not any(act.enabled for act in m._open_acts) and m._recent_menu.act.enabled is False
 assert m._graph_menu.act.enabled is False and m._close_act.enabled is False and m._save_act.enabled is False
-assert (m._select_bias_act.enabled, m._clear_load_line_act.enabled) == (False, False)
+assert (m._select_operating_act.enabled, m._clear_load_line_act.enabled) == (False, False)
 m.update(
     menu_state=MenuState(menus=("file", "graph", "load_line", "view", "help"), busy=True),  # moving a point
     graph_entries=[],

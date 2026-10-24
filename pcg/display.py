@@ -85,7 +85,7 @@ class ElementDisplay:
 
 @dataclass(frozen=True)
 class LabelDisplay:
-    """How a label that belongs to something that is always shown (the load line, the bias point) is
+    """How a label that belongs to something that is always shown (the load line, the operating point) is
     shown: whether it is, and its placement."""
 
     shown: bool = True

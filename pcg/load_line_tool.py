@@ -1,4 +1,4 @@
-"""The DC load line commands: drawing a load line, clearing it, and choosing its bias point. It belongs to
+"""The DC load line commands: drawing a load line, clearing it, and choosing its operating point. It belongs to
 `LoadLineMode`, which checks that the commands are allowed (and moves to Load Line mode from Template mode first).
 
 `LoadLineTool(host)`: the host (the main window) is also the parent of the dialogs and provides
@@ -6,7 +6,7 @@
 are in its viewport (`viewport_point(x, y)`, as (x, y) in pixels) and shows the cross-hair pointer
 (`set_picking(on=, small_cursor=)`).
 
-Positions given to the tool are viewport pixels, (x, y). The bias point is always on the load line: a position is
+Positions given to the tool are viewport pixels, (x, y). The operating point is always on the load line: a position is
 turned into the nearest point of the part of the line inside the plot rectangle."""
 
 from __future__ import annotations
@@ -18,8 +18,8 @@ from .aliases import Point
 from .constants import OHM
 from .dialogs import ask_numbers
 from .geometry import point_segment_distance, segment_fraction
-from .load_line_model import BiasPoint, LoadLine
-from .style import BIAS_HIT_PIXELS, LOAD_LINE_GLOW_REACH, LOAD_LINE_WIDTH
+from .load_line_model import LoadLine
+from .style import OPERATING_HIT_PIXELS, LOAD_LINE_GLOW_REACH, LOAD_LINE_WIDTH
 
 if TYPE_CHECKING:
     from .main_window import MainWindow
@@ -27,21 +27,21 @@ if TYPE_CHECKING:
 # How close (screen pixels from the middle of the line) the pointer must be to count as on the load line:
 # as far as the glow shown around the line reaches
 NEAR_LINE_PIXELS = LOAD_LINE_WIDTH / 2 + LOAD_LINE_GLOW_REACH
-PICK_PROMPT = "Click to place the bias point on the load line. Esc cancels."
+PICK_PROMPT = "Click to place the operating point on the load line. Esc cancels."
 
 
 class LoadLineTool:
     def __init__(self, host: MainWindow) -> None:
         self.host = host
         self.highlighted = False  # the pointer is on the load line: it is drawn brighter
-        self.picking = False  # the bias point is being chosen with the pointer
-        self.preview: BiasPoint | None = None  # where the bias point would go if the pointer clicked now
+        self.picking = False  # the operating point is being chosen with the pointer
+        self.preview: float | None = None  # plate voltage where a click would put the operating point
 
     def _line(self) -> LoadLine | None:
         return self.host.doc.load_line
 
     def reset(self) -> None:
-        """Drop a bias point being chosen (called before the scene is cleared and when the mode is left)."""
+        """Drop a operating point being chosen (called before the scene is cleared and when the mode is left)."""
         if self.picking:
             self.picking = False
             self.preview = None
@@ -79,6 +79,10 @@ class LoadLineTool:
         return (view.viewport_point(*axes.to_image(volts=v1, ma=i1)),
                 view.viewport_point(*axes.to_image(volts=v2, ma=i2)))
 
+    def viewport_ends(self) -> tuple[Point, Point] | None:
+        """The ends, in viewport pixels, of the part of the load line inside the plot rectangle (None if none)."""
+        return self._viewport_part()
+
     def near(self, here: Point) -> bool:
         """True if the viewport position `here` ((x, y) in pixels) is within NEAR_LINE_PIXELS of the part
         of the load line that is drawn (the part inside the plot rectangle)."""
@@ -88,37 +92,39 @@ class LoadLineTool:
 
         return point_segment_distance(point=here, start=ends[0], end=ends[1]) <= NEAR_LINE_PIXELS
 
-    # ---- the bias point
-    def snapped(self, here: Point) -> BiasPoint | None:
-        """The point of the visible part of the load line nearest to the viewport position `here`."""
+    # ---- the operating point
+    def snapped(self, here: Point) -> float | None:
+        """The plate voltage of the point of the visible part of the load line nearest to the viewport position
+        `here`."""
         ends = self._viewport_part()
         line, axes = self._line(), self.host.doc.axes
         if ends is None or line is None or axes is None:
             return None
 
         fraction = segment_fraction(point=here, start=ends[0], end=ends[1])
-        return line.point_at_fraction(axes=axes, fraction=fraction)
+        return line.volts_at_fraction(axes=axes, fraction=fraction)
 
-    def near_bias_point(self, here: Point) -> bool:
-        """True if the viewport position `here` is within BIAS_HIT_PIXELS of the bias point's dot."""
+    def near_operating_point(self, here: Point) -> bool:
+        """True if the viewport position `here` is within OPERATING_HIT_PIXELS of the operating point's dot."""
         line, axes = self._line(), self.host.doc.axes
-        if line is None or line.bias_point is None or axes is None:
+        if line is None or line.operating_point_plate_V is None or axes is None:
             return False
 
-        point = line.bias_point
-        dot = self.host.view.viewport_point(*axes.to_image(volts=point.plate_V, ma=point.plate_mA))
-        return abs(here[0] - dot[0]) <= BIAS_HIT_PIXELS and abs(here[1] - dot[1]) <= BIAS_HIT_PIXELS
+        plate_V = line.operating_point_plate_V
+        dot = self.host.view.viewport_point(*axes.to_image(volts=plate_V, ma=line.current_at(plate_V)))
+        return abs(here[0] - dot[0]) <= OPERATING_HIT_PIXELS and abs(here[1] - dot[1]) <= OPERATING_HIT_PIXELS
 
-    def bias_tooltip(self, here: Point) -> str | None:
-        """The readout shown while the pointer is on the bias point's dot (None elsewhere)."""
+    def operating_tooltip(self, here: Point) -> str | None:
+        """The readout shown while the pointer is on the operating point's dot (None elsewhere)."""
         line, axes = self._line(), self.host.doc.axes
-        if line is None or line.bias_point is None or axes is None or not self.near_bias_point(here):
+        plate_V = line.operating_point_plate_V if line is not None else None
+        if line is None or plate_V is None or axes is None or not self.near_operating_point(here):
             return None
 
-        return "Bias point: " + line.bias_point.text(axes)
+        return "Operating point: " + line.text(axes=axes, plate_V=plate_V)
 
     def start_pick(self) -> None:
-        """Select bias point: the pointer becomes a cross-hair and the next click chooses the point."""
+        """Select operating point: the pointer becomes a cross-hair and the next click chooses the point."""
         if self._viewport_part() is None:
             return  # no load line, or none of it is in the plot
 
@@ -147,37 +153,39 @@ class LoadLineTool:
         if self.picking:
             self._set_preview(None)
 
-    def _set_preview(self, preview: BiasPoint | None) -> None:
+    def _set_preview(self, preview: float | None) -> None:
         if preview != self.preview:
             self.preview = preview
             self.host.redraw_overlays()
 
     def on_pick_click(self, here: Point) -> None:
-        """A click at viewport position `here` while picking: the bias point goes to the nearest point of the line."""
-        point = self.snapped(here)
-        if point is None:
+        """A click at viewport position `here` while picking: the operating point goes to the nearest point of the
+        line."""
+        plate_V = self.snapped(here)
+        if plate_V is None:
             return
 
         self.reset()
-        self.set_bias_point(point)
+        self.set_operating_point(plate_V)
 
-    def set_bias_here(self, here: Point) -> None:
-        """Right-click menu: the bias point goes to the point of the line nearest to viewport position `here`."""
-        point = self.snapped(here)
-        if point is not None:
-            self.set_bias_point(point)
+    def set_operating_here(self, here: Point) -> None:
+        """Right-click menu: the operating point goes to the point of the line nearest to viewport position `here`."""
+        plate_V = self.snapped(here)
+        if plate_V is not None:
+            self.set_operating_point(plate_V)
 
-    def set_bias_point(self, point: BiasPoint) -> None:
-        """Make `point` (which must be on the load line) the bias point, replacing any earlier one."""
+    def set_operating_point(self, plate_V: float) -> None:
+        """Make the point of the load line at plate voltage `plate_V` the operating point, replacing any earlier
+        one."""
         line, axes = self._line(), self.host.doc.axes
         if line is None or axes is None:
             return
 
-        line.bias_point = point
-        self.host.commit(message="Bias point set: " + point.text(axes) + ".")
+        line.operating_point_plate_V = plate_V
+        self.host.commit(message="Operating point set: " + line.text(axes=axes, plate_V=plate_V) + ".")
 
-    def ask_bias_by_current(self) -> None:
-        """Ask for the plate current and put the bias point at that current on the (resistor) load line. The
+    def ask_operating_by_current(self) -> None:
+        """Ask for the plate current and put the operating point at that current on the (resistor) load line. The
         current has to be one the visible part of the line passes through."""
         line, axes = self._line(), self.host.doc.axes
         if line is None or axes is None or line.is_constant_current():
@@ -190,43 +198,43 @@ class LoadLineTool:
         low, high = span
         vals = ask_numbers(
                 parent=self.host,
-                title="Bias Point by Plate Current",
+                title="Operating Point by Plate Current",
                 fields=[("Plate current (mA):", "")],
                 positive=True,
                 check=lambda v: None if low <= v[0] <= high else f"The load line shows {low:.4g} to {high:.4g} mA.")
         if vals is None:
             return
 
-        self.set_bias_point(line.point_at_ma(plate_mA=vals[0]))
+        self.set_operating_point(line.volts_at_ma(plate_mA=vals[0]))
 
-    def remove_bias_point(self) -> None:
+    def remove_operating_point(self) -> None:
         line = self._line()
-        if line is None or line.bias_point is None:
+        if line is None or line.operating_point_plate_V is None:
             return
 
-        line.bias_point = None
-        self.host.commit(message="Bias point removed.")
+        line.operating_point_plate_V = None
+        self.host.commit(message="Operating point removed.")
 
-    # ---- the grid voltage crossings
+    # ---- the grid tangents
     def toggle_grid_labels(self) -> None:
-        """Show or hide the grid voltage labels next to the ticks."""
+        """Show or hide the grid tangent labels next to the ticks."""
         line = self._line()
-        if line is None or not line.grid_points:
+        if line is None or not line.grid_tangents:
             return
 
         line.grid_labels_shown = not line.grid_labels_shown
         shown = line.grid_labels_shown
-        self.host.commit(message="Grid voltage labels shown." if shown else "Grid voltage labels hidden.")
+        self.host.commit(message="Grid tangent labels shown." if shown else "Grid tangent labels hidden.")
 
-    def remove_grid_points(self) -> None:
-        """Remove every grid voltage crossing."""
+    def remove_grid_tangents(self) -> None:
+        """Remove every grid tangent."""
         line = self._line()
-        if line is None or not line.grid_points:
+        if line is None or not line.grid_tangents:
             return
 
-        line.grid_points = []
+        line.grid_tangents = []
         line.grid_labels_shown = False
-        self.host.commit(message="Grid voltages removed.")
+        self.host.commit(message="Grid tangents removed.")
 
     # ---- drawing the line
     def _off_graph_problem(self, line: LoadLine) -> str | None:
@@ -263,7 +271,7 @@ class LoadLineTool:
             make_line: Callable[[list[float]], LoadLine],
             message: Callable[[list[float]], str]) -> None:
         """Shared by both drawing commands: ask for the values, store the
-        line built by make_line(values), and report message(values). A new line has no bias point."""
+        line built by make_line(values), and report message(values). A new line has no operating point."""
         vals = ask_numbers(
                 parent=self.host,
                 title=title,

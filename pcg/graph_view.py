@@ -1,7 +1,7 @@
 """The graphics view: zoom, pan, and point picking. The automatic zoom animation is in view_animation."""
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Protocol, cast
 
 from PySide6.QtCore import (
         QEvent,
@@ -42,6 +42,24 @@ ZOOM_MAX = 10.0  # zoom in up to 10 times the baseline size (original size, or t
 ZOOM_MIN = 0.25  # zoom out to 1/4 of the baseline size
 
 
+class GaugeInput(Protocol):
+    """Who takes the keys, wheel and rotate gesture that turn or slide the tangent gauge; each answers True if it
+    used the event (it does so only while a grid tangent is being picked)."""
+
+    def gauge_step(self, kind: str, direction: int, fast: bool) -> bool: ...
+
+    def gauge_wheel(self, notches: float) -> bool: ...
+
+    def gauge_rotate(self, degrees_ccw: float) -> bool: ...
+
+
+GAUGE_KEYS = {
+        Qt.Key.Key_Left.value: ("slide", -1),
+        Qt.Key.Key_Right.value: ("slide", 1),
+        Qt.Key.Key_Up.value: ("rotate", 1),
+        Qt.Key.Key_Down.value: ("rotate", -1)}
+
+
 class GraphView(QGraphicsView):
     clicked = Signal(QPointF)  # scene coordinates, emitted only while picking
     hovered = Signal(QPointF, object)  # scene point, viewport QPoint (not emitted while panning)
@@ -69,6 +87,7 @@ class GraphView(QGraphicsView):
         self._pan_start: QPoint | None = None
         self._moving_label = False  # a label is being dragged: the four-arrow pointer
         self.label_drag: LabelDrag | None = None  # set by the main window; gets the left button events
+        self.gauge_input: GaugeInput | None = None  # set by the main window; gets the gauge's keys and wheel
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)  # so the arrow keys and Space work
         self._zoom_base = 1.0  # size the zoom limits are measured from (1.0 = original image size)
 
@@ -125,6 +144,11 @@ class GraphView(QGraphicsView):
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
         self.resized.emit()
+
+    def viewport_extent(self) -> Point:
+        """The size of the viewport in pixels, as (width, height)."""
+        size = self.viewport().size()
+        return float(size.width()), float(size.height())
 
     def visible_scene_rect(self) -> QRectF:
         """The part of the scene now shown in the view."""
@@ -195,6 +219,14 @@ class GraphView(QGraphicsView):
             event.accept()
             return True
 
+        elif (
+                event.type() == QEvent.Type.NativeGesture
+                and gesture.gestureType() == Qt.NativeGestureType.RotateNativeGesture
+                and self.gauge_input is not None
+                and self.gauge_input.gauge_rotate(gesture.value())):
+            event.accept()  # trackpad two-finger rotate: turns the tangent gauge
+            return True
+
         return super().viewportEvent(event)
 
     def zoom_scale(self) -> float:
@@ -260,7 +292,12 @@ class GraphView(QGraphicsView):
         self.stop_animation()
         delta = event.angleDelta()
         modifiers = event.modifiers()
-        if modifiers & Qt.KeyboardModifier.ControlModifier:  # Cmd on macOS, Ctrl elsewhere
+        if (
+                modifiers & Qt.KeyboardModifier.AltModifier
+                and self.gauge_input is not None
+                and self.gauge_input.gauge_wheel((delta.y() or delta.x()) / 120)):
+            event.accept()  # Option + wheel turns the tangent gauge
+        elif modifiers & Qt.KeyboardModifier.ControlModifier:  # Cmd on macOS, Ctrl elsewhere
             self.zoom_by(WHEEL_ZOOM_STEP ** (delta.y() / 120))
             event.accept()
         elif modifiers & Qt.KeyboardModifier.ShiftModifier:
@@ -281,6 +318,21 @@ class GraphView(QGraphicsView):
                 self._space_down = True
                 self._update_cursor()
             event.accept()
+            return
+
+        step = GAUGE_KEYS.get(event.key())
+        modifiers = event.modifiers()  # (macOS adds "keypad" to the arrow keys, so only the others are looked at)
+        others = (
+                Qt.KeyboardModifier.ControlModifier
+                | Qt.KeyboardModifier.AltModifier
+                | Qt.KeyboardModifier.MetaModifier)
+        fast = bool(modifiers & Qt.KeyboardModifier.ShiftModifier)
+        if (
+                step is not None
+                and not modifiers & others
+                and self.gauge_input is not None
+                and self.gauge_input.gauge_step(step[0], step[1], fast)):
+            event.accept()  # the arrow keys slide and turn the tangent gauge (instead of scrolling the view)
             return
 
         super().keyPressEvent(event)

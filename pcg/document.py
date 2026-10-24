@@ -24,9 +24,9 @@ class Document:
     axes: AxisCalibration | None = None
     # The defined limits by ElectricalLimit.key ("power", "voltage", "current"); one that is absent is not defined
     limits: dict[str, DefinedLimit] = field(default_factory=dict)
-    # DC load line (with its bias point, if any), or None. Only stored in .pcg files, never in templates.
+    # DC load line (with its operating point, if any), or None. Only stored in .pcg files, never in templates.
     load_line: LoadLine | None = None
-    # The label with the graph's data (the bias point's values, later more); it belongs to the graph, not to one
+    # The label with the graph's data (the operating point's values, later more); it belongs to the graph, not to one
     # element. Only stored in .pcg files.
     data_label: LabelDisplay = LabelDisplay()
     base_template: str | None = None  # template file a .pcg is based on (stored in .pcg)

@@ -36,19 +36,20 @@ from .display import Background, ElementDisplay, Placement
 from .document import Document
 from .electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE
 from .geometry import tick_values
+from .gauge_geometry import Gauge
 from .grid_geometry import label_style, tick_direction
 from .graph_data import graph_data_text
 from .labels import DATA_LABEL, LOAD_LINE_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL, LabelRef, limit_label
-from .load_line_model import BiasPoint
 from .style import (
         AXIS_COLOR,
         AXIS_WIDTH,
-        BIAS_DOT_DIAMETER,
-        BIAS_DOT_RING_COLOR,
-        BIAS_DOT_RING_WIDTH,
+        OPERATING_DOT_DIAMETER,
+        OPERATING_DOT_RING_COLOR,
+        OPERATING_DOT_RING_WIDTH,
         GRID_LABEL_GAP,
         GRID_LABEL_PIXELS,
-        GRID_PREVIEW_LENGTH,
+        GAUGE_GAP,
+        GAUGE_WIDTH,
         GRID_TICK_LENGTH,
         LABEL_BACKGROUND_COLORS,
         LABEL_BACKGROUND_PAD,
@@ -59,7 +60,7 @@ from .style import (
         MARKER_COLOR,
         POWER_CURVE_COLOR,
         POWER_CURVE_WIDTH,
-        Z_BIAS_POINT,
+        Z_OPERATING_POINT,
         Z_GRID_TICK,
         Z_LIMIT,
         Z_LINE,
@@ -138,17 +139,17 @@ class OverlayRenderer:
             image: QImage | None,
             axes_forced: bool,
             load_line_highlighted: bool = False,
-            bias_preview: BiasPoint | None = None,
-            bias_hidden: bool = False,
+            operating_preview: float | None = None,
+            operating_hidden: bool = False,
             grid_labels_forced: bool = False,
-            grid_preview: BiasPoint | None = None) -> None:
+            gauge: Gauge | None = None) -> None:
         """Rebuild every overlay from the document. The axes are drawn when they are visible, or
         when `axes_forced` (the pointer is near an axis point). The load line is brighter when
-        `load_line_highlighted` (the pointer is on it). The bias point dot is drawn at `bias_preview`
-        (where the point would go if the pointer clicked now) instead of at the load line's bias point, and not at
-        all when `bias_hidden` (grid voltages are being marked). The grid voltage labels are drawn when the load
-        line says so, or when `grid_labels_forced`. While a grid crossing is being picked, `grid_preview` is where it
-        would go: a tick is drawn there, in the marker color."""
+        `load_line_highlighted` (the pointer is on it). The operating point dot is drawn at `operating_preview`
+        (where the point would go if the pointer clicked now) instead of at the load line's operating point, and not at
+        all when `operating_hidden` (grid tangents are being marked). The grid tangent labels are drawn when the load
+        line says so, or when `grid_labels_forced`. While a grid tangent is being picked, the tangent `gauge` is
+        drawn: a long line through the place where the crossing would go, in the marker color."""
         self.doc, self.image = doc, image
         self._load_line_highlighted = load_line_highlighted
         for it in self._items:
@@ -165,15 +166,15 @@ class OverlayRenderer:
                 self._limit_drawers[limit.key](defined.value, defined.display, limit_label(limit.key))
         if doc.load_line is not None:
             self._draw_load_line()
-            self._draw_grid_points(
+            self._draw_grid_tangents(
                     labels=grid_labels_forced or doc.load_line.grid_labels_shown,
-                    preview=grid_preview)
-            point = bias_preview or doc.load_line.bias_point
-            if point is not None and not bias_hidden:
-                self._draw_bias_point(point)
+                    gauge=gauge)
+            plate_V = operating_preview if operating_preview is not None else doc.load_line.operating_point_plate_V
+            if plate_V is not None and not operating_hidden:
+                self._draw_operating_point(plate_V)
         if doc.axes.visible or axes_forced:
             self._draw_axes()
-        self._draw_data_label(bias_preview)
+        self._draw_data_label(operating_preview)
 
     def _draw_axes(self) -> None:
         a = self._axes()
@@ -387,15 +388,15 @@ class OverlayRenderer:
                     placement=ll.label.placement,
                     ref=LOAD_LINE_LABEL)
 
-    def _draw_grid_points(self, labels: bool, preview: BiasPoint | None) -> None:
-        """The grid voltage crossings: a short tick across the load line at each (the same length on the screen at
+    def _draw_grid_tangents(self, labels: bool, gauge: Gauge | None) -> None:
+        """The grid tangents: a short tick across the load line at each (the same length on the screen at
         any zoom), and with `labels` the grid voltage written beyond the tick's upper end, small, in the line's
-        color and the same size at any zoom, along the tick (see grid_geometry). The tick of the crossing that is
-        being picked (`preview`) is in the marker color and longer."""
+        color and the same size at any zoom, along the tick (see grid_geometry). The tangent `gauge` of the
+        crossing that is being picked is in the marker color."""
         a = self._axes()
         ll = self.doc.load_line
         assert ll is not None
-        if not ll.grid_points and preview is None:
+        if not ll.grid_tangents and gauge is None:
             return
 
         (v1, i1), (v2, i2) = ll.data_ends(a)
@@ -403,12 +404,11 @@ class OverlayRenderer:
         x2, y2 = a.to_image(volts=v2, ma=i2)
         ux, uy = tick_direction((x2 - x1, y2 - y1))
         tilt, ends_at_anchor = label_style((ux, uy))
-        for point in ll.grid_points:
-            at = QPointF(*a.to_image(volts=point.plate_V, ma=point.plate_mA))
+        for point in ll.grid_tangents:
+            at = QPointF(*a.to_image(volts=point.plate_V, ma=ll.current_at(point.plate_V)))
             self._draw_tick(
                     at=at,
                     direction=(ux, uy),
-                    length=GRID_TICK_LENGTH,
                     color=LOAD_LINE_COLOR)
             if labels:
                 self._draw_grid_label(
@@ -418,21 +418,38 @@ class OverlayRenderer:
                         tilt=tilt,
                         ends_at_anchor=ends_at_anchor)
 
-        if preview is not None:
-            self._draw_tick(
-                    at=QPointF(*a.to_image(volts=preview.plate_V, ma=preview.plate_mA)),
-                    direction=(ux, uy),
-                    length=GRID_PREVIEW_LENGTH,
-                    color=MARKER_COLOR)
+        if gauge is not None:
+            self._draw_gauge(gauge)
+
+    def _draw_gauge(self, gauge: Gauge) -> None:
+        """The tangent gauge: a line `gauge.length` screen pixels long through the gauge's center, turned to
+        `gauge.theta`, with a small gap in the middle so that the curve under the center shows."""
+        a = self._axes()
+        ll = self.doc.load_line
+        assert ll is not None
+        at = QPointF(*a.to_image(volts=gauge.center_plate_V, ma=ll.current_at(gauge.center_plate_V)))
+        ux, uy = math.cos(math.radians(gauge.theta)), math.sin(math.radians(gauge.theta))
+        near, far = GAUGE_GAP / 2, gauge.length / 2
+        for side in (-1.0, 1.0):
+            arm = QGraphicsLineItem(
+                    side * near * ux,
+                    side * near * uy,
+                    side * far * ux,
+                    side * far * uy)
+            arm.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
+            arm.setPen(cosmetic_pen(color=MARKER_COLOR, width=GAUGE_WIDTH))
+            arm.setPos(at)
+            arm.setZValue(Z_GRID_TICK)
+            self.scene.addItem(arm)
+            self._items.append(arm)
 
     def _draw_tick(
             self,
             at: QPointF,
             direction: Point,
-            length: float,
             color: QColor) -> None:
-        """A tick across the load line, `length` screen pixels long, centered on `at`."""
-        half = length / 2
+        """A tick across the load line, GRID_TICK_LENGTH screen pixels long, centered on `at`."""
+        half = GRID_TICK_LENGTH / 2
         tick = QGraphicsLineItem(
                 -half * direction[0],
                 -half * direction[1],
@@ -473,21 +490,23 @@ class OverlayRenderer:
         self.scene.addItem(label)
         self._items.append(label)
 
-    def _draw_bias_point(self, point: BiasPoint) -> None:
-        """The bias point: a dot in the load line's color, slightly larger than the line is wide. It has the
+    def _draw_operating_point(self, plate_V: float) -> None:
+        """The operating point: a dot in the load line's color, slightly larger than the line is wide. It has the
         same size on the screen at any zoom. While the load line is highlighted (its glow is the dot's color)
         the dot has a white ring so that it still shows."""
-        r = BIAS_DOT_DIAMETER / 2  # screen pixels
+        r = OPERATING_DOT_DIAMETER / 2  # screen pixels
         dot = QGraphicsEllipseItem(-r, -r, 2 * r, 2 * r)
         dot.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
-        dot.setPos(QPointF(*self._axes().to_image(volts=point.plate_V, ma=point.plate_mA)))
+        ll = self.doc.load_line
+        assert ll is not None
+        dot.setPos(QPointF(*self._axes().to_image(volts=plate_V, ma=ll.current_at(plate_V))))
         if self._load_line_highlighted:
-            dot.setPen(cosmetic_pen(color=BIAS_DOT_RING_COLOR, width=BIAS_DOT_RING_WIDTH))
+            dot.setPen(cosmetic_pen(color=OPERATING_DOT_RING_COLOR, width=OPERATING_DOT_RING_WIDTH))
         else:
             dot.setPen(QPen(Qt.PenStyle.NoPen))
 
         dot.setBrush(QBrush(LOAD_LINE_COLOR))
-        dot.setZValue(Z_BIAS_POINT)
+        dot.setZValue(Z_OPERATING_POINT)
         self.scene.addItem(dot)
         self._items.append(dot)
 
@@ -605,9 +624,9 @@ class OverlayRenderer:
                 display=display,
                 ref=ref)
 
-    def _draw_data_label(self, bias_preview: BiasPoint | None) -> None:
+    def _draw_data_label(self, operating_preview: float | None) -> None:
         """The graph data label, in the upper right corner of the image unless it was moved."""
-        text = graph_data_text(doc=self.doc, bias_preview=bias_preview)
+        text = graph_data_text(doc=self.doc, operating_preview=operating_preview)
         if text is None or not self.doc.data_label.shown:
             return
 

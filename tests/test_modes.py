@@ -90,15 +90,15 @@ assert make_host(S.TEMPLATE, axes=None).mode.menu_state() == MenuState(menus=NO_
 assert make_host(S.TEMPLATE).mode.menu_state() == MenuState(menus=ALL, can_draw=True, close=True)
 assert make_host(S.LOAD_LINE).mode.menu_state() == MenuState(menus=ALL, can_draw=True, close=True)
 assert make_host(S.LOAD_LINE, load_line=LoadLine.constant_current(current_ma=1.0)).mode.menu_state() == MenuState(
-    menus=ALL, can_draw=True, clear_load_line=True, select_bias_point=True, mark_grid=True, close=True)
+    menus=ALL, can_draw=True, clear_load_line=True, select_operating_point=True, mark_grid=True, close=True)
 res = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
 assert make_host(S.LOAD_LINE, load_line=res).mode.menu_state() == MenuState(
-    menus=ALL, can_draw=True, clear_load_line=True, select_bias_point=True, set_bias_by_current=True,
+    menus=ALL, can_draw=True, clear_load_line=True, select_operating_point=True, set_operating_by_current=True,
     mark_grid=True, close=True)
-res.bias_point = res.point_at_ma(plate_mA=40.0)
+res.operating_point_plate_V = res.volts_at_ma(plate_mA=40.0)
 assert make_host(S.LOAD_LINE, load_line=res).mode.menu_state() == MenuState(
-    menus=ALL, can_draw=True, clear_load_line=True, select_bias_point=True, set_bias_by_current=True,
-    remove_bias_point=True, mark_grid=True, close=True)
+    menus=ALL, can_draw=True, clear_load_line=True, select_operating_point=True, set_operating_by_current=True,
+    remove_operating_point=True, mark_grid=True, close=True)
 off_plot = LoadLine.constant_current(current_ma=500.0)  # no part of it in the plot: nothing to put a point on
 assert make_host(S.LOAD_LINE, load_line=off_plot).mode.menu_state() == MenuState(
     menus=ALL, can_draw=True, clear_load_line=True, mark_grid=True, close=True)
@@ -223,11 +223,11 @@ assert texts(h.mode.context_menu_entries(FAR)) == [f"Edit {name}", f"Select new 
 h = make_host()
 h.mode.axis_tool.picking = True
 assert h.mode.context_menu_entries(FAR) == []
-# on the load line (Load Line mode): set the bias point there, delete the line
+# on the load line (Load Line mode): set the operating point there, delete the line
 line = LoadLine.constant_current(current_ma=50.0)
 on_line = cal.to_image(volts=200, ma=50)
 h = make_host(S.LOAD_LINE, load_line=line)
-ON_LINE_MENU = ["Set bias point", "Mark grid voltages...", "Show load line label", "Delete DC load line"]
+ON_LINE_MENU = ["Set operating point", "Mark grid tangents...", "Show load line label", "Delete DC load line"]
 assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 3))) == ON_LINE_MENU
 assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 30))) == GENERAL
 assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] - 5))) == ON_LINE_MENU
@@ -362,7 +362,7 @@ assert texts(h.mode.context_menu_entries((power_curve[0], power_curve[1] + 2)))[
 h = labeled(load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0))
 item = [e for e in h.mode.graph_menu_entries() if e and e.text == "Show graph data"][0]
 assert (item.enabled, item.checked) == (False, True)  # nothing to show yet
-h.doc.load_line.bias_point = h.doc.load_line.point_at_ma(plate_mA=40.0)
+h.doc.load_line.operating_point_plate_V = h.doc.load_line.volts_at_ma(plate_mA=40.0)
 item = [e for e in h.mode.context_menu_entries(FAR) if e and e.text == "Show graph data"][0]
 assert (item.enabled, item.checked) == (True, True)
 item.slot()

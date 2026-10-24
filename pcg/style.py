@@ -19,16 +19,17 @@ LOAD_LINE_GLOW_LAYERS = 8
 LOAD_LINE_GLOW_WIDTHS = tuple(
         LOAD_LINE_WIDTH + 2 * LOAD_LINE_GLOW_REACH * (LOAD_LINE_GLOW_LAYERS - i) / LOAD_LINE_GLOW_LAYERS
         for i in range(LOAD_LINE_GLOW_LAYERS))  # 10 down to 3 pixels
-BIAS_DOT_DIAMETER = 3 * LOAD_LINE_WIDTH  # screen pixels: the bias point, a dot in the load line's color
-BIAS_DOT_RING_WIDTH = 1.5  # screen pixels: the white ring around the dot while the load line is highlighted
-BIAS_DOT_RING_COLOR = QColor(255, 255, 255)
-GRID_TICK_LENGTH = 1.5 * BIAS_DOT_DIAMETER  # screen pixels: a grid voltage tick, across the load line
+OPERATING_DOT_DIAMETER = 3 * LOAD_LINE_WIDTH  # screen pixels: the operating point, a dot in the load line's color
+OPERATING_DOT_RING_WIDTH = 1.5  # screen pixels: the white ring around the dot while the load line is highlighted
+OPERATING_DOT_RING_COLOR = QColor(255, 255, 255)
+GRID_TICK_LENGTH = 1.5 * OPERATING_DOT_DIAMETER  # screen pixels: a grid tangent tick, across the load line
 GRID_HIT_PIXELS = GRID_TICK_LENGTH / 2 + 2  # how close (screen pixels) the pointer must be to a tick to be on it
-GRID_POPUP_CLEARANCE = 24  # pixels between a picked grid point and the popup that asks for its voltage
+GRID_POPUP_CLEARANCE = 24  # pixels between a picked grid tangent and the popup that asks for its voltage
 GRID_LABEL_PIXELS = 20  # screen pixels: the height of the text of a grid voltage label (the same at any zoom)
-GRID_PREVIEW_LENGTH = 8 * GRID_TICK_LENGTH  # screen pixels: the tick that follows the pointer while picking
+GAUGE_GAP = 12  # screen pixels: the gap in the middle of the tangent gauge, so the curve under it shows
+GAUGE_WIDTH = 1.0  # screen pixels: the tangent gauge's line
 GRID_LABEL_GAP = 2  # screen pixels between the end of a tick and its label
-BIAS_HIT_PIXELS = BIAS_DOT_DIAMETER / 2 + 4  # how close (screen pixels) the pointer must be to show its readout
+OPERATING_HIT_PIXELS = OPERATING_DOT_DIAMETER / 2 + 4  # pointer distance (screen px) that shows the readout
 LABEL_BACKGROUND_COLORS = {  # behind a label's text (the transparent background has none)
     Background.OPAQUE: QColor(255, 255, 255),
     Background.TRANSLUCENT: QColor(255, 255, 255, 170)}
@@ -40,8 +41,8 @@ Z_IMAGE = 0
 Z_LIMIT = 1  # max power curve, max voltage / current lines
 Z_LOAD_LINE_GLOW = 1.5
 Z_LINE = 2  # the axes and the load line
-Z_GRID_TICK = 2.4  # the grid voltage ticks: on the load line, under the bias point
-Z_BIAS_POINT = 2.5  # the bias point dot: on the load line, under the labels
+Z_GRID_TICK = 2.4  # the grid tangent ticks: on the load line, under the operating point
+Z_OPERATING_POINT = 2.5  # the operating point dot: on the load line, under the labels
 Z_TEXT = 3  # labels
 Z_GUIDE = 4  # guide lines while picking a point
 Z_MARKER = 5  # the circle with cross-hairs at a picked point

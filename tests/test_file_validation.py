@@ -14,7 +14,7 @@ from pcg.document import Document  # noqa: E402
 from pcg.electrical_limits import POWER  # noqa: E402
 from pcg.filekinds import GRAPH_FILE, OPEN_KINDS, TEMPLATE_FILE, kind_for_path  # noqa: E402
 from pcg.file_validation import validate_document  # noqa: E402
-from pcg.load_line_model import BiasPoint, LoadLine  # noqa: E402
+from pcg.load_line_model import LoadLine  # noqa: E402
 
 level = AC(ox=50, oy=400, angle=0, x_len=300, y_len=350, x0=0, y0=0, x1=300, y1=50)
 tilted = AC(ox=50, oy=400, angle=3.8, x_len=300.67, y_len=337.9, x0=0, y0=0, x1=300, y1=100)
@@ -92,32 +92,31 @@ assert every.set_label_backgrounds(Background.OPAQUE) is False  # already
 assert Document().set_label_backgrounds(Background.OPAQUE) is True  # (the graph data label still changes)
 assert Document().set_label_backgrounds(Background.TRANSPARENT) is False
 
-# the bias point is saved with the load line, only in graph files, and must be on the line
+# the operating point (just its plate voltage) is saved with the load line, only in graph files, and must be on the line
 res = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
-res.bias_point = BiasPoint(plate_V=150.0, plate_mA=50.0)
-assert res.to_dict()["bias_point"] == {"plate_V": 150.0, "plate_mA": 50.0}
+res.operating_point_plate_V = 150.0
+assert res.to_dict()["operating_point_plate_V"] == 150.0
 assert LoadLine.from_dict(json.loads(json.dumps(res.to_dict()))) == res
-assert "bias_point" not in LoadLine.constant_current(current_ma=5.0).to_dict()
+assert "operating_point_plate_V" not in LoadLine.constant_current(current_ma=5.0).to_dict()
 graph = Document(image_path="/x.png", image_sha256="ab", axes=level, load_line=res)
 saved = json.loads(json.dumps(graph.to_dict(G)))
 assert validate_document(saved, G) == []
 assert Document.from_dict(saved, G, "/a/b.pcg").load_line == res
-saved["load_line"]["bias_point"] = None  # null is the same as none
-assert validate_document(saved, G) == [] and Document.from_dict(saved, G, "/a/b.pcg").load_line.bias_point is None
-del saved["load_line"]["bias_point"]  # files from before the bias point
+saved["load_line"]["operating_point_plate_V"] = None  # null is the same as none
 assert validate_document(saved, G) == []
-saved["load_line"]["bias_point"] = {"plate_V": 150.0, "plate_mA": 60.0}  # not on the line
+assert Document.from_dict(saved, G, "/a/b.pcg").load_line.operating_point_plate_V is None
+del saved["load_line"]["operating_point_plate_V"]
+assert validate_document(saved, G) == []
+saved["load_line"]["operating_point_plate_V"] = 300.0  # beyond B+: not on the line
 assert any("not on the load line" in p for p in validate_document(saved, G)), validate_document(saved, G)
-saved["load_line"]["bias_point"] = {"plate_V": 150.0}
-assert any("missing data" in p and "plate_mA" in p for p in validate_document(saved, G))
-saved["load_line"]["bias_point"] = {"plate_V": 150.0, "plate_mA": "x"}
-assert any("must be numbers" in p for p in validate_document(saved, G))
-saved["load_line"]["bias_point"] = [1, 2]
-assert any("bias_point must be an object" in p for p in validate_document(saved, G))
-saved["load_line"] = {"kind": "current", "current_ma": 5.0, "bias_point": {"plate_V": 7.0, "plate_mA": 5.0}}
+saved["load_line"]["operating_point_plate_V"] = -1.0
+assert any("not on the load line" in p for p in validate_document(saved, G)), validate_document(saved, G)
+saved["load_line"]["operating_point_plate_V"] = "x"
+assert any("operating_point_plate_V must be a number" in p for p in validate_document(saved, G))
+saved["load_line"]["operating_point_plate_V"] = float("inf")
+assert any("operating_point_plate_V must be a number" in p for p in validate_document(saved, G))
+saved["load_line"] = {"kind": "current", "current_ma": 5.0, "operating_point_plate_V": 7.0}
 assert validate_document(saved, G) == []
-saved["load_line"]["bias_point"]["plate_mA"] = 5.5
-assert any("not on the load line" in p for p in validate_document(saved, G))
 
 # the load line's label and the graph's data label (which belongs to the graph): shown or hidden, moved, backgrounds
 res.label = LabelDisplay(shown=False, placement=Placement(dx=-8.0, dy=3.5, background=Background.TRANSLUCENT))
@@ -164,10 +163,14 @@ for fine_line in (dict(kind="current", current_ma=49.0), dict(kind="resistor", r
 # the model: snapping along the visible part, the point at a current, and "on the line"
 part = res.visible_part(level)
 assert part == ((150.0, 50.0), (250.0, 0.0)), part
-assert all(res.contains(res.point_at_fraction(level, f)) for f in (0.0, 0.3, 1.0))
-assert res.point_at_ma(plate_mA=40.0) == BiasPoint(plate_V=170.0, plate_mA=40.0) and res.contains(res.point_at_ma(40.0))
-assert not res.contains(BiasPoint(plate_V=170.0, plate_mA=41.0))
-assert BiasPoint(plate_V=200.0, plate_mA=50.0).power_watts() == 10.0
+assert [res.volts_at_fraction(level, f) for f in (0.0, 0.5, 1.0)] == [150.0, 200.0, 250.0]
+assert all(res.spans(res.volts_at_fraction(level, f)) for f in (0.0, 0.3, 1.0))
+assert res.volts_at_ma(plate_mA=40.0) == 170.0 and res.current_at(170.0) == 40.0
+assert res.spans(0.0) and res.spans(250.0) and not res.spans(250.5) and not res.spans(-1.0)
+flat = LoadLine.constant_current(current_ma=5.0)
+assert flat.spans(1e6) and flat.current_at(7.0) == 5.0
+assert res.text(level, 200.0) == "200.0 V,  25.00 mA", res.text(level, 200.0)
+assert res.corner_text(level, 200.0) == "Vp = 200.0 V   Ip = 25.00 mA"
 assert LoadLine.resistor(ra_kohm=2.0, b_plus_v=1000.0).visible_part(level) is None  # all above the plot
 assert LoadLine.constant_current(current_ma=500.0).visible_part(level) is None  # above the plot
 # is_visible: a useful part strictly inside the plot (not on an edge, not touching a corner, not a sliver)

@@ -61,9 +61,9 @@ def add_entries(parent: QWidget, menu: QMenu, entries: Iterable[MenuEntry | None
 class AppMenus:
     """Builds the menu bar of `window` and keeps it right for the mode. The window must have
     these methods: open_file(kind=), open_recent(path), clear_recent(), save, save_as, close_file, close,
-    draw_resistor_load_line, draw_constant_current_load_line, clear_load_line, select_bias_point,
-    set_bias_point_by_current, remove_bias_point, toggle_grid_labels, remove_grid_points, mark_grid_voltages,
-    finish_marking_grid, cancel_marking_grid, zoom_in, zoom_out,
+    draw_resistor_load_line, draw_constant_current_load_line, clear_load_line, select_operating_point,
+    set_operating_point_by_current, remove_operating_point, toggle_grid_labels, remove_grid_tangents,
+    mark_grid_tangents, finish_marking_grid, cancel_marking_grid, zoom_in, zoom_out,
     fit_to_window, show_about, show_mouse_help, show_keyboard_help (the Graph menu's items call
     whatever its entries say).
     Which menus and items are on or enabled is decided by the modes (modes.MenuState), not here."""
@@ -74,7 +74,7 @@ class AppMenus:
         mb = w.menuBar()
 
         self._file_menu = file_menu = mb.addMenu("&File")
-        self._open_acts: list[QAction] = []  # disabled while grid voltages are marked
+        self._open_acts: list[QAction] = []  # disabled while grid tangents are marked
         for kind in OPEN_KINDS:  # Import graph image / Load graph template / Open load line graph
             open_act = self._add(
                     menu=file_menu,
@@ -121,25 +121,31 @@ class AppMenus:
         load_menu.addAction(self._draw_off_act)
         self._clear_load_line_act = self._add(menu=load_menu, text="Delete DC load line", slot=w.clear_load_line)
         load_menu.addSeparator()
-        self._select_bias_act = self._add(menu=load_menu, text="Select bias point", slot=w.select_bias_point)
-        self._bias_by_current_act = self._add(
+        self._select_operating_act = self._add(
                 menu=load_menu,
-                text="Set bias point by current...",
-                slot=w.set_bias_point_by_current)
-        self._remove_bias_act = self._add(menu=load_menu, text="Remove bias point", slot=w.remove_bias_point)
+                text="Select operating point",
+                slot=w.select_operating_point)
+        self._operating_by_current_act = self._add(
+                menu=load_menu,
+                text="Set operating point by current...",
+                slot=w.set_operating_point_by_current)
+        self._remove_operating_act = self._add(
+                menu=load_menu,
+                text="Remove operating point",
+                slot=w.remove_operating_point)
         load_menu.addSeparator()
-        self._mark_grid_act = self._add(menu=load_menu, text="Mark grid voltages...", slot=w.mark_grid_voltages)
-        self._done_grid_act = self._add(menu=load_menu, text="Done marking grid voltages", slot=w.finish_marking_grid)
+        self._mark_grid_act = self._add(menu=load_menu, text="Mark grid tangents...", slot=w.mark_grid_tangents)
+        self._done_grid_act = self._add(menu=load_menu, text="Done marking grid tangents", slot=w.finish_marking_grid)
         self._cancel_grid_act = self._add(
                 menu=load_menu,
-                text="Cancel marking grid voltages",
+                text="Cancel marking grid tangents",
                 slot=w.cancel_marking_grid)
         self._grid_labels_act = self._add(
                 menu=load_menu,
-                text="Show grid voltage labels",
+                text="Show grid tangent labels",
                 slot=w.toggle_grid_labels)
         self._grid_labels_act.setCheckable(True)
-        self._remove_grid_act = self._add(menu=load_menu, text="Remove grid voltages", slot=w.remove_grid_points)
+        self._remove_grid_act = self._add(menu=load_menu, text="Remove grid tangents", slot=w.remove_grid_tangents)
 
         self._view_menu = view_menu = mb.addMenu("&View")
         self._add(
@@ -220,23 +226,23 @@ class AppMenus:
         self._load_line_menu.menuAction().setVisible(can_draw)
         self._draw_off_act.setVisible(not can_draw)
         self._clear_load_line_act.setEnabled(menu_state.clear_load_line)
-        self._select_bias_act.setEnabled(menu_state.select_bias_point)
-        self._bias_by_current_act.setEnabled(menu_state.set_bias_by_current)
-        self._remove_bias_act.setEnabled(menu_state.remove_bias_point)
+        self._select_operating_act.setEnabled(menu_state.select_operating_point)
+        self._operating_by_current_act.setEnabled(menu_state.set_operating_by_current)
+        self._remove_operating_act.setEnabled(menu_state.remove_operating_point)
         self._mark_grid_act.setVisible(menu_state.mark_grid)
         self._done_grid_act.setVisible(menu_state.marking_grid)
         self._cancel_grid_act.setVisible(menu_state.marking_grid)
         self._set_busy(menu_state.busy)
-        self._grid_labels_act.setVisible(menu_state.grid_labels)  # (there is nothing to show without grid points)
+        self._grid_labels_act.setVisible(menu_state.grid_labels)  # (there is nothing to show without grid tangents)
         self._grid_labels_act.setChecked(menu_state.grid_labels_checked)
-        self._remove_grid_act.setEnabled(menu_state.remove_grid_points)
+        self._remove_grid_act.setEnabled(menu_state.remove_grid_tangents)
 
         self._save_act.setEnabled(can_save)
         self._save_as_act.setEnabled(can_save_as)
         self._close_act.setEnabled(menu_state.close)
 
     def _set_busy(self, busy: bool) -> None:
-        """While grid voltages are marked only Quit is left in the File menu, and the Graph menu is off."""
+        """While grid tangents are marked only Quit is left in the File menu, and the Graph menu is off."""
         for act in self._open_acts:
             act.setEnabled(not busy)
         self._recent_menu.menuAction().setEnabled(not busy)

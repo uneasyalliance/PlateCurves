@@ -1,4 +1,4 @@
-"""The DC load line and its bias point: the data, and the calculations on it. No Qt."""
+"""The DC load line and its operating point: the data, and the calculations on it. No Qt."""
 from __future__ import annotations
 
 import math
@@ -9,84 +9,53 @@ from .axis_calibration import AxisCalibration
 from .display import LabelDisplay
 from .geometry import axis_value_decimals, clip_segment, fmt_fixed
 
-# How far a bias point may be from its load line and still count as on it, as a fraction of the
-# larger of the currents involved (or of 1 mA, if both are smaller)
-ON_LINE_TOLERANCE = 1e-6
 # A load line shorter than this (image pixels) inside the plot rectangle is as good as not there
 MIN_VISIBLE_PIXELS = 3.0
+# How far outside a resistor line's span (0 V .. B+) a plate voltage may be and still count as inside it, in volts
+SPAN_TOLERANCE = 1e-9
 
 
 @dataclass(frozen=True)
-class BiasPoint:
-    """The operating point on a load line: plate_V volts and plate_mA milliamps."""
-
-    plate_V: float
-    plate_mA: float
-
-    def power_watts(self) -> float:
-        """The power dissipated at this point (not shown yet; later calculations use it)."""
-        return self.plate_V * self.plate_mA / 1000.0
-
-    def to_dict(self) -> JsonDict:
-        return {"plate_V": self.plate_V, "plate_mA": self.plate_mA}
-
-    @classmethod
-    def from_dict(cls, data: JsonDict) -> BiasPoint:
-        return cls(plate_V=float(data["plate_V"]), plate_mA=float(data["plate_mA"]))
-
-    def _values(self, axes: AxisCalibration) -> tuple[str, str]:
-        """(volts, mA) as text, with the decimals the axes use."""
-        return (fmt_fixed(v=self.plate_V, decimals=axis_value_decimals(a=axes.x0, b=axes.x1)),
-                fmt_fixed(v=self.plate_mA, decimals=axis_value_decimals(a=axes.y0, b=axes.y1)))
-
-    def text(self, axes: AxisCalibration) -> str:
-        """The values like "200.0 V,  46.20 mA"."""
-        volts, ma = self._values(axes)
-        return f"{volts} V,  {ma} mA"
-
-    def corner_text(self, axes: AxisCalibration) -> str:
-        """The values like "Vp = 200.0 V   Ip = 46.20 mA"."""
-        volts, ma = self._values(axes)
-        return f"Vp = {volts} V   Ip = {ma} mA"
-
-
-@dataclass(frozen=True)
-class GridPoint:
-    """Where the load line crosses the plate curve of one grid voltage: the grid voltage, and the point on the
-    load line (plate_V volts, plate_mA milliamps)."""
+class GridTangent:
+    """Where the load line crosses the plate curve of one grid voltage, and the curve's tangent there: the grid
+    voltage `grid_V`, the plate voltage `plate_V` of the crossing (its place on the load line; the current follows
+    from the line), and the tangent's slope `slope_mA_per_V` in data units (milliamps per volt)."""
 
     grid_V: float
     plate_V: float
-    plate_mA: float
-
-    def position(self) -> BiasPoint:
-        """The place on the graph."""
-        return BiasPoint(plate_V=self.plate_V, plate_mA=self.plate_mA)
+    slope_mA_per_V: float
 
     def to_dict(self) -> JsonDict:
-        return {"grid_V": self.grid_V, "plate_V": self.plate_V, "plate_mA": self.plate_mA}
+        return {"grid_V": self.grid_V, "plate_V": self.plate_V, "slope_mA_per_V": self.slope_mA_per_V}
 
     @classmethod
-    def from_dict(cls, data: JsonDict) -> GridPoint:
-        return cls(grid_V=float(data["grid_V"]), plate_V=float(data["plate_V"]), plate_mA=float(data["plate_mA"]))
+    def from_dict(cls, data: JsonDict) -> GridTangent:
+        return cls(
+                grid_V=float(data["grid_V"]),
+                plate_V=float(data["plate_V"]),
+                slope_mA_per_V=float(data["slope_mA_per_V"]))
 
 
 @dataclass
 class LoadLine:
-    """A DC load line, with the bias point on it if one has been chosen. Make one with
+    """A DC load line, with the operating point on it if one has been chosen. Make one with
     `LoadLine.resistor(...)` or `LoadLine.constant_current(...)`; `kind` says which values are used
-    ("resistor": ra_kohm and b_plus_v; "current": current_ma)."""
+    ("resistor": ra_kohm and b_plus_v; "current": current_ma).
+
+    Places on the line are given by their plate voltage alone: the current follows from the line (`current_at`), so
+    nothing stored can disagree with the line. This holds for the operating point (`operating_point_plate_V`) and
+    for the grid tangents."""
 
     kind: str
     ra_kohm: float = 0.0
     b_plus_v: float = 0.0
     current_ma: float = 0.0
-    bias_point: BiasPoint | None = None
+    operating_point_plate_V: float | None = None
     label: LabelDisplay = LabelDisplay()  # the label with the line's Rp or Ip
-    # Where the line crosses the grid voltage curves, by increasing plate voltage (so decreasing grid voltage; see
-    # grid_rules.py). They are valid for this line only and go with it.
-    grid_points: list[GridPoint] = field(default_factory=list)
-    grid_labels_shown: bool = False  # the grid voltages are written next to their ticks
+    # Where the line crosses the grid voltage curves, with their tangents, by increasing plate voltage (so decreasing
+    # grid voltage; see grid_rules.py). They are valid for this line only and go with it.
+    grid_tangents: list[GridTangent] = field(default_factory=list)
+    grid_labels_shown: bool = False  # the grid voltages are written next to their tangents
 
     @classmethod
     def resistor(cls, ra_kohm: float, b_plus_v: float) -> LoadLine:
@@ -109,11 +78,13 @@ class LoadLine:
             data["ra_kohm"] = self.ra_kohm
             data["b_plus_v"] = self.b_plus_v
 
-        if self.bias_point is not None:
-            data["bias_point"] = self.bias_point.to_dict()
-        if self.grid_points:
-            data["grid_points"] = [point.to_dict() for point in self.grid_points]
+        if self.operating_point_plate_V is not None:
+            data["operating_point_plate_V"] = self.operating_point_plate_V
+
+        if self.grid_tangents:
+            data["grid_tangents"] = [tangent.to_dict() for tangent in self.grid_tangents]
             data["grid_labels_shown"] = self.grid_labels_shown
+
         return data
 
     @classmethod
@@ -125,9 +96,10 @@ class LoadLine:
             line = cls.resistor(ra_kohm=float(data["ra_kohm"]), b_plus_v=float(data["b_plus_v"]))
 
         line.label = LabelDisplay.from_dict(data.get("label"))
-        if data.get("bias_point") is not None:
-            line.bias_point = BiasPoint.from_dict(data["bias_point"])
-        line.grid_points = [GridPoint.from_dict(point) for point in data.get("grid_points") or []]
+        if data.get("operating_point_plate_V") is not None:
+            line.operating_point_plate_V = float(data["operating_point_plate_V"])
+
+        line.grid_tangents = [GridTangent.from_dict(tangent) for tangent in data.get("grid_tangents") or []]
         line.grid_labels_shown = bool(data.get("grid_labels_shown", False))
         return line
 
@@ -175,15 +147,15 @@ class LoadLine:
         x_lo, y_lo, x_hi, y_hi = axes.data_range()
         return x_lo < (v1 + v2) / 2 < x_hi and y_lo < (i1 + i2) / 2 < y_hi
 
-    def point_at_fraction(self, axes: AxisCalibration, fraction: float) -> BiasPoint | None:
-        """The point `fraction` (0..1) of the way along the visible part of the line, from the
-        first of its two ends; None if no part of the line is visible."""
+    def volts_at_fraction(self, axes: AxisCalibration, fraction: float) -> float | None:
+        """The plate voltage `fraction` (0..1) of the way along the visible part of the line, from the first of
+        its two ends; None if no part of the line is visible."""
         part = self.visible_part(axes)
         if part is None:
             return None
 
-        (v1, i1), (v2, i2) = part
-        return BiasPoint(plate_V=v1 + fraction * (v2 - v1), plate_mA=i1 + fraction * (i2 - i1))
+        (v1, _), (v2, _) = part
+        return v1 + fraction * (v2 - v1)
 
     def visible_ma_range(self, axes: AxisCalibration) -> tuple[float, float] | None:
         """(lowest, highest) mA of the visible part of the line, or None if none is visible."""
@@ -194,18 +166,41 @@ class LoadLine:
         low, high = sorted((part[0][1], part[1][1]))
         return low, high
 
-    def point_at_ma(self, plate_mA: float) -> BiasPoint:
-        """The point of a resistor line with this current. (A constant current line has the same
-        current everywhere.)"""
-        assert not self.is_constant_current()
-        return BiasPoint(plate_V=self.b_plus_v - plate_mA * self.ra_kohm, plate_mA=plate_mA)
-
-    def contains(self, point: BiasPoint) -> bool:
-        """True if the point is on the (unclipped) line, within ON_LINE_TOLERANCE."""
+    def current_at(self, plate_V: float) -> float:
+        """The plate current (mA) of the line at this plate voltage."""
         if self.is_constant_current():
-            expected = self.current_ma
-        else:
-            expected = (self.b_plus_v - point.plate_V) / self.ra_kohm
+            return self.current_ma
 
-        scale = max(1.0, abs(expected), abs(point.plate_mA))
-        return abs(point.plate_mA - expected) <= ON_LINE_TOLERANCE * scale
+        return (self.b_plus_v - plate_V) / self.ra_kohm
+
+    def volts_at_ma(self, plate_mA: float) -> float:
+        """The plate voltage of a resistor line at this current. (A constant current line has the same current
+        everywhere.)"""
+        assert not self.is_constant_current()
+        return self.b_plus_v - plate_mA * self.ra_kohm
+
+    def spans(self, plate_V: float) -> bool:
+        """True if the line has a place at this plate voltage: a resistor line runs from 0 V to B+, a constant
+        current line across any voltage."""
+        if not math.isfinite(plate_V):
+            return False
+
+        if self.is_constant_current():
+            return True
+
+        return -SPAN_TOLERANCE <= plate_V <= self.b_plus_v + SPAN_TOLERANCE
+
+    def values(self, axes: AxisCalibration, plate_V: float) -> tuple[str, str]:
+        """The plate voltage and the current at it as text (volts, mA), with the decimals the axes use."""
+        return (fmt_fixed(v=plate_V, decimals=axis_value_decimals(a=axes.x0, b=axes.x1)),
+                fmt_fixed(v=self.current_at(plate_V), decimals=axis_value_decimals(a=axes.y0, b=axes.y1)))
+
+    def text(self, axes: AxisCalibration, plate_V: float) -> str:
+        """The values at this plate voltage like "200.0 V,  46.20 mA"."""
+        volts, ma = self.values(axes=axes, plate_V=plate_V)
+        return f"{volts} V,  {ma} mA"
+
+    def corner_text(self, axes: AxisCalibration, plate_V: float) -> str:
+        """The values at this plate voltage like "Vp = 200.0 V   Ip = 46.20 mA"."""
+        volts, ma = self.values(axes=axes, plate_V=plate_V)
+        return f"Vp = {volts} V   Ip = {ma} mA"

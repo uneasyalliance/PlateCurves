@@ -82,7 +82,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
 - Qt-free (tested without PySide6): `constants`, `mode_id` (ModeId enum), `filekinds` (FileKind table,
   `kind_for_path`), `axis_calibration` (`axis_directions`, `AxisCalibration` with `with_origin_at` /
   `with_x_end_at` / `with_y_end_at`, `nearest_axis_point`, `axes_acceptable`), `electrical_limits` (the
-  `ELECTRICAL_LIMITS` table: max power, voltage, current), `label_drag` (press-and-hold label moving), `grid_rules` (the rules for the grid voltage crossings), `grid_geometry` (tick and label directions), `grid_tool` (`GridTool`: marking, moving, adding and removing them), `grid_panel` (the control panel shown while marking), `graph_data` (`graph_data_text`: the text of the graph data label), `labels` (`LabelRef`: which label, and reading / changing its display data), `limit_geometry` (where the limits are; which one is under the pointer), `display` (how things are shown: `Visibility`, `Placement`, `Background`, `ElementDisplay`, `LabelDisplay`), `load_line_model` (`LoadLine`: the DC load line and its calculations; `BiasPoint`: `plate_V`, `plate_mA`),
+  `ELECTRICAL_LIMITS` table: max power, voltage, current), `label_drag` (press-and-hold label moving), `grid_rules` (the rules for the grid tangents), `grid_geometry` (tick and label directions), `gauge_geometry` (the tangent gauge: angles, slopes in data units, the `Gauge` that is drawn), `grid_tool` (`GridTool`: marking, moving, adding and removing them), `grid_panel` (the control panel shown while marking), `graph_data` (`graph_data_text`: the text of the graph data label), `labels` (`LabelRef`: which label, and reading / changing its display data), `limit_geometry` (where the limits are; which one is under the pointer), `display` (how things are shown: `Visibility`, `Placement`, `Background`, `ElementDisplay`, `LabelDisplay`), `load_line_model` (`LoadLine`: the DC load line and its calculations, all in terms of the plate voltage along the line; `GridTangent`: `grid_V`, `plate_V`, `slope_mA_per_V`),
   `document` (`Document`, `file_sha256`), `file_validation` (`validate_document`), `geometry` (ticks, `clip_segment`,
   `point_segment_distance`, `segment_fraction`, `popup_position`, `blend_view`, `anchored_center`, `default_window_size`).
 - Type aliases: `aliases` (`Point`, `Rect`, `Anchor`, `JsonDict`).
@@ -94,7 +94,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   `axis_tool` (everything about axis points, in one file: `AxisTool` is the facade the window uses
   and owns Edit and the hover circle; `DefineAxesTool` and `SelectNewTool` are the two picking
   tools, one active at a time; `TempItems` owns the markers and guide lines in the scene),
-  `load_line_tool` (`LoadLineTool`: draw / clear the DC load line, `near` = pointer on the line, choose / remove the bias point), `menus` (`AppMenus`: menu bar
+  `load_line_tool` (`LoadLineTool`: draw / clear the DC load line, `near` = pointer on the line, choose / remove the operating point), `menus` (`AppMenus`: menu bar
   per mode, recent files menu), `modes` (what the program does in each mode, below).
 - `main_window` (`MainWindow`: wires the parts, title, save/open, window; forwards everything that
   depends on the mode to `self.mode`).
@@ -125,7 +125,7 @@ set_mode, set_modified, commit`; `AppMenus(window)` calls window methods;
 Tests: `tests/run_all.py` runs each `tests/test_*.py` as a script (module-level asserts, prints
 "ALL OK") against a stand-in for Qt; `python tests_qt/test_real_qt.py` runs the real window against
 real PySide6, headless (needs PySide6; never run in the sandbox, so run it locally); the Qt-free tests
-(`test_axis_calibration.py`, `test_display.py`, `test_labels.py`, `test_grid_points.py` (except its one fake host), `test_electrical_limits.py`, `test_file_validation.py`, `test_geometry.py`) assert PySide6 is never imported.
+(`test_axis_calibration.py`, `test_display.py`, `test_labels.py`, `test_grid_tangents.py` (except its one fake host), `test_electrical_limits.py`, `test_file_validation.py`, `test_geometry.py`) assert PySide6 is never imported.
 New or substantially extended test scripts keep going after a failed check: a `check(condition, message)` helper
 records the failure (file, line, message) and carries on, stops reporting after 20 failures, prints a count, and
 exits non-zero at the end. (Older scripts still stop at their first failed `assert`.)
@@ -161,7 +161,7 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
   power", "Hide max power curve").
 - Right click anywhere on the image. Template mode near an axis point (see Axes model): only
   "Edit <point>" and "Select new <point>". Load Line mode within `NEAR_LINE_PIXELS` (5 screen pixels: as far as the glow reaches)
-  of the drawn load line (`LoadLineTool.near`): "Set bias point", "Remove bias point" (only within `BIAS_HIT_PIXELS` of the dot) and "Delete DC load line". Elsewhere the general menu:
+  of the drawn load line (`LoadLineTool.near`): "Set operating point", "Remove operating point" (only within `OPERATING_HIT_PIXELS` of the dot) and "Delete DC load line". Elsewhere the general menu:
   exactly the Graph menu (the same `graph_menu_entries()` list, same grayed-out and checked items,
   built by `menus.add_entries`). The two "near" tests each exist in one mode only, so they never compete.
   Entries are `modes.MenuEntry` tuples (text, slot, enabled, checked). While the pointer is within the load line
@@ -238,15 +238,15 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
   fresh `Document()` value when missing: `max_power`, `max_voltage`, `max_current` (null = not defined, else an object:
   the value as `watts` / `plate_V` / `plate_mA`, plus optional `visibility` and `label`, see "Display data");
   `.pcg` also `template_path`, `data_label` (a label display), `load_line` (`{kind, ra_kohm, b_plus_v}` or
-  `{kind, current_ma}`, plus optional `label`, an optional `bias_point`: `{plate_V, plate_mA}`, and optional
-  `grid_points` (a list of `{grid_V, plate_V, plate_mA}`) with `grid_labels_shown`; see "Grid voltage crossings").
+  `{kind, current_ma}`, plus optional `label`, an optional `operating_point_plate_V` (a number), and optional
+  `grid_tangents` (a list of `{grid_V, plate_V, slope_mA_per_V}`, all required) with `grid_labels_shown`; see "Grid tangents").
 - `axes` is an object with exactly the `AXIS_FIELDS` (`ox, oy, angle, x_len, y_len, x0, y0, x1, y1`) and the optional
   `visible` (true / false), `x_title` and `y_title` (placements). Files from before the tilt-aware axes (`x1_px`,
   `y1_px`) fail validation as invalid; they are deliberately not repaired.
 - Unrecognized fields are ignored, **except** anything image-like (embedded image data) is
   invalid. The image is loaded only from the stored path and checked against its SHA-256.
 - Problems are reported in detail (missing data, wrong types, wrong file kind, load line without
-  axes, a bias point that is not on its load line).
+  axes, an operating point or grid tangent that is not on its load line).
 
 ## Input behavior (native feel on macOS, Linux, Windows)
 - Wheel / trackpad swipe: scroll. Shift+wheel: horizontal. Ctrl+wheel (Cmd on macOS) and
@@ -302,9 +302,9 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
   (`DefinedLimit(value, display)`; `Document.limits` maps `ElectricalLimit.key` to it; an undefined limit is simply
   absent). Hiding an element hides its label too; showing it brings both back.
 - `LabelDisplay(shown, placement)` is for a label of something that is always shown: `LoadLine.label` (the Rp / Ip
-  text, belongs to the load line) and `Document.data_label` (the graph data label: today the bias point's `Vp` / `Ip`
+  text, belongs to the load line) and `Document.data_label` (the graph data label: today the operating point's `Vp` / `Ip`
   values, later data from other elements; it belongs to the graph, so it is saved in `.pcg` files only and keeps its
-  place whatever happens to the bias point). The data itself stays with its element (`LoadLine.bias_point`).
+  place whatever happens to the operating point). The data itself stays with its element (`LoadLine.operating_point_plate_V`).
   Planned: Graph menu item "Show graph data" brings it back after it is hidden.
 - Axes: `AxisCalibration.visible` (axes with ticks and tick values are one unit) and the two title placements
   `x_title`, `y_title`. `Document.axes_hidden()` says axes exist but are hidden.
@@ -315,22 +315,22 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
   (`LABEL_BACKGROUND_COLORS`, `LABEL_BACKGROUND_PAD`) that is a child of the text item, stacked behind it, so it moves
   and turns with the text. A label whose `Visibility` / `shown` says hidden is not drawn. The axis titles use their
   placements the same way; the tick values have no placement. Labels scale with the image (font size from the image).
-- Graph data label: `graph_data.graph_data_text(doc, bias_preview)` builds its text (None = nothing to show, so no
+- Graph data label: `graph_data.graph_data_text(doc, operating_preview)` builds its text (None = nothing to show, so no
   label); its default place is the upper right corner of the image (`OverlayRenderer._draw_data_label`). While the
-  bias point is being chosen the preview's values are shown. Extend the text there when other data is added.
+  operating point is being chosen the preview's values are shown. Extend the text there when other data is added.
 - Graph > "Change all labels background" is a submenu (Opaque / Translucent / Transparent; `MenuEntry.items`, `slot` is
   None for such an entry, `add_entries` makes the submenu) and is in the general right-click menu too; it is present when
   axes exist. `Document.set_label_backgrounds` changes every placement; no change = a status message, no edit.
 - Right-click menus, first match wins (`ImageMode.context_menu_entries`): a label (`OverlayRenderer.label_at`, which
   uses the `LabelRef` recorded for each label drawn) > an element of the mode (Template: an axis point; Load Line: the
-  load line and bias dot) > a limit curve / line (`limit_geometry.nearest_limit`, `NEAR_LIMIT_PIXELS`) > the general
+  load line and operating dot) > a limit curve / line (`limit_geometry.nearest_limit`, `NEAR_LIMIT_PIXELS`) > the general
   menu (= Graph menu). No menu while picking. Axis lines have no menu of their own (the general menu has Show axes).
   - Label menu: "Hide label" (not for the axis titles, which are shown with the axes) and the submenu "Label
     background" (Opaque / Translucent / Transparent, current one checked). Commands `set_label_shown`,
     `toggle_label_shown`, `set_label_background`; `labels.py` (Qt-free) reads and changes any label's display data by
     `LabelRef` (`LabelKind` LIMIT / LOAD_LINE / DATA / X_TITLE / Y_TITLE) so the modes need no per-kind code.
-  - Limit menu: "Hide <limit>", checkable "Show <limit> label", "Remove <limit>". Load line menu: "Set bias point",
-    "Remove bias point" (on the dot), checkable "Show load line label", "Delete DC load line".
+  - Limit menu: "Hide <limit>", checkable "Show <limit> label", "Remove <limit>". Load line menu: "Set operating point",
+    "Remove operating point" (on the dot), checkable "Show load line label", "Delete DC load line".
   - "Show graph data" (checkable, Graph menu and general menu, Load Line mode only) brings back the graph data label;
     grayed out when there is no data to show. The bring-back items are the only way to show a hidden label again.
 - Moving a label: press and hold the left button on it (`LabelDrag` in `label_drag.py`, `HOLD_MS` = 350), then drag.
@@ -342,65 +342,94 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
   `mode.can_edit_labels()` (image shown, not picking), not while the view animates or Space-panning. The right-click
   menu is ignored while a drag is active. `GraphView` forwards the left button events through `view.label_drag`.
 
-## Bias point (Load Line mode)
-- `Document.load_line` is a `LoadLine` (`pcg/load_line_model.py`, Qt-free); its optional `bias_point` is a `BiasPoint` with
-  `plate_V` and `plate_mA` (standard unit symbols: capital V, mA). One per load line, so deleting the line deletes the
-  point and a new pick replaces the old one. The point is always on the line (snapped to the part inside the plot
-  rectangle) and saved only in `.pcg` files, inside `load_line`; a saved point that is off the line is a validation error.
-  `LoadLine` holds the calculations (`data_ends`, `visible_part`, `point_at_fraction`, `point_at_ma`, `contains`);
-  later features (cathode resistor, gm, power) should build on `BiasPoint` / `LoadLine`.
-- Choosing (all in the Load Line menu, items grayed out when not applicable): "Select bias point" (standard cross-hair
+## Operating point (Load Line mode)
+- `Document.load_line` is a `LoadLine` (`pcg/load_line_model.py`, Qt-free); its optional `operating_point_plate_V` is
+  the plate voltage of the operating point (a plain number, None = no point; the user sees "Operating point"). Principle:
+  no redundant data, so the plate voltage alone places a point on the line and the current is computed
+  (`LoadLine.current_at(plate_V)`); there is no point type with a (V, mA) pair. One per load line, so deleting the line
+  deletes the point and a new pick replaces the old one. The point is always on the line (snapped to the part inside the
+  plot rectangle) and saved only in `.pcg` files, inside `load_line`; a saved point that is off the line
+  (`LoadLine.spans(plate_V)`: a resistor line from 0 V to B+, a constant current line anywhere) is a validation error.
+  `LoadLine` holds the calculations (`data_ends`, `visible_part`, `volts_at_fraction`, `volts_at_ma`, `current_at`,
+  `spans`, and the texts `text` / `corner_text` / `values` for a plate voltage); later features (cathode resistor, gm,
+  power) should build on `LoadLine`.
+- Choosing (all in the Load Line menu, items grayed out when not applicable): "Select operating point" (standard cross-hair
   pointer `Qt.CrossCursor`, a preview dot follows the pointer snapped to the line, click accepts, Esc cancels, no
-  right-click menu meanwhile); "Set bias point by current..." (popup for mA only, limited to the visible part of the line,
-  resistor lines only; there is deliberately no entry by plate voltage); "Remove bias point"; and "Set bias point" in
+  right-click menu meanwhile); "Set operating point by current..." (popup for mA only, limited to the visible part of the line,
+  resistor lines only; there is deliberately no entry by plate voltage); "Remove operating point"; and "Set operating point" in
   the right-click menu on the line. Snapping uses `segment_fraction` along the visible segment, so it works in any space.
-- Drawing: a dot in the load line's color, `BIAS_DOT_DIAMETER` (3 line widths) screen pixels, `Z_BIAS_POINT`
-  (`OverlayRenderer._draw_bias_point`, `redraw(bias_preview=)`; while the load line is highlighted the dot gets a white ring, `BIAS_DOT_RING_*`). The readout `Vp = ... V   Ip = ... mA` is the graph data label (see "Display data"); the same text
-  with the preview while picking. Hovering within `BIAS_HIT_PIXELS` of the dot shows the tooltip `Bias point: ...`.
+- Drawing: a dot in the load line's color, `OPERATING_DOT_DIAMETER` (3 line widths) screen pixels, `Z_OPERATING_POINT`
+  (`OverlayRenderer._draw_operating_point`, `redraw(operating_preview=)`; while the load line is highlighted the dot gets a white ring, `OPERATING_DOT_RING_*`). The readout `Vp = ... V   Ip = ... mA` is the graph data label (see "Display data"); the same text
+  with the preview while picking. Hovering within `OPERATING_HIT_PIXELS` of the dot shows the tooltip `Operating point: ...`.
 
-## Grid voltage crossings (Load Line mode)
-- How it works (menu wording is the user's): Load Line > "Mark grid voltages..." (a load line
-  exists) becomes "Done marking grid voltages" while marking, plus "Cancel marking grid voltages". A panel inside the
-  main window (top right of the view, "Load line grid voltage crossing selection", Cancel / Done buttons that take no
+## Grid tangents (Load Line mode)
+- Nomenclature (user's): "grid tangent" is the feature everywhere (menus, messages, file keys, code); the electrical
+  quantity stays "grid voltage" (popup field "Grid voltage (V):", `grid_V`, "the grid voltage curve" on the image).
+- How it works (menu wording is the user's): Load Line > "Mark grid tangents..." (a load line
+  exists) becomes "Done marking grid tangents" while marking, plus "Cancel marking grid tangents". A panel inside the
+  main window (top right of the view, "Load line grid tangent selection", Cancel / Done buttons that take no
   keyboard focus; a child of the view itself, NOT of its viewport: Qt scrolls the viewport's children along with the
   picture, which took the panel out of sight) is shown meanwhile. Look: marker-blue frame and title band, system
   buttons (a stylesheet on a button flattens it; Done is `setDefault`, so the system highlights it); its height comes from `layout.totalHeightForWidth` (adjustSize cut the text off). Marking does not zoom or move the view (the user zooms with the View commands as
   they like; a toggle or other aid for seeing the labels while zoomed in is still open); the pointer is the standard
-  arrow (`set_picking(arrow_cursor=True)`) and a tick in the marker color, `GRID_PREVIEW_LENGTH` (8 x the normal tick), at the snap point follows it (`GridTool.preview`, `mode.grid_preview()`,
-  `redraw(grid_preview=)`; cleared when the pointer leaves or the session ends); each click snaps to the line and opens a popup up and to the right of the point (empty box for the first two points,
-  then the last step is pre-filled; buttons OK, "Done selecting grid crossings", Cancel); picks go left to right and
+  arrow (`set_picking(arrow_cursor=True)`) and the tangent gauge follows it (see "Tangent gauge" below; `mode.grid_gauge()`, `redraw(gauge=)`; it stays when the pointer leaves and goes when the session ends); each click (refused with "Turn the line to follow the curve first." until the gauge was turned for that point) snaps to the line and opens a popup up and to the right of the point (empty box for the first two points,
+  then the last step is pre-filled; buttons OK, "Done selecting grid tangents", Cancel); picks go left to right and
   at least one tick width apart; Enter / Done keeps, Esc / Cancel discards the
-  session's points (a new session replaces the old points). The bias dot is hidden and the
+  session's points (a new session replaces the old points). The operating dot is hidden and the
   grid labels are forced on while marking; the labels are hidden (flag False) when marking ends. While marking (or
   moving / adding a point) only View, Help, Done / Cancel and Quit work (Quit cancels first); the right-click menu is off.
-  Afterwards: right-click a tick = "Move this grid point" (click the new place; stays between
-  its neighbours; same voltage) and "Remove this grid point"; right-click the load line = "Mark grid voltages..." while
-  there are no grid points, else "Add grid point here" (popup starts empty, shows the allowed range); a tick and the bias dot in reach together give one combined menu (bias items, separator, tick
-  items); Load Line > "Remove grid voltages". No editing of a voltage: remove and add the point again.
-- Data: `LoadLine.grid_points: list[GridPoint]` (`grid_V, plate_V, plate_mA`) ordered by increasing plate voltage, and
-  `grid_labels_shown` (default False). Saved in `load_line` as `grid_points` / `grid_labels_shown` only when there are
-  points. They are valid for that line only, so they go with it (no warning). Validation: every point on the line,
-  plate voltages strictly increase, grid voltages strictly decrease (`grid_rules.order_problem`); the minimum screen
-  spacing is not checked when reading a file.
+  Afterwards: right-click a tick = "Move this grid tangent" (a one-click session with the gauge starting at the stored
+  tangent; the line has to be turned again; stays between its neighbours; same voltage) and "Remove this grid tangent"; right-click the load line = "Mark grid tangents..." while
+  there are no grid tangents, else "Add grid tangent here" (a one-click session: the gauge starts at the clicked place, the line has to be turned, and after the click the popup appears, empty, showing the allowed range; Esc cancels); a tick and the operating dot in reach together give one combined menu (operating items, separator, tick
+  items); Load Line > "Remove grid tangents". No editing of a voltage: remove and add the point again.
+- Data: `LoadLine.grid_tangents: list[GridTangent]` (`grid_V`, `plate_V`, `slope_mA_per_V`: all three required and
+  finite; the slope of the plate curve at that point of the load line, in data units; the current is computed from the
+  line, never stored; a plain grid voltage point without a slope is not allowed) ordered by increasing plate voltage, and
+  `grid_labels_shown` (default False). Saved in `load_line` as `grid_tangents` / `grid_labels_shown` only when there are
+  points. They are valid for that line only, so they go with it (no warning). Validation: every point on the line
+  (`spans`), plate voltages strictly increase, grid voltages strictly decrease (`grid_rules.order_problem`); the minimum
+  screen spacing is not checked when reading a file.
 - Rule (`grid_rules`, Qt-free): going right along a load line the grid voltage falls, so grid voltages strictly decrease
   as plate voltages increase; `allowed_range` / `grid_problem` (text like "Must be between -2 V and -4 V.") /
   `same_place` / `suggested_grid_V` / `with_point`. `skip` leaves out the point being moved.
-- Drawing (`OverlayRenderer._draw_grid_points`, `redraw(bias_hidden=, grid_labels_forced=)`): a tick across the line,
-  `GRID_TICK_LENGTH` (1.5 x the bias dot) screen pixels, `Z_GRID_TICK`, the same size at any zoom
+- Drawing (`OverlayRenderer._draw_grid_tangents`, `redraw(operating_hidden=, grid_labels_forced=)`): a tick across the line,
+  `GRID_TICK_LENGTH` (1.5 x the operating dot) screen pixels, `Z_GRID_TICK`, the same size at any zoom
   (`ItemIgnoresTransformations`). A label (value only, `{:g}`, `GRID_LABEL_PIXELS` = 20 screen px, load line color,
   transparent, not movable, not hit-tested, not a `LabelRef`) past the tick's upper end, along the tick but tilted at
   most `MAX_LABEL_TILT` (67.5 degrees; a constant current line gets north-northeast text); `grid_geometry` (Qt-free)
-  does the directions. Menu: "Show grid voltage labels" (checkable; Load Line menu and the load line's right-click menu,
-  present only when there are grid points) and "Remove grid voltages".
+  does the directions. Menu: "Show grid tangent labels" (checkable; Load Line menu and the load line's right-click menu,
+  present only when there are grid tangents) and "Remove grid tangents".
+- Tangent gauge (user's name for it): while a grid tangent is picked (marking or moving) a long thin line in the marker
+  color (`GAUGE_FRACTION` = 40% of the view's shorter side, at least `GAUGE_LEAST`; a `GAUGE_GAP` gap in the middle so
+  the curve under it shows) is drawn through the place where the crossing would go (the center); the user turns it to
+  lie along the plate curve. Controls (user's choices): the pointer slides the center along the load line (as before);
+  holding Option (`GridTool.option_down`) freezes the center and the line aims at the pointer (a click then places the
+  point at the frozen center); arrow keys (left / right slide 1 screen pixel, up / down turn so that the line's end
+  moves 1 pixel = `gauge_geometry.end_step`; Shift = `FAST` (10) times; `GraphView.keyPressEvent` takes the arrows only
+  while a grid tangent is picked, so they scroll the view otherwise); Option + scroll (`WHEEL_DEGREES` = 0.25 per notch;
+  up = counterclockwise); the trackpad two-finger rotate gesture (`RotateNativeGesture`, value taken as degrees
+  counterclockwise: unverified, check the sense on a Mac); the panel's step buttons (slide, turn; held down they repeat;
+  Shift-click = FAST). Slides by key / button / hover-within-`PIN_RELEASE` pin the center until the pointer has moved a
+  few pixels; a click uses the pinned center. The views's input reaches the tool through `GraphView.gauge_input` (the main
+  window: `gauge_step / gauge_wheel / gauge_rotate` -> mode -> `GridTool.step / wheel / rotate_gesture`).
+  Every crossing must be turned: a click is refused (`TURN_FIRST`) unless the angle was adjusted for it (aimed, keys,
+  wheel, gesture, buttons; `GridTool._adjusted`); the angle left by the previous crossing is carried over only as the
+  starting position (the first starts at right angles to the load line). Moving a crossing: the gauge starts at its
+  stored tangent and has to be turned again. `gauge_geometry` (Qt-free): the angle `theta` is the picture angle in
+  (-90, 90]; `slope_of / theta_of` convert with the axis calibration (tilted and unequally scaled axes), and the gauge
+  is kept within `GAUGE_LIMIT` = 89 degrees of the volts axis (a plate curve is never vertical). No readout of the angle
+  (the user asked for none). The preview tick of delivery 7-10 is gone.
 - Code: `GridTool` (`grid_tool.py`, owned by `LoadLineMode.grid_tool`) has the states IDLE / MARKING / MOVING / ADDING
-  (`active` = MARKING or MOVING: the mode's `menu_state()` is then the busy one, `_menu_blocked()` and `can_save_as()`
-  say no, clicks go to `GridTool.on_click`; `busy` also covers ADDING: bias dot hidden, labels forced via
-  `mode.bias_hidden()` / `mode.grid_labels_forced()` into `redraw`). Esc (`handle_escape`) and Enter (`handle_enter`,
+  (`active` = any session, and so is `busy`; ADDING is the one-click session of "Add grid tangent here", started by `start_add(here)`; the mode's `menu_state()` is then the busy one, `_menu_blocked()` and `can_save_as()`
+  say no, clicks go to `GridTool.on_click`; operating dot hidden, labels forced via
+  `mode.operating_hidden()` / `mode.grid_labels_forced()` into `redraw`). Esc (`handle_escape`) and Enter (`handle_enter`,
   from `MainWindow.keyPressEvent`) end a session; `reset()` (scene cleared, mode left, window closing) drops it quietly,
   restoring the earlier points. The popup is `dialogs.ask_numbers_or_extra` (`ask_numbers` is a wrapper) with the extra
-  button "Done selecting grid crossings"; screen spacing is checked in viewport pixels (`GRID_TICK_LENGTH`), same-place
+  button "Done selecting grid tangents"; screen spacing is checked in viewport pixels (`GRID_TICK_LENGTH`), same-place
   with `grid_rules.same_place`. `MenuState.busy` makes `AppMenus._set_busy` gray out File (except Quit), Open Recent and
-  the Graph menu. `GridPanel` is a child of the view's viewport (`GraphView.resized` repositions it).
+  the Graph menu. `GridPanel` is a child of the view (`GraphView.resized` repositions it); it is shown only while marking.
+- Planned (delivery 2): draw each grid tangent as a 40 px segment through its crossing along the stored slope (labels past
+  the upper end, right-click hit test along the segment); today it is still the short tick across the line.
 
 ## Ideas discussed, not done (ask before starting)
 - Behave like a normal app when run from source: set application name/display name/version,
