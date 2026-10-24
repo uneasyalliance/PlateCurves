@@ -5,7 +5,7 @@ away) and not a window, so it never takes the keyboard from the view (Esc and En
 don't take focus either. It follows the view's size changes.
 
 Look: a frame and title band in the marker blue (the color of the tick that follows the pointer), so it stands out
-from the picture; key caps (Esc, Enter) beside the buttons they stand for."""
+from the picture. The buttons are the system's own, with Done as the default button (what Enter does)."""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -30,10 +30,7 @@ PANEL_STYLE = (
         f"QFrame#gridPanel {{ background-color: #fbfdff; border: 2px solid {ACCENT}; }}"
         f"QLabel#title {{ background-color: {ACCENT}; color: white; font-weight: bold; padding: 5px 8px; }}"
         "QLabel#help { color: #222222; }"
-        "QLabel#count { color: #222222; font-weight: bold; }"
-        "QLabel#key { background-color: #f0f0f0; color: #222222; border: 1px solid #8a8a8a;"
-        " border-bottom: 3px solid #8a8a8a; border-radius: 4px; padding: 1px 6px; font-weight: bold; }"
-        f"QPushButton#done {{ background-color: {ACCENT}; color: white; font-weight: bold; padding: 4px 12px; }}")
+        "QLabel#count { color: #222222; font-weight: bold; }")
 
 
 def points_text(count: int) -> str:
@@ -68,19 +65,13 @@ class GridPanel(QFrame):
         layout.addWidget(self._count)
         row = QHBoxLayout()
         row.addStretch(1)
-        keyed_buttons = [
-                ("Esc", "Cancel", on_cancel, "cancel"),
-                ("Enter", "Done", on_done, "done")]
-        for key, text, slot, name in keyed_buttons:
-            cap = QLabel(key)
-            cap.setObjectName("key")
-            row.addWidget(cap)
+        for text, slot, name in (("Cancel", on_cancel, "cancel"), ("Done", on_done, "done")):
             button = QPushButton(text)
             button.setObjectName(name)
+            button.setDefault(name == "done")  # (Enter does it: the system draws the default button highlighted)
             button.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # the keyboard stays with the view
             button.clicked.connect(lambda _checked=False, s=slot: s())
             row.addWidget(button)
-            row.addSpacing(6)
 
         layout.addLayout(row)
         outer.addWidget(body)

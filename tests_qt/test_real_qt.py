@@ -498,6 +498,7 @@ for label in panel.findChildren(QLabel):  # no wrapped text is cut off
     assert label.heightForWidth(label.width()) <= label.height(), (label.text(), label.height())
 buttons = panel.findChildren(QPushButton)
 assert len(buttons) == 2 and all(b.focusPolicy() == Qt.FocusPolicy.NoFocus for b in buttons)
+assert [b.text() for b in buttons if b.isDefault()] == ["Done"]
 viewport_area = win3.view.viewport().geometry()
 assert panel.parent() is win3.view and viewport_area.contains(panel.geometry()), (panel.geometry(), viewport_area)
 for _ in range(2):  # panning and zooming the picture (as the automatic zoom does) must not take the panel along

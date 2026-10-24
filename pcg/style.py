@@ -26,6 +26,7 @@ GRID_TICK_LENGTH = 1.5 * BIAS_DOT_DIAMETER  # screen pixels: a grid voltage tick
 GRID_HIT_PIXELS = GRID_TICK_LENGTH / 2 + 2  # how close (screen pixels) the pointer must be to a tick to be on it
 GRID_POPUP_CLEARANCE = 24  # pixels between a picked grid point and the popup that asks for its voltage
 GRID_LABEL_PIXELS = 20  # screen pixels: the height of the text of a grid voltage label (the same at any zoom)
+GRID_PREVIEW_LENGTH = 8 * GRID_TICK_LENGTH  # screen pixels: the tick that follows the pointer while picking
 GRID_LABEL_GAP = 2  # screen pixels between the end of a tick and its label
 BIAS_HIT_PIXELS = BIAS_DOT_DIAMETER / 2 + 4  # how close (screen pixels) the pointer must be to show its readout
 LABEL_BACKGROUND_COLORS = {  # behind a label's text (the transparent background has none)

@@ -396,4 +396,9 @@ graphic probably won't be visible. I don't have any good ideas on this
 yet. I like to be zoomed in for the point selection, but zoomed out to
 see the grid voltage labels on the graphic.
 
-
+----
+disallow saving a tangent that's untouched (is this not a thing?)
+open circle at tangent/load-line crossing is a good idea
+two control styles: both A and B
+same modifiers for both A and B?
+ctrl + shift?

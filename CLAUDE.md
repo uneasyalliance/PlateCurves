@@ -363,10 +363,10 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
   exists) becomes "Done marking grid voltages" while marking, plus "Cancel marking grid voltages". A panel inside the
   main window (top right of the view, "Load line grid voltage crossing selection", Cancel / Done buttons that take no
   keyboard focus; a child of the view itself, NOT of its viewport: Qt scrolls the viewport's children along with the
-  picture, which took the panel out of sight) is shown meanwhile. Look: marker-blue frame and title band, key caps
-  (Esc, Enter) beside Cancel / Done; its height comes from `layout.totalHeightForWidth` (adjustSize cut the text off). Marking does not zoom or move the view (the user zooms with the View commands as
+  picture, which took the panel out of sight) is shown meanwhile. Look: marker-blue frame and title band, system
+  buttons (a stylesheet on a button flattens it; Done is `setDefault`, so the system highlights it); its height comes from `layout.totalHeightForWidth` (adjustSize cut the text off). Marking does not zoom or move the view (the user zooms with the View commands as
   they like; a toggle or other aid for seeing the labels while zoomed in is still open); the pointer is the standard
-  arrow (`set_picking(arrow_cursor=True)`) and a tick in the marker color at the snap point follows it (`GridTool.preview`, `mode.grid_preview()`,
+  arrow (`set_picking(arrow_cursor=True)`) and a tick in the marker color, `GRID_PREVIEW_LENGTH` (8 x the normal tick), at the snap point follows it (`GridTool.preview`, `mode.grid_preview()`,
   `redraw(grid_preview=)`; cleared when the pointer leaves or the session ends); each click snaps to the line and opens a popup up and to the right of the point (empty box for the first two points,
   then the last step is pre-filled; buttons OK, "Done selecting grid crossings", Cancel); picks go left to right and
   at least one tick width apart; Enter / Done keeps, Esc / Cancel discards the

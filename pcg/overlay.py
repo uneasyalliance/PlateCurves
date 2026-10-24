@@ -48,6 +48,7 @@ from .style import (
         BIAS_DOT_RING_WIDTH,
         GRID_LABEL_GAP,
         GRID_LABEL_PIXELS,
+        GRID_PREVIEW_LENGTH,
         GRID_TICK_LENGTH,
         LABEL_BACKGROUND_COLORS,
         LABEL_BACKGROUND_PAD,
@@ -390,7 +391,7 @@ class OverlayRenderer:
         """The grid voltage crossings: a short tick across the load line at each (the same length on the screen at
         any zoom), and with `labels` the grid voltage written beyond the tick's upper end, small, in the line's
         color and the same size at any zoom, along the tick (see grid_geometry). The tick of the crossing that is
-        being picked (`preview`) is in the marker color."""
+        being picked (`preview`) is in the marker color and longer."""
         a = self._axes()
         ll = self.doc.load_line
         assert ll is not None
@@ -407,6 +408,7 @@ class OverlayRenderer:
             self._draw_tick(
                     at=at,
                     direction=(ux, uy),
+                    length=GRID_TICK_LENGTH,
                     color=LOAD_LINE_COLOR)
             if labels:
                 self._draw_grid_label(
@@ -420,11 +422,17 @@ class OverlayRenderer:
             self._draw_tick(
                     at=QPointF(*a.to_image(volts=preview.plate_V, ma=preview.plate_mA)),
                     direction=(ux, uy),
+                    length=GRID_PREVIEW_LENGTH,
                     color=MARKER_COLOR)
 
-    def _draw_tick(self, at: QPointF, direction: Point, color: QColor) -> None:
-        """A tick across the load line, GRID_TICK_LENGTH screen pixels long, centered on `at`."""
-        half = GRID_TICK_LENGTH / 2
+    def _draw_tick(
+            self,
+            at: QPointF,
+            direction: Point,
+            length: float,
+            color: QColor) -> None:
+        """A tick across the load line, `length` screen pixels long, centered on `at`."""
+        half = length / 2
         tick = QGraphicsLineItem(
                 -half * direction[0],
                 -half * direction[1],
