@@ -49,6 +49,8 @@ from .style import (
         GRID_LABEL_GAP,
         GRID_LABEL_PIXELS,
         GAUGE_GAP,
+        GAUGE_HALO_COLOR,
+        GAUGE_HALO_WIDTH,
         GAUGE_WIDTH,
         GRID_TICK_LENGTH,
         LABEL_BACKGROUND_COLORS,
@@ -431,17 +433,20 @@ class OverlayRenderer:
         ux, uy = math.cos(math.radians(gauge.theta)), math.sin(math.radians(gauge.theta))
         near, far = GAUGE_GAP / 2, gauge.length / 2
         for side in (-1.0, 1.0):
-            arm = QGraphicsLineItem(
-                    side * near * ux,
-                    side * near * uy,
-                    side * far * ux,
-                    side * far * uy)
-            arm.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
-            arm.setPen(cosmetic_pen(color=MARKER_COLOR, width=GAUGE_WIDTH))
-            arm.setPos(at)
-            arm.setZValue(Z_GRID_TICK)
-            self.scene.addItem(arm)
-            self._items.append(arm)
+            for color, width, z in (
+                    (GAUGE_HALO_COLOR, GAUGE_HALO_WIDTH, Z_GRID_TICK - 0.01),  # (a pale band under the line)
+                    (MARKER_COLOR, GAUGE_WIDTH, Z_GRID_TICK)):
+                arm = QGraphicsLineItem(
+                        side * near * ux,
+                        side * near * uy,
+                        side * far * ux,
+                        side * far * uy)
+                arm.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
+                arm.setPen(cosmetic_pen(color=color, width=width))
+                arm.setPos(at)
+                arm.setZValue(z)
+                self.scene.addItem(arm)
+                self._items.append(arm)
 
     def _draw_tick(
             self,

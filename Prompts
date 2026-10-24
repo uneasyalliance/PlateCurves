@@ -402,3 +402,23 @@ open circle at tangent/load-line crossing is a good idea
 two control styles: both A and B
 same modifiers for both A and B?
 ctrl + shift?
+
+--------
+Ok I ran it, still needs some tweaks. I think the mouse/scroll wheel
+combinations are interacting in a weird way, so let's simplify. Also I
+still don't like the visibility of the tangent.
+
+possible changes:
+
+bright orange or red for tangent in progress, back to same width as load line
+mouse click, Enter key, or "Accept" in panel to accept a point
+"Done" in panel or maybe control-Enter to end 
+eliminate scroll wheel and mouse gestures from grid tangent use
+mouse control needs to be two different modifier key combos, don't use
+  bare mouse movement
+leave out the 10x controls
+
+table in instruction panel should have:
+1 row for panel controls
+1 row for keyboard
+1 row for mouse

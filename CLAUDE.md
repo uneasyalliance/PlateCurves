@@ -369,7 +369,7 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
   exists) becomes "Done marking grid tangents" while marking, plus "Cancel marking grid tangents". A panel inside the
   main window (top right of the view, "Load line grid tangent selection", Cancel / Done buttons that take no
   keyboard focus; a child of the view itself, NOT of its viewport: Qt scrolls the viewport's children along with the
-  picture, which took the panel out of sight) is shown meanwhile. Look: marker-blue frame and title band, system
+  picture, which took the panel out of sight) is shown meanwhile. Controls are laid out as a two column table (Slide | Turn: buttons, then the other ways); the gauge is drawn with a pale translucent band (`GAUGE_HALO_*`, a separate item just under it) so it shows on black curves. Look: marker-blue frame and title band, system
   buttons (a stylesheet on a button flattens it; Done is `setDefault`, so the system highlights it); its height comes from `layout.totalHeightForWidth` (adjustSize cut the text off). Marking does not zoom or move the view (the user zooms with the View commands as
   they like; a toggle or other aid for seeing the labels while zoomed in is still open); the pointer is the standard
   arrow (`set_picking(arrow_cursor=True)`) and the tangent gauge follows it (see "Tangent gauge" below; `mode.grid_gauge()`, `redraw(gauge=)`; it stays when the pointer leaves and goes when the session ends); each click (refused with "Turn the line to follow the curve first." until the gauge was turned for that point) snaps to the line and opens a popup up and to the right of the point (empty box for the first two points,

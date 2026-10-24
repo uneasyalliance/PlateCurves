@@ -12,7 +12,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from .style import MARKER_COLOR
 
@@ -24,14 +24,15 @@ PANEL_HELP = (
         "Click where the load line crosses each grid voltage curve, from left to right. "
         "Turn the long line to lie along the curve to fit it. "
         "Done keeps the points; Cancel discards them.")
-PANEL_KEYS = (
-        "Slide: \u2190 \u2192.  Turn: \u2191 \u2193, Option + scroll, or two-finger rotate; or hold Option and "
-        "move the pointer. Shift: 10 times as much.")
-STEP_BUTTONS = [
-        ("Slide", "\u25c0", "slide", -1),
-        ("", "\u25b6", "slide", 1),
-        ("Turn", "\u21ba", "rotate", 1),
-        ("", "\u21bb", "rotate", -1)]
+PANEL_SHIFT = "Shift: 10 times as much."
+# The controls as a two column table: (column title, the buttons, how else to do it)
+STEP_COLUMNS = [
+        ("Slide",
+         [("\u25c0", "slide", -1), ("\u25b6", "slide", 1)],
+         "\u2190 \u2192\nmove the pointer"),
+        ("Turn",
+         [("\u21ba", "rotate", 1), ("\u21bb", "rotate", -1)],
+         "\u2191 \u2193\nOption + move the pointer\nOption + scroll\ntwo-finger rotate")]
 PANEL_MARGIN = 12  # pixels from the top and right edges of the view
 PANEL_WIDTH = 300
 ACCENT = MARKER_COLOR.name()  # "#0078ff"
@@ -40,6 +41,7 @@ PANEL_STYLE = (
         f"QLabel#title {{ background-color: {ACCENT}; color: white; font-weight: bold; padding: 5px 8px; }}"
         "QLabel#help { color: #222222; }"
         "QLabel#keys { color: #555555; font-size: 11px; }"
+        "QLabel#column { color: #222222; font-weight: bold; }"
         "QLabel#count { color: #222222; font-weight: bold; }")
 
 
@@ -75,25 +77,32 @@ class GridPanel(QFrame):
         help_text.setObjectName("help")
         help_text.setWordWrap(True)
         layout.addWidget(help_text)
-        steps = QHBoxLayout()
-        for text, glyph, kind, direction in STEP_BUTTONS:
-            if text:
-                steps.addSpacing(8)
-                steps.addWidget(QLabel(text))
+        table = QGridLayout()
+        table.setHorizontalSpacing(12)
+        for column, (title_text, buttons, other) in enumerate(STEP_COLUMNS):
+            heading = QLabel(title_text)
+            heading.setObjectName("column")
+            table.addWidget(heading, 0, column)
+            row_of_buttons = QHBoxLayout()
+            for glyph, kind, direction in buttons:
+                button = QPushButton(glyph)
+                button.setFixedWidth(34)
+                button.setAutoRepeat(True)  # held down, it keeps stepping
+                button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                button.clicked.connect(lambda _checked=False, k=kind, d=direction: on_step(k, d, self._shift_held()))
+                row_of_buttons.addWidget(button)
 
-            button = QPushButton(glyph)
-            button.setFixedWidth(34)
-            button.setAutoRepeat(True)  # held down, it keeps stepping
-            button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-            button.clicked.connect(lambda _checked=False, k=kind, d=direction: on_step(k, d, self._shift_held()))
-            steps.addWidget(button)
+            row_of_buttons.addStretch(1)
+            table.addLayout(row_of_buttons, 1, column)
+            keys = QLabel(other)
+            keys.setObjectName("keys")
+            keys.setWordWrap(True)
+            table.addWidget(keys, 2, column)
 
-        steps.addStretch(1)
-        layout.addLayout(steps)
-        keys = QLabel(PANEL_KEYS)
-        keys.setObjectName("keys")
-        keys.setWordWrap(True)
-        layout.addWidget(keys)
+        layout.addLayout(table)
+        shift = QLabel(PANEL_SHIFT)
+        shift.setObjectName("keys")
+        layout.addWidget(shift)
         self._count = QLabel(points_text(0))
         self._count.setObjectName("count")
         layout.addWidget(self._count)
