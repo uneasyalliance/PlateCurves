@@ -5,8 +5,9 @@ picture is panned or zoomed, taking the panel away) and not a window, so it neve
 and Enter keep working); its buttons don't take focus either. It follows the view's size changes.
 
 Look: a frame and title band in the marker blue, so it stands out from the picture. The buttons are the system's own,
-with Accept as the default button (what Enter does). The table has the columns Slide and Turn (the heads are the
-buttons that choose which one the mouse drives) and the rows Panel (step buttons), Keys and Mouse."""
+with Accept as the default button (what Enter does); Accept is disabled while something keeps the gauge from being
+accepted, and the reason is written above the buttons. The table has the columns Slide and Turn and the rows Panel
+(step buttons), Keys and Mouse."""
 from __future__ import annotations
 
 import sys
@@ -16,7 +17,6 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
         QApplication,
-        QButtonGroup,
         QFrame,
         QGridLayout,
         QHBoxLayout,
@@ -30,7 +30,7 @@ from .style import MARKER_COLOR
 if TYPE_CHECKING:
     from .graph_view import GraphView
 
-ENGAGE_KEY = "\u2318" if sys.platform == "darwin" else "Ctrl"  # held to let the mouse drive the gauge (Cmd on a Mac)
+COMMAND_KEY = "\u2318" if sys.platform == "darwin" else "Ctrl"  # (Cmd on a Mac)
 MARK = "mark"  # the kinds of session the panel is shown for
 ADD = "add"
 MOVE = "move"
@@ -40,23 +40,22 @@ PANEL_TITLES = {
         MOVE: "Move grid tangent"}
 PANEL_HELPS = {
         MARK: (
-                "Slide and turn the long line to lie along each grid voltage curve, from left to right. "
-                "Cancel discards the points; Done keeps them."),
+                "Pin the long line on the load line and turn it to lie along each grid voltage curve, from left to "
+                "right. Cancel discards the points; Done keeps them."),
         ADD: (
-                "Slide and turn the long line to lie along the grid voltage curve, then accept and enter its "
-                "grid voltage."),
-        MOVE: "Slide and turn the long line to lie along the grid voltage curve at the new place, then accept."}
+                "Pin the long line on the load line and turn it to lie along the grid voltage curve, then accept "
+                "and enter its grid voltage."),
+        MOVE: "Pin the long line at the new place and turn it to lie along the grid voltage curve, then accept."}
 PANEL_NOTES = {
         MARK: (
-                "Tab or right-click: Slide / Turn. Shift: 10 times as much.\n"
-                f"Accept: click, Enter or Accept. Done: {ENGAGE_KEY} + Enter."),
-        ADD: "Tab or right-click: Slide / Turn. Shift: 10 times as much.\nAccept: click, Enter or Accept.",
-        MOVE: "Tab or right-click: Slide / Turn. Shift: 10 times as much.\nAccept: click, Enter or Accept."}
-# The table's columns: (head, control it chooses, step buttons (glyph, kind, direction), keys)
+                "Shift: 10 times as much.\n"
+                f"Accept: Enter or Accept. Done: {COMMAND_KEY} + Enter."),
+        ADD: "Shift: 10 times as much.\nAccept: Enter or Accept.",
+        MOVE: "Shift: 10 times as much.\nAccept: Enter or Accept."}
+# The table's columns: (head, step buttons (glyph, kind, direction), keys, mouse)
 STEP_COLUMNS = [
-        ("Slide", "slide", [("\u25c0", "slide", -1), ("\u25b6", "slide", 1)], "\u2190 \u2192"),
-        ("Turn", "rotate", [("\u21ba", "rotate", 1), ("\u21bb", "rotate", -1)], "\u2191 \u2193")]
-MOUSE_TEXT = f"hold {ENGAGE_KEY}, move the pointer"
+        ("Slide", [("\u25c0", "slide", -1), ("\u25b6", "slide", 1)], "\u2190 \u2192", "click or drag"),
+        ("Turn", [("\u21ba", "rotate", 1), ("\u21bb", "rotate", -1)], "\u2191 \u2193", "hold Space, scroll")]
 PANEL_MARGIN = 12  # pixels from the top and right edges of the view
 PANEL_WIDTH = 320
 ACCENT = MARKER_COLOR.name()  # "#0078ff"
@@ -66,8 +65,7 @@ PANEL_STYLE = (
         "QLabel#help { color: #222222; }"
         "QLabel#keys { color: #555555; font-size: 11px; }"
         "QLabel#rowhead { color: #555555; }"
-        f"QPushButton#head {{ border: 1px solid {ACCENT}; padding: 3px 6px; background: white; color: #222222; }}"
-        f"QPushButton#head:checked {{ background-color: {ACCENT}; color: white; font-weight: bold; }}"
+        "QLabel#column { color: #222222; font-weight: bold; }"
         "QLabel#count { color: #222222; font-weight: bold; }")
 
 
@@ -82,8 +80,7 @@ class GridPanel(QFrame):
             on_cancel: Callable[[], None],
             on_done: Callable[[], None],
             on_accept: Callable[[], None],
-            on_step: Callable[[str, int, bool], None],
-            on_control: Callable[[str], None]) -> None:
+            on_step: Callable[[str, int, bool], None]) -> None:
         super().__init__(view)
         self._view = view
         view.resized.connect(self.place)
@@ -105,7 +102,11 @@ class GridPanel(QFrame):
         self._help.setObjectName("help")
         self._help.setWordWrap(True)
         layout.addWidget(self._help)
-        layout.addLayout(self._table(on_step=on_step, on_control=on_control))
+        layout.addLayout(self._table(on_step=on_step))
+        self._problem = QLabel()
+        self._problem.setWordWrap(True)
+        self._problem.hide()
+        layout.addWidget(self._problem)
         self._notes = QLabel(PANEL_NOTES[MARK])
         self._notes.setObjectName("keys")
         self._notes.setWordWrap(True)
@@ -127,29 +128,25 @@ class GridPanel(QFrame):
             row.addWidget(button)
             if name == "done":
                 self._done = button
+            elif name == "accept":
+                self._accept = button
 
         layout.addLayout(row)
         outer.addWidget(body)
         self.hide()
 
-    def _table(
-            self,
-            on_step: Callable[[str, int, bool], None],
-            on_control: Callable[[str], None]) -> QGridLayout:
-        """The Slide / Turn table: the heads (which control the mouse drives), then the rows Panel, Keys, Mouse."""
+    def _table(self, on_step: Callable[[str, int, bool], None]) -> QGridLayout:
+        """The Slide / Turn table: the heads, then the rows Panel, Keys and Mouse."""
         table = QGridLayout()
         table.setHorizontalSpacing(10)
-        self._heads: dict[str, QPushButton] = {}
-        group = QButtonGroup(self)
-        for column, (head, control, buttons, keys) in enumerate(STEP_COLUMNS, start=1):
-            button = QPushButton(head)
-            button.setObjectName("head")
-            button.setCheckable(True)
-            button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-            button.clicked.connect(lambda _checked=False, c=control: on_control(c))
-            group.addButton(button)
-            self._heads[control] = button
-            table.addWidget(button, 0, column)
+        for column, (
+                head,
+                buttons,
+                keys,
+                mouse) in enumerate(STEP_COLUMNS, start=1):
+            heading = QLabel(head)
+            heading.setObjectName("column")
+            table.addWidget(heading, 0, column)
             steps = QHBoxLayout()
             for glyph, kind, direction in buttons:
                 step = QPushButton(glyph)
@@ -162,20 +159,27 @@ class GridPanel(QFrame):
             steps.addStretch(1)
             table.addLayout(steps, 1, column)
             table.addWidget(QLabel(keys), 2, column)
+            table.addWidget(QLabel(mouse), 3, column)
 
         for row, name in enumerate(("Panel", "Keys", "Mouse"), start=1):
             label = QLabel(name)
             label.setObjectName("rowhead")
             table.addWidget(label, row, 0)
 
-        mouse = QLabel(MOUSE_TEXT)
-        mouse.setWordWrap(True)
-        table.addWidget(mouse, 3, 1, 1, 2)
         return table
 
-    def set_control(self, control: str) -> None:
-        """Show which control the mouse drives (the head of its column is pressed)."""
-        self._heads[control].setChecked(True)
+    def set_problem(self, text: str | None, hint: bool) -> None:
+        """Write what keeps the gauge from being accepted above the buttons (orange for a hint, red for a real problem)
+        and disable Accept; with None the text goes and Accept works."""
+        self._accept.setEnabled(text is None)
+        self._problem.setVisible(text is not None)
+        if text is not None:
+            color = "#b35c00" if hint else "#c00000"
+            self._problem.setStyleSheet(f"color: {color}; font-weight: bold;")
+            self._problem.setText(text)
+
+        if self.isVisible():
+            self.place()
 
     @staticmethod
     def _shift_held() -> bool:

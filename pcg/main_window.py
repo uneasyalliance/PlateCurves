@@ -71,8 +71,9 @@ class MainWindow(QMainWindow):
         self.overlay = OverlayRenderer(self.scene)  # draws axes, load line and max power curve
         self.label_drag = LabelDrag(self)  # moving a label by press-and-hold, then drag
         self.view.label_drag = self.label_drag
-        self.view.gauge_input = self  # the keys and right-click that slide and turn the tangent gauge
+        self.view.gauge_input = self  # the keys and the wheel that slide and turn the tangent gauge
         self.view.clicked.connect(self._on_click)
+        self.view.dragged.connect(self._on_drag)
         self.view.hovered.connect(self._on_hover)
         self.view.pointer_left.connect(self.view.hide_tip)
         self.view.left_viewport.connect(self._on_left_viewport)
@@ -246,8 +247,8 @@ class MainWindow(QMainWindow):
     def gauge_step(self, kind: str, direction: int, fast: bool) -> bool:
         return self.mode.gauge_step(kind=kind, direction=direction, fast=fast)
 
-    def gauge_toggle(self) -> bool:
-        return self.mode.gauge_toggle()
+    def gauge_wheel(self, notches: float) -> bool:
+        return self.mode.gauge_wheel(notches)
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         if event.key() == Qt.Key.Key_Escape and (self.label_drag.handle_escape() or self.mode.handle_escape()):
@@ -437,6 +438,9 @@ class MainWindow(QMainWindow):
 
     def _on_click(self, pt: QPointF) -> None:
         self.mode.on_click(pt)
+
+    def _on_drag(self, pt: QPointF) -> None:
+        self.mode.on_drag(pt)
 
     def _on_hover(self, scene_pt: QPointF, vp_pos: QPoint) -> None:
         text = self.mode.hover(scene_pt)

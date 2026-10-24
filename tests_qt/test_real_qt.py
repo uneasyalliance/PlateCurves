@@ -17,7 +17,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from PySide6.QtCore import QPoint, QPointF, QSettings, Qt, QTimer  # noqa: E402
-from PySide6.QtGui import QColor, QContextMenuEvent, QImage  # noqa: E402
+from PySide6.QtGui import QColor, QImage, QWheelEvent  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import (  # noqa: E402
     QApplication, QDialogButtonBox, QGraphicsEllipseItem, QGraphicsRectItem, QGraphicsSimpleTextItem, QLabel,
@@ -492,17 +492,15 @@ spots = sorted(line.volts_at_fraction(axes=axes, fraction=f) for f in (0.25, 0.7
 spot_xy = [axes.to_image(volts=v, ma=line.current_at(v)) for v in spots]
 
 
-def turn_click(win, x, y):
-    """Slide the gauge to scene (x, y) (the mouse with the engage key held), turn it a little (every grid tangent has
-    to be turned), and click: that accepts the gauge where it is."""
+def accept_at(win, x, y):
+    """Pin the gauge at scene (x, y) with a real click, turn it a little (every grid tangent has to be turned) and
+    accept it with the Enter key."""
     tool = win.mode.grid_tool
-    tool.set_control(grid_tool.SLIDE)
-    tool.engage_down = lambda: True
-    win.mode.hover(QPointF(x, y))
-    tool.engage_down = grid_tool.qt_engage_down
+    click_scene(win, x, y)
     if not tool._adjusted:
         win.mode.gauge_step("rotate", 1, False)
-    click_scene(win, x, y)
+    QTest.keyClick(win, Qt.Key.Key_Return)
+    settle()
 
 
 assert circles(win3) == 1
@@ -515,11 +513,12 @@ for label in panel.findChildren(QLabel):  # no wrapped text is cut off
     assert label.heightForWidth(label.width()) <= label.height(), (label.text(), label.height())
 buttons = panel.findChildren(QPushButton)
 assert sorted(b.text() for b in buttons) == sorted(
-    ["\u25c0", "\u25b6", "\u21ba", "\u21bb", "Slide", "Turn", "Cancel", "Done", "Accept"])
+    ["\u25c0", "\u25b6", "\u21ba", "\u21bb", "Cancel", "Done", "Accept"])
 assert all(b.focusPolicy() == Qt.FocusPolicy.NoFocus for b in buttons)
 assert [b.text() for b in buttons if b.isDefault()] == ["Accept"]
-heads = {b.text(): b for b in buttons if b.isCheckable()}
-assert heads["Slide"].isChecked() and not heads["Turn"].isChecked()
+accept_button = panel.findChild(QPushButton, "accept")
+assert not accept_button.isEnabled()  # (not turned yet) and the panel says why
+assert any(label.isVisible() and label.text() == grid_tool.TURN_FIRST for label in panel.findChildren(QLabel))
 viewport_area = win3.view.viewport().geometry()
 assert panel.parent() is win3.view and viewport_area.contains(panel.geometry()), (panel.geometry(), viewport_area)
 for _ in range(2):  # panning and zooming the picture (as the automatic zoom does) must not take the panel along
@@ -532,11 +531,13 @@ assert win3.menus._done_grid_act.isVisible() and not win3.menus._mark_grid_act.i
 assert not win3.menus._open_acts[0].isEnabled() and not win3.menus._graph_menu.menuAction().isEnabled()
 grid_answers[:] = [(-1.0, False), (-3.0, False)]
 click_scene(win3, *spot_xy[0])
+assert not line.grid_tangents  # (a click only pins the gauge)
+QTest.keyClick(win3, Qt.Key.Key_Return)
 assert not line.grid_tangents  # (refused: the line was not turned)
-turn_click(win3, *spot_xy[0])
+accept_at(win3, *spot_xy[0])
 assert len(line.grid_tangents) == 1 and "-1" in label_texts(win3)  # (the labels are shown while marking)
 assert len(grid_ticks(win3)) == 3  # the tick and the two arms of the gauge (turning it gave it a center)
-win3.mode.hover(QPointF(*spot_xy[1]))  # (without the engage key the pointer does nothing)
+win3.mode.hover(QPointF(*spot_xy[1]))  # (the pointer alone does nothing)
 assert len(grid_ticks(win3)) == 3
 win3.mode.pointer_left_viewport()
 assert len(grid_ticks(win3)) == 3  # it stays when the pointer leaves
@@ -554,16 +555,19 @@ theta1 = gauge_tool.gauge().theta
 step_buttons["\u21bb"].click()  # clockwise
 assert gauge_tool.gauge().theta > theta1
 theta2 = gauge_tool.gauge().theta
-QTest.keyClick(win3.view, Qt.Key.Key_Tab)  # Tab switches Slide / Turn (instead of moving the keyboard focus)
-assert gauge_tool.control == grid_tool.TURN and heads["Turn"].isChecked()
-QTest.keyClick(win3.view, Qt.Key.Key_Backtab)
-assert gauge_tool.control == grid_tool.SLIDE and heads["Slide"].isChecked()
-menus_before = len(menus_seen)
-win3.view.contextMenuEvent(QContextMenuEvent(QContextMenuEvent.Reason.Mouse, QPoint(10, 10)))  # a right-click
-assert gauge_tool.control == grid_tool.TURN and len(menus_seen) == menus_before  # (and no menu came up)
-heads["Slide"].click()
-assert gauge_tool.control == grid_tool.SLIDE
+wheel = QWheelEvent(
+    QPointF(50.0, 50.0), QPointF(50.0, 50.0), QPoint(0, 0), QPoint(0, 120), Qt.MouseButton.NoButton,
+    Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False)
+QTest.keyPress(win3.view, Qt.Key.Key_Space)  # Space + scroll turns the line
+QApplication.sendEvent(win3.view.viewport(), wheel)
+QTest.keyRelease(win3.view, Qt.Key.Key_Space)
+assert abs(gauge_tool.gauge().theta - (theta2 - grid_tool.WHEEL_DEGREES)) < 1e-6, gauge_tool.gauge().theta
 theta3 = gauge_tool.gauge().theta
+QApplication.sendEvent(win3.view.viewport(), wheel)  # without Space the view scrolls, as always
+assert abs(gauge_tool.gauge().theta - theta3) < 1e-6
+center1 = gauge_tool.center
+win3.view.dragged.emit(QPointF(*spot_xy[1]))  # a drag with the button down slides the pin
+assert gauge_tool.center != center1
 QTest.keyClick(win3.view, Qt.Key.Key_Down, Qt.KeyboardModifier.ControlModifier)  # (not ours: the view may scroll)
 assert abs(gauge_tool.gauge().theta - theta3) < 1e-6
 QTest.keyClick(win3, Qt.Key.Key_Escape)  # cancel: nothing was there before
@@ -572,8 +576,8 @@ assert not line.grid_tangents and not panel.isVisible() and circles(win3) == 1
 win3.mark_grid_tangents()
 settle()
 grid_answers[:] = [(-1.0, False), (-3.0, True)]
-turn_click(win3, *spot_xy[0])
-turn_click(win3, *spot_xy[1])
+accept_at(win3, *spot_xy[0])
+accept_at(win3, *spot_xy[1])
 settle()
 assert [p.grid_V for p in line.grid_tangents] == [-1.0, -3.0] and not panel.isVisible()
 assert line.grid_labels_shown is False and "-1" not in label_texts(win3) and circles(win3) == 1
@@ -591,7 +595,7 @@ for label in panel.findChildren(QLabel):  # (the texts fit here too)
 assert viewport_area.contains(panel.geometry()), (panel.geometry(), viewport_area)
 midway = line.volts_at_fraction(axes=axes, fraction=0.45)
 assert midway is not None
-turn_click(win3, *axes.to_image(volts=midway, ma=line.current_at(midway)))
+accept_at(win3, *axes.to_image(volts=midway, ma=line.current_at(midway)))
 assert win3.mode.grid_tool.state is grid_tool.GridState.IDLE and not panel.isVisible()
 # (the click is on a whole pixel of the fitted view, so the new place is only near the one aimed at)
 assert abs(line.grid_tangents[0].plate_V - midway) < 0.02 * abs(axes.x1 - axes.x0)

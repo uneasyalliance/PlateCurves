@@ -43,12 +43,12 @@ ZOOM_MIN = 0.25  # zoom out to 1/4 of the baseline size
 
 
 class GaugeInput(Protocol):
-    """Who takes the keys and clicks that turn or slide the tangent gauge; each answers True if it used the event (it
-    does so only while a grid tangent is being picked)."""
+    """Who takes the keys and the wheel that turn or slide the tangent gauge; each answers True if it used the event
+    (it does so only while a grid tangent is being picked)."""
 
     def gauge_step(self, kind: str, direction: int, fast: bool) -> bool: ...
 
-    def gauge_toggle(self) -> bool: ...
+    def gauge_wheel(self, notches: float) -> bool: ...
 
 
 GAUGE_KEYS = {
@@ -60,6 +60,7 @@ GAUGE_KEYS = {
 
 class GraphView(QGraphicsView):
     clicked = Signal(QPointF)  # scene coordinates, emitted only while picking
+    dragged = Signal(QPointF)  # scene coordinates: the pointer moved while picking with the left button down
     hovered = Signal(QPointF, object)  # scene point, viewport QPoint (not emitted while panning)
     left_viewport = Signal()  # pointer left the viewport (not emitted for the other reasons below)
     pointer_left = Signal()  # pointer left the viewport, or a pan started
@@ -81,11 +82,12 @@ class GraphView(QGraphicsView):
         self._arrow_cursor = False  # picking with the standard arrow (the tool draws the target)
         self._blocked = False  # picking, but the pointer is where a click would be refused
         self._space_down = False  # Space held: dragging pans
+        self._press_picked = False  # a press was taken while picking, and the button is still down
         self._animator = ViewAnimator(self, on_finished=self._update_zoom_base)  # automatic zoom / pan
         self._pan_start: QPoint | None = None
         self._moving_label = False  # a label is being dragged: the four-arrow pointer
         self.label_drag: LabelDrag | None = None  # set by the main window; gets the left button events
-        self.gauge_input: GaugeInput | None = None  # set by the main window; gets the gauge's keys and right-click
+        self.gauge_input: GaugeInput | None = None  # set by the main window; gets the gauge's keys and wheel
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)  # so the arrow keys and Space work
         self._zoom_base = 1.0  # size the zoom limits are measured from (1.0 = original image size)
 
@@ -282,6 +284,13 @@ class GraphView(QGraphicsView):
         self.stop_animation()
         delta = event.angleDelta()
         modifiers = event.modifiers()
+        if self._space_down and self.gauge_input is not None:
+            # Space + wheel turns the tangent gauge; the momentum of a trackpad swipe after the fingers lift is ignored
+            momentum = event.phase() == Qt.ScrollPhase.ScrollMomentum
+            if self.gauge_input.gauge_wheel(0.0 if momentum else (delta.y() or delta.x()) / 120):
+                event.accept()
+                return
+
         if modifiers & Qt.KeyboardModifier.ControlModifier:  # Cmd on macOS, Ctrl elsewhere
             self.zoom_by(WHEEL_ZOOM_STEP ** (delta.y() / 120))
             event.accept()
@@ -296,20 +305,6 @@ class GraphView(QGraphicsView):
             event.accept()
         else:
             super().wheelEvent(event)
-
-    def event(self, event: QEvent) -> bool:
-        """Tab and Shift + Tab switch the tangent gauge between Slide and Turn while a grid tangent is picked (they
-        would otherwise move the keyboard focus)."""
-        if (
-                event.type() == QEvent.Type.KeyPress
-                and isinstance(event, QKeyEvent)
-                and event.key() in (Qt.Key.Key_Tab, Qt.Key.Key_Backtab)
-                and self.gauge_input is not None
-                and self.gauge_input.gauge_toggle()):
-            event.accept()
-            return True
-
-        return super().event(event)
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         if event.key() == Qt.Key.Key_Space:
@@ -350,6 +345,7 @@ class GraphView(QGraphicsView):
         # A released Space key would never be seen
         self._space_down = False
         self._pan_start = None
+        self._press_picked = False
         if self.label_drag is not None:
             self.label_drag.cancel()
         self._update_cursor()
@@ -378,6 +374,7 @@ class GraphView(QGraphicsView):
                 event.accept()  # the view is still moving: the click would land in the wrong place
                 return
 
+            self._press_picked = True  # (dragging goes on telling where the pointer is, see mouseMoveEvent)
             self.clicked.emit(self.mapToScene(event.position().toPoint()))
             event.accept()
             return
@@ -390,9 +387,7 @@ class GraphView(QGraphicsView):
 
     def contextMenuEvent(self, event: QContextMenuEvent) -> None:
         drag = self.label_drag
-        if self._picking and self.gauge_input is not None:
-            self.gauge_input.gauge_toggle()  # (a right-click switches the tangent gauge between Slide and Turn)
-        elif not self._picking and not (drag is not None and drag.active):
+        if not self._picking and not (drag is not None and drag.active):
             self.pointer_left.emit()  # hide the readout while the menu is open
             self.context_requested.emit(event.globalPos())
         event.accept()
@@ -413,10 +408,16 @@ class GraphView(QGraphicsView):
                 event.accept()
                 return
 
+        if self._press_picked and self._picking and event.buttons() & Qt.MouseButton.LeftButton:
+            self.dragged.emit(self.mapToScene(pos))
+            event.accept()
+            return
+
         self.hovered.emit(self.mapToScene(pos), pos)
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        self._press_picked = False
         drag = self.label_drag
         if event.button() == Qt.MouseButton.LeftButton and drag is not None and drag.active:
             drag.on_release(self.scene_pos(event.position().toPoint()))

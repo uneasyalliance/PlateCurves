@@ -129,6 +129,9 @@ class EmptyMode:
     def on_click(self, pt: QPointF) -> None:
         """A click on the image at scene position `pt` (sent only while a point is being picked)."""
 
+    def on_drag(self, pt: QPointF) -> None:
+        """The pointer moved to scene position `pt` with the left button down after such a click."""
+
     def pointer_left_viewport(self) -> None:
         """The pointer left the view (but not for a context menu)."""
 
@@ -172,8 +175,8 @@ class EmptyMode:
         """An arrow key or panel button that slides or turns the tangent gauge. Returns True if it was used."""
         return False
 
-    def gauge_toggle(self) -> bool:
-        """Tab or a right-click: the tangent gauge's other control (Slide / Turn). Returns True if it was used."""
+    def gauge_wheel(self, notches: float) -> bool:
+        """Space + scroll: turns the tangent gauge. Returns True if it was used."""
         return False
 
     def hover(self, scene_pt: QPointF) -> str | None:
@@ -674,6 +677,10 @@ class LoadLineMode(ImageMode):
 
         return None
 
+    def on_drag(self, pt: QPointF) -> None:
+        if self.grid_tool.active:
+            self.grid_tool.on_drag(self.host.view.viewport_point(pt.x(), pt.y()))
+
     def on_click(self, pt: QPointF) -> None:
         here = self.host.view.viewport_point(pt.x(), pt.y())
         if self.grid_tool.active:
@@ -739,8 +746,7 @@ class LoadLineMode(ImageMode):
         tool = self.load_lines
         here = self.host.view.viewport_point(scene_pt.x(), scene_pt.y())
         if self.grid_tool.active:
-            self.grid_tool.on_hover(here)
-            return None
+            return None  # (the pointer does nothing then: a press pins the gauge, see on_click / on_drag)
 
         if tool.picking:
             tool.on_pick_hover(here)
@@ -777,8 +783,8 @@ class LoadLineMode(ImageMode):
     def gauge_step(self, kind: str, direction: int, fast: bool) -> bool:
         return self.grid_tool.step(kind, direction, fast)
 
-    def gauge_toggle(self) -> bool:
-        return self.grid_tool.toggle_control()
+    def gauge_wheel(self, notches: float) -> bool:
+        return self.grid_tool.wheel(notches)
 
     def mark_grid_tangents(self) -> None:
         self.grid_tool.start_marking()

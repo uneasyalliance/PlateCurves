@@ -7,15 +7,15 @@ are (`viewport_point(x, y)`, `global_point(x, y)`, `viewport_extent()`) and show
 (`set_picking(on=, arrow_cursor=)`): the tool draws the tangent gauge instead (`gauge()`). The view is never zoomed or
 moved by the tool. The LoadLineTool turns a viewport position into the nearest point of the load line (`snapped`).
 
-The tangent gauge: while a grid tangent is picked, a long line through the place where it would go (its center) is
-turned to lie along the plate curve. It has two controls, Slide (the center moves along the load line) and Turn (the
-line turns); `control` says which one the mouse drives, and a new point starts in Slide. Tab, a right-click or the
-panel's column heads switch (`toggle_control`, `set_control`). The pointer drives the active control only while the
-engage key (`engage_down`: Ctrl, Cmd on a Mac) is held, so ordinary pointer movement changes nothing. The arrow keys and
-the panel's step buttons (`step`) slide and turn whatever the mode; Shift makes them FAST steps. Accepting (a click,
-Enter or the panel's Accept: `accept`) puts the grid tangent at the gauge's center, not at the pointer. Every grid
-tangent is stored with its slope (`GridTangent.slope_mA_per_V`, from `gauge_geometry`), so accepting is refused until
-the angle was turned for that point; the angle is carried to the next point as the starting guess.
+The tangent gauge: while a grid tangent is picked, a long line through the place where it would go (its center, the
+pin) is turned to lie along the plate curve. A mouse press on the view puts the pin at the nearest point of the load
+line and dragging slides it (`pin`); Space + scroll turns the line about the pin (`wheel`); the arrow keys and the
+panel's step buttons (`step`) slide and turn it in small steps, and Shift makes them FAST steps. Plain pointer movement
+changes nothing. Accepting (Enter or the panel's Accept: `accept`) puts the grid tangent at the pin; a click does not
+accept. Every grid tangent is stored with its slope (`GridTangent.slope_mA_per_V`, from `gauge_geometry`), so it can't
+be accepted until the angle was turned for that point; the angle is carried to the next point as the starting guess.
+What keeps the gauge from being accepted (`problem`) is shown in the panel, and Accept is disabled meanwhile. In a
+marking session the next pin starts a rough guess to the right of the last one (`_next_center`).
 
 Marking (a session): the points so far are replaced by the new ones, picked from left to right; Done keeps them, Cancel
 puts the earlier ones back. Moving one point, or adding one (from the right-click menu), is a one-accept session.
@@ -34,7 +34,7 @@ from . import grid_rules as rules
 from .aliases import Point
 from .dialogs import ask_numbers_or_extra
 from .gauge_geometry import Gauge
-from .grid_panel import ADD, ENGAGE_KEY, MARK, MOVE, GridPanel
+from .grid_panel import ADD, MARK, MOVE, GridPanel
 from .load_line_model import GridTangent, LoadLine
 from .load_line_tool import LoadLineTool
 from .style import GRID_HIT_PIXELS, GRID_POPUP_CLEARANCE, GRID_TICK_LENGTH
@@ -46,11 +46,11 @@ POPUP_TITLE = "Grid Tangent"
 VOLTAGE_FIELD = "Grid voltage (V):"
 DONE_BUTTON = "Done selecting grid tangents"
 MARK_PROMPT = (
-        f"Slide and turn the line (hold {ENGAGE_KEY} and move the pointer; Tab switches) to follow each grid voltage "
-        "curve, then click to accept, from left to right. Esc cancels.")
+        "Click on the load line to place the pin, hold Space and scroll to turn the line to follow each grid voltage "
+        "curve, then press Enter or Accept, from left to right. Esc cancels.")
 MOVE_PROMPT = (
-        f"Slide and turn the line (hold {ENGAGE_KEY} and move the pointer; Tab switches) to follow the grid voltage "
-        "curve, then click to accept. Esc cancels.")
+        "Click on the load line to place the pin, hold Space and scroll to turn the line to follow the grid voltage "
+        "curve, then press Enter or Accept. Esc cancels.")
 ADD_PROMPT = MOVE_PROMPT
 TURN_FIRST = "Turn the line to follow the curve first."
 RIGHT_OF_LAST = "Pick to the right of the last grid tangent."
@@ -59,17 +59,15 @@ BETWEEN_NEIGHBOURS = "A grid tangent can only move between its neighbours."
 SAME_PLACE = "There is already a grid tangent there."
 GAUGE_FRACTION = 0.4  # the gauge is this much of the view's shorter side long ...
 GAUGE_LEAST = 120.0  # ... but at least this many screen pixels
-SLIDE_PIXELS = 1.0  # one slide step: screen pixels along the load line
+STEP_PIXELS = 0.5  # one step: screen pixels along the load line for a slide, and at the line's ends for a turn
 FAST = 10  # Shift: this many steps at once
-SLIDE = "slide"  # the gauge's controls (also the kinds of `step`)
+WHEEL_DEGREES = 0.25  # one notch of the wheel turns the gauge this much
+SLIDE = "slide"  # the kinds of `step`
 TURN = "rotate"
-
-
-def qt_engage_down() -> bool:
-    """True while the engage key is held: Ctrl (Qt reports the Cmd key of a Mac as the Control modifier)."""
-    from PySide6.QtCore import Qt
-    from PySide6.QtWidgets import QApplication
-    return bool(QApplication.keyboardModifiers() & Qt.KeyboardModifier.ControlModifier)
+FIRST_GUESS = 0.05  # the first pin of a marking session starts this far along the visible load line (fraction) ...
+FIRST_GAP = 0.075  # ... the second this much (fraction of the visible line) to the right of the first ...
+GAP_GROWTH = 1.15  # ... and each later one this many times the last gap to the right of the last
+MIN_GAP_PIXELS = GRID_TICK_LENGTH + 2.0  # but never nearer than this to the last (screen pixels)
 
 
 StepHandler = Callable[[str, int, bool], None]  # (kind "slide" or "rotate", direction +1 / -1, Shift held)
@@ -78,7 +76,7 @@ StepHandler = Callable[[str, int, bool], None]  # (kind "slide" or "rotate", dir
 class Panel(Protocol):
     def show_panel(self, count: int, kind: str) -> None: ...
 
-    def set_control(self, control: str) -> None: ...
+    def set_problem(self, text: str | None, hint: bool) -> None: ...
 
     def hide_panel(self) -> None: ...
 
@@ -97,11 +95,9 @@ class GridTool:
             self,
             host: MainWindow,
             line_tool: LoadLineTool,
-            make_panel: Callable[..., Panel] | None = None,
-            engage_down: Callable[[], bool] = qt_engage_down) -> None:
+            make_panel: Callable[..., Panel] | None = None) -> None:
         self.host = host
         self.line_tool = line_tool
-        self.engage_down = engage_down
         self.state = GridState.IDLE
         self._make_panel = make_panel or self._qt_panel
         self._panel: Panel | None = None
@@ -110,22 +106,19 @@ class GridTool:
         self.center: float | None = None  # plate voltage where the grid tangent would go (gauge center)
         self._theta: float | None = None  # the gauge's picture angle (None: at right angles to the load line)
         self._adjusted = False  # the angle was adjusted for the grid tangent being picked
-        self.control = SLIDE  # which control the mouse drives: SLIDE or TURN
 
     def _qt_panel(
             self,
             on_cancel: Callable[[], None],
             on_done: Callable[[], None],
             on_accept: Callable[[], None],
-            on_step: StepHandler,
-            on_control: Callable[[str], None]) -> Panel:
+            on_step: StepHandler) -> Panel:
         return GridPanel(
                 self.host.view,
                 on_cancel=on_cancel,
                 on_done=on_done,
                 on_accept=on_accept,
-                on_step=on_step,
-                on_control=on_control)
+                on_step=on_step)
 
     @property
     def active(self) -> bool:
@@ -191,7 +184,7 @@ class GridTool:
         line.grid_tangents = []
         self.state = GridState.MARKING
         self._reset_gauge()
-        self._ensure_center()
+        self.center = self._next_center()
         self.host.view.set_picking(on=True, arrow_cursor=True)
         self._show_panel(kind=MARK)
         self.host.show_message(MARK_PROMPT)
@@ -205,17 +198,80 @@ class GridTool:
                     self.cancel,
                     self.finish,
                     self.accept,
-                    self._panel_step,
-                    self.set_control)
+                    self._panel_step)
         self._panel.show_panel(0, kind)
-        self._panel.set_control(self.control)
+        self._refresh_problem()
 
     def on_click(self, here: Point) -> None:
-        """A click while a session runs: it accepts the gauge as it is (the pointer's place does not matter)."""
-        self.accept()
+        """A mouse press at viewport position `here` while a session runs: the pin goes to the nearest point of the
+        load line."""
+        self.pin(here)
+
+    def on_drag(self, here: Point) -> None:
+        """The pointer moved with the button down: the pin follows it along the load line."""
+        self.pin(here)
+
+    def pin(self, here: Point) -> None:
+        if self.active:
+            self._set_center(self.line_tool.snapped(here))
+
+    def problem(self) -> tuple[str, bool] | None:
+        """What keeps the gauge from being accepted now, as (text, True if it is only a hint), or None if it can be."""
+        plate_V = self.center
+        if plate_V is None or not self.active:
+            return None
+
+        points = self._points()
+        if self.state is GridState.MARKING:
+            if points and plate_V <= points[-1].plate_V:
+                return RIGHT_OF_LAST, False
+
+            if points and self._crowded(plate_V, points[-1:]):
+                return TOO_CLOSE, False
+
+        elif self.state is GridState.MOVING:
+            index = self._moving
+            if rules.same_place(points=points, plate_V=plate_V, skip=index):
+                return SAME_PLACE, False
+
+            if rules.insert_index(points=points, plate_V=plate_V, skip=index) != index:
+                return BETWEEN_NEIGHBOURS, False
+
+            if self._crowded(plate_V, [other for i, other in enumerate(points) if i != index]):
+                return TOO_CLOSE, False
+
+        elif self.state is GridState.ADDING:
+            if rules.same_place(points=points, plate_V=plate_V):
+                return SAME_PLACE, False
+
+            if self._crowded(plate_V, points):
+                return TOO_CLOSE, False
+
+        if self._slope() is None:
+            return TURN_FIRST, True
+
+        return None
+
+    def _refresh_problem(self) -> None:
+        """Tell the panel what keeps the gauge from being accepted (it disables Accept and writes the reason)."""
+        if self._panel is not None:
+            found = self.problem()
+            self._panel.set_problem(None if found is None else found[0], found is not None and found[1])
+
+    def _update(self) -> None:
+        self.host.redraw_overlays()
+        self._refresh_problem()
 
     def accept(self) -> None:
-        """Accept (a click, Enter or the panel's button): the grid tangent goes where the gauge is."""
+        """Accept (Enter or the panel's button): the grid tangent goes where the pin is."""
+        if not self.active:
+            return
+
+        found = self.problem()
+        if found is not None:
+            self.host.show_message(found[0])
+            return
+
         if self.state is GridState.MARKING:
             self._mark()
         elif self.state is GridState.MOVING:
@@ -268,59 +324,24 @@ class GridTool:
     def _set_center(self, center: float | None) -> None:
         if center is not None and center != self.center:
             self.center = center
-            self.host.redraw_overlays()
+            self._update()
 
     def _set_theta(self, theta: float) -> None:
         """The user turned the gauge: that makes the angle one to store."""
         axes = self.host.doc.axes
         assert axes is not None
         theta = gauge_math.clamp(axes, theta)
+        changed = theta != self._theta or not self._adjusted
         self._adjusted = True
-        if theta != self._theta:
-            self._theta = theta
-            self.host.redraw_overlays()
+        self._theta = theta
+        if changed:
+            self._update()
 
     def _ensure_center(self) -> None:
         """A gauge to work on when the pointer has not been over the view: the middle of the visible load line."""
         ends = self.line_tool.viewport_ends()
         if self.center is None and ends is not None:
             self._set_center(self.line_tool.snapped(((ends[0][0] + ends[1][0]) / 2, (ends[0][1] + ends[1][1]) / 2)))
-
-    def on_hover(self, here: Point) -> None:
-        """The pointer moved while a grid tangent is being picked: with the engage key held it drives the active
-        control (Slide: the center follows it along the load line; Turn: the line aims at it); without, nothing
-        happens."""
-        if not self.active or not self.engage_down():
-            return
-
-        self._ensure_center()
-        if self.center is None:
-            return
-
-        if self.control == SLIDE:
-            self._set_center(self.line_tool.snapped(here))
-            return
-
-        theta = gauge_math.aim(center=self._center_screen(), pointer=here)
-        if theta is not None:
-            self._set_theta(theta)
-
-    def set_control(self, control: str) -> None:
-        """Choose the control the mouse drives (SLIDE or TURN)."""
-        if control != self.control:
-            self.control = control
-            if self._panel is not None:
-                self._panel.set_control(control)
-
-    def toggle_control(self) -> bool:
-        """Tab, Shift + Tab or a right-click: the other control. Returns False if no grid tangent is being picked."""
-        if not self.active:
-            return False
-
-        self.set_control(SLIDE if self.control == TURN else TURN)
-        turning = self.control == TURN
-        self.host.show_message("Turn: the pointer turns the line." if turning else "Slide: the pointer moves the line.")
-        return True
 
     def slide(self, pixels: float) -> None:
         """Move the center along the load line, `pixels` to the right on the screen (negative: to the left)."""
@@ -347,25 +368,31 @@ class GridTool:
 
         times = FAST if fast else 1
         if kind == SLIDE:
-            self.slide(direction * times * SLIDE_PIXELS)
+            self.slide(direction * times * STEP_PIXELS)
         else:
             gauge = self.gauge()
             half = (gauge.length if gauge is not None else GAUGE_LEAST) / 2
-            self.rotate(direction * times * gauge_math.end_step(half))
+            self.rotate(direction * times * STEP_PIXELS * gauge_math.end_step(half))
+
+        return True
+
+    def wheel(self, notches: float) -> bool:
+        """Space + scroll: turn the gauge (counterclockwise for a positive amount). Returns False if no crossing is
+        being picked."""
+        if not self.active:
+            return False
+
+        if notches:
+            self.rotate(notches * WHEEL_DEGREES)
 
         return True
 
     def _panel_step(self, kind: str, direction: int, fast: bool) -> None:
         self.step(kind, direction, fast)
 
-    def _target(self) -> float | None:
-        """Where accepting puts the crossing: the gauge's center."""
-        self._ensure_center()
-        return self.center
-
     def _slope(self) -> float | None:
         """The slope to store with the grid tangent being placed (None if the angle was not turned for it yet; the
-        click is then refused with TURN_FIRST, see `_required_slope`)."""
+        gauge is then not accepted: see `problem`)."""
         theta = self._current_theta()
         axes = self.host.doc.axes
         if not self._adjusted or theta is None or axes is None:
@@ -373,40 +400,53 @@ class GridTool:
 
         return gauge_math.slope_of(axes, theta)
 
-    def _required_slope(self) -> float | None:
-        """The slope for the click being handled, or None (with the message) if the line was not turned yet."""
-        slope = self._slope()
-        if slope is None:
-            self.host.show_message(TURN_FIRST)
-
-        return slope
-
     def _after_placing(self) -> None:
         """The next crossing starts from this angle, but it is not stored for that one until adjusted."""
         self._theta = self._current_theta()
         self._adjusted = False
-        self.set_control(SLIDE)
+        self.center = self._next_center()
+        self._update()
+
+    def _next_center(self) -> float | None:
+        """Where the pin of the next grid tangent of a marking session starts: FIRST_GUESS along the visible load line
+        for the first; for later ones to the right of the last, FIRST_GAP of the line (one point so far) or GAP_GROWTH
+        times the last gap (two or more), at least MIN_GAP_PIXELS away, and not beyond the right end."""
+        axes, line = self.host.doc.axes, self.host.doc.load_line
+        if axes is None or line is None:
+            return self.center
+
+        low = line.volts_at_fraction(axes=axes, fraction=0.0)
+        high = line.volts_at_fraction(axes=axes, fraction=1.0)
+        if low is None or high is None or high <= low:
+            return self.center
+
+        points = self._points()
+        if not points:
+            return line.volts_at_fraction(axes=axes, fraction=FIRST_GUESS)
+
+        last = points[-1].plate_V
+        if len(points) >= 2:
+            gap = (last - points[-2].plate_V) * GAP_GROWTH
+        else:
+            gap = (high - low) * FIRST_GAP
+
+        x1, y1 = self._screen(low)
+        x2, y2 = self._screen(high)
+        pixels_per_volt = math.hypot(x2 - x1, y2 - y1) / (high - low)
+        if pixels_per_volt > 0:
+            gap = max(gap, MIN_GAP_PIXELS / pixels_per_volt)
+
+        return min(last + gap, high)
 
     def _reset_gauge(self) -> None:
         self.center = None
         self._theta = None
         self._adjusted = False
-        self.control = SLIDE
 
     def _mark(self) -> None:
-        plate_V = self._target()
-        slope = self._required_slope()
-        if plate_V is None or slope is None:
-            return
-
+        plate_V, slope = self.center, self._slope()
+        assert plate_V is not None and slope is not None
         points = self._points()
-        if points and plate_V <= points[-1].plate_V:
-            self.host.show_message(RIGHT_OF_LAST)
-            return
-
-        if points and self._crowded(plate_V, points[-1:]):
-            self.host.show_message(TOO_CLOSE)
-            return
 
         suggested = rules.suggested_grid_V(points)
         answer = self._ask(
@@ -551,25 +591,9 @@ class GridTool:
         self.host.update_menus()
 
     def _move_to(self) -> None:
-        plate_V = self._target()
-        slope = self._required_slope()
-        if plate_V is None or slope is None:
-            return
-
+        plate_V, slope = self.center, self._slope()
+        assert plate_V is not None and slope is not None
         points, index = self._points(), self._moving
-        others = [other for i, other in enumerate(points) if i != index]
-        if rules.same_place(points=points, plate_V=plate_V, skip=index):
-            self.host.show_message(SAME_PLACE)
-            return
-
-        if rules.insert_index(points=points, plate_V=plate_V, skip=index) != index:
-            self.host.show_message(BETWEEN_NEIGHBOURS)
-            return
-
-        if self._crowded(plate_V, others):
-            self.host.show_message(TOO_CLOSE)
-            return
-
         points[index] = replace(
                 points[index],
                 plate_V=plate_V,
@@ -604,20 +628,9 @@ class GridTool:
         self.host.update_menus()
 
     def _add_to(self) -> None:
-        plate_V = self._target()
-        slope = self._required_slope()
-        if plate_V is None or slope is None:
-            return
-
+        plate_V, slope = self.center, self._slope()
+        assert plate_V is not None and slope is not None
         points = self._points()
-        if rules.same_place(points=points, plate_V=plate_V):
-            self.host.show_message(SAME_PLACE)
-            return
-
-        if self._crowded(plate_V, points):
-            self.host.show_message(TOO_CLOSE)
-            return
-
         answer = self._ask(
                 plate_V=plate_V,
                 points=points,
