@@ -43,14 +43,12 @@ ZOOM_MIN = 0.25  # zoom out to 1/4 of the baseline size
 
 
 class GaugeInput(Protocol):
-    """Who takes the keys, wheel and rotate gesture that turn or slide the tangent gauge; each answers True if it
-    used the event (it does so only while a grid tangent is being picked)."""
+    """Who takes the keys and clicks that turn or slide the tangent gauge; each answers True if it used the event (it
+    does so only while a grid tangent is being picked)."""
 
     def gauge_step(self, kind: str, direction: int, fast: bool) -> bool: ...
 
-    def gauge_wheel(self, notches: float) -> bool: ...
-
-    def gauge_rotate(self, degrees_ccw: float) -> bool: ...
+    def gauge_toggle(self) -> bool: ...
 
 
 GAUGE_KEYS = {
@@ -87,7 +85,7 @@ class GraphView(QGraphicsView):
         self._pan_start: QPoint | None = None
         self._moving_label = False  # a label is being dragged: the four-arrow pointer
         self.label_drag: LabelDrag | None = None  # set by the main window; gets the left button events
-        self.gauge_input: GaugeInput | None = None  # set by the main window; gets the gauge's keys and wheel
+        self.gauge_input: GaugeInput | None = None  # set by the main window; gets the gauge's keys and right-click
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)  # so the arrow keys and Space work
         self._zoom_base = 1.0  # size the zoom limits are measured from (1.0 = original image size)
 
@@ -219,14 +217,6 @@ class GraphView(QGraphicsView):
             event.accept()
             return True
 
-        elif (
-                event.type() == QEvent.Type.NativeGesture
-                and gesture.gestureType() == Qt.NativeGestureType.RotateNativeGesture
-                and self.gauge_input is not None
-                and self.gauge_input.gauge_rotate(gesture.value())):
-            event.accept()  # trackpad two-finger rotate: turns the tangent gauge
-            return True
-
         return super().viewportEvent(event)
 
     def zoom_scale(self) -> float:
@@ -292,12 +282,7 @@ class GraphView(QGraphicsView):
         self.stop_animation()
         delta = event.angleDelta()
         modifiers = event.modifiers()
-        if (
-                modifiers & Qt.KeyboardModifier.AltModifier
-                and self.gauge_input is not None
-                and self.gauge_input.gauge_wheel((delta.y() or delta.x()) / 120)):
-            event.accept()  # Option + wheel turns the tangent gauge
-        elif modifiers & Qt.KeyboardModifier.ControlModifier:  # Cmd on macOS, Ctrl elsewhere
+        if modifiers & Qt.KeyboardModifier.ControlModifier:  # Cmd on macOS, Ctrl elsewhere
             self.zoom_by(WHEEL_ZOOM_STEP ** (delta.y() / 120))
             event.accept()
         elif modifiers & Qt.KeyboardModifier.ShiftModifier:
@@ -311,6 +296,20 @@ class GraphView(QGraphicsView):
             event.accept()
         else:
             super().wheelEvent(event)
+
+    def event(self, event: QEvent) -> bool:
+        """Tab and Shift + Tab switch the tangent gauge between Slide and Turn while a grid tangent is picked (they
+        would otherwise move the keyboard focus)."""
+        if (
+                event.type() == QEvent.Type.KeyPress
+                and isinstance(event, QKeyEvent)
+                and event.key() in (Qt.Key.Key_Tab, Qt.Key.Key_Backtab)
+                and self.gauge_input is not None
+                and self.gauge_input.gauge_toggle()):
+            event.accept()
+            return True
+
+        return super().event(event)
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         if event.key() == Qt.Key.Key_Space:
@@ -391,7 +390,9 @@ class GraphView(QGraphicsView):
 
     def contextMenuEvent(self, event: QContextMenuEvent) -> None:
         drag = self.label_drag
-        if not self._picking and not (drag is not None and drag.active):
+        if self._picking and self.gauge_input is not None:
+            self.gauge_input.gauge_toggle()  # (a right-click switches the tangent gauge between Slide and Turn)
+        elif not self._picking and not (drag is not None and drag.active):
             self.pointer_left.emit()  # hide the readout while the menu is open
             self.context_requested.emit(event.globalPos())
         event.accept()

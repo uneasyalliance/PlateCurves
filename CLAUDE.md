@@ -369,12 +369,12 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
   exists) becomes "Done marking grid tangents" while marking, plus "Cancel marking grid tangents". A panel inside the
   main window (top right of the view, "Load line grid tangent selection", Cancel / Done buttons that take no
   keyboard focus; a child of the view itself, NOT of its viewport: Qt scrolls the viewport's children along with the
-  picture, which took the panel out of sight) is shown meanwhile. Controls are laid out as a two column table (Slide | Turn: buttons, then the other ways); the gauge is drawn with a pale translucent band (`GAUGE_HALO_*`, a separate item just under it) so it shows on black curves. Look: marker-blue frame and title band, system
+  picture, which took the panel out of sight) is shown meanwhile. The panel is a table: columns Slide | Turn (the heads are the mode buttons), rows Panel (step buttons), Keys, Mouse; buttons Cancel, Done and Accept (default); Look: marker-blue frame and title band, system
   buttons (a stylesheet on a button flattens it; Done is `setDefault`, so the system highlights it); its height comes from `layout.totalHeightForWidth` (adjustSize cut the text off). Marking does not zoom or move the view (the user zooms with the View commands as
   they like; a toggle or other aid for seeing the labels while zoomed in is still open); the pointer is the standard
   arrow (`set_picking(arrow_cursor=True)`) and the tangent gauge follows it (see "Tangent gauge" below; `mode.grid_gauge()`, `redraw(gauge=)`; it stays when the pointer leaves and goes when the session ends); each click (refused with "Turn the line to follow the curve first." until the gauge was turned for that point) snaps to the line and opens a popup up and to the right of the point (empty box for the first two points,
   then the last step is pre-filled; buttons OK, "Done selecting grid tangents", Cancel); picks go left to right and
-  at least one tick width apart; Enter / Done keeps, Esc / Cancel discards the
+  at least one tick width apart; Ctrl/Cmd + Enter / Done keeps, Esc / Cancel discards the
   session's points (a new session replaces the old points). The operating dot is hidden and the
   grid labels are forced on while marking; the labels are hidden (flag False) when marking ends. While marking (or
   moving / adding a point) only View, Help, Done / Cancel and Quit work (Quit cancels first); the right-click menu is off.
@@ -399,26 +399,28 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
   most `MAX_LABEL_TILT` (67.5 degrees; a constant current line gets north-northeast text); `grid_geometry` (Qt-free)
   does the directions. Menu: "Show grid tangent labels" (checkable; Load Line menu and the load line's right-click menu,
   present only when there are grid tangents) and "Remove grid tangents".
-- Tangent gauge (user's name for it): while a grid tangent is picked (marking or moving) a long thin line in the marker
-  color (`GAUGE_FRACTION` = 40% of the view's shorter side, at least `GAUGE_LEAST`; a `GAUGE_GAP` gap in the middle so
-  the curve under it shows) is drawn through the place where the crossing would go (the center); the user turns it to
-  lie along the plate curve. Controls (user's choices): the pointer slides the center along the load line (as before);
-  holding Option (`GridTool.option_down`) freezes the center and the line aims at the pointer (a click then places the
-  point at the frozen center); arrow keys (left / right slide 1 screen pixel, up / down turn so that the line's end
-  moves 1 pixel = `gauge_geometry.end_step`; Shift = `FAST` (10) times; `GraphView.keyPressEvent` takes the arrows only
-  while a grid tangent is picked, so they scroll the view otherwise); Option + scroll (`WHEEL_DEGREES` = 0.25 per notch;
-  up = counterclockwise); the trackpad two-finger rotate gesture (`RotateNativeGesture`, value taken as degrees
-  counterclockwise: unverified, check the sense on a Mac); the panel's step buttons (slide, turn; held down they repeat;
-  Shift-click = FAST). Slides by key / button / hover-within-`PIN_RELEASE` pin the center until the pointer has moved a
-  few pixels; a click uses the pinned center. The views's input reaches the tool through `GraphView.gauge_input` (the main
-  window: `gauge_step / gauge_wheel / gauge_rotate` -> mode -> `GridTool.step / wheel / rotate_gesture`).
-  Every crossing must be turned: a click is refused (`TURN_FIRST`) unless the angle was adjusted for it (aimed, keys,
-  wheel, gesture, buttons; `GridTool._adjusted`); the angle left by the previous crossing is carried over only as the
-  starting position (the first starts at right angles to the load line). Moving a crossing: the gauge starts at its
-  stored tangent and has to be turned again. `gauge_geometry` (Qt-free): the angle `theta` is the picture angle in
-  (-90, 90]; `slope_of / theta_of` convert with the axis calibration (tilted and unequally scaled axes), and the gauge
-  is kept within `GAUGE_LIMIT` = 89 degrees of the volts axis (a plate curve is never vertical). No readout of the angle
-  (the user asked for none). The preview tick of delivery 7-10 is gone.
+- Tangent gauge (user's name for it): while a grid tangent is picked (marking, moving or adding) a long thin line in
+  orange (`GAUGE_COLOR`, as wide as the load line, with a pale translucent band `GAUGE_HALO_*` under it as a separate
+  item so it shows on black curves; `GAUGE_FRACTION` = 40% of the view's shorter side, at least `GAUGE_LEAST`; a
+  `GAUGE_GAP` gap in the middle) is drawn through the place where the crossing would go (the center); the user slides it
+  along the load line and turns it to lie along the plate curve. Two controls, Slide and Turn: `GridTool.control`
+  (starts in Slide for every point) is the one the mouse drives, switched by Tab / Shift + Tab (`GraphView.event`), a
+  right-click (`GraphView.contextMenuEvent`, the context menu is off meanwhile) or the panel's column heads
+  (`mode.gauge_toggle()` / `GridTool.toggle_control`, `set_control`). The pointer drives it ONLY while the engage key is
+  held (`GridTool.engage_down`; `ControlModifier`: Ctrl, and Qt reports Cmd on a Mac as that; never the physical Ctrl
+  of a Mac, which means right-click); plain pointer movement changes nothing. Arrow keys (left / right slide 1 screen
+  pixel, up / down turn so that the line's end moves 1 pixel = `gauge_geometry.end_step`; Shift = `FAST` (10) times;
+  `GraphView.keyPressEvent` takes them only while a grid tangent is picked) and the panel's step buttons (held down they
+  repeat; Shift-click = FAST) work whatever the control. No scroll wheel or rotate gesture (removed). ACCEPT: a click
+  (anywhere in the view: it uses the gauge's center, not the pointer), Enter or the panel's Accept button
+  (`GridTool.accept`); DONE (marking): Ctrl/Cmd + Enter or the Done button (`handle_enter(finish=True)`); Esc cancels.
+  Every crossing must be turned: accepting is refused (`TURN_FIRST`) unless the angle was adjusted for it (aimed with
+  the mouse in Turn, keys, buttons; `GridTool._adjusted`); the angle left by the previous crossing is carried over only as
+  the starting position (the first starts at right angles to the load line); after an accept the center stays where it
+  was. Moving a crossing: the gauge starts at its stored tangent and has to be turned again. `gauge_geometry` (Qt-free):
+  the angle `theta` is the picture angle in (-90, 90]; `slope_of / theta_of` convert with the axis calibration (tilted
+  and unequally scaled axes), and the gauge is kept within `GAUGE_LIMIT` = 89 degrees of the volts axis (a plate curve
+  is never vertical). No readout of the angle (the user asked for none).
 - Code: `GridTool` (`grid_tool.py`, owned by `LoadLineMode.grid_tool`) has the states IDLE / MARKING / MOVING / ADDING
   (`active` = any session, and so is `busy`; ADDING is the one-click session of "Add grid tangent here", started by `start_add(here)`; the mode's `menu_state()` is then the busy one, `_menu_blocked()` and `can_save_as()`
   say no, clicks go to `GridTool.on_click`; operating dot hidden, labels forced via
@@ -428,6 +430,7 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
   button "Done selecting grid tangents"; screen spacing is checked in viewport pixels (`GRID_TICK_LENGTH`), same-place
   with `grid_rules.same_place`. `MenuState.busy` makes `AppMenus._set_busy` gray out File (except Quit), Open Recent and
   the Graph menu. `GridPanel` is a child of the view (`GraphView.resized` repositions it); it is shown only while marking.
+- Moving or adding one grid tangent also shows the panel (`GridPanel.show_panel(count, kind)`, kinds `MARK` / `ADD` / `MOVE`): its own title and help text, the same Slide | Turn table, only Cancel and Accept (no Done, no point count).
 - Planned (delivery 2): draw each grid tangent as a 40 px segment through its crossing along the stored slope (labels past
   the upper end, right-click hit test along the segment); today it is still the short tick across the line.
 

@@ -27,12 +27,14 @@ class Rect:
 
 
 class Panel:
-    def __init__(self, on_cancel, on_done, on_step):
-        self.on_cancel, self.on_done, self.on_step, self.shown, self.count = on_cancel, on_done, on_step, False, None
+    def __init__(self, on_cancel, on_done, on_accept, on_step, on_control):
+        self.on_cancel, self.on_done, self.on_accept, self.on_step = on_cancel, on_done, on_accept, on_step
+        self.on_control, self.shown, self.count, self.control, self.kind = on_control, False, None, None, None
 
-    def show_panel(self, count): self.shown, self.count = True, count
+    def show_panel(self, count, kind): self.shown, self.count, self.kind = True, count, kind
     def hide_panel(self): self.shown = False
     def set_count(self, count): self.count = count
+    def set_control(self, control): self.control = control
 
 
 def at(volts):
@@ -73,13 +75,13 @@ def make(points=(), labels_shown=False, operating=None):
     h.mode = mode_for(ModeId.LOAD_LINE, h)
     h.panels = []
 
-    def make_panel(on_cancel, on_done, on_step):
-        h.panels.append(Panel(on_cancel, on_done, on_step))
+    def make_panel(on_cancel, on_done, on_accept, on_step, on_control):
+        h.panels.append(Panel(on_cancel, on_done, on_accept, on_step, on_control))
         return h.panels[-1]
 
     h.mode.grid_tool._make_panel = make_panel
-    h.option = False
-    h.mode.grid_tool.option_down = lambda: h.option
+    h.engage = False
+    h.mode.grid_tool.engage_down = lambda: h.engage
     return h
 
 
@@ -98,17 +100,28 @@ def fake_popup(parent, title, fields, near, clearance, check, extra_button=None,
 gt.ask_numbers_or_extra = fake_popup
 
 
+def slide_to(h, volts):
+    """Slide the gauge's center to this plate voltage with the mouse (the engage key held, Slide control)."""
+    tool = h.mode.grid_tool
+    tool.set_control(gt.SLIDE)
+    h.engage = True
+    h.mode.hover(PF(*at(volts)))
+    h.engage = False
+
+
 def click_raw(h, volts):
-    """A click without turning the gauge first."""
-    h.mode.on_click(PF(*at(volts)))
+    """Slide the gauge there and click (to accept), without turning the gauge."""
+    slide_to(h, volts)
+    h.mode.on_click(PF(0.0, 0.0))  # (where the pointer is does not matter)
 
 
 def click(h, volts):
-    """A click after turning the gauge a little (every grid tangent has to be turned)."""
+    """The same after turning the gauge a little (every grid tangent has to be turned)."""
+    slide_to(h, volts)
     tool = h.mode.grid_tool
     if not tool._adjusted:
         tool.rotate(0.01)
-    click_raw(h, volts)
+    h.mode.on_click(PF(0.0, 0.0))
 
 
 def base_points_center(h, index):
@@ -185,8 +198,24 @@ check(h.mode.handle_enter() is False and h.mode.handle_escape() is False, "nothi
 h.mode.mark_grid_tangents()
 answers[:] = [(-1.0, False)]
 click(h, 150.0)
-check(h.mode.handle_enter() is True and tool.state is gt.GridState.IDLE, "Enter keeps the points")
+check(h.mode.handle_enter(finish=True) is True and tool.state is gt.GridState.IDLE, "Ctrl+Enter keeps the points")
 check(grid(h) == [(-1.0, 150.0)] and h.committed[-1] == "Grid tangents marked: 1 point.", "one point")
+
+# plain Enter accepts the gauge as it is (refused until turned), the panel's Accept button does the same
+h = make(points=[])
+tool = h.mode.grid_tool
+h.mode.mark_grid_tangents()
+slide_to(h, 150.0)
+check(h.mode.handle_enter() is True and h.status[-1] == gt.TURN_FIRST and grid(h) == [], "Enter: turn it first")
+tool.rotate(5.0)
+answers[:] = [(-1.0, False), (-2.0, False)]
+check(h.mode.handle_enter() is True and grid(h) == [(-1.0, 150.0)] and tool.state is gt.GridState.MARKING, "Enter")
+slide_to(h, 200.0)
+tool.rotate(5.0)
+h.panels[0].on_accept()
+check(grid(h) == [(-1.0, 150.0), (-2.0, 200.0)] and tool.state is gt.GridState.MARKING, "the Accept button")
+h.panels[0].on_done()
+check(tool.state is gt.GridState.IDLE and h.committed[-1] == "Grid tangents marked: 2 points.", "the Done button")
 
 # ---- Cancel: Esc, the panel's button, the menu
 for how in ("escape", "panel", "menu"):
@@ -230,6 +259,7 @@ tick_texts = [e.text for e in tick]
 check(tick_texts == ["Move this grid tangent", "Remove this grid tangent"], f"tick menu {tick_texts}")
 tick[0].slot()
 check(tool.state is gt.GridState.MOVING and h.status[-1] == gt.MOVE_PROMPT and h.mode.menu_state().busy, "moving")
+check(h.panels[0].shown and h.panels[0].kind == "move", "the panel is shown for a move")
 check(not h.mode.menu_state().marking_grid, "no Done / Cancel items when moving")
 check(not any(e[0] == "zoom" for e in h.log if isinstance(e, tuple)), "no zoom to the tick")
 click(h, 220.0)
@@ -243,6 +273,7 @@ check(h.status[-1] == gt.TOO_CLOSE, "too close to the next point")
 click(h, 105.0)
 check(h.status[-1] == gt.TOO_CLOSE, "too close to the previous point")
 click(h, 170.0)
+check(not h.panels[0].shown, "the panel goes when the move is done")
 check(grid(h) == [(0.0, 100.0), (-2.0, 170.0), (-4.0, 200.0)], f"moved {grid(h)}")
 check(h.committed == ["Grid tangent moved."] and tool.state is gt.GridState.IDLE, "move finished")
 check("fit" not in h.log, "no zooming back")
@@ -282,12 +313,14 @@ tool.start_move(1)
 check(h.mode.grid_gauge().center_plate_V == base_points_center(h, 1), "a move starts at the point")
 redraws = h.redraws
 h.mode.hover(PF(*at(170.0)))
+check(abs(h.mode.grid_gauge().center_plate_V - 150.0) < 0.01 and h.redraws == redraws, "no engage key: no effect")
+slide_to(h, 170.0)
 gauge = h.mode.grid_gauge()
 check(gauge is not None and abs(gauge.center_plate_V - 170.0) < 0.01, f"gauge {gauge}")
 check(gauge.length == 160.0, f"40% of the shorter side: {gauge.length}")
 line_dir = (0.2, 0.325)  # the load line on the screen: 0.2 px per V to the right, 0.325 px per V down
 check(abs(gauge.theta - gg.theta_of(cal, 0.25)) < 1e-9, "a move starts at the stored tangent")
-h.mode.hover(PF(*at(170.0)))
+slide_to(h, 170.0)
 check(h.redraws == redraws + 1, "redrawn only when the gauge changes")
 h.mode.pointer_left_viewport()
 check(h.mode.grid_gauge() is not None, "the gauge stays when the pointer leaves (the panel's buttons use it)")
@@ -320,6 +353,7 @@ def watching(**kw):
 gt.ask_numbers_or_extra = watching
 [e for e in entries if e.text == "Add grid tangent here"][0].slot()
 check(tool.state is gt.GridState.ADDING and tool.active and h.status[-1] == gt.ADD_PROMPT, "a session starts")
+check(h.panels[0].shown and h.panels[0].kind == "add" and h.panels[0].control == gt.SLIDE, "the panel for an add")
 check(abs(h.mode.grid_gauge().center_plate_V - 125.0) < 0.01, "the gauge starts where it was asked for")
 check(asked == [] and h.mode.context_menu_entries(on_line) == [], "no popup yet, no right-click menu")
 click_raw(h, 125.0)
@@ -331,7 +365,7 @@ check(grid(h) == [(0.0, 100.0), (-1.0, 125.0), (-2.0, 150.0), (-4.0, 200.0)], f"
 check(asked[0][0] == "" and asked[0][2] is None, "empty box, no Done button")
 check(h.committed[-1] == "Grid tangent added.", "committed")
 check(probes[-1][-5.0] == "Must be between 0 V and -2 V." and probes[-1][-1.0] is None, f"range {probes[-1]}")
-check(tool.state is gt.GridState.IDLE and tool.gauge() is None, "back to idle")
+check(tool.state is gt.GridState.IDLE and tool.gauge() is None and not h.panels[0].shown, "back to idle, panel gone")
 added = h.doc.load_line.grid_tangents[1]
 check(added.slope_mA_per_V != 0.25, "the added tangent has its own slope")
 
@@ -342,6 +376,7 @@ click(h, 260.0)
 check(len(h.committed) == n and len(grid(h)) == 4, "a cancelled popup adds nothing")
 check(tool.state is gt.GridState.ADDING, "and the session goes on")
 check(h.mode.handle_escape() is True and tool.state is gt.GridState.IDLE and len(grid(h)) == 4, "Esc cancels")
+check(not h.panels[0].shown, "and the panel goes")
 tool.start_add(at(260.0))
 click(h, 150.0)
 check(h.status[-1] == gt.SAME_PLACE, "same place")
@@ -383,13 +418,14 @@ def start():
 
 
 def hover(h, volts):
-    h.mode.hover(PF(*at(volts)))
+    slide_to(h, volts)
 
 
 h, tool = start()
-check(tool.step("slide", 1, False) and tool.center is not None, "a step with no pointer yet finds the line's middle")
+check(tool.center is not None and abs(tool.center - 200.0) < 20.0, "a session starts at the line's middle")
+check(tool.control == gt.SLIDE and h.panels[0].control == gt.SLIDE, "in Slide")
+check(tool.step("slide", 1, False) and tool.center is not None, "a step")
 mid = tool.center
-check(abs(mid - 200.0) < 20.0, f"near the middle of the visible line: {mid}")
 hover(h, 150.0)
 first = tool.gauge().theta
 check(abs(first - gg.perpendicular(line_dir)) < 1e-9, "a marking session starts at right angles to the load line")
@@ -401,7 +437,7 @@ turned = tool.gauge().theta
 click_raw(h, 150.0)
 check(grid(h) == [(-1.0, 150.0)], "turned: placed")
 
-# turning: arrow, wheel, gesture (counterclockwise is a positive amount; the picture's y points down)
+# turning: arrow keys and panel buttons (counterclockwise is a positive amount; the picture's y points down)
 hover(h, 200.0)
 carried = tool.gauge().theta
 check(abs(carried - turned) < 1e-9, "the next crossing starts at the angle the last one had")
@@ -414,10 +450,7 @@ check(tool.step("rotate", -1, False) and abs(tool.gauge().theta - carried) < 1e-
 tool.step("rotate", 1, True)
 check(abs(tool.gauge().theta - (carried - 10 * gg.end_step(half))) < 1e-9, "Shift: ten")
 tool.step("rotate", -1, True)
-check(tool.wheel(2.0) is True and abs(tool.gauge().theta - (carried - 0.5)) < 1e-9, "the wheel")
-check(tool.rotate_gesture(-0.5) and abs(tool.gauge().theta - carried) < 1e-9, "the gesture")
-used = [h.mode.gauge_step("rotate", 1, False), h.mode.gauge_wheel(1.0), h.mode.gauge_rotate(1.0)]
-check(all(used), "through the mode")
+check(h.mode.gauge_step("rotate", 1, False) is True, "through the mode")
 tool.rotate(-(carried - tool.gauge().theta))  # (back to `carried` exactly)
 check(h.panels[0].on_step is not None, "the panel is given a step handler")
 h.panels[0].on_step("rotate", 1, False)
@@ -446,10 +479,10 @@ check(abs(gg.graph_angle(cal, tool.gauge().theta)) <= gg.GAUGE_LIMIT + 1e-9, "an
 
 # idle: nothing is used
 h = make(points=base)
-check(h.mode.gauge_step("rotate", 1, False) is False and h.mode.gauge_wheel(1.0) is False, "idle: not used")
-check(h.mode.gauge_rotate(1.0) is False and h.mode.grid_tool.step("slide", 1, False) is False, "idle: not used either")
+check(h.mode.gauge_step("rotate", 1, False) is False and h.mode.gauge_toggle() is False, "idle: not used")
+check(h.mode.grid_tool.step("slide", 1, False) is False and h.mode.handle_enter() is False, "idle: not used either")
 
-# sliding: by a step it moves along the line and holds against small pointer movements
+# sliding: by a step it moves along the line
 h, tool = start()
 hover(h, 150.0)
 x0, y0 = tool._center_screen()
@@ -459,40 +492,41 @@ check(abs(math.hypot(x1 - x0, y1 - y0) - 1.0) < 1e-6 and x1 > x0, "one pixel to 
 tool.step("slide", -1, True)
 x2, y2 = tool._center_screen()
 check(abs(math.hypot(x2 - x1, y2 - y1) - 10.0) < 1e-6 and x2 < x1, "Shift: ten pixels, to the left")
-pinned = tool.center
-here = (at(150.0)[0] + 2.0, at(150.0)[1])
-h.mode.hover(PF(*here))
-check(tool.center == pinned, "a slid center holds while the pointer barely moves")
-answers[:] = [(-1.0, False)]
-tool.rotate(1.0)
-h.mode.on_click(PF(*here))
-check(abs(h.doc.load_line.grid_tangents[0].plate_V - pinned) < 1e-9, "a click places it at the slid center")
-tool.step("slide", 1, True)
-pinned = tool.center
-h.mode.hover(PF(at(150.0)[0] + 30.0, at(150.0)[1]))
-check(tool.center != pinned, "then the pointer takes over once it moves")
 
-# Option: the center stays and the line aims at the pointer
+# the mouse: only with the engage key held; Slide moves the center, Turn aims the line; Tab, a right-click or the
+# panel switch; a click accepts the gauge where it is, not where the pointer is
 h, tool = start()
-hover(h, 150.0)
-center = tool.center
-h.option = True
-pointer = (at(150.0)[0] + 60.0, at(150.0)[1] - 80.0)
-h.mode.hover(PF(*pointer))
-check(tool.center == center, "the center is frozen")
-aimed = gg.aim(tool._center_screen(), pointer)
+slide_to(h, 150.0)
+center, theta = tool.center, tool.gauge().theta
+far = (at(250.0)[0], at(250.0)[1] - 40.0)
+h.mode.hover(PF(*far))
+check(tool.center == center and tool.gauge().theta == theta, "without the engage key the pointer does nothing")
+check(h.mode.gauge_toggle() is True and tool.control == gt.TURN and h.panels[0].control == gt.TURN, "Tab: Turn")
+h.engage = True
+h.mode.hover(PF(*far))
+check(tool.center == center, "Turn: the center stays")
+aimed = gg.aim(tool._center_screen(), far)
 check(abs(tool.gauge().theta - gg.clamp(cal, aimed)) < 1e-9, "the line points at the pointer")
-answers[:] = [(-1.0, False)]
-h.mode.on_click(PF(*pointer))
-placed = h.doc.load_line.grid_tangents[0]
-check(placed.plate_V == center, "placed at the frozen center")
-check(abs(placed.slope_mA_per_V - gg.slope_of(cal, gg.clamp(cal, aimed))) < 1e-9, "the stored slope is the aimed one")
-h.option = False
-h.mode.hover(PF(*pointer))
-check(tool.center != center, "without Option the center follows the pointer again")
-h.option = True
+h.engage = False
+h.mode.hover(PF(0.0, 0.0))
+check(abs(tool.gauge().theta - gg.clamp(cal, aimed)) < 1e-9, "released: it stays")
+check(tool.toggle_control() is True and tool.control == gt.SLIDE, "toggled back")
+h.panels[0].on_control(gt.TURN)
+check(tool.control == gt.TURN, "the panel's column head chooses too")
+h.engage = True
 h.mode.hover(PF(*tool._center_screen()))
 check(abs(tool.gauge().theta - gg.clamp(cal, aimed)) < 1e-9, "a pointer on the center gives no direction")
+h.engage = False
+answers[:] = [(-1.0, False)]
+h.mode.on_click(PF(5.0, 5.0))  # (the pointer is somewhere else altogether)
+placed = h.doc.load_line.grid_tangents[0]
+check(placed.plate_V == center, "placed at the center, not at the pointer")
+check(abs(placed.slope_mA_per_V - gg.slope_of(cal, gg.clamp(cal, aimed))) < 1e-9, "the stored slope is the aimed one")
+check(tool.control == gt.SLIDE and h.panels[0].control == gt.SLIDE, "the next point starts in Slide")
+
+# Tab and a right-click are not ours when nothing is being picked
+h = make(points=base)
+check(h.mode.gauge_toggle() is False, "idle: no toggle")
 
 # moving a crossing: it starts at its tangent, and has to be turned again
 h = make(points=base)

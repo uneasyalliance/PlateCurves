@@ -59,7 +59,7 @@ from .style import (
         LOAD_LINE_GLOW_COLOR,
         LOAD_LINE_GLOW_WIDTHS,
         LOAD_LINE_WIDTH,
-        MARKER_COLOR,
+        GAUGE_COLOR,
         POWER_CURVE_COLOR,
         POWER_CURVE_WIDTH,
         Z_OPERATING_POINT,
@@ -435,7 +435,7 @@ class OverlayRenderer:
         for side in (-1.0, 1.0):
             for color, width, z in (
                     (GAUGE_HALO_COLOR, GAUGE_HALO_WIDTH, Z_GRID_TICK - 0.01),  # (a pale band under the line)
-                    (MARKER_COLOR, GAUGE_WIDTH, Z_GRID_TICK)):
+                    (GAUGE_COLOR, GAUGE_WIDTH, Z_GRID_TICK)):
                 arm = QGraphicsLineItem(
                         side * near * ux,
                         side * near * uy,

@@ -71,7 +71,7 @@ class MainWindow(QMainWindow):
         self.overlay = OverlayRenderer(self.scene)  # draws axes, load line and max power curve
         self.label_drag = LabelDrag(self)  # moving a label by press-and-hold, then drag
         self.view.label_drag = self.label_drag
-        self.view.gauge_input = self  # the keys, wheel and rotate gesture that turn the tangent gauge
+        self.view.gauge_input = self  # the keys and right-click that slide and turn the tangent gauge
         self.view.clicked.connect(self._on_click)
         self.view.hovered.connect(self._on_hover)
         self.view.pointer_left.connect(self.view.hide_tip)
@@ -246,18 +246,16 @@ class MainWindow(QMainWindow):
     def gauge_step(self, kind: str, direction: int, fast: bool) -> bool:
         return self.mode.gauge_step(kind=kind, direction=direction, fast=fast)
 
-    def gauge_wheel(self, notches: float) -> bool:
-        return self.mode.gauge_wheel(notches)
-
-    def gauge_rotate(self, degrees_ccw: float) -> bool:
-        return self.mode.gauge_rotate(degrees_ccw)
+    def gauge_toggle(self) -> bool:
+        return self.mode.gauge_toggle()
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         if event.key() == Qt.Key.Key_Escape and (self.label_drag.handle_escape() or self.mode.handle_escape()):
             event.accept()
             return
 
-        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and self.mode.handle_enter():
+        finish = bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier)  # (Cmd on macOS)
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and self.mode.handle_enter(finish=finish):
             event.accept()
             return
 
