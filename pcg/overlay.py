@@ -382,6 +382,7 @@ class OverlayRenderer:
             dot.setPen(cosmetic_pen(color=BIAS_DOT_RING_COLOR, width=BIAS_DOT_RING_WIDTH))
         else:
             dot.setPen(QPen(Qt.PenStyle.NoPen))
+
         dot.setBrush(QBrush(LOAD_LINE_COLOR))
         dot.setZValue(Z_BIAS_POINT)
         self.scene.addItem(dot)

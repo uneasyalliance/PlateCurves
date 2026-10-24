@@ -77,4 +77,5 @@ def kind_for_path(path: str) -> FileKind:
     for kind in SAVED_KINDS:
         if low.endswith(kind.ext):
             return kind
+
     return IMAGE_FILE

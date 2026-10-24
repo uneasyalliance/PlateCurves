@@ -152,6 +152,7 @@ class DefineAxesTool:
             x, y = "high", self.pending["oy"]
         else:
             x, y = self.pending["ox"], "low"
+
         self.owner.view.animate_to(
                 x=x,
                 y=y,
@@ -222,6 +223,7 @@ class DefineAxesTool:
             if abs(length) < self._min_axis_length(step):
                 QMessageBox.warning(host, "Define axes", AXIS_TOO_SHORT)
                 return
+
         marker = owner.items.marker(pt)
         near, clearance = owner.popup_anchor(pt)  # popups must not cover the point
 
@@ -414,6 +416,7 @@ class SelectNewTool:
                 host.doc.axes = accepted
                 changed = " and its values changed" if accepted != candidate else ""
                 host.commit(message=f"{name} moved{changed}.  {SELECT_NEW_WARNINGS[which]}")
+
         host.animate_to_fit()  # back to the whole image
 
 
@@ -575,6 +578,7 @@ class AxisTool:
         else:
             title, units = AXIS_POINT_STEPS[1]
             fields = [(f"{units}:", repr(float(axes.y1)))]
+
         vals = ask_numbers(
                 parent=self.host,
                 title=title,

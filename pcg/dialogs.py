@@ -159,6 +159,7 @@ def ask_save_template_first(parent: QWidget, name: str) -> QMessageBox.StandardB
     for answer in (buttons.Save, buttons.Discard):
         if clicked is box.button(answer):
             return answer
+
     return buttons.Cancel  # the Cancel button, Esc or closing the window
 
 

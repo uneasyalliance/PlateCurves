@@ -24,6 +24,7 @@ def mouse_help_rows(platform: str) -> list[tuple[str, str | None]]:
         rows.append(("Pinch", "Zoom (precision touchpads)"))
     else:
         rows.append(("Pinch", "Zoom (if your desktop passes pinch gestures on)"))
+
     return rows
 
 

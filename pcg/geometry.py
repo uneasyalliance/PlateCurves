@@ -13,6 +13,7 @@ def nice_step(span: float, target: int = 8) -> float:
     for m in (1, 2, 5, 10):
         if raw <= m * mag:
             return m * mag
+
     return 10 * mag
 
 

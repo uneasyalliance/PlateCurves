@@ -28,6 +28,7 @@ def _outside_range(low: AxisValue, high: AxisValue, unit: str) -> OffGraphCheck:
             return None
 
         return f"That {noun} would be completely off the graph (which covers {lo:g} to {hi:g} {unit})."
+
     return check
 
 

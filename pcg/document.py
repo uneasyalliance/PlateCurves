@@ -101,6 +101,7 @@ class Document:
             base_template = data.get("template_path", default.base_template)
         else:
             base_template = os.path.abspath(path)
+
         return cls(
                 image_path=data["image_path"],
                 image_sha256=data["image_sha256"],

@@ -176,5 +176,6 @@ class LoadLine:
             expected = self.current_ma
         else:
             expected = (self.b_plus_v - point.plate_V) / self.ra_kohm
+
         scale = max(1.0, abs(expected), abs(point.plate_mA))
         return abs(point.plate_mA - expected) <= ON_LINE_TOLERANCE * scale

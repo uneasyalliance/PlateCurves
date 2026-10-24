@@ -48,10 +48,18 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
     is never split just for its own sake: `QColor(170, 170, 170, 130)`, `for m in (1, 2, 5, 10)`.
   - Subscripts (`tuple[float, float, float, float]`) are not split by the item count.
   - A condition or expression that is too long breaks before `and`, `or` or `|`, the lines at the same indent.
-  - Blank line after an early `return`; after a `raise` that is not at the end of a function; after a whole
-    try/except (after its last clause) that is not at the end of a function.
-  - An if/elif/else chain next to another chain, a plain `if`, or a `for`/`while`/`try` has a blank line between
-    them. Consecutive plain `if`s (no elif/else) need none, unless the first ends in `return`/`raise`.
+  - Every `return` and `raise` is followed by a blank line (after its last line, if it spans several), whatever
+    follows, including the statement after the block it ends, and the end of a function (a blank line follows every
+    function, a nested one too). The only exceptions: the end of the file, and a next line that continues the
+    statement's chain (`else`, `elif`, `except`, `finally`, `case`; the chain is one unit and the blank line goes
+    after all of it). A whole try/except (after its last clause) is followed by a blank line too, unless it is at the
+    end of a function. `with` and `match` behave like loops in the rules below.
+  - An if/elif/else chain (any `if` with an `else` or `elif`) is followed by a blank line, whatever comes next
+    (another chain, a plain `if`, a loop, `try`, `return`, an ordinary statement), unless it is the last statement of
+    its block. A chain next to another chain, a plain `if`, or a `for`/`while`/`try` has a blank line between them.
+    Chains nested inside a branch of another `if` need no blank line before or after (the nesting sets them off).
+    Consecutive plain `if`s (no elif/else) need none, unless the first ends in `return`/`raise`.
+    The blank-line rules are applied to `pcg/`; existing test scripts are not reformatted for them.
 - **Type hints** on every function in `pcg/` (parameters and return, `-> None` included), in the `X | None` style.
   Shared shapes are aliases in `pcg/aliases.py` (`Point`, `Rect`, `Anchor`, `JsonDict`). Qt-facing modules use
   `from __future__ import annotations` and import `MainWindow` / `GraphView` only under `TYPE_CHECKING`. An attribute
@@ -118,6 +126,9 @@ Tests: `tests/run_all.py` runs each `tests/test_*.py` as a script (module-level 
 "ALL OK") against a stand-in for Qt; `python tests_qt/test_real_qt.py` runs the real window against
 real PySide6, headless (needs PySide6; never run in the sandbox, so run it locally); the Qt-free tests
 (`test_axis_calibration.py`, `test_display.py`, `test_labels.py`, `test_electrical_limits.py`, `test_file_validation.py`, `test_geometry.py`) assert PySide6 is never imported.
+New or substantially extended test scripts keep going after a failed check: a `check(condition, message)` helper
+records the failure (file, line, message) and carries on, stops reporting after 20 failures, prints a count, and
+exits non-zero at the end. (Older scripts still stop at their first failed `assert`.)
 
 Refactors done: load line tool, define / select-new tools, temp items, `_on_hover` split,
 `validate_document` flattened, `ViewAnimator`, modes (with their tools and menu rules).

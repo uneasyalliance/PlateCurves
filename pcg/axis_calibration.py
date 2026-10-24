@@ -220,6 +220,7 @@ def axes_acceptable(
     for x, y in ((axes.ox, axes.oy), axes.x_end(), axes.y_end()):
         if not (0 <= x <= width and 0 <= y <= height):
             return False
+
     if lengths and (axes.x_len < MIN_AXIS_FRACTION * width or abs(axes.y_len) < MIN_AXIS_FRACTION * height):
         return False
 

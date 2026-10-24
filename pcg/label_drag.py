@@ -128,6 +128,7 @@ class LabelDrag:
             self._finish()
         else:
             self._end()
+
         return True
 
     def handle_escape(self) -> bool:

@@ -251,6 +251,7 @@ class ImageMode(EmptyMode):
                         enabled=d.axes is not None)
             else:
                 first = MenuEntry(limit.remove_text, lambda limit=limit: self.remove_limit(limit))
+
             show = MenuEntry(
                     limit.show_text,
                     lambda limit=limit: self.toggle_limit_visible(limit),
