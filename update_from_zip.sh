@@ -75,8 +75,11 @@ echo "Removed $DEST_ZIP"
 # --- Run checks --------------------------------------------------------------
 cd "$TARGET_DIR" || die "could not cd into '$TARGET_DIR'"
 
+echo "------- run_all.py -----------"
 python3 tests/run_all.py
+echo "------- test_real_qt.py ------"
 python3 tests_qt/test_real_qt.py
+echo "------- mypy -----------------"
 mypy plate_curve_grapher.py
-
-echo "All steps completed successfully."
+echo "------------------------------"
+echo "All steps completed."
