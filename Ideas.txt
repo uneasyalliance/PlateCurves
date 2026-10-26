@@ -1,0 +1,40 @@
+Features
+--------
+
+popup to enter valve designation, type (triode/pentode) valve limits
+
+When load line is complete with grid voltage tangents and operating point:
+- data readout will show Amplification factor, gm and plate resistance.
+- user may specify a cathode resistor
+
+allow user to enter cathode resistor
+- this will calculate a bias point
+
+- cathode load line
+  define 2 points either side of load line on grid voltage curves
+
+- allow calculating distortion with a load line, operating point
+  input or output signal voltage
+  see: jacmusic.com for harmonic distortion calculations
+
+- AC load line
+
+- output impedance calculation
+
+Program Structure
+-----------------
+File for defining user facing stings
+  - categorize, w/ subcategories
+
+User preferences
+
+Separate constants:
+  - user preferences
+  - program constants (not user options)
+
+- panel on the side for data and prompts
+
+General
+-------
+simplify CLAUDE.md
+simplify python structuring rules
