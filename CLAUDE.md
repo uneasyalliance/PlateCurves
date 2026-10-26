@@ -101,7 +101,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   `ELECTRICAL_LIMITS` table: max power, voltage, current), `label_drag` (press-and-hold label moving), `grid_rules`
   (rules for the grid tangents), `grid_geometry` (tick and label directions), `gauge_geometry` (the tangent gauge:
   angles, slopes in data units, the `Gauge` that is drawn), `graph_data` (`graph_data_groups`: the groups of the data readout in the
-  side panel), `labels` (`LabelRef`: which label, and reading / changing its display data), `limit_geometry` (where the
+  side panel; `readout_info`: the explanations behind the info icons), `tube_calc` (the small-signal values), `labels` (`LabelRef`: which label, and reading / changing its display data), `limit_geometry` (where the
   limits are; which one is under the pointer), `display` (`Visibility`, `Placement`, `Background`, `ElementDisplay`,
   `LabelDisplay`), `load_line_model` (`LoadLine`: the DC load line and its calculations, all in terms of the plate
   voltage along the line; `GridTangent`: `grid_V`, `plate_V`, `slope_mA_per_V`), `document` (`Document`,
@@ -111,7 +111,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
 - Wording: the package `STR` (`general`, `domain`, `help`; imports no Qt).
 - Type aliases: `aliases`.
 - Qt helpers: `style` (colors, `cosmetic_pen`, the `Z_*` stacking order of scene items), `shortcuts` (`SC_*`),
-  `help_text` (help rows), `dialogs` (`ask_numbers`, `place_popup`, `show_help_table`), `graph_view` (`GraphView`,
+  `help_text` (help rows), `dialogs` (`ask_numbers`, `place_popup`, `show_help_table`), `info_icon` (`InfoIcon`, `InfoPopup`: the readout's info icons), `graph_view` (`GraphView`,
   input handling, zoom limits), `view_animation` (`ViewAnimator`: the automatic zoom / pan), `recent`
   (`RecentFiles`), `files` (reading/writing images, templates, graphs, with message boxes parented on `parent`).
 - Parts of the window: `overlay` (`OverlayRenderer`: axes, electrical limits, load line drawing),

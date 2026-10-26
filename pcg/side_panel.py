@@ -1,7 +1,7 @@
 """The panel to the right of the graph: a data readout (top) and instructions (bottom), two sections of equal height.
 
-The readout shows the values worth reading off the graph in groups: a bold heading above a two-column table (name,
-value) for each group, or nothing. The
+The readout shows the values worth reading off the graph in groups: a bold heading above a table (name, value, and an
+info icon beside each calculated value) for each group, or nothing. The
 instructions section shows the prompt of the tool that is running (what to click, what Esc does) or, while grid
 tangents are marked, the grid tangent panel; with neither it shows a hint for what to do next. Informational messages
 are not here: they go to the status line."""
@@ -11,11 +11,13 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
 
-from .graph_data import Groups
+from .graph_data import Groups, Info
+from .info_icon import ICON_SIZE, InfoIcon
 
 SIDE_PANEL_WIDTH = 340
 SECTION_MARGIN = 8
-READOUT_SIDE_MARGIN = SIDE_PANEL_WIDTH // 6  # the readout's margin left and right: 1/6 of the panel's width
+READOUT_LEFT_MARGIN = SIDE_PANEL_WIDTH // 8  # the readout's margin on the left: 1/8 of the panel's width
+READOUT_RIGHT_MARGIN = 8  # (small: the longest rows, with their info icon, need the room)
 ROW_SPACING = 2  # between the rows of a table, and between a heading and its table
 HEADING_COLOR = "#1f3a6e"  # dark blue
 BACKGROUND = "#fbf6e9"  # pale warm cream (both sections)
@@ -55,12 +57,14 @@ class SidePanel(QWidget):
         readout_body = QWidget()
         readout_layout = QVBoxLayout(readout_body)
         readout_layout.setContentsMargins(
-                READOUT_SIDE_MARGIN,
+                READOUT_LEFT_MARGIN,
                 SECTION_MARGIN,
-                READOUT_SIDE_MARGIN,
+                READOUT_RIGHT_MARGIN,
                 SECTION_MARGIN)
         self._readout_layout = readout_layout
         self._groups: Groups = []
+        self._info: Info = {}
+        self._icons: list[InfoIcon] = []
         self._tables: list[tuple[QLabel, list[tuple[QLabel, QLabel]]]] = []
 
         self._instructions_body = QWidget()
@@ -88,13 +92,15 @@ class SidePanel(QWidget):
         outer.addWidget(_section("instructions", self._instructions_body), 1)
 
     # ------------------------------------------------- the data readout
-    def set_readout(self, groups: Groups) -> None:
-        """Show these groups (heading, rows of (name, value)) in the readout; an empty list shows nothing. The
-        tables are rebuilt only if the content changed."""
-        if groups == self._groups:
+    def set_readout(self, groups: Groups, info: Info) -> None:
+        """Show these groups (heading, rows of (name, value)) in the readout; an empty list shows nothing. A row
+        whose name is in `info` gets an info icon that shows that explanation. The tables are rebuilt only if the
+        content changed."""
+        if groups == self._groups and info == self._info:
             return
 
         self._groups = [(heading, list(rows)) for heading, rows in groups]
+        self._info = dict(info)
         layout = self._readout_layout
         while layout.count():
             item = layout.takeAt(0)
@@ -103,6 +109,7 @@ class SidePanel(QWidget):
                 widget.deleteLater()
 
         self._tables = []
+        self._icons = []
         for heading, rows in self._groups:
             heading_label = QLabel(heading)
             heading_label.setObjectName("heading")
@@ -130,8 +137,14 @@ class SidePanel(QWidget):
                 value_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                 grid.addWidget(name_label, number, 0)
                 grid.addWidget(value_label, number, 1)
+                if name in info:
+                    icon = InfoIcon(name=name, text=info[name])
+                    grid.addWidget(icon, number, 2)
+                    self._icons.append(icon)
+
                 cells.append((name_label, value_label))
             grid.setColumnStretch(0, 1)
+            grid.setColumnMinimumWidth(2, ICON_SIZE)  # (the icon's column is always there, so the values line up)
             stack.addWidget(table)
             layout.addWidget(group)
             self._tables.append((heading_label, cells))
@@ -144,6 +157,10 @@ class SidePanel(QWidget):
             rows = [(name.text(), value.text()) for name, value in cells]
             groups.append((heading.text(), rows))
         return groups
+
+    def readout_info_icons(self) -> Info:
+        """The explanation behind each info icon of the readout, by the name of its row."""
+        return {icon.name: icon.text for icon in self._icons}
 
     def readout_headings_bold(self) -> bool:
         """True if every heading is bold and no table cell is."""

@@ -410,6 +410,12 @@ operating = line2.operating_point_plate_V
 assert operating is not None and abs(operating - 250) < 1.5 and abs(line2.current_at(operating) - 25) < 1.0, operating
 assert line2.spans(operating) and win2.doc.modified and circles(win2) == 1
 assert operating_readout(win2) == line2.readout_rows(a2, operating)  # the data readout beside the graph
+# the plate current is calculated, so it has an info icon (Eb, Ra and B+ are picked or entered: none); a click opens it
+assert list(win2.side_panel.readout_info_icons()) == [STR.READOUT_IP], win2.side_panel.readout_info_icons()
+icon = win2.side_panel._icons[0]
+icon.show_explanation()
+assert icon._popup is not None and icon._popup.isVisible()
+icon._popup.close()
 assert win2.side_panel.prompt() == ""  # (the prompt went when the point was set)
 assert win2.view.geometry().right() < win2.side_panel.geometry().left()  # the panel is right of the graph
 assert not any(i.text().startswith("Vp") for i in win2.scene.items() if isinstance(i, QGraphicsSimpleTextItem))

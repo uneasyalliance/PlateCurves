@@ -42,7 +42,7 @@ from .files import (
         report_display_error,
         write_document)
 from .geometry import default_window_size
-from .graph_data import graph_data_groups
+from .graph_data import graph_data_groups, readout_info
 from .graph_view import GraphView
 from .help_text import keyboard_help_rows, mouse_help_rows
 from .aliases import Point
@@ -124,7 +124,10 @@ class MainWindow(QMainWindow):
 
     def _update_side_panel(self) -> None:
         """The data readout, and the hint for what to do next (shown when no tool is running)."""
-        self.side_panel.set_readout(graph_data_groups(doc=self.doc, operating_preview=self.mode.operating_preview()))
+        preview = self.mode.operating_preview()
+        self.side_panel.set_readout(
+                groups=graph_data_groups(doc=self.doc, operating_preview=preview),
+                info=readout_info(doc=self.doc, operating_preview=preview))
         idle = self.mode.activity() is Activity.IDLE
         hint = idle_hint(doc=self.doc, image_open=self.image is not None) if idle else ""
         self.side_panel.set_hint(hint)

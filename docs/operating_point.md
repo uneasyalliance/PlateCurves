@@ -20,6 +20,6 @@
   visible segment, so it works in any space.
 - Drawing: a dot in the load line's color, `OPERATING_DOT_DIAMETER` (3 line widths) screen pixels, `Z_OPERATING_POINT`
   (`OverlayRenderer._draw_operating_point`, `redraw(operating_preview=)`; while the load line is highlighted the dot
-  gets a white ring, `OPERATING_DOT_RING_*`). The rows `Vp` | `... V` and `Ip` | `... mA` are the "Operating Point" table of the data readout of the side panel (see
+  gets a white ring, `OPERATING_DOT_RING_*`). The rows `Eb` | `... V` and `Ib` | `... mA` (Ib has an info icon) are the "Operating Point" table of the data readout of the side panel (see
   `docs/side_panel.md`), always present; the same text with the preview while picking. Hovering within `OPERATING_HIT_PIXELS` of the dot
   shows the tooltip `Operating point: ...`.

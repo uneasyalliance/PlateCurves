@@ -14,9 +14,13 @@ tangent 1, and t = (Eb - plate_V0) / (plate_V1 - plate_V0):
                         running its tangent out to Eb: Ik = current_at(plate_Vk) + slopek (Eb - plate_Vk)   (mA/V)
   amplification    mu = gm rp
   output impedance Zout = rp in parallel with Ra (rp alone for a constant current load line)
-  unloaded gain    A = -gm Zout (= -mu Ra / (rp + Ra)); no load but the load line's own; negative: the stage inverts
-  gain from curves = (plate_V1 - plate_V0) / (grid_V1 - grid_V0), read off the two crossings alone, which should be
-                        close to A (a check on the tangents)."""
+  small-signal gain A = -gm Zout (= -mu Ra / (rp + Ra)); no load but the load line's own ("unloaded"); negative: the
+                        stage inverts
+  swing gain       = (plate_V1 - plate_V0) / (grid_V1 - grid_V0), read off the two crossings alone, which should be
+                        close to A (a check on the tangents).
+
+The numbers that go into these (the interpolated slope, the two curves' currents at the operating point, ...) are kept
+in `SmallSignal` too, so that they can be shown (the readout's explanations) and drawn (the interpolated tangent)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -29,15 +33,23 @@ from .load_line_model import GridTangent, LoadLine
 class SmallSignal:
     """The values at an operating point; None where they can't be calculated (a slope that is not positive)."""
 
+    plate_V: float  # the operating point
     grid_V_first: float  # the grid voltages of the two curves the point is between: the higher one first
     grid_V_second: float
+    plate_V_first: float  # where the load line crosses those two curves
+    plate_V_second: float
+    fraction: float  # how far the operating point is from the first crossing to the second (0..1)
+    slope_mA_per_V: float  # of the plate curve at the operating point: the two tangents' slopes, interpolated
+    current_first_mA: float  # of each of the two curves at the operating point's plate voltage (its tangent run out)
+    current_second_mA: float
+    ra_kohm: float | None  # None for a constant current load line
     grid_bias_V: float
     plate_resistance_kohm: float | None
     transconductance_mA_per_V: float | None
     amplification_factor: float | None
     output_impedance_kohm: float | None
-    unloaded_gain: float | None
-    gain_from_curves: float | None
+    small_signal_gain: float | None
+    swing_gain: float | None
 
 
 def bracketing(points: list[GridTangent], plate_V: float) -> tuple[GridTangent, GridTangent] | None:
@@ -84,12 +96,20 @@ def small_signal(line: LoadLine, plate_V: float) -> SmallSignal | None:
 
     gain = -gm * zout if gm is not None and zout is not None else None
     return SmallSignal(
+            plate_V=plate_V,
             grid_V_first=first.grid_V,
             grid_V_second=second.grid_V,
+            plate_V_first=first.plate_V,
+            plate_V_second=second.plate_V,
+            fraction=t,
+            slope_mA_per_V=slope,
+            current_first_mA=current_first,
+            current_second_mA=current_second,
+            ra_kohm=None if line.is_constant_current() else line.ra_kohm,
             grid_bias_V=grid_bias,
             plate_resistance_kohm=rp,
             transconductance_mA_per_V=gm,
             amplification_factor=mu,
             output_impedance_kohm=zout,
-            unloaded_gain=gain,
-            gain_from_curves=from_curves)
+            small_signal_gain=gain,
+            swing_gain=from_curves)

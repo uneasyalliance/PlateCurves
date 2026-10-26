@@ -7,12 +7,22 @@
   gets narrower).
 - Two sections of equal height (equal stretch, each a scroll area so that neither asks for more room), no labels, each
   on the same pale cream background (`BACKGROUND`):
-  - **Data readout** (top): `SidePanel.set_readout(groups)`. `MainWindow.redraw_overlays` sets it every time from
+  - **Data readout** (top): `SidePanel.set_readout(groups, info)`. `MainWindow.redraw_overlays` sets it every time from
     `graph_data.graph_data_groups(doc, operating_preview)` (a list of `(heading, rows)`, rows are `(name, value)`;
     units are in the value, e.g. "12.5 W"), so it follows edits, file opening and closing, and the preview while the
     operating point is being chosen. Always shown; there is no show / hide setting. Each group is a bold heading
     (`QLabel#heading`) above its own two-column table (`QGridLayout`: names left, values right-aligned, regular
-    weight); the tables are rebuilt only when the content changed. Groups, in this order, each only when it has data:
+    weight, and an info icon in a third column, always reserved so that the values line up); the tables are rebuilt
+    only when the content changed. The readout's margins are `READOUT_LEFT_MARGIN` (1/8 of the panel) and
+    `READOUT_RIGHT_MARGIN` (8 px): the longest row ("Small-signal gain" with its value and icon) needs the room.
+    **Info icons** (`pcg/info_icon.py`): every calculated row has a small circled "i" (`InfoIcon`, painted by hand, not a
+    glyph) in the third column: Ib, and the Small-Signal Values rows. Values the user entered or picked (Max power /
+    voltage / current, Ra, B+, Constant current, Eb) have none. Clicking opens an `InfoPopup` (a Qt popup window, so a
+    click elsewhere closes it): the row's name in bold, what the value is, its formula, and the formula with this
+    graph's numbers in it (just the first two where a value can't be calculated). The texts are `STR.READOUT_INFO_*`;
+    `graph_data.readout_info(doc, operating_preview)` builds them by row name (so the names are unique across groups)
+    and `set_readout` shows an icon for each row whose name is in that dict. Tests read the icons back with
+    `readout_info_icons()`. Groups, in this order, each only when it has data:
     (1) Electrical Limits (the limits that are defined, hidden ones too, in the `ELECTRICAL_LIMITS` order: Max power,
     Max voltage, Max current); (2) Load Line (`Ra`, `B+`, or `Constant current`); (3) Operating Point (`Eb`, `Ib`, from
     `LoadLine.readout_rows`); (4) Small-Signal Values (only when the operating point is between two grid voltage

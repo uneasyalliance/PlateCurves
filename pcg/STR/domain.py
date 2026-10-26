@@ -107,6 +107,12 @@ def gain(ratio: float) -> str:
     return f"{significant(ratio)} ({significant(20 * _log10(abs(ratio)))} {UNIT_DECIBEL})"
 
 
+def operand(number: float) -> str:
+    """A calculated number for a formula with the numbers put in, in brackets if it is negative: "(-3)", "2.5"."""
+    text = significant(number)
+    return f"({text})" if text.startswith("-") else text
+
+
 def curves_between(first_grid_V: float, second_grid_V: float) -> str:
     """The grid voltages of the two curves an operating point is between: "-4 V, -6 V"."""
     return READOUT_CURVES_VALUE.format(first=volts(first_grid_V), second=volts(second_grid_V))
@@ -326,16 +332,65 @@ READOUT_CONSTANT_CURRENT = "Constant current"
 READOUT_VP = "Eb"
 READOUT_IP = "Ib"
 READOUT_HEADING_SMALL_SIGNAL = "Small-Signal Values"
-READOUT_CURVES = "Between curves"
+READOUT_INTERPOLATED = "Interpolated between:"
 READOUT_CURVES_VALUE = "{first}, {second}"
 READOUT_EC = "Ec"
 READOUT_RP = "rp"
 READOUT_GM = "gm"
 READOUT_MU = "\u03bc"
 READOUT_ZOUT = "Zout"
-READOUT_UNLOADED_GAIN = "Unloaded gain"
-READOUT_CURVE_GAIN = "Gain from curves"
+READOUT_SMALL_SIGNAL_GAIN = "Small-signal gain"
+READOUT_SWING_GAIN = "Swing gain"
 READOUT_UNAVAILABLE = "\u2014"
+# The explanations behind the info icons of the readout: what the value is, then its formula (after the line break);
+# the "numbers" version is the formula with the graph's values filled in (shown when they can all be calculated)
+READOUT_INFO_IB = (
+        "The plate current at the operating point: the load line's current at the plate voltage Eb.\n"
+        "Ib = (B+ - Eb) \u00f7 Ra")
+READOUT_INFO_IB_NUMBERS = "Ib = ({b_plus} - {eb}) \u00f7 {ra} = {ib}"
+READOUT_INFO_IB_CONSTANT = "The plate current of the constant current load line: the same at every plate voltage."
+READOUT_INFO_INTERPOLATED = (
+        "The two grid voltage tangents on either side of the operating point. Only these two are used: the values "
+        "below are interpolated between them and never extrapolated beyond them.")
+READOUT_INFO_EC = (
+        "The grid bias at the operating point, found by interpolating along the load line between the two curves "
+        "(1 and 2 are the curves, the one with the lower plate voltage first).\n"
+        "Ec = Ec1 + t \u00d7 (Ec2 - Ec1), where t = (Eb - Eb1) \u00f7 (Eb2 - Eb1)")
+READOUT_INFO_EC_NUMBERS = (
+        "t = ({eb} - {eb_first}) \u00f7 ({eb_second} - {eb_first}) = {t}\n"
+        "Ec = {ec_first} + {t} \u00d7 ({ec_second} - {ec_first}) = {ec}")
+READOUT_INFO_RP = (
+        "The plate resistance: the inverse of the slope of the plate curve at the operating point (the two tangents' "
+        "slopes, interpolated).\n"
+        "rp = 1 \u00f7 slope")
+READOUT_INFO_RP_NUMBERS = "rp = 1 \u00f7 {slope} = {rp}"
+READOUT_INFO_GM = (
+        "The transconductance: the change in plate current for one volt of grid voltage, at the plate voltage of the "
+        "operating point. Each tangent is run out to that plate voltage to give the current I of its curve there.\n"
+        "gm = (I1 - I2) \u00f7 (Ec1 - Ec2)")
+READOUT_INFO_GM_NUMBERS = "gm = ({i_first} - {i_second}) \u00f7 ({ec_first} - {ec_second}) = {gm}"
+READOUT_INFO_MU = (
+        "The amplification factor: the voltage gain the tube alone could give, with no load resistance.\n"
+        "\u03bc = gm \u00d7 rp")
+READOUT_INFO_MU_NUMBERS = "\u03bc = {gm} \u00d7 {rp} = {mu}"
+READOUT_INFO_ZOUT = (
+        "The output impedance of the stage: the plate resistance in parallel with the load resistor.\n"
+        "Zout = rp \u00d7 Ra \u00f7 (rp + Ra)")
+READOUT_INFO_ZOUT_NUMBERS = "Zout = {rp} \u00d7 {ra} \u00f7 ({rp} + {ra}) = {zout}"
+READOUT_INFO_ZOUT_CONSTANT = (
+        "The output impedance of the stage: with a constant current load it is the plate resistance alone.\n"
+        "Zout = rp")
+READOUT_INFO_SMALL_SIGNAL_GAIN = (
+        "The voltage gain for small signals around the operating point, unloaded: nothing is connected to the "
+        "output but the load line's own resistor. The minus sign means the stage inverts.\n"
+        "A = -gm \u00d7 Zout (= -\u03bc \u00d7 Ra \u00f7 (rp + Ra))")
+READOUT_INFO_SMALL_SIGNAL_GAIN_NUMBERS = "A = -{gm} \u00d7 {zout} = {gain}"
+READOUT_INFO_SWING_GAIN = (
+        "The voltage gain over the swing between the two curves, read from where the load line crosses each of them "
+        "(the tangents' slopes are not used). It should be close to the small-signal gain; a large difference means "
+        "a badly placed tangent or strongly curved characteristics.\n"
+        "A = (Eb2 - Eb1) \u00f7 (Ec2 - Ec1)")
+READOUT_INFO_SWING_GAIN_NUMBERS = "A = ({eb_second} - {eb_first}) \u00f7 ({ec_second} - {ec_first}) = {gain}"
 LOAD_LINE_TAG_RESISTOR = "Rp = {ra}"
 LOAD_LINE_TAG_CURRENT = "Ip = {current}"
 LIMIT_TAG_POWER = "{watts} max"

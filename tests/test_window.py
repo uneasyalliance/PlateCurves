@@ -53,8 +53,8 @@ def make_window(mode_id=S.GRAPH, axes=cal, **doc_kw):
         forget=lambda: f.calls.append("forget"), redraw=lambda **k: f.redraws.append(k), label_at=lambda pt: None)
     f.readouts, f.prompts, f.hints = [], [], []  # what the side panel was asked to show (readout; prompt; hint)
     w.side_panel = types.SimpleNamespace(
-        set_readout=f.readouts.append, show_prompt=f.prompts.append, clear_prompt=lambda: f.prompts.append(""),
-        set_hint=f.hints.append)
+        set_readout=lambda groups, info: f.readouts.append(groups), show_prompt=f.prompts.append,
+        clear_prompt=lambda: f.prompts.append(""), set_hint=f.hints.append)
     w.scene = types.SimpleNamespace(clear=lambda: None, setSceneRect=lambda r: None)
     w.view = types.SimpleNamespace(
         hide_tip=lambda: f.calls.append("hide_tip"),

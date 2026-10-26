@@ -5,11 +5,12 @@ of the operating point, the values follow the preview too (`graph_data_groups(op
 
 Decisions (user's): only the two tangents that bracket the operating point are used (more tangents may be entered; they
 are for later large-signal features such as distortion); gains are shown as the unitless factor and in dB on ONE line
-("-32.5 (30.2 dB)", decibels of the size, the sign says the stage inverts); the gain is called "Unloaded gain" (no load
-but the load line's own Ra). Display uses the American tube-era (RCA, 1960s) abbreviations, plain letters without
+("-32.5 (30.2 dB)", decibels of the size, the sign says the stage inverts); the gains are called "Small-signal gain"
+(the usual figure, from gm and rp; unloaded: no load but the load line's own Ra) and "Swing gain" (over the swing between
+the two curves). The row that says which curves are used is "Interpolated between:". Display uses the American tube-era (RCA, 1960s) abbreviations, plain letters without
 subscripts: Eb, Ib (plate voltage and current), Ec (grid bias), rp, gm, mu (shown as the Greek letter), Zout, Ra (the
 load resistor). The code uses descriptive names (`grid_bias_V`, `plate_resistance_kohm`, `transconductance_mA_per_V`,
-`amplification_factor`, `output_impedance_kohm`, `unloaded_gain`, `gain_from_curves`); "plate" stays the app's word for
+`amplification_factor`, `output_impedance_kohm`, `small_signal_gain`, `swing_gain`); "plate" stays the app's word for
 now. The abbreviations are only label text (`STR.READOUT_*`).
 
 Maths (see the module docstring), with tangent 0 the one with the lower plate voltage (the higher grid voltage) and
@@ -18,12 +19,26 @@ t = (Eb - plate_V0) / (plate_V1 - plate_V0):
 - rp = 1 / (slope0 + t (slope1 - slope0)) in kilohms (the slopes are in mA/V); "—" if the slope is not positive
 - gm = (I0 - I1) / (grid_V0 - grid_V1), Ik = the plate current of curve k at Eb, from its tangent line:
   `load_line.current_at(plate_Vk) + slopek (Eb - plate_Vk)`
-- mu = gm rp; Zout = rp in parallel with Ra (rp alone on a constant current line); unloaded gain = -gm Zout
-- gain from curves = (plate_V1 - plate_V0) / (grid_V1 - grid_V0): from the two crossings alone; it should be close to
-  the unloaded gain (a check on the tangents)
-- "Between curves" lists the two grid voltages used, so the basis is visible.
+- mu = gm rp; Zout = rp in parallel with Ra (rp alone on a constant current line); small-signal gain = -gm Zout
+- swing gain = (plate_V1 - plate_V0) / (grid_V1 - grid_V0): the large-signal gain over the swing between the two
+  curves, from the two crossings alone (the slopes are not used); it should be close to the small-signal gain, so a big
+  difference points at a badly placed tangent or strongly curved characteristics
+- "Interpolated between:" lists the two grid voltages used, so the basis is visible.
 A value that can't be calculated shows "—" (`STR.READOUT_UNAVAILABLE`). Numbers have three significant figures, no
 exponent (`STR.significant`); the gain wording is `STR.gain`.
 
 Tests: `tests/test_tube_calc.py` uses an ideal triode (mu 20, rp 10 k) where every value is known exactly.
 Next (open): cathode resistor bias (Rk = |Ec| / Ib, the shifted load line, the unbypassed gain) builds on Ec.
+
+Also kept in `SmallSignal`, for the explanations and the drawing: `plate_V` (the operating point), `plate_V_first/second`
+(the crossings), `fraction` (t), `slope_mA_per_V` (interpolated), `current_first_mA/second_mA` (each curve's current at
+Eb) and `ra_kohm` (None for a constant current line).
+
+Interpolated tangent (`OverlayRenderer._draw_interpolated_tangent`): a dashed line (`style.dashed_pen`) in the tangents'
+blue through the operating point, with the interpolated slope, drawn like the placed tangents (same length, 8% of the
+image height, same width at any zoom, `Z_GRID_TICK`), and, when the grid voltage labels are shown, labelled with Ec at its
+upper end. Drawn whenever the small-signal group is shown (also for the preview while choosing the point), not when the
+slope is not positive. It is not hit-tested (nothing can be picked or moved there).
+
+Info icons: every calculated row has one (see `docs/side_panel.md`); `graph_data.readout_info` builds the explanation
+(`STR.READOUT_INFO_*`: meaning and formula, then the formula with the numbers in it, `STR.operand` brackets negatives).

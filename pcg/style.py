@@ -61,3 +61,10 @@ def cosmetic_pen(color: QColor, width: float) -> QPen:
     pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
     pen.setCapStyle(Qt.PenCapStyle.RoundCap)
     return pen
+
+
+def dashed_pen(color: QColor, width: float) -> QPen:
+    """A `cosmetic_pen` that draws a dashed line."""
+    pen = cosmetic_pen(color=color, width=width)
+    pen.setStyle(Qt.PenStyle.DashLine)
+    return pen

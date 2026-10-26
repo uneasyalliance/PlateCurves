@@ -9,7 +9,7 @@ from helpers import Checks
 from pcg import STR
 from pcg.axis_calibration import AxisCalibration as AC
 from pcg.document import Document
-from pcg.graph_data import graph_data_groups
+from pcg.graph_data import graph_data_groups, readout_info
 from pcg.load_line_model import GridTangent, LoadLine
 from pcg.tube_calc import bracketing, small_signal
 
@@ -33,8 +33,8 @@ check(near(values.plate_resistance_kohm, 10.0), "rp")
 check(near(values.transconductance_mA_per_V, 2.0), "gm")
 check(near(values.amplification_factor, 20.0), "mu")
 check(near(values.output_impedance_kohm, 20 / 3), "Zout = rp in parallel with Ra")
-check(near(values.unloaded_gain, -20 * 20 / 30), "unloaded gain = -mu Ra / (rp + Ra)")
-check(near(values.gain_from_curves, -20 * 20 / 30), "the crossings alone give the same gain")
+check(near(values.small_signal_gain, -20 * 20 / 30), "small-signal gain = -mu Ra / (rp + Ra)")
+check(near(values.swing_gain, -20 * 20 / 30), "the crossings alone give the same gain")
 check(small_signal(line, 380 / 3) is not None and small_signal(line, 460 / 3) is not None, "on a tangent counts")
 check(small_signal(line, 120.0) is None and small_signal(line, 200.0) is None, "outside: nothing (no extrapolation)")
 check(small_signal(LoadLine.resistor(ra_kohm=20.0, b_plus_v=300.0), 140.0) is None, "no tangents")
@@ -48,8 +48,8 @@ flat.grid_tangents = [
     GridTangent(grid_V=-2.0, plate_V=120.0, slope_mA_per_V=0.1),
     GridTangent(grid_V=-4.0, plate_V=160.0, slope_mA_per_V=0.1)]
 values = small_signal(flat, 140.0)
-check(near(values.output_impedance_kohm, 10.0) and near(values.unloaded_gain, -20.0), "constant current")
-check(near(values.gain_from_curves, -20.0) and near(values.grid_bias_V, -3.0), "and the crossings agree")
+check(near(values.output_impedance_kohm, 10.0) and near(values.small_signal_gain, -20.0), "constant current")
+check(near(values.swing_gain, -20.0) and near(values.grid_bias_V, -3.0), "and the crossings agree")
 
 # more than two tangents: only the pair around the operating point is used (the others may be anything)
 many = LoadLine.resistor(ra_kohm=20.0, b_plus_v=300.0)
@@ -70,8 +70,8 @@ flat_curve.grid_tangents = [
     GridTangent(grid_V=-4.0, plate_V=460 / 3, slope_mA_per_V=0.0)]
 values = small_signal(flat_curve, 140.0)
 check(values.plate_resistance_kohm is None and values.amplification_factor is None, "no rp, no mu")
-check(values.output_impedance_kohm is None and values.unloaded_gain is None, "no Zout, no gain")
-check(near(values.gain_from_curves, -20 * 20 / 30) and near(values.grid_bias_V, -3.0), "the rest is there")
+check(values.output_impedance_kohm is None and values.small_signal_gain is None, "no Zout, no gain")
+check(near(values.swing_gain, -20 * 20 / 30) and near(values.grid_bias_V, -3.0), "the rest is there")
 
 # the wording
 check(STR.significant(62537.0) == "62500" and STR.significant(0.012345) == "0.0123", "three significant figures")
@@ -89,15 +89,15 @@ check([heading for heading, _ in groups][-2:] == [STR.READOUT_HEADING_OPERATING,
       "after the operating point")
 rows = dict(groups[-1][1])
 check(rows == {
-    STR.READOUT_CURVES: "-2 V, -4 V",
+    STR.READOUT_INTERPOLATED: "-2 V, -4 V",
     STR.READOUT_EC: "-3 V",
     STR.READOUT_RP: "10 kΩ",
     STR.READOUT_GM: "2 mA/V",
     STR.READOUT_MU: "20",
     STR.READOUT_ZOUT: "6.67 kΩ",
-    STR.READOUT_UNLOADED_GAIN: "-13.3 (22.5 dB)",
-    STR.READOUT_CURVE_GAIN: "-13.3 (22.5 dB)"}, rows)
-check([name for name, _ in groups[-1][1]][0] == STR.READOUT_CURVES, "the basis comes first")
+    STR.READOUT_SMALL_SIGNAL_GAIN: "-13.3 (22.5 dB)",
+    STR.READOUT_SWING_GAIN: "-13.3 (22.5 dB)"}, rows)
+check([name for name, _ in groups[-1][1]][0] == STR.READOUT_INTERPOLATED, "the basis comes first")
 line.operating_point_plate_V = 300.0  # outside the tangents
 check(STR.READOUT_HEADING_SMALL_SIGNAL not in [heading for heading, _ in graph_data_groups(
         Document(axes=cal, load_line=line))], "outside: no group")
@@ -110,5 +110,75 @@ flat_rows = dict(small_signal_rows := graph_data_groups(
         Document(axes=cal, load_line=flat_curve), operating_preview=140.0)[-1][1])
 check(flat_rows[STR.READOUT_RP] == STR.READOUT_UNAVAILABLE and flat_rows[STR.READOUT_MU] == STR.READOUT_UNAVAILABLE,
       "a value that can't be calculated is a dash")
+
+# the values the explanations and the interpolated tangent use
+values = small_signal(line, 140.0)
+check(near(values.slope_mA_per_V, 0.1) and near(values.fraction, 0.5) and near(values.plate_V, 140.0), "slope, t, Eb")
+check(near(values.current_first_mA, 10.0) and near(values.current_second_mA, 6.0), "each curve's current at Eb")
+check(near(values.plate_V_first, 380 / 3) and near(values.plate_V_second, 460 / 3) and near(values.ra_kohm, 20.0),
+      "the crossings, and Ra")
+check(small_signal(flat, 140.0).ra_kohm is None, "no Ra for a constant current line")
+check(STR.operand(-3.0) == "(-3)" and STR.operand(2.5) == "2.5" and STR.operand(0.0) == "0", "negatives in brackets")
+
+# the explanations behind the info icons: only for calculated rows, with this graph's numbers
+line.operating_point_plate_V = 140.0
+info = readout_info(Document(axes=cal, load_line=line))
+check(set(info) == {
+    STR.READOUT_IP,
+    STR.READOUT_INTERPOLATED,
+    STR.READOUT_EC,
+    STR.READOUT_RP,
+    STR.READOUT_GM,
+    STR.READOUT_MU,
+    STR.READOUT_ZOUT,
+    STR.READOUT_SMALL_SIGNAL_GAIN,
+    STR.READOUT_SWING_GAIN}, sorted(info))
+check(info[STR.READOUT_IP] == STR.READOUT_INFO_IB + "\n" + STR.READOUT_INFO_IB_NUMBERS.format(
+        b_plus="300 V",
+        eb="140 V",
+        ra="20 kΩ",
+        ib="8 mA"), info[STR.READOUT_IP])
+check(info[STR.READOUT_INTERPOLATED] == STR.READOUT_INFO_INTERPOLATED, "no numbers to put in")
+check(info[STR.READOUT_EC].endswith(STR.READOUT_INFO_EC_NUMBERS.format(
+        eb="140",
+        eb_first="127",
+        eb_second="153",
+        ec_first="(-2)",
+        ec_second="(-4)",
+        t="0.5",
+        ec="-3 V")), info[STR.READOUT_EC])
+check(info[STR.READOUT_RP].endswith(STR.READOUT_INFO_RP_NUMBERS.format(slope="0.1 mA/V", rp="10 kΩ")), "rp")
+check(info[STR.READOUT_GM].endswith(STR.READOUT_INFO_GM_NUMBERS.format(
+        i_first="10",
+        i_second="6",
+        ec_first="(-2)",
+        ec_second="(-4)",
+        gm="2 mA/V")), info[STR.READOUT_GM])
+check(info[STR.READOUT_MU].endswith(STR.READOUT_INFO_MU_NUMBERS.format(gm="2", rp="10", mu="20")), "mu")
+check(info[STR.READOUT_ZOUT].endswith(STR.READOUT_INFO_ZOUT_NUMBERS.format(rp="10", ra="20", zout="6.67 kΩ")), "Zout")
+check(info[STR.READOUT_SMALL_SIGNAL_GAIN].endswith(STR.READOUT_INFO_SMALL_SIGNAL_GAIN_NUMBERS.format(
+        gm="2",
+        zout="6.67",
+        gain="-13.3 (22.5 dB)")), info[STR.READOUT_SMALL_SIGNAL_GAIN])
+check(info[STR.READOUT_SWING_GAIN].endswith(STR.READOUT_INFO_SWING_GAIN_NUMBERS.format(
+        eb_first="127",
+        eb_second="153",
+        ec_first="(-2)",
+        ec_second="(-4)",
+        gain="-13.3 (22.5 dB)")), info[STR.READOUT_SWING_GAIN])
+shown_info = readout_info(Document(axes=cal, load_line=line), operating_preview=300.0)
+check(set(shown_info) == {STR.READOUT_IP}, "outside the tangents: only the plate current")
+line.operating_point_plate_V = None
+check(readout_info(Document(axes=cal, load_line=line)) == {}, "no operating point: none")
+check(readout_info(Document(load_line=line), operating_preview=140.0) == {}, "no axes: none")
+check(readout_info(Document(axes=cal)) == {}, "no load line: none")
+flat.operating_point_plate_V = 140.0
+flat_info = readout_info(Document(axes=cal, load_line=flat))
+check(flat_info[STR.READOUT_IP] == STR.READOUT_INFO_IB_CONSTANT, "a constant current line")
+check(flat_info[STR.READOUT_ZOUT] == STR.READOUT_INFO_ZOUT_CONSTANT, "Zout is rp alone")
+flat_curve.operating_point_plate_V = 140.0
+dash_info = readout_info(Document(axes=cal, load_line=flat_curve))
+check(dash_info[STR.READOUT_RP] == STR.READOUT_INFO_RP, "a value that can't be calculated has no numbers")
+check(dash_info[STR.READOUT_EC] != STR.READOUT_INFO_EC, "but the others do")
 
 check.finish()

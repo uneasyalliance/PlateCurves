@@ -85,7 +85,7 @@ for name, obj in dict(
     QGraphicsRectItem=lambda *a: backgrounds.append(a) or FakeItem(),
     QBrush=lambda *a: None, QPen=lambda *a: None, QGraphicsItem=Anything(), Qt=Anything(),
     QColor=lambda *a: a, QTransform=lambda: Transform(), QFont=lambda: Anything(),
-    cosmetic_pen=lambda color, width: ("pen", width)).items():
+    cosmetic_pen=lambda color, width: ("pen", width), dashed_pen=lambda color, width: ("dashed pen", width)).items():
     setattr(ov, name, obj)
 
 backgrounds = []  # the background rectangles made (rect, parent)
@@ -439,4 +439,33 @@ assert ends == want, (ends, want)
 assert all(arm.pos == tuple(round(v, 2) for v in level.to_image(volts=150.0, ma=5.0)) for arm in arms)
 assert ticks_and_labels(doc)[0] == []  # not given: not drawn
 print("grid tangents: ok")
+# the interpolated tangent through the operating point: dashed, between two grid voltage tangents only
+flat.grid_tangents = [
+    GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.5),
+    GridTangent(grid_V=-3.0, plate_V=200.0, slope_mA_per_V=0.1)]
+flat.operating_point_plate_V = 150.0
+flat.grid_labels_shown = False
+grid_ticks, texts = ticks_and_labels(doc)
+slope = 0.3  # (halfway between the two tangents' slopes)
+ux, uy = tangent_direction(level, slope)
+middle = [t for t in grid_ticks if t.pos == tuple(round(v, 2) for v in level.to_image(volts=150.0, ma=5.0))]
+assert len(grid_ticks) == 3 and len(middle) == 1 and texts == [], (len(grid_ticks), len(middle))
+assert middle[0].pen[0] == "dashed pen" and [t.pen[0] for t in grid_ticks if t is not middle[0]] == ["pen", "pen"]
+want = (-half * ux, -half * uy, half * ux, half * uy)
+assert tuple(round(v, 6) for v in middle[0].a) == tuple(round(v, 6) for v in want)
+flat.grid_labels_shown = True
+texts = ticks_and_labels(doc)[1]
+assert [t.text for t in texts] == ["-1", "-3", "-2"], [t.text for t in texts]  # (the middle one's Ec = -2)
+flat.operating_point_plate_V = 250.0  # beyond the outer tangent: none (no extrapolation)
+assert len(ticks_and_labels(doc)[0]) == 2
+flat.operating_point_plate_V = None
+assert len(ticks_and_labels(doc)[0]) == 2
+scene.log.clear()
+r.redraw(doc=doc, image=r.image, axes_forced=False, operating_preview=150.0)  # (while choosing the point)
+assert len([i for i in r._items if getattr(i, "z", None) == ov.Z_GRID_TICK]) == 3
+flat.grid_tangents[1] = GridTangent(grid_V=-3.0, plate_V=200.0, slope_mA_per_V=-0.1)
+flat.grid_tangents[0] = GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=-0.1)
+assert len(ticks_and_labels(doc, operating_preview=150.0)[0]) == 2  # (a curve that doesn't rise: not drawn)
+flat.grid_tangents = []
+print("interpolated tangent: ok")
 print("ALL OK")

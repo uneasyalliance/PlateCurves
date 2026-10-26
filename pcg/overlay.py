@@ -66,7 +66,9 @@ from .style import (
         Z_LINE,
         Z_LOAD_LINE_GLOW,
         Z_TEXT,
-        cosmetic_pen)
+        cosmetic_pen,
+        dashed_pen)
+from .tube_calc import small_signal
 
 
 class OverlayRenderer:
@@ -165,11 +167,11 @@ class OverlayRenderer:
                 self._limit_drawers[limit.key](defined.value, defined.display, limit_label(limit.key))
         if doc.load_line is not None:
             self._draw_load_line()
-            self._draw_grid_tangents(
-                    labels=grid_labels_forced or doc.load_line.grid_labels_shown,
-                    gauge=gauge)
+            labels = grid_labels_forced or doc.load_line.grid_labels_shown
+            self._draw_grid_tangents(labels=labels, gauge=gauge)
             plate_V = operating_preview if operating_preview is not None else doc.load_line.operating_point_plate_V
             if plate_V is not None:
+                self._draw_interpolated_tangent(plate_V=plate_V, labels=labels)
                 self._draw_operating_point(plate_V)
         if doc.axes.visible or axes_forced:
             self._draw_axes()
@@ -419,6 +421,36 @@ class OverlayRenderer:
         if gauge is not None:
             self._draw_gauge(gauge)
 
+    def _draw_interpolated_tangent(self, plate_V: float, labels: bool) -> None:
+        """The tangent of the plate curve through the operating point, as interpolated between the two grid voltage
+        tangents the point is between (the slope that gives rp): dashed, in the tangents' color and of their length,
+        and with `labels` its grid voltage Ec written beyond its upper end like theirs. Nothing is drawn if the
+        operating point is not between two tangents or the curve does not rise."""
+        ll = self.doc.load_line
+        assert ll is not None and self.image is not None
+        values = small_signal(line=ll, plate_V=plate_V)
+        if values is None or values.slope_mA_per_V <= 0:
+            return
+
+        a = self._axes()
+        length = tangent_length(self.image.height())
+        at = QPointF(*a.to_image(volts=plate_V, ma=ll.current_at(plate_V)))
+        ux, uy = tangent_direction(axes=a, slope_mA_per_V=values.slope_mA_per_V)
+        self._draw_tick(
+                at=at,
+                direction=(ux, uy),
+                length=length,
+                color=LOAD_LINE_COLOR,
+                dashed=True)
+        if labels:
+            tilt, ends_at_anchor = label_style((ux, uy))
+            self._draw_grid_label(
+                    text=STR.significant(values.grid_bias_V),
+                    at=QPointF(at.x() + ux * length / 2, at.y() + uy * length / 2),
+                    outward=(ux, uy),
+                    tilt=tilt,
+                    ends_at_anchor=ends_at_anchor)
+
     def _draw_gauge(self, gauge: Gauge) -> None:
         """The tangent gauge: a line `gauge.length` screen pixels long through the gauge's center, turned to
         `gauge.theta`, with a small gap in the middle so that the curve under the center shows."""
@@ -449,16 +481,18 @@ class OverlayRenderer:
             at: QPointF,
             direction: Point,
             length: float,
-            color: QColor) -> None:
+            color: QColor,
+            dashed: bool = False) -> None:
         """A grid voltage tangent, `length` image pixels long (it scales with the image), centered on `at`; its
-        line is the same width at any zoom."""
+        line is the same width at any zoom (dashed for the interpolated one)."""
         half = length / 2
+        make_pen = dashed_pen if dashed else cosmetic_pen
         tick = QGraphicsLineItem(
                 -half * direction[0],
                 -half * direction[1],
                 half * direction[0],
                 half * direction[1])
-        tick.setPen(cosmetic_pen(color=color, width=LOAD_LINE_WIDTH))
+        tick.setPen(make_pen(color=color, width=LOAD_LINE_WIDTH))
         tick.setPos(at)
         tick.setZValue(Z_GRID_TICK)
         self.scene.addItem(tick)
