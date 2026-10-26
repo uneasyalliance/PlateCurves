@@ -15,6 +15,8 @@ from .document import Document, file_sha256
 from .file_validation import validate_document
 from .filekinds import FileKind
 
+from . import text
+
 
 def read_image_file(path: str) -> QImage:
     """Load an image file (EXIF orientation applied) as ARGB32. Raises ValueError if unreadable."""
@@ -36,7 +38,7 @@ def load_image_document(parent: QWidget, path: str) -> tuple[Document, QImage] |
         img = read_image_file(path)
         sha = file_sha256(path)
     except (OSError, ValueError) as exc:
-        QMessageBox.warning(parent, "Import failed", f"Could not read the image:\n{exc}")
+        QMessageBox.warning(parent, text.IMPORT_FAILED_TITLE, text.IMPORT_FAILED.format(detail=exc))
         return None
 
     return Document(image_path=path, image_sha256=sha, title_name=os.path.basename(path)), img
@@ -50,19 +52,18 @@ def _load_referenced_image(parent: QWidget, data: JsonDict) -> tuple[str, str, Q
     stored = str(data["image_path"])
     expected = str(data["image_sha256"])
     if not os.path.isfile(stored):
-        QMessageBox.warning(parent, "Image not found", f"The graph image was not found:\n{stored}")
+        QMessageBox.warning(parent, text.IMAGE_NOT_FOUND_TITLE, text.IMAGE_NOT_FOUND.format(path=stored))
         return None
 
     actual = file_sha256(stored)
     if actual.lower() != expected.lower():
         QMessageBox.warning(
                 parent,
-                "Image checksum failure",
-                "The image file doesn't match the one this file was created with "
-                "(its SHA-256 checksum is different; the image has been changed or replaced):\n"
-                f"{stored}\n\n"
-                f"checksum stored in file: {expected}\n"
-                f"checksum of image file:  {actual}")
+                text.CHECKSUM_FAILURE_TITLE,
+                text.CHECKSUM_FAILURE.format(
+                        path=stored,
+                        stored=expected,
+                        actual=actual))
         return None
 
     return stored, actual, read_image_file(stored)
@@ -75,22 +76,25 @@ def load_saved_document(parent: QWidget, kind: FileKind, path: str) -> tuple[Doc
     def fail(detail: str) -> None:
         QMessageBox.warning(
                 parent,
-                "Open failed",
-                f"Could not open {kind.key}:\n{path}\n\n{detail}")
+                text.OPEN_FAILED_TITLE,
+                text.OPEN_FAILED.format(
+                        kind=kind.key,
+                        path=path,
+                        detail=detail))
 
     try:
         with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
     except OSError as exc:
-        fail(f"The file could not be read: {exc}")
+        fail(text.FILE_UNREADABLE.format(detail=exc))
         return None
     except ValueError as exc:  # includes JSON syntax errors and bad UTF-8
-        fail(f"The file is not valid JSON: {exc}")
+        fail(text.FILE_NOT_JSON.format(detail=exc))
         return None
 
     problems = validate_document(data=data, kind=kind)
     if problems:
-        fail("The file is invalid:\n" + "\n".join(f"  - {p}" for p in problems))
+        fail(text.FILE_INVALID.format(problems="\n".join(text.FILE_PROBLEM_LINE.format(problem=p) for p in problems)))
         return None
 
     try:
@@ -102,12 +106,15 @@ def load_saved_document(parent: QWidget, kind: FileKind, path: str) -> tuple[Doc
         doc = Document.from_dict(data=data, kind=kind, path=path)
         doc.image_sha256 = image_sha  # the checksum as computed (lower case)
     except (OSError, ValueError) as exc:
-        fail(f"The file's data could not be used: {exc}")
+        fail(text.FILE_DATA_UNUSABLE.format(detail=exc))
         return None
     except Exception as exc:  # a bug in the program, not a bad file: say where
         frame = traceback.extract_tb(exc.__traceback__)[-1]
-        fail( f"Unexpected program error: {type(exc).__name__}: {exc}\n"
-              f"(in {frame.name}, line {frame.lineno})")
+        fail(
+                text.PROGRAM_ERROR.format(
+                        error=f"{type(exc).__name__}: {exc}",
+                        function=frame.name,
+                        line=frame.lineno))
         return None
 
     return doc, img
@@ -122,10 +129,13 @@ def report_display_error(
     frame = traceback.extract_tb(exc.__traceback__)[-1]
     QMessageBox.warning(
             parent,
-            "Open failed",
-            f"Could not open {kind.key}:\n{path}\n\n"
-            f"Unexpected program error while displaying the file: {type(exc).__name__}: {exc}\n"
-            f"(in {frame.name}, line {frame.lineno})")
+            text.OPEN_FAILED_TITLE,
+            text.OPEN_FAILED_DISPLAY.format(
+                    kind=kind.key,
+                    path=path,
+                    error=f"{type(exc).__name__}: {exc}",
+                    function=frame.name,
+                    line=frame.lineno))
 
 
 def write_document(
@@ -140,7 +150,7 @@ def write_document(
             json.dump(doc.to_dict(kind), f, indent=2)
             f.write("\n")
     except OSError as exc:
-        QMessageBox.warning(parent, "Save failed", f"Could not save {kind.key}:\n{exc}")
+        QMessageBox.warning(parent, text.SAVE_FAILED_TITLE, text.SAVE_FAILED.format(kind=kind.key, detail=exc))
         return False
 
     return True
@@ -170,8 +180,8 @@ def ask_save_path(parent: QWidget, kind: FileKind, default: str) -> str | None:
 def _confirm_replace(parent: QWidget, path: str) -> bool:
     answer = QMessageBox.question(
             parent,
-            "Save As",
-            f"{os.path.basename(path)} already exists.\nDo you want to replace it?",
+            text.SAVE_AS_TITLE,
+            text.SAVE_REPLACE_ASK.format(name=os.path.basename(path)),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No)
     return answer == QMessageBox.StandardButton.Yes

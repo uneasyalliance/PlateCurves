@@ -1,0 +1,79 @@
+"""Wording that mentions nothing specific to the application's subject (plate curves, load lines, and so on): files,
+windows, menus of any program. "Template" and "graph" count as general here: they only mean a kind of document and
+the document itself. A phrase with any domain term in it belongs in `domain.py`, built from a template here when
+its frame is generic. Phrases are whole strings with {named} fields (filled with `.format(name=...)`), never
+fragments to be glued together. Imports are underscored so that `import *` exports only wording."""
+
+# ---- Menu bar
+MENU_FILE = "&File"
+MENU_GRAPH = "&Graph"
+MENU_VIEW = "&View"
+MENU_HELP = "&Help"
+
+# ---- File menu
+MENU_OPEN_RECENT = "Open Recent"
+MENU_CLEAR_RECENT = "Clear Recent"
+MENU_SAVE = "Save"
+MENU_SAVE_AS = "Save As..."
+MENU_CLOSE = "Close"
+MENU_QUIT = "Quit"
+
+# ---- View menu
+MENU_ZOOM_IN = "Zoom In"
+MENU_ZOOM_OUT = "Zoom Out"
+MENU_FIT_TO_WINDOW = "Fit to Window"
+
+# ---- Help menu
+MENU_HELP_MOUSE = "Mouse"
+MENU_HELP_KEYBOARD = "Keyboard"
+
+# ---- Window title
+TITLE_MODIFIED = " (modified)"
+TITLE_NAME = " — {name}"  # after the program's name
+
+# ---- Opening a file
+OPEN_FAILED_TITLE = "Open failed"
+OPEN_FAILED = "Could not open {kind}:\n{path}\n\n{detail}"
+OPEN_FAILED_DISPLAY = (
+        "Could not open {kind}:\n{path}\n\n"
+        "Unexpected program error while displaying the file: {error}\n"
+        "(in {function}, line {line})")
+FILE_UNREADABLE = "The file could not be read: {detail}"
+FILE_NOT_JSON = "The file is not valid JSON: {detail}"
+FILE_INVALID = "The file is invalid:\n{problems}"
+FILE_PROBLEM_LINE = "  - {problem}"
+FILE_DATA_UNUSABLE = "The file's data could not be used: {detail}"
+PROGRAM_ERROR = "Unexpected program error: {error}\n(in {function}, line {line})"
+OPEN_RECENT_MISSING = "This file no longer exists:\n{path}"
+
+# ---- The image a file refers to
+IMPORT_FAILED_TITLE = "Import failed"
+IMPORT_FAILED = "Could not read the image:\n{detail}"
+IMAGE_NOT_FOUND_TITLE = "Image not found"
+IMAGE_NOT_FOUND = "The graph image was not found:\n{path}"
+CHECKSUM_FAILURE_TITLE = "Image checksum failure"
+CHECKSUM_FAILURE = (
+        "The image file doesn't match the one this file was created with "
+        "(its SHA-256 checksum is different; the image has been changed or replaced):\n"
+        "{path}\n\n"
+        "checksum stored in file: {stored}\n"
+        "checksum of image file:  {actual}")
+
+# ---- Saving a file
+SAVE_FAILED_TITLE = "Save failed"
+SAVE_FAILED = "Could not save {kind}:\n{detail}"
+SAVE_AS_TITLE = "Save As"
+SAVE_REPLACE_ASK = "{name} already exists.\nDo you want to replace it?"
+SAVED = "Saved: {path}"
+CANNOT_SAVE_TITLE = "Cannot save"
+CANNOT_SAVE = "This file can't be saved {reason}.\n{hint}"
+
+# ---- Unsaved changes
+UNSAVED_TITLE = "Unsaved changes"
+UNSAVED_CURRENT_FILE = "The current file"
+UNSAVED_ASK_SAVE = "{name} has been modified.\nDo you want to save your changes?"
+UNSAVED_ASK_DISCARD = "{name} has been modified, but can't be saved {reason}.\nDiscard your changes?"
+CONTINUE_WITHOUT_SAVING = "Continue without saving"
+
+# ---- Number entry
+NUMBER_REQUIRED = "Please enter a decimal number for {name}."

@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import QMenu, QWidget
 
+from . import text
 from .filekinds import OPEN_KINDS
 from .modes import MenuEntry, MenuState
 from .shortcuts import SC_CLOSE, SC_FIT, SC_QUIT, SC_SAVE, SC_SAVE_AS, SC_ZOOM_IN, SC_ZOOM_OUT, Shortcut
@@ -73,7 +74,7 @@ class AppMenus:
         w = window
         mb = w.menuBar()
 
-        self._file_menu = file_menu = mb.addMenu("&File")
+        self._file_menu = file_menu = mb.addMenu(text.MENU_FILE)
         self._open_acts: list[QAction] = []  # disabled while grid tangents are marked
         for kind in OPEN_KINDS:  # Import graph image / Load graph template / Open load line graph
             open_act = self._add(
@@ -82,35 +83,35 @@ class AppMenus:
                     slot=partial(w.open_file, kind=kind),
                     shortcut=kind.shortcut)
             self._open_acts.append(open_act)
-        self._recent_menu = file_menu.addMenu("Open Recent")
+        self._recent_menu = file_menu.addMenu(text.MENU_OPEN_RECENT)
         self._save_act = self._add(
                 menu=file_menu,
-                text="Save",
+                text=text.MENU_SAVE,
                 slot=w.save,
                 shortcut=SC_SAVE)
         self._save_as_act = self._add(
                 menu=file_menu,
-                text="Save As...",
+                text=text.MENU_SAVE_AS,
                 slot=w.save_as,
                 shortcut=SC_SAVE_AS)
         self._close_act = self._add(
                 menu=file_menu,
-                text="Close",
+                text=text.MENU_CLOSE,
                 slot=w.close_file,
                 shortcut=SC_CLOSE)
         file_menu.addSeparator()
         self._quit_act = self._add(
                 menu=file_menu,
-                text="Quit",
+                text=text.MENU_QUIT,
                 slot=w.close,
                 shortcut=SC_QUIT)
 
         # "Graph" menu: the axes and the electrical limits (Template and Load Line modes). Its items come
         # from the mode (graph_menu_entries) and are rebuilt by update().
-        self._graph_menu = mb.addMenu("&Graph")
+        self._graph_menu = mb.addMenu(text.MENU_GRAPH)
 
         # "Load Line" menu: DC load line items (Template and Load Line modes)
-        self._load_line_top_menu = load_menu = mb.addMenu("&Load Line")
+        self._load_line_top_menu = load_menu = mb.addMenu(text.MENU_LOAD_LINE)
         self._load_line_menu = load_menu.addMenu("Draw DC Load Line")
         self._add(menu=self._load_line_menu, text="Resistor Loaded", slot=w.draw_resistor_load_line)
         self._add(menu=self._load_line_menu, text="Constant Current", slot=w.draw_constant_current_load_line)
@@ -147,27 +148,27 @@ class AppMenus:
         self._grid_labels_act.setCheckable(True)
         self._remove_grid_act = self._add(menu=load_menu, text="Remove grid tangents", slot=w.remove_grid_tangents)
 
-        self._view_menu = view_menu = mb.addMenu("&View")
+        self._view_menu = view_menu = mb.addMenu(text.MENU_VIEW)
         self._add(
                 menu=view_menu,
-                text="Zoom In",
+                text=text.MENU_ZOOM_IN,
                 slot=w.zoom_in,
                 shortcut=SC_ZOOM_IN)
         self._add(
                 menu=view_menu,
-                text="Zoom Out",
+                text=text.MENU_ZOOM_OUT,
                 slot=w.zoom_out,
                 shortcut=SC_ZOOM_OUT)
         self._add(
                 menu=view_menu,
-                text="Fit to Window",
+                text=text.MENU_FIT_TO_WINDOW,
                 slot=w.fit_to_window,
                 shortcut=SC_FIT)
 
-        self._help_menu = help_menu = mb.addMenu("&Help")
-        self._add(menu=help_menu, text="About Plate Curve Grapher", slot=w.show_about)
-        self._add(menu=help_menu, text="Mouse", slot=w.show_mouse_help)
-        self._add(menu=help_menu, text="Keyboard", slot=w.show_keyboard_help)
+        self._help_menu = help_menu = mb.addMenu(text.MENU_HELP)
+        self._add(menu=help_menu, text=text.MENU_ABOUT, slot=w.show_about)
+        self._add(menu=help_menu, text=text.MENU_HELP_MOUSE, slot=w.show_mouse_help)
+        self._add(menu=help_menu, text=text.MENU_HELP_KEYBOARD, slot=w.show_keyboard_help)
 
         # The names the modes use for the top-level menus (modes.MenuState.menus)
         self._top_menus = {
@@ -202,7 +203,7 @@ class AppMenus:
             self._recent_menu.addAction(act)
         if paths:
             self._recent_menu.addSeparator()
-            clear_act = QAction("Clear Recent", w)
+            clear_act = QAction(text.MENU_CLEAR_RECENT, w)
             clear_act.triggered.connect(lambda _checked=False: w.clear_recent())
             self._recent_menu.addAction(clear_act)
         self._recent_menu.setEnabled(bool(paths))

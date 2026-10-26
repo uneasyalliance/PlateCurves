@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
         QMenu,
         QMessageBox)
 
+from . import text
 from .constants import VERSION, WINDOW_FRAME_HEIGHT
 from .dialogs import show_help_table
 from .document import Document
@@ -144,7 +145,7 @@ class MainWindow(QMainWindow):
 
     def open_recent(self, path: str) -> None:
         if not os.path.exists(path):
-            QMessageBox.warning(self, "Open Recent", f"This file no longer exists:\n{path}")
+            QMessageBox.warning(self, text.MENU_OPEN_RECENT, text.OPEN_RECENT_MISSING.format(path=path))
             self.recent.remove(path)
             return
 
@@ -187,9 +188,9 @@ class MainWindow(QMainWindow):
         self._update_menu_state()
 
     def _update_title(self) -> None:
-        name = f" — {self.doc.title_name}" if self.doc.title_name else ""
-        suffix = " (modified)" if self.doc.modified else ""
-        self.setWindowTitle(f"Plate Curve Grapher{name}{suffix}")
+        name = text.TITLE_NAME.format(name=self.doc.title_name) if self.doc.title_name else ""
+        suffix = text.TITLE_MODIFIED if self.doc.modified else ""
+        self.setWindowTitle(text.APP_TITLE.format(app=text.APP_NAME, name=name, suffix=suffix))
 
     def _maybe_save(self) -> bool:
         """If the loaded file has unsaved changes, ask what to do.
@@ -197,22 +198,22 @@ class MainWindow(QMainWindow):
         if not self.doc.modified:
             return True
 
-        name = self.doc.title_name or "The current file"
+        name = self.doc.title_name or text.UNSAVED_CURRENT_FILE
         problem = self.mode.save_problem()
         if problem is not None:
             # Saving would be refused: only discard or cancel
             answer = QMessageBox.question(
                     self,
-                    "Unsaved changes",
-                    f"{name} has been modified, but can't be saved {problem.reason}.\nDiscard your changes?",
+                    text.UNSAVED_TITLE,
+                    text.UNSAVED_ASK_DISCARD.format(name=name, reason=problem.reason),
                     QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
                     QMessageBox.StandardButton.Cancel)
             return answer == QMessageBox.StandardButton.Discard
 
         answer = QMessageBox.question(
                 self,
-                "Unsaved changes",
-                f"{name} has been modified.\nDo you want to save your changes?",
+                text.UNSAVED_TITLE,
+                text.UNSAVED_ASK_SAVE.format(name=name),
                 QMessageBox.StandardButton.Save
                 | QMessageBox.StandardButton.Discard
                 | QMessageBox.StandardButton.Cancel,
@@ -276,21 +277,17 @@ class MainWindow(QMainWindow):
     def show_about(self) -> None:
         QMessageBox.about(
                 self,
-                "About Plate Curve Grapher",
-                f"Plate Curve Grapher {VERSION}\n\n"
-                "Calibrate the axes of an image of an electronic device's plate characteristic "
-                "graph, overlay a maximum power dissipation curve, draw DC load lines, and save "
-                "the result as a re-usable template or a load line graph.\n\n"
-                "Written by Claude, an AI assistant made by Anthropic, using Python and PySide6.")
+                text.MENU_ABOUT,
+                text.ABOUT_TEXT.format(version=VERSION))
 
     def show_mouse_help(self) -> None:
-        show_help_table(parent=self, title="Mouse", rows=mouse_help_rows(sys.platform))
+        show_help_table(parent=self, title=text.MENU_HELP_MOUSE, rows=mouse_help_rows(sys.platform))
 
     def show_keyboard_help(self) -> None:
         native = QKeySequence.SequenceFormat.NativeText
         show_help_table(
                 parent=self,
-                title="Keyboard",
+                title=text.MENU_HELP_KEYBOARD,
                 rows=keyboard_help_rows(key=lambda k: QKeySequence(k).toString(native)))
 
     # ------------------------------------------------------- Opening files
@@ -410,7 +407,10 @@ class MainWindow(QMainWindow):
         if problem is None:
             return False
 
-        QMessageBox.warning(self, "Cannot save", f"This file can't be saved {problem.reason}.\n{problem.hint}")
+        QMessageBox.warning(
+                self,
+                text.CANNOT_SAVE_TITLE,
+                text.CANNOT_SAVE.format(reason=problem.reason, hint=problem.hint))
         return True
 
     def _save_to(self, path: str) -> None:
@@ -429,7 +429,7 @@ class MainWindow(QMainWindow):
             self.doc.base_template = os.path.abspath(path)  # later .pcg files are based on it
         self.recent.add(path)  # a file you just saved goes on the recent list too
         self.set_modified(False)
-        self.statusBar().showMessage(f"Saved: {path}")
+        self.statusBar().showMessage(text.SAVED.format(path=path))
 
     # ------------------------------------------------------------------ Pointer
     def _on_left_viewport(self) -> None:

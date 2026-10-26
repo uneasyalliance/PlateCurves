@@ -72,6 +72,14 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   argument or magic number in a call whose meaning is not implied by the function name gets a comment on the line(s)
   above the call (or a named constant, as `Z_*` in `style.py`). Never split a call just to attach comments.
 - Shortcut strings live in `SC_*` constants; Help text is built from them.
+- **No hard-coded user-facing text in `pcg/`**: it lives in `pcg/text/` and is used as `from pcg import text`, then
+  `text.NAME` (or `text.function(...)`). `general.py` = wording with no term of the application's subject ("template" and
+  "graph" count as general: they mean the kind of document); `domain.py` = any phrase with a domain term in it;
+  `help.py` = the Help tables. Groups inside a module are labeled with comments, with an "Other" group last. Phrases are
+  whole strings with {named} fields filled by `.format(name=...)`, never glued fragments; functions that build wording
+  (plurals, the limit commands) live in the same module as their strings. A name is unique across the modules, so it
+  carries a group prefix; the same text is never defined twice (`tests/test_strings.py` checks both, and that every
+  name is used). Migration status: `docs/strings_migration.md`.
 - A constant used by one module is defined in that module (e.g. `NEAR_LINE_PIXELS` in `load_line_tool`,
   `ZOOM_MAX` in `graph_view`, `AUTO_ZOOM` in `axis_tool`); `constants.py` keeps only shared ones
   (`X_UNITS`, `Y_UNITS`, `OHM`, `VERSION`, `WINDOW_FRAME_HEIGHT`); `MARKER_SIZE` and `PICK_CURSOR_SIZE` are in `style.py`.
@@ -92,6 +100,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   `file_sha256`), `file_validation` (`validate_document`), `geometry` (ticks, `clip_segment`,
   `point_segment_distance`, `segment_fraction`, `popup_position`, `blend_view`, `anchored_center`,
   `default_window_size`).
+- Wording: the package `text` (`general`, `domain`, `help`; imports no Qt).
 - Type aliases: `aliases`.
 - Qt helpers: `style` (colors, `cosmetic_pen`, the `Z_*` stacking order of scene items), `shortcuts` (`SC_*`),
   `help_text` (help rows), `dialogs` (`ask_numbers`, `place_popup`, `show_help_table`), `graph_view` (`GraphView`,
@@ -142,4 +151,5 @@ the end. (Older scripts still stop at their first failed `assert`.)
 - `docs/input_and_drawing.md`: mouse, wheel and keyboard behavior, defining axes (zoom, snapping), cursors, drawing details.
 - `docs/display_data.md`: label placement, visibility, backgrounds, the graph data label, moving labels.
 - `docs/operating_point.md`: the operating point (data, choosing, drawing).
+- `docs/strings_migration.md`: what wording is already in `pcg/text/` and what is left (temporary).
 - `docs/grid_tangents.md`: grid tangents: data and rules, sessions, the panel, the gauge and its controls, drawing, code.

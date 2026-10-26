@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
         QVBoxLayout,
         QWidget)
 
+from . import text
 from .constants import WINDOW_FRAME_HEIGHT
 from .geometry import popup_position
 
@@ -120,11 +121,11 @@ def ask_numbers_or_extra(
         return check(values)
 
     def show_warning() -> None:
-        text = current_warning()
-        warning.setText(text or "")
-        ok_button.setEnabled(text is None)
+        problem = current_warning()
+        warning.setText(problem or "")
+        ok_button.setEnabled(problem is None)
         if extra is not None:
-            extra.setEnabled(text is None)
+            extra.setEnabled(problem is None)
 
     for edit in edits:
         edit.textChanged.connect(lambda _text: show_warning())
@@ -142,7 +143,7 @@ def ask_numbers_or_extra(
                 if not math.isfinite(v):
                     raise ValueError
             except ValueError:
-                QMessageBox.warning(dlg, title, f"Please enter a decimal number for {name}.")
+                QMessageBox.warning(dlg, title, text.NUMBER_REQUIRED.format(name=name))
                 edit.setFocus()
                 edit.selectAll()
                 return
@@ -185,12 +186,12 @@ def ask_save_template_first(parent: QWidget, name: str) -> QMessageBox.StandardB
     buttons = QMessageBox.StandardButton
     box = QMessageBox(
             QMessageBox.Icon.Question,
-            "Save template?",
-            f"{name} has been modified.\nSave as template before drawing load line?",
+            text.SAVE_TEMPLATE_TITLE,
+            text.SAVE_TEMPLATE_ASK.format(name=name),
             buttons.Save | buttons.Discard | buttons.Cancel,
             parent)
     box.setDefaultButton(buttons.Save)
-    box.button(buttons.Discard).setText("Continue without saving")
+    box.button(buttons.Discard).setText(text.CONTINUE_WITHOUT_SAVING)
     box.exec()
     clicked = box.clickedButton()
     for answer in (buttons.Save, buttons.Discard):
@@ -206,10 +207,10 @@ def show_help_table(parent: QWidget, title: str, rows: Sequence[tuple[str, str |
     dialog.setWindowTitle(title)
     table = QGridLayout()  # unlabeled columns: the key or mouse action, then what it does
     table.setHorizontalSpacing(24)
-    for row, (action, text) in enumerate(rows):
+    for row, (action, description_text) in enumerate(rows):
         heading = QLabel(action)
         heading.setTextFormat(Qt.TextFormat.PlainText)
-        if text is None:  # a heading line
+        if description_text is None:  # a heading line
             font = heading.font()
             font.setBold(True)
             heading.setFont(font)
@@ -220,7 +221,7 @@ def show_help_table(parent: QWidget, title: str, rows: Sequence[tuple[str, str |
                     1,
                     2)
             continue
-        description = QLabel(text)
+        description = QLabel(description_text)
         description.setTextFormat(Qt.TextFormat.PlainText)
         table.addWidget(heading, row, 0)
         table.addWidget(description, row, 1)
