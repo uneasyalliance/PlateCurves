@@ -374,10 +374,9 @@ print("label hit test: ok")
 # grid voltage tangents and labels, and the operating dot (drawn while they are marked too)
 from pcg.load_line_model import GridTangent
 from pcg.gauge_geometry import Gauge
-from pcg.grid_geometry import tangent_direction
-from pcg.style import GRID_TICK_LENGTH
+from pcg.grid_geometry import tangent_direction, tangent_length
 
-assert GRID_TICK_LENGTH == 4.5 * ov.OPERATING_DOT_DIAMETER
+LENGTH = tangent_length(r.image.height())  # (8% of the image height, in image pixels)
 
 
 def ticks_and_labels(doc, **kw):
@@ -403,12 +402,13 @@ flat.grid_labels_shown = True
 assert [t.text for t in ticks_and_labels(doc)[1]] == ["-1", "-3.5"]  # shown by the line's flag
 # a level tangent (slope 0): drawn level, the label level, starting past its right-hand (upper) end
 tick = ticks_and_labels(doc)[0][0]
-half = GRID_TICK_LENGTH / 2
+half = LENGTH / 2
 assert tuple(round(v, 6) for v in tick.a) == (-half, 0.0, half, 0.0), tick.a
-assert texts[0].transform.calls[1] == ("rotate", 0.0) and texts[0].transform.calls[0][1] > 0
+assert texts[0].transform.calls[1] == ("rotate", 0.0) and texts[0].transform.calls[0][1] == ov.GRID_LABEL_GAP
 assert texts[0].transform.calls[0][2] == 0.0
 assert texts[0].transform.calls[2] == ("translate", 0.0, -5.0)  # (the text starts at its left edge, centered)
-assert texts[0].pos == tuple(round(v, 2) for v in level.to_image(volts=100.0, ma=5.0))
+x0, y0 = level.to_image(volts=100.0, ma=5.0)
+assert texts[0].pos == (round(x0 + half, 2), round(y0, 2))  # (at the tangent's end, in image pixels)
 # a tangent with a slope is drawn along it
 (ux, uy) = tangent_direction(level, 0.5)
 flat.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.5)]

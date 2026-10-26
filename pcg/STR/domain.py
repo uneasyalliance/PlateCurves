@@ -50,7 +50,6 @@ MENU_OPERATING_REMOVE = "Remove operating point"
 # ---- Load Line menu and right-click menu: grid voltage tangents
 MENU_GRID_MARK = "Mark grid voltage tangents..."
 MENU_GRID_DONE = "Done marking grid voltage tangents"
-MENU_GRID_CANCEL = "Cancel marking grid voltage tangents"
 MENU_GRID_LABELS = "Show grid voltage tangent labels"
 MENU_GRID_REMOVE_ALL = "Remove grid voltage tangents"
 MENU_GRID_ADD = "Add grid voltage tangent here"
@@ -257,6 +256,7 @@ GRID_ORDER_GRID = "the grid voltages must decrease as the plate voltages increas
 
 # ---- Grid voltage tangents: messages
 GRID_MSG_CANCELLED = "Grid voltage tangent marking cancelled."
+GRID_MSG_USE_DONE = "Marking grid voltage tangents ends with Done."
 GRID_MSG_NONE_MARKED = "No grid voltage tangents marked; the earlier ones are kept."
 GRID_MSG_MARKED_ONE = "Grid voltage tangents marked: 1 point."
 GRID_MSG_MARKED_MANY = "Grid voltage tangents marked: {count} points."
@@ -273,7 +273,7 @@ def grid_marked(count: int) -> str:
 # ---- Grid voltage tangents: the control panel
 GRID_PANEL_HELP_MARK = (
         "Pin the long line on the load line and turn it to lie along each grid voltage curve, from left to "
-        "right. Cancel discards the points; Done keeps them.")
+        "right. Done ends the marking and keeps the points.")
 GRID_PANEL_HELP_ADD = (
         "Pin the long line on the load line and turn it to lie along the grid voltage curve, then accept "
         "and enter its grid voltage.")

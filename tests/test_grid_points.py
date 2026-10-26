@@ -81,6 +81,8 @@ for slope, outward, tilt, ends in (
     expected_tilt = max(-geometry.MAX_LABEL_TILT, min(geometry.MAX_LABEL_TILT, tilt))
     check(abs(got_tilt - expected_tilt) < 1e-9 and got_ends is ends, f"label_style{outward} = {(got_tilt, got_ends)}")
 
+check(geometry.tangent_length(1000.0) == 80.0 and geometry.tangent_length(450) == 36.0, "8% of the image height")
+
 # ---- data: saved and read back
 line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
 check("grid_tangents" not in line.to_dict() and "grid_labels_shown" not in line.to_dict(), "no points, nothing")

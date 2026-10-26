@@ -105,7 +105,9 @@ class GridPanel(QFrame):
             button.setFocusProxy(view)
             button.clicked.connect(lambda _checked=False, s=slot: self._pressed(s))
             row.addWidget(button)
-            if name == "done":
+            if name == "cancel":
+                self._cancel = button
+            elif name == "done":
                 self._done = button
             elif name == "accept":
                 self._accept = button
@@ -160,10 +162,11 @@ class GridPanel(QFrame):
 
     def show_panel(self, count: int, kind: str) -> None:
         """Show the panel for a session of this kind (MARK, ADD or MOVE): its texts and buttons differ (adding or
-        moving one grid tangent has only Cancel and Accept, and no count)."""
+        moving one grid tangent has only Cancel and Accept, and no count; marking has Done and Accept, no Cancel)."""
         self._help.setText(PANEL_HELPS[kind])
         self._notes.setText(PANEL_NOTES[kind])
         self._done.setVisible(kind == MARK)
+        self._cancel.setVisible(kind != MARK)  # (marking ends with Done only)
         self._count.setVisible(kind == MARK)
         self.set_count(count)
         self.show()

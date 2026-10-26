@@ -22,7 +22,6 @@ LOAD_LINE_GLOW_WIDTHS = tuple(
 OPERATING_DOT_DIAMETER = 3 * LOAD_LINE_WIDTH  # screen pixels: the operating point, a dot in the load line's color
 OPERATING_DOT_RING_WIDTH = 1.5  # screen pixels: the white ring around the dot while the load line is highlighted
 OPERATING_DOT_RING_COLOR = QColor(255, 255, 255)
-GRID_TICK_LENGTH = 4.5 * OPERATING_DOT_DIAMETER  # screen pixels: a grid voltage tangent, drawn along its slope
 GRID_MIN_SPACING = 1.5 * OPERATING_DOT_DIAMETER  # screen pixels: no two tangents nearer than this on the load line
 GRID_HIT_PIXELS = 4.0  # how close (screen pixels) the pointer must be to a tangent's line to be on it
 GRID_POPUP_CLEARANCE = 24  # pixels between a picked grid tangent and the popup that asks for its voltage

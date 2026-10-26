@@ -35,12 +35,13 @@ from . import grid_rules as rules
 from . import STR
 from .aliases import Point
 from .dialogs import ask_anyway, ask_numbers_or_extra, show_notice
+from .geometry import point_segment_distance
 from .gauge_geometry import Gauge
 from .grid_panel import ADD, MARK, MOVE, GridPanel
 from .load_line_model import GridTangent, LoadLine
 from .load_line_tool import LoadLineTool
-from .grid_geometry import tangent_direction
-from .style import GRID_HIT_PIXELS, GRID_MIN_SPACING, GRID_POPUP_CLEARANCE, GRID_TICK_LENGTH
+from .grid_geometry import tangent_direction, tangent_length
+from .style import GRID_HIT_PIXELS, GRID_MIN_SPACING, GRID_POPUP_CLEARANCE
 
 if TYPE_CHECKING:
     from .main_window import MainWindow
@@ -149,19 +150,22 @@ class GridTool:
         return False
 
     def nearest_point(self, here: Point) -> int | None:
-        """The index of the grid tangent whose line (GRID_TICK_LENGTH long, along its slope) is within GRID_HIT_PIXELS
-        of the viewport position `here` (the nearest one), if any."""
-        axes = self.host.doc.axes
-        if self.host.doc.load_line is None or axes is None:
+        """The index of the grid tangent whose line (along its slope, `tangent_length` long in image pixels) is
+        within GRID_HIT_PIXELS (screen) of the viewport position `here` (the nearest one), if any."""
+        axes, image = self.host.doc.axes, self.host.image
+        if self.host.doc.load_line is None or axes is None or image is None:
             return None
+
+        half = tangent_length(image.height()) / 2
 
         best: tuple[float, int] | None = None
         for index, point in enumerate(self._points()):
-            x, y = self._screen(point.plate_V)
+            cx, cy = axes.to_image(volts=point.plate_V, ma=self._line().current_at(point.plate_V))
             ux, uy = tangent_direction(axes=axes, slope_mA_per_V=point.slope_mA_per_V)
-            along = (here[0] - x) * ux + (here[1] - y) * uy  # (the tangent's screen direction is its picture direction)
-            along = max(-GRID_TICK_LENGTH / 2, min(GRID_TICK_LENGTH / 2, along))
-            distance = math.hypot(here[0] - (x + along * ux), here[1] - (y + along * uy))
+            view = self.host.view
+            x1, y1 = view.viewport_point(cx - ux * half, cy - uy * half)
+            x2, y2 = view.viewport_point(cx + ux * half, cy + uy * half)
+            distance = point_segment_distance(point=here, start=(x1, y1), end=(x2, y2))
             if distance <= GRID_HIT_PIXELS and (best is None or distance < best[0]):
                 best = (distance, index)
 
@@ -576,6 +580,12 @@ class GridTool:
             self._panel.hide_panel()
 
     def handle_escape(self) -> bool:
+        """Esc: moving or adding one grid voltage tangent is cancelled; marking has no way out but Done (so that
+        the work can't be thrown away by a slip), and says so."""
+        if self.state is GridState.MARKING:
+            self.host.show_status_message(STR.GRID_MSG_USE_DONE)
+            return True
+
         if self.active:
             self.cancel()
             return True

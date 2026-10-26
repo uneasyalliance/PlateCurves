@@ -13,6 +13,12 @@ from .axis_calibration import AxisCalibration
 from .gauge_geometry import theta_of
 
 MAX_LABEL_TILT = 67.5  # degrees from level
+TANGENT_FRACTION = 0.08  # a placed grid voltage tangent is this fraction of the image height long (image pixels)
+
+
+def tangent_length(image_height: float) -> float:
+    """The length, in image pixels (so it scales with the image on the screen), of a placed grid voltage tangent."""
+    return TANGENT_FRACTION * image_height
 
 
 def tangent_direction(axes: AxisCalibration, slope_mA_per_V: float) -> Point:

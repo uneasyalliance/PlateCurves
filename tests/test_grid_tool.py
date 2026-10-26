@@ -8,8 +8,8 @@ from qt_stubs import PF, FakeImage  # noqa: F401  (installs the fake PySide6)
 
 from helpers import Checks
 
-from pcg import STR, style
-from pcg.grid_geometry import tangent_direction
+from pcg import STR
+from pcg.grid_geometry import tangent_direction, tangent_length
 import pcg.gauge_geometry as gg
 import pcg.grid_tool as gt
 from pcg.axis_calibration import AxisCalibration as AC
@@ -242,23 +242,18 @@ h.panels[0].on_done()
 check(tool.state is gt.GridState.IDLE and h.committed[-1] == STR.GRID_MSG_MARKED_MANY.format(count=2),
         "the Done button")
 
-# ---- Cancel: Esc, the panel's button, the menu
-for how in ("escape", "panel", "menu"):
-    h = make(points=[(0.0, 80.0)], labels_shown=True)
-    tool = h.mode.grid_tool
-    h.mode.mark_grid_tangents()
-    answers[:] = [(-1.0, False)]
-    click(h, 150.0)
-    if how == "escape":
-        check(h.mode.handle_escape() is True, "escape used")
-    elif how == "panel":
-        h.panels[0].on_cancel()
-    else:
-        h.mode.cancel_marking_grid()
-    check(grid(h) == [(0.0, 80.0)] and h.doc.load_line.grid_labels_shown is True, f"{how}: the earlier points are back")
-    check(h.status[-1] == STR.GRID_MSG_CANCELLED and not h.committed and tool.state is gt.GridState.IDLE,
-          f"{how}: cancelled quietly {h.status[-1]!r}")
-    check(not h.doc.modified, f"{how}: the document is unchanged")
+# ---- marking has no way out but Done: Esc only says so (no work is thrown away); no Cancel button or menu item
+h = make(points=[(0.0, 80.0)], labels_shown=True)
+tool = h.mode.grid_tool
+h.mode.mark_grid_tangents()
+answers[:] = [(-1.0, False)]
+click(h, 150.0)
+h.status.clear()
+check(h.mode.handle_escape() is True and tool.state is gt.GridState.MARKING, "Esc is used up, marking goes on")
+check(grid(h) == [(-1.0, 150.0)] and h.status == [STR.GRID_MSG_USE_DONE], f"the points stay, a hint {h.status}")
+check(not hasattr(h.mode, "cancel_marking_grid"), "no cancel command")
+h.panels[0].on_done()
+check(grid(h) == [(-1.0, 150.0)] and tool.state is gt.GridState.IDLE, "Done is the way out")
 
 # Done with nothing marked keeps the earlier points
 h = make(points=[(0.0, 80.0)])
@@ -361,7 +356,7 @@ h = make(points=[(0.0, 100.0)])
 tool = h.mode.grid_tool
 x, y = at(100.0)
 ux, uy = tangent_direction(cal, 0.25)
-half = style.GRID_TICK_LENGTH / 2
+half = tangent_length(450) / 2  # (the test image is 450 high; the view maps the scene one to one)
 reach = half - 1
 check(tool.nearest_point((x + ux * reach, y + uy * reach)) == 0, "near its end, along the tangent")
 check(tool.nearest_point((x - uy * 20, y + ux * 20)) is None, "20 px to the side: not on it")

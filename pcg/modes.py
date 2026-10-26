@@ -66,7 +66,7 @@ class MenuState:
     grid_labels_checked: bool = False  # ... and checked
     remove_grid_tangents: bool = False  # Load Line > Remove grid tangents
     mark_grid: bool = False  # Load Line > Mark grid tangents... is there (a load line exists, nothing is being marked)
-    marking_grid: bool = False  # ... replaced by Done / Cancel marking grid tangents while they are marked
+    marking_grid: bool = False  # ... replaced by Done marking grid tangents while they are marked
     busy: bool = False  # a grid session runs: only View, Help, Done / Cancel and Quit work
     close: bool = False  # File > Close
 
@@ -210,9 +210,6 @@ class EmptyMode:
         pass
 
     def finish_marking_grid(self) -> None:
-        pass
-
-    def cancel_marking_grid(self) -> None:
         pass
 
 
@@ -698,9 +695,6 @@ class GraphMode(EmptyMode):
 
     def finish_marking_grid(self) -> None:
         self.grid_tool.finish()
-
-    def cancel_marking_grid(self) -> None:
-        self.grid_tool.cancel()
 
     def clear_load_line(self) -> None:
         if self.host.doc.load_line is not None:

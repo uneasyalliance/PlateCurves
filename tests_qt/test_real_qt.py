@@ -490,7 +490,7 @@ settle()
 assert not grid_ticks(win3) and not line.grid_tangents and not win3.menus._grid_labels_act.isVisible()
 print("grid tangents: ok")
 
-# marking grid tangents: the panel, the busy menus, real clicks, Done, Cancel, moving a point
+# marking grid tangents: the panel, the busy menus, real clicks, Done, moving a point
 grid_answers = []
 grid_tool.ask_numbers_or_extra = lambda **kw: ([grid_answers[0][0]], grid_answers.pop(0)[1])
 grid_notices, grid_warnings, anyway_answers = [], [], []  # the popups of the grid tool, answered without a user
@@ -530,6 +530,7 @@ for label in panel.findChildren(QLabel):  # no wrapped text is cut off
 buttons = panel.findChildren(QPushButton)
 assert sorted(b.text() for b in buttons) == sorted(
     ["\u25c0", "\u25b6", "\u21ba", "\u21bb", STR.BTN_CANCEL, STR.BTN_DONE, STR.BTN_ACCEPT])
+assert not panel.findChild(QPushButton, "cancel").isVisible()  # marking ends with Done only
 assert all(b.focusPolicy() == Qt.FocusPolicy.NoFocus for b in buttons)
 assert QApplication.focusWidget() is win3.view  # the keyboard is with the view from the start
 assert [b.text() for b in buttons if b.isDefault()] == [STR.BTN_ACCEPT]
@@ -602,9 +603,12 @@ win3.view.dragged.emit(QPointF(*spot_xy[1]))  # a drag with the button down slid
 assert gauge_tool.center != center1
 QTest.keyClick(win3.view, Qt.Key.Key_Down, Qt.KeyboardModifier.ControlModifier)  # (not ours: the view may scroll)
 assert abs(gauge_tool.gauge().theta - theta3) < 1e-6
-QTest.keyClick(win3, Qt.Key.Key_Escape)  # cancel: nothing was there before
+QTest.keyClick(win3, Qt.Key.Key_Escape)  # Esc does not leave marking
 settle()
-assert not line.grid_tangents and not panel.isVisible() and circles(win3) == 1
+assert panel.isVisible() and win3.mode.grid_tool.active
+panel.findChild(QPushButton, "done").click()  # Done is the way out: the one tangent placed is kept
+settle()
+assert len(line.grid_tangents) == 1 and not panel.isVisible() and circles(win3) == 1
 win3.mark_grid_tangents()
 settle()
 grid_answers[:] = [(-1.0, False), (-3.0, True)]

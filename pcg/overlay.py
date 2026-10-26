@@ -37,7 +37,7 @@ from .document import Document
 from .electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE
 from .geometry import tick_values
 from .gauge_geometry import Gauge
-from .grid_geometry import label_style, tangent_direction
+from .grid_geometry import label_style, tangent_direction, tangent_length
 from .labels import LOAD_LINE_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL, LabelRef, limit_label
 from .style import (
         AXIS_COLOR,
@@ -51,7 +51,6 @@ from .style import (
         GAUGE_HALO_COLOR,
         GAUGE_HALO_WIDTH,
         GAUGE_WIDTH,
-        GRID_TICK_LENGTH,
         LABEL_BACKGROUND_COLORS,
         LABEL_BACKGROUND_PAD,
         LOAD_LINE_COLOR,
@@ -398,6 +397,8 @@ class OverlayRenderer:
         if not ll.grid_tangents and gauge is None:
             return
 
+        assert self.image is not None
+        length = tangent_length(self.image.height())
         for point in ll.grid_tangents:
             at = QPointF(*a.to_image(volts=point.plate_V, ma=ll.current_at(point.plate_V)))
             ux, uy = tangent_direction(axes=a, slope_mA_per_V=point.slope_mA_per_V)
@@ -405,11 +406,12 @@ class OverlayRenderer:
             self._draw_tick(
                     at=at,
                     direction=(ux, uy),
+                    length=length,
                     color=LOAD_LINE_COLOR)
             if labels:
                 self._draw_grid_label(
                         text=f"{point.grid_V:g}",
-                        at=at,
+                        at=QPointF(at.x() + ux * length / 2, at.y() + uy * length / 2),
                         outward=(ux, uy),
                         tilt=tilt,
                         ends_at_anchor=ends_at_anchor)
@@ -446,15 +448,16 @@ class OverlayRenderer:
             self,
             at: QPointF,
             direction: Point,
+            length: float,
             color: QColor) -> None:
-        """A grid voltage tangent, GRID_TICK_LENGTH screen pixels long, centered on `at`."""
-        half = GRID_TICK_LENGTH / 2
+        """A grid voltage tangent, `length` image pixels long (it scales with the image), centered on `at`; its
+        line is the same width at any zoom."""
+        half = length / 2
         tick = QGraphicsLineItem(
                 -half * direction[0],
                 -half * direction[1],
                 half * direction[0],
                 half * direction[1])
-        tick.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
         tick.setPen(cosmetic_pen(color=color, width=LOAD_LINE_WIDTH))
         tick.setPos(at)
         tick.setZValue(Z_GRID_TICK)
@@ -464,11 +467,11 @@ class OverlayRenderer:
     def _draw_grid_label(
             self,
             text: str,
-            at: QPointF,  # the middle of the tick
-            outward: Point,  # from the middle of the tick to its upper end
+            at: QPointF,  # the upper end of the tangent
+            outward: Point,  # from the middle of the tangent to its upper end
             tilt: float,  # degrees counterclockwise
             ends_at_anchor: bool) -> None:
-        """One grid voltage label, past the upper end of the tick at `at`."""
+        """One grid voltage label, past the upper end `at` of a tangent."""
         label = QGraphicsSimpleTextItem(text)
         font = QFont()
         font.setPixelSize(GRID_LABEL_PIXELS)
@@ -476,7 +479,7 @@ class OverlayRenderer:
         label.setBrush(QBrush(LOAD_LINE_COLOR))
         label.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
         br = label.boundingRect()
-        reach = GRID_TICK_LENGTH / 2 + GRID_LABEL_GAP  # screen pixels from the middle of the tick to the text
+        reach = GRID_LABEL_GAP  # screen pixels from the end of the tangent to the text
         edge_x = br.width() if ends_at_anchor else 0.0  # the middle of the text's edge that faces the tick
         # (the item's own transform applies even though it ignores the view's: local units are screen pixels)
         transform = QTransform()
