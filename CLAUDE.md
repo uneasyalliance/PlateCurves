@@ -79,7 +79,9 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   whole strings with {named} fields filled by `.format(name=...)`, never glued fragments; functions that build wording
   (plurals, the limit commands) live in the same module as their strings. A name is unique across the modules, so it
   carries a group prefix; the same text is never defined twice (`tests/test_strings.py` checks both, and that every
-  name is used). Migration status: `docs/strings_migration.md`.
+  name is used). No alias constants for wording (use `text.NAME` directly, in the code and in tests). A test that checks
+  the exact expected wording uses a literal string; a test that checks "this message was shown" in a conceptual sense uses
+  `text.NAME`. Migration status: `docs/strings_migration.md`.
 - A constant used by one module is defined in that module (e.g. `NEAR_LINE_PIXELS` in `load_line_tool`,
   `ZOOM_MAX` in `graph_view`, `AUTO_ZOOM` in `axis_tool`); `constants.py` keeps only shared ones
   (`X_UNITS`, `Y_UNITS`, `OHM`, `VERSION`, `WINDOW_FRAME_HEIGHT`); `MARKER_SIZE` and `PICK_CURSOR_SIZE` are in `style.py`.

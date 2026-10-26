@@ -5,6 +5,7 @@ import types
 from qt_stubs import FakeImage, PF
 
 import pcg.load_line_tool as llt
+from pcg import text
 from pcg.axis_calibration import AxisCalibration as AC
 from pcg.document import Document
 from pcg.load_line_model import LoadLine
@@ -113,7 +114,7 @@ res = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
 h = operating_host(res)
 mode, tool = h.mode, h.mode.load_lines
 mode.select_operating_point()  # the cross-hair pointer, a prompt, and the next click is a pick
-assert tool.picking and h.picking_calls == [(True, True)] and h.status[-1] == llt.PICK_PROMPT
+assert tool.picking and h.picking_calls == [(True, True)] and h.status[-1] == text.OPERATING_PICK_PROMPT
 assert pointer(h, 50, 40) is None and h.redraws == 1  # no tooltip while picking; the preview dot moves
 preview = mode.operating_preview()
 assert preview is not None and res.spans(preview) and 0 <= res.current_at(preview) <= 100 and 100 <= preview <= 300

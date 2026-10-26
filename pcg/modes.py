@@ -42,9 +42,7 @@ if TYPE_CHECKING:
     from .main_window import MainWindow
 
 # Window title name of a template made from an imported image that has been changed
-UNTITLED_TEMPLATE = "(Untitled template)"
 # Window title name of a load line graph that has not been saved yet
-UNTITLED_GRAPH = "(Untitled)"
 
 
 class SaveProblem(NamedTuple):
@@ -56,8 +54,8 @@ class SaveProblem(NamedTuple):
 
 # A load line graph is not saved without a load line
 NO_LOAD_LINE_TO_SAVE = SaveProblem(
-        reason="without a DC load line",
-        hint="Use Load Line > Draw DC Load Line first.")
+        reason=text.SAVE_REASON_NO_LOAD_LINE,
+        hint=text.SAVE_HINT_NO_LOAD_LINE)
 
 
 class MenuEntry(NamedTuple):
@@ -285,7 +283,7 @@ class ImageMode(EmptyMode):
         if d.axes is None:
             return []
 
-        return [MenuEntry("Show axes", self.toggle_axes_visible, checked=d.axes.visible)]
+        return [MenuEntry(text.AXES_SHOW, self.toggle_axes_visible, checked=d.axes.visible)]
 
     def graph_menu_entries(self) -> list[MenuEntry | None]:
         """The Graph menu: the axes item, then for each electrical limit Define or Remove and a checkable
@@ -324,7 +322,7 @@ class ImageMode(EmptyMode):
     def _label_backgrounds_entry(self) -> MenuEntry:
         """The Graph menu item with the submenu that gives every label the same background."""
         return MenuEntry(
-                "Change all labels background",
+                text.LABELS_ALL_BACKGROUNDS,
                 None,
                 items=tuple(self._background_entry(background) for background in Background))
 
@@ -375,11 +373,11 @@ class ImageMode(EmptyMode):
         """The menu of a label: hide it (not the axis titles, which follow the axes) and choose its background."""
         entries: list[MenuEntry | None] = []
         if labels.can_hide(ref):
-            entries.append(MenuEntry("Hide label", lambda: self.set_label_shown(ref=ref, shown=False)))
+            entries.append(MenuEntry(text.LABEL_HIDE, lambda: self.set_label_shown(ref=ref, shown=False)))
         current = labels.background(doc=self.host.doc, ref=ref)
         entries.append(
                 MenuEntry(
-                        "Label background",
+                        text.LABEL_BACKGROUND,
                         None,
                         items=self._label_background_entries(ref=ref, current=current)))
         return entries
@@ -399,7 +397,7 @@ class ImageMode(EmptyMode):
         ref = limit_label(limit.key)
         return [MenuEntry(limit.hide_text, lambda: self.toggle_limit_visible(limit)),
                 MenuEntry(
-                        f"Show {limit.name} label",
+                        text.LIMIT_SHOW_LABEL.format(name=limit.name),
                         lambda: self.toggle_label_shown(ref),
                         checked=labels.is_shown(doc=self.host.doc, ref=ref)),
                 MenuEntry(limit.remove_text, lambda: self.remove_limit(limit))]
@@ -411,7 +409,7 @@ class ImageMode(EmptyMode):
             return
 
         host.doc.axes.visible = not host.doc.axes.visible
-        host.commit(message="Axes shown." if host.doc.axes.visible else "Axes hidden.")
+        host.commit(message=text.AXES_MSG_SHOWN if host.doc.axes.visible else text.AXES_MSG_HIDDEN)
 
     def define_limit(self, limit: ElectricalLimit) -> None:
         """Ask for the value of a max power / voltage / current and draw it (replacing any earlier one).
@@ -431,7 +429,7 @@ class ImageMode(EmptyMode):
             return
 
         limit.define(host.doc, vals[0])
-        host.commit(message=f"{limit.description} set to {vals[0]:g} {limit.unit}.")
+        host.commit(message=text.LIMIT_MSG_SET.format(description=limit.description, value=vals[0], unit=limit.unit))
 
     def remove_limit(self, limit: ElectricalLimit) -> None:
         host = self.host
@@ -439,7 +437,7 @@ class ImageMode(EmptyMode):
             return
 
         limit.remove(host.doc)
-        host.commit(message=f"{limit.description} removed.")
+        host.commit(message=text.LIMIT_MSG_REMOVED.format(description=limit.description))
 
     def toggle_limit_visible(self, limit: ElectricalLimit) -> None:
         """Show or hide a limit."""
@@ -448,8 +446,8 @@ class ImageMode(EmptyMode):
             return
 
         limit.toggle_visible(host.doc)
-        shown = "shown" if limit.visible(host.doc) else "hidden"
-        host.commit(message=f"{limit.description} {shown}.")
+        done = text.LIMIT_MSG_SHOWN if limit.visible(host.doc) else text.LIMIT_MSG_HIDDEN
+        host.commit(message=done.format(description=limit.description))
 
     def set_label_shown(self, ref: LabelRef, shown: bool) -> None:
         """Show or hide one label (not an axis title)."""
@@ -458,7 +456,8 @@ class ImageMode(EmptyMode):
             return
 
         labels.set_shown(doc=host.doc, ref=ref, shown=shown)
-        host.commit(message=f"{labels.name(ref)} {'shown' if shown else 'hidden'}.")
+        done = text.LABEL_MSG_SHOWN if shown else text.LABEL_MSG_HIDDEN
+        host.commit(message=done.format(label=labels.name(ref)))
 
     def toggle_label_shown(self, ref: LabelRef) -> None:
         self.set_label_shown(ref=ref, shown=not labels.is_shown(doc=self.host.doc, ref=ref))
@@ -470,7 +469,7 @@ class ImageMode(EmptyMode):
             return
 
         labels.set_background(doc=host.doc, ref=ref, new=background)
-        host.commit(message=f"{labels.name(ref)} background set to {background.value}.")
+        host.commit(message=text.LABEL_MSG_BACKGROUND.format(label=labels.name(ref), background=background.value))
 
     def set_all_label_backgrounds(self, background: Background) -> None:
         """Give every label the same background."""
@@ -479,9 +478,9 @@ class ImageMode(EmptyMode):
             return
 
         if host.doc.set_label_backgrounds(background):
-            host.commit(message=f"All label backgrounds set to {background.value}.")
+            host.commit(message=text.LABELS_MSG_BACKGROUNDS_SET.format(background=background.value))
         else:
-            host.show_message(f"All label backgrounds are already {background.value}.")
+            host.show_message(text.LABELS_MSG_BACKGROUNDS_ALREADY.format(background=background.value))
 
     def start_load_line(self) -> bool:
         return self.host.image is not None and self.host.doc.axes is not None
@@ -543,7 +542,7 @@ class TemplateMode(ImageMode):
         doc = self.host.doc
         if TEMPLATE_FILE.key not in doc.file_paths:
             # Changes to a freshly imported image: from now on this is an unsaved template
-            doc.title_name = UNTITLED_TEMPLATE
+            doc.title_name = text.TITLE_UNTITLED_TEMPLATE
 
     def on_click(self, pt: QPointF) -> None:
         self.axis_tool.on_click(pt)
@@ -568,7 +567,7 @@ class TemplateMode(ImageMode):
 
     def _axes_entries(self) -> list[MenuEntry]:
         if self.host.doc.axes is None:
-            return [MenuEntry("Define axes", self.start_define_axes)]
+            return [MenuEntry(text.AXES_DEFINE, self.start_define_axes)]
 
         return super()._axes_entries()
 
@@ -583,8 +582,8 @@ class TemplateMode(ImageMode):
             return None
 
         name = AXIS_POINT_NAMES[near]
-        return [MenuEntry(f"Edit {name}", lambda: tool.edit_axis_point(near)),
-                MenuEntry(f"Select new {name}", lambda: tool.select_new_axis_point(near))]
+        return [MenuEntry(text.AXIS_EDIT.format(name=name), lambda: tool.edit_axis_point(near)),
+                MenuEntry(text.AXIS_SELECT_NEW.format(name=name), lambda: tool.select_new_axis_point(near))]
 
     def start_define_axes(self) -> None:
         self.axis_tool.start_define()
@@ -612,7 +611,7 @@ class TemplateMode(ImageMode):
                 unsaved = False
             else:
                 doc.base_template = None  # the saved template (if any) no longer matches
-        doc.title_name = UNTITLED_GRAPH
+        doc.title_name = text.TITLE_UNTITLED
         host.set_mode(ModeId.LOAD_LINE)
         # Template changes that weren't saved are carried into the new load line graph
         host.set_modified(unsaved)
@@ -696,7 +695,7 @@ class LoadLineMode(ImageMode):
         d = self.host.doc
         return [
                 MenuEntry(
-                        "Show graph data",
+                        text.GRAPH_DATA_SHOW,
                         lambda: self.toggle_label_shown(DATA_LABEL),
                         enabled=graph_data_text(d) is not None,
                         checked=d.data_label.shown)]
@@ -766,7 +765,7 @@ class LoadLineMode(ImageMode):
         return self.load_lines.preview
 
     def handle_escape(self) -> bool:
-        return self.grid_tool.handle_escape() or self.load_lines.cancel_pick(message="Operating point not changed.")
+        return self.grid_tool.handle_escape() or self.load_lines.cancel_pick(message=text.OPERATING_MSG_NOT_CHANGED)
 
     def handle_enter(self, finish: bool = False) -> bool:
         return self.grid_tool.handle_enter(finish=finish)

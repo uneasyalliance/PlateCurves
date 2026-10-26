@@ -8,6 +8,7 @@ from qt_stubs import FakeImage, PF, QMessageBox
 from helpers import limits
 
 import pcg.modes as modes
+from pcg import text
 from pcg.axis_calibration import AXIS_POINT_NAMES, AxisCalibration as AC
 from pcg.display import Background, Visibility
 from pcg.document import Document
@@ -15,7 +16,7 @@ from pcg.electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE
 from pcg.filekinds import GRAPH_FILE, TEMPLATE_FILE
 from pcg.labels import DATA_LABEL, LOAD_LINE_LABEL, X_TITLE_LABEL, limit_label
 from pcg.load_line_model import LoadLine
-from pcg.modes import UNTITLED_GRAPH, UNTITLED_TEMPLATE, MenuState, mode_for
+from pcg.modes import MenuState, mode_for
 from pcg.mode_id import ModeId
 
 S = ModeId
@@ -153,7 +154,7 @@ assert not any(e and e.items for e in make_host(S.TEMPLATE, axes=None).mode.grap
 # ---------------------------------------------------------------- the title of a changed fresh image
 h = make_host(title_name="g.png")
 h.mode.document_modified()
-assert h.doc.title_name == UNTITLED_TEMPLATE
+assert h.doc.title_name == text.TITLE_UNTITLED_TEMPLATE
 h = make_host(title_name="t.pcg_tmpl", file_paths={"template": "/t.pcg_tmpl"})  # a saved template keeps its name
 h.mode.document_modified()
 assert h.doc.title_name == "t.pcg_tmpl"
@@ -395,7 +396,7 @@ def entering(modified, answer, save_ok=True):
 
 
 h, ok, asked = entering(True, Btn.Save)
-assert ok and asked and h.mode.mode_id == S.LOAD_LINE and h.doc.title_name == UNTITLED_GRAPH and not h.doc.modified
+assert ok and asked and h.mode.mode_id == S.LOAD_LINE and h.doc.title_name == text.TITLE_UNTITLED and not h.doc.modified
 h, ok, asked = entering(True, Btn.Save, save_ok=False)
 assert not ok and h.mode.mode_id == S.TEMPLATE and h.doc.title_name == "g.png"
 h, ok, asked = entering(True, Btn.Discard)  # the unsaved template changes are carried into the graph

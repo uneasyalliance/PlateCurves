@@ -7,6 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
+from . import text
 from .aliases import JsonDict
 from .axis_calibration import AxisCalibration
 from .display import ElementDisplay, Visibility
@@ -27,7 +28,11 @@ def _outside_range(low: AxisValue, high: AxisValue, unit: str) -> OffGraphCheck:
         if lo <= value <= hi:
             return None
 
-        return f"That {noun} would be completely off the graph (which covers {lo:g} to {hi:g} {unit})."
+        return text.LIMIT_OFF_GRAPH.format(
+                noun=noun,
+                low=lo,
+                high=hi,
+                unit=unit)
 
     return check
 
@@ -37,7 +42,7 @@ def _power_off_graph(axes: AxisCalibration, watts: float, noun: str) -> str | No
     the right edge is not above the top and its value at the left edge (infinite at 0 V) is not below
     the bottom."""
     x_lo, y_lo, x_hi, y_hi = axes.data_range()
-    message = f"That power {noun} would be completely off the graph."
+    message = text.LIMIT_POWER_OFF_GRAPH.format(noun=noun)
     if x_hi <= 0:
         return message
 
@@ -72,24 +77,24 @@ class ElectricalLimit:
 
     @property
     def define_text(self) -> str:
-        return f"Define {self.name}"
+        return text.LIMIT_DEFINE.format(name=self.name)
 
     @property
     def remove_text(self) -> str:
-        return f"Remove {self.name}"
+        return text.LIMIT_REMOVE.format(name=self.name)
 
     @property
     def show_text(self) -> str:
-        return f"Show {self.name} {self.noun}"
+        return text.LIMIT_SHOW.format(name=self.name, noun=self.noun)
 
     @property
     def hide_text(self) -> str:
-        return f"Hide {self.name} {self.noun}"
+        return text.LIMIT_HIDE.format(name=self.name, noun=self.noun)
 
     @property
     def description(self) -> str:
         """For status messages: "Max power curve"."""
-        return f"{self.name} {self.noun}".capitalize()
+        return text.limit_description(name=self.name, noun=self.noun)
 
     def defined(self, doc: Document) -> DefinedLimit | None:
         return doc.limits.get(self.key)
@@ -140,28 +145,28 @@ class ElectricalLimit:
 
 POWER = ElectricalLimit(
         key="power",
-        name="max power",
-        noun="curve",
+        name=text.LIMIT_POWER_NAME,
+        noun=text.LIMIT_NOUN_CURVE,
         unit="W",
-        field_label="Max plate dissipation (watts):",
+        field_label=text.LIMIT_POWER_FIELD,
         file_key="max_power",
         value_key="watts",
         off_graph=_power_off_graph)
 VOLTAGE = ElectricalLimit(
         key="voltage",
-        name="max voltage",
-        noun="line",
+        name=text.LIMIT_VOLTAGE_NAME,
+        noun=text.LIMIT_NOUN_LINE,
         unit="V",
-        field_label="Max plate voltage (V):",
+        field_label=text.LIMIT_VOLTAGE_FIELD,
         file_key="max_voltage",
         value_key="plate_V",
         off_graph=_outside_range(low=lambda a: a.data_range()[0], high=lambda a: a.data_range()[2], unit="V"))
 CURRENT = ElectricalLimit(
         key="current",
-        name="max current",
-        noun="line",
+        name=text.LIMIT_CURRENT_NAME,
+        noun=text.LIMIT_NOUN_LINE,
         unit="mA",
-        field_label="Max plate current (mA):",
+        field_label=text.LIMIT_CURRENT_FIELD,
         file_key="max_current",
         value_key="plate_mA",
         off_graph=_outside_range(low=lambda a: a.data_range()[1], high=lambda a: a.data_range()[3], unit="mA"))

@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
         QGraphicsScene,
         QMessageBox)
 
+from . import text
 from .aliases import Anchor, Point
 from .axis_calibration import (
         AXIS_POINT_NAMES,
@@ -40,25 +41,16 @@ if TYPE_CHECKING:
 
 NEAR_RADIUS = MARKER_SIZE / 2  # screen pixels: the pointer is "on" an axis point inside its blue circle
 AUTO_ZOOM = 5.0  # while defining axes, zoom this many times the "fit the image" size
-AXIS_TOO_SHORT = "Axis too short, use the farthest available reference point for greatest accuracy"
 
-DEFINE_PROMPTS = [
-        "Define axes (1/3): click the ORIGIN of the graph, where the X and Y axes cross.  Esc cancels.",
-        "Define axes (2/3): click a point ON THE X AXIS whose Plate Volts value you know "
-        "(farther from the origin is more accurate).  Esc cancels.",
-        "Define axes (3/3): click a point ON THE Y AXIS whose Plate milliamps value you know "
-        "(farther from the origin is more accurate). The point snaps to the guide line.  Esc cancels."]
+DEFINE_PROMPTS = [text.AXES_PROMPT_ORIGIN, text.AXES_PROMPT_X, text.AXES_PROMPT_Y]
 # Steps 2 and 3 of defining axes: the title and the units of the value popup
 AXIS_POINT_STEPS = [
-        ("X axis reference point", X_UNITS),
-        ("Y axis reference point", Y_UNITS)]
+        (text.AXIS_POINT_X, X_UNITS),
+        (text.AXIS_POINT_Y, Y_UNITS)]
 SELECT_NEW_WARNINGS = {  # shown in the message area at the bottom of the window
-        "origin": "Adjusting the origin reference point will change the X and Y axis reference point, "
-        "check for best fit to underlying graph and adjust those points as necessary.",
-        "x": "Adjusting the X axis reference point may change the Y axis reference point, "
-        "check for best fit to underlying graph",
-        "y": "Adjusting the Y axis reference point may change the X axis reference point, "
-        "check for best fit to underlying graph"}
+        "origin": text.AXIS_WARNING_ORIGIN,
+        "x": text.AXIS_WARNING_X,
+        "y": text.AXIS_WARNING_Y}
 
 
 class TempItems:
@@ -115,7 +107,7 @@ class DefineAxesTool:
     """Defining the axes: three clicks (origin, X point, Y point), each followed by a popup for
     the data value. `step` is None when idle, else 0..2."""
 
-    cancel_message = "Axis definition cancelled."
+    cancel_message = text.AXES_MSG_CANCELLED
 
     def __init__(self, owner: AxisTool) -> None:
         self.owner = owner  # the AxisTool: view, host, items, popup_anchor(), image_line(), cancel()
@@ -221,7 +213,7 @@ class DefineAxesTool:
         if step > 0:
             pt, length = self._snap_axis_point(step=step, pt=pt)
             if abs(length) < self._min_axis_length(step):
-                QMessageBox.warning(host, "Define axes", AXIS_TOO_SHORT)
+                QMessageBox.warning(host, text.AXES_DEFINE, text.AXIS_TOO_SHORT)
                 return
 
         marker = owner.items.marker(pt)
@@ -230,7 +222,7 @@ class DefineAxesTool:
         if step == 0:
             vals = ask_numbers(
                     parent=host,
-                    title="Origin",
+                    title=text.AXIS_ORIGIN_TITLE,
                     fields=[(f"{X_UNITS}:", "0.0"), (f"{Y_UNITS}:", "0.0")],
                     near=near,
                     clearance=clearance)
@@ -258,8 +250,8 @@ class DefineAxesTool:
             if vals[0] == p["x0" if step == 1 else "y0"]:
                 QMessageBox.warning(
                         host,
-                        "Define axes",
-                        "This point must have a different value from the origin.")
+                        text.AXES_DEFINE,
+                        text.AXIS_SAME_VALUE)
                 owner.items.drop(marker)
                 return
 
@@ -284,19 +276,19 @@ class DefineAxesTool:
             cal.validate()
         except (TypeError, ValueError) as exc:
             owner.cancel(message=None)
-            QMessageBox.warning(host, "Define axes", f"Could not define axes: {exc}")
+            QMessageBox.warning(host, text.AXES_DEFINE, text.AXES_DEFINE_FAILED.format(detail=exc))
             return
 
         owner.cancel(message=None)
         host.doc.axes = cal
-        host.commit(message="Axes defined and labels added.")
+        host.commit(message=text.AXES_MSG_DEFINED)
         host.animate_to_fit()  # back to the whole image
 
 
 class SelectNewTool:
     """Choosing a new position for an axis point (the "Select new <point>" menu item)."""
 
-    cancel_message = "Selecting cancelled."
+    cancel_message = text.AXES_MSG_SELECT_CANCELLED
 
     def __init__(self, owner: AxisTool) -> None:
         self.owner = owner  # the AxisTool
@@ -326,8 +318,9 @@ class SelectNewTool:
         if which != "origin":
             self._start_guide()
         owner.host.show_message(
-                f"Select new {AXIS_POINT_NAMES[which]}: click its new position.  Esc cancels.  "
-                f"{SELECT_NEW_WARNINGS[which]}")
+                text.AXIS_SELECT_NEW_PROMPT.format(
+                        name=AXIS_POINT_NAMES[which],
+                        warning=SELECT_NEW_WARNINGS[which]))
         owner.view.animate_to(
                 x=pt.x(),
                 y=pt.y(),
@@ -397,25 +390,25 @@ class SelectNewTool:
         if not self._acceptable(candidate):
             QMessageBox.warning(
                     host,
-                    "Select new point",
-                    "That position would put an axis point off the image or make an axis too short.")
+                    text.AXIS_SELECT_NEW_TITLE,
+                    text.AXIS_OFF_IMAGE)
             return
 
         owner.cancel(message=None)
         name = AXIS_POINT_NAMES[which].capitalize()
         if candidate == original:
-            host.show_message("No change.")
+            host.show_message(text.NO_CHANGE)
         else:
             accepted: AxisCalibration | None = candidate
             if not (which == "origin" and original.x0 == 0 and original.y0 == 0):
                 accepted = owner.ask_point_values(axes=candidate, which=which, at=pt)
 
             if accepted is None:
-                host.show_message(f"{name} not moved.")
+                host.show_message(text.AXIS_MSG_NOT_MOVED.format(name=name))
             else:
                 host.doc.axes = accepted
-                changed = " and its values changed" if accepted != candidate else ""
-                host.commit(message=f"{name} moved{changed}.  {SELECT_NEW_WARNINGS[which]}")
+                moved = text.AXIS_MSG_MOVED_VALUES if accepted != candidate else text.AXIS_MSG_MOVED
+                host.commit(message=moved.format(name=name, warning=SELECT_NEW_WARNINGS[which]))
 
         host.animate_to_fit()  # back to the whole image
 
@@ -556,11 +549,11 @@ class AxisTool:
             return
 
         if new == a:
-            self.host.show_message("No change.")
+            self.host.show_message(text.NO_CHANGE)
             return
 
         self.host.doc.axes = new
-        self.host.commit(message=f"{AXIS_POINT_NAMES[which].capitalize()} values changed.")
+        self.host.commit(message=text.AXIS_MSG_VALUES_CHANGED.format(name=AXIS_POINT_NAMES[which].capitalize()))
 
     def ask_point_values(self, axes: AxisCalibration, which: str, at: QPointF) -> AxisCalibration | None:
         """The popup for the data value(s) of axis point `which` of `axes`, filled in with the
@@ -570,7 +563,7 @@ class AxisTool:
         marker = self.items.marker(at)
         near, clearance = self.popup_anchor(at)
         if which == "origin":
-            title = "Origin"
+            title = text.AXIS_ORIGIN_TITLE
             fields = [(f"{X_UNITS}:", repr(float(axes.x0))), (f"{Y_UNITS}:", repr(float(axes.y0)))]
         elif which == "x":
             title, units = AXIS_POINT_STEPS[0]
@@ -601,8 +594,8 @@ class AxisTool:
         except ValueError:
             QMessageBox.warning(
                     self.host,
-                    "Edit axes",
-                    "A reference point must have a different value from the origin.")
+                    text.AXES_EDIT,
+                    text.AXIS_REFERENCE_SAME_VALUE)
             return None
 
         return new

@@ -9,6 +9,7 @@ from dataclasses import dataclass, replace
 from enum import Enum
 from typing import TYPE_CHECKING
 
+from . import text
 from .display import Background, Placement, Visibility
 from .electrical_limits import ELECTRICAL_LIMITS
 
@@ -44,12 +45,12 @@ def name(ref: LabelRef) -> str:
     """For status messages: "Max power curve label"."""
     if ref.kind is LabelKind.LIMIT:
         limit = next(limit for limit in ELECTRICAL_LIMITS if limit.key == ref.key)
-        return f"{limit.description} label"
+        return text.LIMIT_LABEL.format(description=limit.description)
 
-    return {LabelKind.LOAD_LINE: "Load line label",
-            LabelKind.DATA: "Graph data label",
-            LabelKind.X_TITLE: "X axis title",
-            LabelKind.Y_TITLE: "Y axis title"}[ref.kind]
+    return {LabelKind.LOAD_LINE: text.LABEL_NAME_LOAD_LINE,
+            LabelKind.DATA: text.LABEL_NAME_DATA,
+            LabelKind.X_TITLE: text.LABEL_NAME_X_TITLE,
+            LabelKind.Y_TITLE: text.LABEL_NAME_Y_TITLE}[ref.kind]
 
 
 def can_hide(ref: LabelRef) -> bool:

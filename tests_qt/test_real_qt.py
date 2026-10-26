@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (  # noqa: E402
     QLineEdit, QMenu, QMessageBox, QPushButton)
 
 import pcg.axis_tool as axis_tool  # noqa: E402
+from pcg import text  # noqa: E402
 import pcg.dialogs as dialogs  # noqa: E402
 import pcg.grid_tool as grid_tool  # noqa: E402
 import pcg.label_drag as label_drag  # noqa: E402
@@ -519,7 +520,7 @@ assert QApplication.focusWidget() is win3.view  # the keyboard is with the view 
 assert [b.text() for b in buttons if b.isDefault()] == ["Accept"]
 accept_button = panel.findChild(QPushButton, "accept")
 assert not accept_button.isEnabled()  # (not turned yet) and the panel says why
-assert any(label.isVisible() and label.text() == grid_tool.TURN_FIRST for label in panel.findChildren(QLabel))
+assert any(label.isVisible() and label.text() == text.GRID_TURN_FIRST for label in panel.findChildren(QLabel))
 viewport_area = win3.view.viewport().geometry()
 assert panel.parent() is win3.view and viewport_area.contains(panel.geometry()), (panel.geometry(), viewport_area)
 for _ in range(2):  # panning and zooming the picture (as the automatic zoom does) must not take the panel along

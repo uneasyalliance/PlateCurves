@@ -23,9 +23,14 @@ MENU_ZOOM_IN = "Zoom In"
 MENU_ZOOM_OUT = "Zoom Out"
 MENU_FIT_TO_WINDOW = "Fit to Window"
 
-# ---- Help menu
-MENU_HELP_MOUSE = "Mouse"
-MENU_HELP_KEYBOARD = "Keyboard"
+# ---- Input devices (the Help menu items, table headings)
+MOUSE = "Mouse"
+KEYBOARD = "Keyboard"
+
+# ---- Buttons
+BTN_CANCEL = "Cancel"
+BTN_DONE = "Done"
+BTN_ACCEPT = "Accept"
 
 # ---- File kinds: images and templates
 KIND_IMAGE_DESCRIPTION = "an image"
@@ -36,6 +41,8 @@ KIND_TEMPLATE_OPEN = "Load graph template"
 KIND_TEMPLATE_SAVE = "Save Graph Template"
 
 # ---- Window title
+TITLE_UNTITLED_TEMPLATE = "(Untitled template)"
+TITLE_UNTITLED = "(Untitled)"
 TITLE_MODIFIED = " (modified)"
 TITLE_NAME = " — {name}"  # after the program's name
 
@@ -86,3 +93,6 @@ CONTINUE_WITHOUT_SAVING = "Continue without saving"
 
 # ---- Number entry
 NUMBER_REQUIRED = "Please enter a decimal number for {name}."
+
+# ---- Other
+NO_CHANGE = "No change."

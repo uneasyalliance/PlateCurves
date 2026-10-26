@@ -46,7 +46,7 @@ from .help_text import keyboard_help_rows, mouse_help_rows
 from .label_drag import LabelDrag
 from .menus import AppMenus, add_entries
 from .mode_id import ModeId
-from .modes import UNTITLED_GRAPH, EmptyMode, mode_for
+from .modes import EmptyMode, mode_for
 from .overlay import OverlayRenderer
 from .recent import RecentFiles
 from .style import Z_IMAGE
@@ -280,13 +280,13 @@ class MainWindow(QMainWindow):
                 text.ABOUT_TEXT.format(version=VERSION))
 
     def show_mouse_help(self) -> None:
-        show_help_table(parent=self, title=text.MENU_HELP_MOUSE, rows=mouse_help_rows(sys.platform))
+        show_help_table(parent=self, title=text.MOUSE, rows=mouse_help_rows(sys.platform))
 
     def show_keyboard_help(self) -> None:
         native = QKeySequence.SequenceFormat.NativeText
         show_help_table(
                 parent=self,
-                title=text.MENU_HELP_KEYBOARD,
+                title=text.KEYBOARD,
                 rows=keyboard_help_rows(key=lambda k: QKeySequence(k).toString(native)))
 
     # ------------------------------------------------------- Opening files
@@ -355,7 +355,7 @@ class MainWindow(QMainWindow):
             return
 
         if kind is TEMPLATE_FILE:
-            doc.title_name = UNTITLED_GRAPH  # the new work is an untitled load line graph
+            doc.title_name = text.TITLE_UNTITLED  # the new work is an untitled load line graph
         try:
             self.doc = doc
             self._set_image(img)  # the title shows the file just opened

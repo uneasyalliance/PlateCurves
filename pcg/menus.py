@@ -170,8 +170,8 @@ class AppMenus:
 
         self._help_menu = help_menu = mb.addMenu(text.MENU_HELP)
         self._add(menu=help_menu, text=text.MENU_ABOUT, slot=w.show_about)
-        self._add(menu=help_menu, text=text.MENU_HELP_MOUSE, slot=w.show_mouse_help)
-        self._add(menu=help_menu, text=text.MENU_HELP_KEYBOARD, slot=w.show_keyboard_help)
+        self._add(menu=help_menu, text=text.MOUSE, slot=w.show_mouse_help)
+        self._add(menu=help_menu, text=text.KEYBOARD, slot=w.show_keyboard_help)
 
         # The names the modes use for the top-level menus (modes.MenuState.menus)
         self._top_menus = {

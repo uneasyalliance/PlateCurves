@@ -422,3 +422,8 @@ table in instruction panel should have:
 1 row for panel controls
 1 row for keyboard
 1 row for mouse
+
+----
+
+extract colors and unicode chars
+text is too general. S. or STR.

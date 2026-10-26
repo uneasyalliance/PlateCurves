@@ -63,8 +63,13 @@ for folder, _, files in os.walk(root):
             with open(os.path.join(folder, file), encoding="utf-8") as f:
                 sources.append(f.read())
 used = "\n".join(sources)
+package = ""
+for module in modules:
+    with open(os.path.join(root, "text", module + ".py"), encoding="utf-8") as f:
+        package += f.read()
 for name in seen:
-    check(re.search(r"\btext\." + name + r"\b", used), f"{name} is not used anywhere in pcg/")
+    inside = len(re.findall(r"\b" + name + r"\b", package)) > 1  # (a function of the package builds on it)
+    check(re.search(r"\btext\." + name + r"\b", used) or inside, f"{name} is not used anywhere in pcg/")
 
 # ---------------------------------------------------------------- a few texts
 check(text.TITLE_NAME.format(name="a.pcg") == " — a.pcg", "title name")

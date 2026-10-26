@@ -122,7 +122,7 @@ print("open image: ok")
 # ================================================================ opening saved files: titles
 real_load = mw.load_saved_document
 # a template starts an untitled load line graph; a load line graph keeps its own name
-for kind, name, expected in [(TEMPLATE_FILE, "t.pcg_tmpl", mw.UNTITLED_GRAPH), (GRAPH_FILE, "g.pcg", "g.pcg")]:
+for kind, name, expected in [(TEMPLATE_FILE, "t.pcg_tmpl", text.TITLE_UNTITLED), (GRAPH_FILE, "g.pcg", "g.pcg")]:
     w = make_window(S.EMPTY, axes=None)
     w._maybe_save = lambda: True
     mw.load_saved_document = lambda parent, kind, path, name=name: (

@@ -52,3 +52,193 @@ MENU_GRID_REMOVE_ALL = "Remove grid tangents"
 MENU_GRID_ADD = "Add grid tangent here"
 MENU_GRID_MOVE = "Move this grid tangent"
 MENU_GRID_REMOVE = "Remove this grid tangent"
+
+# ---- Saving: what a load line graph needs
+SAVE_REASON_NO_LOAD_LINE = "without a DC load line"
+SAVE_HINT_NO_LOAD_LINE = "Use Load Line > Draw DC Load Line first."
+
+# ---- Axes: names
+AXIS_POINT_ORIGIN = "origin"
+AXIS_POINT_X = "X axis reference point"
+AXIS_POINT_Y = "Y axis reference point"
+AXIS_ORIGIN_TITLE = "Origin"
+
+# ---- Axes: menus and popup titles
+AXES_DEFINE = "Define axes"
+AXES_EDIT = "Edit axes"
+AXES_SHOW = "Show axes"
+AXIS_EDIT = "Edit {name}"
+AXIS_SELECT_NEW = "Select new {name}"
+AXIS_SELECT_NEW_TITLE = "Select new point"
+
+# ---- Axes: prompts, messages and problems
+AXES_PROMPT_ORIGIN = "Define axes (1/3): click the ORIGIN of the graph, where the X and Y axes cross.  Esc cancels."
+AXES_PROMPT_X = (
+        "Define axes (2/3): click a point ON THE X AXIS whose Plate Volts value you know "
+        "(farther from the origin is more accurate).  Esc cancels.")
+AXES_PROMPT_Y = (
+        "Define axes (3/3): click a point ON THE Y AXIS whose Plate milliamps value you know "
+        "(farther from the origin is more accurate). The point snaps to the guide line.  Esc cancels.")
+AXIS_SELECT_NEW_PROMPT = "Select new {name}: click its new position.  Esc cancels.  {warning}"
+AXIS_WARNING_ORIGIN = (
+        "Adjusting the origin reference point will change the X and Y axis reference point, "
+        "check for best fit to underlying graph and adjust those points as necessary.")
+AXIS_WARNING_X = (
+        "Adjusting the X axis reference point may change the Y axis reference point, "
+        "check for best fit to underlying graph")
+AXIS_WARNING_Y = (
+        "Adjusting the Y axis reference point may change the X axis reference point, "
+        "check for best fit to underlying graph")
+AXIS_TOO_SHORT = "Axis too short, use the farthest available reference point for greatest accuracy"
+AXIS_OFF_IMAGE = "That position would put an axis point off the image or make an axis too short."
+AXIS_SAME_VALUE = "This point must have a different value from the origin."
+AXIS_REFERENCE_SAME_VALUE = "A reference point must have a different value from the origin."
+AXES_NOT_FINITE = "Axis calibration values must be finite numbers."
+AXES_NOT_DISTINCT = "Axis calibration points must be distinct."
+AXES_DEFINE_FAILED = "Could not define axes: {detail}"
+AXES_MSG_DEFINED = "Axes defined and labels added."
+AXES_MSG_CANCELLED = "Axis definition cancelled."
+AXES_MSG_SELECT_CANCELLED = "Selecting cancelled."
+AXES_MSG_SHOWN = "Axes shown."
+AXES_MSG_HIDDEN = "Axes hidden."
+AXIS_MSG_MOVED = "{name} moved.  {warning}"
+AXIS_MSG_MOVED_VALUES = "{name} moved and its values changed.  {warning}"
+AXIS_MSG_NOT_MOVED = "{name} not moved."
+AXIS_MSG_VALUES_CHANGED = "{name} values changed."
+
+# ---- Electrical limits: names (the noun says what it looks like)
+LIMIT_POWER_NAME = "max power"
+LIMIT_VOLTAGE_NAME = "max voltage"
+LIMIT_CURRENT_NAME = "max current"
+LIMIT_NOUN_CURVE = "curve"
+LIMIT_NOUN_LINE = "line"
+LIMIT_POWER_FIELD = "Max plate dissipation (watts):"
+LIMIT_VOLTAGE_FIELD = "Max plate voltage (V):"
+LIMIT_CURRENT_FIELD = "Max plate current (mA):"
+
+# ---- Electrical limits: commands (menus and right-click menus)
+LIMIT_DEFINE = "Define {name}"
+LIMIT_REMOVE = "Remove {name}"
+LIMIT_SHOW = "Show {name} {noun}"
+LIMIT_HIDE = "Hide {name} {noun}"
+LIMIT_SHOW_LABEL = "Show {name} label"
+
+# ---- Electrical limits: messages and problems
+LIMIT_MSG_SET = "{description} set to {value:g} {unit}."
+LIMIT_MSG_REMOVED = "{description} removed."
+LIMIT_MSG_SHOWN = "{description} shown."
+LIMIT_MSG_HIDDEN = "{description} hidden."
+LIMIT_OFF_GRAPH = "That {noun} would be completely off the graph (which covers {low:g} to {high:g} {unit})."
+LIMIT_POWER_OFF_GRAPH = "That power {noun} would be completely off the graph."
+LIMIT_LABEL = "{description} label"
+
+
+def limit_description(name: str, noun: str) -> str:
+    """A limit as the status messages call it: "Max power curve"."""
+    return f"{name} {noun}".capitalize()
+
+
+# ---- Labels: names, commands, messages
+LABEL_NAME_LOAD_LINE = "Load line label"
+LABEL_NAME_DATA = "Graph data label"
+LABEL_NAME_X_TITLE = "X axis title"
+LABEL_NAME_Y_TITLE = "Y axis title"
+LABEL_HIDE = "Hide label"
+LABEL_BACKGROUND = "Label background"
+LABELS_ALL_BACKGROUNDS = "Change all labels background"
+GRAPH_DATA_SHOW = "Show graph data"
+LABEL_MSG_SHOWN = "{label} shown."
+LABEL_MSG_HIDDEN = "{label} hidden."
+LABEL_MSG_BACKGROUND = "{label} background set to {background}."
+LABELS_MSG_BACKGROUNDS_SET = "All label backgrounds set to {background}."
+LABELS_MSG_BACKGROUNDS_ALREADY = "All label backgrounds are already {background}."
+
+# ---- Load line: drawing and deleting
+LOAD_LINE_RESISTOR_TITLE = "Resistor Loaded DC Load Line"
+LOAD_LINE_RESISTOR_RA = "Ra (k{ohm}):"
+LOAD_LINE_RESISTOR_B_PLUS = "B+ voltage (V):"
+LOAD_LINE_RESISTOR_DRAWN = "DC load line drawn: Ra = {ra:g} k{ohm}, B+ = {b_plus:g} V."
+LOAD_LINE_CONSTANT_TITLE = "Constant Current DC Load Line"
+LOAD_LINE_CONSTANT_CURRENT = "Current (mA):"
+LOAD_LINE_CONSTANT_DRAWN = "Constant current load line drawn at {current:g} mA."
+LOAD_LINE_OFF_GRAPH = "No part of this load line is inside the graph."
+LOAD_LINE_OFF_GRAPH_CURRENT = "The current must be inside the graph: above {low:g} and below {high:g} mA."
+LOAD_LINE_MSG_DELETED = "DC load line deleted."
+
+# ---- Operating point
+OPERATING_PICK_PROMPT = "Click to place the operating point on the load line. Esc cancels."
+OPERATING_TOOLTIP = "Operating point: {reading}"
+OPERATING_MSG_SET = "Operating point set: {reading}."
+OPERATING_MSG_REMOVED = "Operating point removed."
+OPERATING_MSG_NOT_CHANGED = "Operating point not changed."
+OPERATING_BY_CURRENT_TITLE = "Operating Point by Plate Current"
+OPERATING_BY_CURRENT_FIELD = "Plate current (mA):"
+OPERATING_BY_CURRENT_RANGE = "The load line shows {low:.4g} to {high:.4g} mA."
+
+# ---- Grid tangents: messages
+GRID_MSG_LABELS_SHOWN = "Grid tangent labels shown."
+GRID_MSG_LABELS_HIDDEN = "Grid tangent labels hidden."
+GRID_MSG_REMOVED = "Grid tangents removed."
+
+# ---- Grid tangents: popup and prompts
+GRID_POPUP_TITLE = "Grid Tangent"
+GRID_VOLTAGE_FIELD = "Grid voltage (V):"
+GRID_DONE_SELECTING = "Done selecting grid tangents"
+GRID_PROMPT_MARK = (
+        "Click on the load line to place the pin, hold Space and scroll to turn the line to follow each grid voltage "
+        "curve, then press Enter or Accept, from left to right. Esc cancels.")
+GRID_PROMPT_ONE = (
+        "Click on the load line to place the pin, hold Space and scroll to turn the line to follow the grid voltage "
+        "curve, then press Enter or Accept. Esc cancels.")
+
+# ---- Grid tangents: why the gauge can't be accepted
+GRID_TURN_FIRST = "Turn the line to follow the curve first."
+GRID_RIGHT_OF_LAST = "Pick to the right of the last grid tangent."
+GRID_TOO_CLOSE = "Too close to the next grid tangent."
+GRID_BETWEEN_NEIGHBOURS = "A grid tangent can only move between its neighbours."
+GRID_SAME_PLACE = "There is already a grid tangent there."
+
+# ---- Grid tangents: the allowed grid voltages and the order of the points
+GRID_RANGE_BETWEEN = "Must be between {above:g} V and {below:g} V."
+GRID_RANGE_BELOW = "Must be below {above:g} V."
+GRID_RANGE_ABOVE = "Must be above {below:g} V."
+GRID_ORDER_PLATE = "the plate voltages must increase"
+GRID_ORDER_GRID = "the grid voltages must decrease as the plate voltages increase"
+
+# ---- Grid tangents: messages
+GRID_MSG_CANCELLED = "Grid tangent marking cancelled."
+GRID_MSG_NONE_MARKED = "No grid tangents marked; the earlier ones are kept."
+GRID_MSG_MARKED_ONE = "Grid tangents marked: 1 point."
+GRID_MSG_MARKED_MANY = "Grid tangents marked: {count} points."
+GRID_MSG_MOVED = "Grid tangent moved."
+GRID_MSG_ADDED = "Grid tangent added."
+GRID_MSG_REMOVED_ONE = "Grid tangent removed."
+
+
+def grid_marked(count: int) -> str:
+    """The message after marking: "Grid tangents marked: 1 point." or "... 3 points."."""
+    return GRID_MSG_MARKED_ONE if count == 1 else GRID_MSG_MARKED_MANY.format(count=count)
+
+
+# ---- Grid tangents: the control panel
+GRID_PANEL_TITLE_MARK = "Load line grid tangent selection"
+GRID_PANEL_TITLE_ADD = "Add grid tangent"
+GRID_PANEL_TITLE_MOVE = "Move grid tangent"
+GRID_PANEL_HELP_MARK = (
+        "Pin the long line on the load line and turn it to lie along each grid voltage curve, from left to "
+        "right. Cancel discards the points; Done keeps them.")
+GRID_PANEL_HELP_ADD = (
+        "Pin the long line on the load line and turn it to lie along the grid voltage curve, then accept "
+        "and enter its grid voltage.")
+GRID_PANEL_HELP_MOVE = (
+        "Pin the long line at the new place and turn it to lie along the grid voltage curve, then accept.")
+GRID_PANEL_NOTE_MARK = "Shift: 10 times as much.\nAccept: Enter or Accept. Done: {key} + Enter."
+GRID_PANEL_NOTE = "Shift: 10 times as much.\nAccept: Enter or Accept."
+GRID_PANEL_SLIDE = "Slide"
+GRID_PANEL_TURN = "Turn"
+GRID_PANEL_SLIDE_MOUSE = "click or drag"
+GRID_PANEL_TURN_MOUSE = "hold Space, scroll"
+GRID_PANEL_ROW_PANEL = "Panel"
+GRID_PANEL_ROW_KEYS = "Keys"
+GRID_PANEL_POINTS = "Points marked: {count}"
+

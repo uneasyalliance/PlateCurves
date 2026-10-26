@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+from . import text
 from .load_line_model import GridTangent
 
 SAME_PLACE_TOLERANCE = 1e-9  # plate voltages this close (relative to the larger of them and 1 V) are the same place
@@ -56,13 +57,13 @@ def grid_problem(
         return None
 
     if above is not None and below is not None:
-        return f"Must be between {above:g} V and {below:g} V."
+        return text.GRID_RANGE_BETWEEN.format(above=above, below=below)
 
     if above is not None:
-        return f"Must be below {above:g} V."
+        return text.GRID_RANGE_BELOW.format(above=above)
 
     assert below is not None
-    return f"Must be above {below:g} V."
+    return text.GRID_RANGE_ABOVE.format(below=below)
 
 
 def suggested_grid_V(points: Sequence[GridTangent]) -> float | None:
@@ -84,9 +85,9 @@ def order_problem(points: Sequence[GridTangent]) -> str | None:
     decrease."""
     for before, after in zip(points, points[1:]):
         if not after.plate_V > before.plate_V:
-            return "the plate voltages must increase"
+            return text.GRID_ORDER_PLATE
 
         if not after.grid_V < before.grid_V:
-            return "the grid voltages must decrease as the plate voltages increase"
+            return text.GRID_ORDER_GRID
 
     return None

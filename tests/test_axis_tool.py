@@ -8,6 +8,7 @@ from dataclasses import replace
 from qt_stubs import MSGS, FakeItem, FakeScene, FakeImage, PF, close  # noqa: F401
 
 import pcg.axis_tool as at
+from pcg import text
 from pcg.axis_calibration import AxisCalibration as AC, axis_directions
 from pcg.document import Document
 
@@ -109,7 +110,7 @@ assert log == [("blocked", True), ("blocked", False)], log
 # an X point too short (10 px < 20% of 450 = 90 px) is refused with the message, nothing stored
 asked.clear()
 _, msgs = click(1, 60, 400, 300.0)
-assert msgs == [("Define axes", at.AXIS_TOO_SHORT)], msgs
+assert msgs == [("Define axes", text.AXIS_TOO_SHORT)], msgs
 assert tool.define.step == 1 and "angle" not in tool.define.pending and not asked
 _, msgs = click(1, 350, 380, 0.0)  # same value as the origin's
 assert msgs == [("Define axes", "This point must have a different value from the origin.")], msgs
@@ -143,7 +144,7 @@ tool.on_pick_hover(PF(48, 380))  # too near the X axis: not allowed
 assert log == [("blocked", True)], log
 
 _, msgs = click(2, 48, 380, 100.0)
-assert msgs == [("Define axes", at.AXIS_TOO_SHORT)] and tool.define.step == 2, msgs
+assert msgs == [("Define axes", text.AXIS_TOO_SHORT)] and tool.define.step == 2, msgs
 lg, msgs = click(2, 90, 100, 100.0)  # a good click far off the guide snaps onto it
 assert not msgs and ("commit", "Axes defined and labels added.") in lg and "fit" in lg, (lg, msgs)
 cal = host.doc.axes
