@@ -129,10 +129,16 @@ def label_texts(win):
 
 
 def operating_readout(win):
-    """The operating point's part of the side panel's data readout ("" when there is none)."""
-    readout = win.side_panel.readout()
-    start = readout.find(STR.OPERATING_READOUT.split("{")[0])
-    return "" if start < 0 else readout[start:]
+    """The rows of the operating point's group in the side panel's data readout ([] when there is none)."""
+    for heading, rows in win.side_panel.readout_groups():
+        if heading == STR.READOUT_HEADING_OPERATING:
+            return rows
+
+    return []
+
+
+def readout_headings(win):
+    return [heading for heading, _rows in win.side_panel.readout_groups()]
 
 
 def load_line_tag(win):
@@ -399,18 +405,21 @@ win2._show_context_menu(far)
 assert limit_text("define", "power") in menus_seen[-1] and STR.MENU_DELETE_LOAD_LINE not in menus_seen[-1], menus_seen
 
 # choosing the operating point: the cross-hair pointer, a click puts the dot on the line, a readout in the corner
-assert operating_readout(win2) == "" and not circles(win2)
-assert STR.READOUT_RESISTOR_RA.split("{")[0] in win2.side_panel.readout()  # (the line itself is in the readout)
+assert operating_readout(win2) == [] and not circles(win2)
+assert readout_headings(win2)[-1] == STR.READOUT_HEADING_LOAD_LINE  # (no operating point yet)
+assert win2.side_panel.readout_headings_bold()  # bold headings, plain cells
+load_rows = dict(win2.side_panel.readout_groups())[STR.READOUT_HEADING_LOAD_LINE]
+assert [name for name, _value in load_rows] == [STR.READOUT_RA, STR.READOUT_B_PLUS]
 assert win2.side_panel.prompt() == ""
 win2.select_operating_point()
 assert win2.view.viewport().cursor().shape() == Qt.CursorShape.CrossCursor
 assert win2.side_panel.prompt() == STR.OPERATING_PICK_PROMPT  # the instructions, not the status line
 win2.mode.hover(QPointF(*on_line))
-assert operating_readout(win2) != ""  # where it would go
+assert len(operating_readout(win2)) == 2  # where it would go
 assert circles(win2) == 1  # the preview dot
 win2.mode.handle_escape()  # Esc cancels
 assert win2.doc.load_line.operating_point_plate_V is None and not circles(win2)
-assert operating_readout(win2) == "" and win2.side_panel.prompt() == ""
+assert operating_readout(win2) == [] and win2.side_panel.prompt() == ""
 assert win2.view.viewport().cursor().shape() != Qt.CursorShape.CrossCursor
 win2.select_operating_point()
 click_scene(win2, *on_line)
@@ -418,7 +427,7 @@ line2 = win2.doc.load_line
 operating = line2.operating_point_plate_V
 assert operating is not None and abs(operating - 250) < 1.5 and abs(line2.current_at(operating) - 25) < 1.0, operating
 assert line2.spans(operating) and win2.doc.modified and circles(win2) == 1
-assert operating_readout(win2) == line2.readout_text(a2, operating)  # the data readout beside the graph
+assert operating_readout(win2) == line2.readout_rows(a2, operating)  # the data readout beside the graph
 assert win2.side_panel.prompt() == ""  # (the prompt went when the point was set)
 assert win2.view.geometry().right() < win2.side_panel.geometry().left()  # the panel is right of the graph
 assert not any(i.text().startswith("Vp") for i in win2.scene.items() if isinstance(i, QGraphicsSimpleTextItem))
@@ -437,7 +446,7 @@ settle()
 assert win3.mode_id == ModeId.LOAD_LINE and win3.doc.load_line == win2.doc.load_line
 assert "g.pcg" in win3.windowTitle()
 assert win3.doc.load_line.operating_point_plate_V == 220.0 and circles(win3) == 1
-assert operating_readout(win3) == win3.doc.load_line.readout_text(win3.doc.axes, 220.0)
+assert operating_readout(win3) == win3.doc.load_line.readout_rows(win3.doc.axes, 220.0)
 assert load_line_tag(win3) is not None
 
 # press-and-hold on the load line's label, then drag: it moves, and keeps the new place
@@ -501,6 +510,16 @@ print("grid tangents: ok")
 # marking grid tangents: the panel, the busy menus, real clicks, Done, Cancel, moving a point
 grid_answers = []
 grid_tool.ask_numbers_or_extra = lambda **kw: ([grid_answers[0][0]], grid_answers.pop(0)[1])
+grid_notices, grid_warnings, anyway_answers = [], [], []  # the popups of the grid tool, answered without a user
+grid_tool.show_notice = lambda parent, title, message: grid_notices.append(message)
+
+
+def fake_anyway(parent, title, message, anyway, keep):
+    grid_warnings.append(message)
+    return anyway_answers.pop(0) if anyway_answers else True
+
+
+grid_tool.ask_anyway = fake_anyway
 axes = win3.doc.axes
 spots = sorted(line.volts_at_fraction(axes=axes, fraction=f) for f in (0.25, 0.75))
 spot_xy = [axes.to_image(volts=v, ma=line.current_at(v)) for v in spots]
@@ -532,8 +551,7 @@ assert all(b.focusPolicy() == Qt.FocusPolicy.NoFocus for b in buttons)
 assert QApplication.focusWidget() is win3.view  # the keyboard is with the view from the start
 assert [b.text() for b in buttons if b.isDefault()] == [STR.BTN_ACCEPT]
 accept_button = panel.findChild(QPushButton, "accept")
-assert not accept_button.isEnabled()  # (not turned yet) and the panel says why
-assert any(label.isVisible() and label.text() == STR.GRID_TURN_FIRST for label in panel.findChildren(QLabel))
+assert accept_button.isEnabled()  # (always; a popup says what is wrong)
 assert panel.parent() is win3.side_panel.instructions_parent()  # in the instructions section, not over the graph
 assert win3.side_panel.prompt() == ""  # (the panel carries the instructions)
 for _ in range(2):  # panning and zooming the picture (as the automatic zoom does) must not take the panel along
@@ -554,9 +572,11 @@ for direction in (1, -1, 1, -1):  # both slide directions move the pin, one half
     win3.gauge_step(grid_tool.SLIDE, direction, False)
     assert gt.center != before and (gt.center > before) == (direction > 0), (direction, before, gt.center)
 
+anyway_answers[:] = [False]
 QTest.keyClick(win3, Qt.Key.Key_Return)
-assert not line.grid_tangents  # (refused: the line was not turned)
-win3.gauge_step(grid_tool.TURN, 1, False)  # the first turn hides the hint: the panel keeps its place
+assert not line.grid_tangents  # (the line was moved but not turned: the question, answered "Keep adjusting")
+assert grid_warnings == [STR.GRID_WARN_NOT_TURNED] and QApplication.focusWidget() is win3.view
+win3.gauge_step(grid_tool.TURN, 1, False)  # turning does not move the panel
 settle()
 assert panel.pos().y() == top, (panel.pos(), top)
 win3.gauge_step(grid_tool.TURN, 1, False)
@@ -637,9 +657,9 @@ assert not line.grid_tangents
 print("marking grid tangents: ok")
 win3.remove_operating_point()
 assert win3.doc.load_line.operating_point_plate_V is None and not circles(win3)
-assert operating_readout(win3) == ""
+assert operating_readout(win3) == []
 win3.clear_load_line()
-assert STR.READOUT_RESISTOR_RA.split("{")[0] not in win3.side_panel.readout()  # the line is gone from it
+assert STR.READOUT_HEADING_LOAD_LINE not in readout_headings(win3)  # the line is gone from it
 assert win3.doc.load_line is None
 print("load line: ok")
 

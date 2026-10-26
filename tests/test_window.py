@@ -364,15 +364,15 @@ print("pointer: ok")
 line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
 w = make_window(S.LOAD_LINE, cal, load_line=line)
 w.redraw_overlays()
-load_line_lines = "\n".join([STR.READOUT_RESISTOR_RA.format(ra=STR.kilohms(2)),
-                             STR.READOUT_RESISTOR_B_PLUS.format(b_plus=STR.volts(300))])
-assert w.f.readouts[-1] == load_line_lines  # no operating point yet: the line's values only
+load_line_group = (STR.READOUT_HEADING_LOAD_LINE,
+                   [(STR.READOUT_RA, STR.kilohms(2)), (STR.READOUT_B_PLUS, STR.volts(300))])
+assert w.f.readouts[-1] == [load_line_group]  # no operating point yet: the line's values only
 line.operating_point_plate_V = 200.0
 w.redraw_overlays()
-assert w.f.readouts[-1] == load_line_lines + "\n\n" + line.readout_text(cal, 200.0)
+assert w.f.readouts[-1] == [load_line_group, (STR.READOUT_HEADING_OPERATING, line.readout_rows(cal, 200.0))]
 w.doc.load_line = None
 w.redraw_overlays()
-assert w.f.readouts[-1] is None  # the line is gone, so is everything about it
+assert w.f.readouts[-1] == []  # the line is gone, so is everything about it
 w.show_prompt(STR.OPERATING_PICK_PROMPT)  # a prompt goes to the instructions, never to the status line
 assert w.f.prompts[-1] == STR.OPERATING_PICK_PROMPT and STR.OPERATING_PICK_PROMPT not in w.f.status
 w.show_status_message(STR.NO_CHANGE)  # a message goes to the status line, and leaves the prompt alone

@@ -201,6 +201,39 @@ def ask_save_template_first(parent: QWidget, name: str) -> QMessageBox.StandardB
     return buttons.Cancel  # the Cancel button, Esc or closing the window
 
 
+def show_notice(parent: QWidget, title: str, message: str) -> None:
+    """A warning popup with an OK button (the user has to dismiss it)."""
+    box = QMessageBox(
+            QMessageBox.Icon.Warning,
+            title,
+            message,
+            QMessageBox.StandardButton.Ok,
+            parent)
+    box.exec()
+
+
+def ask_anyway(
+        parent: QWidget,
+        title: str,
+        message: str,
+        anyway: str,
+        keep: str) -> bool:
+    """A warning with two buttons: `anyway` (returns True) and `keep` (returns False; it is the default, and Esc or
+    closing the window also mean it)."""
+    box = QMessageBox(
+            QMessageBox.Icon.Warning,
+            title,
+            message,
+            QMessageBox.StandardButton.NoButton,
+            parent)
+    anyway_button = box.addButton(anyway, QMessageBox.ButtonRole.AcceptRole)
+    keep_button = box.addButton(keep, QMessageBox.ButtonRole.RejectRole)
+    box.setDefaultButton(keep_button)
+    box.setEscapeButton(keep_button)
+    box.exec()
+    return box.clickedButton() is anyway_button
+
+
 def show_help_table(parent: QWidget, title: str, rows: Sequence[tuple[str, str | None]]) -> None:
     """A small popup with the rows in two columns; Esc (or OK) closes it."""
     dialog = QDialog(parent)

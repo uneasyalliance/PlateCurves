@@ -234,11 +234,16 @@ GRID_VOLTAGE_FIELD = "Grid voltage ({unit}):"
 GRID_DONE_SELECTING = "Done selecting grid tangents"
 
 # ---- Grid tangents: why the gauge can't be accepted
-GRID_TURN_FIRST = "Turn the line to follow the curve first."
 GRID_RIGHT_OF_LAST = "Pick to the right of the last grid tangent."
 GRID_TOO_CLOSE = "Too close to the next grid tangent."
 GRID_BETWEEN_NEIGHBOURS = "A grid tangent can only move between its neighbours."
 GRID_SAME_PLACE = "There is already a grid tangent there."
+# The warning before a gauge that was not adjusted is accepted
+GRID_WARN_NOT_MOVED = "The line has not been moved since it appeared. Accept it anyway?"
+GRID_WARN_NOT_TURNED = "The line has not been turned to follow the curve. Accept it anyway?"
+GRID_WARN_NEITHER = "The line has been neither moved nor turned. Accept it anyway?"
+GRID_ACCEPT_ANYWAY = "Accept anyway"
+GRID_KEEP_ADJUSTING = "Keep adjusting"
 
 # ---- Grid tangents: the allowed grid voltages and the order of the points
 GRID_RANGE_BETWEEN = "Must be between {above} and {below}."
@@ -284,11 +289,14 @@ GRID_PANEL_POINTS = "Points marked: {count}"
 # ---- Load line: readings and labels drawn on the graph
 POINT_READING = "{volts},  {ma}"  # a point on the graph, and the operating point
 # The data readout of the side panel
-READOUT_LIMIT = "{name}: {value}"
-READOUT_RESISTOR_RA = "Ra = {ra}"
-READOUT_RESISTOR_B_PLUS = "B+ = {b_plus}"
-READOUT_CONSTANT_CURRENT = "Constant current = {current}"
-OPERATING_READOUT = "Vp = {volts}\nIp = {ma}"
+READOUT_HEADING_LIMITS = "Electrical Limits"
+READOUT_HEADING_LOAD_LINE = "Load Line"
+READOUT_HEADING_OPERATING = "Operating Point"
+READOUT_RA = "Ra"
+READOUT_B_PLUS = "B+"
+READOUT_CONSTANT_CURRENT = "Constant current"
+READOUT_VP = "Vp"
+READOUT_IP = "Ip"
 LOAD_LINE_TAG_RESISTOR = "Rp = {ra}"
 LOAD_LINE_TAG_CURRENT = "Ip = {current}"
 LIMIT_TAG_POWER = "{watts} max"

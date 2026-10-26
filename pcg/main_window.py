@@ -41,7 +41,7 @@ from .files import (
         report_display_error,
         write_document)
 from .geometry import default_window_size
-from .graph_data import graph_data_text
+from .graph_data import graph_data_groups
 from .graph_view import GraphView
 from .help_text import keyboard_help_rows, mouse_help_rows
 from .label_drag import LabelDrag
@@ -119,7 +119,7 @@ class MainWindow(QMainWindow):
 
     def redraw_overlays(self) -> None:
         preview = self.mode.operating_preview()
-        self.side_panel.set_readout(graph_data_text(doc=self.doc, operating_preview=preview))
+        self.side_panel.set_readout(graph_data_groups(doc=self.doc, operating_preview=preview))
         self.overlay.redraw(
                 doc=self.doc,
                 image=self.image,
@@ -180,7 +180,7 @@ class MainWindow(QMainWindow):
         self.image = None
         self.image_item = None
         self.doc = Document()
-        self.side_panel.set_readout(None)
+        self.side_panel.set_readout([])
         self.set_mode(ModeId.EMPTY)
         self._update_title()
         self.statusBar().showMessage(STR.MSG_EMPTY)

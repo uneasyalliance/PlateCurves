@@ -100,7 +100,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   `with_x_end_at` / `with_y_end_at`, `nearest_axis_point`, `axes_acceptable`), `electrical_limits` (the
   `ELECTRICAL_LIMITS` table: max power, voltage, current), `label_drag` (press-and-hold label moving), `grid_rules`
   (rules for the grid tangents), `grid_geometry` (tick and label directions), `gauge_geometry` (the tangent gauge:
-  angles, slopes in data units, the `Gauge` that is drawn), `graph_data` (`graph_data_text`: the text of the data readout in the
+  angles, slopes in data units, the `Gauge` that is drawn), `graph_data` (`graph_data_groups`: the groups of the data readout in the
   side panel), `labels` (`LabelRef`: which label, and reading / changing its display data), `limit_geometry` (where the
   limits are; which one is under the pointer), `display` (`Visibility`, `Placement`, `Background`, `ElementDisplay`,
   `LabelDisplay`), `load_line_model` (`LoadLine`: the DC load line and its calculations, all in terms of the plate

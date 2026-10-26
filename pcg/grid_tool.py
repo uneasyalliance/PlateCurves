@@ -34,7 +34,7 @@ from . import gauge_geometry as gauge_math
 from . import grid_rules as rules
 from . import STR
 from .aliases import Point
-from .dialogs import ask_numbers_or_extra
+from .dialogs import ask_anyway, ask_numbers_or_extra, show_notice
 from .gauge_geometry import Gauge
 from .grid_panel import ADD, MARK, MOVE, GridPanel
 from .load_line_model import GridTangent, LoadLine
@@ -63,8 +63,6 @@ StepHandler = Callable[[str, int, bool], None]  # (kind "slide" or "rotate", dir
 class Panel(Protocol):
     def show_panel(self, count: int, kind: str) -> None: ...
 
-    def set_problem(self, text: str | None, hint: bool) -> None: ...
-
     def hide_panel(self) -> None: ...
 
     def set_count(self, count: int) -> None: ...
@@ -92,7 +90,8 @@ class GridTool:
         self._moving = 0  # the index of the point being moved
         self.center: float | None = None  # plate voltage where the grid tangent would go (gauge center)
         self._theta: float | None = None  # the gauge's picture angle (None: at right angles to the load line)
-        self._adjusted = False  # the angle was adjusted for the grid tangent being picked
+        self._adjusted = False  # the gauge was turned for the grid tangent being picked
+        self._moved = False  # the pin was moved since the gauge appeared (only a marking session asks for this)
 
     def _qt_panel(
             self,
@@ -190,7 +189,6 @@ class GridTool:
                     self.accept,
                     self._panel_step)
         self._panel.show_panel(0, kind)
-        self._refresh_problem()
         self.host.view.focus_view()  # (a menu item or a popup may have left the keyboard somewhere else)
 
     def on_click(self, here: Point) -> None:
@@ -206,8 +204,8 @@ class GridTool:
         if self.active:
             self._set_center(self.line_tool.snapped(here))
 
-    def problem(self) -> tuple[str, bool] | None:
-        """What keeps the gauge from being accepted now, as (text, True if it is only a hint), or None if it can be."""
+    def position_problem(self) -> str | None:
+        """What is wrong with the place of the gauge now (the text for the popup), or None if the place is fine."""
         plate_V = self.center
         if plate_V is None or not self.active:
             return None
@@ -215,53 +213,69 @@ class GridTool:
         points = self._points()
         if self.state is GridState.MARKING:
             if points and plate_V <= points[-1].plate_V:
-                return STR.GRID_RIGHT_OF_LAST, False
+                return STR.GRID_RIGHT_OF_LAST
 
             if points and self._crowded(plate_V, points[-1:]):
-                return STR.GRID_TOO_CLOSE, False
+                return STR.GRID_TOO_CLOSE
 
         elif self.state is GridState.MOVING:
             index = self._moving
             if rules.same_place(points=points, plate_V=plate_V, skip=index):
-                return STR.GRID_SAME_PLACE, False
+                return STR.GRID_SAME_PLACE
 
             if rules.insert_index(points=points, plate_V=plate_V, skip=index) != index:
-                return STR.GRID_BETWEEN_NEIGHBOURS, False
+                return STR.GRID_BETWEEN_NEIGHBOURS
 
             if self._crowded(plate_V, [other for i, other in enumerate(points) if i != index]):
-                return STR.GRID_TOO_CLOSE, False
+                return STR.GRID_TOO_CLOSE
 
         elif self.state is GridState.ADDING:
             if rules.same_place(points=points, plate_V=plate_V):
-                return STR.GRID_SAME_PLACE, False
+                return STR.GRID_SAME_PLACE
 
             if self._crowded(plate_V, points):
-                return STR.GRID_TOO_CLOSE, False
-
-        if self._slope() is None:
-            return STR.GRID_TURN_FIRST, True
+                return STR.GRID_TOO_CLOSE
 
         return None
 
-    def _refresh_problem(self) -> None:
-        """Tell the panel what keeps the gauge from being accepted (it disables Accept and writes the reason)."""
-        if self._panel is not None:
-            found = self.problem()
-            self._panel.set_problem(None if found is None else found[0], found is not None and found[1])
+    def adjust_warning(self) -> str | None:
+        """The warning for a gauge that was not adjusted (marking: moved and turned; adding, moving: turned), or
+        None if it was."""
+        needs_move = self.state is GridState.MARKING and not self._moved
+        if needs_move and not self._adjusted:
+            return STR.GRID_WARN_NEITHER
+
+        if needs_move:
+            return STR.GRID_WARN_NOT_MOVED
+
+        return None if self._adjusted else STR.GRID_WARN_NOT_TURNED
 
     def _update(self) -> None:
         self.host.redraw_overlays()
-        self._refresh_problem()
 
     def accept(self) -> None:
-        """Accept (Enter or the panel's button): the grid tangent goes where the pin is."""
+        """Accept (Enter or the panel's button): the grid tangent goes where the pin is. A wrong place gets a popup
+        (nothing is stored); a gauge that was not adjusted gets a question."""
         if not self.active:
             return
 
-        found = self.problem()
-        if found is not None:
-            self.host.show_status_message(found[0])
+        problem = self.position_problem()
+        if problem is not None:
+            show_notice(parent=self.host, title=STR.GRID_POPUP_TITLE, message=problem)
+            self.host.view.focus_view()
             return
+
+        warning = self.adjust_warning()
+        if warning is not None:
+            anyway = ask_anyway(
+                    parent=self.host,
+                    title=STR.GRID_POPUP_TITLE,
+                    message=warning,
+                    anyway=STR.GRID_ACCEPT_ANYWAY,
+                    keep=STR.GRID_KEEP_ADJUSTING)
+            self.host.view.focus_view()
+            if not anyway:
+                return
 
         if self.state is GridState.MARKING:
             self._mark()
@@ -312,9 +326,10 @@ class GridTool:
         assert self.center is not None
         return self._screen(self.center)
 
-    def _set_center(self, center: float | None) -> None:
+    def _set_center(self, center: float | None, by_user: bool = True) -> None:
         if center is not None and center != self.center:
             self.center = center
+            self._moved = self._moved or by_user
             self._update()
 
     def _set_theta(self, theta: float) -> None:
@@ -332,7 +347,9 @@ class GridTool:
         """A gauge to work on when the pointer has not been over the view: the middle of the visible load line."""
         ends = self.line_tool.viewport_ends()
         if self.center is None and ends is not None:
-            self._set_center(self.line_tool.snapped(((ends[0][0] + ends[1][0]) / 2, (ends[0][1] + ends[1][1]) / 2)))
+            self._set_center(
+                    self.line_tool.snapped(((ends[0][0] + ends[1][0]) / 2, (ends[0][1] + ends[1][1]) / 2)),
+                    by_user=False)
 
     def slide(self, pixels: float) -> None:
         """Move the center along the load line, `pixels` to the right on the screen (negative: to the left)."""
@@ -382,11 +399,11 @@ class GridTool:
         self.step(kind, direction, fast)
 
     def _slope(self) -> float | None:
-        """The slope to store with the grid tangent being placed (None if the angle was not turned for it yet; the
-        gauge is then not accepted: see `problem`)."""
+        """The slope to store with the grid tangent being placed (at right angles to the load line if the gauge was
+        never turned)."""
         theta = self._current_theta()
         axes = self.host.doc.axes
-        if not self._adjusted or theta is None or axes is None:
+        if theta is None or axes is None:
             return None
 
         return gauge_math.slope_of(axes, theta)
@@ -395,6 +412,7 @@ class GridTool:
         """The next crossing starts from this angle, but it is not stored for that one until adjusted."""
         self._theta = self._current_theta()
         self._adjusted = False
+        self._moved = False
         self.center = self._next_center()
         self._update()
 
@@ -433,6 +451,7 @@ class GridTool:
         self.center = None
         self._theta = None
         self._adjusted = False
+        self._moved = False
 
     def _mark(self) -> None:
         plate_V, slope = self.center, self._slope()

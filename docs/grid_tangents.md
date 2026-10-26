@@ -41,8 +41,7 @@ quantity stays "grid voltage" (popup field "Grid voltage (V):", `grid_V`, "the g
   `show_panel(count, kind)` with kind `MARK` / `ADD` / `MOVE` sets its own title and help text; marking has Cancel, Done
   and Accept plus the "Points marked" count, adding and moving have only Cancel and Accept.
 - The panel is a table: columns Slide | Turn; rows Panel (step buttons), Keys, Mouse ("click or drag" | "hold Space,
-  scroll"). A line above the buttons says what keeps the gauge from being accepted (`set_problem`, which also disables
-  Accept). Accept is the default button. Look: no frame or title bar (the section behind it is the background), system buttons (a
+  scroll"). Accept is the default button and is always enabled (problems are shown in popups, see ACCEPT below). Look: no frame or title bar (the section behind it is the background), system buttons (a
   stylesheet on a button flattens it). Its height is whatever the layout needs; the instructions section scrolls if it
   is taller than the room.
 - The panel and its buttons never keep the keyboard: buttons have `NoFocus`, the panel and the buttons have the view as
@@ -65,12 +64,17 @@ quantity stays "grid voltage" (popup field "Grid voltage (V):", `grid_V`, "the g
   nothing. There are no modes, Tab, right-click or Ctrl/Cmd mouse behavior and no rotate gesture.
 - ACCEPT: Enter or the panel's Accept button (`GridTool.accept`; a click on the view does not accept). DONE (marking):
   Ctrl/Cmd + Enter or the Done button (`handle_enter(finish=True)`). Esc cancels.
-- `GridTool.problem()` says why the gauge can't be accepted ((text, is_hint) or None): not to the right of the last
-  tangent / too close / same place / between neighbours (moving), in red; and "Turn the line to follow the curve
-  first." (`TURN_FIRST`, a hint in orange) until the angle was adjusted for this point (`_adjusted`). The panel shows it
-  and disables Accept; accepting anyway (Enter) shows the text in the status line.
+- `GridTool.accept()` (Enter or the Accept button) checks in this order: (1) `position_problem()`: not to the right of
+  the last tangent / too close / same place / between neighbours (moving) gives a modal popup (`dialogs.show_notice`,
+  OK button); the session stays open and nothing is stored. (2) `adjust_warning()`: a gauge that was not adjusted gives
+  the question `dialogs.ask_anyway` with the buttons "Accept anyway" and "Keep adjusting" (the default; Esc is the same).
+  Marking asks for the pin to have been moved (`_moved`: clicked, dragged or slid since the gauge appeared at its
+  suggested start) and turned (`_adjusted`); adding and moving ask only for a turn (any turn key or scroll counts).
+  "Accept anyway" stores the current angle (at right angles to the load line if it was never turned). (3) Otherwise it
+  is stored. Done never accepts the pending gauge, so it shows no popups. All popup texts are in `STR` (`GRID_*`,
+  `GRID_WARN_*`).
 - The angle left by the previous crossing is carried over only as the starting position (the first starts at right
-  angles to the load line); every tangent has to be turned. In a marking session the next pin starts a rough guess to
+  angles to the load line); the next crossing is again unmoved and unturned. In a marking session the next pin starts a rough guess to
   the right (`_next_center`): `FIRST_GUESS` = 5% along the visible line for the first, `FIRST_GAP` = 7.5% of the line
   right of the first for the second, then `GAP_GROWTH` = 1.15 times the last gap, never nearer than `MIN_GAP_PIXELS`,
   never beyond the right end. Add starts at the right-clicked place; Move starts at the stored tangent.

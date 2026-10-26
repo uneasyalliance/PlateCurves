@@ -1,22 +1,25 @@
 """The panel to the right of the graph: a data readout (top) and instructions (bottom), two sections of equal height.
 
-The readout shows the values worth reading off the graph (today the operating point's V and mA), or nothing. The
+The readout shows the values worth reading off the graph in groups: a bold heading above a two-column table (name,
+value) for each group, or nothing. The
 instructions section shows the prompt of the tool that is running (what to click, what Esc does) or, while grid
 tangents are marked, the grid tangent panel. Informational messages are not here: they go to the status line."""
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtGui import QFont
+from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
+
+from .graph_data import Groups
 
 SIDE_PANEL_WIDTH = 340
 SECTION_MARGIN = 8
-READOUT_BACKGROUND = "#eef4fb"  # pale blue
-INSTRUCTIONS_BACKGROUND = "#fbf6e9"  # pale warm cream
+BACKGROUND = "#fbf6e9"  # pale warm cream (both sections)
 SIDE_STYLE = (
         "QScrollArea { border: 1px solid #b0b8c4; }"
-        f"QScrollArea#readoutSection, QWidget#readoutBody {{ background-color: {READOUT_BACKGROUND}; }}"
-        f"QScrollArea#instructionsSection, QWidget#instructionsBody {{ background-color: {INSTRUCTIONS_BACKGROUND}; }}"
-        "QLabel#readout { color: #222222; font-size: 14px; }"
+        f"QScrollArea#readoutSection, QWidget#readoutBody {{ background-color: {BACKGROUND}; }}"
+        f"QScrollArea#instructionsSection, QWidget#instructionsBody {{ background-color: {BACKGROUND}; }}"
+        "QLabel#heading, QLabel#cell { color: #222222; font-size: 14px; }"
         "QLabel#prompt { color: #222222; }")
 
 
@@ -51,13 +54,9 @@ class SidePanel(QWidget):
                 SECTION_MARGIN,
                 SECTION_MARGIN,
                 SECTION_MARGIN)
-        self._readout = QLabel()
-        self._readout.setObjectName("readout")
-        self._readout.setWordWrap(True)
-        self._readout.setTextFormat(Qt.TextFormat.PlainText)
-        self._readout.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
-        readout_layout.addWidget(self._readout)
-        readout_layout.addStretch(1)
+        self._readout_layout = readout_layout
+        self._groups: Groups = []
+        self._tables: list[tuple[QLabel, list[tuple[QLabel, QLabel]]]] = []
 
         self._instructions_body = QWidget()
         self._instructions = QVBoxLayout(self._instructions_body)
@@ -78,12 +77,63 @@ class SidePanel(QWidget):
         outer.addWidget(_section("instructions", self._instructions_body), 1)
 
     # ------------------------------------------------- the data readout
-    def set_readout(self, text: str | None) -> None:
-        """Show these lines in the readout, or nothing (None)."""
-        self._readout.setText(text or "")
+    def set_readout(self, groups: Groups) -> None:
+        """Show these groups (heading, rows of (name, value)) in the readout; an empty list shows nothing. The
+        tables are rebuilt only if the content changed."""
+        if groups == self._groups:
+            return
 
-    def readout(self) -> str:
-        return self._readout.text()
+        self._groups = [(heading, list(rows)) for heading, rows in groups]
+        layout = self._readout_layout
+        while layout.count():
+            item = layout.takeAt(0)
+            widget = None if item is None else item.widget()
+            if widget is not None:
+                widget.deleteLater()
+
+        self._tables = []
+        for heading, rows in self._groups:
+            heading_label = QLabel(heading)
+            heading_label.setObjectName("heading")
+            bold = QFont(heading_label.font())
+            bold.setBold(True)
+            heading_label.setFont(bold)
+            layout.addWidget(heading_label)
+            table = QWidget()
+            grid = QGridLayout(table)
+            grid.setContentsMargins(0, 0, 0, 0)
+            grid.setHorizontalSpacing(12)
+            grid.setVerticalSpacing(2)
+            cells = []
+            for number, (name, value) in enumerate(rows):
+                name_label = QLabel(name)
+                value_label = QLabel(value)
+                for cell in (name_label, value_label):
+                    cell.setObjectName("cell")
+                    cell.setTextFormat(Qt.TextFormat.PlainText)
+                name_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+                value_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                grid.addWidget(name_label, number, 0)
+                grid.addWidget(value_label, number, 1)
+                cells.append((name_label, value_label))
+            grid.setColumnStretch(0, 1)
+            layout.addWidget(table)
+            self._tables.append((heading_label, cells))
+        layout.addStretch(1)
+
+    def readout_groups(self) -> Groups:
+        """What the readout shows, read back from its labels: (heading, rows of (name, value))."""
+        groups: Groups = []
+        for heading, cells in self._tables:
+            rows = [(name.text(), value.text()) for name, value in cells]
+            groups.append((heading.text(), rows))
+        return groups
+
+    def readout_headings_bold(self) -> bool:
+        """True if every heading is bold and no table cell is."""
+        headings = [heading for heading, _ in self._tables]
+        cells = [cell for _, pairs in self._tables for pair in pairs for cell in pair]
+        return all(heading.font().bold() for heading in headings) and not any(cell.font().bold() for cell in cells)
 
     # ------------------------------------------------- the instructions
     def show_prompt(self, text: str) -> None:

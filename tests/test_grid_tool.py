@@ -30,14 +30,11 @@ class Rect:
 class Panel:
     def __init__(self, on_cancel, on_done, on_accept, on_step):
         self.on_cancel, self.on_done, self.on_accept, self.on_step = on_cancel, on_done, on_accept, on_step
-        self.shown, self.count, self.kind, self.problem, self.can_accept = False, None, None, None, True
+        self.shown, self.count, self.kind = False, None, None
 
     def show_panel(self, count, kind): self.shown, self.count, self.kind = True, count, kind
     def hide_panel(self): self.shown = False
     def set_count(self, count): self.count = count
-
-    def set_problem(self, text, hint):
-        self.problem, self.can_accept = (None if text is None else (text, hint)), text is None
 
 
 def at(volts):
@@ -102,6 +99,23 @@ def fake_popup(parent, title, fields, near, clearance, check, extra_button=None,
 
 
 gt.ask_numbers_or_extra = fake_popup
+
+notices = []  # the texts of the popups that only say what is wrong (OK button)
+warnings = []  # the texts of the "accept anyway?" popups
+anyway_answers = []  # what those answer, in order (True: Accept anyway); True when the list is empty
+
+
+def fake_notice(parent, title, message):
+    notices.append((title, message))
+
+
+def fake_anyway(parent, title, message, anyway, keep):
+    warnings.append((title, message, anyway, keep))
+    return anyway_answers.pop(0) if anyway_answers else True
+
+
+gt.show_notice = fake_notice
+gt.ask_anyway = fake_anyway
 
 
 def slide_to(h, volts):
@@ -171,12 +185,14 @@ check(probes[0][1.0] is None and probes[1][-1.0] == STR.GRID_RANGE_BELOW.format(
 
 # refused clicks: left of the last point, too close to it; a cancelled popup
 n = len(asked)
+anyway_answers[:] = [False]
 click_raw(h, 280.0)
-check(h.status[-1] == STR.GRID_TURN_FIRST and len(asked) == n, "a carried angle is not enough: turn it first")
+check(warnings[-1] == (STR.GRID_POPUP_TITLE, STR.GRID_WARN_NOT_TURNED, STR.GRID_ACCEPT_ANYWAY, STR.GRID_KEEP_ADJUSTING)
+      and len(asked) == n, "a carried angle is not enough: the warning, and Keep adjusting stores nothing")
 click(h, 120.0)
-check(h.status[-1] == STR.GRID_RIGHT_OF_LAST and len(asked) == n, "left of the last point")
+check(notices[-1] == (STR.GRID_POPUP_TITLE, STR.GRID_RIGHT_OF_LAST) and len(asked) == n, "left of the last point")
 click(h, 252.0)
-check(h.status[-1] == STR.GRID_TOO_CLOSE and len(asked) == n, "too close")
+check(notices[-1] == (STR.GRID_POPUP_TITLE, STR.GRID_TOO_CLOSE) and len(asked) == n, "too close")
 answers[:] = [None]
 click(h, 300.0)
 check(len(asked) == n + 1 and len(grid(h)) == 3, "a cancelled popup drops the click")
@@ -208,7 +224,9 @@ h = make(points=[])
 tool = h.mode.grid_tool
 h.mode.mark_grid_tangents()
 slide_to(h, 150.0)
-check(h.mode.handle_enter() is True and h.status[-1] == STR.GRID_TURN_FIRST and grid(h) == [], "Enter: turn it first")
+anyway_answers[:] = [False]
+check(h.mode.handle_enter() is True and warnings[-1][1] == STR.GRID_WARN_NOT_TURNED and grid(h) == [],
+      "Enter: not turned, so the warning, and Keep adjusting stores nothing")
 tool.rotate(5.0)
 answers[:] = [(-1.0, False), (-2.0, False)]
 check(h.mode.handle_enter() is True and grid(h) == [(-1.0, 150.0)] and tool.state is gt.GridState.MARKING, "Enter")
@@ -266,15 +284,15 @@ check(h.panels[0].shown and h.panels[0].kind == "move", "the panel is shown for 
 check(not h.mode.menu_state().marking_grid, "no Done / Cancel items when moving")
 check(not any(e[0] == "zoom" for e in h.log if isinstance(e, tuple)), "no zoom to the tick")
 click(h, 220.0)
-check(h.status[-1] == STR.GRID_BETWEEN_NEIGHBOURS and tool.state is gt.GridState.MOVING, "beyond the next point")
+check(notices[-1][1] == STR.GRID_BETWEEN_NEIGHBOURS and tool.state is gt.GridState.MOVING, "beyond the next point")
 click(h, 90.0)  # (the line leaves the plot at 100 V, so this snaps onto the previous point)
-check(h.status[-1] in (STR.GRID_BETWEEN_NEIGHBOURS, STR.GRID_SAME_PLACE), "beyond the previous point")
+check(notices[-1][1] in (STR.GRID_BETWEEN_NEIGHBOURS, STR.GRID_SAME_PLACE), "beyond the previous point")
 click(h, 200.0)
-check(h.status[-1] == STR.GRID_SAME_PLACE, "on the next point")
+check(notices[-1][1] == STR.GRID_SAME_PLACE, "on the next point")
 click(h, 198.0)
-check(h.status[-1] == STR.GRID_TOO_CLOSE, "too close to the next point")
+check(notices[-1][1] == STR.GRID_TOO_CLOSE, "too close to the next point")
 click(h, 105.0)
-check(h.status[-1] == STR.GRID_TOO_CLOSE, "too close to the previous point")
+check(notices[-1][1] == STR.GRID_TOO_CLOSE, "too close to the previous point")
 click(h, 170.0)
 check(not h.panels[0].shown, "the panel goes when the move is done")
 check(grid(h) == [(0.0, 100.0), (-2.0, 170.0), (-4.0, 200.0)], f"moved {grid(h)}")
@@ -359,8 +377,10 @@ check(tool.state is gt.GridState.ADDING and tool.active, "a session starts")
 check(h.panels[0].shown and h.panels[0].kind == "add", "the panel for an add")
 check(abs(h.mode.grid_gauge().center_plate_V - 125.0) < 0.01, "the gauge starts where it was asked for")
 check(asked == [] and h.mode.context_menu_entries(on_line) == [], "no popup yet, no right-click menu")
+anyway_answers[:] = [False]
 click_raw(h, 125.0)
-check(h.status[-1] == STR.GRID_TURN_FIRST and asked == [] and tool.state is gt.GridState.ADDING, "turn the line first")
+check(warnings[-1][1] == STR.GRID_WARN_NOT_TURNED and asked == [] and tool.state is gt.GridState.ADDING,
+      "not turned: the warning (moving is not asked for when adding)")
 click(h, 125.0)
 gt.ask_numbers_or_extra = fake
 check(seen == [(gt.GridState.ADDING, True, True)], f"during the popup {seen}")
@@ -384,9 +404,9 @@ check(h.mode.handle_escape() is True and tool.state is gt.GridState.IDLE and len
 check(not h.panels[0].shown, "and the panel goes")
 tool.start_add(at(260.0))
 click(h, 150.0)
-check(h.status[-1] == STR.GRID_SAME_PLACE, "same place")
+check(notices[-1][1] == STR.GRID_SAME_PLACE, "same place")
 click(h, 152.0)
-check(h.status[-1] == STR.GRID_TOO_CLOSE, "too close")
+check(notices[-1][1] == STR.GRID_TOO_CLOSE, "too close")
 tool.cancel()
 tool.start_move(1)
 tool.start_add(at(260.0))
@@ -428,15 +448,15 @@ def hover(h, volts):
 
 h, tool = start()
 check(tool.center is not None and abs(tool.center - 110.0) < 1e-9, f"the first pin starts at 5%: {tool.center}")
-check(h.panels[0].problem == (STR.GRID_TURN_FIRST, True) and not h.panels[0].can_accept, "a hint, and Accept is off")
 check(tool.step("slide", 1, False) and tool.center is not None, "a step")
 mid = tool.center
 hover(h, 150.0)
 first = tool.gauge().theta
 check(abs(first - gg.perpendicular(line_dir)) < 1e-9, "a marking session starts at right angles to the load line")
 answers[:] = [(-1.0, False), (-2.0, False), (-3.0, False), (-4.0, False)]
+anyway_answers[:] = [False]
 click_raw(h, 150.0)
-check(h.status[-1] == STR.GRID_TURN_FIRST and grid(h) == [], "not turned: refused, nothing stored")
+check(warnings[-1][1] == STR.GRID_WARN_NOT_TURNED and grid(h) == [], "moved but not turned: warned, nothing stored")
 tool.rotate(20.0)
 turned = tool.gauge().theta
 click_raw(h, 150.0)
@@ -446,8 +466,9 @@ check(grid(h) == [(-1.0, 150.0)], "turned: placed")
 hover(h, 200.0)
 carried = tool.gauge().theta
 check(abs(carried - turned) < 1e-9, "the next crossing starts at the angle the last one had")
+anyway_answers[:] = [False]
 click_raw(h, 200.0)
-check(h.status[-1] == STR.GRID_TURN_FIRST and len(grid(h)) == 1, "but that start does not count as turned")
+check(warnings[-1][1] == STR.GRID_WARN_NOT_TURNED and len(grid(h)) == 1, "but that start does not count as turned")
 half = tool.gauge().length / 2
 check(tool.step("rotate", 1, False) is True, "arrow up")
 one = gt.STEP_PIXELS * gg.end_step(half)
@@ -472,8 +493,9 @@ check(abs(stored - gg.slope_of(cal, adjusted)) < 1e-9, f"the slope is stored: {s
 check(abs(gg.theta_of(cal, stored) - adjusted) < 1e-6, "and gives the angle back")
 hover(h, 250.0)
 check(abs(tool.gauge().theta - adjusted) < 1e-9, "the adjusted angle is the next start")
+anyway_answers[:] = [False]
 click_raw(h, 250.0)
-check(h.status[-1] == STR.GRID_TURN_FIRST and len(grid(h)) == 2, "carried, not adjusted: refused")
+check(warnings[-1][1] == STR.GRID_WARN_NOT_TURNED and len(grid(h)) == 2, "carried, not adjusted: warned")
 
 # the limit: never vertical in the data
 for _ in range(40):
@@ -513,7 +535,8 @@ h.mode.on_drag(PF(at(250.0)[0], at(250.0)[1] - 40.0))
 check(100.0 <= tool.center <= 300.0 and tool.gauge().theta == theta, "off the line: the nearest point of it")
 check(h.mode.gauge_wheel(0.0) is True and tool._adjusted is False and tool.gauge().theta == theta, "no scroll: no turn")
 check(h.mode.gauge_wheel(2.0) is True and abs(tool.gauge().theta - (theta - 2 * gt.WHEEL_DEGREES)) < 1e-9, "the wheel")
-check(tool._adjusted and h.panels[0].problem is None and h.panels[0].can_accept, "turned: Accept is on")
+check(tool._adjusted and tool.adjust_warning() is None and tool.position_problem() is None,
+      "moved and turned: no warning")
 check(tool.gauge().center_plate_V == tool.center, "turned about the pin")
 answers[:] = [(-1.0, False)]
 h.mode.on_click(PF(5.0, 5.0))
@@ -537,30 +560,33 @@ check(abs(tool.center - want) < 1e-6, f"the second starts a little farther: {too
 click(h, 200.0)
 want = 200.0 + max(50.0 * gt.GAP_GROWTH, least)
 check(abs(tool.center - want) < 1e-6, f"then each gap is a bit bigger: {tool.center} {want}")
-check(h.panels[0].problem == (STR.GRID_TURN_FIRST, True), "and has to be turned")
+check(tool.adjust_warning() == STR.GRID_WARN_NEITHER, "a new pin has been neither moved nor turned")
 tool.rotate(0.5)
-check(h.panels[0].problem is None and h.panels[0].can_accept, "turned: Accept is on")
+check(tool.adjust_warning() == STR.GRID_WARN_NOT_MOVED, "turned, not moved")
+slide_to(h, 230.0)
+check(tool.adjust_warning() is None, "turned and moved")
+tool.rotate(0.5)
 slide_to(h, 285.0)
 tool.rotate(1.0)
 click(h, 290.0)
 check(tool.center == high, "never beyond the right end")
-check(h.panels[0].problem == (STR.GRID_TOO_CLOSE, False) and not h.panels[0].can_accept, "too close: Accept is off")
-n = len(grid(h))
-h.status.clear()
+check(tool.position_problem() == STR.GRID_TOO_CLOSE, "too close")
+n, shown = len(grid(h)), len(notices)
 tool.accept()
-check(len(grid(h)) == n and h.status[-1] == STR.GRID_TOO_CLOSE, "and Enter says why")
+check(len(grid(h)) == n and notices[-1][1] == STR.GRID_TOO_CLOSE and len(notices) == shown + 1,
+      "and Enter shows a popup and stores nothing")
 slide_to(h, 120.0)
-check(h.panels[0].problem == (STR.GRID_RIGHT_OF_LAST, False), "left of the last")
+check(tool.position_problem() == STR.GRID_RIGHT_OF_LAST, "left of the last")
 
 # the panel goes with the points: Accept in a move or an add is off the same way
 h = make(points=base)
 tool = h.mode.grid_tool
 tool.start_move(1)
-check(h.panels[0].problem == (STR.GRID_TURN_FIRST, True), "a move starts with the hint")
+check(tool.adjust_warning() == STR.GRID_WARN_NOT_TURNED, "a move asks for a turn only, not for a move")
 slide_to(h, 100.0)
-check(h.panels[0].problem == (STR.GRID_SAME_PLACE, False), "same place")
+check(tool.position_problem() == STR.GRID_SAME_PLACE, "same place")
 slide_to(h, 220.0)
-check(h.panels[0].problem == (STR.GRID_BETWEEN_NEIGHBOURS, False), "beyond the neighbour")
+check(tool.position_problem() == STR.GRID_BETWEEN_NEIGHBOURS, "beyond the neighbour")
 tool.cancel()
 
 # the wheel and a drag are not ours when nothing is being picked
@@ -575,12 +601,16 @@ h.doc.load_line.grid_tangents[1] = replace(h.doc.load_line.grid_tangents[1], slo
 tool = h.mode.grid_tool
 tool.start_move(1)
 check(abs(tool.gauge().theta - gg.theta_of(cal, 0.4)) < 1e-9, "the gauge starts at the stored tangent")
+anyway_answers[:] = [False]
 click_raw(h, 170.0)
-check(h.status[-1] == STR.GRID_TURN_FIRST and tool.state is gt.GridState.MOVING, "moving without turning is refused")
+check(warnings[-1][1] == STR.GRID_WARN_NOT_TURNED and tool.state is gt.GridState.MOVING,
+      "moving without turning: warned, and Keep adjusting changes nothing")
 check(h.doc.load_line.grid_tangents[1].plate_V == 150.0 and h.doc.load_line.grid_tangents[1].slope_mA_per_V == 0.4,
       "and nothing changed")
 tool.rotate(5.0)
+shown = len(warnings)
 click_raw(h, 160.0)
+check(len(warnings) == shown, "turned: no warning")
 moved = h.doc.load_line.grid_tangents[1]
 expected = gg.slope_of(cal, gg.theta_of(cal, 0.4) - 5.0)
 check(abs(moved.slope_mA_per_V - expected) < 1e-9 and abs(moved.plate_V - 160.0) < 1e-9, "turned: the new tangent")
@@ -588,5 +618,29 @@ tool.start_move(0)
 check(abs(tool.gauge().theta - gg.theta_of(cal, 0.25)) < 1e-9, "each starts at its own tangent")
 tool.cancel()
 
+
+# ---- Accept anyway: the angle is stored as it is (at right angles to the load line if never turned)
+h, tool = start()
+answers[:] = [(-1.0, False)]
+anyway_answers[:] = [True]
+shown = len(warnings)
+click_raw(h, 150.0)
+check(len(warnings) == shown + 1 and len(grid(h)) == 1, "Accept anyway stores the point")
+perpendicular = gg.slope_of(cal, gg.perpendicular(line_dir))
+check(abs(h.doc.load_line.grid_tangents[0].slope_mA_per_V - perpendicular) < 1e-9, "at right angles to the load line")
+check(not tool._moved and not tool._adjusted, "the next crossing starts unmoved and unturned again")
+
+# neither moved nor turned: the question says so; Keep adjusting is the answer that leaves the session as it was
+tool.center = 200.0
+anyway_answers[:] = [False]
+tool.accept()
+check(warnings[-1][1] == STR.GRID_WARN_NEITHER and len(grid(h)) == 1 and tool.state is gt.GridState.MARKING,
+      "neither moved nor turned")
+check(warnings[-1][2:] == (STR.GRID_ACCEPT_ANYWAY, STR.GRID_KEEP_ADJUSTING), "the two buttons")
+
+# Done never accepts the pending gauge, so it has no popups
+shown, popups = len(warnings), len(notices)
+h.mode.handle_enter(finish=True)
+check(len(warnings) == shown and len(notices) == popups and tool.state is gt.GridState.IDLE, "Done: no popups")
 
 check.finish()

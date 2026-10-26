@@ -4,9 +4,8 @@ buttons. It is not a window, and its buttons don't take focus, so it never takes
 and Enter keep working).
 
 Look: no frame or title (it sits on the instructions section's background). The buttons are the system's own,
-with Accept as the default button (what Enter does); Accept is disabled while something keeps the gauge from being
-accepted, and the reason is written above the buttons. The table has the columns Slide and Turn and the rows Panel
-(step buttons), Keys and Mouse."""
+with Accept as the default button (what Enter does); Accept is always enabled (a popup explains a problem). The
+table has the columns Slide and Turn and the rows Panel (step buttons), Keys and Mouse."""
 from __future__ import annotations
 
 import sys
@@ -86,10 +85,6 @@ class GridPanel(QFrame):
         self._help.setWordWrap(True)
         layout.addWidget(self._help)
         layout.addLayout(self._table(on_step=on_step))
-        self._problem = QLabel()
-        self._problem.setWordWrap(True)
-        self._problem.hide()
-        layout.addWidget(self._problem)
         self._notes = QLabel(PANEL_NOTES[MARK])
         self._notes.setObjectName("keys")
         self._notes.setWordWrap(True)
@@ -153,16 +148,6 @@ class GridPanel(QFrame):
             table.addWidget(label, row, 0)
 
         return table
-
-    def set_problem(self, text: str | None, hint: bool) -> None:
-        """Write what keeps the gauge from being accepted above the buttons (orange for a hint, red for a real problem)
-        and disable Accept; with None the text goes and Accept works."""
-        self._accept.setEnabled(text is None)
-        self._problem.setVisible(text is not None)
-        if text is not None:
-            color = "#b35c00" if hint else "#c00000"
-            self._problem.setStyleSheet(f"color: {color}; font-weight: bold;")
-            self._problem.setText(text)
 
     def _pressed(self, action: Callable[..., None], *args: object) -> None:
         """A button was pressed: do its action, and keep the keyboard with the view (the buttons never take it)."""

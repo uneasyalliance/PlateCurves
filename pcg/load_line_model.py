@@ -201,7 +201,8 @@ class LoadLine:
         volts, ma = self.values(axes=axes, plate_V=plate_V)
         return STR.POINT_READING.format(volts=STR.volts(volts), ma=STR.milliamps(ma))
 
-    def readout_text(self, axes: AxisCalibration, plate_V: float) -> str:
-        """The values at this plate voltage like "Vp = 200.0 V" and "Ip = 46.20 mA" on two lines."""
+    def readout_rows(self, axes: AxisCalibration, plate_V: float) -> list[tuple[str, str]]:
+        """The operating point's rows of the readout: (name, value) for Vp and Ip."""
         volts, ma = self.values(axes=axes, plate_V=plate_V)
-        return STR.OPERATING_READOUT.format(volts=STR.volts(volts), ma=STR.milliamps(ma))
+        return [(STR.READOUT_VP, STR.volts(volts)),
+                (STR.READOUT_IP, STR.milliamps(ma))]

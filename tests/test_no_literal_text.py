@@ -13,7 +13,7 @@ SINKS = {
     "warning", "question", "about", "information", "critical", "QMessageBox", "QLabel", "QAction", "QPushButton",
     "addMenu", "setWindowTitle", "showMessage", "show_message", "commit", "cancel", "setText", "setToolTip",
     "setStatusTip", "ask_numbers", "ask_numbers_or_extra", "MenuEntry", "show_help_table", "getSaveFileName",
-    "set_problem", "cancel_pick", "show_tip"}
+    "cancel_pick", "show_tip"}
 # Literals that are allowed (file name, text): not wording
 ALLOWED = {("recent.py", "PlateCurveGrapher")}
 

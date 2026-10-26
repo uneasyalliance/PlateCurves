@@ -6,16 +6,18 @@
   window as much wider as the panel, so the graph area keeps its 4:3 size (on a screen too narrow for both, the graph
   gets narrower).
 - Two sections of equal height (equal stretch, each a scroll area so that neither asks for more room), no labels, each
-  with its own light background (`READOUT_BACKGROUND` pale blue, `INSTRUCTIONS_BACKGROUND` pale cream):
-  - **Data readout** (top): `SidePanel.set_readout(text | None)`, regular weight. `MainWindow.redraw_overlays` sets it
-    every time from `graph_data.graph_data_text(doc, operating_preview)`, so it follows edits, file opening and
-    closing, and the preview while the operating point is being chosen. Always shown; there is no show / hide setting
-    (the former graph data label and its menu item and file field are gone). The content is in groups, separated by an
-    empty line, in the order the user defines them (or the program derives them); a group with nothing to show is left
-    out, and the items move up when one before them is missing: (1) the limits that are defined (hidden ones too), in
-    the `ELECTRICAL_LIMITS` order (power, voltage, current): `STR.READOUT_LIMIT`; (2) the load line: `Ra` and `B+`, or
-    `Constant current`; (3) the operating point (`STR.OPERATING_READOUT`, two lines `Vp`, `Ip`). Add new data as a
-    group in `graph_data.py` at the place in that order where it is defined or derived.
+  on the same pale cream background (`BACKGROUND`):
+  - **Data readout** (top): `SidePanel.set_readout(groups)`. `MainWindow.redraw_overlays` sets it every time from
+    `graph_data.graph_data_groups(doc, operating_preview)` (a list of `(heading, rows)`, rows are `(name, value)`;
+    units are in the value, e.g. "12.5 W"), so it follows edits, file opening and closing, and the preview while the
+    operating point is being chosen. Always shown; there is no show / hide setting. Each group is a bold heading
+    (`QLabel#heading`) above its own two-column table (`QGridLayout`: names left, values right-aligned, regular
+    weight); the tables are rebuilt only when the content changed. Groups, in this order, each only when it has data:
+    (1) Electrical Limits (the limits that are defined, hidden ones too, in the `ELECTRICAL_LIMITS` order: Max power,
+    Max voltage, Max current); (2) Load Line (`Ra`, `B+`, or `Constant current`); (3) Operating Point (`Vp`, `Ip`, from
+    `LoadLine.readout_rows`). Texts are `STR.READOUT_*`. Add new data as a group in `graph_data.py` at the place in
+    that order where it is defined or derived. Tests read it back with `readout_groups()` and
+    `readout_headings_bold()`.
   - **Instructions** (bottom): the prompt label (`show_prompt(text)`, `clear_prompt()`) and, while grid tangents are
     marked, moved or added, the grid tangent panel (`docs/grid_tangents.md`; it has no frame or title of its own, it
     sits on the section's background).
