@@ -11,7 +11,7 @@ from helpers import Checks
 
 import pcg.grid_geometry as geometry
 import pcg.grid_rules as rules
-from pcg import text
+from pcg import STR
 from pcg.axis_calibration import AxisCalibration as AC
 from pcg.document import Document
 from pcg.file_validation import validate_document
@@ -40,19 +40,19 @@ check(rules.allowed_range(points, 400.0) == (-4.0, None), "range after the last"
 check(rules.allowed_range([], 5.0) == (None, None), "no points, no limit")
 check(rules.allowed_range(points, 100.0, skip=1) == (0.0, -4.0), "range of a point being moved")
 check(rules.grid_problem(points, 120.0, -3.0) is None, "inside the range")
-check(rules.grid_problem(points, 120.0, -2.0) == text.GRID_RANGE_BETWEEN.format(above=text.volts(-2.0),
-        below=text.volts(-4.0)),
+check(rules.grid_problem(points, 120.0, -2.0) == STR.GRID_RANGE_BETWEEN.format(above=STR.volts(-2.0),
+        below=STR.volts(-4.0)),
         "equal to the upper limit")
-check(rules.grid_problem(points, 120.0, -4.0) == text.GRID_RANGE_BETWEEN.format(above=text.volts(-2.0),
-        below=text.volts(-4.0)),
+check(rules.grid_problem(points, 120.0, -4.0) == STR.GRID_RANGE_BETWEEN.format(above=STR.volts(-2.0),
+        below=STR.volts(-4.0)),
         "equal to the lower limit")
-check(rules.grid_problem(points, 120.0, 1.0) == text.GRID_RANGE_BETWEEN.format(above=text.volts(-2.0),
-        below=text.volts(-4.0)),
+check(rules.grid_problem(points, 120.0, 1.0) == STR.GRID_RANGE_BETWEEN.format(above=STR.volts(-2.0),
+        below=STR.volts(-4.0)),
         "above the range")
-check(rules.grid_problem(points, 10.0, -1.0) == text.GRID_RANGE_ABOVE.format(below=text.volts(0.0)),
+check(rules.grid_problem(points, 10.0, -1.0) == STR.GRID_RANGE_ABOVE.format(below=STR.volts(0.0)),
         "before the first, too low")
 check(rules.grid_problem(points, 10.0, 1.5) is None, "before the first, ok")
-check(rules.grid_problem(points, 400.0, -4.0) == text.GRID_RANGE_BELOW.format(above=text.volts(-4.0)),
+check(rules.grid_problem(points, 400.0, -4.0) == STR.GRID_RANGE_BELOW.format(above=STR.volts(-4.0)),
         "after the last, too high")
 check(rules.grid_problem(points, 400.0, -9.0) is None, "after the last, ok")
 check(rules.grid_problem([], 5.0, 7.0) is None, "the first point can be anything")
@@ -128,12 +128,12 @@ check(problems_after(lambda l: l.update(grid_tangents=[])) == [], "an empty list
 check(problems_after(lambda l: l.update(grid_tangents=None)) == [], "null is none")
 check(has(problems_after(lambda l: l.update(grid_tangents="x")), "must be a list"), "not a list")
 check(has(problems_after(lambda l: l["grid_tangents"].append(5)), "must be an object"), "not an object")
-check(has(problems_after(lambda l: l["grid_tangents"][0].pop("grid_V")), text.FILE_MISSING_TOP.format(items="grid_V")),
+check(has(problems_after(lambda l: l["grid_tangents"][0].pop("grid_V")), STR.FILE_MISSING_TOP.format(items="grid_V")),
         "missing field")
 check(has(problems_after(lambda l: l["grid_tangents"][0].update(extra=1)), "unexpected data: extra"), "extra field")
 check(has(problems_after(lambda l: l["grid_tangents"][1].update(grid_V="x")), "must be numbers: grid_V"), "bad number")
 check(has(problems_after(lambda l: l.update(grid_labels_shown=1)),
-        text.FILE_NOT_TRUE_FALSE.format(label="grid_labels_shown")), "flag")
+        STR.FILE_NOT_TRUE_FALSE.format(label="grid_labels_shown")), "flag")
 
 
 def slope_problems(value):
@@ -143,7 +143,7 @@ def slope_problems(value):
 check(slope_problems(0.4) == [], "a slope is fine")
 check(has(slope_problems(None), "must be numbers: slope_mA_per_V"), "a null slope")
 check(has(problems_after(lambda l: l["grid_tangents"][1].pop("slope_mA_per_V")),
-        text.FILE_MISSING_TOP.format(items="slope")), "no slope")
+        STR.FILE_MISSING_TOP.format(items="slope")), "no slope")
 check(has(slope_problems("x"), "must be numbers: slope_mA_per_V"), "bad slope")
 check(has(slope_problems(float("inf")), "finite"), "infinite slope")
 check(has(slope_problems(float("nan")), "finite"), "nan slope")
@@ -163,13 +163,13 @@ tool.remove_grid_tangents()
 check(status == [] and host.doc.load_line.grid_labels_shown is False, "nothing to do without points")
 host.doc.load_line.grid_tangents = list(points)
 tool.toggle_grid_labels()
-check(host.doc.load_line.grid_labels_shown is True and status[-1] == text.GRID_MSG_LABELS_SHOWN, "shown")
+check(host.doc.load_line.grid_labels_shown is True and status[-1] == STR.GRID_MSG_LABELS_SHOWN, "shown")
 tool.toggle_grid_labels()
-check(host.doc.load_line.grid_labels_shown is False and status[-1] == text.GRID_MSG_LABELS_HIDDEN, "hidden")
+check(host.doc.load_line.grid_labels_shown is False and status[-1] == STR.GRID_MSG_LABELS_HIDDEN, "hidden")
 tool.toggle_grid_labels()
 tool.remove_grid_tangents()
 check(host.doc.load_line.grid_tangents == [] and host.doc.load_line.grid_labels_shown is False, "removed")
-check(status[-1] == text.GRID_MSG_REMOVED, "removed message")
+check(status[-1] == STR.GRID_MSG_REMOVED, "removed message")
 host.doc.load_line = None
 tool.toggle_grid_labels()
 tool.remove_grid_tangents()  # no load line: nothing happens

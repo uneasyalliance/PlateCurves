@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, replace
 
-from . import text
+from . import STR
 from .aliases import JsonDict, Point, Rect
 from .display import Placement
 
@@ -94,10 +94,10 @@ class AxisCalibration:
                 self.x1,
                 self.y1)
         if not all(math.isfinite(n) for n in numbers):
-            raise ValueError(text.AXES_NOT_FINITE)
+            raise ValueError(STR.AXES_NOT_FINITE)
 
         if self.x_len < 1e-6 or abs(self.y_len) < 1e-6 or self.x1 == self.x0 or self.y1 == self.y0:
-            raise ValueError(text.AXES_NOT_DISTINCT)
+            raise ValueError(STR.AXES_NOT_DISTINCT)
 
     def directions(self) -> tuple[Point, Point]:
         """Unit vectors of the X axis and of the Y axis (see axis_directions)."""
@@ -188,7 +188,7 @@ class AxisCalibration:
 
 
 # The three axis points, as named in menus
-AXIS_POINT_NAMES = {"origin": text.AXIS_POINT_ORIGIN, "x": text.AXIS_POINT_X, "y": text.AXIS_POINT_Y}
+AXIS_POINT_NAMES = {"origin": STR.AXIS_POINT_ORIGIN, "x": STR.AXIS_POINT_X, "y": STR.AXIS_POINT_Y}
 
 
 def nearest_axis_point(

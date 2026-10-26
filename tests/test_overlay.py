@@ -10,21 +10,21 @@ from helpers import limits
 
 import pcg.overlay as ov
 from pcg.axis_calibration import AxisCalibration as AC
-from pcg import text
+from pcg import STR
 from pcg.document import Document
 from pcg.load_line_model import LoadLine
 
 
 def tag_v(volts):
-    return text.LIMIT_TAG_VOLTAGE.format(volts=text.volts(volts))
+    return STR.LIMIT_TAG_VOLTAGE.format(volts=STR.volts(volts))
 
 
 def tag_ma(ma):
-    return text.LIMIT_TAG_CURRENT.format(ma=text.milliamps(ma))
+    return STR.LIMIT_TAG_CURRENT.format(ma=STR.milliamps(ma))
 
 
 def tag_w(watts):
-    return text.LIMIT_TAG_POWER.format(watts=text.watts(watts))
+    return STR.LIMIT_TAG_POWER.format(watts=STR.watts(watts))
 
 
 class BR:
@@ -117,10 +117,10 @@ for label, cal in [("level", level), ("tilted", tilted), ("rotated", rotated), (
     assert (round(cal.ox, 2), round(cal.oy, 2), round(ex, 2), round(ey, 2)) in lines, label
     assert (round(cal.ox, 2), round(cal.oy, 2), round(fx, 2), round(fy, 2)) in lines, label
     titles = {t.text: t for t in texts}
-    assert text.AXIS_X_UNITS in titles and text.AXIS_Y_UNITS in titles, label
-    x_title = titles[text.AXIS_X_UNITS]
+    assert STR.AXIS_X_UNITS in titles and STR.AXIS_Y_UNITS in titles, label
+    x_title = titles[STR.AXIS_X_UNITS]
     assert close(x_title.rot, -cal.angle), (label, x_title.rot)  # both titles follow the tilt
-    assert close(titles[text.AXIS_Y_UNITS].rot, -(90 + cal.angle)), (label, titles[text.AXIS_Y_UNITS].rot)
+    assert close(titles[STR.AXIS_Y_UNITS].rot, -(90 + cal.angle)), (label, titles[STR.AXIS_Y_UNITS].rot)
     doc.limits = limits(power=5.0)
     assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_power_curve, doc, 5.0)), label
     for ll in (LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0), LoadLine.constant_current(current_ma=5.0)):
@@ -299,12 +299,12 @@ for key, tag in (("power", tag_w(5)), ("current", tag_ma(20))):  # the other lim
 # the load line's label: moved, with a background, or hidden
 line = LoadLine.constant_current(current_ma=20.0)
 doc = Document(axes=hid, load_line=line)
-x0, y0 = texts_drawn(doc)[text.LOAD_LINE_TAG_CURRENT.format(current=text.milliamps(20))]
+x0, y0 = texts_drawn(doc)[STR.LOAD_LINE_TAG_CURRENT.format(current=STR.milliamps(20))]
 line.label = LabelDisplay(placement=Placement(dx=3.0, dy=5.0, background=Background.OPAQUE))
-assert texts_drawn(doc)[text.LOAD_LINE_TAG_CURRENT.format(current=text.milliamps(20))] == (
+assert texts_drawn(doc)[STR.LOAD_LINE_TAG_CURRENT.format(current=STR.milliamps(20))] == (
         round(x0 + 3.0, 2), round(y0 + 5.0, 2)) and len(backgrounds) == 1
 line.label = LabelDisplay(shown=False)
-assert text.LOAD_LINE_TAG_CURRENT.format(current=text.milliamps(20)) not in texts_drawn(doc)
+assert STR.LOAD_LINE_TAG_CURRENT.format(current=STR.milliamps(20)) not in texts_drawn(doc)
 line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
 doc = Document(axes=hid, load_line=line)
 assert "Rp = 2 k\u03a9" in texts_drawn(doc)
@@ -317,11 +317,11 @@ assert backgrounds == []
 titled = Document(axes=replace(level, x_title=Placement(dx=6.0, dy=-2.0, background=Background.OPAQUE)))
 moved_titles = texts_drawn(titled)
 assert len(backgrounds) == 1
-x_base = base[text.AXIS_X_UNITS]
-assert moved_titles[text.AXIS_X_UNITS] == (round(x_base[0] + 6.0, 2), round(x_base[1] - 2.0, 2))
-assert moved_titles[text.AXIS_Y_UNITS] == base[text.AXIS_Y_UNITS]
-assert {k: v for k, v in moved_titles.items() if k not in (text.AXIS_X_UNITS, text.AXIS_Y_UNITS)} == {
-    k: v for k, v in base.items() if k not in (text.AXIS_X_UNITS, text.AXIS_Y_UNITS)}
+x_base = base[STR.AXIS_X_UNITS]
+assert moved_titles[STR.AXIS_X_UNITS] == (round(x_base[0] + 6.0, 2), round(x_base[1] - 2.0, 2))
+assert moved_titles[STR.AXIS_Y_UNITS] == base[STR.AXIS_Y_UNITS]
+assert {k: v for k, v in moved_titles.items() if k not in (STR.AXIS_X_UNITS, STR.AXIS_Y_UNITS)} == {
+    k: v for k, v in base.items() if k not in (STR.AXIS_X_UNITS, STR.AXIS_Y_UNITS)}
 
 # the graph data label: the operating point's values, upper right of the image unless moved; nothing without data
 line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
@@ -352,8 +352,8 @@ doc = Document(axes=level, limits=limits(power=5.0, voltage=100.0, current=20.0)
 positions = texts_drawn(doc)
 by_text = {
     tag_w(5): limit_label("power"), tag_v(100): limit_label("voltage"), tag_ma(20): limit_label("current"),
-    "Rp = 2 k\u03a9": LOAD_LINE_LABEL, line.corner_text(level, 200.0): DATA_LABEL, text.AXIS_X_UNITS: X_TITLE_LABEL,
-    text.AXIS_Y_UNITS: Y_TITLE_LABEL}
+    "Rp = 2 k\u03a9": LOAD_LINE_LABEL, line.corner_text(level, 200.0): DATA_LABEL, STR.AXIS_X_UNITS: X_TITLE_LABEL,
+    STR.AXIS_Y_UNITS: Y_TITLE_LABEL}
 assert set(by_text) <= set(positions), set(by_text) - set(positions)
 for drawn_text, ref in by_text.items():
     x, y = positions[drawn_text]
@@ -377,7 +377,7 @@ assert (round(default[0] + 7.0, 2), round(default[1] + 3.0, 2)) == item.pos
 assert r.label_geometry(limit_label("current")) is not None and r.label_geometry(DATA_LABEL) is not None
 assert r.label_geometry(limit_label("power")) is not None
 item, default = r.label_geometry(X_TITLE_LABEL)
-assert item.text == text.AXIS_X_UNITS
+assert item.text == STR.AXIS_X_UNITS
 doc.limits.pop("voltage")
 texts_drawn(doc)
 assert r.label_geometry(limit_label("voltage")) is None  # not drawn

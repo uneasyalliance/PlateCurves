@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
         QGraphicsScene,
         QMessageBox)
 
-from . import text
+from . import STR
 from .aliases import Anchor, Point
 from .axis_calibration import (
         AXIS_POINT_NAMES,
@@ -41,15 +41,15 @@ if TYPE_CHECKING:
 NEAR_RADIUS = MARKER_SIZE / 2  # screen pixels: the pointer is "on" an axis point inside its blue circle
 AUTO_ZOOM = 5.0  # while defining axes, zoom this many times the "fit the image" size
 
-DEFINE_PROMPTS = [text.AXES_PROMPT_ORIGIN, text.AXES_PROMPT_X, text.AXES_PROMPT_Y]
+DEFINE_PROMPTS = [STR.AXES_PROMPT_ORIGIN, STR.AXES_PROMPT_X, STR.AXES_PROMPT_Y]
 # Steps 2 and 3 of defining axes: the title and the units of the value popup
 AXIS_POINT_STEPS = [
-        (text.AXIS_POINT_X, text.AXIS_X_UNITS),
-        (text.AXIS_POINT_Y, text.AXIS_Y_UNITS)]
+        (STR.AXIS_POINT_X, STR.AXIS_X_UNITS),
+        (STR.AXIS_POINT_Y, STR.AXIS_Y_UNITS)]
 SELECT_NEW_WARNINGS = {  # shown in the message area at the bottom of the window
-        "origin": text.AXIS_WARNING_ORIGIN,
-        "x": text.AXIS_WARNING_X,
-        "y": text.AXIS_WARNING_Y}
+        "origin": STR.AXIS_WARNING_ORIGIN,
+        "x": STR.AXIS_WARNING_X,
+        "y": STR.AXIS_WARNING_Y}
 
 
 class TempItems:
@@ -106,7 +106,7 @@ class DefineAxesTool:
     """Defining the axes: three clicks (origin, X point, Y point), each followed by a popup for
     the data value. `step` is None when idle, else 0..2."""
 
-    cancel_message = text.AXES_MSG_CANCELLED
+    cancel_message = STR.AXES_MSG_CANCELLED
 
     def __init__(self, owner: AxisTool) -> None:
         self.owner = owner  # the AxisTool: view, host, items, popup_anchor(), image_line(), cancel()
@@ -212,7 +212,7 @@ class DefineAxesTool:
         if step > 0:
             pt, length = self._snap_axis_point(step=step, pt=pt)
             if abs(length) < self._min_axis_length(step):
-                QMessageBox.warning(host, text.AXES_DEFINE, text.AXIS_TOO_SHORT)
+                QMessageBox.warning(host, STR.AXES_DEFINE, STR.AXIS_TOO_SHORT)
                 return
 
         marker = owner.items.marker(pt)
@@ -221,8 +221,8 @@ class DefineAxesTool:
         if step == 0:
             vals = ask_numbers(
                     parent=host,
-                    title=text.AXIS_ORIGIN_TITLE,
-                    fields=[(f"{text.AXIS_X_UNITS}:", "0.0"), (f"{text.AXIS_Y_UNITS}:", "0.0")],
+                    title=STR.AXIS_ORIGIN_TITLE,
+                    fields=[(f"{STR.AXIS_X_UNITS}:", "0.0"), (f"{STR.AXIS_Y_UNITS}:", "0.0")],
                     near=near,
                     clearance=clearance)
             if vals is None:
@@ -249,8 +249,8 @@ class DefineAxesTool:
             if vals[0] == p["x0" if step == 1 else "y0"]:
                 QMessageBox.warning(
                         host,
-                        text.AXES_DEFINE,
-                        text.AXIS_SAME_VALUE)
+                        STR.AXES_DEFINE,
+                        STR.AXIS_SAME_VALUE)
                 owner.items.drop(marker)
                 return
 
@@ -275,19 +275,19 @@ class DefineAxesTool:
             cal.validate()
         except (TypeError, ValueError) as exc:
             owner.cancel(message=None)
-            QMessageBox.warning(host, text.AXES_DEFINE, text.AXES_DEFINE_FAILED.format(detail=exc))
+            QMessageBox.warning(host, STR.AXES_DEFINE, STR.AXES_DEFINE_FAILED.format(detail=exc))
             return
 
         owner.cancel(message=None)
         host.doc.axes = cal
-        host.commit(message=text.AXES_MSG_DEFINED)
+        host.commit(message=STR.AXES_MSG_DEFINED)
         host.animate_to_fit()  # back to the whole image
 
 
 class SelectNewTool:
     """Choosing a new position for an axis point (the "Select new <point>" menu item)."""
 
-    cancel_message = text.AXES_MSG_SELECT_CANCELLED
+    cancel_message = STR.AXES_MSG_SELECT_CANCELLED
 
     def __init__(self, owner: AxisTool) -> None:
         self.owner = owner  # the AxisTool
@@ -317,7 +317,7 @@ class SelectNewTool:
         if which != "origin":
             self._start_guide()
         owner.host.show_message(
-                text.AXIS_SELECT_NEW_PROMPT.format(
+                STR.AXIS_SELECT_NEW_PROMPT.format(
                         name=AXIS_POINT_NAMES[which],
                         warning=SELECT_NEW_WARNINGS[which]))
         owner.view.animate_to(
@@ -389,24 +389,24 @@ class SelectNewTool:
         if not self._acceptable(candidate):
             QMessageBox.warning(
                     host,
-                    text.AXIS_SELECT_NEW_TITLE,
-                    text.AXIS_OFF_IMAGE)
+                    STR.AXIS_SELECT_NEW_TITLE,
+                    STR.AXIS_OFF_IMAGE)
             return
 
         owner.cancel(message=None)
         name = AXIS_POINT_NAMES[which].capitalize()
         if candidate == original:
-            host.show_message(text.NO_CHANGE)
+            host.show_message(STR.NO_CHANGE)
         else:
             accepted: AxisCalibration | None = candidate
             if not (which == "origin" and original.x0 == 0 and original.y0 == 0):
                 accepted = owner.ask_point_values(axes=candidate, which=which, at=pt)
 
             if accepted is None:
-                host.show_message(text.AXIS_MSG_NOT_MOVED.format(name=name))
+                host.show_message(STR.AXIS_MSG_NOT_MOVED.format(name=name))
             else:
                 host.doc.axes = accepted
-                moved = text.AXIS_MSG_MOVED_VALUES if accepted != candidate else text.AXIS_MSG_MOVED
+                moved = STR.AXIS_MSG_MOVED_VALUES if accepted != candidate else STR.AXIS_MSG_MOVED
                 host.commit(message=moved.format(name=name, warning=SELECT_NEW_WARNINGS[which]))
 
         host.animate_to_fit()  # back to the whole image
@@ -548,11 +548,11 @@ class AxisTool:
             return
 
         if new == a:
-            self.host.show_message(text.NO_CHANGE)
+            self.host.show_message(STR.NO_CHANGE)
             return
 
         self.host.doc.axes = new
-        self.host.commit(message=text.AXIS_MSG_VALUES_CHANGED.format(name=AXIS_POINT_NAMES[which].capitalize()))
+        self.host.commit(message=STR.AXIS_MSG_VALUES_CHANGED.format(name=AXIS_POINT_NAMES[which].capitalize()))
 
     def ask_point_values(self, axes: AxisCalibration, which: str, at: QPointF) -> AxisCalibration | None:
         """The popup for the data value(s) of axis point `which` of `axes`, filled in with the
@@ -562,8 +562,8 @@ class AxisTool:
         marker = self.items.marker(at)
         near, clearance = self.popup_anchor(at)
         if which == "origin":
-            title = text.AXIS_ORIGIN_TITLE
-            fields = [(f"{text.AXIS_X_UNITS}:", repr(float(axes.x0))), (f"{text.AXIS_Y_UNITS}:", repr(float(axes.y0)))]
+            title = STR.AXIS_ORIGIN_TITLE
+            fields = [(f"{STR.AXIS_X_UNITS}:", repr(float(axes.x0))), (f"{STR.AXIS_Y_UNITS}:", repr(float(axes.y0)))]
         elif which == "x":
             title, units = AXIS_POINT_STEPS[0]
             fields = [(f"{units}:", repr(float(axes.x1)))]
@@ -593,8 +593,8 @@ class AxisTool:
         except ValueError:
             QMessageBox.warning(
                     self.host,
-                    text.AXES_EDIT,
-                    text.AXIS_REFERENCE_SAME_VALUE)
+                    STR.AXES_EDIT,
+                    STR.AXIS_REFERENCE_SAME_VALUE)
             return None
 
         return new

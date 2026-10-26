@@ -6,7 +6,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from helpers import limits, limit_text  # noqa: E402
-from pcg import text  # noqa: E402
+from pcg import STR  # noqa: E402
 from pcg.axis_calibration import AxisCalibration as AC  # noqa: E402
 from pcg.display import Background, ElementDisplay, Placement, Visibility  # noqa: E402
 from pcg.document import Document  # noqa: E402
@@ -57,8 +57,8 @@ print("table: ok")
 # ---------------------------------------------------------------- completely off the graph?
 a = AC(ox=10, oy=70, angle=0, x_len=80, y_len=65, x0=0, y0=0, x1=400, y1=100)
 assert VOLTAGE.problem(a, 0.0) is None and VOLTAGE.problem(a, 400.0) is None and VOLTAGE.problem(a, 200.0) is None
-assert "off the graph" in VOLTAGE.problem(a, 400.5) and f"0 to 400 {text.UNIT_VOLT}" in VOLTAGE.problem(a, -1.0)
-assert CURRENT.problem(a, 100.0) is None and f"0 to 100 {text.UNIT_MILLIAMP}" in CURRENT.problem(a, 100.5)
+assert "off the graph" in VOLTAGE.problem(a, 400.5) and f"0 to 400 {STR.UNIT_VOLT}" in VOLTAGE.problem(a, -1.0)
+assert CURRENT.problem(a, 100.0) is None and f"0 to 100 {STR.UNIT_MILLIAMP}" in CURRENT.problem(a, 100.5)
 assert POWER.problem(a, 40.0) is None and POWER.problem(a, 0.5) is None  # 40 W just touches the top right corner
 assert "power curve" in POWER.problem(a, 40.5)
 assert VOLTAGE.problem(AC(ox=10, oy=70, angle=0, x_len=80, y_len=65, x0=100, y0=0, x1=400, y1=100), 50.0)

@@ -31,7 +31,7 @@ from typing import TYPE_CHECKING, Protocol
 
 from . import gauge_geometry as gauge_math
 from . import grid_rules as rules
-from . import text
+from . import STR
 from .aliases import Point
 from .dialogs import ask_numbers_or_extra
 from .gauge_geometry import Gauge
@@ -173,7 +173,7 @@ class GridTool:
         self.center = self._next_center()
         self.host.view.set_picking(on=True, arrow_cursor=True)
         self._show_panel(kind=MARK)
-        self.host.show_message(text.GRID_PROMPT_MARK)
+        self.host.show_message(STR.GRID_PROMPT_MARK)
         self.host.redraw_overlays()
         self.host.update_menus()
 
@@ -211,31 +211,31 @@ class GridTool:
         points = self._points()
         if self.state is GridState.MARKING:
             if points and plate_V <= points[-1].plate_V:
-                return text.GRID_RIGHT_OF_LAST, False
+                return STR.GRID_RIGHT_OF_LAST, False
 
             if points and self._crowded(plate_V, points[-1:]):
-                return text.GRID_TOO_CLOSE, False
+                return STR.GRID_TOO_CLOSE, False
 
         elif self.state is GridState.MOVING:
             index = self._moving
             if rules.same_place(points=points, plate_V=plate_V, skip=index):
-                return text.GRID_SAME_PLACE, False
+                return STR.GRID_SAME_PLACE, False
 
             if rules.insert_index(points=points, plate_V=plate_V, skip=index) != index:
-                return text.GRID_BETWEEN_NEIGHBOURS, False
+                return STR.GRID_BETWEEN_NEIGHBOURS, False
 
             if self._crowded(plate_V, [other for i, other in enumerate(points) if i != index]):
-                return text.GRID_TOO_CLOSE, False
+                return STR.GRID_TOO_CLOSE, False
 
         elif self.state is GridState.ADDING:
             if rules.same_place(points=points, plate_V=plate_V):
-                return text.GRID_SAME_PLACE, False
+                return STR.GRID_SAME_PLACE, False
 
             if self._crowded(plate_V, points):
-                return text.GRID_TOO_CLOSE, False
+                return STR.GRID_TOO_CLOSE, False
 
         if self._slope() is None:
-            return text.GRID_TURN_FIRST, True
+            return STR.GRID_TURN_FIRST, True
 
         return None
 
@@ -440,7 +440,7 @@ class GridTool:
                 plate_V=plate_V,
                 points=points,
                 default="" if suggested is None else f"{suggested:g}",
-                extra_button=text.GRID_DONE_SELECTING)
+                extra_button=STR.GRID_DONE_SELECTING)
         if answer is None:
             return  # the click is dropped
 
@@ -471,8 +471,8 @@ class GridTool:
         x, y = axes.to_image(volts=plate_V, ma=self._line().current_at(plate_V))
         answer = ask_numbers_or_extra(
                 parent=self.host,
-                title=text.GRID_POPUP_TITLE,
-                fields=[(text.GRID_VOLTAGE_FIELD.format(unit=text.UNIT_VOLT), default)],
+                title=STR.GRID_POPUP_TITLE,
+                fields=[(STR.GRID_VOLTAGE_FIELD.format(unit=STR.UNIT_VOLT), default)],
                 near=self.host.view.global_point(x, y),
                 clearance=GRID_POPUP_CLEARANCE,
                 check=lambda values: rules.grid_problem(points=points, plate_V=plate_V, grid_V=values[0]),
@@ -491,15 +491,15 @@ class GridTool:
         line = self.host.doc.load_line
         assert line is not None
         if not line.grid_tangents:
-            self.cancel(message=text.GRID_MSG_NONE_MARKED)
+            self.cancel(message=STR.GRID_MSG_NONE_MARKED)
             return
 
         count = len(line.grid_tangents)
         line.grid_labels_shown = False  # (the labels are shown while marking, hidden afterwards)
         self._end_session()
-        self.host.commit(message=text.grid_marked(count))
+        self.host.commit(message=STR.grid_marked(count))
 
-    def cancel(self, message: str = text.GRID_MSG_CANCELLED) -> None:
+    def cancel(self, message: str = STR.GRID_MSG_CANCELLED) -> None:
         """Cancel (button, Esc or menu): the points from before the session come back."""
         if not self.active:
             return
@@ -574,7 +574,7 @@ class GridTool:
             self._theta = gauge_math.theta_of(axes, old.slope_mA_per_V)
         self.host.view.set_picking(on=True, arrow_cursor=True)
         self._show_panel(kind=MOVE)
-        self.host.show_message(text.GRID_PROMPT_ONE)
+        self.host.show_message(STR.GRID_PROMPT_ONE)
         self.host.redraw_overlays()
         self.host.update_menus()
 
@@ -587,7 +587,7 @@ class GridTool:
                 plate_V=plate_V,
                 slope_mA_per_V=slope)  # (a tangent fitted at the old place doesn't hold at the new one)
         self._end_session()
-        self.host.commit(message=text.GRID_MSG_MOVED)
+        self.host.commit(message=STR.GRID_MSG_MOVED)
 
     def remove_point(self, index: int) -> None:
         line = self.host.doc.load_line
@@ -597,7 +597,7 @@ class GridTool:
         del line.grid_tangents[index]
         if not line.grid_tangents:
             line.grid_labels_shown = False
-        self.host.commit(message=text.GRID_MSG_REMOVED_ONE)
+        self.host.commit(message=STR.GRID_MSG_REMOVED_ONE)
 
     def start_add(self, here: Point) -> None:
         """Add grid tangent here: wait for the click that places it (the gauge starts at viewport position `here`);
@@ -611,7 +611,7 @@ class GridTool:
         self.center = plate_V
         self.host.view.set_picking(on=True, arrow_cursor=True)
         self._show_panel(kind=ADD)
-        self.host.show_message(text.GRID_PROMPT_ONE)
+        self.host.show_message(STR.GRID_PROMPT_ONE)
         self.host.redraw_overlays()
         self.host.update_menus()
 
@@ -633,4 +633,4 @@ class GridTool:
                 points=points,
                 point=GridTangent(grid_V=answer[0], plate_V=plate_V, slope_mA_per_V=slope))
         self._end_session()
-        self.host.commit(message=text.GRID_MSG_ADDED)
+        self.host.commit(message=STR.GRID_MSG_ADDED)

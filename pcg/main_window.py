@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
         QMenu,
         QMessageBox)
 
-from . import text
+from . import STR
 from .constants import VERSION, WINDOW_FRAME_HEIGHT
 from .dialogs import show_help_table
 from .document import Document
@@ -84,7 +84,7 @@ class MainWindow(QMainWindow):
         self.menus = AppMenus(self)
         self.menus.rebuild_recent(self.recent.paths)
         self._update_menu_state()  # also decides which menus are on the menu bar
-        self.statusBar().showMessage(text.MSG_EMPTY)
+        self.statusBar().showMessage(STR.MSG_EMPTY)
         self._update_title()
 
     # ------------------------------------------------- What the tools use (their "host")
@@ -144,7 +144,7 @@ class MainWindow(QMainWindow):
 
     def open_recent(self, path: str) -> None:
         if not os.path.exists(path):
-            QMessageBox.warning(self, text.MENU_OPEN_RECENT, text.OPEN_RECENT_MISSING.format(path=path))
+            QMessageBox.warning(self, STR.MENU_OPEN_RECENT, STR.OPEN_RECENT_MISSING.format(path=path))
             self.recent.remove(path)
             return
 
@@ -166,7 +166,7 @@ class MainWindow(QMainWindow):
         self.doc = Document()
         self.set_mode(ModeId.EMPTY)
         self._update_title()
-        self.statusBar().showMessage(text.MSG_EMPTY)
+        self.statusBar().showMessage(STR.MSG_EMPTY)
 
     def _can_save_as(self) -> bool:
         return self.mode.can_save_as()
@@ -187,9 +187,9 @@ class MainWindow(QMainWindow):
         self._update_menu_state()
 
     def _update_title(self) -> None:
-        name = text.TITLE_NAME.format(name=self.doc.title_name) if self.doc.title_name else ""
-        suffix = text.TITLE_MODIFIED if self.doc.modified else ""
-        self.setWindowTitle(text.APP_TITLE.format(app=text.APP_NAME, name=name, suffix=suffix))
+        name = STR.TITLE_NAME.format(name=self.doc.title_name) if self.doc.title_name else ""
+        suffix = STR.TITLE_MODIFIED if self.doc.modified else ""
+        self.setWindowTitle(STR.APP_TITLE.format(app=STR.APP_NAME, name=name, suffix=suffix))
 
     def _maybe_save(self) -> bool:
         """If the loaded file has unsaved changes, ask what to do.
@@ -197,22 +197,22 @@ class MainWindow(QMainWindow):
         if not self.doc.modified:
             return True
 
-        name = self.doc.title_name or text.UNSAVED_CURRENT_FILE
+        name = self.doc.title_name or STR.UNSAVED_CURRENT_FILE
         problem = self.mode.save_problem()
         if problem is not None:
             # Saving would be refused: only discard or cancel
             answer = QMessageBox.question(
                     self,
-                    text.UNSAVED_TITLE,
-                    text.UNSAVED_ASK_DISCARD.format(name=name, reason=problem.reason),
+                    STR.UNSAVED_TITLE,
+                    STR.UNSAVED_ASK_DISCARD.format(name=name, reason=problem.reason),
                     QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
                     QMessageBox.StandardButton.Cancel)
             return answer == QMessageBox.StandardButton.Discard
 
         answer = QMessageBox.question(
                 self,
-                text.UNSAVED_TITLE,
-                text.UNSAVED_ASK_SAVE.format(name=name),
+                STR.UNSAVED_TITLE,
+                STR.UNSAVED_ASK_SAVE.format(name=name),
                 QMessageBox.StandardButton.Save
                 | QMessageBox.StandardButton.Discard
                 | QMessageBox.StandardButton.Cancel,
@@ -276,17 +276,17 @@ class MainWindow(QMainWindow):
     def show_about(self) -> None:
         QMessageBox.about(
                 self,
-                text.MENU_ABOUT,
-                text.ABOUT_TEXT.format(version=VERSION))
+                STR.MENU_ABOUT,
+                STR.ABOUT_TEXT.format(version=VERSION))
 
     def show_mouse_help(self) -> None:
-        show_help_table(parent=self, title=text.MOUSE, rows=mouse_help_rows(sys.platform))
+        show_help_table(parent=self, title=STR.MOUSE, rows=mouse_help_rows(sys.platform))
 
     def show_keyboard_help(self) -> None:
         native = QKeySequence.SequenceFormat.NativeText
         show_help_table(
                 parent=self,
-                title=text.KEYBOARD,
+                title=STR.KEYBOARD,
                 rows=keyboard_help_rows(key=lambda k: QKeySequence(k).toString(native)))
 
     # ------------------------------------------------------- Opening files
@@ -342,7 +342,7 @@ class MainWindow(QMainWindow):
         self._set_image(img)
         self.set_mode(IMAGE_FILE.open_mode)  # a graphics file opens into Template mode
         self.recent.add(path)
-        self.statusBar().showMessage(text.MSG_IMAGE_IMPORTED)
+        self.statusBar().showMessage(STR.MSG_IMAGE_IMPORTED)
 
     def _open_saved(self, kind: FileKind, path: str) -> None:
         """Open a template or a .pcg graph file (kind says which)."""
@@ -355,14 +355,14 @@ class MainWindow(QMainWindow):
             return
 
         if kind is TEMPLATE_FILE:
-            doc.title_name = text.TITLE_UNTITLED  # the new work is an untitled load line graph
+            doc.title_name = STR.TITLE_UNTITLED  # the new work is an untitled load line graph
         try:
             self.doc = doc
             self._set_image(img)  # the title shows the file just opened
             self.redraw_overlays()
             self.set_mode(kind.open_mode)  # templates and .pcg files open into Load Line mode
             self.recent.add(path)
-            self.statusBar().showMessage(text.OPENED.format(kind=kind.name.capitalize(), path=path))
+            self.statusBar().showMessage(STR.OPENED.format(kind=kind.name.capitalize(), path=path))
         except Exception as exc:  # a bug in the program, not a bad file: say where
             report_display_error(
                     parent=self,
@@ -408,8 +408,8 @@ class MainWindow(QMainWindow):
 
         QMessageBox.warning(
                 self,
-                text.CANNOT_SAVE_TITLE,
-                text.CANNOT_SAVE.format(reason=problem.reason, hint=problem.hint))
+                STR.CANNOT_SAVE_TITLE,
+                STR.CANNOT_SAVE.format(reason=problem.reason, hint=problem.hint))
         return True
 
     def _save_to(self, path: str) -> None:
@@ -428,7 +428,7 @@ class MainWindow(QMainWindow):
             self.doc.base_template = os.path.abspath(path)  # later .pcg files are based on it
         self.recent.add(path)  # a file you just saved goes on the recent list too
         self.set_modified(False)
-        self.statusBar().showMessage(text.SAVED.format(path=path))
+        self.statusBar().showMessage(STR.SAVED.format(path=path))
 
     # ------------------------------------------------------------------ Pointer
     def _on_left_viewport(self) -> None:

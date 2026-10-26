@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
-from . import text
+from . import STR
 from .aliases import JsonDict, Point
 from .axis_calibration import AxisCalibration
 from .display import LabelDisplay
@@ -199,9 +199,9 @@ class LoadLine:
     def text(self, axes: AxisCalibration, plate_V: float) -> str:
         """The values at this plate voltage like "200.0 V,  46.20 mA"."""
         volts, ma = self.values(axes=axes, plate_V=plate_V)
-        return text.POINT_READING.format(volts=text.volts(volts), ma=text.milliamps(ma))
+        return STR.POINT_READING.format(volts=STR.volts(volts), ma=STR.milliamps(ma))
 
     def corner_text(self, axes: AxisCalibration, plate_V: float) -> str:
         """The values at this plate voltage like "Vp = 200.0 V   Ip = 46.20 mA"."""
         volts, ma = self.values(axes=axes, plate_V=plate_V)
-        return text.LOAD_LINE_READING_CORNER.format(volts=text.volts(volts), ma=text.milliamps(ma))
+        return STR.LOAD_LINE_READING_CORNER.format(volts=STR.volts(volts), ma=STR.milliamps(ma))

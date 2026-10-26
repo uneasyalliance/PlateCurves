@@ -14,7 +14,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from . import text
+from . import STR
 from .aliases import Point
 from .dialogs import ask_numbers
 from .geometry import point_segment_distance, segment_fraction
@@ -50,7 +50,7 @@ class LoadLineTool:
         self.highlighted = False
         self.reset()
         self.host.doc.load_line = None
-        self.host.commit(message=text.LOAD_LINE_MSG_DELETED)
+        self.host.commit(message=STR.LOAD_LINE_MSG_DELETED)
 
     # ---- the pointer and the line
     def update_near(self, here: Point | None) -> None:
@@ -120,7 +120,7 @@ class LoadLineTool:
         if line is None or plate_V is None or axes is None or not self.near_operating_point(here):
             return None
 
-        return text.OPERATING_TOOLTIP.format(reading=line.text(axes=axes, plate_V=plate_V))
+        return STR.OPERATING_TOOLTIP.format(reading=line.text(axes=axes, plate_V=plate_V))
 
     def start_pick(self) -> None:
         """Select operating point: the pointer becomes a cross-hair and the next click chooses the point."""
@@ -130,7 +130,7 @@ class LoadLineTool:
         self.picking = True
         self.highlighted = False
         self.host.view.set_picking(on=True, small_cursor=True)
-        self.host.show_message(text.OPERATING_PICK_PROMPT)
+        self.host.show_message(STR.OPERATING_PICK_PROMPT)
 
     def cancel_pick(self, message: str | None) -> bool:
         """Esc (or another command) while picking. Returns False if nothing was being picked."""
@@ -181,7 +181,7 @@ class LoadLineTool:
             return
 
         line.operating_point_plate_V = plate_V
-        self.host.commit(message=text.OPERATING_MSG_SET.format(reading=line.text(axes=axes, plate_V=plate_V)))
+        self.host.commit(message=STR.OPERATING_MSG_SET.format(reading=line.text(axes=axes, plate_V=plate_V)))
 
     def ask_operating_by_current(self) -> None:
         """Ask for the plate current and put the operating point at that current on the (resistor) load line. The
@@ -200,12 +200,12 @@ class LoadLineTool:
             if low <= v[0] <= high:
                 return None
 
-            return text.OPERATING_BY_CURRENT_RANGE.format(low=low, high=high, unit=text.UNIT_MILLIAMP)
+            return STR.OPERATING_BY_CURRENT_RANGE.format(low=low, high=high, unit=STR.UNIT_MILLIAMP)
 
         vals = ask_numbers(
                 parent=self.host,
-                title=text.OPERATING_BY_CURRENT_TITLE,
-                fields=[(text.OPERATING_BY_CURRENT_FIELD.format(unit=text.UNIT_MILLIAMP), "")],
+                title=STR.OPERATING_BY_CURRENT_TITLE,
+                fields=[(STR.OPERATING_BY_CURRENT_FIELD.format(unit=STR.UNIT_MILLIAMP), "")],
                 positive=True,
                 check=reachable)
         if vals is None:
@@ -219,7 +219,7 @@ class LoadLineTool:
             return
 
         line.operating_point_plate_V = None
-        self.host.commit(message=text.OPERATING_MSG_REMOVED)
+        self.host.commit(message=STR.OPERATING_MSG_REMOVED)
 
     # ---- the grid tangents
     def toggle_grid_labels(self) -> None:
@@ -230,7 +230,7 @@ class LoadLineTool:
 
         line.grid_labels_shown = not line.grid_labels_shown
         shown = line.grid_labels_shown
-        self.host.commit(message=text.GRID_MSG_LABELS_SHOWN if shown else text.GRID_MSG_LABELS_HIDDEN)
+        self.host.commit(message=STR.GRID_MSG_LABELS_SHOWN if shown else STR.GRID_MSG_LABELS_HIDDEN)
 
     def remove_grid_tangents(self) -> None:
         """Remove every grid tangent."""
@@ -240,7 +240,7 @@ class LoadLineTool:
 
         line.grid_tangents = []
         line.grid_labels_shown = False
-        self.host.commit(message=text.GRID_MSG_REMOVED)
+        self.host.commit(message=STR.GRID_MSG_REMOVED)
 
     # ---- drawing the line
     def _off_graph_problem(self, line: LoadLine) -> str | None:
@@ -252,24 +252,24 @@ class LoadLineTool:
 
         if line.is_constant_current():
             _, low, _, high = axes.data_range()
-            return text.LOAD_LINE_OFF_GRAPH_CURRENT.format(low=low, high=high, unit=text.UNIT_MILLIAMP)
+            return STR.LOAD_LINE_OFF_GRAPH_CURRENT.format(low=low, high=high, unit=STR.UNIT_MILLIAMP)
 
-        return text.LOAD_LINE_OFF_GRAPH
+        return STR.LOAD_LINE_OFF_GRAPH
 
     def draw_resistor(self) -> None:
         self._ask_and_set(
-                title=text.LOAD_LINE_RESISTOR_TITLE,
-                fields=[(text.LOAD_LINE_RESISTOR_RA.format(unit=text.UNIT_KILOHM), ""),
-                        (text.LOAD_LINE_RESISTOR_B_PLUS.format(unit=text.UNIT_VOLT), "")],
+                title=STR.LOAD_LINE_RESISTOR_TITLE,
+                fields=[(STR.LOAD_LINE_RESISTOR_RA.format(unit=STR.UNIT_KILOHM), ""),
+                        (STR.LOAD_LINE_RESISTOR_B_PLUS.format(unit=STR.UNIT_VOLT), "")],
                 make_line=lambda v: LoadLine.resistor(ra_kohm=v[0], b_plus_v=v[1]),
-                message=lambda v: text.LOAD_LINE_RESISTOR_DRAWN.format(ra=text.kilohms(v[0]), b_plus=text.volts(v[1])))
+                message=lambda v: STR.LOAD_LINE_RESISTOR_DRAWN.format(ra=STR.kilohms(v[0]), b_plus=STR.volts(v[1])))
 
     def draw_constant_current(self) -> None:
         self._ask_and_set(
-                title=text.LOAD_LINE_CONSTANT_TITLE,
-                fields=[(text.LOAD_LINE_CONSTANT_CURRENT.format(unit=text.UNIT_MILLIAMP), "")],
+                title=STR.LOAD_LINE_CONSTANT_TITLE,
+                fields=[(STR.LOAD_LINE_CONSTANT_CURRENT.format(unit=STR.UNIT_MILLIAMP), "")],
                 make_line=lambda v: LoadLine.constant_current(current_ma=v[0]),
-                message=lambda v: text.LOAD_LINE_CONSTANT_DRAWN.format(current=text.milliamps(v[0])))
+                message=lambda v: STR.LOAD_LINE_CONSTANT_DRAWN.format(current=STR.milliamps(v[0])))
 
     def _ask_and_set(
             self,

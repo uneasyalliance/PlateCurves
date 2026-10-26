@@ -425,7 +425,4 @@ table in instruction panel should have:
 
 ----
 
-extract colors and unicode chars
-text is too general. S. or STR.
-
 why are enum values textual rather than numbers?

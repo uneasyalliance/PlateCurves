@@ -8,7 +8,7 @@ import tempfile
 from qt_stubs import FakeImage
 
 import pcg.main_window as mw
-from pcg import text
+from pcg import STR
 from pcg.filekinds import IMAGE_FILE
 from pcg.mode_id import ModeId
 
@@ -35,11 +35,11 @@ mw.QRectF = lambda *a: a
 
 w.open_file(IMAGE_FILE, img)  # the real loader, tool, renderer and recent list together
 assert w.mode_id == ModeId.TEMPLATE and w.doc.title_name == "g.png" and w.recent.paths == [img]
-assert text.MSG_IMAGE_IMPORTED in shown
+assert STR.MSG_IMAGE_IMPORTED in shown
 w.image = FakeImage(450, 450)
 w.redraw_overlays()  # nothing to draw without axes
-w.mode.axis_tool.cancel(message=text.AXES_MSG_CANCELLED)
-assert shown[-1] == text.AXES_MSG_CANCELLED
+w.mode.axis_tool.cancel(message=STR.AXES_MSG_CANCELLED)
+assert shown[-1] == STR.AXES_MSG_CANCELLED
 assert w.mode.axis_tool.near_point is None and w.mode.axis_tool.picking is False
 w.close_file()
 assert w.mode_id == ModeId.EMPTY and w.image is None

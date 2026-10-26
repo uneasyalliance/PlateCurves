@@ -15,7 +15,7 @@ from .document import Document, file_sha256
 from .file_validation import validate_document
 from .filekinds import FileKind
 
-from . import text
+from . import STR
 
 
 def read_image_file(path: str) -> QImage:
@@ -38,7 +38,7 @@ def load_image_document(parent: QWidget, path: str) -> tuple[Document, QImage] |
         img = read_image_file(path)
         sha = file_sha256(path)
     except (OSError, ValueError) as exc:
-        QMessageBox.warning(parent, text.IMPORT_FAILED_TITLE, text.IMPORT_FAILED.format(detail=exc))
+        QMessageBox.warning(parent, STR.IMPORT_FAILED_TITLE, STR.IMPORT_FAILED.format(detail=exc))
         return None
 
     return Document(image_path=path, image_sha256=sha, title_name=os.path.basename(path)), img
@@ -52,15 +52,15 @@ def _load_referenced_image(parent: QWidget, data: JsonDict) -> tuple[str, str, Q
     stored = str(data["image_path"])
     expected = str(data["image_sha256"])
     if not os.path.isfile(stored):
-        QMessageBox.warning(parent, text.IMAGE_NOT_FOUND_TITLE, text.IMAGE_NOT_FOUND.format(path=stored))
+        QMessageBox.warning(parent, STR.IMAGE_NOT_FOUND_TITLE, STR.IMAGE_NOT_FOUND.format(path=stored))
         return None
 
     actual = file_sha256(stored)
     if actual.lower() != expected.lower():
         QMessageBox.warning(
                 parent,
-                text.CHECKSUM_FAILURE_TITLE,
-                text.CHECKSUM_FAILURE.format(
+                STR.CHECKSUM_FAILURE_TITLE,
+                STR.CHECKSUM_FAILURE.format(
                         path=stored,
                         stored=expected,
                         actual=actual))
@@ -76,8 +76,8 @@ def load_saved_document(parent: QWidget, kind: FileKind, path: str) -> tuple[Doc
     def fail(detail: str) -> None:
         QMessageBox.warning(
                 parent,
-                text.OPEN_FAILED_TITLE,
-                text.OPEN_FAILED.format(
+                STR.OPEN_FAILED_TITLE,
+                STR.OPEN_FAILED.format(
                         kind=kind.name,
                         path=path,
                         detail=detail))
@@ -86,15 +86,15 @@ def load_saved_document(parent: QWidget, kind: FileKind, path: str) -> tuple[Doc
         with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
     except OSError as exc:
-        fail(text.FILE_UNREADABLE.format(detail=exc))
+        fail(STR.FILE_UNREADABLE.format(detail=exc))
         return None
     except ValueError as exc:  # includes JSON syntax errors and bad UTF-8
-        fail(text.FILE_NOT_JSON.format(detail=exc))
+        fail(STR.FILE_NOT_JSON.format(detail=exc))
         return None
 
     problems = validate_document(data=data, kind=kind)
     if problems:
-        fail(text.FILE_INVALID.format(problems="\n".join(text.FILE_PROBLEM_LINE.format(problem=p) for p in problems)))
+        fail(STR.FILE_INVALID.format(problems="\n".join(STR.FILE_PROBLEM_LINE.format(problem=p) for p in problems)))
         return None
 
     try:
@@ -106,12 +106,12 @@ def load_saved_document(parent: QWidget, kind: FileKind, path: str) -> tuple[Doc
         doc = Document.from_dict(data=data, kind=kind, path=path)
         doc.image_sha256 = image_sha  # the checksum as computed (lower case)
     except (OSError, ValueError) as exc:
-        fail(text.FILE_DATA_UNUSABLE.format(detail=exc))
+        fail(STR.FILE_DATA_UNUSABLE.format(detail=exc))
         return None
     except Exception as exc:  # a bug in the program, not a bad file: say where
         frame = traceback.extract_tb(exc.__traceback__)[-1]
         fail(
-                text.PROGRAM_ERROR.format(
+                STR.PROGRAM_ERROR.format(
                         error=f"{type(exc).__name__}: {exc}",
                         function=frame.name,
                         line=frame.lineno))
@@ -129,8 +129,8 @@ def report_display_error(
     frame = traceback.extract_tb(exc.__traceback__)[-1]
     QMessageBox.warning(
             parent,
-            text.OPEN_FAILED_TITLE,
-            text.OPEN_FAILED_DISPLAY.format(
+            STR.OPEN_FAILED_TITLE,
+            STR.OPEN_FAILED_DISPLAY.format(
                     kind=kind.name,
                     path=path,
                     error=f"{type(exc).__name__}: {exc}",
@@ -150,7 +150,7 @@ def write_document(
             json.dump(doc.to_dict(kind), f, indent=2)
             f.write("\n")
     except OSError as exc:
-        QMessageBox.warning(parent, text.SAVE_FAILED_TITLE, text.SAVE_FAILED.format(kind=kind.name, detail=exc))
+        QMessageBox.warning(parent, STR.SAVE_FAILED_TITLE, STR.SAVE_FAILED.format(kind=kind.name, detail=exc))
         return False
 
     return True
@@ -180,8 +180,8 @@ def ask_save_path(parent: QWidget, kind: FileKind, default: str) -> str | None:
 def _confirm_replace(parent: QWidget, path: str) -> bool:
     answer = QMessageBox.question(
             parent,
-            text.SAVE_AS,
-            text.SAVE_REPLACE_ASK.format(name=os.path.basename(path)),
+            STR.SAVE_AS,
+            STR.SAVE_REPLACE_ASK.format(name=os.path.basename(path)),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No)
     return answer == QMessageBox.StandardButton.Yes

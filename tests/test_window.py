@@ -10,7 +10,7 @@ from helpers import limits, limit_text
 from qt_stubs import MSGS, FakeImage, PF, QFileDialog, QMessageBox
 
 import pcg.main_window as mw
-from pcg import text
+from pcg import STR
 from pcg.axis_calibration import AxisCalibration as AC
 from pcg.load_line_model import LoadLine
 from pcg.document import Document
@@ -67,7 +67,7 @@ def make_window(mode_id=S.TEMPLATE, axes=cal, **doc_kw):
 # ================================================================ title and modified flag
 w = make_window(S.EMPTY, axes=None)
 w._update_title()
-assert w.f.titles[-1] == text.APP_NAME
+assert w.f.titles[-1] == STR.APP_NAME
 w = make_window(axes=None, title_name="g.png")
 w._update_title()
 assert w.f.titles[-1] == "Plate Curve Grapher — g.png"
@@ -104,7 +104,7 @@ assert w.f.recent == [img] and ("set_image", "g.png") in w.f.calls and w.f.statu
 w = make_window(S.EMPTY, axes=None)  # an unreadable file: told so, nothing changes
 MSGS.clear()
 w.open_file(IMAGE_FILE, os.path.join(tmp, "missing.png"))
-assert w.mode_id == S.EMPTY and MSGS and MSGS[0][0] == text.IMPORT_FAILED_TITLE and w.f.recent == []
+assert w.mode_id == S.EMPTY and MSGS and MSGS[0][0] == STR.IMPORT_FAILED_TITLE and w.f.recent == []
 w = make_window(S.EMPTY, axes=None)  # cancelling the offer to save the file being replaced
 w._maybe_save = lambda: False
 w.open_file(IMAGE_FILE, img)
@@ -116,13 +116,13 @@ assert w.mode_id == S.EMPTY
 w = make_window(S.TEMPLATE)  # a recent file that is gone
 MSGS.clear()
 w.open_recent(os.path.join(tmp, "gone.pcg"))
-assert MSGS[0][0] == text.MENU_OPEN_RECENT and w.f.calls[-1] == ("forget", os.path.join(tmp, "gone.pcg"))
+assert MSGS[0][0] == STR.MENU_OPEN_RECENT and w.f.calls[-1] == ("forget", os.path.join(tmp, "gone.pcg"))
 print("open image: ok")
 
 # ================================================================ opening saved files: titles
 real_load = mw.load_saved_document
 # a template starts an untitled load line graph; a load line graph keeps its own name
-for kind, name, expected in [(TEMPLATE_FILE, "t.pcg_tmpl", text.TITLE_UNTITLED), (GRAPH_FILE, "g.pcg", "g.pcg")]:
+for kind, name, expected in [(TEMPLATE_FILE, "t.pcg_tmpl", STR.TITLE_UNTITLED), (GRAPH_FILE, "g.pcg", "g.pcg")]:
     w = make_window(S.EMPTY, axes=None)
     w._maybe_save = lambda: True
     mw.load_saved_document = lambda parent, kind, path, name=name: (
@@ -203,7 +203,7 @@ dialog["path"] = os.path.join(tmp, "noline.pcg")
 mw.write_document = real_write_document
 for command in (w5.save, w5.save_as):
     command()
-    assert MSGS[-1][0] == text.CANNOT_SAVE_TITLE and "DC load line" in MSGS[-1][1], MSGS
+    assert MSGS[-1][0] == STR.CANNOT_SAVE_TITLE and "DC load line" in MSGS[-1][1], MSGS
 assert len(MSGS) == 2 and dialog["asked"] == [] and not os.path.exists(dialog["path"])
 assert w5.doc.modified and w5.doc.file_paths == {}
 w5.doc.file_paths["graph"] = dialog["path"]  # (a name already chosen makes no difference)
@@ -226,7 +226,7 @@ print("unsaved changes: ok")
 w = make_window(S.TEMPLATE, modified=False, title_name="g.png")
 w._maybe_save = lambda: True
 w.close_file()
-assert w.mode_id == S.EMPTY and w.doc == Document() and w.image is None and w.f.status[-1] == text.MSG_EMPTY
+assert w.mode_id == S.EMPTY and w.doc == Document() and w.image is None and w.f.status[-1] == STR.MSG_EMPTY
 assert ("cancel", None) in w.f.calls and "forget" in w.f.calls
 w = make_window(S.EMPTY, axes=None)
 w.close_file()  # nothing open: nothing happens
@@ -242,19 +242,19 @@ answers = [[12.5]]
 modes.ask_numbers = lambda **k: answers[0]
 w = make_window(S.TEMPLATE)
 w.define_limit(POWER)
-assert POWER.value(w.doc) == 12.5 and w.f.status[-1] == text.LIMIT_MSG_SET.format(description="Max power curve",
-        value=text.watts(12.5))
+assert POWER.value(w.doc) == 12.5 and w.f.status[-1] == STR.LIMIT_MSG_SET.format(description="Max power curve",
+        value=STR.watts(12.5))
 w.toggle_limit_visible(POWER)
 assert not POWER.visible(w.doc) and w.f.status[-1] == "Max power curve hidden."
 w.toggle_axes_visible()
-assert not w.doc.axes.visible and w.f.status[-1] == text.AXES_MSG_HIDDEN
+assert not w.doc.axes.visible and w.f.status[-1] == STR.AXES_MSG_HIDDEN
 w.remove_limit(POWER)
 assert POWER.value(w.doc) is None and POWER.visible(w.doc)
 w = make_window(S.LOAD_LINE)  # the same commands in Load Line mode
 answers[0] = [150.0]
 w.define_limit(VOLTAGE)
-assert VOLTAGE.value(w.doc) == 150.0 and w.f.status[-1] == text.LIMIT_MSG_SET.format(description="Max voltage line",
-        value=text.volts(150))
+assert VOLTAGE.value(w.doc) == 150.0 and w.f.status[-1] == STR.LIMIT_MSG_SET.format(description="Max voltage line",
+        value=STR.volts(150))
 answers[0] = [20.0]
 w.define_limit(CURRENT)
 assert CURRENT.value(w.doc) == 20.0 and w.doc.modified
@@ -301,27 +301,27 @@ def menu(mode_id, axes, pw=False, at=(200, 200), axes_visible=True, power_visibl
 
 level = AC(ox=50, oy=400, angle=0, x_len=300, y_len=350, x0=0, y0=0, x1=300, y1=50)
 GENERAL = [
-    text.AXES_SHOW, "--", limit_text("define", "power"), limit_text("show", "power"), "--",
+    STR.AXES_SHOW, "--", limit_text("define", "power"), limit_text("show", "power"), "--",
             limit_text("define", "voltage"), limit_text("show", "voltage"),
-    "--", limit_text("define", "current"), limit_text("show", "current"), "--", text.LABELS_ALL_BACKGROUNDS]
+    "--", limit_text("define", "current"), limit_text("show", "current"), "--", STR.LABELS_ALL_BACKGROUNDS]
 # (without axes there is nothing to label)
-assert menu(S.TEMPLATE, None)[0] == text.AXES_DEFINE and len(menu(S.TEMPLATE, None)) == len(GENERAL) - 2
+assert menu(S.TEMPLATE, None)[0] == STR.AXES_DEFINE and len(menu(S.TEMPLATE, None)) == len(GENERAL) - 2
 assert menu(S.TEMPLATE, level) == GENERAL
-assert menu(S.TEMPLATE, level, pw=True)[:4] == [text.AXES_SHOW, "--", limit_text("remove", "power"),
+assert menu(S.TEMPLATE, level, pw=True)[:4] == [STR.AXES_SHOW, "--", limit_text("remove", "power"),
         limit_text("show", "power")]
 assert menu(S.TEMPLATE, level, axes_visible=False, power_visible=False,
-        pw=True)[0] == text.AXES_SHOW  # (checked or not)
+        pw=True)[0] == STR.AXES_SHOW  # (checked or not)
 # on an axis point: only the commands for that point
-assert menu(S.TEMPLATE, level, at=(60, 395)) == [text.AXIS_EDIT.format(name=text.AXIS_POINT_ORIGIN),
-        text.AXIS_SELECT_NEW.format(name=text.AXIS_POINT_ORIGIN)]
+assert menu(S.TEMPLATE, level, at=(60, 395)) == [STR.AXIS_EDIT.format(name=STR.AXIS_POINT_ORIGIN),
+        STR.AXIS_SELECT_NEW.format(name=STR.AXIS_POINT_ORIGIN)]
 assert menu(S.TEMPLATE, level, at=(340, 420), axes_visible=False) == [
-    text.AXIS_EDIT.format(name=text.AXIS_POINT_X), text.AXIS_SELECT_NEW.format(name=text.AXIS_POINT_X)]
-assert menu(S.TEMPLATE, level, at=(45, 60)) == [text.AXIS_EDIT.format(name=text.AXIS_POINT_Y),
-        text.AXIS_SELECT_NEW.format(name=text.AXIS_POINT_Y)]
+    STR.AXIS_EDIT.format(name=STR.AXIS_POINT_X), STR.AXIS_SELECT_NEW.format(name=STR.AXIS_POINT_X)]
+assert menu(S.TEMPLATE, level, at=(45, 60)) == [STR.AXIS_EDIT.format(name=STR.AXIS_POINT_Y),
+        STR.AXIS_SELECT_NEW.format(name=STR.AXIS_POINT_Y)]
 assert menu(S.TEMPLATE, level, at=(100, 395)) == GENERAL  # beyond the circle's radius
 # Load Line mode has no axis point menu: on a point it is the general menu
 assert menu(S.LOAD_LINE, level, pw=True, at=(60, 395))[:4] == [
-    text.AXES_SHOW, "--", limit_text("remove", "power"), limit_text("show", "power")]
+    STR.AXES_SHOW, "--", limit_text("remove", "power"), limit_text("show", "power")]
 assert menu(S.EMPTY, level) is None
 assert menu(S.TEMPLATE, level, picking=True) is None  # not while picking
 for st in (S.TEMPLATE, S.LOAD_LINE):  # nothing ever offers to remove the axes
@@ -346,13 +346,13 @@ assert picked and "hide_tip" in w.f.calls
 w.f.axis_tool.picking = False
 w.f.calls.clear()
 w._on_hover(PF(50, 40), "vp")  # inside the plot: V / I readout
-reading = text.POINT_READING.format(volts=text.volts("200.0"), ma=text.milliamps("46.2"))
+reading = STR.POINT_READING.format(volts=STR.volts("200.0"), ma=STR.milliamps("46.2"))
 assert w.f.calls == [("tip", reading)], w.f.calls
 w.f.calls.clear()
 w._on_hover(PF(300, 300), "vp")  # outside the plot
 assert w.f.calls == ["hide_tip"]
-assert w.mode._voltage_current_tooltip_text(PF(50, 40)) == text.POINT_READING.format(volts=text.volts("200.0"),
-        ma=text.milliamps("46.2"))
+assert w.mode._voltage_current_tooltip_text(PF(50, 40)) == STR.POINT_READING.format(volts=STR.volts("200.0"),
+        ma=STR.milliamps("46.2"))
 assert w.mode._voltage_current_tooltip_text(PF(300, 300)) is None
 assert make_window(S.TEMPLATE, axes=None).mode._voltage_current_tooltip_text(PF(50, 40)) is None  # no axes yet
 print("pointer: ok")

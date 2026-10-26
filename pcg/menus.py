@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import QMenu, QWidget
 
-from . import text
+from . import STR
 from .filekinds import OPEN_KINDS
 from .modes import MenuEntry, MenuState
 from .shortcuts import SC_CLOSE, SC_FIT, SC_QUIT, SC_SAVE, SC_SAVE_AS, SC_ZOOM_IN, SC_ZOOM_OUT, Shortcut
@@ -74,7 +74,7 @@ class AppMenus:
         w = window
         mb = w.menuBar()
 
-        self._file_menu = file_menu = mb.addMenu(text.MENU_FILE)
+        self._file_menu = file_menu = mb.addMenu(STR.MENU_FILE)
         self._open_acts: list[QAction] = []  # disabled while grid tangents are marked
         for kind in OPEN_KINDS:  # Import graph image / Load graph template / Open load line graph
             open_act = self._add(
@@ -83,95 +83,95 @@ class AppMenus:
                     slot=partial(w.open_file, kind=kind),
                     shortcut=kind.shortcut)
             self._open_acts.append(open_act)
-        self._recent_menu = file_menu.addMenu(text.MENU_OPEN_RECENT)
+        self._recent_menu = file_menu.addMenu(STR.MENU_OPEN_RECENT)
         self._save_act = self._add(
                 menu=file_menu,
-                text=text.MENU_SAVE,
+                text=STR.MENU_SAVE,
                 slot=w.save,
                 shortcut=SC_SAVE)
         self._save_as_act = self._add(
                 menu=file_menu,
-                text=text.MENU_SAVE_AS,
+                text=STR.MENU_SAVE_AS,
                 slot=w.save_as,
                 shortcut=SC_SAVE_AS)
         self._close_act = self._add(
                 menu=file_menu,
-                text=text.MENU_CLOSE,
+                text=STR.MENU_CLOSE,
                 slot=w.close_file,
                 shortcut=SC_CLOSE)
         file_menu.addSeparator()
         self._quit_act = self._add(
                 menu=file_menu,
-                text=text.MENU_QUIT,
+                text=STR.MENU_QUIT,
                 slot=w.close,
                 shortcut=SC_QUIT)
 
         # "Graph" menu: the axes and the electrical limits (Template and Load Line modes). Its items come
         # from the mode (graph_menu_entries) and are rebuilt by update().
-        self._graph_menu = mb.addMenu(text.MENU_GRAPH)
+        self._graph_menu = mb.addMenu(STR.MENU_GRAPH)
 
         # "Load Line" menu: DC load line items (Template and Load Line modes)
-        self._load_line_top_menu = load_menu = mb.addMenu(text.MENU_LOAD_LINE)
-        self._load_line_menu = load_menu.addMenu(text.MENU_DRAW_LOAD_LINE)
-        self._add(menu=self._load_line_menu, text=text.MENU_DRAW_RESISTOR, slot=w.draw_resistor_load_line)
+        self._load_line_top_menu = load_menu = mb.addMenu(STR.MENU_LOAD_LINE)
+        self._load_line_menu = load_menu.addMenu(STR.MENU_DRAW_LOAD_LINE)
+        self._add(menu=self._load_line_menu, text=STR.MENU_DRAW_RESISTOR, slot=w.draw_resistor_load_line)
         self._add(
                 menu=self._load_line_menu,
-                text=text.MENU_DRAW_CONSTANT_CURRENT,
+                text=STR.MENU_DRAW_CONSTANT_CURRENT,
                 slot=w.draw_constant_current_load_line)
         # Same idea as "Define axes": a plain disabled item stands in for the submenu when
         # drawing isn't available.
-        self._draw_off_act = QAction(text.MENU_DRAW_LOAD_LINE, w)
+        self._draw_off_act = QAction(STR.MENU_DRAW_LOAD_LINE, w)
         self._draw_off_act.setEnabled(False)
         load_menu.addAction(self._draw_off_act)
-        self._clear_load_line_act = self._add(menu=load_menu, text=text.MENU_DELETE_LOAD_LINE, slot=w.clear_load_line)
+        self._clear_load_line_act = self._add(menu=load_menu, text=STR.MENU_DELETE_LOAD_LINE, slot=w.clear_load_line)
         load_menu.addSeparator()
         self._select_operating_act = self._add(
                 menu=load_menu,
-                text=text.MENU_OPERATING_SELECT,
+                text=STR.MENU_OPERATING_SELECT,
                 slot=w.select_operating_point)
         self._operating_by_current_act = self._add(
                 menu=load_menu,
-                text=text.MENU_OPERATING_BY_CURRENT,
+                text=STR.MENU_OPERATING_BY_CURRENT,
                 slot=w.set_operating_point_by_current)
         self._remove_operating_act = self._add(
                 menu=load_menu,
-                text=text.MENU_OPERATING_REMOVE,
+                text=STR.MENU_OPERATING_REMOVE,
                 slot=w.remove_operating_point)
         load_menu.addSeparator()
-        self._mark_grid_act = self._add(menu=load_menu, text=text.MENU_GRID_MARK, slot=w.mark_grid_tangents)
-        self._done_grid_act = self._add(menu=load_menu, text=text.MENU_GRID_DONE, slot=w.finish_marking_grid)
+        self._mark_grid_act = self._add(menu=load_menu, text=STR.MENU_GRID_MARK, slot=w.mark_grid_tangents)
+        self._done_grid_act = self._add(menu=load_menu, text=STR.MENU_GRID_DONE, slot=w.finish_marking_grid)
         self._cancel_grid_act = self._add(
                 menu=load_menu,
-                text=text.MENU_GRID_CANCEL,
+                text=STR.MENU_GRID_CANCEL,
                 slot=w.cancel_marking_grid)
         self._grid_labels_act = self._add(
                 menu=load_menu,
-                text=text.MENU_GRID_LABELS,
+                text=STR.MENU_GRID_LABELS,
                 slot=w.toggle_grid_labels)
         self._grid_labels_act.setCheckable(True)
-        self._remove_grid_act = self._add(menu=load_menu, text=text.MENU_GRID_REMOVE_ALL, slot=w.remove_grid_tangents)
+        self._remove_grid_act = self._add(menu=load_menu, text=STR.MENU_GRID_REMOVE_ALL, slot=w.remove_grid_tangents)
 
-        self._view_menu = view_menu = mb.addMenu(text.MENU_VIEW)
+        self._view_menu = view_menu = mb.addMenu(STR.MENU_VIEW)
         self._add(
                 menu=view_menu,
-                text=text.MENU_ZOOM_IN,
+                text=STR.MENU_ZOOM_IN,
                 slot=w.zoom_in,
                 shortcut=SC_ZOOM_IN)
         self._add(
                 menu=view_menu,
-                text=text.MENU_ZOOM_OUT,
+                text=STR.MENU_ZOOM_OUT,
                 slot=w.zoom_out,
                 shortcut=SC_ZOOM_OUT)
         self._add(
                 menu=view_menu,
-                text=text.MENU_FIT_TO_WINDOW,
+                text=STR.MENU_FIT_TO_WINDOW,
                 slot=w.fit_to_window,
                 shortcut=SC_FIT)
 
-        self._help_menu = help_menu = mb.addMenu(text.MENU_HELP)
-        self._add(menu=help_menu, text=text.MENU_ABOUT, slot=w.show_about)
-        self._add(menu=help_menu, text=text.MOUSE, slot=w.show_mouse_help)
-        self._add(menu=help_menu, text=text.KEYBOARD, slot=w.show_keyboard_help)
+        self._help_menu = help_menu = mb.addMenu(STR.MENU_HELP)
+        self._add(menu=help_menu, text=STR.MENU_ABOUT, slot=w.show_about)
+        self._add(menu=help_menu, text=STR.MOUSE, slot=w.show_mouse_help)
+        self._add(menu=help_menu, text=STR.KEYBOARD, slot=w.show_keyboard_help)
 
         # The names the modes use for the top-level menus (modes.MenuState.menus)
         self._top_menus = {
@@ -206,7 +206,7 @@ class AppMenus:
             self._recent_menu.addAction(act)
         if paths:
             self._recent_menu.addSeparator()
-            clear_act = QAction(text.MENU_CLEAR_RECENT, w)
+            clear_act = QAction(STR.MENU_CLEAR_RECENT, w)
             clear_act.triggered.connect(lambda _checked=False: w.clear_recent())
             self._recent_menu.addAction(clear_act)
         self._recent_menu.setEnabled(bool(paths))

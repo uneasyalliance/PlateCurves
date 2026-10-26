@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
         QVBoxLayout,
         QWidget)
 
-from . import text
+from . import STR
 from .constants import WINDOW_FRAME_HEIGHT
 from .geometry import popup_position
 
@@ -143,13 +143,13 @@ def ask_numbers_or_extra(
                 if not math.isfinite(v):
                     raise ValueError
             except ValueError:
-                QMessageBox.warning(dlg, title, text.NUMBER_REQUIRED.format(name=name))
+                QMessageBox.warning(dlg, title, STR.NUMBER_REQUIRED.format(name=name))
                 edit.setFocus()
                 edit.selectAll()
                 return
 
             if positive and v <= 0:
-                QMessageBox.warning(dlg, title, text.NUMBER_POSITIVE.format(name=name))
+                QMessageBox.warning(dlg, title, STR.NUMBER_POSITIVE.format(name=name))
                 edit.setFocus()
                 edit.selectAll()
                 return
@@ -186,12 +186,12 @@ def ask_save_template_first(parent: QWidget, name: str) -> QMessageBox.StandardB
     buttons = QMessageBox.StandardButton
     box = QMessageBox(
             QMessageBox.Icon.Question,
-            text.SAVE_TEMPLATE_TITLE,
-            text.SAVE_TEMPLATE_ASK.format(name=name),
+            STR.SAVE_TEMPLATE_TITLE,
+            STR.SAVE_TEMPLATE_ASK.format(name=name),
             buttons.Save | buttons.Discard | buttons.Cancel,
             parent)
     box.setDefaultButton(buttons.Save)
-    box.button(buttons.Discard).setText(text.CONTINUE_WITHOUT_SAVING)
+    box.button(buttons.Discard).setText(STR.CONTINUE_WITHOUT_SAVING)
     box.exec()
     clicked = box.clickedButton()
     for answer in (buttons.Save, buttons.Discard):

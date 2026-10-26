@@ -72,25 +72,26 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   argument or magic number in a call whose meaning is not implied by the function name gets a comment on the line(s)
   above the call (or a named constant, as `Z_*` in `style.py`). Never split a call just to attach comments.
 - Shortcut strings live in `SC_*` constants; Help text is built from them.
-- **No hard-coded user-facing text in `pcg/`**: it lives in `pcg/text/` and is used as `from pcg import text`, then
-  `text.NAME` (or `text.function(...)`). `general.py` = wording with no term of the application's subject ("template" and
+- **No hard-coded user-facing text in `pcg/`**: it lives in `pcg/STR/` and is used as `from pcg import STR`, then
+  `STR.NAME` (or `STR.function(...)`). `STR` is the one capitalized module name, on purpose: it can't be shadowed by a
+  local or parameter called `text`, and it stands out as the lookup of constants. `general.py` = wording with no term of the application's subject ("template" and
   "graph" count as general: they mean the kind of document); `domain.py` = any phrase with a domain term in it;
   `help.py` = the Help tables. Groups inside a module are labeled with comments, with an "Other" group last. Phrases are
   whole strings with {named} fields filled by `.format(name=...)`, never glued fragments; functions that build wording
   (plurals, the limit commands) live in the same module as their strings. A name is unique across the modules, so it
   carries a group prefix; the same text is never defined twice (`tests/test_strings.py` checks both, and that every
-  name is used). No alias constants for wording (use `text.NAME` directly, in the code and in tests). Tests compare
-  against `text.NAME` for a plain message and `text.TEMPLATE.format(...)` with the expected values for a template; a
+  name is used). No alias constants for wording (use `STR.NAME` directly, in the code and in tests). Tests compare
+  against `STR.NAME` for a plain message and `STR.TEMPLATE.format(...)` with the expected values for a template; a
   literal string stays only where the assembly logic itself is tested (plurals, capitals, `background_name`). `tests/test_no_literal_text.py` finds wording left in the code (a literal passed straight to a message
   box, menu, label, status line or popup); it also lists every other literal, so a
   new one fails unless it is added on purpose to its list of exceptions (the file's own keys, shortcuts,
   file formats, style sheets, settings names; Enum member values are skipped).
 - A constant used by one module is defined in that module (e.g. `NEAR_LINE_PIXELS` in `load_line_tool`,
   `ZOOM_MAX` in `graph_view`, `AUTO_ZOOM` in `axis_tool`); `constants.py` keeps only shared ones
-  (`VERSION`, `WINDOW_FRAME_HEIGHT`; the axis unit names "Plate Volts" / "Plate milliamps" are wording, in `text`); `MARKER_SIZE` and `PICK_CURSOR_SIZE` are in `style.py`.
+  (`VERSION`, `WINDOW_FRAME_HEIGHT`; the axis unit names "Plate Volts" / "Plate milliamps" are wording, in `STR`); `MARKER_SIZE` and `PICK_CURSOR_SIZE` are in `style.py`.
 - Units are V and mA. Unit symbols (`UNIT_VOLT`, `UNIT_MILLIAMP`, `UNIT_WATT`, `UNIT_OHM`, `UNIT_KILOHM`) and the
-  helpers that write a number with its unit (`text.volts(200)`, `milliamps`, `watts`, `kilohms`, `quantity`) are in
-  `pcg/text/domain.py`; no other text or code writes a unit (`tests/test_strings.py` and the scan test check this).
+  helpers that write a number with its unit (`STR.volts(200)`, `milliamps`, `watts`, `kilohms`, `quantity`) are in
+  `pcg/STR/domain.py`; no other text or code writes a unit (`tests/test_strings.py` and the scan test check this).
 
 ## Structure (top to bottom)
 `plate_curve_grapher.py` -> `pcg.app.main()`. Modules in `pcg/`:
@@ -107,7 +108,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   `file_sha256`), `file_validation` (`validate_document`), `geometry` (ticks, `clip_segment`,
   `point_segment_distance`, `segment_fraction`, `popup_position`, `blend_view`, `anchored_center`,
   `default_window_size`).
-- Wording: the package `text` (`general`, `domain`, `help`; imports no Qt).
+- Wording: the package `STR` (`general`, `domain`, `help`; imports no Qt).
 - Type aliases: `aliases`.
 - Qt helpers: `style` (colors, `cosmetic_pen`, the `Z_*` stacking order of scene items), `shortcuts` (`SC_*`),
   `help_text` (help rows), `dialogs` (`ask_numbers`, `place_popup`, `show_help_table`), `graph_view` (`GraphView`,

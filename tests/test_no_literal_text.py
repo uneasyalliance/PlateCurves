@@ -1,5 +1,5 @@
 """Looks for wording left in the code: a string literal (or f-string) passed straight to something the user sees
-(a message box, a menu, a label, the status line, a popup title). It all belongs in pcg/text. No Qt."""
+(a message box, a menu, a label, the status line, a popup title). It all belongs in pcg/STR. No Qt."""
 import ast
 import os
 
@@ -113,6 +113,6 @@ for file in sorted(os.listdir(root)):
         if value in EXCEPTIONS.get(file, ()) or value.startswith(EXCEPTION_PREFIXES.get(file, ("\0",))):
             continue
 
-        check(False, f"pcg/{file}:{node.lineno}: a literal that is not in pcg/text or the exceptions: {value!r}")
+        check(False, f"pcg/{file}:{node.lineno}: a literal that is not in pcg/STR or the exceptions: {value!r}")
 
 check.finish()

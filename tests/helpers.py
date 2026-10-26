@@ -4,7 +4,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from pcg import text  # noqa: E402
+from pcg import STR  # noqa: E402
 from pcg.display import ElementDisplay, Visibility  # noqa: E402
 from pcg.electrical_limits import DefinedLimit  # noqa: E402
 
@@ -55,9 +55,9 @@ class Checks:
 
 def limit_text(command, key):
     """The wording of a limit menu command ("define", "remove", "show", "hide", "show_label") for the limit
-    `key` ("power", "voltage", "current"), built from the `text` templates."""
-    name = {"power": text.LIMIT_POWER_NAME, "voltage": text.LIMIT_VOLTAGE_NAME, "current": text.LIMIT_CURRENT_NAME}[key]
-    noun = text.LIMIT_NOUN_CURVE if key == "power" else text.LIMIT_NOUN_LINE
-    template = {"define": text.LIMIT_DEFINE, "remove": text.LIMIT_REMOVE, "show": text.LIMIT_SHOW,
-                "hide": text.LIMIT_HIDE, "show_label": text.LIMIT_SHOW_LABEL}[command]
+    `key` ("power", "voltage", "current"), built from the `STR` templates."""
+    name = {"power": STR.LIMIT_POWER_NAME, "voltage": STR.LIMIT_VOLTAGE_NAME, "current": STR.LIMIT_CURRENT_NAME}[key]
+    noun = STR.LIMIT_NOUN_CURVE if key == "power" else STR.LIMIT_NOUN_LINE
+    template = {"define": STR.LIMIT_DEFINE, "remove": STR.LIMIT_REMOVE, "show": STR.LIMIT_SHOW,
+                "hide": STR.LIMIT_HIDE, "show_label": STR.LIMIT_SHOW_LABEL}[command]
     return template.format(name=name, noun=noun)

@@ -25,40 +25,40 @@ from PySide6.QtWidgets import (
         QVBoxLayout,
         QWidget)
 
-from . import text
+from . import STR
 from .style import MARKER_COLOR
 
 if TYPE_CHECKING:
     from .graph_view import GraphView
 
-COMMAND_KEY = "\u2318" if sys.platform == "darwin" else text.KEY_CTRL  # (Cmd on a Mac)
+COMMAND_KEY = "\u2318" if sys.platform == "darwin" else STR.KEY_CTRL  # (Cmd on a Mac)
 MARK = "mark"  # the kinds of session the panel is shown for
 ADD = "add"
 MOVE = "move"
 PANEL_TITLES = {
-        MARK: text.GRID_PANEL_TITLE_MARK,
-        ADD: text.GRID_PANEL_TITLE_ADD,
-        MOVE: text.GRID_PANEL_TITLE_MOVE}
+        MARK: STR.GRID_PANEL_TITLE_MARK,
+        ADD: STR.GRID_PANEL_TITLE_ADD,
+        MOVE: STR.GRID_PANEL_TITLE_MOVE}
 PANEL_HELPS = {
-        MARK: text.GRID_PANEL_HELP_MARK,
-        ADD: text.GRID_PANEL_HELP_ADD,
-        MOVE: text.GRID_PANEL_HELP_MOVE}
+        MARK: STR.GRID_PANEL_HELP_MARK,
+        ADD: STR.GRID_PANEL_HELP_ADD,
+        MOVE: STR.GRID_PANEL_HELP_MOVE}
 PANEL_NOTES = {
-        MARK: text.GRID_PANEL_NOTE_MARK.format(key=COMMAND_KEY),
-        ADD: text.GRID_PANEL_NOTE,
-        MOVE: text.GRID_PANEL_NOTE}
+        MARK: STR.GRID_PANEL_NOTE_MARK.format(key=COMMAND_KEY),
+        ADD: STR.GRID_PANEL_NOTE,
+        MOVE: STR.GRID_PANEL_NOTE}
 # The table's columns: (head, step buttons (glyph, kind, direction), keys, mouse)
 STEP_COLUMNS = [
         (
-                text.GRID_PANEL_SLIDE,
+                STR.GRID_PANEL_SLIDE,
                 [("\u25c0", "slide", -1), ("\u25b6", "slide", 1)],
                 "\u2190 \u2192",
-                text.GRID_PANEL_SLIDE_MOUSE),
+                STR.GRID_PANEL_SLIDE_MOUSE),
         (
-                text.GRID_PANEL_TURN,
+                STR.GRID_PANEL_TURN,
                 [("\u21ba", "rotate", 1), ("\u21bb", "rotate", -1)],
                 "\u2191 \u2193",
-                text.GRID_PANEL_TURN_MOUSE)]
+                STR.GRID_PANEL_TURN_MOUSE)]
 PANEL_MARGIN = 12  # pixels from the top and right edges of the view
 PANEL_WIDTH = 320
 ACCENT = MARKER_COLOR.name()  # "#0078ff"
@@ -112,15 +112,15 @@ class GridPanel(QFrame):
         self._notes.setObjectName("keys")
         self._notes.setWordWrap(True)
         layout.addWidget(self._notes)
-        self._count = QLabel(text.GRID_PANEL_POINTS.format(count=0))
+        self._count = QLabel(STR.GRID_PANEL_POINTS.format(count=0))
         self._count.setObjectName("count")
         layout.addWidget(self._count)
         row = QHBoxLayout()
         row.addStretch(1)
         for caption, slot, name in (
-                (text.BTN_CANCEL, on_cancel, "cancel"),
-                (text.BTN_DONE, on_done, "done"),
-                (text.BTN_ACCEPT, on_accept, "accept")):
+                (STR.BTN_CANCEL, on_cancel, "cancel"),
+                (STR.BTN_DONE, on_done, "done"),
+                (STR.BTN_ACCEPT, on_accept, "accept")):
             button = QPushButton(caption)
             button.setObjectName(name)
             button.setDefault(name == "accept")  # (Enter does it: the system draws the default button highlighted)
@@ -165,7 +165,7 @@ class GridPanel(QFrame):
             table.addWidget(QLabel(keys), 2, column)
             table.addWidget(QLabel(mouse), 3, column)
 
-        for row, name in enumerate((text.GRID_PANEL_ROW_PANEL, text.GRID_PANEL_ROW_KEYS, text.MOUSE), start=1):
+        for row, name in enumerate((STR.GRID_PANEL_ROW_PANEL, STR.GRID_PANEL_ROW_KEYS, STR.MOUSE), start=1):
             label = QLabel(name)
             label.setObjectName("rowhead")
             table.addWidget(label, row, 0)
@@ -211,7 +211,7 @@ class GridPanel(QFrame):
         self.hide()
 
     def set_count(self, count: int) -> None:
-        self._count.setText(text.GRID_PANEL_POINTS.format(count=count))
+        self._count.setText(STR.GRID_PANEL_POINTS.format(count=count))
 
     def place(self) -> None:
         """Put the panel in the top right corner of the view's viewport (also called when the view is resized). Its

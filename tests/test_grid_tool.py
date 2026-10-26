@@ -8,7 +8,7 @@ from qt_stubs import PF, FakeImage  # noqa: F401  (installs the fake PySide6)
 
 from helpers import Checks
 
-from pcg import text
+from pcg import STR
 import pcg.gauge_geometry as gg
 import pcg.grid_tool as gt
 from pcg.axis_calibration import AxisCalibration as AC
@@ -138,7 +138,7 @@ h.mode.mark_grid_tangents()
 check(tool.state is gt.GridState.MARKING and tool.active and tool.busy, "marking")
 check(h.doc.load_line.grid_tangents == [], "the session starts empty")
 check(("picking", True, True) in h.log and h.panels[0].shown and h.panels[0].count == 0, "cross-hair and panel")
-check(h.status[-1] == text.GRID_PROMPT_MARK, "prompt")
+check(h.status[-1] == STR.GRID_PROMPT_MARK, "prompt")
 check(not any(e[0] == "zoom" for e in h.log if isinstance(e, tuple)), "the view is not zoomed")
 state = h.mode.menu_state()
 check(state.busy and state.marking_grid and not state.mark_grid and not state.close, "busy menu state")
@@ -156,25 +156,25 @@ click(h, 150.0)
 click(h, 200.0)
 check(grid(h) == [(-1.0, 150.0), (-2.0, 200.0)] and h.panels[0].count == 2, f"two points {grid(h)}")
 check(asked[0][0] == "" and asked[1][0] == "", "no suggestion for the first two")
-check(asked[0][2] == text.GRID_DONE_SELECTING and asked[0][5] == text.GRID_POPUP_TITLE, "the Done button")
+check(asked[0][2] == STR.GRID_DONE_SELECTING and asked[0][5] == STR.GRID_POPUP_TITLE, "the Done button")
 check(asked[0][4] == 24 and asked[0][3] == cal.to_image(volts=150.0, ma=75.0), "popup near the point")
 check(not any(e[0] == "zoom" for e in h.log if isinstance(e, tuple)), "the view doesn't move after a point")
 click(h, 250.0)
 check(asked[2][0] == "-3", f"the step is continued: {asked[2][0]!r}")
 check(grid(h)[-1] == (-3.5, 250.0), "the typed value, not the suggestion")
-check(probes[2][-1.5] == text.GRID_RANGE_BELOW.format(above=text.volts(-2.0)) and probes[2][-5.0] is None,
+check(probes[2][-1.5] == STR.GRID_RANGE_BELOW.format(above=STR.volts(-2.0)) and probes[2][-5.0] is None,
         f"popup warnings {probes[2]}")
-check(probes[0][1.0] is None and probes[1][-1.0] == text.GRID_RANGE_BELOW.format(above=text.volts(-1.0)),
+check(probes[0][1.0] is None and probes[1][-1.0] == STR.GRID_RANGE_BELOW.format(above=STR.volts(-1.0)),
         "first point free, then below the last")
 
 # refused clicks: left of the last point, too close to it; a cancelled popup
 n = len(asked)
 click_raw(h, 280.0)
-check(h.status[-1] == text.GRID_TURN_FIRST and len(asked) == n, "a carried angle is not enough: turn it first")
+check(h.status[-1] == STR.GRID_TURN_FIRST and len(asked) == n, "a carried angle is not enough: turn it first")
 click(h, 120.0)
-check(h.status[-1] == text.GRID_RIGHT_OF_LAST and len(asked) == n, "left of the last point")
+check(h.status[-1] == STR.GRID_RIGHT_OF_LAST and len(asked) == n, "left of the last point")
 click(h, 252.0)
-check(h.status[-1] == text.GRID_TOO_CLOSE and len(asked) == n, "too close")
+check(h.status[-1] == STR.GRID_TOO_CLOSE and len(asked) == n, "too close")
 answers[:] = [None]
 click(h, 300.0)
 check(len(asked) == n + 1 and len(grid(h)) == 3, "a cancelled popup drops the click")
@@ -185,7 +185,7 @@ check(len(asked) == n + 1, "nothing asked for a click left of the points")
 answers[:] = [(-5.0, True)]
 click(h, 280.0)
 check(grid(h)[-1] == (-5.0, 280.0) and tool.state is gt.GridState.IDLE and not tool.busy, "done by the popup")
-check(h.committed[-1] == text.GRID_MSG_MARKED_MANY.format(count=4), h.committed)
+check(h.committed[-1] == STR.GRID_MSG_MARKED_MANY.format(count=4), h.committed)
 check(h.doc.load_line.grid_labels_shown is False, "labels hidden when marking ends")
 check(not h.panels[0].shown and "fit" not in h.log, "panel gone, the view left alone")
 check(("picking", False, False) in h.log, "pointer back")
@@ -199,14 +199,14 @@ h.mode.mark_grid_tangents()
 answers[:] = [(-1.0, False)]
 click(h, 150.0)
 check(h.mode.handle_enter(finish=True) is True and tool.state is gt.GridState.IDLE, "Ctrl+Enter keeps the points")
-check(grid(h) == [(-1.0, 150.0)] and h.committed[-1] == text.GRID_MSG_MARKED_ONE, "one point")
+check(grid(h) == [(-1.0, 150.0)] and h.committed[-1] == STR.GRID_MSG_MARKED_ONE, "one point")
 
 # plain Enter accepts the gauge as it is (refused until turned), the panel's Accept button does the same
 h = make(points=[])
 tool = h.mode.grid_tool
 h.mode.mark_grid_tangents()
 slide_to(h, 150.0)
-check(h.mode.handle_enter() is True and h.status[-1] == text.GRID_TURN_FIRST and grid(h) == [], "Enter: turn it first")
+check(h.mode.handle_enter() is True and h.status[-1] == STR.GRID_TURN_FIRST and grid(h) == [], "Enter: turn it first")
 tool.rotate(5.0)
 answers[:] = [(-1.0, False), (-2.0, False)]
 check(h.mode.handle_enter() is True and grid(h) == [(-1.0, 150.0)] and tool.state is gt.GridState.MARKING, "Enter")
@@ -215,7 +215,7 @@ tool.rotate(5.0)
 h.panels[0].on_accept()
 check(grid(h) == [(-1.0, 150.0), (-2.0, 200.0)] and tool.state is gt.GridState.MARKING, "the Accept button")
 h.panels[0].on_done()
-check(tool.state is gt.GridState.IDLE and h.committed[-1] == text.GRID_MSG_MARKED_MANY.format(count=2),
+check(tool.state is gt.GridState.IDLE and h.committed[-1] == STR.GRID_MSG_MARKED_MANY.format(count=2),
         "the Done button")
 
 # ---- Cancel: Esc, the panel's button, the menu
@@ -232,7 +232,7 @@ for how in ("escape", "panel", "menu"):
     else:
         h.mode.cancel_marking_grid()
     check(grid(h) == [(0.0, 80.0)] and h.doc.load_line.grid_labels_shown is True, f"{how}: the earlier points are back")
-    check(h.status[-1] == text.GRID_MSG_CANCELLED and not h.committed and tool.state is gt.GridState.IDLE,
+    check(h.status[-1] == STR.GRID_MSG_CANCELLED and not h.committed and tool.state is gt.GridState.IDLE,
           f"{how}: cancelled quietly {h.status[-1]!r}")
     check(not h.doc.modified, f"{how}: the document is unchanged")
 
@@ -240,7 +240,7 @@ for how in ("escape", "panel", "menu"):
 h = make(points=[(0.0, 80.0)])
 h.mode.mark_grid_tangents()
 h.panels[0].on_done()
-check(grid(h) == [(0.0, 80.0)] and h.status[-1] == text.GRID_MSG_NONE_MARKED, "no picks")
+check(grid(h) == [(0.0, 80.0)] and h.status[-1] == STR.GRID_MSG_NONE_MARKED, "no picks")
 check(not h.committed, "nothing committed")
 
 # the session is dropped quietly when the mode is left or the window closes
@@ -257,26 +257,26 @@ h = make(points=base)
 tool = h.mode.grid_tool
 tick = h.mode.context_menu_entries(at(150.0))
 tick_texts = [e.text for e in tick]
-check(tick_texts == [text.MENU_GRID_MOVE, text.MENU_GRID_REMOVE], f"tick menu {tick_texts}")
+check(tick_texts == [STR.MENU_GRID_MOVE, STR.MENU_GRID_REMOVE], f"tick menu {tick_texts}")
 tick[0].slot()
-check(tool.state is gt.GridState.MOVING and h.status[-1] == text.GRID_PROMPT_ONE and h.mode.menu_state().busy, "moving")
+check(tool.state is gt.GridState.MOVING and h.status[-1] == STR.GRID_PROMPT_ONE and h.mode.menu_state().busy, "moving")
 check(h.panels[0].shown and h.panels[0].kind == "move", "the panel is shown for a move")
 check(not h.mode.menu_state().marking_grid, "no Done / Cancel items when moving")
 check(not any(e[0] == "zoom" for e in h.log if isinstance(e, tuple)), "no zoom to the tick")
 click(h, 220.0)
-check(h.status[-1] == text.GRID_BETWEEN_NEIGHBOURS and tool.state is gt.GridState.MOVING, "beyond the next point")
+check(h.status[-1] == STR.GRID_BETWEEN_NEIGHBOURS and tool.state is gt.GridState.MOVING, "beyond the next point")
 click(h, 90.0)  # (the line leaves the plot at 100 V, so this snaps onto the previous point)
-check(h.status[-1] in (text.GRID_BETWEEN_NEIGHBOURS, text.GRID_SAME_PLACE), "beyond the previous point")
+check(h.status[-1] in (STR.GRID_BETWEEN_NEIGHBOURS, STR.GRID_SAME_PLACE), "beyond the previous point")
 click(h, 200.0)
-check(h.status[-1] == text.GRID_SAME_PLACE, "on the next point")
+check(h.status[-1] == STR.GRID_SAME_PLACE, "on the next point")
 click(h, 198.0)
-check(h.status[-1] == text.GRID_TOO_CLOSE, "too close to the next point")
+check(h.status[-1] == STR.GRID_TOO_CLOSE, "too close to the next point")
 click(h, 105.0)
-check(h.status[-1] == text.GRID_TOO_CLOSE, "too close to the previous point")
+check(h.status[-1] == STR.GRID_TOO_CLOSE, "too close to the previous point")
 click(h, 170.0)
 check(not h.panels[0].shown, "the panel goes when the move is done")
 check(grid(h) == [(0.0, 100.0), (-2.0, 170.0), (-4.0, 200.0)], f"moved {grid(h)}")
-check(h.committed == [text.GRID_MSG_MOVED] and tool.state is gt.GridState.IDLE, "move finished")
+check(h.committed == [STR.GRID_MSG_MOVED] and tool.state is gt.GridState.IDLE, "move finished")
 check("fit" not in h.log, "no zooming back")
 check(0.0 < abs(h.doc.load_line.grid_tangents[1].slope_mA_per_V - 0.25) < 0.01, "the slope is the turned one")
 check(h.mode.handle_escape() is False, "nothing left to cancel")
@@ -285,7 +285,7 @@ h = make(points=base)
 h.mode.grid_tool.start_move(0)
 check(h.mode.handle_escape() is True and grid(h) == [(0.0, 100.0), (-2.0, 150.0), (-4.0, 200.0)], "Esc while moving")
 check(not h.committed and h.mode.grid_tool.state is gt.GridState.IDLE, "nothing changed")
-check(h.status[-1] == text.GRID_MSG_CANCELLED, "cancelled")
+check(h.status[-1] == STR.GRID_MSG_CANCELLED, "cancelled")
 h.mode.grid_tool.start_move(7)
 check(h.mode.grid_tool.state is gt.GridState.IDLE, "no such point")
 h.mode.grid_tool.start_move(0)
@@ -296,7 +296,7 @@ h.mode.grid_tool.reset()
 # ---- removing points
 h = make(points=base, labels_shown=True)
 h.mode.context_menu_entries(at(150.0))[1].slot()
-check(grid(h) == [(0.0, 100.0), (-4.0, 200.0)] and h.committed[-1] == text.GRID_MSG_REMOVED_ONE, "removed one")
+check(grid(h) == [(0.0, 100.0), (-4.0, 200.0)] and h.committed[-1] == STR.GRID_MSG_REMOVED_ONE, "removed one")
 h.mode.grid_tool.remove_point(5)
 check(len(h.committed) == 1, "no such point")
 h.mode.grid_tool.remove_point(0)
@@ -330,8 +330,8 @@ check(h.mode.grid_gauge() is None, "the gauge goes with the session")
 
 h = make(points=[])
 entries = [e.text for e in h.mode.context_menu_entries(at(125.0))]
-check(text.MENU_GRID_MARK in entries and text.MENU_GRID_ADD not in entries, f"no points yet: {entries}")
-[e for e in h.mode.context_menu_entries(at(125.0)) if e.text == text.MENU_GRID_MARK][0].slot()
+check(STR.MENU_GRID_MARK in entries and STR.MENU_GRID_ADD not in entries, f"no points yet: {entries}")
+[e for e in h.mode.context_menu_entries(at(125.0)) if e.text == STR.MENU_GRID_MARK][0].slot()
 check(h.mode.grid_tool.state is gt.GridState.MARKING, "the menu item starts marking")
 
 # ---- adding a point: a session of one click with the gauge, then the popup
@@ -339,7 +339,7 @@ h = make(points=base)
 tool = h.mode.grid_tool
 on_line = at(125.0)
 entries = h.mode.context_menu_entries(on_line)
-check(text.MENU_GRID_ADD in [e.text for e in entries], "the load line menu offers it")
+check(STR.MENU_GRID_ADD in [e.text for e in entries], "the load line menu offers it")
 answers[:] = [(-1.0, False)]
 asked.clear()
 seen = []
@@ -352,21 +352,21 @@ def watching(**kw):
 
 
 gt.ask_numbers_or_extra = watching
-[e for e in entries if e.text == text.MENU_GRID_ADD][0].slot()
-check(tool.state is gt.GridState.ADDING and tool.active and h.status[-1] == text.GRID_PROMPT_ONE, "a session starts")
+[e for e in entries if e.text == STR.MENU_GRID_ADD][0].slot()
+check(tool.state is gt.GridState.ADDING and tool.active and h.status[-1] == STR.GRID_PROMPT_ONE, "a session starts")
 check(h.panels[0].shown and h.panels[0].kind == "add", "the panel for an add")
 check(abs(h.mode.grid_gauge().center_plate_V - 125.0) < 0.01, "the gauge starts where it was asked for")
 check(asked == [] and h.mode.context_menu_entries(on_line) == [], "no popup yet, no right-click menu")
 click_raw(h, 125.0)
-check(h.status[-1] == text.GRID_TURN_FIRST and asked == [] and tool.state is gt.GridState.ADDING, "turn the line first")
+check(h.status[-1] == STR.GRID_TURN_FIRST and asked == [] and tool.state is gt.GridState.ADDING, "turn the line first")
 click(h, 125.0)
 gt.ask_numbers_or_extra = fake
 check(seen == [(gt.GridState.ADDING, True, True)], f"during the popup {seen}")
 check(grid(h) == [(0.0, 100.0), (-1.0, 125.0), (-2.0, 150.0), (-4.0, 200.0)], f"added in place {grid(h)}")
 check(asked[0][0] == "" and asked[0][2] is None, "empty box, no Done button")
-check(h.committed[-1] == text.GRID_MSG_ADDED, "committed")
-check(probes[-1][-5.0] == text.GRID_RANGE_BETWEEN.format(above=text.volts(0.0),
-        below=text.volts(-2.0)) and probes[-1][-1.0] is None,
+check(h.committed[-1] == STR.GRID_MSG_ADDED, "committed")
+check(probes[-1][-5.0] == STR.GRID_RANGE_BETWEEN.format(above=STR.volts(0.0),
+        below=STR.volts(-2.0)) and probes[-1][-1.0] is None,
         f"range {probes[-1]}")
 check(tool.state is gt.GridState.IDLE and tool.gauge() is None and not h.panels[0].shown, "back to idle, panel gone")
 added = h.doc.load_line.grid_tangents[1]
@@ -382,9 +382,9 @@ check(h.mode.handle_escape() is True and tool.state is gt.GridState.IDLE and len
 check(not h.panels[0].shown, "and the panel goes")
 tool.start_add(at(260.0))
 click(h, 150.0)
-check(h.status[-1] == text.GRID_SAME_PLACE, "same place")
+check(h.status[-1] == STR.GRID_SAME_PLACE, "same place")
 click(h, 152.0)
-check(h.status[-1] == text.GRID_TOO_CLOSE, "too close")
+check(h.status[-1] == STR.GRID_TOO_CLOSE, "too close")
 tool.cancel()
 tool.start_move(1)
 tool.start_add(at(260.0))
@@ -401,11 +401,11 @@ h = make(points=base, operating=operating)
 tool = h.mode.grid_tool
 both = h.mode.context_menu_entries(at(150.0))
 check([e.text if e else None for e in both] == [
-    text.MENU_OPERATING_REMOVE, None, text.MENU_GRID_MOVE, text.MENU_GRID_REMOVE], f"both {both}")
+    STR.MENU_OPERATING_REMOVE, None, STR.MENU_GRID_MOVE, STR.MENU_GRID_REMOVE], f"both {both}")
 tick_only = h.mode.context_menu_entries(at(100.0))
-check([e.text for e in tick_only] == [text.MENU_GRID_MOVE, text.MENU_GRID_REMOVE], "tick only")
+check([e.text for e in tick_only] == [STR.MENU_GRID_MOVE, STR.MENU_GRID_REMOVE], "tick only")
 operating_only = h.mode.context_menu_entries(at(125.0))
-check(text.MENU_OPERATING_REMOVE not in [e.text for e in operating_only], "the operating point is elsewhere")
+check(STR.MENU_OPERATING_REMOVE not in [e.text for e in operating_only], "the operating point is elsewhere")
 check(tool.nearest_point((at(150.0)[0] + 1, at(150.0)[1] + 1)) == 1, "near a tick")
 check(tool.nearest_point((at(150.0)[0] + 12, at(150.0)[1])) is None, "far from every tick")
 check(tool.nearest_point(at(104.0)) == 0 and tool.nearest_point(at(300.0)) is None, "nearest")
@@ -426,7 +426,7 @@ def hover(h, volts):
 
 h, tool = start()
 check(tool.center is not None and abs(tool.center - 110.0) < 1e-9, f"the first pin starts at 5%: {tool.center}")
-check(h.panels[0].problem == (text.GRID_TURN_FIRST, True) and not h.panels[0].can_accept, "a hint, and Accept is off")
+check(h.panels[0].problem == (STR.GRID_TURN_FIRST, True) and not h.panels[0].can_accept, "a hint, and Accept is off")
 check(tool.step("slide", 1, False) and tool.center is not None, "a step")
 mid = tool.center
 hover(h, 150.0)
@@ -434,7 +434,7 @@ first = tool.gauge().theta
 check(abs(first - gg.perpendicular(line_dir)) < 1e-9, "a marking session starts at right angles to the load line")
 answers[:] = [(-1.0, False), (-2.0, False), (-3.0, False), (-4.0, False)]
 click_raw(h, 150.0)
-check(h.status[-1] == text.GRID_TURN_FIRST and grid(h) == [], "not turned: refused, nothing stored")
+check(h.status[-1] == STR.GRID_TURN_FIRST and grid(h) == [], "not turned: refused, nothing stored")
 tool.rotate(20.0)
 turned = tool.gauge().theta
 click_raw(h, 150.0)
@@ -445,7 +445,7 @@ hover(h, 200.0)
 carried = tool.gauge().theta
 check(abs(carried - turned) < 1e-9, "the next crossing starts at the angle the last one had")
 click_raw(h, 200.0)
-check(h.status[-1] == text.GRID_TURN_FIRST and len(grid(h)) == 1, "but that start does not count as turned")
+check(h.status[-1] == STR.GRID_TURN_FIRST and len(grid(h)) == 1, "but that start does not count as turned")
 half = tool.gauge().length / 2
 check(tool.step("rotate", 1, False) is True, "arrow up")
 one = gt.STEP_PIXELS * gg.end_step(half)
@@ -471,7 +471,7 @@ check(abs(gg.theta_of(cal, stored) - adjusted) < 1e-6, "and gives the angle back
 hover(h, 250.0)
 check(abs(tool.gauge().theta - adjusted) < 1e-9, "the adjusted angle is the next start")
 click_raw(h, 250.0)
-check(h.status[-1] == text.GRID_TURN_FIRST and len(grid(h)) == 2, "carried, not adjusted: refused")
+check(h.status[-1] == STR.GRID_TURN_FIRST and len(grid(h)) == 2, "carried, not adjusted: refused")
 
 # the limit: never vertical in the data
 for _ in range(40):
@@ -535,30 +535,30 @@ check(abs(tool.center - want) < 1e-6, f"the second starts a little farther: {too
 click(h, 200.0)
 want = 200.0 + max(50.0 * gt.GAP_GROWTH, least)
 check(abs(tool.center - want) < 1e-6, f"then each gap is a bit bigger: {tool.center} {want}")
-check(h.panels[0].problem == (text.GRID_TURN_FIRST, True), "and has to be turned")
+check(h.panels[0].problem == (STR.GRID_TURN_FIRST, True), "and has to be turned")
 tool.rotate(0.5)
 check(h.panels[0].problem is None and h.panels[0].can_accept, "turned: Accept is on")
 slide_to(h, 285.0)
 tool.rotate(1.0)
 click(h, 290.0)
 check(tool.center == high, "never beyond the right end")
-check(h.panels[0].problem == (text.GRID_TOO_CLOSE, False) and not h.panels[0].can_accept, "too close: Accept is off")
+check(h.panels[0].problem == (STR.GRID_TOO_CLOSE, False) and not h.panels[0].can_accept, "too close: Accept is off")
 n = len(grid(h))
 h.status.clear()
 tool.accept()
-check(len(grid(h)) == n and h.status[-1] == text.GRID_TOO_CLOSE, "and Enter says why")
+check(len(grid(h)) == n and h.status[-1] == STR.GRID_TOO_CLOSE, "and Enter says why")
 slide_to(h, 120.0)
-check(h.panels[0].problem == (text.GRID_RIGHT_OF_LAST, False), "left of the last")
+check(h.panels[0].problem == (STR.GRID_RIGHT_OF_LAST, False), "left of the last")
 
 # the panel goes with the points: Accept in a move or an add is off the same way
 h = make(points=base)
 tool = h.mode.grid_tool
 tool.start_move(1)
-check(h.panels[0].problem == (text.GRID_TURN_FIRST, True), "a move starts with the hint")
+check(h.panels[0].problem == (STR.GRID_TURN_FIRST, True), "a move starts with the hint")
 slide_to(h, 100.0)
-check(h.panels[0].problem == (text.GRID_SAME_PLACE, False), "same place")
+check(h.panels[0].problem == (STR.GRID_SAME_PLACE, False), "same place")
 slide_to(h, 220.0)
-check(h.panels[0].problem == (text.GRID_BETWEEN_NEIGHBOURS, False), "beyond the neighbour")
+check(h.panels[0].problem == (STR.GRID_BETWEEN_NEIGHBOURS, False), "beyond the neighbour")
 tool.cancel()
 
 # the wheel and a drag are not ours when nothing is being picked
@@ -574,7 +574,7 @@ tool = h.mode.grid_tool
 tool.start_move(1)
 check(abs(tool.gauge().theta - gg.theta_of(cal, 0.4)) < 1e-9, "the gauge starts at the stored tangent")
 click_raw(h, 170.0)
-check(h.status[-1] == text.GRID_TURN_FIRST and tool.state is gt.GridState.MOVING, "moving without turning is refused")
+check(h.status[-1] == STR.GRID_TURN_FIRST and tool.state is gt.GridState.MOVING, "moving without turning is refused")
 check(h.doc.load_line.grid_tangents[1].plate_V == 150.0 and h.doc.load_line.grid_tangents[1].slope_mA_per_V == 0.4,
       "and nothing changed")
 tool.rotate(5.0)
