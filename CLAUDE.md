@@ -368,7 +368,7 @@ Refactors done: load line tool, define / select-new tools, temp items, `_on_hove
 - How it works (menu wording is the user's): Load Line > "Mark grid tangents..." (a load line
   exists) becomes "Done marking grid tangents" while marking, plus "Cancel marking grid tangents". A panel inside the
   main window (top right of the view, "Load line grid tangent selection", Cancel / Done buttons that take no
-  keyboard focus; a child of the view itself, NOT of its viewport: Qt scrolls the viewport's children along with the
+  keyboard focus (the buttons and the panel have the view as focus proxy, and the view takes focus at the start of every session, after the grid-voltage popup and after each panel button: `GraphView.focus_view`); a child (`GraphView.viewport_point` uses the float `viewportTransform`, not `mapFromScene`: half-pixel gauge steps must not round away; `GridPanel.place` invalidates the nested layouts first) of the view itself, NOT of its viewport: Qt scrolls the viewport's children along with the
   picture, which took the panel out of sight) is shown meanwhile. The panel is a table: columns Slide | Turn, rows Panel (step buttons), Keys, Mouse ("click or drag" | "hold Space, scroll"); a line above the buttons says what keeps the gauge from being accepted; buttons Cancel, Done and Accept (default); Look: marker-blue frame and title band, system
   buttons (a stylesheet on a button flattens it; Done is `setDefault`, so the system highlights it); its height comes from `layout.totalHeightForWidth` (adjustSize cut the text off). Marking does not zoom or move the view (the user zooms with the View commands as
   they like; a toggle or other aid for seeing the labels while zoomed in is still open); the pointer is the standard

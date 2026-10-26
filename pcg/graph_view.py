@@ -160,8 +160,8 @@ class GraphView(QGraphicsView):
 
     def viewport_point(self, x: float, y: float) -> Point:
         """Where the scene point (x, y) is in the viewport, as (x, y) in viewport pixels."""
-        p = self.mapFromScene(QPointF(x, y))
-        return p.x(), p.y()
+        p = self.viewportTransform().map(QPointF(x, y))  # (not mapFromScene: that rounds to whole pixels, and the
+        return p.x(), p.y()  # gauge's half-pixel steps would be lost)
 
     def scene_point_of_global(self, global_pos: QPoint) -> Point:
         """A screen position in scene coordinates (image pixels), as (x, y)."""
@@ -380,6 +380,10 @@ class GraphView(QGraphicsView):
             return
 
         super().mousePressEvent(event)
+
+    def focus_view(self) -> None:
+        """Take the keyboard focus (the arrow keys, Space and Enter of a grid tangent session need it here)."""
+        self.setFocus(Qt.FocusReason.OtherFocusReason)
 
     def scene_pos(self, viewport_pos: QPoint) -> Point:
         p = self.mapToScene(viewport_pos)

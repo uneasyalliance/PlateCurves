@@ -515,6 +515,7 @@ buttons = panel.findChildren(QPushButton)
 assert sorted(b.text() for b in buttons) == sorted(
     ["\u25c0", "\u25b6", "\u21ba", "\u21bb", "Cancel", "Done", "Accept"])
 assert all(b.focusPolicy() == Qt.FocusPolicy.NoFocus for b in buttons)
+assert QApplication.focusWidget() is win3.view  # the keyboard is with the view from the start
 assert [b.text() for b in buttons if b.isDefault()] == ["Accept"]
 accept_button = panel.findChild(QPushButton, "accept")
 assert not accept_button.isEnabled()  # (not turned yet) and the panel says why
@@ -532,9 +533,23 @@ assert not win3.menus._open_acts[0].isEnabled() and not win3.menus._graph_menu.m
 grid_answers[:] = [(-1.0, False), (-3.0, False)]
 click_scene(win3, *spot_xy[0])
 assert not line.grid_tangents  # (a click only pins the gauge)
+top = panel.pos().y()
+gt = win3.mode.grid_tool
+for direction in (1, -1, 1, -1):  # both slide directions move the pin, one half pixel at a time
+    before = gt.center
+    win3.gauge_step(grid_tool.SLIDE, direction, False)
+    assert gt.center != before and (gt.center > before) == (direction > 0), (direction, before, gt.center)
+
 QTest.keyClick(win3, Qt.Key.Key_Return)
 assert not line.grid_tangents  # (refused: the line was not turned)
+win3.gauge_step(grid_tool.TURN, 1, False)  # the first turn hides the hint: the panel keeps its place
+settle()
+assert panel.pos().y() == top and viewport_area.contains(panel.geometry()), (panel.pos(), top)
+win3.gauge_step(grid_tool.TURN, 1, False)
+settle()
+assert panel.pos().y() == top
 accept_at(win3, *spot_xy[0])
+assert QApplication.focusWidget() is win3.view
 assert len(line.grid_tangents) == 1 and "-1" in label_texts(win3)  # (the labels are shown while marking)
 assert len(grid_ticks(win3)) == 3  # the tick and the two arms of the gauge (turning it gave it a center)
 win3.mode.hover(QPointF(*spot_xy[1]))  # (the pointer alone does nothing)
@@ -590,6 +605,9 @@ settle()
 assert win3.mode.grid_tool.state is grid_tool.GridState.MOVING and "-1" in label_texts(win3)
 assert panel.isVisible() and not panel.findChild(QPushButton, "done").isVisible()  # a move: Cancel and Accept only
 assert panel.findChild(QPushButton, "accept").isVisible() and panel.findChild(QPushButton, "cancel").isVisible()
+for step_button in (panel.findChild(QPushButton, "accept"), panel.findChild(QPushButton, "cancel")):
+    assert step_button.focusProxy() is win3.view
+assert QApplication.focusWidget() is win3.view
 for label in panel.findChildren(QLabel):  # (the texts fit here too)
     assert label.heightForWidth(label.width()) <= label.height(), (label.text(), label.height())
 assert viewport_area.contains(panel.geometry()), (panel.geometry(), viewport_area)

@@ -20,6 +20,7 @@ def make_host(mode_id=S.LOAD_LINE, axes=cal, **doc_kw):
     h.view = types.SimpleNamespace(
         set_picking=lambda on, small_cursor=False: h.picking_calls.append((on, small_cursor)),
         viewport_point=lambda x, y: (x, y), viewport_point_of_global=lambda pos: pos,
+        focus_view=lambda: None,
         scene_point_of_global=lambda pos: pos)  # the screen is the image
     h.label_under = None  # the label the pointer is on
     h.overlay = types.SimpleNamespace(label_at=lambda pt: h.label_under)

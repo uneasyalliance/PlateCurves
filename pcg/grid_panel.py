@@ -83,6 +83,7 @@ class GridPanel(QFrame):
             on_step: Callable[[str, int, bool], None]) -> None:
         super().__init__(view)
         self._view = view
+        self.setFocusProxy(view)  # whatever would take the keyboard here passes it to the view
         view.resized.connect(self.place)
         self.setObjectName("gridPanel")
         self.setAutoFillBackground(True)
@@ -96,6 +97,7 @@ class GridPanel(QFrame):
         self._title.setWordWrap(True)
         outer.addWidget(self._title)
         body = QWidget()
+        self._body = body
         layout = QVBoxLayout(body)
         layout.setContentsMargins(8, 8, 8, 8)
         self._help = QLabel(PANEL_HELPS[MARK])
@@ -124,7 +126,8 @@ class GridPanel(QFrame):
             button.setObjectName(name)
             button.setDefault(name == "accept")  # (Enter does it: the system draws the default button highlighted)
             button.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # the keyboard stays with the view
-            button.clicked.connect(lambda _checked=False, s=slot: s())
+            button.setFocusProxy(view)
+            button.clicked.connect(lambda _checked=False, s=slot: self._pressed(s))
             row.addWidget(button)
             if name == "done":
                 self._done = button
@@ -153,7 +156,9 @@ class GridPanel(QFrame):
                 step.setFixedWidth(34)
                 step.setAutoRepeat(True)  # held down, it keeps stepping
                 step.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-                step.clicked.connect(lambda _checked=False, k=kind, d=direction: on_step(k, d, self._shift_held()))
+                step.setFocusProxy(self._view)
+                step.clicked.connect(
+                    lambda _checked=False, k=kind, d=direction: self._pressed(on_step, k, d, self._shift_held()))
                 steps.addWidget(step)
 
             steps.addStretch(1)
@@ -180,6 +185,11 @@ class GridPanel(QFrame):
 
         if self.isVisible():
             self.place()
+
+    def _pressed(self, action: Callable[..., None], *args: object) -> None:
+        """A button was pressed: do its action, and keep the keyboard with the view (the buttons never take it)."""
+        action(*args)
+        self._view.focus_view()
 
     @staticmethod
     def _shift_held() -> bool:
@@ -209,6 +219,11 @@ class GridPanel(QFrame):
         height is what its wrapped texts need at this width (adjustSize alone cuts them off)."""
         layout = self.layout()
         assert layout is not None
+        inner = self._body.layout()
+        assert inner is not None
+        inner.invalidate()  # (a text shown or hidden changes the sizes the layouts remembered)
+        inner.activate()
+        layout.invalidate()
         layout.activate()
         self.resize(PANEL_WIDTH, layout.totalHeightForWidth(PANEL_WIDTH))
         area = self._view.viewport().geometry()  # (in the view's coordinates: beside any scroll bar)

@@ -53,6 +53,7 @@ def make(points=(), labels_shown=False, operating=None):
     h.image_item = Rect(0)
     h.view = types.SimpleNamespace(
         set_picking=lambda on, arrow_cursor=False: h.log.append(("picking", on, arrow_cursor)),
+        focus_view=lambda: h.log.append(("focus",)),
         viewport_point=lambda x, y: (x, y), viewport_point_of_global=lambda pos: pos,
         scene_point_of_global=lambda pos: pos, global_point=lambda x, y: (x, y),
         visible_scene_rect=lambda: Rect(40.0),

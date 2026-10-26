@@ -201,6 +201,7 @@ class GridTool:
                     self._panel_step)
         self._panel.show_panel(0, kind)
         self._refresh_problem()
+        self.host.view.focus_view()  # (a menu item or a popup may have left the keyboard somewhere else)
 
     def on_click(self, here: Point) -> None:
         """A mouse press at viewport position `here` while a session runs: the pin goes to the nearest point of the
@@ -490,6 +491,7 @@ class GridTool:
                 clearance=GRID_POPUP_CLEARANCE,
                 check=lambda values: rules.grid_problem(points=points, plate_V=plate_V, grid_V=values[0]),
                 extra_button=extra_button)
+        self.host.view.focus_view()  # (the popup is gone: the keys belong to the view again)
         if answer is None:
             return None
 

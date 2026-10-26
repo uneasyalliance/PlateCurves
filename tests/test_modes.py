@@ -30,6 +30,7 @@ def make_host(mode_id=S.TEMPLATE, axes=cal, axes_visible=True, **doc_kw):
         calls=calls, committed=[], scene=None,
         view=types.SimpleNamespace(
             set_picking=lambda on, small_cursor=False: None, viewport_point=lambda x, y: (x, y),
+            focus_view=lambda: None,
             viewport_point_of_global=lambda pos: pos,
             scene_point_of_global=lambda pos: pos))  # the screen is the image, unzoomed
     h.redraws = []
