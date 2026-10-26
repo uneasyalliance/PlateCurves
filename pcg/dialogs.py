@@ -207,10 +207,10 @@ def show_help_table(parent: QWidget, title: str, rows: Sequence[tuple[str, str |
     dialog.setWindowTitle(title)
     table = QGridLayout()  # unlabeled columns: the key or mouse action, then what it does
     table.setHorizontalSpacing(24)
-    for row, (action, description_text) in enumerate(rows):
+    for row, (action, descr_text) in enumerate(rows):
         heading = QLabel(action)
         heading.setTextFormat(Qt.TextFormat.PlainText)
-        if description_text is None:  # a heading line
+        if descr_text is None:  # a heading line
             font = heading.font()
             font.setBold(True)
             heading.setFont(font)
@@ -221,7 +221,7 @@ def show_help_table(parent: QWidget, title: str, rows: Sequence[tuple[str, str |
                     1,
                     2)
             continue
-        description = QLabel(description_text)
+        description = QLabel(descr_text)
         description.setTextFormat(Qt.TextFormat.PlainText)
         table.addWidget(heading, row, 0)
         table.addWidget(description, row, 1)
