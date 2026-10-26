@@ -1,0 +1,95 @@
+"""The small-signal values at the operating point, from the grid voltage tangents. No Qt.
+
+Each tangent says where the load line crosses the plate curve of one grid voltage (`plate_V`, and with the load line
+the plate current there) and the slope of that curve (`slope_mA_per_V`, the plate conductance, 1 / rp). The two
+tangents on either side of the operating point (the pair that brackets its plate voltage) are all that is used, so the
+values are local; the operating point has to lie between two tangents (`grid_rules.operating_between`), there is no
+extrapolation.
+
+With the operating point at plate voltage Eb, between tangent 0 (the lower plate voltage, the higher grid voltage) and
+tangent 1, and t = (Eb - plate_V0) / (plate_V1 - plate_V0):
+  grid bias        Ec = grid_V0 + t (grid_V1 - grid_V0)
+  plate resistance rp = 1 / (slope0 + t (slope1 - slope0))                        (kilohms, if the slope is positive)
+  transconductance gm = (I0 - I1) / (grid_V0 - grid_V1), where Ik is the plate current of curve k at Eb, found by
+                        running its tangent out to Eb: Ik = current_at(plate_Vk) + slopek (Eb - plate_Vk)   (mA/V)
+  amplification    mu = gm rp
+  output impedance Zout = rp in parallel with Ra (rp alone for a constant current load line)
+  unloaded gain    A = -gm Zout (= -mu Ra / (rp + Ra)); no load but the load line's own; negative: the stage inverts
+  gain from curves = (plate_V1 - plate_V0) / (grid_V1 - grid_V0), read off the two crossings alone, which should be
+                        close to A (a check on the tangents)."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from .grid_rules import operating_between
+from .load_line_model import GridTangent, LoadLine
+
+
+@dataclass(frozen=True)
+class SmallSignal:
+    """The values at an operating point; None where they can't be calculated (a slope that is not positive)."""
+
+    grid_V_first: float  # the grid voltages of the two curves the point is between: the higher one first
+    grid_V_second: float
+    grid_bias_V: float
+    plate_resistance_kohm: float | None
+    transconductance_mA_per_V: float | None
+    amplification_factor: float | None
+    output_impedance_kohm: float | None
+    unloaded_gain: float | None
+    gain_from_curves: float | None
+
+
+def bracketing(points: list[GridTangent], plate_V: float) -> tuple[GridTangent, GridTangent] | None:
+    """The two neighboring tangents that the plate voltage is between (on one counts), or None if there are none."""
+    ordered = sorted(points, key=lambda point: point.plate_V)
+    for first, second in zip(ordered, ordered[1:]):
+        if first.plate_V <= plate_V <= second.plate_V and first.plate_V < second.plate_V:
+            return first, second
+
+    return None
+
+
+def _parallel(a: float, b: float) -> float:
+    return a * b / (a + b)
+
+
+def small_signal(line: LoadLine, plate_V: float) -> SmallSignal | None:
+    """The small-signal values at the operating point at this plate voltage, or None if it is not between two grid
+    voltage tangents of the line."""
+    if not operating_between(line.grid_tangents, plate_V):
+        return None
+
+    pair = bracketing(line.grid_tangents, plate_V)
+    if pair is None:
+        return None
+
+    first, second = pair
+    t = (plate_V - first.plate_V) / (second.plate_V - first.plate_V)
+    grid_bias = first.grid_V + t * (second.grid_V - first.grid_V)
+    slope = first.slope_mA_per_V + t * (second.slope_mA_per_V - first.slope_mA_per_V)
+    grid_step = first.grid_V - second.grid_V  # (positive: the grid voltage falls along the load line)
+    current_first = line.current_at(first.plate_V) + first.slope_mA_per_V * (plate_V - first.plate_V)
+    current_second = line.current_at(second.plate_V) + second.slope_mA_per_V * (plate_V - second.plate_V)
+    gm = (current_first - current_second) / grid_step if grid_step else None
+    from_curves = (second.plate_V - first.plate_V) / (second.grid_V - first.grid_V) if grid_step else None
+    rp = 1.0 / slope if slope > 0 else None
+    mu = gm * rp if gm is not None and rp is not None else None
+    if rp is None:
+        zout = None
+    elif line.is_constant_current():
+        zout = rp
+    else:
+        zout = _parallel(rp, line.ra_kohm)
+
+    gain = -gm * zout if gm is not None and zout is not None else None
+    return SmallSignal(
+            grid_V_first=first.grid_V,
+            grid_V_second=second.grid_V,
+            grid_bias_V=grid_bias,
+            plate_resistance_kohm=rp,
+            transconductance_mA_per_V=gm,
+            amplification_factor=mu,
+            output_impedance_kohm=zout,
+            unloaded_gain=gain,
+            gain_from_curves=from_curves)

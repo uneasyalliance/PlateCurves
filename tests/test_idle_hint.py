@@ -18,7 +18,9 @@ line.operating_point_plate_V = 200.0
 check(idle_hint(Document(axes=cal, load_line=line), image_open=True) == STR.HINT_LOAD_LINE,
       "the grid tangents and the operating point come in either order: the hint does not change")
 # the requirement of the calculations: an operating point between two grid voltage tangents
-tangents = [GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.2), GridTangent(grid_V=-2.0, plate_V=250.0, slope_mA_per_V=0.2)]
+tangents = [
+    GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.2),
+    GridTangent(grid_V=-2.0, plate_V=250.0, slope_mA_per_V=0.2)]
 gridded = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
 gridded.grid_tangents = list(tangents)
 check(idle_hint(Document(axes=cal, load_line=gridded), image_open=True) == STR.HINT_LOAD_LINE, "no operating point")

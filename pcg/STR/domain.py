@@ -4,6 +4,9 @@ frame may be a template in `general.py`. Groups are labeled with comments; what 
 the end.
 Phrases are whole strings with {named} fields, never fragments to be glued together."""
 
+from decimal import Decimal as _Decimal
+from math import log10 as _log10
+
 # ---- The application
 APP_NAME = "Plate Curve Grapher"
 APP_TITLE = "{app}{name}{suffix}"  # window title: program name, " — file name", " (modified)"
@@ -63,6 +66,8 @@ UNIT_MILLIAMP = "mA"
 UNIT_WATT = "W"
 UNIT_OHM = "\u03a9"
 UNIT_KILOHM = "k" + UNIT_OHM
+UNIT_MA_PER_V = "mA/V"
+UNIT_DECIBEL = "dB"
 
 
 def quantity(number: float | str, unit: str) -> str:
@@ -85,6 +90,26 @@ def watts(number: float | str) -> str:
 
 def kilohms(number: float | str) -> str:
     return quantity(number, UNIT_KILOHM)
+
+
+def significant(number: float) -> str:
+    """A calculated number with three significant figures, without an exponent: 62500, 0.0123, -32.5."""
+    rounded = _Decimal(format(number, ".3g"))
+    return "0" if rounded == 0 else format(rounded, "f")
+
+
+def gain(ratio: float) -> str:
+    """A voltage gain as the amplification factor and in decibels on one line: "-32.5 (30.2 dB)" (the decibels are
+    of the size of the gain; the minus sign says the stage inverts). A gain of 0 has no decibels."""
+    if ratio == 0:
+        return significant(ratio)
+
+    return f"{significant(ratio)} ({significant(20 * _log10(abs(ratio)))} {UNIT_DECIBEL})"
+
+
+def curves_between(first_grid_V: float, second_grid_V: float) -> str:
+    """The grid voltages of the two curves an operating point is between: "-4 V, -6 V"."""
+    return READOUT_CURVES_VALUE.format(first=volts(first_grid_V), second=volts(second_grid_V))
 
 
 # ---- Axes: names
@@ -298,8 +323,19 @@ READOUT_HEADING_OPERATING = "Operating Point"
 READOUT_RA = "Ra"
 READOUT_B_PLUS = "B+"
 READOUT_CONSTANT_CURRENT = "Constant current"
-READOUT_VP = "Vp"
-READOUT_IP = "Ip"
+READOUT_VP = "Eb"
+READOUT_IP = "Ib"
+READOUT_HEADING_SMALL_SIGNAL = "Small-Signal Values"
+READOUT_CURVES = "Between curves"
+READOUT_CURVES_VALUE = "{first}, {second}"
+READOUT_EC = "Ec"
+READOUT_RP = "rp"
+READOUT_GM = "gm"
+READOUT_MU = "\u03bc"
+READOUT_ZOUT = "Zout"
+READOUT_UNLOADED_GAIN = "Unloaded gain"
+READOUT_CURVE_GAIN = "Gain from curves"
+READOUT_UNAVAILABLE = "\u2014"
 LOAD_LINE_TAG_RESISTOR = "Rp = {ra}"
 LOAD_LINE_TAG_CURRENT = "Ip = {current}"
 LIMIT_TAG_POWER = "{watts} max"
