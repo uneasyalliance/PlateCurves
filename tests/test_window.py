@@ -10,6 +10,7 @@ from helpers import limits
 from qt_stubs import MSGS, FakeImage, PF, QFileDialog, QMessageBox
 
 import pcg.main_window as mw
+from pcg import text
 from pcg.axis_calibration import AxisCalibration as AC
 from pcg.load_line_model import LoadLine
 from pcg.document import Document
@@ -225,7 +226,7 @@ print("unsaved changes: ok")
 w = make_window(S.TEMPLATE, modified=False, title_name="g.png")
 w._maybe_save = lambda: True
 w.close_file()
-assert w.mode_id == S.EMPTY and w.doc == Document() and w.image is None and w.f.status[-1] == mw.EMPTY_MESSAGE
+assert w.mode_id == S.EMPTY and w.doc == Document() and w.image is None and w.f.status[-1] == text.MSG_EMPTY
 assert ("cancel", None) in w.f.calls and "forget" in w.f.calls
 w = make_window(S.EMPTY, axes=None)
 w.close_file()  # nothing open: nothing happens

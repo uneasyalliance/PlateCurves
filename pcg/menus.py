@@ -112,41 +112,44 @@ class AppMenus:
 
         # "Load Line" menu: DC load line items (Template and Load Line modes)
         self._load_line_top_menu = load_menu = mb.addMenu(text.MENU_LOAD_LINE)
-        self._load_line_menu = load_menu.addMenu("Draw DC Load Line")
-        self._add(menu=self._load_line_menu, text="Resistor Loaded", slot=w.draw_resistor_load_line)
-        self._add(menu=self._load_line_menu, text="Constant Current", slot=w.draw_constant_current_load_line)
+        self._load_line_menu = load_menu.addMenu(text.MENU_DRAW_LOAD_LINE)
+        self._add(menu=self._load_line_menu, text=text.MENU_DRAW_RESISTOR, slot=w.draw_resistor_load_line)
+        self._add(
+                menu=self._load_line_menu,
+                text=text.MENU_DRAW_CONSTANT_CURRENT,
+                slot=w.draw_constant_current_load_line)
         # Same idea as "Define axes": a plain disabled item stands in for the submenu when
         # drawing isn't available.
-        self._draw_off_act = QAction("Draw DC Load Line", w)
+        self._draw_off_act = QAction(text.MENU_DRAW_LOAD_LINE, w)
         self._draw_off_act.setEnabled(False)
         load_menu.addAction(self._draw_off_act)
-        self._clear_load_line_act = self._add(menu=load_menu, text="Delete DC load line", slot=w.clear_load_line)
+        self._clear_load_line_act = self._add(menu=load_menu, text=text.MENU_DELETE_LOAD_LINE, slot=w.clear_load_line)
         load_menu.addSeparator()
         self._select_operating_act = self._add(
                 menu=load_menu,
-                text="Select operating point",
+                text=text.MENU_OPERATING_SELECT,
                 slot=w.select_operating_point)
         self._operating_by_current_act = self._add(
                 menu=load_menu,
-                text="Set operating point by current...",
+                text=text.MENU_OPERATING_BY_CURRENT,
                 slot=w.set_operating_point_by_current)
         self._remove_operating_act = self._add(
                 menu=load_menu,
-                text="Remove operating point",
+                text=text.MENU_OPERATING_REMOVE,
                 slot=w.remove_operating_point)
         load_menu.addSeparator()
-        self._mark_grid_act = self._add(menu=load_menu, text="Mark grid tangents...", slot=w.mark_grid_tangents)
-        self._done_grid_act = self._add(menu=load_menu, text="Done marking grid tangents", slot=w.finish_marking_grid)
+        self._mark_grid_act = self._add(menu=load_menu, text=text.MENU_GRID_MARK, slot=w.mark_grid_tangents)
+        self._done_grid_act = self._add(menu=load_menu, text=text.MENU_GRID_DONE, slot=w.finish_marking_grid)
         self._cancel_grid_act = self._add(
                 menu=load_menu,
-                text="Cancel marking grid tangents",
+                text=text.MENU_GRID_CANCEL,
                 slot=w.cancel_marking_grid)
         self._grid_labels_act = self._add(
                 menu=load_menu,
-                text="Show grid tangent labels",
+                text=text.MENU_GRID_LABELS,
                 slot=w.toggle_grid_labels)
         self._grid_labels_act.setCheckable(True)
-        self._remove_grid_act = self._add(menu=load_menu, text="Remove grid tangents", slot=w.remove_grid_tangents)
+        self._remove_grid_act = self._add(menu=load_menu, text=text.MENU_GRID_REMOVE_ALL, slot=w.remove_grid_tangents)
 
         self._view_menu = view_menu = mb.addMenu(text.MENU_VIEW)
         self._add(

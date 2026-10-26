@@ -1,6 +1,7 @@
 """File kinds: everything that differs between the kinds of file the program opens / saves."""
 from dataclasses import dataclass
 
+from . import text
 from .mode_id import ModeId
 
 # Fields every saved file must contain. All the other fields a file can hold have a default
@@ -38,33 +39,33 @@ class FileKind:
 
 IMAGE_FILE = FileKind(
         key="image",
-        description="an image",
+        description=text.KIND_IMAGE_DESCRIPTION,
         ext="",
-        file_filter="Images (*.jpg *.jpeg *.png *.gif *.bmp *.tif *.tiff *.webp)",
+        file_filter=text.KIND_IMAGE_FILTER,
         format="",
-        open_title="Import graph image",
+        open_title=text.KIND_IMAGE_OPEN,
         shortcut="Ctrl+I",
         save_title="",
         open_mode=ModeId.TEMPLATE)
 TEMPLATE_FILE = FileKind(
         key="template",
-        description="a template",
+        description=text.KIND_TEMPLATE_DESCRIPTION,
         ext=".pcg_tmpl",
-        file_filter="Plate Graph Template (*.pcg_tmpl)",
+        file_filter=text.KIND_TEMPLATE_FILTER,
         format="plate-graph-template",
-        open_title="Load graph template",
+        open_title=text.KIND_TEMPLATE_OPEN,
         shortcut="Ctrl+L",
-        save_title="Save Graph Template",
+        save_title=text.KIND_TEMPLATE_SAVE,
         open_mode=ModeId.LOAD_LINE)
 GRAPH_FILE = FileKind(
         key="graph",
-        description="a load line graph",
+        description=text.KIND_GRAPH_DESCRIPTION,
         ext=".pcg",
-        file_filter="Plate Curve Graph (*.pcg)",
+        file_filter=text.KIND_GRAPH_FILTER,
         format="plate-curve-graph",
-        open_title="Open load line graph",
+        open_title=text.KIND_GRAPH_OPEN,
         shortcut="Ctrl+O",
-        save_title="Save Load Line Graph",
+        save_title=text.KIND_GRAPH_SAVE,
         open_mode=ModeId.LOAD_LINE,
         has_load_line=True)
 OPEN_KINDS = (IMAGE_FILE, TEMPLATE_FILE, GRAPH_FILE)  # order of the File menu items

@@ -27,7 +27,7 @@ from .dialogs import ask_numbers, ask_save_template_first
 from .display import Background
 from .electrical_limits import ELECTRICAL_LIMITS, ElectricalLimit
 from .filekinds import GRAPH_FILE, TEMPLATE_FILE, FileKind
-from . import labels
+from . import labels, text
 from .gauge_geometry import Gauge
 from .geometry import axis_value_decimals, fmt_fixed
 from .graph_data import graph_data_text
@@ -711,35 +711,35 @@ class LoadLineMode(ImageMode):
         if tick is not None:  # on a grid tangent: its commands (and the operating point's, if it is there too)
             entries: list[MenuEntry | None] = []
             if tool.near_operating_point(here):
-                entries += [MenuEntry("Remove operating point", self.remove_operating_point), None]
+                entries += [MenuEntry(text.MENU_OPERATING_REMOVE, self.remove_operating_point), None]
             entries += [
-                    MenuEntry("Move this grid tangent", lambda: grid.start_move(tick)),
-                    MenuEntry("Remove this grid tangent", lambda: grid.remove_point(tick))]
+                    MenuEntry(text.MENU_GRID_MOVE, lambda: grid.start_move(tick)),
+                    MenuEntry(text.MENU_GRID_REMOVE, lambda: grid.remove_point(tick))]
             return entries
 
         if not tool.near(here):
             return None
 
-        entries = [MenuEntry("Set operating point", lambda: tool.set_operating_here(here))]
+        entries = [MenuEntry(text.MENU_OPERATING_SET, lambda: tool.set_operating_here(here))]
         if tool.near_operating_point(here):
-            entries.append(MenuEntry("Remove operating point", self.remove_operating_point))
+            entries.append(MenuEntry(text.MENU_OPERATING_REMOVE, self.remove_operating_point))
         line = self.host.doc.load_line
         if line is None or not line.grid_tangents:  # (one point at a time only once there are points to add to)
-            entries.append(MenuEntry("Mark grid tangents...", self.mark_grid_tangents))
+            entries.append(MenuEntry(text.MENU_GRID_MARK, self.mark_grid_tangents))
         else:
-            entries.append(MenuEntry("Add grid tangent here", lambda: grid.start_add(here)))
+            entries.append(MenuEntry(text.MENU_GRID_ADD, lambda: grid.start_add(here)))
             entries.append(
                     MenuEntry(
-                            "Show grid tangent labels",
+                            text.MENU_GRID_LABELS,
                             self.toggle_grid_labels,
                             checked=line.grid_labels_shown))
 
         entries.append(
                 MenuEntry(
-                        "Show load line label",
+                        text.MENU_LOAD_LINE_LABEL,
                         lambda: self.toggle_label_shown(LOAD_LINE_LABEL),
                         checked=labels.is_shown(doc=self.host.doc, ref=LOAD_LINE_LABEL)))
-        entries.append(MenuEntry("Delete DC load line", self.clear_load_line))
+        entries.append(MenuEntry(text.MENU_DELETE_LOAD_LINE, self.clear_load_line))
         return entries
 
     def hover(self, scene_pt: QPointF) -> str | None:

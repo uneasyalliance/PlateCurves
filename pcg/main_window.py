@@ -52,7 +52,6 @@ from .recent import RecentFiles
 from .style import Z_IMAGE
 
 MENU_ZOOM_STEP = 1.25  # View > Zoom in multiplies the zoom by this, Zoom out divides by it
-EMPTY_MESSAGE = "File > Import graph image to begin, or File > Load graph template."
 
 
 class MainWindow(QMainWindow):
@@ -85,7 +84,7 @@ class MainWindow(QMainWindow):
         self.menus = AppMenus(self)
         self.menus.rebuild_recent(self.recent.paths)
         self._update_menu_state()  # also decides which menus are on the menu bar
-        self.statusBar().showMessage(EMPTY_MESSAGE)
+        self.statusBar().showMessage(text.MSG_EMPTY)
         self._update_title()
 
     # ------------------------------------------------- What the tools use (their "host")
@@ -167,7 +166,7 @@ class MainWindow(QMainWindow):
         self.doc = Document()
         self.set_mode(ModeId.EMPTY)
         self._update_title()
-        self.statusBar().showMessage(EMPTY_MESSAGE)
+        self.statusBar().showMessage(text.MSG_EMPTY)
 
     def _can_save_as(self) -> bool:
         return self.mode.can_save_as()
@@ -343,7 +342,7 @@ class MainWindow(QMainWindow):
         self._set_image(img)
         self.set_mode(IMAGE_FILE.open_mode)  # a graphics file opens into Template mode
         self.recent.add(path)
-        self.statusBar().showMessage("Image imported. Next: Graph > Define axes.")
+        self.statusBar().showMessage(text.MSG_IMAGE_IMPORTED)
 
     def _open_saved(self, kind: FileKind, path: str) -> None:
         """Open a template or a .pcg graph file (kind says which)."""
@@ -363,7 +362,7 @@ class MainWindow(QMainWindow):
             self.redraw_overlays()
             self.set_mode(kind.open_mode)  # templates and .pcg files open into Load Line mode
             self.recent.add(path)
-            self.statusBar().showMessage(f"{kind.key.capitalize()} opened: {path}")
+            self.statusBar().showMessage(text.OPENED.format(kind=kind.key.capitalize(), path=path))
         except Exception as exc:  # a bug in the program, not a bad file: say where
             report_display_error(
                     parent=self,

@@ -27,6 +27,14 @@ MENU_FIT_TO_WINDOW = "Fit to Window"
 MENU_HELP_MOUSE = "Mouse"
 MENU_HELP_KEYBOARD = "Keyboard"
 
+# ---- File kinds: images and templates
+KIND_IMAGE_DESCRIPTION = "an image"
+KIND_IMAGE_FILTER = "Images (*.jpg *.jpeg *.png *.gif *.bmp *.tif *.tiff *.webp)"
+KIND_IMAGE_OPEN = "Import graph image"
+KIND_TEMPLATE_DESCRIPTION = "a template"
+KIND_TEMPLATE_OPEN = "Load graph template"
+KIND_TEMPLATE_SAVE = "Save Graph Template"
+
 # ---- Window title
 TITLE_MODIFIED = " (modified)"
 TITLE_NAME = " — {name}"  # after the program's name
@@ -45,6 +53,7 @@ FILE_PROBLEM_LINE = "  - {problem}"
 FILE_DATA_UNUSABLE = "The file's data could not be used: {detail}"
 PROGRAM_ERROR = "Unexpected program error: {error}\n(in {function}, line {line})"
 OPEN_RECENT_MISSING = "This file no longer exists:\n{path}"
+OPENED = "{kind} opened: {path}"
 
 # ---- The image a file refers to
 IMPORT_FAILED_TITLE = "Import failed"

@@ -18,5 +18,37 @@ ABOUT_TEXT = (
 SAVE_TEMPLATE_TITLE = "Save template?"
 SAVE_TEMPLATE_ASK = "{name} has been modified.\nSave as template before drawing load line?"
 
-# ---- Menu bar
+# ---- File kinds: templates and load line graphs
+KIND_TEMPLATE_FILTER = "Plate Graph Template (*.pcg_tmpl)"
+KIND_GRAPH_DESCRIPTION = "a load line graph"
+KIND_GRAPH_FILTER = "Plate Curve Graph (*.pcg)"
+KIND_GRAPH_OPEN = "Open load line graph"
+KIND_GRAPH_SAVE = "Save Load Line Graph"
+
+# ---- Status line
+MSG_EMPTY = "File > Import graph image to begin, or File > Load graph template."
+MSG_IMAGE_IMPORTED = "Image imported. Next: Graph > Define axes."
+
+# ---- Load Line menu and right-click menu: the load line
 MENU_LOAD_LINE = "&Load Line"
+MENU_DRAW_LOAD_LINE = "Draw DC Load Line"
+MENU_DRAW_RESISTOR = "Resistor Loaded"
+MENU_DRAW_CONSTANT_CURRENT = "Constant Current"
+MENU_DELETE_LOAD_LINE = "Delete DC load line"
+MENU_LOAD_LINE_LABEL = "Show load line label"
+
+# ---- Load Line menu and right-click menu: the operating point
+MENU_OPERATING_SELECT = "Select operating point"
+MENU_OPERATING_SET = "Set operating point"
+MENU_OPERATING_BY_CURRENT = "Set operating point by current..."
+MENU_OPERATING_REMOVE = "Remove operating point"
+
+# ---- Load Line menu and right-click menu: grid tangents
+MENU_GRID_MARK = "Mark grid tangents..."
+MENU_GRID_DONE = "Done marking grid tangents"
+MENU_GRID_CANCEL = "Cancel marking grid tangents"
+MENU_GRID_LABELS = "Show grid tangent labels"
+MENU_GRID_REMOVE_ALL = "Remove grid tangents"
+MENU_GRID_ADD = "Add grid tangent here"
+MENU_GRID_MOVE = "Move this grid tangent"
+MENU_GRID_REMOVE = "Remove this grid tangent"
