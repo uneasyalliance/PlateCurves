@@ -39,9 +39,11 @@ BTN_DONE = "Done"
 BTN_ACCEPT = "Accept"
 
 # ---- File kinds: images and templates
+KIND_IMAGE_NAME = "image"
 KIND_IMAGE_DESCRIPTION = "an image"
 KIND_IMAGE_FILTER = "Images (*.jpg *.jpeg *.png *.gif *.bmp *.tif *.tiff *.webp)"
 KIND_IMAGE_OPEN = "Import graph image"
+KIND_TEMPLATE_NAME = "template"
 KIND_TEMPLATE_DESCRIPTION = "a template"
 KIND_TEMPLATE_OPEN = "Load graph template"
 KIND_TEMPLATE_SAVE = "Save Graph Template"

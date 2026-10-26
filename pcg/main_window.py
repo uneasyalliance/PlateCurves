@@ -362,7 +362,7 @@ class MainWindow(QMainWindow):
             self.redraw_overlays()
             self.set_mode(kind.open_mode)  # templates and .pcg files open into Load Line mode
             self.recent.add(path)
-            self.statusBar().showMessage(text.OPENED.format(kind=kind.key.capitalize(), path=path))
+            self.statusBar().showMessage(text.OPENED.format(kind=kind.name.capitalize(), path=path))
         except Exception as exc:  # a bug in the program, not a bad file: say where
             report_display_error(
                     parent=self,

@@ -60,4 +60,61 @@ for file in sorted(os.listdir(root)):
                 if (file, value) not in ALLOWED:
                     check(False, f"pcg/{file}:{lit.lineno}: wording in the code: {value!r}")
 
+
+# ---------------------------------------------------------------- every other literal is a known exception
+# Not wording, by kind: units, symbols, file keys and paths named in messages, shortcuts, file formats, style sheets,
+# settings names. (The values of Enum members, such as the mode ids, are skipped.) Anything new that is not an
+# identifier-like name has to be added here on purpose.
+WHOLE_FILES = {"style.py", "shortcuts.py"}  # colors and key codes
+EXCEPTIONS = {
+    "constants.py": {"\u03a9"},  # the ohm sign
+    "dialogs.py": {"color: #b00020;"},
+    "electrical_limits.py": {"W", "V", "mA"},  # units
+    "file_validation.py": {
+        "axes x_title", "axes y_title", "load_line label", " label", ": shown", "load_line grid_tangents[",
+        "axes: visible", "load_line: grid_labels_shown"},  # the file's own keys, named in a problem
+    "filekinds.py": {"Ctrl+I", "Ctrl+L", "Ctrl+O", ".pcg_tmpl", "plate-graph-template", ".pcg", "plate-curve-graph"},
+    "files.py": {"utf-8"},
+    "overlay.py": {".10g"},
+    "recent.py": {"PlateCurveGrapher", "recentFiles"},
+    "grid_panel.py": {"gridPanel", "#b35c00", "#c00000", "color: ", "; font-weight: bold;"}}
+EXCEPTION_PREFIXES = {  # style sheet pieces
+    "graph_view.py": ("QLabel {",),
+    "grid_panel.py": ("QFrame#", "; }QLabel", "; color: white")}
+
+
+def docstring_ids(tree: ast.AST) -> set[int]:
+    """The ids of the docstrings, and of the values of Enum members (ids such as a mode's name, not wording)."""
+    ids = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ClassDef) and any("Enum" in ast.unparse(base) for base in node.bases):
+            for member in node.body:
+                if isinstance(member, ast.Assign) and isinstance(member.value, ast.Constant):
+                    ids.add(id(member.value))
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.FunctionDef, ast.ClassDef)) and node.body:
+            first = node.body[0]
+            if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant):
+                ids.add(id(first.value))
+    return ids
+
+
+for file in sorted(os.listdir(root)):
+    if not file.endswith(".py") or file in WHOLE_FILES:
+        continue
+    with open(os.path.join(root, file), encoding="utf-8") as f:
+        tree = ast.parse(f.read())
+    skip = docstring_ids(tree)
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in skip):
+            continue
+        value = node.value
+        if not has_letters(value) or (value.isidentifier() and (value.islower() or "_" in value)):
+            continue  # a name (a key, an attribute), or no letters at all (symbols, separators)
+
+        if value in EXCEPTIONS.get(file, ()) or value.startswith(EXCEPTION_PREFIXES.get(file, ("\0",))):
+            continue
+
+        check(False, f"pcg/{file}:{node.lineno}: a literal that is not in pcg/text or the exceptions: {value!r}")
+
 check.finish()

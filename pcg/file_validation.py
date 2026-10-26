@@ -62,7 +62,7 @@ def _wrong_format(data: JsonDict, kind: FileKind) -> list[str] | None:
         return [
                 text.FILE_WRONG_KIND.format(
                         other=other.description,
-                        kind=kind.key,
+                        kind=kind.name,
                         fmt=fmt,
                         expected=kind.format)]
 

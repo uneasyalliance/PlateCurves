@@ -20,6 +20,7 @@ SAVE_TEMPLATE_ASK = "{name} has been modified.\nSave as template before drawing 
 
 # ---- File kinds: templates and load line graphs
 KIND_TEMPLATE_FILTER = "Plate Graph Template (*.pcg_tmpl)"
+KIND_GRAPH_NAME = "graph"
 KIND_GRAPH_DESCRIPTION = "a load line graph"
 KIND_GRAPH_FILTER = "Plate Curve Graph (*.pcg)"
 KIND_GRAPH_OPEN = "Open load line graph"
@@ -152,11 +153,25 @@ LABEL_BACKGROUND = "Label background"
 LABELS_ALL_BACKGROUNDS = "Change all labels background"
 GRAPH_DATA_SHOW = "Show graph data"
 LABEL_MSG_MOVED = "{label} moved."
+BACKGROUND_OPAQUE = "Opaque"
+BACKGROUND_TRANSLUCENT = "Translucent"
+BACKGROUND_TRANSPARENT = "Transparent"
 LABEL_MSG_SHOWN = "{label} shown."
 LABEL_MSG_HIDDEN = "{label} hidden."
 LABEL_MSG_BACKGROUND = "{label} background set to {background}."
 LABELS_MSG_BACKGROUNDS_SET = "All label backgrounds set to {background}."
 LABELS_MSG_BACKGROUNDS_ALREADY = "All label backgrounds are already {background}."
+
+
+def background_name(value: str, capital: bool) -> str:
+    """The name of a label background (`value` is Background.value: "opaque", "translucent" or "transparent"), as the
+    menus write it ("Opaque") or the messages ("opaque")."""
+    names = {
+            "opaque": BACKGROUND_OPAQUE,
+            "translucent": BACKGROUND_TRANSLUCENT,
+            "transparent": BACKGROUND_TRANSPARENT}
+    return names[value] if capital else names[value].lower()
+
 
 # ---- Load line: drawing and deleting
 LOAD_LINE_RESISTOR_TITLE = "Resistor Loaded DC Load Line"
@@ -248,7 +263,7 @@ GRID_PANEL_ROW_KEYS = "Keys"
 GRID_PANEL_POINTS = "Points marked: {count}"
 
 # ---- Load line: readings and labels drawn on the graph
-LOAD_LINE_READING = "{volts} V,  {ma} mA"
+POINT_READING = "{volts} V,  {ma} mA"  # a point on the graph, and the operating point
 LOAD_LINE_READING_CORNER = "Vp = {volts} V   Ip = {ma} mA"
 LOAD_LINE_TAG_RESISTOR = "Rp = {ra:g} k{ohm}"
 LOAD_LINE_TAG_CURRENT = "Ip = {current:g} mA"

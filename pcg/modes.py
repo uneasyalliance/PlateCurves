@@ -272,7 +272,9 @@ class ImageMode(EmptyMode):
         volts, ma = a.to_data(px=sx, py=sy)
         dec_v = axis_value_decimals(a=a.x0, b=a.x1)
         dec_i = axis_value_decimals(a=a.y0, b=a.y1)
-        return f"{fmt_fixed(v=volts, decimals=dec_v)} V,  {fmt_fixed(v=ma, decimals=dec_i)} mA"
+        return text.POINT_READING.format(
+                volts=fmt_fixed(v=volts, decimals=dec_v),
+                ma=fmt_fixed(v=ma, decimals=dec_i))
 
     def hover(self, scene_pt: QPointF) -> str | None:
         return self._voltage_current_tooltip_text(scene_pt)
@@ -316,7 +318,7 @@ class ImageMode(EmptyMode):
 
     def _background_entry(self, background: Background) -> MenuEntry:
         return MenuEntry(
-                background.value.capitalize(),
+                text.background_name(value=background.value, capital=True),
                 lambda: self.set_all_label_backgrounds(background))
 
     def _label_backgrounds_entry(self) -> MenuEntry:
@@ -388,7 +390,7 @@ class ImageMode(EmptyMode):
 
     def _label_background_entry(self, ref: LabelRef, background: Background, current: Background) -> MenuEntry:
         return MenuEntry(
-                background.value.capitalize(),
+                text.background_name(value=background.value, capital=True),
                 lambda: self.set_label_background(ref=ref, background=background),
                 checked=background is current)
 
@@ -469,7 +471,8 @@ class ImageMode(EmptyMode):
             return
 
         labels.set_background(doc=host.doc, ref=ref, new=background)
-        host.commit(message=text.LABEL_MSG_BACKGROUND.format(label=labels.name(ref), background=background.value))
+        name = text.background_name(value=background.value, capital=False)
+        host.commit(message=text.LABEL_MSG_BACKGROUND.format(label=labels.name(ref), background=name))
 
     def set_all_label_backgrounds(self, background: Background) -> None:
         """Give every label the same background."""
@@ -477,10 +480,11 @@ class ImageMode(EmptyMode):
         if host.doc.axes is None:
             return
 
+        name = text.background_name(value=background.value, capital=False)
         if host.doc.set_label_backgrounds(background):
-            host.commit(message=text.LABELS_MSG_BACKGROUNDS_SET.format(background=background.value))
+            host.commit(message=text.LABELS_MSG_BACKGROUNDS_SET.format(background=name))
         else:
-            host.show_message(text.LABELS_MSG_BACKGROUNDS_ALREADY.format(background=background.value))
+            host.show_message(text.LABELS_MSG_BACKGROUNDS_ALREADY.format(background=name))
 
     def start_load_line(self) -> bool:
         return self.host.image is not None and self.host.doc.axes is not None

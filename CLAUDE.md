@@ -82,7 +82,9 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   name is used). No alias constants for wording (use `text.NAME` directly, in the code and in tests). A test that checks
   the exact expected wording uses a literal string; a test that checks "this message was shown" in a conceptual sense uses
   `text.NAME`. `tests/test_no_literal_text.py` finds wording left in the code (a literal passed straight to a message
-  box, menu, label, status line or popup); exceptions: file keys and other names that are data, not wording.
+  box, menu, label, status line or popup); it also lists every other literal, so a
+  new one fails unless it is added on purpose to its list of exceptions (units, the ohm sign, the file's own keys, shortcuts,
+  file formats, style sheets, settings names, mode ids).
 - A constant used by one module is defined in that module (e.g. `NEAR_LINE_PIXELS` in `load_line_tool`,
   `ZOOM_MAX` in `graph_view`, `AUTO_ZOOM` in `axis_tool`); `constants.py` keeps only shared ones
   (`OHM`, `VERSION`, `WINDOW_FRAME_HEIGHT`; the axis unit names "Plate Volts" / "Plate milliamps" are wording, in `text`); `MARKER_SIZE` and `PICK_CURSOR_SIZE` are in `style.py`.

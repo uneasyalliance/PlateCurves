@@ -15,8 +15,8 @@ REQUIRED_KEYS = (
 
 @dataclass(frozen=True)
 class FileKind:
-    key: str  # short id ("image", "template", "graph"): used in messages and as the
-              # key in Document.file_paths
+    key: str  # short id ("image", "template", "graph"): the key in Document.file_paths
+    name: str  # the word for this kind of file in messages
     description: str  # used when a file of another kind is opened: "a template"
     ext: str  # default file extension ("" for images)
     file_filter: str  # file dialog filter (the open dialog adds "All files")
@@ -39,6 +39,7 @@ class FileKind:
 
 IMAGE_FILE = FileKind(
         key="image",
+        name=text.KIND_IMAGE_NAME,
         description=text.KIND_IMAGE_DESCRIPTION,
         ext="",
         file_filter=text.KIND_IMAGE_FILTER,
@@ -49,6 +50,7 @@ IMAGE_FILE = FileKind(
         open_mode=ModeId.TEMPLATE)
 TEMPLATE_FILE = FileKind(
         key="template",
+        name=text.KIND_TEMPLATE_NAME,
         description=text.KIND_TEMPLATE_DESCRIPTION,
         ext=".pcg_tmpl",
         file_filter=text.KIND_TEMPLATE_FILTER,
@@ -59,6 +61,7 @@ TEMPLATE_FILE = FileKind(
         open_mode=ModeId.LOAD_LINE)
 GRAPH_FILE = FileKind(
         key="graph",
+        name=text.KIND_GRAPH_NAME,
         description=text.KIND_GRAPH_DESCRIPTION,
         ext=".pcg",
         file_filter=text.KIND_GRAPH_FILTER,

@@ -78,7 +78,7 @@ def load_saved_document(parent: QWidget, kind: FileKind, path: str) -> tuple[Doc
                 parent,
                 text.OPEN_FAILED_TITLE,
                 text.OPEN_FAILED.format(
-                        kind=kind.key,
+                        kind=kind.name,
                         path=path,
                         detail=detail))
 
@@ -131,7 +131,7 @@ def report_display_error(
             parent,
             text.OPEN_FAILED_TITLE,
             text.OPEN_FAILED_DISPLAY.format(
-                    kind=kind.key,
+                    kind=kind.name,
                     path=path,
                     error=f"{type(exc).__name__}: {exc}",
                     function=frame.name,
@@ -150,7 +150,7 @@ def write_document(
             json.dump(doc.to_dict(kind), f, indent=2)
             f.write("\n")
     except OSError as exc:
-        QMessageBox.warning(parent, text.SAVE_FAILED_TITLE, text.SAVE_FAILED.format(kind=kind.key, detail=exc))
+        QMessageBox.warning(parent, text.SAVE_FAILED_TITLE, text.SAVE_FAILED.format(kind=kind.name, detail=exc))
         return False
 
     return True
