@@ -1,5 +1,6 @@
 """Tests of the wording package (pcg/text): the names are unique across its modules, every name is used somewhere in
-pcg/, every template's fields are plain names, and a few texts come out right. No Qt."""
+pcg/, every template's fields are plain names and it formats with just those, and the functions that assemble
+wording (plurals, capitals) give the right texts. No Qt."""
 import inspect
 import os
 import re
@@ -52,6 +53,16 @@ for name in seen:
         fields = [field for _, field, _, _ in formatter.parse(value) if field is not None]
         check(all(re.fullmatch(r"[a-z_]+", field) for field in fields), f"{name}: fields must be plain names {fields}")
 
+# ---------------------------------------------------------------- every template formats with just the fields it names
+for name in seen:
+    value = getattr(text, name)
+    if isinstance(value, str):
+        values = {field: (1 if spec else "x") for _, field, spec, _ in formatter.parse(value) if field is not None}
+        try:
+            check("{" not in value.format(**values), f"{name}: a field was left unfilled")
+        except (KeyError, IndexError, ValueError) as error:
+            check(False, f"{name}: does not format with its own fields ({error!r})")
+
 # ---------------------------------------------------------------- every name is used outside the package
 root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pcg")
 sources = []
@@ -71,13 +82,17 @@ for name in seen:
     inside = len(re.findall(r"\b" + name + r"\b", package)) > 1  # (a function of the package builds on it)
     check(re.search(r"\btext\." + name + r"\b", used) or inside, f"{name} is not used anywhere in pcg/")
 
-# ---------------------------------------------------------------- a few texts
-check(text.TITLE_NAME.format(name="a.pcg") == " — a.pcg", "title name")
-check(text.APP_TITLE.format(app=text.APP_NAME, name="", suffix="") == "Plate Curve Grapher", "title")
-check(text.OPEN_FAILED.format(kind="graph", path="/x", detail="bad") == "Could not open graph:\n/x\n\nbad",
-      "open failed")
-check(text.UNSAVED_ASK_DISCARD.format(name="G", reason="without a DC load line")
-      == "G has been modified, but can't be saved without a DC load line.\nDiscard your changes?", "unsaved")
+# ---------------------------------------------------------------- the functions that assemble wording
+check(text.limit_description(name=text.LIMIT_POWER_NAME, noun=text.LIMIT_NOUN_CURVE) == "Max power curve", "limit")
+check(text.limit_description(name=text.LIMIT_VOLTAGE_NAME, noun=text.LIMIT_NOUN_LINE) == "Max voltage line", "limit")
+check(text.grid_marked(count=1) == "Grid tangents marked: 1 point.", "one point is singular")
+check(text.grid_marked(count=2) == "Grid tangents marked: 2 points.", "two points are plural")
+check(text.grid_marked(count=0) == "Grid tangents marked: 0 points.", "zero points are plural")
+for value, capital, lower in (("opaque", "Opaque", "opaque"), ("translucent", "Translucent", "translucent"),
+                              ("transparent", "Transparent", "transparent")):
+    check(text.background_name(value=value, capital=True) == capital, f"{value} with a capital")
+    check(text.background_name(value=value, capital=False) == lower, f"{value} without a capital")
+
 check("PySide6" not in sys.modules, "pcg.text imports no Qt")
 
 check.finish()

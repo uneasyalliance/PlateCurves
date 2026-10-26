@@ -6,6 +6,7 @@ from qt_stubs import FakeImage, PF
 
 import pcg.load_line_tool as llt
 from pcg import text
+from pcg.constants import OHM
 from pcg.axis_calibration import AxisCalibration as AC
 from pcg.document import Document
 from pcg.load_line_model import LoadLine
@@ -47,13 +48,13 @@ tool = llt.LoadLineTool(h)
 llt.ask_numbers = lambda **k: [2.0, 300.0]
 tool.draw_resistor()
 assert h.doc.load_line == LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0) and h.doc.modified
-assert h.status[-1] == "DC load line drawn: Ra = 2 kΩ, B+ = 300 V."
+assert h.status[-1] == text.LOAD_LINE_RESISTOR_DRAWN.format(ra=2, ohm=OHM, b_plus=300)
 llt.ask_numbers = lambda **k: [5.0]
 tool.draw_constant_current()
 assert h.doc.load_line == LoadLine.constant_current(current_ma=5.0)
-assert h.status[-1] == "Constant current load line drawn at 5 mA."
+assert h.status[-1] == text.LOAD_LINE_CONSTANT_DRAWN.format(current=5)
 tool.clear()
-assert h.doc.load_line is None and h.status[-1] == "DC load line deleted."
+assert h.doc.load_line is None and h.status[-1] == text.LOAD_LINE_MSG_DELETED
 # the popups refuse a line that would not show on the graph (here 0-400 V, 0-100 mA)
 asked = []
 llt.ask_numbers = lambda **k: asked.append(k) or None
@@ -78,7 +79,7 @@ llt.ask_numbers = lambda **k: [5.0]
 h.mode.draw_constant_current_load_line()
 assert h.doc.load_line == LoadLine.constant_current(current_ma=5.0)
 h.mode.clear_load_line()
-assert h.doc.load_line is None and h.status[-1] == "DC load line deleted."
+assert h.doc.load_line is None and h.status[-1] == text.LOAD_LINE_MSG_DELETED
 n = len(h.status)
 h.mode.clear_load_line()  # nothing to clear
 assert len(h.status) == n
@@ -129,7 +130,7 @@ assert mode.operating_preview() is None
 assert mode.context_menu_entries((50, 40)) == []  # no right-click menu while picking
 mode.handle_escape()  # Esc cancels: nothing changes
 assert not tool.picking and h.picking_calls[-1] == (False, False) and h.doc.load_line.operating_point_plate_V is None
-assert h.status[-1] == "Operating point not changed." and mode.handle_escape() is False and not h.doc.modified
+assert h.status[-1] == text.OPERATING_MSG_NOT_CHANGED and mode.handle_escape() is False and not h.doc.modified
 
 mode.select_operating_point()
 pointer(h, 50, 40)
@@ -152,15 +153,16 @@ ends = ((30, 5), (70, 70))
 far_end = max(ends, key=lambda e: abs(e[0] - dot[0]) + abs(e[1] - dot[1]))
 away = [e.text for e in mode.context_menu_entries(far_end)]
 # (not on the dot)
-assert away == ["Set operating point", "Mark grid tangents...", "Show load line label", "Delete DC load line"], away
+assert away == [text.MENU_OPERATING_SET, text.MENU_GRID_MARK, text.MENU_LOAD_LINE_LABEL, text.MENU_DELETE_LOAD_LINE], \
+    away
 entries = mode.context_menu_entries((dot[0] + 2, dot[1]))
 assert [e.text for e in entries] == [
-    "Set operating point", "Remove operating point", "Mark grid tangents...", "Show load line label",
-    "Delete DC load line"]
+    text.MENU_OPERATING_SET, text.MENU_OPERATING_REMOVE, text.MENU_GRID_MARK, text.MENU_LOAD_LINE_LABEL,
+    text.MENU_DELETE_LOAD_LINE]
 mode.context_menu_entries(far_end)[0].slot()
 assert h.doc.load_line.operating_point_plate_V is not None and h.doc.load_line.operating_point_plate_V != point
 entries[1].slot()
-assert h.doc.load_line.operating_point_plate_V is None and h.status[-1] == "Operating point removed."
+assert h.doc.load_line.operating_point_plate_V is None and h.status[-1] == text.OPERATING_MSG_REMOVED
 n = len(h.status)
 mode.remove_operating_point()  # none to remove
 assert len(h.status) == n

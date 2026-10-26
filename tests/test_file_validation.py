@@ -8,6 +8,7 @@ from dataclasses import replace
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from helpers import limits  # noqa: E402
+from pcg import text  # noqa: E402
 from pcg.axis_calibration import AXIS_FIELDS, AxisCalibration as AC  # noqa: E402
 from pcg.display import Background, LabelDisplay, Placement  # noqa: E402
 from pcg.document import Document  # noqa: E402
@@ -49,7 +50,7 @@ for kind in (T, G):  # round trip, and the ways a file can be wrong
     assert (POWER.visible(r), POWER.value(r)) == (False, 2.0)
     assert r.load_line == (LoadLine.constant_current(current_ma=3.0) if kind.has_load_line else None)
     bad = dict(data, axes=dict(data["axes"], visible="yes"))
-    assert any("axes: visible must be true or false" in p for p in validate_document(bad, kind))
+    assert any(text.FILE_NOT_TRUE_FALSE.format(label="axes: visible") in p for p in validate_document(bad, kind))
     for title in ("x_title", "y_title"):
         for junk, word in (({"dx": "1"}, "numbers"), ({"background": "pink"}, "background"), ("x", "object"),
                            ({"dx": 1, "sideways": 2}, "unexpected")):
@@ -58,7 +59,7 @@ for kind in (T, G):  # round trip, and the ways a file can be wrong
             assert len(problems) == 1 and title in problems[0] and word in problems[0], (title, junk, problems)
     other = G if kind is T else T
     assert any("expected" in p for p in validate_document(data, other))
-    assert validate_document([], kind) == ["the file does not contain a JSON object"]
+    assert validate_document([], kind) == [text.FILE_NOT_JSON_OBJECT]
     assert any("image data" in p for p in validate_document(dict(data, image_data="..."), kind))
 assert any("no axis definitions" in p for p in validate_document(
     dict(mini(G.format), load_line={"kind": "current", "current_ma": 1.0}), G))
@@ -67,7 +68,8 @@ for kind in (T, G):  # a template or graph file without axes is invalid (and so 
     for no_axes in (dict(mini(kind.format)), dict(mini(kind.format), axes=None)):
         assert any("no axis definitions" in p for p in validate_document(no_axes, kind)), (kind.key, no_axes)
     assert validate_document(dict(mini(kind.format), axes=data["axes"]), kind) == []
-    assert any("axes must be an object" in p for p in validate_document(dict(mini(kind.format), axes=[1]), kind))
+    assert any(text.FILE_NOT_OBJECT.format(label="axes") in p for p in validate_document(dict(mini(kind.format),
+            axes=[1]), kind))
 
 assert any("unknown kind" in p for p in validate_document(
     dict(mini(G.format), axes=data["axes"], load_line={"kind": ["x"]}), G))  # not a text value: still a message
@@ -135,10 +137,10 @@ styled["load_line"]["label"] = {"dx": 5}  # only the given values; the others ar
 assert validate_document(styled, G) == []
 assert Document.from_dict(styled, G, "/a/b.pcg").load_line.label == LabelDisplay(placement=Placement(dx=5.0))
 for where, junk, word in (
-        ("label", {"shown": "yes"}, "shown must be true or false"), ("label", {"dx": None}, "numbers"),
+        ("label", {"shown": "yes"}, text.FILE_NOT_TRUE_FALSE.format(label="shown")), ("label", {"dx": None}, "numbers"),
         ("label", {"background": 1}, "background"), ("label", [1], "object"),
         ("label", {"visibility": "shown"}, "unexpected"),
-        ("data_label", {"shown": 0}, "data_label: shown must be true or false"),
+        ("data_label", {"shown": 0}, text.FILE_NOT_TRUE_FALSE.format(label="data_label: shown")),
         ("data_label", {"dy": "2"}, "numbers")):
     bad = json.loads(json.dumps(graph.to_dict(G)))
     if where == "label":
@@ -170,7 +172,7 @@ assert res.spans(0.0) and res.spans(250.0) and not res.spans(250.5) and not res.
 flat = LoadLine.constant_current(current_ma=5.0)
 assert flat.spans(1e6) and flat.current_at(7.0) == 5.0
 assert res.text(level, 200.0) == "200.0 V,  25.00 mA", res.text(level, 200.0)
-assert res.corner_text(level, 200.0) == "Vp = 200.0 V   Ip = 25.00 mA"
+assert res.corner_text(level, 200.0) == text.LOAD_LINE_READING_CORNER.format(volts="200.0", ma="25.00")
 assert LoadLine.resistor(ra_kohm=2.0, b_plus_v=1000.0).visible_part(level) is None  # all above the plot
 assert LoadLine.constant_current(current_ma=500.0).visible_part(level) is None  # above the plot
 # is_visible: a useful part strictly inside the plot (not on an edge, not touching a corner, not a sliver)

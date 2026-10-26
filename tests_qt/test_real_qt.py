@@ -15,6 +15,7 @@ import tempfile
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tests"))
 
 from PySide6.QtCore import QPoint, QPointF, QSettings, Qt, QTimer  # noqa: E402
 from PySide6.QtGui import QColor, QImage, QWheelEvent  # noqa: E402
@@ -23,6 +24,7 @@ from PySide6.QtWidgets import (  # noqa: E402
     QApplication, QDialogButtonBox, QGraphicsEllipseItem, QGraphicsRectItem, QGraphicsSimpleTextItem, QLabel,
     QLineEdit, QMenu, QMessageBox, QPushButton)
 
+from helpers import limit_text  # noqa: E402
 import pcg.axis_tool as axis_tool  # noqa: E402
 from pcg import text  # noqa: E402
 import pcg.dialogs as dialogs  # noqa: E402
@@ -157,8 +159,8 @@ settle()
 assert win.mode_id == ModeId.TEMPLATE and win.image_item is not None
 assert top_menus(win) == NO_AXES_MENUS, top_menus(win)
 items = graph_items(win)  # no axes yet: only "Define axes" is usable, and only one axes item is shown
-assert items["Define axes"].isEnabled() and "Show axes" not in items
-assert not items["Define max power"].isEnabled() and not items["Show max power curve"].isEnabled()
+assert items[text.AXES_DEFINE].isEnabled() and text.AXES_SHOW not in items
+assert not items[limit_text("define", "power")].isEnabled() and not items[limit_text("show", "power")].isEnabled()
 print("open image: ok")
 
 # ================================================================ defining the axes with real clicks
@@ -174,9 +176,9 @@ assert abs(a.ox - 50) < 3 and abs(a.oy - 400) < 3 and abs(a.angle) < 1.5, a
 assert abs(a.x_len - 300) < 4 and abs(abs(a.y_len) - 350) < 4, a
 assert (a.x0, a.y0, a.x1, a.y1) == (0.0, 0.0, 300.0, 50.0) and win.doc.modified
 items = graph_items(win)
-assert "Define axes" not in items and items["Show axes"].isEnabled() and items["Show axes"].isChecked()
-assert items["Define max voltage"].isEnabled() and "Remove max voltage" not in items
-assert not items["Show max voltage line"].isEnabled()  # grayed out until it is defined
+assert text.AXES_DEFINE not in items and items[text.AXES_SHOW].isEnabled() and items[text.AXES_SHOW].isChecked()
+assert items[limit_text("define", "voltage")].isEnabled() and limit_text("remove", "voltage") not in items
+assert not items[limit_text("show", "voltage")].isEnabled()  # grayed out until it is defined
 assert top_menus(win) == GRAPH_MODE_MENUS, top_menus(win)  # the Load Line menu appears with the axes
 print("define axes: ok")
 
@@ -198,9 +200,10 @@ name = AXIS_POINT_NAMES["origin"]
 assert menus_seen[-1] == [f"Edit {name}", f"Select new {name}"], menus_seen  # only the point's commands
 win._show_context_menu(far_pos)  # outside the circle: the general menu, identical to the Graph menu
 assert menu_states[-1] == graph_states(win), (menu_states[-1], graph_states(win))
-assert menus_seen[-1] == ["Show axes", "Define max power", "Show max power curve", "Define max voltage",
-                          "Show max voltage line", "Define max current", "Show max current line",
-                          "Change all labels background"], menus_seen
+assert menus_seen[-1] == [
+        text.AXES_SHOW, limit_text("define", "power"), limit_text("show", "power"), limit_text("define", "voltage"),
+        limit_text("show", "voltage"), limit_text("define", "current"), limit_text("show", "current"),
+        text.LABELS_ALL_BACKGROUNDS], menus_seen
 print("hover circle and context menu: ok")
 
 # ================================================================ Select new (X point), with a real click
@@ -229,10 +232,10 @@ win.define_limit(POWER)
 assert (VOLTAGE.value(win.doc), CURRENT.value(win.doc), POWER.value(win.doc)) == (150.0, 20.0, 2.0)
 assert len(win.scene.items()) > items_before + 3  # a clipped line (and a label) for each
 items = graph_items(win)
-assert items["Remove max voltage"].isEnabled() and "Define max voltage" not in items
-assert items["Show max power curve"].isEnabled() and items["Show max power curve"].isChecked()
+assert items[limit_text("remove", "voltage")].isEnabled() and limit_text("define", "voltage") not in items
+assert items[limit_text("show", "power")].isEnabled() and items[limit_text("show", "power")].isChecked()
 win.toggle_limit_visible(CURRENT)
-assert not CURRENT.visible(win.doc) and not graph_items(win)["Show max current line"].isChecked()
+assert not CURRENT.visible(win.doc) and not graph_items(win)[limit_text("show", "current")].isChecked()
 win._show_context_menu(far_pos)
 assert menu_states[-1] == graph_states(win)
 win.remove_limit(CURRENT)
@@ -242,14 +245,15 @@ print("electrical limits: ok")
 
 # Graph > Change all labels background: a submenu; every label gets the background (a rectangle behind its text)
 assert backgrounds(win) == 0  # transparent by default
-submenu = graph_items(win)["Change all labels background"].menu()
-assert [a.text() for a in submenu.actions()] == ["Opaque", "Translucent", "Transparent"]
+submenu = graph_items(win)[text.LABELS_ALL_BACKGROUNDS].menu()
+assert [a.text() for a in submenu.actions()] == [text.BACKGROUND_OPAQUE, text.BACKGROUND_TRANSLUCENT,
+        text.BACKGROUND_TRANSPARENT]
 win.set_modified(False)
 submenu.actions()[0].trigger()
 assert win.doc.modified and backgrounds(win) >= 1, backgrounds(win)  # at least the voltage label
 assert VOLTAGE.defined(win.doc).display.label.background is Background.OPAQUE
 assert win.doc.axes.x_title.background is Background.OPAQUE
-submenu = graph_items(win)["Change all labels background"].menu()  # (the menu is rebuilt after each change)
+submenu = graph_items(win)[text.LABELS_ALL_BACKGROUNDS].menu()  # (the menu is rebuilt after each change)
 submenu.actions()[2].trigger()
 assert backgrounds(win) == 0
 
@@ -263,7 +267,7 @@ def global_of(win, x, y):
 voltage_label = next(i for i in win.scene.items() if isinstance(i, QGraphicsSimpleTextItem) and i.text() == "150 V max")
 center = voltage_label.sceneBoundingRect().center()
 win._show_context_menu(global_of(win, center.x(), center.y()))
-assert menus_seen[-1] == ["Hide label", "Label background"], menus_seen[-1]
+assert menus_seen[-1] == [text.LABEL_HIDE, text.LABEL_BACKGROUND], menus_seen[-1]
 entries = win.mode.context_menu_entries(global_of(win, center.x(), center.y()))
 entries[1].items[0].slot()  # Label background > Opaque
 assert VOLTAGE.defined(win.doc).display.label.background is Background.OPAQUE and backgrounds(win) >= 1
@@ -273,7 +277,9 @@ ax = win.doc.axes
 line_x, line_y = ax.to_image(volts=150.0, ma=(ax.y0 + ax.y1) / 2)
 on_line = global_of(win, line_x, line_y)
 win._show_context_menu(on_line)
-assert menus_seen[-1] == ["Hide max voltage line", "Show max voltage label", "Remove max voltage"], menus_seen[-1]
+assert menus_seen[-1] == [
+        limit_text("hide", "voltage"), limit_text("show_label", "voltage"), limit_text("remove", "voltage")
+        ], menus_seen[-1]
 win.mode.context_menu_entries(on_line)[1].slot()  # Show max voltage label
 assert "150 V max" in label_texts(win)
 win._show_context_menu(far_pos)
@@ -328,8 +334,8 @@ for clicked, expected in ((QMessageBox.StandardButton.Save, QMessageBox.Standard
                           (QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Cancel)):
     drive_box(clicked)
     assert dialogs.ask_save_template_first(parent=win, name="x.png") == expected
-assert seen_box[0] == ("x.png has been modified.\nSave as template before drawing load line?",
-                       True, "Continue without saving", True), seen_box
+assert seen_box[0] == (text.SAVE_TEMPLATE_ASK.format(name="x.png"),
+                       True, text.CONTINUE_WITHOUT_SAVING, True), seen_box
 print("save template question: ok")
 
 # the crosshair cursor used while picking is 127 pixels across
@@ -349,12 +355,13 @@ win2.show()
 win2.open_file(TEMPLATE_FILE, template_path)
 settle()
 assert win2.mode_id == ModeId.LOAD_LINE and win2.doc.axes == a2
-assert "(Untitled)" in win2.windowTitle() and not win2.doc.modified
+assert text.TITLE_UNTITLED in win2.windowTitle() and not win2.doc.modified
 assert top_menus(win2) == GRAPH_MODE_MENUS, top_menus(win2)
 assert not hasattr(win2.mode, "axis_tool")  # no axis editing once the template is opened
 assert len(win2.scene.items()) > 1  # the overlays were drawn
 items = graph_items(win2)
-assert "Define axes" not in items and items["Define max power"].isEnabled() and items["Show axes"].isEnabled()
+assert text.AXES_DEFINE not in items
+assert items[limit_text("define", "power")].isEnabled() and items[text.AXES_SHOW].isEnabled()
 print("open template: ok")
 
 # ================================================================ load line, save, reopen
@@ -371,7 +378,7 @@ on_line = a2.to_image(volts=250, ma=25)
 near_line = win2.view.viewport().mapToGlobal(win2.view.mapFromScene(QPointF(*on_line)))
 win2._show_context_menu(near_line)
 assert menus_seen[-1] == [
-    "Set operating point", "Mark grid tangents...", "Show load line label", "Delete DC load line"], menus_seen
+    text.MENU_OPERATING_SET, text.MENU_GRID_MARK, text.MENU_LOAD_LINE_LABEL, text.MENU_DELETE_LOAD_LINE], menus_seen
 win2.mode.hover(QPointF(*on_line))  # the pointer on the line: drawn brighter
 assert win2.mode.load_line_highlighted() is True
 win2.mode.hover(QPointF(on_line[0] - 60, on_line[1] + 60))
@@ -381,7 +388,7 @@ win2.mode.pointer_left_viewport()
 assert win2.mode.load_line_highlighted() is False
 far = win2.view.viewport().mapToGlobal(win2.view.mapFromScene(QPointF(on_line[0] - 60, on_line[1] + 60)))
 win2._show_context_menu(far)
-assert "Define max power" in menus_seen[-1] and "Delete DC load line" not in menus_seen[-1], menus_seen
+assert limit_text("define", "power") in menus_seen[-1] and text.MENU_DELETE_LOAD_LINE not in menus_seen[-1], menus_seen
 
 # choosing the operating point: the cross-hair pointer, a click puts the dot on the line, a readout in the corner
 assert data_label(win2) is None and not circles(win2)
@@ -404,12 +411,12 @@ assert data_label(win2).text() == line2.corner_text(a2, operating)
 label = data_label(win2)  # upper right corner of the image, inside it
 assert 0 <= label.pos().y() < 40 and label.pos().x() + label.boundingRect().width() <= win2.image.width()
 assert label.pos().x() > win2.image.width() / 2
-shown_item = graph_items(win2)["Show graph data"]  # Graph > Show graph data hides and brings back the label
+shown_item = graph_items(win2)[text.GRAPH_DATA_SHOW]  # Graph > Show graph data hides and brings back the label
 assert shown_item.isEnabled() and shown_item.isChecked()
 win2.mode.toggle_label_shown(DATA_LABEL)
-assert data_label(win2) is None and not graph_items(win2)["Show graph data"].isChecked()
+assert data_label(win2) is None and not graph_items(win2)[text.GRAPH_DATA_SHOW].isChecked()
 win2.mode.toggle_label_shown(DATA_LABEL)
-assert data_label(win2) is not None and graph_items(win2)["Show graph data"].isChecked()
+assert data_label(win2) is not None and graph_items(win2)[text.GRAPH_DATA_SHOW].isChecked()
 readout = win2.mode.hover(QPointF(*a2.to_image(volts=operating, ma=line2.current_at(operating))))
 assert readout == "Operating point: " + line2.text(a2, operating)
 win2.mode.hover(QPointF(*on_line))
@@ -514,10 +521,10 @@ for label in panel.findChildren(QLabel):  # no wrapped text is cut off
     assert label.heightForWidth(label.width()) <= label.height(), (label.text(), label.height())
 buttons = panel.findChildren(QPushButton)
 assert sorted(b.text() for b in buttons) == sorted(
-    ["\u25c0", "\u25b6", "\u21ba", "\u21bb", "Cancel", "Done", "Accept"])
+    ["\u25c0", "\u25b6", "\u21ba", "\u21bb", text.BTN_CANCEL, text.BTN_DONE, text.BTN_ACCEPT])
 assert all(b.focusPolicy() == Qt.FocusPolicy.NoFocus for b in buttons)
 assert QApplication.focusWidget() is win3.view  # the keyboard is with the view from the start
-assert [b.text() for b in buttons if b.isDefault()] == ["Accept"]
+assert [b.text() for b in buttons if b.isDefault()] == [text.BTN_ACCEPT]
 accept_button = panel.findChild(QPushButton, "accept")
 assert not accept_button.isEnabled()  # (not turned yet) and the panel says why
 assert any(label.isVisible() and label.text() == text.GRID_TURN_FIRST for label in panel.findChildren(QLabel))
@@ -600,7 +607,7 @@ assert line.grid_labels_shown is False and "-1" not in label_texts(win3) and cir
 assert win3.doc.modified and win3.menus._mark_grid_act.isVisible() and win3.menus._open_acts[0].isEnabled()
 grid_pos = global_of(win3, *spot_xy[0])
 win3._show_context_menu(grid_pos)
-assert menus_seen[-1] == ["Move this grid tangent", "Remove this grid tangent"], menus_seen[-1]
+assert menus_seen[-1] == [text.MENU_GRID_MOVE, text.MENU_GRID_REMOVE], menus_seen[-1]
 win3.mode.grid_tool.start_move(0)
 settle()
 assert win3.mode.grid_tool.state is grid_tool.GridState.MOVING and "-1" in label_texts(win3)
@@ -633,7 +640,7 @@ print("load line: ok")
 # ================================================================ drawing from the Template mode, and closing
 answers[:] = [[3.0]]
 win.draw_constant_current_load_line()  # the saved template moves on to an untitled load line graph
-assert win.mode_id == ModeId.LOAD_LINE and "(Untitled)" in win.windowTitle()
+assert win.mode_id == ModeId.LOAD_LINE and text.TITLE_UNTITLED in win.windowTitle()
 assert win.doc.load_line == LoadLine.constant_current(current_ma=3.0) and not hasattr(win.mode, "axis_tool")
 assert top_menus(win) == GRAPH_MODE_MENUS, top_menus(win)
 print("draw from template: ok")

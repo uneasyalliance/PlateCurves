@@ -84,7 +84,7 @@ tool.cancel(message="x")
 assert not tool.picking and ("picking", False) in log
 tool.start_define()
 tool.handle_escape()  # Esc cancels
-assert not tool.picking and ("status", "Axis definition cancelled.") in log
+assert not tool.picking and ("status", text.AXES_MSG_CANCELLED) in log
 assert tool.handle_escape() is False  # nothing to cancel
 
 # the origin step, then X and Y by hand
@@ -98,7 +98,7 @@ tool.define.step = 0  # the origin popup asks for two values
 answer = [0.0, 0.0]
 tool.on_click(PF(50, 400))
 assert tool.define.pending == dict(ox=50.0, oy=400.0, x0=0.0, y0=0.0) and tool.define.step == 1
-assert asked[-1][0] == "Origin" and asked[-1][1] == [("Plate Volts:", "0.0"), ("Plate milliamps:", "0.0")]
+assert asked[-1][0] == text.AXIS_ORIGIN_TITLE and asked[-1][1] == [("Plate Volts:", "0.0"), ("Plate milliamps:", "0.0")]
 tool.define.snap_cross = None
 
 # hovering while picking the X point: too close to the origin is "not allowed", far away is fine
@@ -110,10 +110,10 @@ assert log == [("blocked", True), ("blocked", False)], log
 # an X point too short (10 px < 20% of 450 = 90 px) is refused with the message, nothing stored
 asked.clear()
 _, msgs = click(1, 60, 400, 300.0)
-assert msgs == [("Define axes", text.AXIS_TOO_SHORT)], msgs
+assert msgs == [(text.AXES_DEFINE, text.AXIS_TOO_SHORT)], msgs
 assert tool.define.step == 1 and "angle" not in tool.define.pending and not asked
 _, msgs = click(1, 350, 380, 0.0)  # same value as the origin's
-assert msgs == [("Define axes", "This point must have a different value from the origin.")], msgs
+assert msgs == [(text.AXES_DEFINE, text.AXIS_SAME_VALUE)], msgs
 lg, msgs = click(1, 350, 380, 300.0)
 assert not msgs and tool.define.step == 2, (lg, msgs)
 p = tool.define.pending
@@ -144,9 +144,9 @@ tool.on_pick_hover(PF(48, 380))  # too near the X axis: not allowed
 assert log == [("blocked", True)], log
 
 _, msgs = click(2, 48, 380, 100.0)
-assert msgs == [("Define axes", text.AXIS_TOO_SHORT)] and tool.define.step == 2, msgs
+assert msgs == [(text.AXES_DEFINE, text.AXIS_TOO_SHORT)] and tool.define.step == 2, msgs
 lg, msgs = click(2, 90, 100, 100.0)  # a good click far off the guide snaps onto it
-assert not msgs and ("commit", "Axes defined and labels added.") in lg and "fit" in lg, (lg, msgs)
+assert not msgs and ("commit", text.AXES_MSG_DEFINED) in lg and "fit" in lg, (lg, msgs)
 cal = host.doc.axes
 assert close(cal.y_len, d) and cal.visible and not tool.picking and tool.define.pending == {}
 fx, fy = cal.y_end()
@@ -187,22 +187,23 @@ def edit(which, reply, axes=level):
 
 
 lg = edit("origin", [10.0, 5.0])
-assert asked[0][:2] == ("Origin", [("Plate Volts:", "0.0"), ("Plate milliamps:", "0.0")]), asked
+assert asked[0][:2] == (text.AXIS_ORIGIN_TITLE, [("Plate Volts:", "0.0"), ("Plate milliamps:", "0.0")]), asked
 assert asked[0][2:] == ("near", 49), asked
 assert markers == [("marker", 50, 400), "dropped"], markers
-assert (host.doc.axes.x0, host.doc.axes.y0) == (10.0, 5.0) and ("commit", "Origin values changed.") in lg
+assert (host.doc.axes.x0, host.doc.axes.y0) == (10.0, 5.0) and ("commit",
+        text.AXIS_MSG_VALUES_CHANGED.format(name=text.AXIS_ORIGIN_TITLE)) in lg
 lg = edit("x", [250.0])
-assert asked[0][:2] == ("X axis reference point", [("Plate Volts:", "300.0")]) and host.doc.axes.x1 == 250.0
+assert asked[0][:2] == (text.AXIS_POINT_X, [("Plate Volts:", "300.0")]) and host.doc.axes.x1 == 250.0
 assert markers[0] == ("marker", 350, 400)
 lg = edit("y", [80.0])
-assert asked[0][:2] == ("Y axis reference point", [("Plate milliamps:", "50.0")]) and host.doc.axes.y1 == 80.0
+assert asked[0][:2] == (text.AXIS_POINT_Y, [("Plate milliamps:", "50.0")]) and host.doc.axes.y1 == 80.0
 assert markers[0] == ("marker", 50, 50)
 lg = edit("x", [300.0])  # the same value: no change, not marked modified
-assert host.doc.axes == level and lg == [("status", "No change.")], lg
+assert host.doc.axes == level and lg == [("status", text.NO_CHANGE)], lg
 lg = edit("x", None)  # cancelled
 assert host.doc.axes == level and lg == [] and markers[-1] == "dropped"
 lg = edit("x", [0.0])  # the same as the origin's value
-same_value_msg = ("Edit axes", "A reference point must have a different value from the origin.")
+same_value_msg = (text.AXES_EDIT, text.AXIS_REFERENCE_SAME_VALUE)
 assert host.doc.axes == level and lg == [] and MSGS == [same_value_msg], (lg, MSGS)
 lg = edit("origin", [300.0, 0.0])  # the origin's volts would equal the X point's
 assert host.doc.axes == level and len(MSGS) == 1
@@ -234,7 +235,7 @@ def committed():
 start("x")  # starting: zoom in on the point, picking cursor, the warning in the message area, no circle
 assert ("picking", True) in log and ("zoom", 350.0, 400.0, at.AUTO_ZOOM) in log, log
 status = [e[1] for e in log if isinstance(e, tuple) and e[0] == "status"][0]
-assert status.startswith("Select new X axis reference point: click its new position.")
+assert status.startswith(text.AXIS_SELECT_NEW_PROMPT.format(name=text.AXIS_POINT_X, warning="").rstrip())
 assert at.SELECT_NEW_WARNINGS["x"] in status
 assert [m for m in markers if m != "dropped"] == [], markers
 assert tool.select_new.cross is not None and tool.select_new.guide is not None
@@ -248,7 +249,7 @@ assert at.SELECT_NEW_WARNINGS["x"] == (
 assert at.SELECT_NEW_WARNINGS["origin"].startswith(
     "Adjusting the origin reference point will change the X and Y axis reference point, check")
 tool.handle_escape()
-assert not tool.picking and ("status", "Selecting cancelled.") in log
+assert not tool.picking and ("status", text.AXES_MSG_SELECT_CANCELLED) in log
 
 # hover: the guides for the other point. (The image-sized line is replaced by (x, y, dx, dy) so the
 # tests can see where it goes and which way.) Moving X: a line through the origin along the new Y
@@ -284,7 +285,7 @@ assert close(host.doc.axes.x_end()[0], 345) and close(host.doc.axes.x_end()[1], 
 assert host.doc.axes.y_len == level.y_len
 assert committed() == [("commit", "X axis reference point moved.  " + at.SELECT_NEW_WARNINGS["x"])] and "fit" in log
 assert not tool.picking and host.doc.axes.visible is False
-assert len(asked) == 1 and asked[0][:2] == ("X axis reference point", [("Plate Volts:", "300.0")]), asked
+assert len(asked) == 1 and asked[0][:2] == (text.AXIS_POINT_X, [("Plate Volts:", "300.0")]), asked
 assert markers == [("marker", 345, 380), "dropped"], markers  # the marker is at the new position
 pick("origin", (60, 390))  # the origin was (0, 0): no popup
 assert (host.doc.axes.ox, host.doc.axes.oy) == (60, 390) and committed()[0][1].startswith("Origin moved.")
@@ -305,24 +306,24 @@ assert committed()[0][1] == "X axis reference point moved and its values changed
 answer = None  # cancelled
 pick("x", (345, 380))
 assert host.doc.axes == hidden_level and not committed() and not tool.picking and "fit" in log
-assert ("status", "X axis reference point not moved.") in log
+assert ("status", text.AXIS_MSG_NOT_MOVED.format(name=text.AXIS_POINT_X)) in log
 assert markers == [("marker", 345, 380), "dropped"], markers
 answer = [level.x0]  # a value equal to the origin's: refused with a warning
 MSGS.clear()
 pick("x", (345, 380))
 assert host.doc.axes == hidden_level and not committed() and MSGS
-assert ("status", "X axis reference point not moved.") in log
+assert ("status", text.AXIS_MSG_NOT_MOVED.format(name=text.AXIS_POINT_X)) in log
 nonzero = replace(level, x0=1.0, y0=2.0)
 answer = [1.0, 2.0]  # an origin that was not (0, 0) does get the popup, with its values
 pick("origin", (60, 390), axes=nonzero)
-assert asked[0][:2] == ("Origin", [("Plate Volts:", "1.0"), ("Plate milliamps:", "2.0")]), asked
+assert asked[0][:2] == (text.AXIS_ORIGIN_TITLE, [("Plate Volts:", "1.0"), ("Plate milliamps:", "2.0")]), asked
 assert (host.doc.axes.ox, host.doc.axes.oy) == (60, 390)
 answer = None
 pick("origin", (60, 390), axes=nonzero)
 assert host.doc.axes == replace(nonzero, visible=False) and not committed()
 answer = [level.x1]
 pick("origin", (50, 400))  # the same place: no change
-assert host.doc.axes == hidden_level and ("status", "No change.") in log
+assert host.doc.axes == hidden_level and ("status", text.NO_CHANGE) in log
 assert not committed() and not tool.picking
 start("x")
 tool.on_click(PF(345, 380))

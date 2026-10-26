@@ -8,8 +8,9 @@ from dataclasses import replace
 
 from qt_stubs import MSGS, FakeImage, QFileDialog, QMessageBox
 
-from helpers import limits
+from helpers import limits, limit_text
 
+from pcg import text
 import pcg.files as files
 import pcg.menus as menus
 import pcg.recent as recent
@@ -55,13 +56,13 @@ try:
 except ValueError as exc:
     assert str(exc) == "unsupported format"
 MSGS.clear()
-assert files.load_image_document(parent=None, path=png) is None and last_msg()[0] == "Import failed"
+assert files.load_image_document(parent=None, path=png) is None and last_msg()[0] == text.IMPORT_FAILED_TITLE
 files.QImageReader = good_reader
 doc, img = files.load_image_document(parent=None, path=png)
 assert (doc.image_path, doc.title_name, doc.image_sha256) == (png, "g.png", file_sha256(png)) and doc.axes is None
 MSGS.clear()
 assert files.load_image_document(parent=None, path=os.path.join(tmp, "none.png")) is None
-assert last_msg()[0] == "Import failed"
+assert last_msg()[0] == text.IMPORT_FAILED_TITLE
 print("images: ok")
 
 # ================================================================ writing and the save dialog
@@ -71,7 +72,7 @@ assert files.write_document(parent=None, doc=d, kind=TEMPLATE_FILE, path=out) is
 assert json.load(open(out)) == d.to_dict(TEMPLATE_FILE)
 MSGS.clear()
 assert files.write_document(parent=None, doc=d, kind=TEMPLATE_FILE, path=tmp) is False  # a folder
-assert last_msg()[0] == "Save failed" and "template" in last_msg()[1]
+assert last_msg()[0] == text.SAVE_FAILED_TITLE and "template" in last_msg()[1]
 
 asked = []
 QFileDialog.getSaveFileName = staticmethod(
@@ -79,7 +80,7 @@ QFileDialog.getSaveFileName = staticmethod(
 QMessageBox.question = staticmethod(lambda *a, **k: asked.append(a[2]) or QMessageBox.answer)
 QFileDialog.result = ""
 assert files.ask_save_path(parent=None, kind=TEMPLATE_FILE, default="d.pcg_tmpl") is None  # cancelled
-assert asked == [("Save Graph Template", "d.pcg_tmpl", "Plate Graph Template (*.pcg_tmpl)")]
+assert asked == [(text.KIND_TEMPLATE_SAVE, "d.pcg_tmpl", text.KIND_TEMPLATE_FILTER)]
 QFileDialog.result = os.path.join(tmp, "new")  # the extension is added; a new name needs no question
 asked.clear()
 assert files.ask_save_path(parent=None, kind=GRAPH_FILE, default="") == os.path.join(tmp, "new.pcg") and len(asked) == 1
@@ -112,7 +113,7 @@ assert doc.title_name == "x.pcg_tmpl"
 template_file = os.path.join(tmp, "x.pcg_tmpl")
 assert doc.base_template == template_file and doc.file_paths == {"template": template_file}
 assert load(TEMPLATE_FILE, text="not json{") is None
-assert "not valid JSON" in last_msg()[1] and last_msg()[0] == "Open failed"
+assert "not valid JSON" in last_msg()[1] and last_msg()[0] == text.OPEN_FAILED_TITLE
 assert load(TEMPLATE_FILE, {"format": "plate-template"}) is None and "The file is invalid" in last_msg()[1]
 assert load(GRAPH_FILE, good) is None and "expected" in last_msg()[1]  # a template opened as a graph
 old = dict(good, axes=dict(ox=10, oy=70, x0=0, y0=0, x1_px=90, x1=400, y1_px=5, y1=100))
@@ -121,10 +122,10 @@ assert "angle" in last_msg()[1] and "x1_px" in last_msg()[1]
 assert files.load_saved_document(parent=None, kind=TEMPLATE_FILE, path=os.path.join(tmp, "missing")) is None
 assert "could not be read" in last_msg()[1]
 assert load(TEMPLATE_FILE, dict(good, image_path=os.path.join(tmp, "gone.png"))) is None
-assert last_msg()[0] == "Image not found"
+assert last_msg()[0] == text.IMAGE_NOT_FOUND_TITLE
 open(os.path.join(tmp, "h.png"), "wb").write(b"another image")
 assert load(TEMPLATE_FILE, dict(good, image_path=os.path.join(tmp, "h.png"))) is None
-assert last_msg()[0] == "Image checksum failure" and file_sha256(png) in last_msg()[1]
+assert last_msg()[0] == text.CHECKSUM_FAILURE_TITLE and file_sha256(png) in last_msg()[1]
 # the case of the checksum doesn't matter
 upper = load(TEMPLATE_FILE, dict(good, image_sha256=file_sha256(png).upper()))
 assert upper is not None and upper[0].image_sha256 == file_sha256(png)
@@ -137,7 +138,8 @@ try:
     raise RuntimeError("boom")
 except RuntimeError as exc:
     files.report_display_error(parent=None, kind=TEMPLATE_FILE, path="/p/x.pcg_tmpl", exc=exc)
-assert last_msg()[0] == "Open failed" and "RuntimeError: boom" in last_msg()[1] and "/p/x.pcg_tmpl" in last_msg()[1]
+assert last_msg()[0] == text.OPEN_FAILED_TITLE and "RuntimeError: boom" in last_msg()[1]
+assert "/p/x.pcg_tmpl" in last_msg()[1]
 print("reading files: ok")
 
 
@@ -274,15 +276,18 @@ assert present(ModeId.TEMPLATE, axes=True) == ["file", "graph", "load_line", "vi
 assert present(ModeId.LOAD_LINE, axes=True) == ["file", "graph", "load_line", "view", "help"]
 present(ModeId.TEMPLATE)  # a template with no axes: only "Define axes"; the limits are grayed out
 assert graph_texts() == [
-    "Define axes", "--", "Define max power", "Show max power curve", "--", "Define max voltage",
-    "Show max voltage line", "--", "Define max current", "Show max current line"]
+    text.AXES_DEFINE, "--", limit_text("define", "power"), limit_text("show", "power"), "--",
+            limit_text("define", "voltage"),
+    limit_text("show", "voltage"), "--", limit_text("define", "current"), limit_text("show", "current")]
 assert [e.enabled for e in m._graph_menu.entries if e] == [True] + [False] * 6
 assert m._load_line_menu.act.enabled is False and m._load_line_menu.act.visible is False
 assert m._draw_off_act.visible is True
 present(ModeId.TEMPLATE, axes=True, limits=limits(power=2.0, hidden=("power",)))
 assert graph_texts() == [
-    "Show axes", "--", "Remove max power", "Show max power curve", "--", "Define max voltage",
-    "Show max voltage line", "--", "Define max current", "Show max current line", "--", "Change all labels background"]
+    text.AXES_SHOW, "--", limit_text("remove", "power"), limit_text("show", "power"), "--",
+            limit_text("define", "voltage"),
+    limit_text("show", "voltage"), "--", limit_text("define", "current"), limit_text("show", "current"), "--",
+            text.LABELS_ALL_BACKGROUNDS]
 power_show = m._graph_menu.entries[3]
 assert (power_show.enabled, power_show.checked) == (True, False)  # defined, but hidden
 voltage_show = m._graph_menu.entries[6]
@@ -291,7 +296,7 @@ assert m._graph_menu.entries[5].enabled is True  # Define max voltage
 assert m._load_line_menu.act.enabled and m._load_line_menu.act.visible and m._draw_off_act.visible is False
 assert m._clear_load_line_act.enabled is False  # in Template mode there is no load line to clear
 present(ModeId.TEMPLATE, axes=True, axes_visible=False)
-assert graph_texts()[0] == "Show axes" and m._graph_menu.entries[0].checked is False
+assert graph_texts()[0] == text.AXES_SHOW and m._graph_menu.entries[0].checked is False
 present(ModeId.LOAD_LINE, axes=True, load_line=LoadLine.constant_current(current_ma=1.0))
 assert m._clear_load_line_act.enabled is True
 operating_acts = (m._select_operating_act, m._operating_by_current_act, m._remove_operating_act)
@@ -306,7 +311,7 @@ assert (m._grid_labels_act.visible, m._grid_labels_act.checked, m._remove_grid_a
 gridded.grid_labels_shown = True
 present(ModeId.LOAD_LINE, axes=True, load_line=gridded)
 assert m._grid_labels_act.checked is True
-assert "Define axes" not in graph_texts() and graph_texts()[0] == "Show axes"  # axes can't be defined here
+assert text.AXES_DEFINE not in graph_texts() and graph_texts()[0] == text.AXES_SHOW  # axes can't be defined here
 assert m._graph_menu.entries[2].enabled is True  # the limits can be defined here too
 present(ModeId.LOAD_LINE, axes=True)
 assert m._clear_load_line_act.enabled is False

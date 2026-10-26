@@ -5,7 +5,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from helpers import limits  # noqa: E402
+from helpers import limits, limit_text  # noqa: E402
 from pcg.axis_calibration import AxisCalibration as AC  # noqa: E402
 from pcg.display import Background, ElementDisplay, Placement, Visibility  # noqa: E402
 from pcg.document import Document  # noqa: E402
@@ -18,11 +18,13 @@ assert "PySide6" not in sys.modules
 # ---------------------------------------------------------------- the table
 assert [limit.key for limit in ELECTRICAL_LIMITS] == ["power", "voltage", "current"]
 assert [(limit.define_text, limit.remove_text) for limit in ELECTRICAL_LIMITS] == [
-    ("Define max power", "Remove max power"), ("Define max voltage", "Remove max voltage"),
-    ("Define max current", "Remove max current")]
+    (limit_text("define", "power"), limit_text("remove", "power")),
+            (limit_text("define", "voltage"), limit_text("remove", "voltage")),
+    (limit_text("define", "current"), limit_text("remove", "current"))]
 assert [(limit.show_text, limit.hide_text) for limit in ELECTRICAL_LIMITS] == [
-    ("Show max power curve", "Hide max power curve"), ("Show max voltage line", "Hide max voltage line"),
-    ("Show max current line", "Hide max current line")]
+    (limit_text("show", "power"), limit_text("hide", "power")),
+            (limit_text("show", "voltage"), limit_text("hide", "voltage")),
+    (limit_text("show", "current"), limit_text("hide", "current"))]
 assert [limit.description for limit in ELECTRICAL_LIMITS] == ["Max power curve", "Max voltage line", "Max current line"]
 
 doc = Document()

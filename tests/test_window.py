@@ -6,7 +6,7 @@ import tempfile
 import types
 from dataclasses import replace
 
-from helpers import limits
+from helpers import limits, limit_text
 from qt_stubs import MSGS, FakeImage, PF, QFileDialog, QMessageBox
 
 import pcg.main_window as mw
@@ -67,7 +67,7 @@ def make_window(mode_id=S.TEMPLATE, axes=cal, **doc_kw):
 # ================================================================ title and modified flag
 w = make_window(S.EMPTY, axes=None)
 w._update_title()
-assert w.f.titles[-1] == "Plate Curve Grapher"
+assert w.f.titles[-1] == text.APP_NAME
 w = make_window(axes=None, title_name="g.png")
 w._update_title()
 assert w.f.titles[-1] == "Plate Curve Grapher — g.png"
@@ -104,7 +104,7 @@ assert w.f.recent == [img] and ("set_image", "g.png") in w.f.calls and w.f.statu
 w = make_window(S.EMPTY, axes=None)  # an unreadable file: told so, nothing changes
 MSGS.clear()
 w.open_file(IMAGE_FILE, os.path.join(tmp, "missing.png"))
-assert w.mode_id == S.EMPTY and MSGS and MSGS[0][0] == "Import failed" and w.f.recent == []
+assert w.mode_id == S.EMPTY and MSGS and MSGS[0][0] == text.IMPORT_FAILED_TITLE and w.f.recent == []
 w = make_window(S.EMPTY, axes=None)  # cancelling the offer to save the file being replaced
 w._maybe_save = lambda: False
 w.open_file(IMAGE_FILE, img)
@@ -116,7 +116,7 @@ assert w.mode_id == S.EMPTY
 w = make_window(S.TEMPLATE)  # a recent file that is gone
 MSGS.clear()
 w.open_recent(os.path.join(tmp, "gone.pcg"))
-assert MSGS[0][0] == "Open Recent" and w.f.calls[-1] == ("forget", os.path.join(tmp, "gone.pcg"))
+assert MSGS[0][0] == text.MENU_OPEN_RECENT and w.f.calls[-1] == ("forget", os.path.join(tmp, "gone.pcg"))
 print("open image: ok")
 
 # ================================================================ opening saved files: titles
@@ -203,7 +203,7 @@ dialog["path"] = os.path.join(tmp, "noline.pcg")
 mw.write_document = real_write_document
 for command in (w5.save, w5.save_as):
     command()
-    assert MSGS[-1][0] == "Cannot save" and "DC load line" in MSGS[-1][1], MSGS
+    assert MSGS[-1][0] == text.CANNOT_SAVE_TITLE and "DC load line" in MSGS[-1][1], MSGS
 assert len(MSGS) == 2 and dialog["asked"] == [] and not os.path.exists(dialog["path"])
 assert w5.doc.modified and w5.doc.file_paths == {}
 w5.doc.file_paths["graph"] = dialog["path"]  # (a name already chosen makes no difference)
@@ -242,17 +242,19 @@ answers = [[12.5]]
 modes.ask_numbers = lambda **k: answers[0]
 w = make_window(S.TEMPLATE)
 w.define_limit(POWER)
-assert POWER.value(w.doc) == 12.5 and w.f.status[-1] == "Max power curve set to 12.5 W."
+assert POWER.value(w.doc) == 12.5 and w.f.status[-1] == text.LIMIT_MSG_SET.format(description="Max power curve",
+        value=12.5, unit="W")
 w.toggle_limit_visible(POWER)
 assert not POWER.visible(w.doc) and w.f.status[-1] == "Max power curve hidden."
 w.toggle_axes_visible()
-assert not w.doc.axes.visible and w.f.status[-1] == "Axes hidden."
+assert not w.doc.axes.visible and w.f.status[-1] == text.AXES_MSG_HIDDEN
 w.remove_limit(POWER)
 assert POWER.value(w.doc) is None and POWER.visible(w.doc)
 w = make_window(S.LOAD_LINE)  # the same commands in Load Line mode
 answers[0] = [150.0]
 w.define_limit(VOLTAGE)
-assert VOLTAGE.value(w.doc) == 150.0 and w.f.status[-1] == "Max voltage line set to 150 V."
+assert VOLTAGE.value(w.doc) == 150.0 and w.f.status[-1] == text.LIMIT_MSG_SET.format(description="Max voltage line",
+        value=150, unit="V")
 answers[0] = [20.0]
 w.define_limit(CURRENT)
 assert CURRENT.value(w.doc) == 20.0 and w.doc.modified
@@ -299,22 +301,27 @@ def menu(mode_id, axes, pw=False, at=(200, 200), axes_visible=True, power_visibl
 
 level = AC(ox=50, oy=400, angle=0, x_len=300, y_len=350, x0=0, y0=0, x1=300, y1=50)
 GENERAL = [
-    "Show axes", "--", "Define max power", "Show max power curve", "--", "Define max voltage", "Show max voltage line",
-    "--", "Define max current", "Show max current line", "--", "Change all labels background"]
+    text.AXES_SHOW, "--", limit_text("define", "power"), limit_text("show", "power"), "--",
+            limit_text("define", "voltage"), limit_text("show", "voltage"),
+    "--", limit_text("define", "current"), limit_text("show", "current"), "--", text.LABELS_ALL_BACKGROUNDS]
 # (without axes there is nothing to label)
-assert menu(S.TEMPLATE, None)[0] == "Define axes" and len(menu(S.TEMPLATE, None)) == len(GENERAL) - 2
+assert menu(S.TEMPLATE, None)[0] == text.AXES_DEFINE and len(menu(S.TEMPLATE, None)) == len(GENERAL) - 2
 assert menu(S.TEMPLATE, level) == GENERAL
-assert menu(S.TEMPLATE, level, pw=True)[:4] == ["Show axes", "--", "Remove max power", "Show max power curve"]
-assert menu(S.TEMPLATE, level, axes_visible=False, power_visible=False, pw=True)[0] == "Show axes"  # (checked or not)
+assert menu(S.TEMPLATE, level, pw=True)[:4] == [text.AXES_SHOW, "--", limit_text("remove", "power"),
+        limit_text("show", "power")]
+assert menu(S.TEMPLATE, level, axes_visible=False, power_visible=False,
+        pw=True)[0] == text.AXES_SHOW  # (checked or not)
 # on an axis point: only the commands for that point
-assert menu(S.TEMPLATE, level, at=(60, 395)) == ["Edit origin", "Select new origin"]
+assert menu(S.TEMPLATE, level, at=(60, 395)) == [text.AXIS_EDIT.format(name=text.AXIS_POINT_ORIGIN),
+        text.AXIS_SELECT_NEW.format(name=text.AXIS_POINT_ORIGIN)]
 assert menu(S.TEMPLATE, level, at=(340, 420), axes_visible=False) == [
-    "Edit X axis reference point", "Select new X axis reference point"]
-assert menu(S.TEMPLATE, level, at=(45, 60)) == ["Edit Y axis reference point", "Select new Y axis reference point"]
+    text.AXIS_EDIT.format(name=text.AXIS_POINT_X), text.AXIS_SELECT_NEW.format(name=text.AXIS_POINT_X)]
+assert menu(S.TEMPLATE, level, at=(45, 60)) == [text.AXIS_EDIT.format(name=text.AXIS_POINT_Y),
+        text.AXIS_SELECT_NEW.format(name=text.AXIS_POINT_Y)]
 assert menu(S.TEMPLATE, level, at=(100, 395)) == GENERAL  # beyond the circle's radius
 # Load Line mode has no axis point menu: on a point it is the general menu
 assert menu(S.LOAD_LINE, level, pw=True, at=(60, 395))[:4] == [
-    "Show axes", "--", "Remove max power", "Show max power curve"]
+    text.AXES_SHOW, "--", limit_text("remove", "power"), limit_text("show", "power")]
 assert menu(S.EMPTY, level) is None
 assert menu(S.TEMPLATE, level, picking=True) is None  # not while picking
 for st in (S.TEMPLATE, S.LOAD_LINE):  # nothing ever offers to remove the axes
