@@ -67,19 +67,19 @@ check(rules.order_problem([points[1], points[0]]) is not None, "plate voltages m
 check(rules.order_problem([points[0], replace(points[1], grid_V=0.0)]) is not None, "grid voltages must decrease")
 check(rules.order_problem([points[0], replace(points[1], plate_V=50.0)]) is not None, "same place")
 
-# ---- geometry: which end of the tick is up, and how the label is turned
-for direction, outward, tilt, ends in (
-        ((1.0, 0.0), (0.0, -1.0), 67.5, False),  # level (constant current): upright tick, north-northeast text
-        ((-1.0, 0.0), (0.0, -1.0), 67.5, False),
-        ((1.0, 1.0), (math.sqrt(0.5), -math.sqrt(0.5)), 45.0, False),  # falling to the right: tick up and right
-        ((1.0, 10.0), (10 / math.hypot(1, 10), -1 / math.hypot(1, 10)), math.degrees(math.atan2(1, 10)), False),
-        ((1.0, -1.0), (-math.sqrt(0.5), -math.sqrt(0.5)), -45.0, True),  # rising: tick up and left, text ends there
-        ((0.0, 1.0), (1.0, 0.0), 0.0, False)):  # upright line: level tick, its right-hand end
-    got = geometry.tick_direction(direction)
-    check(all(abs(a - b) < 1e-9 for a, b in zip(got, outward)), f"tick_direction{direction} = {got}")
+# ---- geometry: which end of a tangent is up, and how the label is turned
+# (an axes frame with equal scales and no tilt: 1 mA per V on the screen is 45 degrees, y pointing down)
+square = AC(ox=0, oy=100, angle=0, x_len=100, y_len=100, x0=0, y0=0, x1=100, y1=100)
+for slope, outward, tilt, ends in (
+        (0.0, (1.0, 0.0), 0.0, False),  # level: its right-hand end, level text
+        (1.0, (math.sqrt(0.5), -math.sqrt(0.5)), 45.0, False),  # rising to the right: up and right
+        (-1.0, (-math.sqrt(0.5), -math.sqrt(0.5)), -45.0, True),  # falling: the up end is on the left, text ends there
+        (10.0, (math.sin(math.atan(1 / 10)), -math.cos(math.atan(1 / 10))), math.degrees(math.atan(10)), False)):
+    got = geometry.tangent_direction(square, slope)
+    check(all(abs(a - b) < 1e-9 for a, b in zip(got, outward)), f"tangent_direction({slope}) = {got}")
     got_tilt, got_ends = geometry.label_style(got)
-    check(abs(got_tilt - tilt) < 1e-9 and got_ends is ends, f"label_style{outward} = {(got_tilt, got_ends)}")
-check(geometry.tick_direction((3.0, 0.0))[1] == -1.0, "any length of direction")
+    expected_tilt = max(-geometry.MAX_LABEL_TILT, min(geometry.MAX_LABEL_TILT, tilt))
+    check(abs(got_tilt - expected_tilt) < 1e-9 and got_ends is ends, f"label_style{outward} = {(got_tilt, got_ends)}")
 
 # ---- data: saved and read back
 line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
@@ -92,7 +92,9 @@ check(saved["grid_labels_shown"] is True, "saved flag")
 again = LoadLine.from_dict(saved)
 check(again.grid_tangents == points and again.grid_labels_shown is True, "read back")
 del saved["grid_labels_shown"]
-check(LoadLine.from_dict(saved).grid_labels_shown is False, "flag defaults to hidden")
+check(LoadLine.from_dict(saved).grid_labels_shown is True, "flag defaults to shown")
+saved["grid_labels_shown"] = False
+check(LoadLine.from_dict(saved).grid_labels_shown is False, "a saved 'hidden' is respected")
 check(LoadLine.resistor(ra_kohm=1.0, b_plus_v=2.0).grid_tangents == [], "a new line has none")
 check(LoadLine.resistor(1.0, 2.0).grid_tangents is not LoadLine.resistor(1.0, 2.0).grid_tangents, "own list")
 
@@ -160,15 +162,15 @@ host = types.SimpleNamespace(
 tool = LoadLineTool(host)
 tool.toggle_grid_labels()
 tool.remove_grid_tangents()
-check(status == [] and host.doc.load_line.grid_labels_shown is False, "nothing to do without points")
+check(status == [] and host.doc.load_line.grid_labels_shown is True, "nothing to do without points")
 host.doc.load_line.grid_tangents = list(points)
-tool.toggle_grid_labels()
-check(host.doc.load_line.grid_labels_shown is True and status[-1] == STR.GRID_MSG_LABELS_SHOWN, "shown")
 tool.toggle_grid_labels()
 check(host.doc.load_line.grid_labels_shown is False and status[-1] == STR.GRID_MSG_LABELS_HIDDEN, "hidden")
 tool.toggle_grid_labels()
+check(host.doc.load_line.grid_labels_shown is True and status[-1] == STR.GRID_MSG_LABELS_SHOWN, "shown")
+tool.toggle_grid_labels()
 tool.remove_grid_tangents()
-check(host.doc.load_line.grid_tangents == [] and host.doc.load_line.grid_labels_shown is False, "removed")
+check(host.doc.load_line.grid_tangents == [] and host.doc.load_line.grid_labels_shown is True, "removed: default again")
 check(status[-1] == STR.GRID_MSG_REMOVED, "removed message")
 host.doc.load_line = None
 tool.toggle_grid_labels()

@@ -56,7 +56,7 @@ class LoadLine:
     # Where the line crosses the grid voltage curves, with their tangents, by increasing plate voltage (so decreasing
     # grid voltage; see grid_rules.py). They are valid for this line only and go with it.
     grid_tangents: list[GridTangent] = field(default_factory=list)
-    grid_labels_shown: bool = False  # the grid voltages are written next to their tangents
+    grid_labels_shown: bool = True  # the grid voltages are written next to their tangents
 
     @classmethod
     def resistor(cls, ra_kohm: float, b_plus_v: float) -> LoadLine:
@@ -101,7 +101,7 @@ class LoadLine:
             line.operating_point_plate_V = float(data["operating_point_plate_V"])
 
         line.grid_tangents = [GridTangent.from_dict(tangent) for tangent in data.get("grid_tangents") or []]
-        line.grid_labels_shown = bool(data.get("grid_labels_shown", False))
+        line.grid_labels_shown = bool(data.get("grid_labels_shown", True))
         return line
 
     def data_ends(self, axes: AxisCalibration) -> tuple[Point, Point]:

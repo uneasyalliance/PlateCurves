@@ -8,7 +8,8 @@ from qt_stubs import PF, FakeImage  # noqa: F401  (installs the fake PySide6)
 
 from helpers import Checks
 
-from pcg import STR
+from pcg import STR, style
+from pcg.grid_geometry import tangent_direction
 import pcg.gauge_geometry as gg
 import pcg.grid_tool as gt
 from pcg.axis_calibration import AxisCalibration as AC
@@ -42,7 +43,7 @@ def at(volts):
     return cal.to_image(volts=volts, ma=(300.0 - volts) / 2.0)
 
 
-def make(points=(), labels_shown=False, operating=None):
+def make(points=(), labels_shown=True, operating=None):
     line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
     line.grid_tangents = [GridTangent(grid_V=g, plate_V=v, slope_mA_per_V=0.25) for g, v in points]
     line.grid_labels_shown = labels_shown
@@ -58,6 +59,7 @@ def make(points=(), labels_shown=False, operating=None):
         viewport_extent=lambda: (600.0, 400.0),
         animate_to=lambda x, y, bounds, magnification: h.log.append(("zoom", round(x, 1), round(y, 1), magnification)))
     h.label_under = None
+    h.center_view_on = lambda pt: h.log.append(("center", round(pt[0], 1), round(pt[1], 1)))
     h.overlay = types.SimpleNamespace(label_at=lambda pt: h.label_under)
     h.show_status_message = h.status.append
     h.show_prompt = lambda text: h.log.append(("prompt", text))
@@ -160,7 +162,7 @@ check(h.panels[0].kind == "mark" and not h.status, "the instructions are the pan
 check(not any(e[0] == "zoom" for e in h.log if isinstance(e, tuple)), "the view is not zoomed")
 state = h.mode.menu_state()
 check(state.busy and state.marking_grid and not state.mark_grid and not state.close, "busy menu state")
-check(h.mode.operating_hidden() and h.mode.grid_labels_forced(), "operating hidden, labels forced")
+check(h.mode.grid_labels_forced(), "labels forced")
 check(not h.mode.can_save_as() and not h.mode.can_edit_labels(), "no saving or label moving")
 check(h.mode.context_menu_entries(at(200.0)) == [], "no right-click menu")
 check(h.mode.hover(PF(*at(200.0))) is None, "no tooltips")
@@ -206,7 +208,7 @@ answers[:] = [(-5.0, True)]
 click(h, 280.0)
 check(grid(h)[-1] == (-5.0, 280.0) and tool.state is gt.GridState.IDLE and not tool.busy, "done by the popup")
 check(h.committed[-1] == STR.GRID_MSG_MARKED_MANY.format(count=4), h.committed)
-check(h.doc.load_line.grid_labels_shown is False, "labels hidden when marking ends")
+check(h.doc.load_line.grid_labels_shown is True, "the labels setting is left alone when marking ends")
 check(not h.panels[0].shown and "fit" not in h.log, "panel gone, the view left alone")
 check(("picking", False, False) in h.log, "pointer back")
 check(h.doc.modified and not h.mode.menu_state().busy, "modified, menus back")
@@ -324,7 +326,46 @@ check(len(h.committed) == 1, "no such point")
 h.mode.grid_tool.remove_point(0)
 check(h.doc.load_line.grid_labels_shown is True, "labels flag stays while points remain")
 h.mode.grid_tool.remove_point(0)
-check(grid(h) == [] and h.doc.load_line.grid_labels_shown is False, "none left: the flag is reset")
+check(grid(h) == [] and h.doc.load_line.grid_labels_shown is True, "none left: back to the default (shown)")
+
+# ---- a new tangent: the view slides to put the first guess in the middle (at its zoom)
+h = make()
+h.mode.mark_grid_tangents()
+tool = h.mode.grid_tool
+centers = [e for e in h.log if isinstance(e, tuple) and e[0] == "center"]
+first = at(tool.center)
+check(centers == [("center", round(first[0], 1), round(first[1], 1))], f"centered on the first guess {centers}")
+answers[:] = [(0.0, False)]
+click(h, 100.0)  # the first tangent is accepted: the next guess comes into the middle
+centers = [e for e in h.log if isinstance(e, tuple) and e[0] == "center"]
+second = at(tool.center)
+check(len(centers) == 2 and centers[-1] == ("center", round(second[0], 1), round(second[1], 1)), centers)
+tool.cancel()
+h = make(points=[(0.0, 100.0)])
+h.mode.context_menu_entries(at(100.0))[0].slot()  # moving one: the view is left alone
+check(not [e for e in h.log if isinstance(e, tuple) and e[0] == "center"], "no centering when moving")
+tool.cancel()
+
+# ---- the wheel: Shift makes it ten times as fast
+h = make(points=base)
+tool = h.mode.grid_tool
+h.mode.mark_grid_tangents()
+slide_to(h, 150.0)
+before = tool.gauge().theta
+check(h.mode.gauge_wheel(1.0, True) is True and abs(tool.gauge().theta - (before - 10 * gt.WHEEL_DEGREES)) < 1e-9,
+      "Shift: ten notches")
+tool.cancel()
+
+# ---- the tangents are drawn and hit along their slope
+h = make(points=[(0.0, 100.0)])
+tool = h.mode.grid_tool
+x, y = at(100.0)
+ux, uy = tangent_direction(cal, 0.25)
+half = style.GRID_TICK_LENGTH / 2
+reach = half - 1
+check(tool.nearest_point((x + ux * reach, y + uy * reach)) == 0, "near its end, along the tangent")
+check(tool.nearest_point((x - uy * 20, y + ux * 20)) is None, "20 px to the side: not on it")
+check(tool.nearest_point((x + ux * (half + 10), y + uy * (half + 10))) is None, "past its end")
 
 # ---- the tangent gauge: the center follows the pointer; nothing is drawn unless a crossing is being picked
 h = make(points=base)
@@ -340,7 +381,7 @@ check(abs(h.mode.grid_gauge().center_plate_V - 150.0) < 0.01 and h.redraws == re
 slide_to(h, 170.0)
 gauge = h.mode.grid_gauge()
 check(gauge is not None and abs(gauge.center_plate_V - 170.0) < 0.01, f"gauge {gauge}")
-check(gauge.length == 160.0, f"40% of the shorter side: {gauge.length}")
+check(abs(gauge.length - 112.0) < 1e-9, f"28% of the shorter side: {gauge.length}")
 line_dir = (0.2, 0.325)  # the load line on the screen: 0.2 px per V to the right, 0.325 px per V down
 check(abs(gauge.theta - gg.theta_of(cal, 0.25)) < 1e-9, "a move starts at the stored tangent")
 slide_to(h, 170.0)
@@ -369,7 +410,7 @@ fake = gt.ask_numbers_or_extra
 
 
 def watching(**kw):
-    seen.append((tool.state, h.mode.operating_hidden(), h.mode.grid_labels_forced()))
+    seen.append((tool.state, h.mode.grid_labels_forced()))
     return fake(**kw)
 
 
@@ -385,7 +426,7 @@ check(warnings[-1][1] == STR.GRID_WARN_NOT_TURNED and asked == [] and tool.state
       "not turned: the warning (moving is not asked for when adding)")
 click(h, 125.0)
 gt.ask_numbers_or_extra = fake
-check(seen == [(gt.GridState.ADDING, True, True)], f"during the popup {seen}")
+check(seen == [(gt.GridState.ADDING, True)], f"during the popup {seen}")
 check(grid(h) == [(0.0, 100.0), (-1.0, 125.0), (-2.0, 150.0), (-4.0, 200.0)], f"added in place {grid(h)}")
 check(asked[0][0] == "" and asked[0][2] is None, "empty box, no Done button")
 check(h.committed[-1] == STR.GRID_MSG_ADDED, "committed")

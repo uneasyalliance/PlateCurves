@@ -45,6 +45,7 @@ from .geometry import default_window_size
 from .graph_data import graph_data_groups
 from .graph_view import GraphView
 from .help_text import keyboard_help_rows, mouse_help_rows
+from .aliases import Point
 from .activity import Activity
 from .idle_hint import idle_hint
 from .label_drag import LabelDrag
@@ -137,9 +138,26 @@ class MainWindow(QMainWindow):
                 axes_forced=self.mode.axes_forced(),
                 load_line_highlighted=self.mode.load_line_highlighted(),
                 operating_preview=preview,
-                operating_hidden=self.mode.operating_hidden(),
                 grid_labels_forced=self.mode.grid_labels_forced(),
                 gauge=self.mode.grid_gauge())
+
+    def center_view_on(self, scene_point: Point) -> None:
+        """Smoothly pan, keeping the zoom, to put this scene point in the middle of the view (as far as the image
+        allows)."""
+        if self.image_item is None:
+            return
+
+        bounds = self.image_item.sceneBoundingRect()
+        width, height = self.view.viewport_extent()
+        if bounds.isEmpty() or width <= 0 or height <= 0:
+            return
+
+        fit = min(width / bounds.width(), height / bounds.height())
+        self.view.animate_to(
+                x=scene_point[0],
+                y=scene_point[1],
+                bounds=bounds,
+                magnification=self.view.zoom_scale() / fit)
 
     def animate_to_fit(self) -> None:
         """Smoothly zoom and pan back to the whole image."""
@@ -266,8 +284,8 @@ class MainWindow(QMainWindow):
     def gauge_step(self, kind: str, direction: int, fast: bool) -> bool:
         return self.mode.gauge_step(kind=kind, direction=direction, fast=fast)
 
-    def gauge_wheel(self, notches: float) -> bool:
-        return self.mode.gauge_wheel(notches)
+    def gauge_wheel(self, notches: float, fast: bool = False) -> bool:
+        return self.mode.gauge_wheel(notches, fast)
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         if event.key() == Qt.Key.Key_Escape and (self.label_drag.handle_escape() or self.mode.handle_escape()):

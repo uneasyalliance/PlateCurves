@@ -243,7 +243,7 @@ class LoadLineTool:
             return
 
         line.grid_tangents = []
-        line.grid_labels_shown = False
+        line.grid_labels_shown = True  # (back to the default)
         self.host.commit(message=STR.GRID_MSG_REMOVED)
 
     # ---- drawing the line

@@ -48,7 +48,7 @@ class GaugeInput(Protocol):
 
     def gauge_step(self, kind: str, direction: int, fast: bool) -> bool: ...
 
-    def gauge_wheel(self, notches: float) -> bool: ...
+    def gauge_wheel(self, notches: float, fast: bool = False) -> bool: ...
 
 
 GAUGE_KEYS = {
@@ -285,9 +285,11 @@ class GraphView(QGraphicsView):
         delta = event.angleDelta()
         modifiers = event.modifiers()
         if self._space_down and self.gauge_input is not None:
-            # Space + wheel turns the tangent gauge; the momentum of a trackpad swipe after the fingers lift is ignored
+            # Space + wheel turns the tangent gauge (Shift: ten times as fast); the momentum of a trackpad swipe after
+            # the fingers lift is ignored
             momentum = event.phase() == Qt.ScrollPhase.ScrollMomentum
-            if self.gauge_input.gauge_wheel(0.0 if momentum else (delta.y() or delta.x()) / 120):
+            fast = bool(modifiers & Qt.KeyboardModifier.ShiftModifier)
+            if self.gauge_input.gauge_wheel(0.0 if momentum else (delta.y() or delta.x()) / 120, fast):
                 event.accept()
                 return
 

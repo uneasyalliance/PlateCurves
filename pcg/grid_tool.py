@@ -39,22 +39,23 @@ from .gauge_geometry import Gauge
 from .grid_panel import ADD, MARK, MOVE, GridPanel
 from .load_line_model import GridTangent, LoadLine
 from .load_line_tool import LoadLineTool
-from .style import GRID_HIT_PIXELS, GRID_POPUP_CLEARANCE, GRID_TICK_LENGTH
+from .grid_geometry import tangent_direction
+from .style import GRID_HIT_PIXELS, GRID_MIN_SPACING, GRID_POPUP_CLEARANCE, GRID_TICK_LENGTH
 
 if TYPE_CHECKING:
     from .main_window import MainWindow
 
-GAUGE_FRACTION = 0.4  # the gauge is this much of the view's shorter side long ...
-GAUGE_LEAST = 120.0  # ... but at least this many screen pixels
+GAUGE_FRACTION = 0.28  # the gauge is this much of the view's shorter side long ...
+GAUGE_LEAST = 84.0  # ... but at least this many screen pixels
 STEP_PIXELS = 0.5  # one step: screen pixels along the load line for a slide, and at the line's ends for a turn
 FAST = 10  # Shift: this many steps at once
-WHEEL_DEGREES = 0.25  # one notch of the wheel turns the gauge this much
+WHEEL_DEGREES = 0.25  # one notch of the wheel turns the gauge this much (FAST times as much with Shift)
 SLIDE = "slide"  # the kinds of `step`
 TURN = "rotate"
 FIRST_GUESS = 0.05  # the first pin of a marking session starts this far along the visible load line (fraction) ...
 FIRST_GAP = 0.075  # ... the second this much (fraction of the visible line) to the right of the first ...
 GAP_GROWTH = 1.15  # ... and each later one this many times the last gap to the right of the last
-MIN_GAP_PIXELS = GRID_TICK_LENGTH + 2.0  # but never nearer than this to the last (screen pixels)
+MIN_GAP_PIXELS = GRID_MIN_SPACING + 2.0  # but never nearer than this to the last (screen pixels)
 
 
 StepHandler = Callable[[str, int, bool], None]  # (kind "slide" or "rotate", direction +1 / -1, Shift held)
@@ -117,7 +118,7 @@ class GridTool:
 
     @property
     def busy(self) -> bool:
-        """Something is going on with the grid tangents that wants the operating dot hidden and the labels shown."""
+        """Something is going on with the grid voltage tangents that wants their labels shown."""
         return self.state is not GridState.IDLE
 
     # ---- helpers
@@ -138,25 +139,29 @@ class GridTool:
         return self.host.view.viewport_point(*axes.to_image(volts=plate_V, ma=line.current_at(plate_V)))
 
     def _crowded(self, plate_V: float, others: list[GridTangent]) -> bool:
-        """True if a point here would be closer than a tick's length (on the screen) to one of `others`."""
+        """True if a point here would be closer than GRID_MIN_SPACING (on the screen) to one of `others`."""
         here = self._screen(plate_V)
         for other in others:
             x, y = self._screen(other.plate_V)
-            if math.hypot(x - here[0], y - here[1]) < GRID_TICK_LENGTH:
+            if math.hypot(x - here[0], y - here[1]) < GRID_MIN_SPACING:
                 return True
 
         return False
 
     def nearest_point(self, here: Point) -> int | None:
-        """The index of the grid tangent whose tick is within GRID_HIT_PIXELS of the viewport position `here`
-        (the nearest one), if any."""
-        if self.host.doc.load_line is None or self.host.doc.axes is None:
+        """The index of the grid tangent whose line (GRID_TICK_LENGTH long, along its slope) is within GRID_HIT_PIXELS
+        of the viewport position `here` (the nearest one), if any."""
+        axes = self.host.doc.axes
+        if self.host.doc.load_line is None or axes is None:
             return None
 
         best: tuple[float, int] | None = None
         for index, point in enumerate(self._points()):
             x, y = self._screen(point.plate_V)
-            distance = math.hypot(x - here[0], y - here[1])
+            ux, uy = tangent_direction(axes=axes, slope_mA_per_V=point.slope_mA_per_V)
+            along = (here[0] - x) * ux + (here[1] - y) * uy  # (the tangent's screen direction is its picture direction)
+            along = max(-GRID_TICK_LENGTH / 2, min(GRID_TICK_LENGTH / 2, along))
+            distance = math.hypot(here[0] - (x + along * ux), here[1] - (y + along * uy))
             if distance <= GRID_HIT_PIXELS and (best is None or distance < best[0]):
                 best = (distance, index)
 
@@ -175,6 +180,7 @@ class GridTool:
         self.state = GridState.MARKING
         self._reset_gauge()
         self.center = self._next_center()
+        self._show_center()
         self.host.view.set_picking(on=True, arrow_cursor=True)
         self._show_panel(kind=MARK)
         self.host.redraw_overlays()
@@ -384,14 +390,14 @@ class GridTool:
 
         return True
 
-    def wheel(self, notches: float) -> bool:
-        """Space + scroll: turn the gauge (counterclockwise for a positive amount). Returns False if no crossing is
-        being picked."""
+    def wheel(self, notches: float, fast: bool = False) -> bool:
+        """Space + scroll: turn the gauge (counterclockwise for a positive amount; `fast` (Shift): FAST times as
+        much). Returns False if no crossing is being picked."""
         if not self.active:
             return False
 
         if notches:
-            self.rotate(notches * WHEEL_DEGREES)
+            self.rotate(notches * WHEEL_DEGREES * (FAST if fast else 1))
 
         return True
 
@@ -414,7 +420,16 @@ class GridTool:
         self._adjusted = False
         self._moved = False
         self.center = self._next_center()
+        self._show_center()
         self._update()
+
+    def _show_center(self) -> None:
+        """A new grid voltage tangent starts: the view slides (at its zoom) to put the first guess in the middle."""
+        axes, line = self.host.doc.axes, self.host.doc.load_line
+        if self.center is None or axes is None or line is None:
+            return
+
+        self.host.center_view_on(axes.to_image(volts=self.center, ma=line.current_at(self.center)))
 
     def _next_center(self) -> float | None:
         """Where the pin of the next grid tangent of a marking session starts: FIRST_GUESS along the visible load line
@@ -518,7 +533,6 @@ class GridTool:
             return
 
         count = len(line.grid_tangents)
-        line.grid_labels_shown = False  # (the labels are shown while marking, hidden afterwards)
         self._end_session()
         self.host.commit(message=STR.grid_marked(count))
 
@@ -618,7 +632,7 @@ class GridTool:
 
         del line.grid_tangents[index]
         if not line.grid_tangents:
-            line.grid_labels_shown = False
+            line.grid_labels_shown = True  # (back to the default)
         self.host.commit(message=STR.GRID_MSG_REMOVED_ONE)
 
     def start_add(self, here: Point) -> None:

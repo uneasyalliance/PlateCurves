@@ -463,7 +463,7 @@ settle()
 assert load_line_tag(win3).pos() == placed and not win3.label_drag.active
 print("label drag: ok")
 
-# grid tangents: a tick for each, labels only when asked for, and the menu items that go with them
+# grid voltage tangents: one for each, labels shown by default, and the menu items that go with them
 line = win3.doc.load_line
 spots = sorted(line.volts_at_fraction(axes=win3.doc.axes, fraction=f) for f in (0.3, 0.6))
 line.grid_tangents = [
@@ -477,13 +477,14 @@ def grid_ticks(win):
     return [i for i in win.scene.items() if i.zValue() == Z_GRID_TICK]
 
 
-assert len(grid_ticks(win3)) == 2 and "-1" not in label_texts(win3)
-assert win3.menus._grid_labels_act.isVisible() and not win3.menus._grid_labels_act.isChecked()
+assert len(grid_ticks(win3)) == 2 and "-1" in label_texts(win3) and "-3" in label_texts(win3)
+assert win3.menus._grid_labels_act.isVisible() and win3.menus._grid_labels_act.isChecked()
 win3.toggle_grid_labels()
 settle()
-assert "-1" in label_texts(win3) and "-3" in label_texts(win3) and win3.menus._grid_labels_act.isChecked()
+assert "-1" not in label_texts(win3) and not win3.menus._grid_labels_act.isChecked()
 win3.toggle_grid_labels()
-assert "-1" not in label_texts(win3)
+settle()
+assert "-1" in label_texts(win3)
 win3.remove_grid_tangents()
 settle()
 assert not grid_ticks(win3) and not line.grid_tangents and not win3.menus._grid_labels_act.isVisible()
@@ -522,7 +523,7 @@ assert circles(win3) == 1
 win3.mark_grid_tangents()
 settle()
 panel = win3.mode.grid_tool._panel
-assert panel.isVisible() and circles(win3) == 0  # the panel is shown, the operating dot is hidden
+assert panel.isVisible() and circles(win3) == 1  # the panel is shown, the operating dot stays
 assert win3.view.viewport().cursor().shape() == Qt.CursorShape.ArrowCursor  # (the tick shows the target)
 for label in panel.findChildren(QLabel):  # no wrapped text is cut off
     assert label.heightForWidth(label.width()) <= label.height(), (label.text(), label.height())
@@ -611,7 +612,7 @@ accept_at(win3, *spot_xy[0])
 accept_at(win3, *spot_xy[1])
 settle()
 assert [p.grid_V for p in line.grid_tangents] == [-1.0, -3.0] and not panel.isVisible()
-assert line.grid_labels_shown is False and "-1" not in label_texts(win3) and circles(win3) == 1
+assert line.grid_labels_shown is True and "-1" in label_texts(win3) and circles(win3) == 1
 assert win3.doc.modified and win3.menus._mark_grid_act.isVisible() and win3.menus._open_acts[0].isEnabled()
 grid_pos = global_of(win3, *spot_xy[0])
 win3._show_context_menu(grid_pos)

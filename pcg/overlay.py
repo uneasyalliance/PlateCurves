@@ -37,7 +37,7 @@ from .document import Document
 from .electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE
 from .geometry import tick_values
 from .gauge_geometry import Gauge
-from .grid_geometry import label_style, tick_direction
+from .grid_geometry import label_style, tangent_direction
 from .labels import LOAD_LINE_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL, LabelRef, limit_label
 from .style import (
         AXIS_COLOR,
@@ -141,14 +141,13 @@ class OverlayRenderer:
             axes_forced: bool,
             load_line_highlighted: bool = False,
             operating_preview: float | None = None,
-            operating_hidden: bool = False,
             grid_labels_forced: bool = False,
             gauge: Gauge | None = None) -> None:
         """Rebuild every overlay from the document. The axes are drawn when they are visible, or
         when `axes_forced` (the pointer is near an axis point). The load line is brighter when
         `load_line_highlighted` (the pointer is on it). The operating point dot is drawn at `operating_preview`
-        (where the point would go if the pointer clicked now) instead of at the load line's operating point, and not at
-        all when `operating_hidden` (grid tangents are being marked). The grid tangent labels are drawn when the load
+        (where the point would go if the pointer clicked now) instead of at the load line's operating point. The grid
+        voltage tangent labels are drawn when the load
         line says so, or when `grid_labels_forced`. While a grid tangent is being picked, the tangent `gauge` is
         drawn: a long line through the place where the crossing would go, in the marker color."""
         self.doc, self.image = doc, image
@@ -171,7 +170,7 @@ class OverlayRenderer:
                     labels=grid_labels_forced or doc.load_line.grid_labels_shown,
                     gauge=gauge)
             plate_V = operating_preview if operating_preview is not None else doc.load_line.operating_point_plate_V
-            if plate_V is not None and not operating_hidden:
+            if plate_V is not None:
                 self._draw_operating_point(plate_V)
         if doc.axes.visible or axes_forced:
             self._draw_axes()
@@ -389,9 +388,9 @@ class OverlayRenderer:
                     ref=LOAD_LINE_LABEL)
 
     def _draw_grid_tangents(self, labels: bool, gauge: Gauge | None) -> None:
-        """The grid tangents: a short tick across the load line at each (the same length on the screen at
-        any zoom), and with `labels` the grid voltage written beyond the tick's upper end, small, in the line's
-        color and the same size at any zoom, along the tick (see grid_geometry). The tangent `gauge` of the
+        """The grid voltage tangents: a short line at each, along its slope (the same length on the screen at any
+        zoom), and with `labels` the grid voltage written beyond its upper end, small, in the line's color and the
+        same size at any zoom, along the tangent (see grid_geometry). The tangent `gauge` of the
         crossing that is being picked is in the marker color."""
         a = self._axes()
         ll = self.doc.load_line
@@ -399,13 +398,10 @@ class OverlayRenderer:
         if not ll.grid_tangents and gauge is None:
             return
 
-        (v1, i1), (v2, i2) = ll.data_ends(a)
-        x1, y1 = a.to_image(volts=v1, ma=i1)
-        x2, y2 = a.to_image(volts=v2, ma=i2)
-        ux, uy = tick_direction((x2 - x1, y2 - y1))
-        tilt, ends_at_anchor = label_style((ux, uy))
         for point in ll.grid_tangents:
             at = QPointF(*a.to_image(volts=point.plate_V, ma=ll.current_at(point.plate_V)))
+            ux, uy = tangent_direction(axes=a, slope_mA_per_V=point.slope_mA_per_V)
+            tilt, ends_at_anchor = label_style((ux, uy))
             self._draw_tick(
                     at=at,
                     direction=(ux, uy),
@@ -451,7 +447,7 @@ class OverlayRenderer:
             at: QPointF,
             direction: Point,
             color: QColor) -> None:
-        """A tick across the load line, GRID_TICK_LENGTH screen pixels long, centered on `at`."""
+        """A grid voltage tangent, GRID_TICK_LENGTH screen pixels long, centered on `at`."""
         half = GRID_TICK_LENGTH / 2
         tick = QGraphicsLineItem(
                 -half * direction[0],

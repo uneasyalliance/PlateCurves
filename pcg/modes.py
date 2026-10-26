@@ -134,10 +134,6 @@ class EmptyMode:
         """Enter was pressed (`finish`: with Ctrl / Cmd). Returns True if it was used."""
         return False
 
-    def operating_hidden(self) -> bool:
-        """True if the operating point dot is not to be drawn (grid tangents are being marked)."""
-        return False
-
     def grid_labels_forced(self) -> bool:
         """True if the grid tangent labels are to be drawn even if the load line hides them."""
         return False
@@ -150,7 +146,7 @@ class EmptyMode:
         """An arrow key or panel button that slides or turns the tangent gauge. Returns True if it was used."""
         return False
 
-    def gauge_wheel(self, notches: float) -> bool:
+    def gauge_wheel(self, notches: float, fast: bool = False) -> bool:
         """Space + scroll: turns the tangent gauge. Returns True if it was used."""
         return False
 
@@ -286,7 +282,7 @@ class GraphMode(EmptyMode):
                 set_operating_by_current=commands and shown and line is not None and not line.is_constant_current(),
                 remove_operating_point=commands and line is not None and line.operating_point_plate_V is not None,
                 grid_labels=commands and tangents,
-                grid_labels_checked=commands and line is not None and line.grid_labels_shown,
+                grid_labels_checked=commands and tangents and line is not None and line.grid_labels_shown,
                 remove_grid_tangents=commands and tangents,
                 mark_grid=commands,
                 marking_grid=self.grid_tool.state is GridState.MARKING,
@@ -642,9 +638,6 @@ class GraphMode(EmptyMode):
     def handle_enter(self, finish: bool = False) -> bool:
         return self.grid_tool.handle_enter(finish=finish)
 
-    def operating_hidden(self) -> bool:
-        return self.grid_tool.busy
-
     def grid_labels_forced(self) -> bool:
         return self.grid_tool.busy
 
@@ -654,8 +647,8 @@ class GraphMode(EmptyMode):
     def gauge_step(self, kind: str, direction: int, fast: bool) -> bool:
         return self.grid_tool.step(kind, direction, fast)
 
-    def gauge_wheel(self, notches: float) -> bool:
-        return self.grid_tool.wheel(notches)
+    def gauge_wheel(self, notches: float, fast: bool = False) -> bool:
+        return self.grid_tool.wheel(notches, fast)
 
     # ---- the load line and what hangs on it
     def _grid_tangent_entries(self, here: Point, tick: int) -> list[MenuEntry | None]:

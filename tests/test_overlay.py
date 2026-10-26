@@ -371,11 +371,13 @@ texts_drawn(doc)
 assert r.label_geometry(limit_label("voltage")) is None  # not drawn
 print("label hit test: ok")
 
-# grid tangent ticks and labels, and the operating dot hidden while they are marked
+# grid voltage tangents and labels, and the operating dot (drawn while they are marked too)
 from pcg.load_line_model import GridTangent
+from pcg.gauge_geometry import Gauge
+from pcg.grid_geometry import tangent_direction
 from pcg.style import GRID_TICK_LENGTH
 
-assert GRID_TICK_LENGTH == 1.5 * ov.OPERATING_DOT_DIAMETER
+assert GRID_TICK_LENGTH == 4.5 * ov.OPERATING_DOT_DIAMETER
 
 
 def ticks_and_labels(doc, **kw):
@@ -392,28 +394,38 @@ assert ticks_and_labels(doc) == ([], [])  # no grid tangents, nothing
 flat.grid_tangents = [
     GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.0),
     GridTangent(grid_V=-3.5, plate_V=200.0, slope_mA_per_V=0.0)]
+flat.grid_labels_shown = False
 grid_ticks, texts = ticks_and_labels(doc)
-assert len(grid_ticks) == 2 and texts == []  # ticks always, labels only when asked for
+assert len(grid_ticks) == 2 and texts == []  # tangents always, labels only when asked for
 grid_ticks, texts = ticks_and_labels(doc, grid_labels_forced=True)
 assert len(grid_ticks) == 2 and [t.text for t in texts] == ["-1", "-3.5"]
 flat.grid_labels_shown = True
 assert [t.text for t in ticks_and_labels(doc)[1]] == ["-1", "-3.5"]  # shown by the line's flag
-# a level line: upright ticks, text tilted 67.5 degrees (north-northeast), starting past the upper end
-assert texts[0].transform.calls[1] == ("rotate", -67.5) and texts[0].transform.calls[0][2] < 0
+# a level tangent (slope 0): drawn level, the label level, starting past its right-hand (upper) end
+tick = ticks_and_labels(doc)[0][0]
+half = GRID_TICK_LENGTH / 2
+assert tuple(round(v, 6) for v in tick.a) == (-half, 0.0, half, 0.0), tick.a
+assert texts[0].transform.calls[1] == ("rotate", 0.0) and texts[0].transform.calls[0][1] > 0
+assert texts[0].transform.calls[0][2] == 0.0
 assert texts[0].transform.calls[2] == ("translate", 0.0, -5.0)  # (the text starts at its left edge, centered)
 assert texts[0].pos == tuple(round(v, 2) for v in level.to_image(volts=100.0, ma=5.0))
+# a tangent with a slope is drawn along it
+(ux, uy) = tangent_direction(level, 0.5)
+flat.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.5)]
+tick = ticks_and_labels(doc)[0][0]
+assert tuple(round(v, 6) for v in tick.a) == tuple(round(v, 6) for v in (-half * ux, -half * uy, half * ux, half * uy))
+assert uy < 0 and ux > 0  # (a rising tangent: its upper end is to the right)
 flat.grid_labels_shown = False
 
-# the operating dot is not drawn while hidden
+# the operating dot is drawn while grid voltage tangents are marked (a gauge, labels forced)
 flat.operating_point_plate_V = 150.0
 assert len(dots(doc)) == 1
 scene.log.clear()
-r.redraw(doc=doc, image=r.image, axes_forced=False, operating_hidden=True)
-assert [e for e in scene.log if e[:2] == ("item", "QGraphicsEllipseItem")] == []
+r.redraw(doc=doc, image=r.image, axes_forced=False, grid_labels_forced=True,
+         gauge=Gauge(center_plate_V=120.0, theta=-20.0, length=100.0))
+assert len([e for e in scene.log if e[:2] == ("item", "QGraphicsEllipseItem")]) == 1
 
 # the tangent gauge: two arms (a gap between them) through the center, drawn even with no grid tangents
-from pcg.gauge_geometry import Gauge
-
 flat.grid_tangents = []
 gauge = Gauge(center_plate_V=150.0, theta=-30.0, length=200.0)
 arms, _ = ticks_and_labels(doc, gauge=gauge)

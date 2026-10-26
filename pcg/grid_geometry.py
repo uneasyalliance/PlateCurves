@@ -1,26 +1,27 @@
-"""How a grid tangent tick and its label are oriented on the screen. No Qt.
+"""How a grid voltage tangent and its label are oriented on the screen. No Qt.
 
-A tick crosses the load line at right angles. Its "upper end" is the one that points up the screen (the right-hand one
-if the tick is level). The label starts at the upper end and runs outward along the tick, tilted no more than
-MAX_LABEL_TILT from level (so a constant current load line, whose ticks are upright, gets text tilted up and to the
-right, "north-northeast"). Screen directions are (x, y) with y pointing down."""
+A tangent is drawn along its stored slope, through its place on the load line. Its "upper end" is the one that points
+up the screen (the right-hand one if it is level). The label starts at the upper end and runs outward along the
+tangent, tilted no more than MAX_LABEL_TILT from level (so a steep tangent gets text tilted up and to the right,
+"north-northeast"). Screen directions are (x, y) with y pointing down."""
 from __future__ import annotations
 
 import math
 
 from .aliases import Point
+from .axis_calibration import AxisCalibration
+from .gauge_geometry import theta_of
 
 MAX_LABEL_TILT = 67.5  # degrees from level
 
 
-def tick_direction(line_direction: Point) -> Point:
-    """The unit vector from the middle of a tick to its upper end, for a load line running along `line_direction`
-    (any length, not zero)."""
-    dx, dy = line_direction
-    length = math.hypot(dx, dy)
-    px, py = -dy / length, dx / length  # at right angles to the line
+def tangent_direction(axes: AxisCalibration, slope_mA_per_V: float) -> Point:
+    """The unit vector from the middle of a grid voltage tangent to its upper end (the end that points up the screen;
+    the right-hand one if it is level), for a tangent of this slope in milliamps per volt."""
+    theta = math.radians(theta_of(axes, slope_mA_per_V))
+    px, py = math.cos(theta), math.sin(theta)
     if py > 0 or (py == 0 and px < 0):
-        px, py = -px, -py  # the end that points up (the right-hand end if level)
+        px, py = -px, -py
 
     # (-0.0 is made 0.0)
     return px + 0.0, py + 0.0

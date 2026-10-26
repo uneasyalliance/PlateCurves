@@ -307,10 +307,11 @@ assert (m._grid_labels_act.visible, m._remove_grid_act.enabled) == (False, False
 gridded = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
 gridded.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.25)]
 present(ModeId.GRAPH, axes=True, load_line=gridded)
-assert (m._grid_labels_act.visible, m._grid_labels_act.checked, m._remove_grid_act.enabled) == (True, False, True)
-gridded.grid_labels_shown = True
+# (the labels are shown by default)
+assert (m._grid_labels_act.visible, m._grid_labels_act.checked, m._remove_grid_act.enabled) == (True, True, True)
+gridded.grid_labels_shown = False
 present(ModeId.GRAPH, axes=True, load_line=gridded)
-assert m._grid_labels_act.checked is True
+assert m._grid_labels_act.checked is False
 assert STR.AXES_DEFINE not in graph_texts() and graph_texts()[0] == STR.AXES_SHOW  # axes can't be defined here
 assert m._graph_menu.entries[2].enabled is True  # the limits can be defined here too
 present(ModeId.GRAPH, axes=True)
