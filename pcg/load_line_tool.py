@@ -16,7 +16,6 @@ from typing import TYPE_CHECKING
 
 from . import text
 from .aliases import Point
-from .constants import OHM
 from .dialogs import ask_numbers
 from .geometry import point_segment_distance, segment_fraction
 from .load_line_model import LoadLine
@@ -198,12 +197,15 @@ class LoadLineTool:
         low, high = span
 
         def reachable(v: list[float]) -> str | None:
-            return None if low <= v[0] <= high else text.OPERATING_BY_CURRENT_RANGE.format(low=low, high=high)
+            if low <= v[0] <= high:
+                return None
+
+            return text.OPERATING_BY_CURRENT_RANGE.format(low=low, high=high, unit=text.UNIT_MILLIAMP)
 
         vals = ask_numbers(
                 parent=self.host,
                 title=text.OPERATING_BY_CURRENT_TITLE,
-                fields=[(text.OPERATING_BY_CURRENT_FIELD, "")],
+                fields=[(text.OPERATING_BY_CURRENT_FIELD.format(unit=text.UNIT_MILLIAMP), "")],
                 positive=True,
                 check=reachable)
         if vals is None:
@@ -250,23 +252,24 @@ class LoadLineTool:
 
         if line.is_constant_current():
             _, low, _, high = axes.data_range()
-            return text.LOAD_LINE_OFF_GRAPH_CURRENT.format(low=low, high=high)
+            return text.LOAD_LINE_OFF_GRAPH_CURRENT.format(low=low, high=high, unit=text.UNIT_MILLIAMP)
 
         return text.LOAD_LINE_OFF_GRAPH
 
     def draw_resistor(self) -> None:
         self._ask_and_set(
                 title=text.LOAD_LINE_RESISTOR_TITLE,
-                fields=[(text.LOAD_LINE_RESISTOR_RA.format(ohm=OHM), ""), (text.LOAD_LINE_RESISTOR_B_PLUS, "")],
+                fields=[(text.LOAD_LINE_RESISTOR_RA.format(unit=text.UNIT_KILOHM), ""),
+                        (text.LOAD_LINE_RESISTOR_B_PLUS.format(unit=text.UNIT_VOLT), "")],
                 make_line=lambda v: LoadLine.resistor(ra_kohm=v[0], b_plus_v=v[1]),
-                message=lambda v: text.LOAD_LINE_RESISTOR_DRAWN.format(ra=v[0], ohm=OHM, b_plus=v[1]))
+                message=lambda v: text.LOAD_LINE_RESISTOR_DRAWN.format(ra=text.kilohms(v[0]), b_plus=text.volts(v[1])))
 
     def draw_constant_current(self) -> None:
         self._ask_and_set(
                 title=text.LOAD_LINE_CONSTANT_TITLE,
-                fields=[(text.LOAD_LINE_CONSTANT_CURRENT, "")],
+                fields=[(text.LOAD_LINE_CONSTANT_CURRENT.format(unit=text.UNIT_MILLIAMP), "")],
                 make_line=lambda v: LoadLine.constant_current(current_ma=v[0]),
-                message=lambda v: text.LOAD_LINE_CONSTANT_DRAWN.format(current=v[0]))
+                message=lambda v: text.LOAD_LINE_CONSTANT_DRAWN.format(current=text.milliamps(v[0])))
 
     def _ask_and_set(
             self,

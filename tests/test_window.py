@@ -243,7 +243,7 @@ modes.ask_numbers = lambda **k: answers[0]
 w = make_window(S.TEMPLATE)
 w.define_limit(POWER)
 assert POWER.value(w.doc) == 12.5 and w.f.status[-1] == text.LIMIT_MSG_SET.format(description="Max power curve",
-        value=12.5, unit="W")
+        value=text.watts(12.5))
 w.toggle_limit_visible(POWER)
 assert not POWER.visible(w.doc) and w.f.status[-1] == "Max power curve hidden."
 w.toggle_axes_visible()
@@ -254,7 +254,7 @@ w = make_window(S.LOAD_LINE)  # the same commands in Load Line mode
 answers[0] = [150.0]
 w.define_limit(VOLTAGE)
 assert VOLTAGE.value(w.doc) == 150.0 and w.f.status[-1] == text.LIMIT_MSG_SET.format(description="Max voltage line",
-        value=150, unit="V")
+        value=text.volts(150))
 answers[0] = [20.0]
 w.define_limit(CURRENT)
 assert CURRENT.value(w.doc) == 20.0 and w.doc.modified
@@ -346,11 +346,13 @@ assert picked and "hide_tip" in w.f.calls
 w.f.axis_tool.picking = False
 w.f.calls.clear()
 w._on_hover(PF(50, 40), "vp")  # inside the plot: V / I readout
-assert w.f.calls == [("tip", "200.0 V,  46.2 mA")], w.f.calls
+reading = text.POINT_READING.format(volts=text.volts("200.0"), ma=text.milliamps("46.2"))
+assert w.f.calls == [("tip", reading)], w.f.calls
 w.f.calls.clear()
 w._on_hover(PF(300, 300), "vp")  # outside the plot
 assert w.f.calls == ["hide_tip"]
-assert w.mode._voltage_current_tooltip_text(PF(50, 40)) == "200.0 V,  46.2 mA"
+assert w.mode._voltage_current_tooltip_text(PF(50, 40)) == text.POINT_READING.format(volts=text.volts("200.0"),
+        ma=text.milliamps("46.2"))
 assert w.mode._voltage_current_tooltip_text(PF(300, 300)) is None
 assert make_window(S.TEMPLATE, axes=None).mode._voltage_current_tooltip_text(PF(50, 40)) is None  # no axes yet
 print("pointer: ok")

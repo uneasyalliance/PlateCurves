@@ -40,15 +40,20 @@ check(rules.allowed_range(points, 400.0) == (-4.0, None), "range after the last"
 check(rules.allowed_range([], 5.0) == (None, None), "no points, no limit")
 check(rules.allowed_range(points, 100.0, skip=1) == (0.0, -4.0), "range of a point being moved")
 check(rules.grid_problem(points, 120.0, -3.0) is None, "inside the range")
-check(rules.grid_problem(points, 120.0, -2.0) == text.GRID_RANGE_BETWEEN.format(above=-2.0, below=-4.0),
+check(rules.grid_problem(points, 120.0, -2.0) == text.GRID_RANGE_BETWEEN.format(above=text.volts(-2.0),
+        below=text.volts(-4.0)),
         "equal to the upper limit")
-check(rules.grid_problem(points, 120.0, -4.0) == text.GRID_RANGE_BETWEEN.format(above=-2.0, below=-4.0),
+check(rules.grid_problem(points, 120.0, -4.0) == text.GRID_RANGE_BETWEEN.format(above=text.volts(-2.0),
+        below=text.volts(-4.0)),
         "equal to the lower limit")
-check(rules.grid_problem(points, 120.0, 1.0) == text.GRID_RANGE_BETWEEN.format(above=-2.0, below=-4.0),
+check(rules.grid_problem(points, 120.0, 1.0) == text.GRID_RANGE_BETWEEN.format(above=text.volts(-2.0),
+        below=text.volts(-4.0)),
         "above the range")
-check(rules.grid_problem(points, 10.0, -1.0) == text.GRID_RANGE_ABOVE.format(below=0.0), "before the first, too low")
+check(rules.grid_problem(points, 10.0, -1.0) == text.GRID_RANGE_ABOVE.format(below=text.volts(0.0)),
+        "before the first, too low")
 check(rules.grid_problem(points, 10.0, 1.5) is None, "before the first, ok")
-check(rules.grid_problem(points, 400.0, -4.0) == text.GRID_RANGE_BELOW.format(above=-4.0), "after the last, too high")
+check(rules.grid_problem(points, 400.0, -4.0) == text.GRID_RANGE_BELOW.format(above=text.volts(-4.0)),
+        "after the last, too high")
 check(rules.grid_problem(points, 400.0, -9.0) is None, "after the last, ok")
 check(rules.grid_problem([], 5.0, 7.0) is None, "the first point can be anything")
 check(rules.same_place(points, 100.0) and not rules.same_place(points, 100.5), "same_place")

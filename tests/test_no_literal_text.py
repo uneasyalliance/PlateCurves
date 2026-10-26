@@ -62,14 +62,12 @@ for file in sorted(os.listdir(root)):
 
 
 # ---------------------------------------------------------------- every other literal is a known exception
-# Not wording, by kind: units, symbols, file keys and paths named in messages, shortcuts, file formats, style sheets,
+# Not wording, by kind: symbols, file keys and paths named in messages, shortcuts, file formats, style sheets,
 # settings names. (The values of Enum members, such as the mode ids, are skipped.) Anything new that is not an
 # identifier-like name has to be added here on purpose.
 WHOLE_FILES = {"style.py", "shortcuts.py"}  # colors and key codes
 EXCEPTIONS = {
-    "constants.py": {"\u03a9"},  # the ohm sign
     "dialogs.py": {"color: #b00020;"},
-    "electrical_limits.py": {"W", "V", "mA"},  # units
     "file_validation.py": {
         "axes x_title", "axes y_title", "load_line label", " label", ": shown", "load_line grid_tangents[",
         "axes: visible", "load_line: grid_labels_shown"},  # the file's own keys, named in a problem

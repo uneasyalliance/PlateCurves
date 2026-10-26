@@ -191,12 +191,14 @@ make_host(S.LOAD_LINE).mode.leave()
 assert calls == []
 
 h = make_host()
-assert h.mode.hover(PF(50, 40)) == "200.0 V,  46.2 mA" and calls == ["near"]  # the hover circle, then the readout
+assert h.mode.hover(PF(50, 40)) == text.POINT_READING.format(volts=text.volts("200.0"),
+        ma=text.milliamps("46.2")) and calls == ["near"]  # the hover circle, then the readout
 assert h.mode.hover(PF(300, 300)) is None
 h.mode.axis_tool.picking = True
 calls.clear()
 assert h.mode.hover(PF(50, 40)) is None and calls == ["near", "pick_hover"]  # picking: no readout
-assert make_host(S.LOAD_LINE).mode.hover(PF(50, 40)) == "200.0 V,  46.2 mA" and calls == []
+assert make_host(S.LOAD_LINE).mode.hover(PF(50, 40)) == text.POINT_READING.format(volts=text.volts("200.0"),
+        ma=text.milliamps("46.2")) and calls == []
 assert make_host(S.EMPTY).mode.hover(PF(50, 40)) is None
 assert make_host(S.TEMPLATE, axes=None).mode.hover(PF(50, 40)) is None  # no axes yet
 print("pointer: ok")
@@ -429,18 +431,18 @@ def define(mode_id, limit, reply, **kw):
 
 h, shown = define(S.TEMPLATE, POWER, [12.5])
 assert POWER.value(h.doc) == 12.5 and POWER.visible(h.doc)
-assert h.committed == [text.LIMIT_MSG_SET.format(description="Max power curve", value=12.5, unit="W")]
+assert h.committed == [text.LIMIT_MSG_SET.format(description="Max power curve", value=text.watts(12.5))]
 assert shown[0]["title"] == limit_text("define", "power") and shown[0]["positive"] is True
 assert shown[0]["fields"] == [(text.LIMIT_POWER_FIELD, "")]
 check = shown[0]["check"]  # the popup refuses values that would be completely off the graph
 assert check([12.5]) is None and check([40.0]) is None and "off the graph" in check([41.0])
 h, shown = define(S.LOAD_LINE, VOLTAGE, [250.0])  # the limits can be defined in Load Line mode too
 assert VOLTAGE.value(h.doc) == 250.0 and h.committed == [text.LIMIT_MSG_SET.format(description="Max voltage line",
-        value=250, unit="V")]
-assert shown[0]["check"]([400.0]) is None and "0 to 400 V" in shown[0]["check"]([401.0])
+        value=text.volts(250))]
+assert shown[0]["check"]([400.0]) is None and f"0 to 400 {text.UNIT_VOLT}" in shown[0]["check"]([401.0])
 h, shown = define(S.LOAD_LINE, CURRENT, [60.0], limits=limits(current=10.0, hidden=("current",)))  # shows again
 assert CURRENT.value(h.doc) == 60.0 and CURRENT.visible(h.doc)
-assert h.committed == [text.LIMIT_MSG_SET.format(description="Max current line", value=60, unit="mA")]
+assert h.committed == [text.LIMIT_MSG_SET.format(description="Max current line", value=text.milliamps(60))]
 assert shown[0]["check"]([100.0]) is None and shown[0]["check"]([-1.0]) is not None
 h, shown = define(S.TEMPLATE, POWER, None)  # cancelled
 assert POWER.value(h.doc) is None and h.committed == []

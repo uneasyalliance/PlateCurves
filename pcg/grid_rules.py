@@ -57,13 +57,13 @@ def grid_problem(
         return None
 
     if above is not None and below is not None:
-        return text.GRID_RANGE_BETWEEN.format(above=above, below=below)
+        return text.GRID_RANGE_BETWEEN.format(above=text.volts(above), below=text.volts(below))
 
     if above is not None:
-        return text.GRID_RANGE_BELOW.format(above=above)
+        return text.GRID_RANGE_BELOW.format(above=text.volts(above))
 
     assert below is not None
-    return text.GRID_RANGE_ABOVE.format(below=below)
+    return text.GRID_RANGE_ABOVE.format(below=text.volts(below))
 
 
 def suggested_grid_V(points: Sequence[GridTangent]) -> float | None:

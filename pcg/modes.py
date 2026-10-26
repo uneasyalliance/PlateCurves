@@ -273,8 +273,8 @@ class ImageMode(EmptyMode):
         dec_v = axis_value_decimals(a=a.x0, b=a.x1)
         dec_i = axis_value_decimals(a=a.y0, b=a.y1)
         return text.POINT_READING.format(
-                volts=fmt_fixed(v=volts, decimals=dec_v),
-                ma=fmt_fixed(v=ma, decimals=dec_i))
+                volts=text.volts(fmt_fixed(v=volts, decimals=dec_v)),
+                ma=text.milliamps(fmt_fixed(v=ma, decimals=dec_i)))
 
     def hover(self, scene_pt: QPointF) -> str | None:
         return self._voltage_current_tooltip_text(scene_pt)
@@ -431,7 +431,10 @@ class ImageMode(EmptyMode):
             return
 
         limit.define(host.doc, vals[0])
-        host.commit(message=text.LIMIT_MSG_SET.format(description=limit.description, value=vals[0], unit=limit.unit))
+        host.commit(
+                message=text.LIMIT_MSG_SET.format(
+                        description=limit.description,
+                        value=text.quantity(vals[0], limit.unit)))
 
     def remove_limit(self, limit: ElectricalLimit) -> None:
         host = self.host

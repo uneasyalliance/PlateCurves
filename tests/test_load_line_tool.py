@@ -6,7 +6,6 @@ from qt_stubs import FakeImage, PF
 
 import pcg.load_line_tool as llt
 from pcg import text
-from pcg.constants import OHM
 from pcg.axis_calibration import AxisCalibration as AC
 from pcg.document import Document
 from pcg.load_line_model import LoadLine
@@ -48,11 +47,11 @@ tool = llt.LoadLineTool(h)
 llt.ask_numbers = lambda **k: [2.0, 300.0]
 tool.draw_resistor()
 assert h.doc.load_line == LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0) and h.doc.modified
-assert h.status[-1] == text.LOAD_LINE_RESISTOR_DRAWN.format(ra=2, ohm=OHM, b_plus=300)
+assert h.status[-1] == text.LOAD_LINE_RESISTOR_DRAWN.format(ra=text.kilohms(2), b_plus=text.volts(300))
 llt.ask_numbers = lambda **k: [5.0]
 tool.draw_constant_current()
 assert h.doc.load_line == LoadLine.constant_current(current_ma=5.0)
-assert h.status[-1] == text.LOAD_LINE_CONSTANT_DRAWN.format(current=5)
+assert h.status[-1] == text.LOAD_LINE_CONSTANT_DRAWN.format(current=text.milliamps(5))
 tool.clear()
 assert h.doc.load_line is None and h.status[-1] == text.LOAD_LINE_MSG_DELETED
 # the popups refuse a line that would not show on the graph (here 0-400 V, 0-100 mA)
@@ -64,7 +63,7 @@ assert check([2.0, 300.0]) is None and "No part" in check([0.1, 1000.0])
 tool.draw_constant_current()
 check = asked[-1]["check"]
 assert check([50.0]) is None and check([0.0]) is not None and check([100.0]) is not None
-assert "above 0 and below 100 mA" in check([150.0])
+assert f"above 0 and below 100 {text.UNIT_MILLIAMP}" in check([150.0])
 llt.ask_numbers = lambda **k: None  # cancelled: nothing is drawn
 tool.draw_constant_current()
 assert h.doc.load_line is None
@@ -174,7 +173,7 @@ mode.set_operating_point_by_current()
 assert h.doc.load_line.operating_point_plate_V == 220.0
 check = asked[0]["check"]
 assert check([40.0]) is None and check([100.0]) is None and check([0.0]) is None
-assert "0 to 100 mA" in check([150.0]) and check([-1.0]) is not None
+assert f"0 to 100 {text.UNIT_MILLIAMP}" in check([150.0]) and check([-1.0]) is not None
 h2 = operating_host(LoadLine.constant_current(current_ma=5.0))
 h2.mode.set_operating_point_by_current()  # a constant current line has one current: no popup
 assert len(asked) == 1 and h2.doc.load_line.operating_point_plate_V is None

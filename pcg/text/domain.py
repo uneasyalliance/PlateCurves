@@ -58,6 +58,36 @@ MENU_GRID_REMOVE = "Remove this grid tangent"
 SAVE_REASON_NO_LOAD_LINE = "without a DC load line"
 SAVE_HINT_NO_LOAD_LINE = "Use Load Line > Draw DC Load Line first."
 
+# ---- Units: the symbols, and a number written with one
+UNIT_VOLT = "V"
+UNIT_MILLIAMP = "mA"
+UNIT_WATT = "W"
+UNIT_OHM = "\u03a9"
+UNIT_KILOHM = "k" + UNIT_OHM
+
+
+def quantity(number: float | str, unit: str) -> str:
+    """A number with its unit: "200 V". A number is written the short way (`:g`); text is used as it is (a value
+    already written with the graph's decimals)."""
+    return f"{number if isinstance(number, str) else format(number, 'g')} {unit}"
+
+
+def volts(number: float | str) -> str:
+    return quantity(number, UNIT_VOLT)
+
+
+def milliamps(number: float | str) -> str:
+    return quantity(number, UNIT_MILLIAMP)
+
+
+def watts(number: float | str) -> str:
+    return quantity(number, UNIT_WATT)
+
+
+def kilohms(number: float | str) -> str:
+    return quantity(number, UNIT_KILOHM)
+
+
 # ---- Axes: names
 AXIS_POINT_ORIGIN = "origin"
 AXIS_POINT_X = "X axis reference point"
@@ -118,8 +148,8 @@ LIMIT_CURRENT_NAME = "max current"
 LIMIT_NOUN_CURVE = "curve"
 LIMIT_NOUN_LINE = "line"
 LIMIT_POWER_FIELD = "Max plate dissipation (watts):"
-LIMIT_VOLTAGE_FIELD = "Max plate voltage (V):"
-LIMIT_CURRENT_FIELD = "Max plate current (mA):"
+LIMIT_VOLTAGE_FIELD = "Max plate voltage ({unit}):"
+LIMIT_CURRENT_FIELD = "Max plate current ({unit}):"
 
 # ---- Electrical limits: commands (menus and right-click menus)
 LIMIT_DEFINE = "Define {name}"
@@ -129,7 +159,7 @@ LIMIT_HIDE = "Hide {name} {noun}"
 LIMIT_SHOW_LABEL = "Show {name} label"
 
 # ---- Electrical limits: messages and problems
-LIMIT_MSG_SET = "{description} set to {value:g} {unit}."
+LIMIT_MSG_SET = "{description} set to {value}."
 LIMIT_MSG_REMOVED = "{description} removed."
 LIMIT_MSG_SHOWN = "{description} shown."
 LIMIT_MSG_HIDDEN = "{description} hidden."
@@ -175,14 +205,14 @@ def background_name(value: str, capital: bool) -> str:
 
 # ---- Load line: drawing and deleting
 LOAD_LINE_RESISTOR_TITLE = "Resistor Loaded DC Load Line"
-LOAD_LINE_RESISTOR_RA = "Ra (k{ohm}):"
-LOAD_LINE_RESISTOR_B_PLUS = "B+ voltage (V):"
-LOAD_LINE_RESISTOR_DRAWN = "DC load line drawn: Ra = {ra:g} k{ohm}, B+ = {b_plus:g} V."
+LOAD_LINE_RESISTOR_RA = "Ra ({unit}):"
+LOAD_LINE_RESISTOR_B_PLUS = "B+ voltage ({unit}):"
+LOAD_LINE_RESISTOR_DRAWN = "DC load line drawn: Ra = {ra}, B+ = {b_plus}."
 LOAD_LINE_CONSTANT_TITLE = "Constant Current DC Load Line"
-LOAD_LINE_CONSTANT_CURRENT = "Current (mA):"
-LOAD_LINE_CONSTANT_DRAWN = "Constant current load line drawn at {current:g} mA."
+LOAD_LINE_CONSTANT_CURRENT = "Current ({unit}):"
+LOAD_LINE_CONSTANT_DRAWN = "Constant current load line drawn at {current}."
 LOAD_LINE_OFF_GRAPH = "No part of this load line is inside the graph."
-LOAD_LINE_OFF_GRAPH_CURRENT = "The current must be inside the graph: above {low:g} and below {high:g} mA."
+LOAD_LINE_OFF_GRAPH_CURRENT = "The current must be inside the graph: above {low:g} and below {high:g} {unit}."
 LOAD_LINE_MSG_DELETED = "DC load line deleted."
 
 # ---- Operating point
@@ -192,8 +222,8 @@ OPERATING_MSG_SET = "Operating point set: {reading}."
 OPERATING_MSG_REMOVED = "Operating point removed."
 OPERATING_MSG_NOT_CHANGED = "Operating point not changed."
 OPERATING_BY_CURRENT_TITLE = "Operating Point by Plate Current"
-OPERATING_BY_CURRENT_FIELD = "Plate current (mA):"
-OPERATING_BY_CURRENT_RANGE = "The load line shows {low:.4g} to {high:.4g} mA."
+OPERATING_BY_CURRENT_FIELD = "Plate current ({unit}):"
+OPERATING_BY_CURRENT_RANGE = "The load line shows {low:.4g} to {high:.4g} {unit}."
 
 # ---- Grid tangents: messages
 GRID_MSG_LABELS_SHOWN = "Grid tangent labels shown."
@@ -202,7 +232,7 @@ GRID_MSG_REMOVED = "Grid tangents removed."
 
 # ---- Grid tangents: popup and prompts
 GRID_POPUP_TITLE = "Grid Tangent"
-GRID_VOLTAGE_FIELD = "Grid voltage (V):"
+GRID_VOLTAGE_FIELD = "Grid voltage ({unit}):"
 GRID_DONE_SELECTING = "Done selecting grid tangents"
 GRID_PROMPT_MARK = (
         "Click on the load line to place the pin, hold Space and scroll to turn the line to follow each grid voltage "
@@ -219,9 +249,9 @@ GRID_BETWEEN_NEIGHBOURS = "A grid tangent can only move between its neighbours."
 GRID_SAME_PLACE = "There is already a grid tangent there."
 
 # ---- Grid tangents: the allowed grid voltages and the order of the points
-GRID_RANGE_BETWEEN = "Must be between {above:g} V and {below:g} V."
-GRID_RANGE_BELOW = "Must be below {above:g} V."
-GRID_RANGE_ABOVE = "Must be above {below:g} V."
+GRID_RANGE_BETWEEN = "Must be between {above} and {below}."
+GRID_RANGE_BELOW = "Must be below {above}."
+GRID_RANGE_ABOVE = "Must be above {below}."
 GRID_ORDER_PLATE = "the plate voltages must increase"
 GRID_ORDER_GRID = "the grid voltages must decrease as the plate voltages increase"
 
@@ -263,13 +293,13 @@ GRID_PANEL_ROW_KEYS = "Keys"
 GRID_PANEL_POINTS = "Points marked: {count}"
 
 # ---- Load line: readings and labels drawn on the graph
-POINT_READING = "{volts} V,  {ma} mA"  # a point on the graph, and the operating point
-LOAD_LINE_READING_CORNER = "Vp = {volts} V   Ip = {ma} mA"
-LOAD_LINE_TAG_RESISTOR = "Rp = {ra:g} k{ohm}"
-LOAD_LINE_TAG_CURRENT = "Ip = {current:g} mA"
-LIMIT_TAG_POWER = "{watts:g} W max"
-LIMIT_TAG_VOLTAGE = "{volts:g} V max"
-LIMIT_TAG_CURRENT = "{ma:g} mA max"
+POINT_READING = "{volts},  {ma}"  # a point on the graph, and the operating point
+LOAD_LINE_READING_CORNER = "Vp = {volts}   Ip = {ma}"
+LOAD_LINE_TAG_RESISTOR = "Rp = {ra}"
+LOAD_LINE_TAG_CURRENT = "Ip = {current}"
+LIMIT_TAG_POWER = "{watts} max"
+LIMIT_TAG_VOLTAGE = "{volts} max"
+LIMIT_TAG_CURRENT = "{ma} max"
 
 # ---- File problems: shown when a file can't be used (the names in them are the file's own keys)
 FILE_NOT_JSON_OBJECT = "the file does not contain a JSON object"

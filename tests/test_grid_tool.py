@@ -162,9 +162,9 @@ check(not any(e[0] == "zoom" for e in h.log if isinstance(e, tuple)), "the view 
 click(h, 250.0)
 check(asked[2][0] == "-3", f"the step is continued: {asked[2][0]!r}")
 check(grid(h)[-1] == (-3.5, 250.0), "the typed value, not the suggestion")
-check(probes[2][-1.5] == text.GRID_RANGE_BELOW.format(above=-2.0) and probes[2][-5.0] is None,
+check(probes[2][-1.5] == text.GRID_RANGE_BELOW.format(above=text.volts(-2.0)) and probes[2][-5.0] is None,
         f"popup warnings {probes[2]}")
-check(probes[0][1.0] is None and probes[1][-1.0] == text.GRID_RANGE_BELOW.format(above=-1.0),
+check(probes[0][1.0] is None and probes[1][-1.0] == text.GRID_RANGE_BELOW.format(above=text.volts(-1.0)),
         "first point free, then below the last")
 
 # refused clicks: left of the last point, too close to it; a cancelled popup
@@ -365,7 +365,8 @@ check(seen == [(gt.GridState.ADDING, True, True)], f"during the popup {seen}")
 check(grid(h) == [(0.0, 100.0), (-1.0, 125.0), (-2.0, 150.0), (-4.0, 200.0)], f"added in place {grid(h)}")
 check(asked[0][0] == "" and asked[0][2] is None, "empty box, no Done button")
 check(h.committed[-1] == text.GRID_MSG_ADDED, "committed")
-check(probes[-1][-5.0] == text.GRID_RANGE_BETWEEN.format(above=0.0, below=-2.0) and probes[-1][-1.0] is None,
+check(probes[-1][-5.0] == text.GRID_RANGE_BETWEEN.format(above=text.volts(0.0),
+        below=text.volts(-2.0)) and probes[-1][-1.0] is None,
         f"range {probes[-1]}")
 check(tool.state is gt.GridState.IDLE and tool.gauge() is None and not h.panels[0].shown, "back to idle, panel gone")
 added = h.doc.load_line.grid_tangents[1]

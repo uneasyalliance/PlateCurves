@@ -472,7 +472,7 @@ class GridTool:
         answer = ask_numbers_or_extra(
                 parent=self.host,
                 title=text.GRID_POPUP_TITLE,
-                fields=[(text.GRID_VOLTAGE_FIELD, default)],
+                fields=[(text.GRID_VOLTAGE_FIELD.format(unit=text.UNIT_VOLT), default)],
                 near=self.host.view.global_point(x, y),
                 clearance=GRID_POPUP_CLEARANCE,
                 check=lambda values: rules.grid_problem(points=points, plate_V=plate_V, grid_V=values[0]),

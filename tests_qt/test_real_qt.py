@@ -264,7 +264,8 @@ def global_of(win, x, y):
 
 
 # right-click menus by what is under the pointer: a label, then a limit line, else the general menu
-voltage_label = next(i for i in win.scene.items() if isinstance(i, QGraphicsSimpleTextItem) and i.text() == "150 V max")
+tag_150 = text.LIMIT_TAG_VOLTAGE.format(volts=text.volts(150))
+voltage_label = next(i for i in win.scene.items() if isinstance(i, QGraphicsSimpleTextItem) and i.text() == tag_150)
 center = voltage_label.sceneBoundingRect().center()
 win._show_context_menu(global_of(win, center.x(), center.y()))
 assert menus_seen[-1] == [text.LABEL_HIDE, text.LABEL_BACKGROUND], menus_seen[-1]
@@ -272,7 +273,7 @@ entries = win.mode.context_menu_entries(global_of(win, center.x(), center.y()))
 entries[1].items[0].slot()  # Label background > Opaque
 assert VOLTAGE.defined(win.doc).display.label.background is Background.OPAQUE and backgrounds(win) >= 1
 entries[0].slot()  # Hide label: the line stays
-assert "150 V max" not in label_texts(win) and VOLTAGE.visible(win.doc)
+assert text.LIMIT_TAG_VOLTAGE.format(volts=text.volts(150)) not in label_texts(win) and VOLTAGE.visible(win.doc)
 ax = win.doc.axes
 line_x, line_y = ax.to_image(volts=150.0, ma=(ax.y0 + ax.y1) / 2)
 on_line = global_of(win, line_x, line_y)
@@ -281,7 +282,7 @@ assert menus_seen[-1] == [
         limit_text("hide", "voltage"), limit_text("show_label", "voltage"), limit_text("remove", "voltage")
         ], menus_seen[-1]
 win.mode.context_menu_entries(on_line)[1].slot()  # Show max voltage label
-assert "150 V max" in label_texts(win)
+assert text.LIMIT_TAG_VOLTAGE.format(volts=text.volts(150)) in label_texts(win)
 win._show_context_menu(far_pos)
 assert menu_states[-1] == graph_states(win)  # elsewhere: the general menu
 win.mode.set_all_label_backgrounds(Background.TRANSPARENT)

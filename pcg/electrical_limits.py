@@ -69,7 +69,7 @@ class ElectricalLimit:
     key: str  # "power", "voltage" or "current"
     name: str  # as shown in menus and messages: "max power"
     noun: str  # "curve" or "line"
-    unit: str  # "W", "V" or "mA"
+    unit: str  # text.UNIT_WATT, UNIT_VOLT or UNIT_MILLIAMP
     field_label: str  # label of the number box in the define popup
     file_key: str  # the key of the saved files holding the limit (null if it is not defined)
     value_key: str  # the key in that object holding the value
@@ -147,7 +147,7 @@ POWER = ElectricalLimit(
         key="power",
         name=text.LIMIT_POWER_NAME,
         noun=text.LIMIT_NOUN_CURVE,
-        unit="W",
+        unit=text.UNIT_WATT,
         field_label=text.LIMIT_POWER_FIELD,
         file_key="max_power",
         value_key="watts",
@@ -156,19 +156,25 @@ VOLTAGE = ElectricalLimit(
         key="voltage",
         name=text.LIMIT_VOLTAGE_NAME,
         noun=text.LIMIT_NOUN_LINE,
-        unit="V",
-        field_label=text.LIMIT_VOLTAGE_FIELD,
+        unit=text.UNIT_VOLT,
+        field_label=text.LIMIT_VOLTAGE_FIELD.format(unit=text.UNIT_VOLT),
         file_key="max_voltage",
         value_key="plate_V",
-        off_graph=_outside_range(low=lambda a: a.data_range()[0], high=lambda a: a.data_range()[2], unit="V"))
+        off_graph=_outside_range(
+                low=lambda a: a.data_range()[0],
+                high=lambda a: a.data_range()[2],
+                unit=text.UNIT_VOLT))
 CURRENT = ElectricalLimit(
         key="current",
         name=text.LIMIT_CURRENT_NAME,
         noun=text.LIMIT_NOUN_LINE,
-        unit="mA",
-        field_label=text.LIMIT_CURRENT_FIELD,
+        unit=text.UNIT_MILLIAMP,
+        field_label=text.LIMIT_CURRENT_FIELD.format(unit=text.UNIT_MILLIAMP),
         file_key="max_current",
         value_key="plate_mA",
-        off_graph=_outside_range(low=lambda a: a.data_range()[1], high=lambda a: a.data_range()[3], unit="mA"))
+        off_graph=_outside_range(
+                low=lambda a: a.data_range()[1],
+                high=lambda a: a.data_range()[3],
+                unit=text.UNIT_MILLIAMP))
 
 ELECTRICAL_LIMITS = (POWER, VOLTAGE, CURRENT)  # the order of the menus

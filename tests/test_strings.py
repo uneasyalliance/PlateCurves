@@ -53,6 +53,15 @@ for name in seen:
         fields = [field for _, field, _, _ in formatter.parse(value) if field is not None]
         check(all(re.fullmatch(r"[a-z_]+", field) for field in fields), f"{name}: fields must be plain names {fields}")
 
+# ---------------------------------------------------------------- units are written only in the Units group
+units = {value for name, value in vars(domain).items() if name.startswith("UNIT_")}
+for name in seen:
+    value = getattr(text, name)
+    if isinstance(value, str) and not name.startswith("UNIT_"):
+        without_fields = re.sub(r"\{[^}]*\}", " ", value)
+        bare = [unit for unit in units if re.search(r"(?<!\w)" + re.escape(unit) + r"(?!\w)", without_fields)]
+        check(not bare, f"{name}: the unit {bare} is written in the text; use a unit field or text.volts()")
+
 # ---------------------------------------------------------------- every template formats with just the fields it names
 for name in seen:
     value = getattr(text, name)

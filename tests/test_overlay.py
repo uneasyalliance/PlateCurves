@@ -15,6 +15,18 @@ from pcg.document import Document
 from pcg.load_line_model import LoadLine
 
 
+def tag_v(volts):
+    return text.LIMIT_TAG_VOLTAGE.format(volts=text.volts(volts))
+
+
+def tag_ma(ma):
+    return text.LIMIT_TAG_CURRENT.format(ma=text.milliamps(ma))
+
+
+def tag_w(watts):
+    return text.LIMIT_TAG_POWER.format(watts=text.watts(watts))
+
+
 class BR:
     def width(self): return 20.0
     def height(self): return 10.0
@@ -196,7 +208,7 @@ for label, cal in [("level", level), ("tilted", tilted), ("rotated", rotated), (
     r._overlay_label = lambda text, color, position, placement=None, ref=None: labels.append(text)
     assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_voltage_line, Document(axes=cal), mid_v)), label
     assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_current_line, Document(axes=cal), mid_ma)), label
-    assert labels == [f"{mid_v:g} V max", f"{mid_ma:g} mA max"], (label, labels)
+    assert labels == [tag_v(mid_v), tag_ma(mid_ma)], (label, labels)
     labels.clear()
     assert drawn(r._draw_voltage_line, Document(axes=cal), x_hi + 1) == []  # axes changed after it was set
     assert drawn(r._draw_current_line, Document(axes=cal), y_lo - 1) == [] and labels == []
@@ -259,13 +271,13 @@ def texts_drawn(doc, preview=None):
 
 
 plain = texts_drawn(Document(axes=hid, limits=limits(voltage=100.0)))
-assert "100 V max" in plain and backgrounds == []  # transparent: no background item
-x0, y0 = plain["100 V max"]
+assert tag_v(100) in plain and backgrounds == []  # transparent: no background item
+x0, y0 = plain[tag_v(100)]
 moved = Document(axes=hid, limits=limits(voltage=100.0))
 moved.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(label=Placement(dx=7.0, dy=-4.0)))
-assert texts_drawn(moved)["100 V max"] == (round(x0 + 7.0, 2), round(y0 - 4.0, 2))  # offset from where it would be
+assert texts_drawn(moved)[tag_v(100)] == (round(x0 + 7.0, 2), round(y0 - 4.0, 2))  # offset from where it would be
 moved.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(label=Placement(dx=-9999.0, dy=9999.0)))
-x, y = texts_drawn(moved)["100 V max"]
+x, y = texts_drawn(moved)[tag_v(100)]
 assert x == 0.0 and y == 450.0 - 10.0  # kept on the image (the fake text is 20 x 10)
 for background, count in ((Background.OPAQUE, 1), (Background.TRANSLUCENT, 1), (Background.TRANSPARENT, 0)):
     moved.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(label=Placement(background=background)))
@@ -276,9 +288,9 @@ for visibility, line_drawn, label_drawn in ((Visibility.SHOWN, True, True), (Vis
                                             (Visibility.HIDDEN, False, False)):
     moved.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(visibility))
     shown = texts_drawn(moved)
-    assert ("100 V max" in shown) == label_drawn, visibility
+    assert (tag_v(100) in shown) == label_drawn, visibility
     assert any(e[:2] == ("item", "GPoly") for e in scene.log) == line_drawn, visibility
-for key, tag in (("power", "5 W max"), ("current", "20 mA max")):  # the other limits work the same way
+for key, tag in (("power", tag_w(5)), ("current", tag_ma(20))):  # the other limits work the same way
     both = Document(axes=hid, limits=limits(power=5.0, current=20.0))
     assert tag in texts_drawn(both)
     both.limits[key] = DefinedLimit(both.limits[key].value, ElementDisplay(Visibility.LABEL_HIDDEN))
@@ -287,11 +299,12 @@ for key, tag in (("power", "5 W max"), ("current", "20 mA max")):  # the other l
 # the load line's label: moved, with a background, or hidden
 line = LoadLine.constant_current(current_ma=20.0)
 doc = Document(axes=hid, load_line=line)
-x0, y0 = texts_drawn(doc)["Ip = 20 mA"]
+x0, y0 = texts_drawn(doc)[text.LOAD_LINE_TAG_CURRENT.format(current=text.milliamps(20))]
 line.label = LabelDisplay(placement=Placement(dx=3.0, dy=5.0, background=Background.OPAQUE))
-assert texts_drawn(doc)["Ip = 20 mA"] == (round(x0 + 3.0, 2), round(y0 + 5.0, 2)) and len(backgrounds) == 1
+assert texts_drawn(doc)[text.LOAD_LINE_TAG_CURRENT.format(current=text.milliamps(20))] == (
+        round(x0 + 3.0, 2), round(y0 + 5.0, 2)) and len(backgrounds) == 1
 line.label = LabelDisplay(shown=False)
-assert "Ip = 20 mA" not in texts_drawn(doc)
+assert text.LOAD_LINE_TAG_CURRENT.format(current=text.milliamps(20)) not in texts_drawn(doc)
 line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
 doc = Document(axes=hid, load_line=line)
 assert "Rp = 2 k\u03a9" in texts_drawn(doc)
@@ -338,7 +351,7 @@ line.operating_point_plate_V = 200.0
 doc = Document(axes=level, limits=limits(power=5.0, voltage=100.0, current=20.0), load_line=line)
 positions = texts_drawn(doc)
 by_text = {
-    "5 W max": limit_label("power"), "100 V max": limit_label("voltage"), "20 mA max": limit_label("current"),
+    tag_w(5): limit_label("power"), tag_v(100): limit_label("voltage"), tag_ma(20): limit_label("current"),
     "Rp = 2 k\u03a9": LOAD_LINE_LABEL, line.corner_text(level, 200.0): DATA_LABEL, text.AXIS_X_UNITS: X_TITLE_LABEL,
     text.AXIS_Y_UNITS: Y_TITLE_LABEL}
 assert set(by_text) <= set(positions), set(by_text) - set(positions)
@@ -347,19 +360,19 @@ for drawn_text, ref in by_text.items():
     assert r.label_at((x + 5, y + 4)) == ref, (drawn_text, r.label_at((x + 5, y + 4)))  # inside the text
 assert [t for t in positions if t not in by_text]  # (the tick values are drawn too, but are not labels)
 assert r.label_at((-500.0, -500.0)) is None
-x, y = positions["100 V max"]
+x, y = positions[tag_v(100)]
 assert r.label_at((x + 5, y + 40)) not in (limit_label("voltage"),)  # well below its text
 # labels that are not drawn can't be found: hidden ones, and none after the scene is forgotten
 doc.limits["power"] = DefinedLimit(5.0, ElementDisplay(Visibility.LABEL_HIDDEN))
 texts_drawn(doc)
 assert limit_label("power") not in [ref for ref, item, default in r._labels]
 r.forget()
-assert r._labels == [] and r.label_at(positions["100 V max"]) is None
+assert r._labels == [] and r.label_at(positions[tag_v(100)]) is None
 doc.limits["power"] = DefinedLimit(5.0, ElementDisplay(Visibility.SHOWN))
 doc.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(label=Placement(dx=7.0, dy=3.0)))  # moved
 positions = texts_drawn(doc)
 item, default = r.label_geometry(limit_label("voltage"))  # the unmoved place, to compute an offset from
-assert item.text == "100 V max" and item.pos == positions["100 V max"]
+assert item.text == tag_v(100) and item.pos == positions[tag_v(100)]
 assert (round(default[0] + 7.0, 2), round(default[1] + 3.0, 2)) == item.pos
 assert r.label_geometry(limit_label("current")) is not None and r.label_geometry(DATA_LABEL) is not None
 assert r.label_geometry(limit_label("power")) is not None

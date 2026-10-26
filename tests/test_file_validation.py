@@ -171,8 +171,10 @@ assert res.volts_at_ma(plate_mA=40.0) == 170.0 and res.current_at(170.0) == 40.0
 assert res.spans(0.0) and res.spans(250.0) and not res.spans(250.5) and not res.spans(-1.0)
 flat = LoadLine.constant_current(current_ma=5.0)
 assert flat.spans(1e6) and flat.current_at(7.0) == 5.0
-assert res.text(level, 200.0) == "200.0 V,  25.00 mA", res.text(level, 200.0)
-assert res.corner_text(level, 200.0) == text.LOAD_LINE_READING_CORNER.format(volts="200.0", ma="25.00")
+reading = text.POINT_READING.format(volts=text.volts("200.0"), ma=text.milliamps("25.00"))
+assert res.text(level, 200.0) == reading, res.text(level, 200.0)
+assert res.corner_text(level, 200.0) == text.LOAD_LINE_READING_CORNER.format(volts=text.volts("200.0"),
+        ma=text.milliamps("25.00"))
 assert LoadLine.resistor(ra_kohm=2.0, b_plus_v=1000.0).visible_part(level) is None  # all above the plot
 assert LoadLine.constant_current(current_ma=500.0).visible_part(level) is None  # above the plot
 # is_visible: a useful part strictly inside the plot (not on an edge, not touching a corner, not a sliver)
