@@ -31,6 +31,7 @@ host = types.SimpleNamespace(
     show_status_message=lambda text: log.append(("status", text)),
     show_prompt=lambda text: log.append(("prompt", text)),
     clear_prompt=lambda: log.append(("prompt", "")),
+    update_menus=lambda: None,
     commit=lambda message=None: log.append(("commit", message)),
     redraw_overlays=lambda: log.append(("redraw", host.doc.axes is None or host.doc.axes.visible)),
     animate_to_fit=lambda: log.append("fit"))

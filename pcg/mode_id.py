@@ -1,19 +1,15 @@
-"""The names of the three modes of the application (see modes.py)."""
+"""The names of the two modes of the application (see modes.py)."""
 from enum import Enum
 
 
 class ModeId(Enum):
-    """Which mode the application is in: what it is currently doing with the loaded document.
+    """Which mode the application is in.
 
-    EMPTY       No file loaded or displayed. Any of the 3 file types may be opened.
-                Opening a graphics file -> TEMPLATE;
-                opening a template or a load line file -> LOAD_LINE.
-    TEMPLATE    Working on a template. Both the "Template" menu (axes, max power curve)
-                and the "Load Line" menu are present; choosing "Draw DC Load Line"
-                (available once axes are defined) -> LOAD_LINE.
-    LOAD_LINE   Working on the DC load line. Only the "Load Line" menu is present.
+    EMPTY   No file loaded or displayed. An image, a template or a graph file may be opened.
+    GRAPH   A graph is open (from an image, a template or a .pcg file). Whatever it holds (axes, limits, a load line,
+            grid tangents, an operating point) is edited with the same commands; what is allowed follows from what the
+            document has (see `GraphMode`).
     """
 
     EMPTY = "Empty"
-    TEMPLATE = "Template"
-    LOAD_LINE = "LoadLine"
+    GRAPH = "Graph"

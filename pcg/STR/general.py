@@ -15,6 +15,7 @@ MENU_OPEN_RECENT = "Open Recent"
 MENU_CLEAR_RECENT = "Clear Recent"
 MENU_SAVE = "Save"
 MENU_SAVE_AS = "Save As..."
+MENU_SAVE_TEMPLATE = "Save as Template..."
 MENU_CLOSE = "Close"
 MENU_QUIT = "Quit"
 
@@ -49,7 +50,6 @@ KIND_TEMPLATE_OPEN = "Load graph template"
 KIND_TEMPLATE_SAVE = "Save Graph Template"
 
 # ---- Window title
-TITLE_UNTITLED_TEMPLATE = "(Untitled template)"
 TITLE_UNTITLED = "(Untitled)"
 TITLE_MODIFIED = " (modified)"
 TITLE_NAME = " — {name}"  # after the program's name
@@ -89,15 +89,12 @@ SAVE_FAILED = "Could not save {kind}:\n{detail}"
 SAVE_AS = "Save As"  # the dialog title and the Help row
 SAVE_REPLACE_ASK = "{name} already exists.\nDo you want to replace it?"
 SAVED = "Saved: {path}"
-CANNOT_SAVE_TITLE = "Cannot save"
-CANNOT_SAVE = "This file can't be saved {reason}.\n{hint}"
+SAVED_TEMPLATE = "Saved as template: {path}"
 
 # ---- Unsaved changes
 UNSAVED_TITLE = "Unsaved changes"
 UNSAVED_CURRENT_FILE = "The current file"
 UNSAVED_ASK_SAVE = "{name} has been modified.\nDo you want to save your changes?"
-UNSAVED_ASK_DISCARD = "{name} has been modified, but can't be saved {reason}.\nDiscard your changes?"
-CONTINUE_WITHOUT_SAVING = "Continue without saving"
 
 # ---- Number entry
 NUMBER_REQUIRED = "Please enter a decimal number for {name}."

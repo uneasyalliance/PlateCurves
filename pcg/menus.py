@@ -61,8 +61,8 @@ def add_entries(parent: QWidget, menu: QMenu, entries: Iterable[MenuEntry | None
 
 class AppMenus:
     """Builds the menu bar of `window` and keeps it right for the mode. The window must have
-    these methods: open_file(kind=), open_recent(path), clear_recent(), save, save_as, close_file, close,
-    draw_resistor_load_line, draw_constant_current_load_line, clear_load_line, select_operating_point,
+    these methods: open_file(kind=), open_recent(path), clear_recent(), save, save_as, save_as_template, close_file,
+    close, draw_resistor_load_line, draw_constant_current_load_line, clear_load_line, select_operating_point,
     set_operating_point_by_current, remove_operating_point, toggle_grid_labels, remove_grid_tangents,
     mark_grid_tangents, finish_marking_grid, cancel_marking_grid, zoom_in, zoom_out,
     fit_to_window, show_about, show_mouse_help, show_keyboard_help (the Graph menu's items call
@@ -76,7 +76,7 @@ class AppMenus:
 
         self._file_menu = file_menu = mb.addMenu(STR.MENU_FILE)
         self._open_acts: list[QAction] = []  # disabled while grid tangents are marked
-        for kind in OPEN_KINDS:  # Import graph image / Load graph template / Open load line graph
+        for kind in OPEN_KINDS:  # Import graph image / Load graph template / Open graph
             open_act = self._add(
                     menu=file_menu,
                     text=kind.open_title,
@@ -94,6 +94,10 @@ class AppMenus:
                 text=STR.MENU_SAVE_AS,
                 slot=w.save_as,
                 shortcut=SC_SAVE_AS)
+        self._save_template_act = self._add(
+                menu=file_menu,
+                text=STR.MENU_SAVE_TEMPLATE,
+                slot=w.save_as_template)
         self._close_act = self._add(
                 menu=file_menu,
                 text=STR.MENU_CLOSE,
@@ -106,11 +110,11 @@ class AppMenus:
                 slot=w.close,
                 shortcut=SC_QUIT)
 
-        # "Graph" menu: the axes and the electrical limits (Template and Load Line modes). Its items come
+        # "Graph" menu: the axes and the electrical limits. Its items come
         # from the mode (graph_menu_entries) and are rebuilt by update().
         self._graph_menu = mb.addMenu(STR.MENU_GRAPH)
 
-        # "Load Line" menu: DC load line items (Template and Load Line modes)
+        # "Load Line" menu: DC load line items (once there are axes)
         self._load_line_top_menu = load_menu = mb.addMenu(STR.MENU_LOAD_LINE)
         self._load_line_menu = load_menu.addMenu(STR.MENU_DRAW_LOAD_LINE)
         self._add(menu=self._load_line_menu, text=STR.MENU_DRAW_RESISTOR, slot=w.draw_resistor_load_line)
@@ -243,6 +247,7 @@ class AppMenus:
 
         self._save_act.setEnabled(can_save)
         self._save_as_act.setEnabled(can_save_as)
+        self._save_template_act.setEnabled(can_save_as)
         self._close_act.setEnabled(menu_state.close)
 
     def _set_busy(self, busy: bool) -> None:

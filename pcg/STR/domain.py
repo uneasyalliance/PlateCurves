@@ -1,6 +1,7 @@
 """Wording specific to the application's subject: plate curves, axes, electrical limits, load lines, operating points,
-grid tangents. Any phrase with a domain term in it belongs here, even if most of it is generic; its generic frame may
-be a template in `general.py`. Groups are labeled with comments; what fits no group goes under "Other" at the end.
+grid voltage tangents. Any phrase with a domain term in it belongs here, even if most of it is generic; its generic
+frame may be a template in `general.py`. Groups are labeled with comments; what fits no group goes under "Other" at
+the end.
 Phrases are whole strings with {named} fields, never fragments to be glued together."""
 
 # ---- The application
@@ -11,24 +12,26 @@ ABOUT_TEXT = (
         "Plate Curve Grapher {version}\n\n"
         "Calibrate the axes of an image of an electronic device's plate characteristic "
         "graph, overlay a maximum power dissipation curve, draw DC load lines, and save "
-        "the result as a re-usable template or a load line graph.\n\n"
+        "the result as a re-usable template or a graph.\n\n"
         "Written by Claude, an AI assistant made by Anthropic, using Python and PySide6.")
 
-# ---- Saving a template before drawing a load line
-SAVE_TEMPLATE_TITLE = "Save template?"
-SAVE_TEMPLATE_ASK = "{name} has been modified.\nSave as template before drawing load line?"
-
-# ---- File kinds: templates and load line graphs
+# ---- File kinds: templates and graphs
 KIND_TEMPLATE_FILTER = "Plate Graph Template (*.pcg_tmpl)"
 KIND_GRAPH_NAME = "graph"
-KIND_GRAPH_DESCRIPTION = "a load line graph"
+KIND_GRAPH_DESCRIPTION = "a graph"
 KIND_GRAPH_FILTER = "Plate Curve Graph (*.pcg)"
-KIND_GRAPH_OPEN = "Open load line graph"
-KIND_GRAPH_SAVE = "Save Load Line Graph"
+KIND_GRAPH_OPEN = "Open graph"
+KIND_GRAPH_SAVE = "Save Graph"
 
 # ---- Status line
 MSG_EMPTY = "File > Import graph image to begin, or File > Load graph template."
 MSG_IMAGE_IMPORTED = "Image imported. Next: Graph > Define axes."
+
+# ---- Instructions section when no tool is running: what can be done next, by what the graph already has
+HINT_NO_FILE = "Open a graph, a graph template, or plate curve graph image"
+HINT_NO_AXES = "Define graph axes"
+HINT_AXES = "Draw a load line or define electrical limits"
+HINT_LOAD_LINE = "Mark grid voltage tangents, choose operating point, or define electrical limits"
 
 # ---- Load Line menu and right-click menu: the load line
 MENU_LOAD_LINE = "&Load Line"
@@ -44,19 +47,15 @@ MENU_OPERATING_SET = "Set operating point"
 MENU_OPERATING_BY_CURRENT = "Set operating point by current..."
 MENU_OPERATING_REMOVE = "Remove operating point"
 
-# ---- Load Line menu and right-click menu: grid tangents
-MENU_GRID_MARK = "Mark grid tangents..."
-MENU_GRID_DONE = "Done marking grid tangents"
-MENU_GRID_CANCEL = "Cancel marking grid tangents"
-MENU_GRID_LABELS = "Show grid tangent labels"
-MENU_GRID_REMOVE_ALL = "Remove grid tangents"
-MENU_GRID_ADD = "Add grid tangent here"
-MENU_GRID_MOVE = "Move this grid tangent"
-MENU_GRID_REMOVE = "Remove this grid tangent"
-
-# ---- Saving: what a load line graph needs
-SAVE_REASON_NO_LOAD_LINE = "without a DC load line"
-SAVE_HINT_NO_LOAD_LINE = "Use Load Line > Draw DC Load Line first."
+# ---- Load Line menu and right-click menu: grid voltage tangents
+MENU_GRID_MARK = "Mark grid voltage tangents..."
+MENU_GRID_DONE = "Done marking grid voltage tangents"
+MENU_GRID_CANCEL = "Cancel marking grid voltage tangents"
+MENU_GRID_LABELS = "Show grid voltage tangent labels"
+MENU_GRID_REMOVE_ALL = "Remove grid voltage tangents"
+MENU_GRID_ADD = "Add grid voltage tangent here"
+MENU_GRID_MOVE = "Move this grid voltage tangent"
+MENU_GRID_REMOVE = "Remove this grid voltage tangent"
 
 # ---- Units: the symbols, and a number written with one
 UNIT_VOLT = "V"
@@ -103,6 +102,10 @@ AXES_DEFINE = "Define axes"
 AXES_EDIT = "Edit axes"
 AXES_SHOW = "Show axes"
 AXIS_EDIT = "Edit {name}"
+AXES_LOCKED_TITLE = "Axes Locked"
+AXES_LOCKED_BY_TANGENTS = (
+        "The axes can't be changed while grid voltage tangents are defined.\n"
+        "Remove the grid voltage tangents first (Load Line menu).")
 AXIS_SELECT_NEW = "Select new {name}"
 AXIS_SELECT_NEW_TITLE = "Select new point"
 
@@ -223,21 +226,21 @@ OPERATING_BY_CURRENT_TITLE = "Operating Point by Plate Current"
 OPERATING_BY_CURRENT_FIELD = "Plate current ({unit}):"
 OPERATING_BY_CURRENT_RANGE = "The load line shows {low:.4g} to {high:.4g} {unit}."
 
-# ---- Grid tangents: messages
-GRID_MSG_LABELS_SHOWN = "Grid tangent labels shown."
-GRID_MSG_LABELS_HIDDEN = "Grid tangent labels hidden."
-GRID_MSG_REMOVED = "Grid tangents removed."
+# ---- Grid voltage tangents: messages
+GRID_MSG_LABELS_SHOWN = "Grid voltage tangent labels shown."
+GRID_MSG_LABELS_HIDDEN = "Grid voltage tangent labels hidden."
+GRID_MSG_REMOVED = "Grid voltage tangents removed."
 
-# ---- Grid tangents: popup and prompts
+# ---- Grid voltage tangents: popup and prompts
 GRID_POPUP_TITLE = "Grid Tangent"
 GRID_VOLTAGE_FIELD = "Grid voltage ({unit}):"
-GRID_DONE_SELECTING = "Done selecting grid tangents"
+GRID_DONE_SELECTING = "Done selecting grid voltage tangents"
 
-# ---- Grid tangents: why the gauge can't be accepted
-GRID_RIGHT_OF_LAST = "Pick to the right of the last grid tangent."
-GRID_TOO_CLOSE = "Too close to the next grid tangent."
-GRID_BETWEEN_NEIGHBOURS = "A grid tangent can only move between its neighbours."
-GRID_SAME_PLACE = "There is already a grid tangent there."
+# ---- Grid voltage tangents: why the gauge can't be accepted
+GRID_RIGHT_OF_LAST = "Pick to the right of the last grid voltage tangent."
+GRID_TOO_CLOSE = "Too close to the next grid voltage tangent."
+GRID_BETWEEN_NEIGHBOURS = "A grid voltage tangent can only move between its neighbours."
+GRID_SAME_PLACE = "There is already a grid voltage tangent there."
 # The warning before a gauge that was not adjusted is accepted
 GRID_WARN_NOT_MOVED = "The line has not been moved since it appeared. Accept it anyway?"
 GRID_WARN_NOT_TURNED = "The line has not been turned to follow the curve. Accept it anyway?"
@@ -245,29 +248,29 @@ GRID_WARN_NEITHER = "The line has been neither moved nor turned. Accept it anywa
 GRID_ACCEPT_ANYWAY = "Accept anyway"
 GRID_KEEP_ADJUSTING = "Keep adjusting"
 
-# ---- Grid tangents: the allowed grid voltages and the order of the points
+# ---- Grid voltage tangents: the allowed grid voltages and the order of the points
 GRID_RANGE_BETWEEN = "Must be between {above} and {below}."
 GRID_RANGE_BELOW = "Must be below {above}."
 GRID_RANGE_ABOVE = "Must be above {below}."
 GRID_ORDER_PLATE = "the plate voltages must increase"
 GRID_ORDER_GRID = "the grid voltages must decrease as the plate voltages increase"
 
-# ---- Grid tangents: messages
-GRID_MSG_CANCELLED = "Grid tangent marking cancelled."
-GRID_MSG_NONE_MARKED = "No grid tangents marked; the earlier ones are kept."
-GRID_MSG_MARKED_ONE = "Grid tangents marked: 1 point."
-GRID_MSG_MARKED_MANY = "Grid tangents marked: {count} points."
-GRID_MSG_MOVED = "Grid tangent moved."
-GRID_MSG_ADDED = "Grid tangent added."
-GRID_MSG_REMOVED_ONE = "Grid tangent removed."
+# ---- Grid voltage tangents: messages
+GRID_MSG_CANCELLED = "Grid voltage tangent marking cancelled."
+GRID_MSG_NONE_MARKED = "No grid voltage tangents marked; the earlier ones are kept."
+GRID_MSG_MARKED_ONE = "Grid voltage tangents marked: 1 point."
+GRID_MSG_MARKED_MANY = "Grid voltage tangents marked: {count} points."
+GRID_MSG_MOVED = "Grid voltage tangent moved."
+GRID_MSG_ADDED = "Grid voltage tangent added."
+GRID_MSG_REMOVED_ONE = "Grid voltage tangent removed."
 
 
 def grid_marked(count: int) -> str:
-    """The message after marking: "Grid tangents marked: 1 point." or "... 3 points."."""
+    """The message after marking: "Grid voltage tangents marked: 1 point." or "... 3 points."."""
     return GRID_MSG_MARKED_ONE if count == 1 else GRID_MSG_MARKED_MANY.format(count=count)
 
 
-# ---- Grid tangents: the control panel
+# ---- Grid voltage tangents: the control panel
 GRID_PANEL_HELP_MARK = (
         "Pin the long line on the load line and turn it to lie along each grid voltage curve, from left to "
         "right. Cancel discards the points; Done keeps them.")
@@ -330,7 +333,7 @@ FILE_OPERATING_OFF = "load_line: the operating point is not on the load line"
 FILE_TANGENTS_LIST = "load_line: grid_tangents must be a list"
 FILE_TANGENT_OBJECT = "load_line: grid_tangents[{index}] must be an object"
 FILE_TANGENT_FINITE = "load_line grid_tangents[{index}]: must be finite numbers: {items}"
-FILE_TANGENT_OFF = "load_line: a grid tangent is not on the load line"
+FILE_TANGENT_OFF = "load_line: a grid voltage tangent is not on the load line"
 FILE_TANGENT_ORDER = "load_line: grid_tangents: {order}"
 FILE_LOAD_LINE_OFF_GRAPH = "load_line: the load line is completely off the graph"
 

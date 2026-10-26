@@ -3,21 +3,26 @@
   whose middle is strictly inside the plot, so not along an edge or touching a corner). The draw popups refuse such a
   line through `ask_numbers(check=)` (`LoadLineTool._off_graph_problem`), and `validate_document` reports a loaded one
   as "the load line is completely off the graph".
-- A load line graph (`.pcg`) is never saved without a DC load line: Save and Save As stay available, but
-  `mode.save_problem()` (Load Line mode: `NO_LOAD_LINE_TO_SAVE`, a `SaveProblem(reason, hint)`) makes the window show a
-  "Cannot save" popup first and write nothing. Any change in Load Line mode (including show / hide) counts, so
-  closing, quitting or opening another file asks "... has been modified, but can't be saved without a DC load line.
-  Discard your changes?" (Discard / Cancel only); an unmodified graph closes without a question. Template files can't
-  be edited after they are opened (to change a template, define a new one from the image).
-- Axes are required: `validate_document` rejects a template or `.pcg` with no / null `axes` ("the file has no axis
-  definitions"), so Load Line mode is never entered without axes (`LoadLineMode.__init__` asserts it, and the mode has
-  no "no axes" branches). A template without axes can't be saved (Save and Save As are grayed out).
+- There are two saved kinds with the same content: a graph (`.pcg`, format `plate-curve-graph`) and a template
+  (`.pcg_tmpl`, format `plate-graph-template`). Nothing is left out of a template (axes, limits, load line, grid
+  tangents, operating point, `template_path`); a later version may filter what goes into one (for instance never an
+  operating point), which would be one function applied when the template is written. They differ only in what
+  opening them does (`FileKind.is_template`): a template starts an untitled graph (title "(Untitled)", Save asks for a
+  `.pcg` name) and graphs saved from it get its path as `template_path`; a graph keeps its own name.
+- File > Save / Save As write a `.pcg`; File > Save as Template... (`MainWindow.save_as_template`) asks for a
+  `.pcg_tmpl` name and writes the whole document as a template without changing the document: it stays the graph it
+  was (same title, same modified flag), and its `base_template` becomes the template. A graph needs no load line to be
+  saved. Templates and graphs stay in the folder the user chooses (a sub-directory of Documents may become the default
+  later).
+- Axes are required: `validate_document` rejects a file with no / null `axes` ("the file has no axis definitions"),
+  and a graph without axes can't be saved (Save, Save As and Save as Template are grayed out). `GraphMode` itself works
+  without axes (a freshly imported image has none).
 - Files are written as standard indented JSON (`json.dump(..., indent=2)` plus a final newline), not in the project's
   own code layout style; the reader ignores whitespace.
 - Required: `format`, `version`, `image_path`, `image_sha256`, `axes`. Everything else defaults to the
   fresh `Document()` value when missing: `max_power`, `max_voltage`, `max_current` (null = not defined, else an object:
   the value as `watts` / `plate_V` / `plate_mA`, plus optional `visibility` and `label`, see `docs/display_data.md`);
-  `.pcg` also `template_path`, `load_line` (`{kind, ra_kohm, b_plus_v}` or
+  `template_path`, `load_line` (`{kind, ra_kohm, b_plus_v}` or
   `{kind, current_ma}`, plus optional `label`, an optional `operating_point_plate_V` (a number), and optional
   `grid_tangents` (a list of `{grid_V, plate_V, slope_mA_per_V}`, all required) with `grid_labels_shown`).
 - `axes` is an object with exactly the `AXIS_FIELDS` (`ox, oy, angle, x_len, y_len, x0, y0, x1, y1`) and the optional

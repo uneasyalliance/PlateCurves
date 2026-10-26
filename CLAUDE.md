@@ -95,7 +95,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
 
 ## Structure (top to bottom)
 `plate_curve_grapher.py` -> `pcg.app.main()`. Modules in `pcg/`:
-- Qt-free (tested without PySide6): `constants`, `mode_id` (ModeId enum), `filekinds` (FileKind table,
+- Qt-free (tested without PySide6): `constants`, `mode_id` (ModeId enum: EMPTY, GRAPH), `idle_hint` (the hint for what to do next), `activity` (`Activity`, `AllowedOperations`, `allowed_operations`: what may be done now), `filekinds` (FileKind table,
   `kind_for_path`), `axis_calibration` (`axis_directions`, `AxisCalibration` with `with_origin_at` /
   `with_x_end_at` / `with_y_end_at`, `nearest_axis_point`, `axes_acceptable`), `electrical_limits` (the
   `ELECTRICAL_LIMITS` table: max power, voltage, current), `label_drag` (press-and-hold label moving), `grid_rules`
@@ -124,25 +124,27 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
 - `main_window` (`MainWindow`: wires the parts, title, save/open, window; forwards everything that
   depends on the mode to `self.mode`).
 
-Modes (`modes.py`): `EmptyMode` is the base (answers "no" / does nothing), `ImageMode` adds what the
-two modes with an image share (show / hide, the electrical limits commands, the general right-click
-menu, the V/mA tooltip, saving, drawing a load line), `TemplateMode` (define / edit axes, hover circle, the axis
-point right-click menu, the "(Untitled template)" title rule, Esc, the save prompt when moving on) and
-`LoadLineMode` (save as graph, clear load line, the load line right-click menu). The window creates the mode in
-`set_mode` (`mode_for`), calls `leave()` on the old one, and `MainWindow.mode_id` is just `mode.mode_id`. A mode owns
-the tools of its mode: `TemplateMode.axis_tool` (an `AxisTool`), `LoadLineMode.load_lines` (a `LoadLineTool`) and
-`LoadLineMode.grid_tool` (a `GridTool`); they exist only while that mode is current, so nothing in them checks the
-mode. A mode's methods: `can_save_as`, `save_kind`, `document_modified`, `on_click`, `on_drag`,
+Modes (`modes.py`): `EmptyMode` (no file open) is the base (answers "no" / does nothing); `GraphMode` (a graph is open)
+has everything else: define / edit axes with the hover circle, the electrical limits commands, the load line, grid
+tangents and operating point commands, saving, the V/mA tooltip, Esc and Enter, and the right-click menus (a label,
+a grid tangent, an axis point, the load line, a limit, else the general one). There is no separate template mode: a template is
+just a saved copy of the graph (`File > Save as Template`; Save / Save As only ever write `.pcg`), and what can be done
+follows from what the document has and from the current `Activity` (`GraphMode.allowed_operations()`, `docs/modes_and_menus.md`):
+while a tool is busy nothing else starts, and the axis points are locked while grid voltage tangents exist. User-facing
+wording is "grid voltage tangent(s)"; code, file keys and `STR.GRID_*` names keep "grid tangent".
+The window creates the mode in `set_mode` (`mode_for`), calls `leave()` on the old one, and `MainWindow.mode_id` is
+just `mode.mode_id`. `GraphMode` owns the tools `axis_tool` (an `AxisTool`), `load_lines` (a `LoadLineTool`) and
+`grid_tool` (a `GridTool`). A mode's methods: `can_save_as`, `document_modified`, `on_click`, `on_drag`,
 `pointer_left_viewport`, `axes_forced`, `handle_escape`, `handle_enter(finish=)`, `hover` (returns the tooltip text),
-`context_menu_entries` (list of (text, slot), None = separator), the commands, `start_load_line` (TemplateMode: asks
-to save the template, then enters Load Line mode), `reset()` (drop a picking in progress; the window calls it before
+`context_menu_entries` (list of (text, slot), None = separator), the commands, `start_load_line` (False without
+axes), `reset()` (drop a picking in progress; the window calls it before
 clearing the scene) and `menu_state()` (a `MenuState`: which top-level menus are on the menu bar and which items are
-enabled; `AppMenus.update` only applies it). Outside `modes.py` and `filekinds.py` nothing compares modes.
+enabled; `AppMenus.update` only applies it). Outside `modes.py` nothing compares modes.
 
 Host pattern: `AxisTool(view, scene, host)` calls back the host (MainWindow) through `doc, image,
 image_item, show_status_message, show_prompt, clear_prompt, commit, redraw_overlays, animate_to_fit`; `LoadLineTool(host)` through
-`doc, commit` (the host is also the dialog parent); the modes use `doc, image, view, scene, save,
-set_mode, set_modified, commit`; `AppMenus(window)` calls window methods;
+`doc, commit` (the host is also the dialog parent); the modes use `doc, image, view, scene,
+set_modified, commit`; `AppMenus(window)` calls window methods;
 `OverlayRenderer.redraw(doc, image, axes_forced)`.
 
 Tests: `tests/run_all.py` runs each `tests/test_*.py` as a script (module-level checks) against a stand-in for Qt;

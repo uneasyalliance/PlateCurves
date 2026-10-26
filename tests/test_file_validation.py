@@ -39,16 +39,14 @@ assert any("unexpected data" in p and "x1_px" in p for p in problems), problems
 for kind in (T, G):  # round trip, and the ways a file can be wrong
     hidden_axes = replace(level, visible=False, x_title=Placement(dx=4.0, dy=2.0, background=Background.OPAQUE))
     d = Document(image_path="/x.png", image_sha256="ab", axes=hidden_axes, limits=limits(power=2.0, hidden=("power",)))
-    if kind.has_load_line:
-        d.load_line = LoadLine.constant_current(current_ma=3.0)
+    d.load_line = LoadLine.constant_current(current_ma=3.0)
     data = json.loads(json.dumps(d.to_dict(kind)))
     assert validate_document(data, kind) == [], kind.key
-    if kind.has_load_line:
-        data["template_path"] = None
+    data["template_path"] = None
     r = Document.from_dict(data, kind, "/a/b" + kind.ext)
     assert r.axes == hidden_axes and r.axes.visible is False and r.axes.y_title == Placement()
     assert (POWER.visible(r), POWER.value(r)) == (False, 2.0)
-    assert r.load_line == (LoadLine.constant_current(current_ma=3.0) if kind.has_load_line else None)
+    assert r.load_line == LoadLine.constant_current(current_ma=3.0)  # both kinds hold the load line
     bad = dict(data, axes=dict(data["axes"], visible="yes"))
     assert any(STR.FILE_NOT_TRUE_FALSE.format(label="axes: visible") in p for p in validate_document(bad, kind))
     for title in ("x_title", "y_title"):

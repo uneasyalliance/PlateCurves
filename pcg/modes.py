@@ -1,17 +1,15 @@
 """The modes of the main window: what the program does in each mode.
 
-`EmptyMode` (no file open), `TemplateMode` (a graphic file is being turned into a template) and
-`LoadLineMode` (a template or .pcg file is open, or a load line is being drawn) both build on
-`ImageMode`, which has what they share. The window asks its current mode what is allowed and what
-to do (saving, the right-click menu, the pointer, Esc, the commands); nothing else in the program
-has to compare modes. The mode is created by `mode_for(mode_id, host)` when it is entered and
-`leave()` is called when it is left. A mode owns the tools that only make sense in that mode:
-`TemplateMode.axis_tool` (an `AxisTool`) and `LoadLineMode.load_lines` (a `LoadLineTool`), which exist
-only while that mode is the current one. The mode also says which menus the menu bar has and which of
+`EmptyMode` (no file open) and `GraphMode` (a graph is open: from an image, a template or a .pcg file). The window asks
+its current mode what is allowed and what to do (the menus, the right-click menu, the pointer, Esc, the commands);
+nothing else in the program has to compare modes. The mode is created by `mode_for(mode_id, host)` when it is entered
+and `leave()` is called when it is left. `GraphMode` owns the tools: `axis_tool` (an `AxisTool`), `load_lines` (a
+`LoadLineTool`) and `grid_tool` (a `GridTool`). What can be done follows from what the document has (axes, a load
+line, grid tangents), not from a stage the work is in. The mode also says which menus the menu bar has and which of
 their items are enabled (`menu_state()`).
 
 The host is the main window. The modes use its attributes doc, image, view and scene and the methods
-save(), set_mode(mode_id), set_modified(modified) and commit(message=)."""
+set_modified(modified) and commit(message=)."""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -19,15 +17,16 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, NamedTuple
 
 from PySide6.QtCore import QPoint, QPointF
-from PySide6.QtWidgets import QMessageBox
 
+from .activity import Activity, AllowedOperations, allowed_operations
 from .axis_calibration import AXIS_POINT_NAMES
 from .axis_tool import AxisTool
-from .dialogs import ask_numbers, ask_save_template_first
+from .dialogs import ask_numbers, show_notice
 from .display import Background
+from .filekinds import GRAPH_FILE
 from .electrical_limits import ELECTRICAL_LIMITS, ElectricalLimit
-from .filekinds import GRAPH_FILE, TEMPLATE_FILE, FileKind
 from . import STR, labels
+from .aliases import Point
 from .gauge_geometry import Gauge
 from .geometry import axis_value_decimals, fmt_fixed
 from .grid_tool import GridState, GridTool
@@ -39,22 +38,6 @@ from .style import NEAR_LIMIT_PIXELS
 
 if TYPE_CHECKING:
     from .main_window import MainWindow
-
-# Window title name of a template made from an imported image that has been changed
-# Window title name of a load line graph that has not been saved yet
-
-
-class SaveProblem(NamedTuple):
-    """Why a document can't be saved now."""
-
-    reason: str  # ends the sentence "This file can't be saved ..."
-    hint: str  # what to do about it
-
-
-# A load line graph is not saved without a load line
-NO_LOAD_LINE_TO_SAVE = SaveProblem(
-        reason=STR.SAVE_REASON_NO_LOAD_LINE,
-        hint=STR.SAVE_HINT_NO_LOAD_LINE)
 
 
 class MenuEntry(NamedTuple):
@@ -106,18 +89,13 @@ class EmptyMode:
     def menu_state(self) -> MenuState:
         return MenuState(menus=("file", "help"))
 
+    def activity(self) -> Activity:
+        """What is underway (nothing, with no file open)."""
+        return Activity.IDLE
+
     # ---- saving
     def can_save_as(self) -> bool:
         return False
-
-    def save_kind(self) -> FileKind | None:
-        """The kind of file this mode saves (None if it saves nothing)."""
-        return None
-
-    def save_problem(self) -> SaveProblem | None:
-        """Why the document can't be saved now, or None if it can. (Saving stays available in the menus; the
-        window tells the user instead of saving.)"""
-        return None
 
     def document_modified(self) -> None:
         """The document was just marked as modified."""
@@ -208,11 +186,6 @@ class EmptyMode:
     def set_all_label_backgrounds(self, background: Background) -> None:
         pass
 
-    def start_load_line(self) -> bool:
-        """Called before a DC load line is drawn: moves to Load Line mode if needed.
-        Returns False if a load line can't be drawn now (nothing has changed then)."""
-        return False
-
     def draw_resistor_load_line(self) -> None:
         pass
 
@@ -247,14 +220,90 @@ class EmptyMode:
         pass
 
 
-class ImageMode(EmptyMode):
-    """What the two modes with an image have in common."""
+class GraphMode(EmptyMode):
+    """A graph is open: define and edit the axes, mark the electrical limits, draw a DC load line, mark grid tangents
+    and choose the operating point, in whatever order the document allows. The tools are all here; a command that needs
+    something the document lacks (a load line needs axes, grid tangents need a load line) is simply not offered."""
 
+    mode_id = ModeId.GRAPH
+
+    def __init__(self, host: MainWindow) -> None:
+        super().__init__(host)
+        self.axis_tool = AxisTool(view=host.view, scene=host.scene, host=host)
+        self.load_lines = LoadLineTool(host)
+        self.grid_tool = GridTool(host, self.load_lines)
+
+    def reset(self) -> None:
+        self.axis_tool.cancel(message=None)  # a point being picked, the circle near a point
+        self.load_lines.reset()  # a operating point being chosen
+        self.grid_tool.reset()  # grid tangents being marked
+
+    def activity(self) -> Activity:
+        """What is underway, from the tools (they own their own states)."""
+        if self.grid_tool.active:
+            return Activity.GRID_SESSION
+
+        if self.load_lines.picking:
+            return Activity.CHOOSING_OPERATING_POINT
+
+        if self.axis_tool.picking:
+            return Activity.PICKING_AXES
+
+        return Activity.IDLE
+
+    def allowed_operations(self) -> AllowedOperations:
+        """What may be done now: from the document and from what is underway (see `activity.py`)."""
+        return allowed_operations(doc=self.host.doc, image_open=self.host.image is not None, activity=self.activity())
+
+    def menu_state(self) -> MenuState:
+        d = self.host.doc
+        line = d.load_line
+        can = self.allowed_operations()
+        busy = self.activity() is not Activity.IDLE
+        if d.axes is None:  # (the Load Line menu appears once there are axes to draw on)
+            return MenuState(
+                    menus=(
+                            "file",
+                            "graph",
+                            "view",
+                            "help"),
+                    busy=busy,
+                    close=can.close)
+
+        shown = line is not None and line.is_visible(d.axes)
+        commands = can.load_line_commands
+        tangents = line is not None and bool(line.grid_tangents)
+        return MenuState(
+                menus=(
+                        "file",
+                        "graph",
+                        "load_line",
+                        "view",
+                        "help"),
+                can_draw=can.draw_load_line,
+                clear_load_line=commands,
+                select_operating_point=commands and shown,
+                set_operating_by_current=commands and shown and line is not None and not line.is_constant_current(),
+                remove_operating_point=commands and line is not None and line.operating_point_plate_V is not None,
+                grid_labels=commands and tangents,
+                grid_labels_checked=commands and line is not None and line.grid_labels_shown,
+                remove_grid_tangents=commands and tangents,
+                mark_grid=commands,
+                marking_grid=self.grid_tool.state is GridState.MARKING,
+                busy=busy,
+                close=can.close)
+
+    # ---- saving
     def can_save_as(self) -> bool:
-        return self.host.image is not None
+        """A graph without axes can't be saved (a file without them would be useless); nor while anything is
+        underway."""
+        return self.allowed_operations().save
 
-    def can_edit_labels(self) -> bool:
-        return self.host.image is not None and not self._menu_blocked()
+    def document_modified(self) -> None:
+        doc = self.host.doc
+        if GRAPH_FILE.key not in doc.file_paths:
+            # Changes to a freshly imported image or an opened template: from now on this is an unsaved graph
+            doc.title_name = STR.TITLE_UNTITLED
 
     def _voltage_current_tooltip_text(self, scene_pt: QPointF) -> str | None:
         """The tooltip text for the pointer at `scene_pt`: the graph's volts and milliamps at that
@@ -276,13 +325,29 @@ class ImageMode(EmptyMode):
                 ma=STR.milliamps(fmt_fixed(v=ma, decimals=dec_i)))
 
     def hover(self, scene_pt: QPointF) -> str | None:
-        return self._voltage_current_tooltip_text(scene_pt)
+        here = self.host.view.viewport_point(scene_pt.x(), scene_pt.y())
+        activity = self.activity()
+        if activity is Activity.GRID_SESSION:
+            return None  # (the pointer does nothing then: a press pins the gauge, see on_click / on_drag)
+
+        if activity is Activity.CHOOSING_OPERATING_POINT:
+            self.load_lines.on_pick_hover(here)
+            return None
+
+        tool = self.axis_tool
+        tool.update_near(scene_pt)
+        if activity is Activity.PICKING_AXES:
+            tool.on_pick_hover(scene_pt)
+            return None
+
+        self.load_lines.update_near(here)
+        return self.load_lines.operating_tooltip(here) or self._voltage_current_tooltip_text(scene_pt)
 
     def _axes_entries(self) -> list[MenuEntry]:
-        """The Graph menu item for the axes: a checkable Show (Template mode adds Define)."""
+        """The Graph menu item for the axes: Define until they are defined, then a checkable Show."""
         d = self.host.doc
         if d.axes is None:
-            return []
+            return [MenuEntry(STR.AXES_DEFINE, self.start_define_axes)]
 
         return [MenuEntry(STR.AXES_SHOW, self.toggle_axes_visible, checked=d.axes.visible)]
 
@@ -327,14 +392,50 @@ class ImageMode(EmptyMode):
                 None,
                 items=tuple(self._background_entry(background) for background in Background))
 
-    def _menu_blocked(self) -> bool:
-        """True while something is being picked: there is no right-click menu then."""
-        return False
+    def can_edit_labels(self) -> bool:
+        return self.allowed_operations().context_menu
 
     def _element_menu_entries(self, global_pos: QPoint) -> list[MenuEntry | None] | None:
-        """The right-click menu of the element of the mode (an axis point, the load line) at this screen
-        position, or None if there is none there."""
-        return None
+        """The right-click menu of the element under the pointer (an axis point, a grid tangent, the load line), or
+        None if there is none there."""
+        here = self.host.view.viewport_point_of_global(global_pos)
+        tick = self.grid_tool.nearest_point(here)
+        if tick is not None:  # on a grid tangent: its commands win over the rest
+            return self._grid_tangent_entries(here=here, tick=tick)
+
+        entries = self._axis_point_entries(global_pos)
+        if entries is not None:
+            return entries
+
+        return self._load_line_entries(here)
+
+    def _axis_point_entries(self, global_pos: QPoint) -> list[MenuEntry | None] | None:
+        """On an axis point: only the commands for that point."""
+        tool = self.axis_tool
+        near = tool.axis_point_near(global_pos) if self.host.doc.axes is not None else None
+        if near is None:
+            return None
+
+        name = AXIS_POINT_NAMES[near]
+        return [MenuEntry(STR.AXIS_EDIT.format(name=name), lambda: self._edit_axis_point(near)),
+                MenuEntry(STR.AXIS_SELECT_NEW.format(name=name), lambda: self._select_new_axis_point(near))]
+
+    def _axis_points_locked(self) -> bool:
+        """True (after telling the user why) if the axis points can't be changed now."""
+        reason = self.allowed_operations().axis_points_lock_reason
+        if reason is None:
+            return False
+
+        show_notice(parent=self.host, title=STR.AXES_LOCKED_TITLE, message=reason)
+        return True
+
+    def _edit_axis_point(self, index: str) -> None:
+        if not self._axis_points_locked():
+            self.axis_tool.edit_axis_point(index)
+
+    def _select_new_axis_point(self, index: str) -> None:
+        if not self._axis_points_locked():
+            self.axis_tool.select_new_axis_point(index)
 
     def _limit_at(self, global_pos: QPoint) -> ElectricalLimit | None:
         """The shown limit curve / line the screen position is on, if any."""
@@ -349,7 +450,7 @@ class ImageMode(EmptyMode):
         """The right-click menu, by what is under the pointer. First match wins: a label, an element of the mode
         (an axis point, the load line), a limit curve / line, else the general menu (exactly the Graph menu)."""
         host = self.host
-        if host.image is None or self._menu_blocked():
+        if not self.allowed_operations().context_menu:
             return []
 
         ref = host.overlay.label_at(host.view.scene_point_of_global(global_pos))
@@ -484,235 +585,99 @@ class ImageMode(EmptyMode):
         else:
             host.show_status_message(STR.LABELS_MSG_BACKGROUNDS_ALREADY.format(background=name))
 
-    def start_load_line(self) -> bool:
-        return self.host.image is not None and self.host.doc.axes is not None
-
-    def _load_line_tool(self) -> LoadLineTool:
-        """The drawing tool of Load Line mode (which start_load_line() has moved to)."""
-        mode = self.host.mode
-        assert isinstance(mode, LoadLineMode)
-        return mode.load_lines
-
     def draw_resistor_load_line(self) -> None:
-        if self.start_load_line():  # may move to Load Line mode: its tool does the drawing
-            self._load_line_tool().draw_resistor()
+        if self.allowed_operations().draw_load_line:
+            self.load_lines.draw_resistor()
 
     def draw_constant_current_load_line(self) -> None:
-        if self.start_load_line():
-            self._load_line_tool().draw_constant_current()
-
-
-class TemplateMode(ImageMode):
-    """A graphic file was opened: define and edit the axes, and mark the electrical limits."""
-
-    mode_id = ModeId.TEMPLATE
-
-    def __init__(self, host: MainWindow) -> None:
-        super().__init__(host)
-        self.axis_tool = AxisTool(view=host.view, scene=host.scene, host=host)
-
-    def reset(self) -> None:
-        self.axis_tool.cancel(message=None)  # a point being picked, the circle near a point
-
-    def menu_state(self) -> MenuState:
-        d = self.host.doc
-        # The Load Line menu (drawing a load line needs axes) appears once the axes are defined
-        if d.axes is None:
-            return MenuState(
-                    menus=("file",
-                           "graph",
-                           "view",
-                           "help"),
-                    close=True)
-
-        return MenuState(
-                menus=("file",
-                       "graph",
-                       "load_line",
-                       "view",
-                       "help"),
-                can_draw=True,
-                close=True)
-
-    def can_save_as(self) -> bool:
-        return super().can_save_as() and self.host.doc.axes is not None  # a template needs its axes
-
-    def save_kind(self) -> FileKind:
-        return TEMPLATE_FILE
-
-    def document_modified(self) -> None:
-        doc = self.host.doc
-        if TEMPLATE_FILE.key not in doc.file_paths:
-            # Changes to a freshly imported image: from now on this is an unsaved template
-            doc.title_name = STR.TITLE_UNTITLED_TEMPLATE
-
-    def on_click(self, pt: QPointF) -> None:
-        self.axis_tool.on_click(pt)
-
-    def pointer_left_viewport(self) -> None:
-        self.axis_tool.set_near(None)
-
-    def axes_forced(self) -> bool:
-        return self.axis_tool.near_point is not None
-
-    def handle_escape(self) -> bool:
-        return self.axis_tool.handle_escape()
-
-    def hover(self, scene_pt: QPointF) -> str | None:
-        tool = self.axis_tool
-        tool.update_near(scene_pt)
-        if tool.picking:
-            tool.on_pick_hover(scene_pt)
-            return None
-
-        return super().hover(scene_pt)
-
-    def _axes_entries(self) -> list[MenuEntry]:
-        if self.host.doc.axes is None:
-            return [MenuEntry(STR.AXES_DEFINE, self.start_define_axes)]
-
-        return super()._axes_entries()
-
-    def _menu_blocked(self) -> bool:
-        return self.axis_tool.picking
-
-    def _element_menu_entries(self, global_pos: QPoint) -> list[MenuEntry | None] | None:
-        """On an axis point: only the commands for that point."""
-        tool = self.axis_tool
-        near = tool.axis_point_near(global_pos) if self.host.doc.axes is not None else None
-        if near is None:
-            return None
-
-        name = AXIS_POINT_NAMES[near]
-        return [MenuEntry(STR.AXIS_EDIT.format(name=name), lambda: tool.edit_axis_point(near)),
-                MenuEntry(STR.AXIS_SELECT_NEW.format(name=name), lambda: tool.select_new_axis_point(near))]
+        if self.allowed_operations().draw_load_line:
+            self.load_lines.draw_constant_current()
 
     def start_define_axes(self) -> None:
-        self.axis_tool.start_define()
+        if self.allowed_operations().define_axes:
+            self.axis_tool.start_define()
 
-    def start_load_line(self) -> bool:
-        """Template mode -> Load Line mode. Offers to save a modified template first; from then on
-        the document is an untitled load line graph until it is saved. Returns False if a load line
-        can't be drawn or the user cancelled (or cancelled the save), in which case nothing changes."""
-        if not super().start_load_line():
-            return False
-
-        host = self.host
-        doc = host.doc
-        unsaved = doc.modified
-        if unsaved:
-            answer = ask_save_template_first(parent=host, name=doc.title_name)
-            if answer == QMessageBox.StandardButton.Cancel:
-                return False
-
-            if answer == QMessageBox.StandardButton.Save:
-                host.save()
-                if doc.modified:
-                    return False  # the save was cancelled or failed
-
-                unsaved = False
-            else:
-                doc.base_template = None  # the saved template (if any) no longer matches
-        doc.title_name = STR.TITLE_UNTITLED
-        host.set_mode(ModeId.LOAD_LINE)
-        # Template changes that weren't saved are carried into the new load line graph
-        host.set_modified(unsaved)
-        return True
-
-
-class LoadLineMode(ImageMode):
-    """A template or .pcg file is open: draw, save and clear a DC load line. The axes are fixed."""
-
-    mode_id = ModeId.LOAD_LINE
-
-    def __init__(self, host: MainWindow) -> None:
-        super().__init__(host)
-        assert host.doc.axes is not None  # a template or .pcg file always has axes (see validate_document)
-        self.load_lines = LoadLineTool(host)
-        self.grid_tool = GridTool(host, self.load_lines)
-
-    def reset(self) -> None:
-        self.load_lines.reset()  # a operating point being chosen
-        self.grid_tool.reset()  # grid tangents being marked
-
-    def can_save_as(self) -> bool:
-        return super().can_save_as() and not self.grid_tool.active
-
-    def menu_state(self) -> MenuState:
-        d = self.host.doc
-        line = d.load_line
-        if self.grid_tool.active:  # only View, Help and Quit, and Done / Cancel while marking
-            return MenuState(
-                    menus=("file",
-                           "graph",
-                           "load_line",
-                           "view",
-                           "help"),
-                    marking_grid=self.grid_tool.state is GridState.MARKING,
-                    busy=True)
-
-        shown = line is not None and d.axes is not None and line.is_visible(d.axes)
-        return MenuState(
-                menus=("file",
-                       "graph",
-                       "load_line",
-                       "view",
-                       "help"),
-                can_draw=True,
-                clear_load_line=line is not None,
-                select_operating_point=shown,
-                set_operating_by_current=shown and line is not None and not line.is_constant_current(),
-                remove_operating_point=line is not None and line.operating_point_plate_V is not None,
-                grid_labels=line is not None and bool(line.grid_tangents),
-                grid_labels_checked=line is not None and line.grid_labels_shown,
-                remove_grid_tangents=line is not None and bool(line.grid_tangents),
-                mark_grid=line is not None,
-                close=True)
-
-    def save_kind(self) -> FileKind:
-        return GRAPH_FILE
-
-    def save_problem(self) -> SaveProblem | None:
-        if self.host.doc.load_line is None:
-            return NO_LOAD_LINE_TO_SAVE
-
-        return None
-
+    # ---- the pointer
     def on_drag(self, pt: QPointF) -> None:
         if self.grid_tool.active:
             self.grid_tool.on_drag(self.host.view.viewport_point(pt.x(), pt.y()))
 
     def on_click(self, pt: QPointF) -> None:
         here = self.host.view.viewport_point(pt.x(), pt.y())
-        if self.grid_tool.active:
+        activity = self.activity()
+        if activity is Activity.GRID_SESSION:
             self.grid_tool.on_click(here)
-        elif self.load_lines.picking:
+        elif activity is Activity.CHOOSING_OPERATING_POINT:
             self.load_lines.on_pick_click(here)
+        else:  # (picking axes, or idle: a click on an axis point)
+            self.axis_tool.on_click(pt)
 
-    def _menu_blocked(self) -> bool:
-        # (no menu while the operating point is being chosen or grid tangents are marked)
-        return self.load_lines.picking or self.grid_tool.active
+    def pointer_left_viewport(self) -> None:
+        self.axis_tool.set_near(None)
+        self.load_lines.update_near(None)
+        self.load_lines.pointer_left()
 
-    def _element_menu_entries(self, global_pos: QPoint) -> list[MenuEntry | None] | None:
+    def axes_forced(self) -> bool:
+        return self.axis_tool.near_point is not None
+
+    def load_line_highlighted(self) -> bool:
+        return self.load_lines.highlighted
+
+    def operating_preview(self) -> float | None:
+        return self.load_lines.preview
+
+    def handle_escape(self) -> bool:
+        activity = self.activity()
+        if activity is Activity.GRID_SESSION:
+            return self.grid_tool.handle_escape()
+
+        if activity is Activity.CHOOSING_OPERATING_POINT:
+            return self.load_lines.cancel_pick(message=STR.OPERATING_MSG_NOT_CHANGED)
+
+        if activity is Activity.PICKING_AXES:
+            return self.axis_tool.handle_escape()
+
+        return False
+
+    def handle_enter(self, finish: bool = False) -> bool:
+        return self.grid_tool.handle_enter(finish=finish)
+
+    def operating_hidden(self) -> bool:
+        return self.grid_tool.busy
+
+    def grid_labels_forced(self) -> bool:
+        return self.grid_tool.busy
+
+    def grid_gauge(self) -> Gauge | None:
+        return self.grid_tool.gauge()
+
+    def gauge_step(self, kind: str, direction: int, fast: bool) -> bool:
+        return self.grid_tool.step(kind, direction, fast)
+
+    def gauge_wheel(self, notches: float) -> bool:
+        return self.grid_tool.wheel(notches)
+
+    # ---- the load line and what hangs on it
+    def _grid_tangent_entries(self, here: Point, tick: int) -> list[MenuEntry | None]:
+        """On a grid tangent: its commands (and the operating point's, if it is there too)."""
+        grid = self.grid_tool
+        entries: list[MenuEntry | None] = []
+        if self.load_lines.near_operating_point(here):
+            entries += [MenuEntry(STR.MENU_OPERATING_REMOVE, self.remove_operating_point), None]
+        entries += [
+                MenuEntry(STR.MENU_GRID_MOVE, lambda: grid.start_move(tick)),
+                MenuEntry(STR.MENU_GRID_REMOVE, lambda: grid.remove_point(tick))]
+        return entries
+
+    def _load_line_entries(self, here: Point) -> list[MenuEntry | None] | None:
         """On the load line: set the operating point there, remove it (on the operating point), show or hide the line's
         label, delete the line."""
         tool = self.load_lines
-        here = self.host.view.viewport_point_of_global(global_pos)
         grid = self.grid_tool
-        tick = grid.nearest_point(here)
-        if tick is not None:  # on a grid tangent: its commands (and the operating point's, if it is there too)
-            entries: list[MenuEntry | None] = []
-            if tool.near_operating_point(here):
-                entries += [MenuEntry(STR.MENU_OPERATING_REMOVE, self.remove_operating_point), None]
-            entries += [
-                    MenuEntry(STR.MENU_GRID_MOVE, lambda: grid.start_move(tick)),
-                    MenuEntry(STR.MENU_GRID_REMOVE, lambda: grid.remove_point(tick))]
-            return entries
-
         if not tool.near(here):
             return None
 
-        entries = [MenuEntry(STR.MENU_OPERATING_SET, lambda: tool.set_operating_here(here))]
+        entries: list[MenuEntry | None] = [MenuEntry(STR.MENU_OPERATING_SET, lambda: tool.set_operating_here(here))]
         if tool.near_operating_point(here):
             entries.append(MenuEntry(STR.MENU_OPERATING_REMOVE, self.remove_operating_point))
         line = self.host.doc.load_line
@@ -734,52 +699,9 @@ class LoadLineMode(ImageMode):
         entries.append(MenuEntry(STR.MENU_DELETE_LOAD_LINE, self.clear_load_line))
         return entries
 
-    def hover(self, scene_pt: QPointF) -> str | None:
-        tool = self.load_lines
-        here = self.host.view.viewport_point(scene_pt.x(), scene_pt.y())
-        if self.grid_tool.active:
-            return None  # (the pointer does nothing then: a press pins the gauge, see on_click / on_drag)
-
-        if tool.picking:
-            tool.on_pick_hover(here)
-            return None
-
-        tool.update_near(here)
-        return tool.operating_tooltip(here) or super().hover(scene_pt)
-
-    def pointer_left_viewport(self) -> None:
-        self.load_lines.update_near(None)
-        self.load_lines.pointer_left()
-
-    def load_line_highlighted(self) -> bool:
-        return self.load_lines.highlighted
-
-    def operating_preview(self) -> float | None:
-        return self.load_lines.preview
-
-    def handle_escape(self) -> bool:
-        return self.grid_tool.handle_escape() or self.load_lines.cancel_pick(message=STR.OPERATING_MSG_NOT_CHANGED)
-
-    def handle_enter(self, finish: bool = False) -> bool:
-        return self.grid_tool.handle_enter(finish=finish)
-
-    def operating_hidden(self) -> bool:
-        return self.grid_tool.busy
-
-    def grid_labels_forced(self) -> bool:
-        return self.grid_tool.busy
-
-    def grid_gauge(self) -> Gauge | None:
-        return self.grid_tool.gauge()
-
-    def gauge_step(self, kind: str, direction: int, fast: bool) -> bool:
-        return self.grid_tool.step(kind, direction, fast)
-
-    def gauge_wheel(self, notches: float) -> bool:
-        return self.grid_tool.wheel(notches)
-
     def mark_grid_tangents(self) -> None:
-        self.grid_tool.start_marking()
+        if self.allowed_operations().load_line_commands:
+            self.grid_tool.start_marking()
 
     def finish_marking_grid(self) -> None:
         self.grid_tool.finish()
@@ -792,7 +714,8 @@ class LoadLineMode(ImageMode):
             self.load_lines.clear()
 
     def select_operating_point(self) -> None:
-        self.load_lines.start_pick()
+        if self.allowed_operations().load_line_commands:
+            self.load_lines.start_pick()
 
     def set_operating_point_by_current(self) -> None:
         self.load_lines.ask_operating_by_current()
@@ -807,7 +730,7 @@ class LoadLineMode(ImageMode):
         self.load_lines.remove_grid_tangents()
 
 
-_MODES = {mode.mode_id: mode for mode in (EmptyMode, TemplateMode, LoadLineMode)}
+_MODES = {mode.mode_id: mode for mode in (EmptyMode, GraphMode)}
 
 
 def mode_for(mode_id: ModeId, host: MainWindow) -> EmptyMode:

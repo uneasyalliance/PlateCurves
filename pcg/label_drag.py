@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import replace
-from enum import Enum
+from enum import Enum, auto
 from typing import TYPE_CHECKING, Protocol
 
 from PySide6.QtCore import QRectF, Qt, QTimer
@@ -49,10 +49,10 @@ def qt_timer(callback: Callable[[], None]) -> Timer:
 
 
 class DragState(Enum):
-    IDLE = "idle"
-    PENDING = "pending"  # the button is down on a label; waiting for the hold time to pass
-    ARMED = "armed"  # held long enough: outlined, the pointer is the move pointer, a move starts the drag
-    DRAGGING = "dragging"
+    IDLE = auto()
+    PENDING = auto()  # the button is down on a label; waiting for the hold time to pass
+    ARMED = auto()  # held long enough: outlined, the pointer is the move pointer, a move starts the drag
+    DRAGGING = auto()
 
 
 class LabelDrag:

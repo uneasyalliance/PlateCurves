@@ -94,9 +94,9 @@ for name in seen:
 # ---------------------------------------------------------------- the functions that assemble wording
 check(STR.limit_description(name=STR.LIMIT_POWER_NAME, noun=STR.LIMIT_NOUN_CURVE) == "Max power curve", "limit")
 check(STR.limit_description(name=STR.LIMIT_VOLTAGE_NAME, noun=STR.LIMIT_NOUN_LINE) == "Max voltage line", "limit")
-check(STR.grid_marked(count=1) == "Grid tangents marked: 1 point.", "one point is singular")
-check(STR.grid_marked(count=2) == "Grid tangents marked: 2 points.", "two points are plural")
-check(STR.grid_marked(count=0) == "Grid tangents marked: 0 points.", "zero points are plural")
+check(STR.grid_marked(count=1) == "Grid voltage tangents marked: 1 point.", "one point is singular")
+check(STR.grid_marked(count=2) == "Grid voltage tangents marked: 2 points.", "two points are plural")
+check(STR.grid_marked(count=0) == "Grid voltage tangents marked: 0 points.", "zero points are plural")
 for value, capital, lower in (("opaque", "Opaque", "opaque"), ("translucent", "Translucent", "translucent"),
                               ("transparent", "Transparent", "transparent")):
     check(STR.background_name(value=value, capital=True) == capital, f"{value} with a capital")

@@ -88,10 +88,9 @@ def _basic_problems(data: JsonDict, kind: FileKind) -> list[str]:
         problems.append(STR.FILE_IMAGE_SHA)
     for limit in ELECTRICAL_LIMITS:
         problems += _limit_problems(limit, data.get(limit.file_key))
-    if kind.has_load_line:
-        template_path = data.get("template_path")
-        if template_path is not None and not isinstance(template_path, str):
-            problems.append(STR.FILE_TEMPLATE_PATH)
+    template_path = data.get("template_path")
+    if template_path is not None and not isinstance(template_path, str):
+        problems.append(STR.FILE_TEMPLATE_PATH)
     return problems
 
 
@@ -251,7 +250,7 @@ def _off_graph_problems(axes: JsonDict, load_line: JsonDict) -> list[str]:
 
 
 def validate_document(data: object, kind: FileKind) -> list[str]:
-    """Check the structure of a loaded template / .pcg file (kind is TEMPLATE_FILE or GRAPH_FILE).
+    """Check the structure of a loaded template / .pcg file (kind is TEMPLATE_FILE or GRAPH_FILE; both hold the same).
     Returns a list of human-readable problems (empty if the file is well formed)."""
     if not isinstance(data, dict):
         return [STR.FILE_NOT_JSON_OBJECT]
@@ -263,7 +262,7 @@ def validate_document(data: object, kind: FileKind) -> list[str]:
     problems = _basic_problems(data, kind)
     axes = data.get("axes")
     problems += _axes_problems(axes)
-    if kind.has_load_line and data.get("load_line") is not None:
+    if data.get("load_line") is not None:
         problems += _load_line_problems(data["load_line"])
         if not problems and isinstance(axes, dict):
             problems += _off_graph_problems(axes, data["load_line"])

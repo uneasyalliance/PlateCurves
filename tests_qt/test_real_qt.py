@@ -9,6 +9,7 @@ template and a load line graph. Message boxes and file dialogs are replaced so t
 waits for you; if one would have appeared, the test fails and says which. Settings (recent
 files) go to a temporary file, so your own recent list is not touched. A watchdog stops the
 test after 60 seconds if something hangs."""
+import json
 import os
 import sys
 import tempfile
@@ -35,6 +36,7 @@ from pcg.load_line_model import LoadLine  # noqa: E402
 import pcg.main_window as main_window  # noqa: E402
 import pcg.modes as modes  # noqa: E402
 import pcg.recent as recent  # noqa: E402
+from pcg.activity import Activity  # noqa: E402
 from pcg.axis_calibration import AXIS_POINT_NAMES  # noqa: E402
 from pcg.electrical_limits import CURRENT, POWER, VOLTAGE  # noqa: E402
 from pcg.display import Background  # noqa: E402
@@ -90,7 +92,7 @@ def settle():
 
 
 GRAPH_MODE_MENUS = {"File", "Graph", "Load Line", "View", "Help"}
-NO_AXES_MENUS = {"File", "Graph", "View", "Help"}  # Template mode: no Load Line menu until the axes are defined
+NO_AXES_MENUS = {"File", "Graph", "View", "Help"}  # no Load Line menu until the axes are defined
 
 
 def graph_items(win):
@@ -169,7 +171,7 @@ print("start-up: ok")
 
 win.open_file(IMAGE_FILE, image_path)
 settle()
-assert win.mode_id == ModeId.TEMPLATE and win.image_item is not None
+assert win.mode_id == ModeId.GRAPH and win.image_item is not None
 assert top_menus(win) == NO_AXES_MENUS, top_menus(win)
 items = graph_items(win)  # no axes yet: only "Define axes" is usable, and only one axes item is shown
 assert items[STR.AXES_DEFINE].isEnabled() and STR.AXES_SHOW not in items
@@ -328,30 +330,6 @@ assert dialogs.ask_numbers(parent=win, title="t", fields=[("V:", "")], positive=
 assert seen == [(True, []), (False, ["That value is off the graph."])], seen
 print("number popup warning: ok")
 
-# the question before a modified template moves on to a load line
-seen_box = []
-
-
-def drive_box(button_to_click):
-    def act():
-        box = QApplication.activeModalWidget()
-        buttons = QMessageBox.StandardButton
-        seen_box.append((  # (macOS message boxes have no title, so the title is not checked)
-            box.text(), box.button(buttons.Save).text() != "",
-            box.button(buttons.Discard).text(), box.defaultButton() is box.button(buttons.Save)))
-        box.button(button_to_click).click()
-    QTimer.singleShot(0, act)
-
-
-for clicked, expected in ((QMessageBox.StandardButton.Save, QMessageBox.StandardButton.Save),
-                          (QMessageBox.StandardButton.Discard, QMessageBox.StandardButton.Discard),
-                          (QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Cancel)):
-    drive_box(clicked)
-    assert dialogs.ask_save_template_first(parent=win, name="x.png") == expected
-assert seen_box[0] == (STR.SAVE_TEMPLATE_ASK.format(name="x.png"),
-                       True, STR.CONTINUE_WITHOUT_SAVING, True), seen_box
-print("save template question: ok")
-
 # the crosshair cursor used while picking is 127 pixels across
 cursor = win.view._crosshair_cursor().pixmap()
 assert round(cursor.width() / cursor.devicePixelRatio()) == 127, cursor.width()
@@ -360,18 +338,22 @@ print("cursor: ok")
 # ================================================================ save the template, reopen it
 template_path = os.path.join(tmp, "t.pcg_tmpl")
 save_to[:] = [template_path]
-win.save_as()
-assert os.path.isfile(template_path) and not win.doc.modified and "t.pcg_tmpl" in win.windowTitle()
+title_before, modified_before = win.windowTitle(), win.doc.modified
+win.save_as_template()
+assert os.path.isfile(template_path) and win.doc.modified == modified_before and win.windowTitle() == title_before
+assert win.doc.base_template == template_path and win.statusBar().currentMessage() == STR.SAVED_TEMPLATE.format(
+    path=template_path)
+assert win.menus._save_template_act.isEnabled()
 print("save template: ok")
 
 win2 = main_window.MainWindow()
 win2.show()
 win2.open_file(TEMPLATE_FILE, template_path)
 settle()
-assert win2.mode_id == ModeId.LOAD_LINE and win2.doc.axes == a2
+assert win2.mode_id == ModeId.GRAPH and win2.doc.axes == a2
 assert STR.TITLE_UNTITLED in win2.windowTitle() and not win2.doc.modified
 assert top_menus(win2) == GRAPH_MODE_MENUS, top_menus(win2)
-assert not hasattr(win2.mode, "axis_tool")  # no axis editing once the template is opened
+assert hasattr(win2.mode, "axis_tool")  # a template opens into the same mode as everything else
 assert len(win2.scene.items()) > 1  # the overlays were drawn
 items = graph_items(win2)
 assert STR.AXES_DEFINE not in items
@@ -443,7 +425,7 @@ win3 = main_window.MainWindow()
 win3.show()
 win3.open_file(GRAPH_FILE, graph_path)
 settle()
-assert win3.mode_id == ModeId.LOAD_LINE and win3.doc.load_line == win2.doc.load_line
+assert win3.mode_id == ModeId.GRAPH and win3.doc.load_line == win2.doc.load_line
 assert "g.pcg" in win3.windowTitle()
 assert win3.doc.load_line.operating_point_plate_V == 220.0 and circles(win3) == 1
 assert operating_readout(win3) == win3.doc.load_line.readout_rows(win3.doc.axes, 220.0)
@@ -665,20 +647,60 @@ print("load line: ok")
 
 # ================================================================ drawing from the Template mode, and closing
 answers[:] = [[3.0]]
-win.draw_constant_current_load_line()  # the saved template moves on to an untitled load line graph
-assert win.mode_id == ModeId.LOAD_LINE and STR.TITLE_UNTITLED in win.windowTitle()
-assert win.doc.load_line == LoadLine.constant_current(current_ma=3.0) and not hasattr(win.mode, "axis_tool")
+win.draw_constant_current_load_line()  # drawing on a graph that was saved as a template: no question, same mode
+assert win.mode_id == ModeId.GRAPH and STR.TITLE_UNTITLED in win.windowTitle()
+assert win.doc.load_line == LoadLine.constant_current(current_ma=3.0) and hasattr(win.mode, "axis_tool")
 assert top_menus(win) == GRAPH_MODE_MENUS, top_menus(win)
-print("draw from template: ok")
+save_to[:] = [template_path]
+win.save_as_template()  # the template now holds the load line too (nothing is left out)
+with open(template_path, encoding="utf-8") as saved:
+    assert json.load(saved)["load_line"] == win.doc.load_line.to_dict()
+print("draw after saving a template: ok")
+
+# Save after Save as Template writes an ordinary graph file (the template is only written on request)
+after_template = os.path.join(os.path.dirname(template_path), "after_template.pcg")
+template_text = open(template_path, encoding="utf-8").read()
+save_to[:] = [after_template]
+win.save()
+with open(after_template, encoding="utf-8") as saved:
+    assert json.load(saved)["format"] == GRAPH_FILE.format
+assert open(template_path, encoding="utf-8").read() == template_text
+print("save after template: ok")
+
+# anything under way makes the other menus busy; Esc ends it
+win.mode.select_operating_point()
+assert win.mode.activity() is Activity.CHOOSING_OPERATING_POINT and win.mode.menu_state().busy
+assert not win.mode.can_save_as() and win.mode.context_menu_entries(QPoint(5, 5)) == []
+assert not win.side_panel._hint.isVisible()
+assert win.mode.handle_escape()
+assert win.mode.activity() is Activity.IDLE and not win.mode.menu_state().busy
+print("busy menus: ok")
+
+# the axis points can't be changed while grid voltage tangents exist
+locked_notices = []
+modes.show_notice = lambda parent, title, message: locked_notices.append((title, message))
+win.doc.load_line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.25)]
+win.mode._select_new_axis_point("x")
+win.mode._edit_axis_point("x")
+assert locked_notices == [(STR.AXES_LOCKED_TITLE, STR.AXES_LOCKED_BY_TANGENTS)] * 2
+assert not win.mode.axis_tool.picking
+win.doc.load_line.grid_tangents = []
+print("axes locked by tangents: ok")
 
 win4 = main_window.MainWindow()
 win4.show()
 win4.open_file(IMAGE_FILE, image_path)
 settle()
 assert top_menus(win4) == NO_AXES_MENUS
+assert win4.side_panel.hint() == STR.HINT_NO_AXES and win4.side_panel._hint.isVisible()  # what to do next
+win4.side_panel.show_prompt("a prompt")
+assert not win4.side_panel._hint.isVisible() and win4.side_panel.prompt() == "a prompt"  # a prompt replaces it
+win4.side_panel.clear_prompt()
+assert win4.side_panel._hint.isVisible()
 win4.close_file()
 settle()
 assert win4.mode_id == ModeId.EMPTY and top_menus(win4) == {"File", "Help"}, top_menus(win4)
+assert win4.side_panel.hint() == STR.HINT_NO_FILE
 print("close: ok")
 
 assert not boxes, boxes

@@ -62,6 +62,7 @@ def make(points=(), labels_shown=False, operating=None):
     h.show_status_message = h.status.append
     h.show_prompt = lambda text: h.log.append(("prompt", text))
     h.clear_prompt = lambda: h.log.append(("prompt", ""))
+    h.update_menus = lambda: None
     h.redraws = 0
     h.redraw_overlays = lambda: setattr(h, "redraws", h.redraws + 1)
     h.update_menus = lambda: h.log.append("menus")
@@ -75,7 +76,8 @@ def make(points=(), labels_shown=False, operating=None):
 
     h.commit = commit
     h.set_modified = lambda m: setattr(h.doc, "modified", m)
-    h.mode = mode_for(ModeId.LOAD_LINE, h)
+    h.scene = None
+    h.mode = mode_for(ModeId.GRAPH, h)
     h.panels = []
 
     def make_panel(on_cancel, on_done, on_accept, on_step):

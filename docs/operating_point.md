@@ -1,4 +1,4 @@
-# Operating point (Load Line mode)
+# Operating point (needs a load line)
 - `Document.load_line` is a `LoadLine` (`pcg/load_line_model.py`, Qt-free); its optional `operating_point_plate_V` is
   the plate voltage of the operating point (a plain number, None = no point; the user sees "Operating point").
   Principle: no redundant data, so the plate voltage alone places a point on the line and the current is computed

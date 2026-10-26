@@ -24,9 +24,9 @@ class Document:
     axes: AxisCalibration | None = None
     # The defined limits by ElectricalLimit.key ("power", "voltage", "current"); one that is absent is not defined
     limits: dict[str, DefinedLimit] = field(default_factory=dict)
-    # DC load line (with its operating point, if any), or None. Only stored in .pcg files, never in templates.
+    # DC load line (with its grid tangents and operating point, if any), or None
     load_line: LoadLine | None = None
-    base_template: str | None = None  # template file a .pcg is based on (stored in .pcg)
+    base_template: str | None = None  # template file the graph is based on (stored in the files)
     title_name: str = ""  # name of the file loaded last (shown in the window title)
     modified: bool = False  # True if the file has unsaved changes
     # Where each kind of file was last opened from / saved to (FileKind.key -> path); used as
@@ -67,9 +67,8 @@ class Document:
         for limit in ELECTRICAL_LIMITS:
             defined = limit.defined(self)
             data[limit.file_key] = limit.to_dict(defined) if defined else None
-        if kind.has_load_line:
-            data["template_path"] = self.base_template  # the template this graph is based on
-            data["load_line"] = self.load_line.to_dict() if self.load_line else None
+        data["template_path"] = self.base_template  # the template this graph is based on
+        data["load_line"] = self.load_line.to_dict() if self.load_line else None
         return data
 
     @classmethod
@@ -86,13 +85,14 @@ class Document:
                 limits[limit.key] = limit.from_dict(data[limit.file_key])
         default = cls()  # values for anything the file leaves out
         load_line = default.load_line
-        if kind.has_load_line and data.get("load_line"):
+        if data.get("load_line"):
             load_line = LoadLine.from_dict(data["load_line"])
 
-        if kind.has_load_line:
-            base_template = data.get("template_path", default.base_template)
+        base_template: str | None
+        if kind.is_template:
+            base_template = os.path.abspath(path)  # graphs made from the template are based on it
         else:
-            base_template = os.path.abspath(path)
+            base_template = data.get("template_path", default.base_template)
 
         return cls(
                 image_path=data["image_path"],

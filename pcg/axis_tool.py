@@ -4,7 +4,7 @@ new position for an axis point, and the circle shown when the pointer is near a 
 `AxisTool` is what the window uses. It owns the things the parts share (the view, the temporary
 markers and guide lines in `TempItems`) and starts one picking tool at a time: `DefineAxesTool` or
 `SelectNewTool`. Editing the values of a point and the hover circle are in `AxisTool` itself.
-It belongs to `TemplateMode`, so it exists only in Template mode. The window gives it these
+It belongs to `GraphMode`. The window gives it these
 things (`host`): the attributes doc, image and image_item, and the methods show_status_message(text),
 show_prompt(text), clear_prompt(), commit(message=), redraw_overlays() and animate_to_fit()."""
 from __future__ import annotations
@@ -421,7 +421,7 @@ class AxisTool:
         self.define = DefineAxesTool(self)
         self.select_new = SelectNewTool(self)
         self._active: DefineAxesTool | SelectNewTool | None = None  # the picking tool in use, or None
-        self.near_point: str | None = None  # Template mode: the axis point the pointer is near ("origin", "x", "y")
+        self.near_point: str | None = None  # the axis point the pointer is near ("origin", "x", "y")
         self._near_marker: QGraphicsEllipseItem | None = None  # its circle and cross-hairs
 
     @property
@@ -447,6 +447,7 @@ class AxisTool:
         self.cancel(message=None)
         self._active = self.define
         self.define.begin()
+        self.host.update_menus()
 
     def select_new_axis_point(self, which: str) -> None:
         """Start choosing a new position for an axis point (see SelectNewTool)."""
@@ -456,6 +457,7 @@ class AxisTool:
         self.set_near(None)
         self._active = self.select_new
         self.select_new.begin(which)
+        self.host.update_menus()
 
     def cancel(self, message: str | None) -> None:
         self._active = None
@@ -468,6 +470,7 @@ class AxisTool:
         self.host.clear_prompt()
         if message:
             self.host.show_status_message(message)
+        self.host.update_menus()
 
     def on_pick_hover(self, scene_pt: QPointF) -> None:
         """The pointer moved while picking."""

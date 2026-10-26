@@ -1,4 +1,4 @@
-"""Marking, moving, adding and removing the grid tangents of the load line. It belongs to `LoadLineMode`,
+"""Marking, moving, adding and removing the grid tangents of the load line. It belongs to `GraphMode`,
 which checks that the commands are allowed. The rules (which grid voltages a place may have) are in `grid_rules`.
 
 `GridTool(host, line_tool)`: the host (the main window) is the parent of the popups and provides `doc`, `view`,
@@ -27,7 +27,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 from dataclasses import replace
-from enum import Enum
+from enum import Enum, auto
 from typing import TYPE_CHECKING, Protocol
 
 from . import gauge_geometry as gauge_math
@@ -69,10 +69,10 @@ class Panel(Protocol):
 
 
 class GridState(Enum):
-    IDLE = "idle"
-    MARKING = "marking"  # picking the grid tangents one after the other
-    MOVING = "moving"  # waiting for the click that gives a point its new place
-    ADDING = "adding"  # waiting for the click that places a grid tangent added from the right-click menu
+    IDLE = auto()
+    MARKING = auto()  # picking the grid tangents one after the other
+    MOVING = auto()  # waiting for the click that gives a point its new place
+    ADDING = auto()  # waiting for the click that places a grid tangent added from the right-click menu
 
 
 class GridTool:

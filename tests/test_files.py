@@ -252,8 +252,9 @@ for key, attr in (("file", "_file_menu"), ("graph", "_graph_menu"), ("load_line"
 m._load_line_menu = Menu("draw")
 m._open_acts = [Act(), Act()]
 m._recent_menu = Menu("recent")
-for name in ("save", "save_as", "close", "draw_off", "clear_load_line", "select_operating", "operating_by_current",
-             "remove_operating", "grid_labels", "remove_grid", "mark_grid", "done_grid", "cancel_grid"):
+for name in ("save", "save_as", "save_template", "close", "draw_off", "clear_load_line", "select_operating",
+             "operating_by_current", "remove_operating", "grid_labels", "remove_grid", "mark_grid", "done_grid",
+             "cancel_grid"):
     setattr(m, f"_{name}_act", Act())
 
 
@@ -271,10 +272,9 @@ def graph_texts():
 
 
 assert present(ModeId.EMPTY) == ["file", "help"] and m._graph_menu.entries == []
-assert present(ModeId.TEMPLATE) == ["file", "graph", "view", "help"]  # the Load Line menu needs axes
-assert present(ModeId.TEMPLATE, axes=True) == ["file", "graph", "load_line", "view", "help"]
-assert present(ModeId.LOAD_LINE, axes=True) == ["file", "graph", "load_line", "view", "help"]
-present(ModeId.TEMPLATE)  # a template with no axes: only "Define axes"; the limits are grayed out
+assert present(ModeId.GRAPH) == ["file", "graph", "view", "help"]  # the Load Line menu needs axes
+assert present(ModeId.GRAPH, axes=True) == ["file", "graph", "load_line", "view", "help"]
+present(ModeId.GRAPH)  # no axes yet: only "Define axes"; the limits are grayed out
 assert graph_texts() == [
     STR.AXES_DEFINE, "--", limit_text("define", "power"), limit_text("show", "power"), "--",
             limit_text("define", "voltage"),
@@ -282,7 +282,7 @@ assert graph_texts() == [
 assert [e.enabled for e in m._graph_menu.entries if e] == [True] + [False] * 6
 assert m._load_line_menu.act.enabled is False and m._load_line_menu.act.visible is False
 assert m._draw_off_act.visible is True
-present(ModeId.TEMPLATE, axes=True, limits=limits(power=2.0, hidden=("power",)))
+present(ModeId.GRAPH, axes=True, limits=limits(power=2.0, hidden=("power",)))
 assert graph_texts() == [
     STR.AXES_SHOW, "--", limit_text("remove", "power"), limit_text("show", "power"), "--",
             limit_text("define", "voltage"),
@@ -294,30 +294,30 @@ voltage_show = m._graph_menu.entries[6]
 assert (voltage_show.enabled, voltage_show.checked) == (False, True)  # not defined: grayed out
 assert m._graph_menu.entries[5].enabled is True  # Define max voltage
 assert m._load_line_menu.act.enabled and m._load_line_menu.act.visible and m._draw_off_act.visible is False
-assert m._clear_load_line_act.enabled is False  # in Template mode there is no load line to clear
-present(ModeId.TEMPLATE, axes=True, axes_visible=False)
+assert m._clear_load_line_act.enabled is False  # there is no load line to clear
+present(ModeId.GRAPH, axes=True, axes_visible=False)
 assert graph_texts()[0] == STR.AXES_SHOW and m._graph_menu.entries[0].checked is False
-present(ModeId.LOAD_LINE, axes=True, load_line=LoadLine.constant_current(current_ma=1.0))
+present(ModeId.GRAPH, axes=True, load_line=LoadLine.constant_current(current_ma=1.0))
 assert m._clear_load_line_act.enabled is True
 operating_acts = (m._select_operating_act, m._operating_by_current_act, m._remove_operating_act)
 assert tuple(a.enabled for a in operating_acts) == (True, False, False)
-present(ModeId.LOAD_LINE, axes=True, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0))
+present(ModeId.GRAPH, axes=True, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0))
 assert tuple(a.enabled for a in operating_acts) == (True, True, False)
 assert (m._grid_labels_act.visible, m._remove_grid_act.enabled) == (False, False)  # no grid tangents
 gridded = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
 gridded.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.25)]
-present(ModeId.LOAD_LINE, axes=True, load_line=gridded)
+present(ModeId.GRAPH, axes=True, load_line=gridded)
 assert (m._grid_labels_act.visible, m._grid_labels_act.checked, m._remove_grid_act.enabled) == (True, False, True)
 gridded.grid_labels_shown = True
-present(ModeId.LOAD_LINE, axes=True, load_line=gridded)
+present(ModeId.GRAPH, axes=True, load_line=gridded)
 assert m._grid_labels_act.checked is True
 assert STR.AXES_DEFINE not in graph_texts() and graph_texts()[0] == STR.AXES_SHOW  # axes can't be defined here
 assert m._graph_menu.entries[2].enabled is True  # the limits can be defined here too
-present(ModeId.LOAD_LINE, axes=True)
+present(ModeId.GRAPH, axes=True)
 assert m._clear_load_line_act.enabled is False
 assert not (m._select_operating_act.enabled or m._operating_by_current_act.enabled or m._remove_operating_act.enabled)
 # grid tangents being marked: only Quit is left in the File menu, the Graph menu is off, Done / Cancel are shown
-present(ModeId.LOAD_LINE, axes=True, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0))
+present(ModeId.GRAPH, axes=True, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0))
 assert (m._mark_grid_act.visible, m._done_grid_act.visible, m._cancel_grid_act.visible) == (True, False, False)
 assert all(act.enabled for act in m._open_acts) and m._recent_menu.act.enabled and m._graph_menu.act.enabled
 m.update(
@@ -335,16 +335,16 @@ m.update(
     can_save=False,
     can_save_as=False)
 assert (m._done_grid_act.visible, m._cancel_grid_act.visible) == (False, False)
-present(ModeId.LOAD_LINE, axes=True, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0))
+present(ModeId.GRAPH, axes=True, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0))
 assert all(act.enabled for act in m._open_acts) and m._graph_menu.act.enabled is True  # back to normal
-present(ModeId.LOAD_LINE, axes=True)
+present(ModeId.GRAPH, axes=True)
 assert m._mark_grid_act.visible is False  # no load line: no Mark item
 present(ModeId.EMPTY)
 assert m._close_act.enabled is False and m._save_act.enabled is True  # (Save follows what the window says)
-present(ModeId.TEMPLATE, can_save=False)
+present(ModeId.GRAPH, can_save=False)
 assert m._close_act.enabled is True and m._save_act.enabled is False
 before = list(bar.menus)
-present(ModeId.TEMPLATE)
+present(ModeId.GRAPH)
 assert bar.menus == before  # unchanged: the menu bar is left alone
 print("menu rules: ok")
 print("ALL OK")

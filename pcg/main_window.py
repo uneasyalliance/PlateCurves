@@ -30,6 +30,7 @@ from .dialogs import show_help_table
 from .document import Document
 from .electrical_limits import ElectricalLimit
 from .filekinds import (
+        GRAPH_FILE,
         IMAGE_FILE,
         TEMPLATE_FILE,
         FileKind,
@@ -44,6 +45,8 @@ from .geometry import default_window_size
 from .graph_data import graph_data_groups
 from .graph_view import GraphView
 from .help_text import keyboard_help_rows, mouse_help_rows
+from .activity import Activity
+from .idle_hint import idle_hint
 from .label_drag import LabelDrag
 from .menus import AppMenus, add_entries
 from .mode_id import ModeId
@@ -91,6 +94,7 @@ class MainWindow(QMainWindow):
         self._update_menu_state()  # also decides which menus are on the menu bar
         self.statusBar().showMessage(STR.MSG_EMPTY)
         self._update_title()
+        self._update_side_panel()
 
     # ------------------------------------------------- What the tools use (their "host")
     @property
@@ -117,9 +121,16 @@ class MainWindow(QMainWindow):
         if message:
             self.statusBar().showMessage(message)
 
+    def _update_side_panel(self) -> None:
+        """The data readout, and the hint for what to do next (shown when no tool is running)."""
+        self.side_panel.set_readout(graph_data_groups(doc=self.doc, operating_preview=self.mode.operating_preview()))
+        idle = self.mode.activity() is Activity.IDLE
+        hint = idle_hint(doc=self.doc, image_open=self.image is not None) if idle else ""
+        self.side_panel.set_hint(hint)
+
     def redraw_overlays(self) -> None:
         preview = self.mode.operating_preview()
-        self.side_panel.set_readout(graph_data_groups(doc=self.doc, operating_preview=preview))
+        self._update_side_panel()
         self.overlay.redraw(
                 doc=self.doc,
                 image=self.image,
@@ -180,7 +191,6 @@ class MainWindow(QMainWindow):
         self.image = None
         self.image_item = None
         self.doc = Document()
-        self.side_panel.set_readout([])
         self.set_mode(ModeId.EMPTY)
         self._update_title()
         self.statusBar().showMessage(STR.MSG_EMPTY)
@@ -196,6 +206,7 @@ class MainWindow(QMainWindow):
         self.clear_prompt()
         self.mode = mode_for(mode_id, self)
         self._update_menu_state()
+        self._update_side_panel()
 
     def set_modified(self, modified: bool) -> None:
         self.doc.modified = modified
@@ -216,17 +227,6 @@ class MainWindow(QMainWindow):
             return True
 
         name = self.doc.title_name or STR.UNSAVED_CURRENT_FILE
-        problem = self.mode.save_problem()
-        if problem is not None:
-            # Saving would be refused: only discard or cancel
-            answer = QMessageBox.question(
-                    self,
-                    STR.UNSAVED_TITLE,
-                    STR.UNSAVED_ASK_DISCARD.format(name=name, reason=problem.reason),
-                    QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
-                    QMessageBox.StandardButton.Cancel)
-            return answer == QMessageBox.StandardButton.Discard
-
         answer = QMessageBox.question(
                 self,
                 STR.UNSAVED_TITLE,
@@ -359,7 +359,7 @@ class MainWindow(QMainWindow):
 
         self.doc = doc
         self._set_image(img)
-        self.set_mode(IMAGE_FILE.open_mode)  # a graphics file opens into Template mode
+        self.set_mode(ModeId.GRAPH)
         self.recent.add(path)
         self.statusBar().showMessage(STR.MSG_IMAGE_IMPORTED)
 
@@ -373,13 +373,13 @@ class MainWindow(QMainWindow):
         if not self._maybe_save():  # offer to save the file being replaced
             return
 
-        if kind is TEMPLATE_FILE:
-            doc.title_name = STR.TITLE_UNTITLED  # the new work is an untitled load line graph
+        if kind.is_template:
+            doc.title_name = STR.TITLE_UNTITLED  # the new work is an untitled graph
         try:
             self.doc = doc
             self._set_image(img)  # the title shows the file just opened
             self.redraw_overlays()
-            self.set_mode(kind.open_mode)  # templates and .pcg files open into Load Line mode
+            self.set_mode(ModeId.GRAPH)
             self.recent.add(path)
             self.statusBar().showMessage(STR.OPENED.format(kind=kind.name.capitalize(), path=path))
         except Exception as exc:  # a bug in the program, not a bad file: say where
@@ -390,61 +390,61 @@ class MainWindow(QMainWindow):
                     exc=exc)
 
     # ------------------------------------------------------------------ Saving files
-    def _save_kind(self) -> FileKind | None:
-        """The kind of file the current mode saves: a template or a load line graph."""
-        return self.mode.save_kind()
-
     def save(self) -> None:
         """File > Save: write to the file this document already has a name for, without asking;
         an untitled document asks for a name first (like Save As)."""
-        if not self._can_save() or self._save_refused():
+        if not self._can_save():
             return
 
-        kind = self._save_kind()
-        assert kind is not None
-        path = self.doc.file_paths.get(kind.key)
+        path = self.doc.file_paths.get(GRAPH_FILE.key)
         if path:
-            self._save_to(path)
+            self._save_graph_to(path)
         else:
             self.save_as()
 
     def save_as(self) -> None:
         """File > Save As: ask for a file name (warning before replacing an existing file)."""
-        if not self._can_save_as() or self._save_refused():
+        if not self._can_save_as():
             return
 
-        kind = self._save_kind()
-        assert kind is not None
-        path = ask_save_path(parent=self, kind=kind, default=self.doc.file_paths.get(kind.key, ""))
+        path = ask_save_path(parent=self, kind=GRAPH_FILE, default=self.doc.file_paths.get(GRAPH_FILE.key, ""))
         if path:
-            self._save_to(path)
+            self._save_graph_to(path)
 
-    def _save_refused(self) -> bool:
-        """True if the mode says the document can't be saved now: the user is told why (nothing is saved)."""
-        problem = self.mode.save_problem()
-        if problem is None:
-            return False
+    def save_as_template(self) -> None:
+        """File > Save as Template: ask for a template file name and write everything the graph has to it. The
+        document stays the unsaved (or saved) graph it was; later graphs saved from it are based on the template."""
+        if not self._can_save_as():
+            return
 
-        QMessageBox.warning(
-                self,
-                STR.CANNOT_SAVE_TITLE,
-                STR.CANNOT_SAVE.format(reason=problem.reason, hint=problem.hint))
-        return True
+        path = ask_save_path(parent=self, kind=TEMPLATE_FILE, default=self.doc.file_paths.get(TEMPLATE_FILE.key, ""))
+        if not path:
+            return
 
-    def _save_to(self, path: str) -> None:
-        kind = self._save_kind()
-        assert kind is not None
-        if not write_document(
+        written = write_document(
                 parent=self,
                 doc=self.doc,
-                kind=kind,
-                path=path):
+                kind=TEMPLATE_FILE,
+                path=path)
+        if not written:
             return
 
-        self.doc.file_paths[kind.key] = path
+        self.doc.file_paths[TEMPLATE_FILE.key] = path
+        self.doc.base_template = os.path.abspath(path)  # later .pcg files are based on it
+        self.recent.add(path)
+        self.statusBar().showMessage(STR.SAVED_TEMPLATE.format(path=path))
+
+    def _save_graph_to(self, path: str) -> None:
+        written = write_document(
+                parent=self,
+                doc=self.doc,
+                kind=GRAPH_FILE,
+                path=path)
+        if not written:
+            return
+
+        self.doc.file_paths[GRAPH_FILE.key] = path
         self.doc.title_name = os.path.basename(path)  # the file saved last is shown in the title
-        if kind is TEMPLATE_FILE:
-            self.doc.base_template = os.path.abspath(path)  # later .pcg files are based on it
         self.recent.add(path)  # a file you just saved goes on the recent list too
         self.set_modified(False)
         self.statusBar().showMessage(STR.SAVED.format(path=path))

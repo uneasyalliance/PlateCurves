@@ -1,5 +1,5 @@
-"""Tests of the modes (pcg/modes.py) with a fake host window: what each mode allows, the
-right-click menu entries, the pointer, Esc, and moving from the Template mode to the Load Line mode."""
+"""Tests of the modes (pcg/modes.py) with a fake host window: what each mode allows, the menus, the
+right-click menu entries, the pointer, Esc, and the commands."""
 import types
 from dataclasses import replace
 
@@ -13,11 +13,11 @@ from pcg.axis_calibration import AXIS_POINT_NAMES, AxisCalibration as AC
 from pcg.display import Background, Visibility
 from pcg.document import Document
 from pcg.electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE
-from pcg.filekinds import GRAPH_FILE, TEMPLATE_FILE
 from pcg.labels import LOAD_LINE_LABEL, X_TITLE_LABEL, limit_label
-from pcg.load_line_model import LoadLine
+from pcg.load_line_model import GridTangent, LoadLine
 from pcg.modes import MenuState, mode_for
 from pcg.mode_id import ModeId
+from pcg.grid_tool import GridState
 
 S = ModeId
 Btn = QMessageBox.StandardButton
@@ -25,7 +25,7 @@ cal = AC(ox=10, oy=70, angle=0, x_len=80, y_len=65, x0=0, y0=0, x1=400, y1=100)
 calls = []
 
 
-def make_host(mode_id=S.TEMPLATE, axes=cal, axes_visible=True, **doc_kw):
+def make_host(mode_id=S.GRAPH, axes=cal, axes_visible=True, **doc_kw):
     h = types.SimpleNamespace(
         doc=Document(axes=None if axes is None else replace(axes, visible=axes_visible), **doc_kw),
         calls=calls, committed=[], scene=None,
@@ -49,6 +49,7 @@ def make_host(mode_id=S.TEMPLATE, axes=cal, axes_visible=True, **doc_kw):
         cancel=lambda message: calls.append(("cancel", message)),
         handle_escape=lambda: calls.append("escape") or True,
         update_near=lambda pt: calls.append("near"),
+        set_near=lambda which: None,
         on_pick_hover=lambda pt: calls.append("pick_hover"),
         start_define=lambda: calls.append("define"),
         axis_point_near=lambda pos: None,
@@ -61,48 +62,44 @@ def make_host(mode_id=S.TEMPLATE, axes=cal, axes_visible=True, **doc_kw):
 
 
 # ---------------------------------------------------------------- what each mode allows
-assert [type(mode_for(s, make_host(s))).__name__ for s in S] == ["EmptyMode", "TemplateMode", "LoadLineMode"]
-for mode_id, can_save_as, kind in [
-    (S.EMPTY, False, None), (S.TEMPLATE, True, TEMPLATE_FILE), (S.LOAD_LINE, True, GRAPH_FILE)]:
+assert [type(mode_for(s, make_host(s))).__name__ for s in S] == ["EmptyMode", "GraphMode"]
+for mode_id, can_save_as in [(S.EMPTY, False), (S.GRAPH, True)]:
     m = make_host(mode_id).mode
-    assert (m.mode_id, m.can_save_as(), m.save_kind()) == (mode_id, can_save_as, kind), mode_id
-assert make_host(S.TEMPLATE, axes=None).mode.can_save_as() is False  # a template needs its axes
-assert make_host(S.EMPTY).mode.start_load_line() is False
-assert make_host(S.LOAD_LINE).mode.start_load_line() is True
-try:  # Load Line mode is never entered without axes (opening a file without them is refused by validation)
-    make_host(S.LOAD_LINE, axes=None)
-    raise SystemExit("Load Line mode without axes was accepted")
-except AssertionError:
-    pass
+    assert (m.mode_id, m.can_save_as()) == (mode_id, can_save_as), mode_id
+assert make_host(S.GRAPH, axes=None).mode.can_save_as() is False  # a file needs its axes
+assert make_host(S.GRAPH).mode.can_save_as() is True  # ... but not a load line
+h = make_host(S.GRAPH)
+h.mode.grid_tool.state = h.mode.grid_tool.state.__class__.MARKING
+assert h.mode.can_save_as() is False  # not while grid tangents are marked
+assert make_host(S.GRAPH).mode.allowed_operations().draw_load_line is True
+assert make_host(S.GRAPH, axes=None).mode.allowed_operations().draw_load_line is False  # drawing needs axes
 print("capabilities: ok")
 
-# ---------------------------------------------------------------- the tools each mode owns
-assert hasattr(make_host(S.TEMPLATE).mode, "axis_tool")
-assert hasattr(make_host(S.LOAD_LINE).mode, "load_lines")
-for mode_id, absent in [
-    (S.EMPTY, ("axis_tool", "load_lines")), (S.TEMPLATE, ("load_lines",)), (S.LOAD_LINE, ("axis_tool",))]:
-    assert not any(hasattr(make_host(mode_id).mode, name) for name in absent), mode_id
+# ---------------------------------------------------------------- the tools the graph mode owns
+for name in ("axis_tool", "load_lines", "grid_tool"):
+    assert hasattr(make_host(S.GRAPH).mode, name) and not hasattr(make_host(S.EMPTY).mode, name), name
+make_host(S.GRAPH, axes=None)  # (no axes is a normal state now)
 print("tools: ok")
 
 # ---------------------------------------------------------------- the menu bar
 ALL = ("file", "graph", "load_line", "view", "help")
-NO_LOAD_LINE = ("file", "graph", "view", "help")  # Template mode without axes: nothing to draw on yet
+NO_LOAD_LINE = ("file", "graph", "view", "help")  # no axes: nothing to draw on yet
 assert make_host(S.EMPTY).mode.menu_state() == MenuState(menus=("file", "help"))
-assert make_host(S.TEMPLATE, axes=None).mode.menu_state() == MenuState(menus=NO_LOAD_LINE, close=True)
-assert make_host(S.TEMPLATE).mode.menu_state() == MenuState(menus=ALL, can_draw=True, close=True)
-assert make_host(S.LOAD_LINE).mode.menu_state() == MenuState(menus=ALL, can_draw=True, close=True)
-assert make_host(S.LOAD_LINE, load_line=LoadLine.constant_current(current_ma=1.0)).mode.menu_state() == MenuState(
+assert make_host(S.GRAPH, axes=None).mode.menu_state() == MenuState(menus=NO_LOAD_LINE, close=True)
+assert make_host(S.GRAPH).mode.menu_state() == MenuState(menus=ALL, can_draw=True, close=True)
+assert make_host(S.GRAPH).mode.menu_state() == MenuState(menus=ALL, can_draw=True, close=True)
+assert make_host(S.GRAPH, load_line=LoadLine.constant_current(current_ma=1.0)).mode.menu_state() == MenuState(
     menus=ALL, can_draw=True, clear_load_line=True, select_operating_point=True, mark_grid=True, close=True)
 res = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
-assert make_host(S.LOAD_LINE, load_line=res).mode.menu_state() == MenuState(
+assert make_host(S.GRAPH, load_line=res).mode.menu_state() == MenuState(
     menus=ALL, can_draw=True, clear_load_line=True, select_operating_point=True, set_operating_by_current=True,
     mark_grid=True, close=True)
 res.operating_point_plate_V = res.volts_at_ma(plate_mA=40.0)
-assert make_host(S.LOAD_LINE, load_line=res).mode.menu_state() == MenuState(
+assert make_host(S.GRAPH, load_line=res).mode.menu_state() == MenuState(
     menus=ALL, can_draw=True, clear_load_line=True, select_operating_point=True, set_operating_by_current=True,
     remove_operating_point=True, mark_grid=True, close=True)
 off_plot = LoadLine.constant_current(current_ma=500.0)  # no part of it in the plot: nothing to put a point on
-assert make_host(S.LOAD_LINE, load_line=off_plot).mode.menu_state() == MenuState(
+assert make_host(S.GRAPH, load_line=off_plot).mode.menu_state() == MenuState(
     menus=ALL, can_draw=True, clear_load_line=True, mark_grid=True, close=True)
 
 
@@ -112,18 +109,18 @@ def graph(mode_id, **kw):
 
 
 assert make_host(S.EMPTY).mode.graph_menu_entries() == []
-assert graph(S.TEMPLATE, axes=None) == [
+assert graph(S.GRAPH, axes=None) == [
     (STR.AXES_DEFINE, True, None), None, (limit_text("define", "power"), False, None),
             (limit_text("show", "power"), False, True), None,
     (limit_text("define", "voltage"), False, None), (limit_text("show", "voltage"), False, True), None,
     (limit_text("define", "current"), False, None), (limit_text("show", "current"), False, True)]
-assert graph(S.TEMPLATE) == [
+assert graph(S.GRAPH) == [
     (STR.AXES_SHOW, True, True), None, (limit_text("define", "power"), True, None),
             (limit_text("show", "power"), False, True), None,
     (limit_text("define", "voltage"), True, None), (limit_text("show", "voltage"), False, True), None,
     (limit_text("define", "current"), True, None), (limit_text("show", "current"), False, True), None,
     (STR.LABELS_ALL_BACKGROUNDS, True, None)]
-assert graph(S.LOAD_LINE, limits=limits(power=2.0, hidden=("power",)), axes_visible=False) == [
+assert graph(S.GRAPH, limits=limits(power=2.0, hidden=("power",)), axes_visible=False) == [
     (STR.AXES_SHOW, True, False), None, (limit_text("remove", "power"), True, None),
             (limit_text("show", "power"), True, False), None,
     (limit_text("define", "voltage"), True, None), (limit_text("show", "voltage"), False, True), None,
@@ -132,11 +129,11 @@ assert graph(S.LOAD_LINE, limits=limits(power=2.0, hidden=("power",)), axes_visi
 print("menu states: ok")
 
 # Graph > Change all labels background: a submenu with the three backgrounds
-entry = [e for e in make_host(S.LOAD_LINE).mode.graph_menu_entries() if e and e.items][0]
+entry = [e for e in make_host(S.GRAPH).mode.graph_menu_entries() if e and e.items][0]
 assert entry.text == STR.LABELS_ALL_BACKGROUNDS and entry.slot is None and entry.enabled
 assert [e.text for e in entry.items] == [STR.BACKGROUND_OPAQUE, STR.BACKGROUND_TRANSLUCENT,
         STR.BACKGROUND_TRANSPARENT]
-h = make_host(S.LOAD_LINE, limits=limits(power=2.0))
+h = make_host(S.GRAPH, limits=limits(power=2.0))
 h.show_status_message = lambda text: None
 sub_entries = [e for e in h.mode.graph_menu_entries() if e and e.items][0].items
 sub_entries[0].slot()
@@ -145,24 +142,24 @@ assert h.doc.axes.x_title.background.value == "opaque"
 assert h.committed == [STR.LABELS_MSG_BACKGROUNDS_SET.format(background="opaque")], h.committed
 sub_entries[0].slot()  # nothing to change: no edit
 assert len(h.committed) == 1
-h = make_host(S.TEMPLATE)
+h = make_host(S.GRAPH)
 h.shown = []
 h.show_status_message = h.shown.append
 h.mode.set_all_label_backgrounds(modes.Background.TRANSPARENT)  # (they are transparent already)
 assert h.shown == [STR.LABELS_MSG_BACKGROUNDS_ALREADY.format(background="transparent")] and h.committed == []
-h = make_host(S.TEMPLATE, axes=None)
+h = make_host(S.GRAPH, axes=None)
 h.mode.set_all_label_backgrounds(modes.Background.OPAQUE)  # no axes: no labels
 assert h.committed == []
-assert not any(e and e.items for e in make_host(S.TEMPLATE, axes=None).mode.graph_menu_entries())  # (no submenu)
+assert not any(e and e.items for e in make_host(S.GRAPH, axes=None).mode.graph_menu_entries())  # (no submenu)
 
 # ---------------------------------------------------------------- the title of a changed fresh image
 h = make_host(title_name="g.png")
 h.mode.document_modified()
-assert h.doc.title_name == STR.TITLE_UNTITLED_TEMPLATE
-h = make_host(title_name="t.pcg_tmpl", file_paths={"template": "/t.pcg_tmpl"})  # a saved template keeps its name
+assert h.doc.title_name == STR.TITLE_UNTITLED
+h = make_host(title_name=STR.TITLE_UNTITLED, file_paths={"template": "/t.pcg_tmpl"})  # an opened template
 h.mode.document_modified()
-assert h.doc.title_name == "t.pcg_tmpl"
-h = make_host(S.LOAD_LINE, title_name="g.pcg")
+assert h.doc.title_name == STR.TITLE_UNTITLED
+h = make_host(S.GRAPH, title_name="g.pcg", file_paths={"graph": "/g.pcg"})  # a saved graph keeps its name
 h.mode.document_modified()
 assert h.doc.title_name == "g.pcg"
 print("titles: ok")
@@ -171,24 +168,34 @@ print("titles: ok")
 h = make_host()
 assert h.mode.axes_forced() is False
 h.mode.axis_tool.near_point = "origin"  # the pointer is near an axis point: hidden axes are drawn
-assert h.mode.axes_forced() is True and make_host(S.LOAD_LINE).mode.axes_forced() is False
+assert h.mode.axes_forced() is True
 calls.clear()
 h.mode.axis_tool.on_click = lambda pt: calls.append(("click", pt.x()))
 h.mode.axis_tool.set_near = lambda which: calls.append(("near", which))
 h.mode.on_click(PF(5, 6))
 h.mode.pointer_left_viewport()
 assert calls == [("click", 5), ("near", None)]
-make_host(S.LOAD_LINE).mode.on_click(PF(5, 6))  # clicks and pointer moves mean nothing here
-make_host(S.LOAD_LINE).mode.pointer_left_viewport()
-make_host(S.EMPTY).mode.on_click(PF(5, 6))
+make_host(S.EMPTY).mode.on_click(PF(5, 6))  # clicks and pointer moves mean nothing with nothing open
+make_host(S.EMPTY).mode.pointer_left_viewport()
 h = make_host()
-assert h.mode.handle_escape() is True and calls == ["escape"]
-assert make_host(S.LOAD_LINE).mode.handle_escape() is False and make_host(S.EMPTY).mode.handle_escape() is False
+calls.clear()
+assert h.mode.handle_escape() is False and calls == []  # idle: Esc means nothing
+h.mode.axis_tool.picking = True
+assert h.mode.handle_escape() is True and calls == ["escape"]  # an axis point being picked
+h.mode.axis_tool.handle_escape = lambda: False
+assert h.mode.handle_escape() is False and make_host(S.EMPTY).mode.handle_escape() is False
+h = make_host(load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0))
+h.show_status_message = lambda text: None
+h.clear_prompt = lambda: None
+h.update_menus = lambda: None
+h.mode.axis_tool.handle_escape = lambda: calls.append("escape") or True
+calls.clear()
+h.mode.load_lines.picking = True  # an operating point being chosen: Esc is the load line tool's, not the axis tool's
+assert h.mode.handle_escape() is True and not h.mode.load_lines.picking and calls == []
 h = make_host()
+calls.clear()
 h.mode.leave()
-assert calls == [("cancel", None)]  # leaving the Template mode drops a point being picked
-make_host(S.LOAD_LINE).mode.leave()
-assert calls == []
+assert calls == [("cancel", None)]  # leaving drops a point being picked
 
 h = make_host()
 assert h.mode.hover(PF(50, 40)) == STR.POINT_READING.format(volts=STR.volts("200.0"),
@@ -197,10 +204,12 @@ assert h.mode.hover(PF(300, 300)) is None
 h.mode.axis_tool.picking = True
 calls.clear()
 assert h.mode.hover(PF(50, 40)) is None and calls == ["near", "pick_hover"]  # picking: no readout
-assert make_host(S.LOAD_LINE).mode.hover(PF(50, 40)) == STR.POINT_READING.format(volts=STR.volts("200.0"),
-        ma=STR.milliamps("46.2")) and calls == []
+calls.clear()
+h = make_host(S.GRAPH, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0))
+assert h.mode.hover(PF(50, 40)) == STR.POINT_READING.format(volts=STR.volts("200.0"),
+        ma=STR.milliamps("46.2")) and calls == ["near"]  # (the readout is also there with a load line)
 assert make_host(S.EMPTY).mode.hover(PF(50, 40)) is None
-assert make_host(S.TEMPLATE, axes=None).mode.hover(PF(50, 40)) is None  # no axes yet
+assert make_host(S.GRAPH, axes=None).mode.hover(PF(50, 40)) is None  # no axes yet
 print("pointer: ok")
 
 
@@ -213,17 +222,14 @@ def texts(entries):
 
 
 assert make_host(S.EMPTY).mode.context_menu_entries(FAR) == []
-for mode_id in (S.TEMPLATE, S.LOAD_LINE):  # the general menu is exactly the Graph menu: same items, same state
-    for kw in ({}, {"limits": limits(power=1.0, current=5.0, hidden=("current",)), "axes_visible": False},
-               {"axes": None}):
-        if mode_id is S.LOAD_LINE and kw.get("axes", True) is None:
-            continue  # (Load Line mode always has axes)
-        h = make_host(mode_id, **kw)
-        general = [e and (e.text, e.enabled, e.checked) for e in h.mode.context_menu_entries(FAR)]
-        assert general == [e and (e.text, e.enabled, e.checked) for e in h.mode.graph_menu_entries()], (mode_id, kw)
-assert texts(make_host(S.TEMPLATE, axes=None).mode.context_menu_entries(FAR))[0] == STR.AXES_DEFINE
-GENERAL = texts(make_host(S.LOAD_LINE).mode.graph_menu_entries())
-# on an axis point (Template mode): only the commands for that point, none of the general ones
+for kw in ({}, {"limits": limits(power=1.0, current=5.0, hidden=("current",)), "axes_visible": False},
+           {"axes": None}):  # the general menu is exactly the Graph menu: same items, same state
+    h = make_host(**kw)
+    general = [e and (e.text, e.enabled, e.checked) for e in h.mode.context_menu_entries(FAR)]
+    assert general == [e and (e.text, e.enabled, e.checked) for e in h.mode.graph_menu_entries()], kw
+assert texts(make_host(S.GRAPH, axes=None).mode.context_menu_entries(FAR))[0] == STR.AXES_DEFINE
+GENERAL = texts(make_host(S.GRAPH).mode.graph_menu_entries())
+# on an axis point: only the commands for that point, none of the general ones
 h = make_host(limits=limits(power=1.0))
 h.mode.axis_tool.axis_point_near = lambda pos: "x"
 name = AXIS_POINT_NAMES["x"]
@@ -231,10 +237,29 @@ assert texts(h.mode.context_menu_entries(FAR)) == [f"Edit {name}", f"Select new 
 h = make_host()
 h.mode.axis_tool.picking = True
 assert h.mode.context_menu_entries(FAR) == []
-# on the load line (Load Line mode): set the operating point there, delete the line
+# with grid voltage tangents the axis points can't be changed: the entries stay, and say why
+notices = []
+modes.show_notice = lambda **kw: notices.append(kw)
+gridded = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
+gridded.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.25)]
+h = make_host(load_line=gridded)
+picked = []
+h.mode.axis_tool.axis_point_near = lambda pos: "x"
+h.mode.axis_tool.edit_axis_point = lambda which: picked.append(("edit", which))
+h.mode.axis_tool.select_new_axis_point = lambda which: picked.append(("new", which))
+h.mode.grid_tool.nearest_point = lambda here: None
+entries = h.mode.context_menu_entries(FAR)
+assert texts(entries) == [f"Edit {name}", f"Select new {name}"]
+entries[0][1]()
+entries[1][1]()
+assert picked == [] and len(notices) == 2
+assert notices[0]["title"] == STR.AXES_LOCKED_TITLE and notices[0]["message"] == STR.AXES_LOCKED_BY_TANGENTS
+h.mode.start_define_axes()
+assert picked == [] and h.mode.axis_tool.picking is False
+# on the load line: set the operating point there, delete the line
 line = LoadLine.constant_current(current_ma=50.0)
 on_line = cal.to_image(volts=200, ma=50)
-h = make_host(S.LOAD_LINE, load_line=line)
+h = make_host(S.GRAPH, load_line=line)
 ON_LINE_MENU = [STR.MENU_OPERATING_SET, STR.MENU_GRID_MARK, STR.MENU_LOAD_LINE_LABEL, STR.MENU_DELETE_LOAD_LINE]
 assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 3))) == ON_LINE_MENU
 assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 30))) == GENERAL
@@ -243,10 +268,10 @@ assert len(h.mode.context_menu_entries((cal.ox - 20, on_line[1]))) > 1  # beyond
 entries = h.mode.context_menu_entries((on_line[0], on_line[1] + 3))
 entries[-1][1]()
 assert h.doc.load_line is None and h.committed == [STR.LOAD_LINE_MSG_DELETED]
-assert texts(make_host(S.LOAD_LINE).mode.context_menu_entries((on_line[0], on_line[1]))) == GENERAL  # no line
+assert texts(make_host(S.GRAPH).mode.context_menu_entries((on_line[0], on_line[1]))) == GENERAL  # no line
 
 # the load line is brighter while the pointer is on it (the same distance as for its right-click menu)
-h = make_host(S.LOAD_LINE, load_line=line)
+h = make_host(S.GRAPH, load_line=line)
 assert h.mode.load_line_highlighted() is False
 h.mode.hover(PF(on_line[0], on_line[1] + 3))
 assert h.mode.load_line_highlighted() is True and h.redraws == [True]
@@ -260,14 +285,14 @@ assert h.mode.load_line_highlighted() is False and h.redraws[-2:] == [True, Fals
 h.mode.hover(PF(on_line[0], on_line[1] + 3))
 h.mode.clear_load_line()  # (the highlight goes with the line)
 assert h.mode.load_line_highlighted() is False
-h = make_host(S.LOAD_LINE)
+h = make_host(S.GRAPH)
 h.mode.hover(PF(on_line[0], on_line[1]))  # no load line: nothing to highlight
-assert h.redraws == [] and make_host(S.TEMPLATE).mode.load_line_highlighted() is False
+assert h.redraws == [] and make_host(S.GRAPH).mode.load_line_highlighted() is False
 print("context menu: ok")
 
 
 # ---------------------------------------------------------------- label menus, limit menus, graph data
-def labeled(mode_id=S.LOAD_LINE, **kw):
+def labeled(mode_id=S.GRAPH, **kw):
     h = make_host(mode_id, **kw)
     h.show_status_message = lambda text: None
     return h
@@ -300,13 +325,11 @@ assert h.doc.axes.x_title.background is Background.TRANSLUCENT
 assert h.committed[-1] == STR.LABEL_MSG_BACKGROUND.format(label=STR.LABEL_NAME_X_TITLE, background="translucent")
 h.mode.set_label_shown(ref=X_TITLE_LABEL, shown=False)
 assert len(h.committed) == 3  # (it can't be hidden)
-for mode_id in (S.TEMPLATE, S.LOAD_LINE):  # a label wins over an axis point too, and the menu is there in both modes
-    h = labeled(mode_id)
-    h.label_under = X_TITLE_LABEL
-    if mode_id is S.TEMPLATE:
-        h.mode.axis_tool.axis_point_near = lambda pos: "x"
-    assert texts(h.mode.context_menu_entries(FAR)) == [STR.LABEL_BACKGROUND]
-h = labeled(S.TEMPLATE)
+h = labeled()  # a label wins over an axis point too
+h.label_under = X_TITLE_LABEL
+h.mode.axis_tool.axis_point_near = lambda pos: "x"
+assert texts(h.mode.context_menu_entries(FAR)) == [STR.LABEL_BACKGROUND]
+h = labeled(S.GRAPH)
 h.label_under = X_TITLE_LABEL
 h.mode.axis_tool.picking = True
 assert h.mode.context_menu_entries(FAR) == []  # not while picking
@@ -357,10 +380,10 @@ h.mode.toggle_limit_visible(VOLTAGE)  # shown again with its label
 assert VOLTAGE.visibility(h.doc) is Visibility.SHOWN
 h.mode.context_menu_entries(on_current)[2].slot()
 assert CURRENT.value(h.doc) is None and h.committed[-1] == "Max current line removed."
-# the load line wins over a limit line under the same pointer; limits in Template mode work too
+# the load line wins over a limit line under the same pointer
 h = labeled(load_line=LoadLine.constant_current(current_ma=50.0), limits=limits(voltage=200.0))
 assert texts(h.mode.context_menu_entries((volts_line[0], on_line[1] + 1))) == ON_LINE_MENU
-h = labeled(S.TEMPLATE, limits=limits(voltage=200.0))
+h = labeled(S.GRAPH, limits=limits(voltage=200.0))
 assert texts(h.mode.context_menu_entries(on_voltage))[0] == limit_text("hide", "voltage")
 h.mode.axis_tool.axis_point_near = lambda pos: "x"  # an axis point wins over a limit line
 assert texts(h.mode.context_menu_entries(on_voltage)) == [f"Edit {name}", f"Select new {name}"]
@@ -371,35 +394,60 @@ assert texts(h.mode.context_menu_entries((power_curve[0], power_curve[1] + 2)))[
 print("label menus: ok")
 
 
-# ---------------------------------------------------------------- moving to the Load Line mode
-def entering(modified, answer, save_ok=True):
-    h = make_host(modified=modified, title_name="g.png", base_template="/t.pcg_tmpl")
-    asked = []
-    modes.ask_save_template_first = lambda parent, name: asked.append(name) or answer
-
-    def save():
-        calls.append("save")
-        if save_ok:
-            h.doc.modified = False
-
-    h.save = save
-    return h, h.mode.start_load_line(), asked
+# ---------------------------------------------------------------- one tool at a time
+line_tool_calls = []
 
 
-h, ok, asked = entering(True, Btn.Save)
-assert ok and asked and h.mode.mode_id == S.LOAD_LINE and h.doc.title_name == STR.TITLE_UNTITLED and not h.doc.modified
-h, ok, asked = entering(True, Btn.Save, save_ok=False)
-assert not ok and h.mode.mode_id == S.TEMPLATE and h.doc.title_name == "g.png"
-h, ok, asked = entering(True, Btn.Discard)  # the unsaved template changes are carried into the graph
-assert ok and h.mode.mode_id == S.LOAD_LINE and h.doc.modified and h.doc.base_template is None
-h, ok, asked = entering(True, Btn.Cancel)
-assert not ok and h.mode.mode_id == S.TEMPLATE and h.doc.modified
-h, ok, asked = entering(False, Btn.Cancel)  # nothing to save: no question
-assert ok and not asked and h.mode.mode_id == S.LOAD_LINE and not h.doc.modified
-h, ok, asked = entering(True, Btn.Discard)
-assert ("cancel", None) in calls  # the template mode was left
-assert make_host(axes=None).mode.start_load_line() is False  # drawing needs axes
-print("entering load line edit: ok")
+def with_tools(**kw):
+    h = make_host(**kw)
+    h.update_menus = lambda: None
+    h.show_status_message = lambda text: None
+    h.clear_prompt = lambda: None
+    h.mode.load_lines.draw_resistor = lambda: line_tool_calls.append("draw_resistor")
+    h.mode.load_lines.draw_constant_current = lambda: line_tool_calls.append("draw_constant")
+    h.mode.grid_tool.start_marking = lambda: line_tool_calls.append("mark")
+    h.mode.load_lines.start_pick = lambda: line_tool_calls.append("pick")
+    return h
+
+
+line_tool_calls.clear()
+calls.clear()
+h = with_tools()
+h.mode.draw_resistor_load_line()  # axes are defined: the drawing starts, with no question about a template
+h.mode.draw_constant_current_load_line()
+assert line_tool_calls == ["draw_resistor", "draw_constant"] and calls == [] and h.mode.mode_id == S.GRAPH
+line_tool_calls.clear()
+h = with_tools(axes=None)
+h.mode.draw_resistor_load_line()  # no axes: nothing is drawn
+h.mode.draw_constant_current_load_line()
+assert line_tool_calls == []
+# while anything is under way, nothing else starts
+for busy_name, set_busy in (("axes", lambda h: setattr(h.mode.axis_tool, "picking", True)),
+                            ("operating point", lambda h: setattr(h.mode.load_lines, "picking", True)),
+                            ("grid", lambda h: setattr(h.mode.grid_tool, "state", GridState.MARKING))):
+    line_tool_calls.clear()
+    calls.clear()
+    h = with_tools(load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0))
+    set_busy(h)
+    h.mode.draw_resistor_load_line()
+    h.mode.draw_constant_current_load_line()
+    h.mode.select_operating_point()
+    h.mode.mark_grid_tangents()
+    h.mode.start_define_axes()
+    assert line_tool_calls == [] and calls == [], busy_name
+    assert h.mode.can_save_as() is False and h.mode.can_edit_labels() is False, busy_name
+    assert h.mode.context_menu_entries(FAR) == [] and h.mode.menu_state().busy, busy_name
+# idle with a load line: the tools start
+line_tool_calls.clear()
+h = with_tools(load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0))
+h.mode.select_operating_point()
+h.mode.mark_grid_tangents()
+assert line_tool_calls == ["pick", "mark"] and not h.mode.menu_state().busy
+# the axes can be defined when there are none
+calls.clear()
+with_tools(axes=None).mode.start_define_axes()
+assert calls == ["define"]
+print("one activity at a time: ok")
 
 
 # ---------------------------------------------------------------- commands
@@ -412,29 +460,29 @@ def define(mode_id, limit, reply, **kw):
     return h, shown
 
 
-h, shown = define(S.TEMPLATE, POWER, [12.5])
+h, shown = define(S.GRAPH, POWER, [12.5])
 assert POWER.value(h.doc) == 12.5 and POWER.visible(h.doc)
 assert h.committed == [STR.LIMIT_MSG_SET.format(description="Max power curve", value=STR.watts(12.5))]
 assert shown[0]["title"] == limit_text("define", "power") and shown[0]["positive"] is True
 assert shown[0]["fields"] == [(STR.LIMIT_POWER_FIELD, "")]
 check = shown[0]["check"]  # the popup refuses values that would be completely off the graph
 assert check([12.5]) is None and check([40.0]) is None and "off the graph" in check([41.0])
-h, shown = define(S.LOAD_LINE, VOLTAGE, [250.0])  # the limits can be defined in Load Line mode too
+h, shown = define(S.GRAPH, VOLTAGE, [250.0])  # (with a load line or without)
 assert VOLTAGE.value(h.doc) == 250.0 and h.committed == [STR.LIMIT_MSG_SET.format(description="Max voltage line",
         value=STR.volts(250))]
 assert shown[0]["check"]([400.0]) is None and f"0 to 400 {STR.UNIT_VOLT}" in shown[0]["check"]([401.0])
-h, shown = define(S.LOAD_LINE, CURRENT, [60.0], limits=limits(current=10.0, hidden=("current",)))  # shows again
+h, shown = define(S.GRAPH, CURRENT, [60.0], limits=limits(current=10.0, hidden=("current",)))  # shows again
 assert CURRENT.value(h.doc) == 60.0 and CURRENT.visible(h.doc)
 assert h.committed == [STR.LIMIT_MSG_SET.format(description="Max current line", value=STR.milliamps(60))]
 assert shown[0]["check"]([100.0]) is None and shown[0]["check"]([-1.0]) is not None
-h, shown = define(S.TEMPLATE, POWER, None)  # cancelled
+h, shown = define(S.GRAPH, POWER, None)  # cancelled
 assert POWER.value(h.doc) is None and h.committed == []
-h, shown = define(S.TEMPLATE, POWER, [1.0], axes=None)  # no axes: no popup
+h, shown = define(S.GRAPH, POWER, [1.0], axes=None)  # no axes: no popup
 assert shown == [] and POWER.value(h.doc) is None
 h, shown = define(S.EMPTY, POWER, [1.0])
 assert shown == [] and POWER.value(h.doc) is None and h.committed == []
 
-h = make_host(S.LOAD_LINE, limits=limits(power=2.0, voltage=100.0))
+h = make_host(S.GRAPH, limits=limits(power=2.0, voltage=100.0))
 h.mode.toggle_limit_visible(POWER)
 assert not POWER.visible(h.doc) and h.committed[-1] == "Max power curve hidden."
 h.mode.toggle_limit_visible(POWER)
@@ -448,7 +496,8 @@ h.mode.remove_limit(CURRENT)  # not defined: nothing
 assert len(h.committed) == 3
 h.mode.toggle_axes_visible()
 assert not h.doc.axes.visible
-h = make_host(S.LOAD_LINE)  # the axes can't be defined once the template is opened
+h = make_host(S.GRAPH)  # (axes that are already defined are not defined again)
+calls.clear()
 h.mode.start_define_axes()
 assert h.committed == [] and calls == []
 for limit in ELECTRICAL_LIMITS:  # the Empty mode ignores every command

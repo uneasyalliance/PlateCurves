@@ -6,7 +6,7 @@ axes and have no display data of their own)."""
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from enum import Enum
+from enum import Enum, auto
 from typing import TYPE_CHECKING
 
 from . import STR
@@ -18,10 +18,10 @@ if TYPE_CHECKING:
 
 
 class LabelKind(Enum):
-    LIMIT = "limit"
-    LOAD_LINE = "load_line"
-    X_TITLE = "x_title"
-    Y_TITLE = "y_title"
+    LIMIT = auto()
+    LOAD_LINE = auto()
+    X_TITLE = auto()
+    Y_TITLE = auto()
 
 
 @dataclass(frozen=True)

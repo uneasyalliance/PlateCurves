@@ -1,6 +1,11 @@
-# Grid tangents (Load Line mode)
-Nomenclature (user's): "grid tangent" is the feature everywhere (menus, messages, file keys, code); the electrical
-quantity stays "grid voltage" (popup field "Grid voltage (V):", `grid_V`, "the grid voltage curve" on the image).
+# Grid tangents (needs a load line)
+Nomenclature (user's): users see "grid voltage tangent(s)" (menus, popups, messages, panel text, hints), because the
+curves on the image are the grid voltage for a given plate voltage and current. Inside the code, and in the file keys
+(`grid_tangents`), it stays "grid tangent" (`GridTool`, `STR.GRID_*`), so the file format is unchanged. The electrical
+quantity stays "grid voltage" (popup field "Grid voltage (V):", `grid_V`).
+Axes lock: while any grid voltage tangent exists the axis points can't be edited or re-picked (the tangents' places
+depend on the axes). The right-click entries stay; choosing one shows a notice (`STR.AXES_LOCKED_BY_TANGENTS`) and
+starts nothing. Remove the grid voltage tangents first (Load Line menu).
 
 ## Data and rules
 - `LoadLine.grid_tangents: list[GridTangent]` (`grid_V`, `plate_V`, `slope_mA_per_V`: all three required and finite;
@@ -92,7 +97,7 @@ quantity stays "grid voltage" (popup field "Grid voltage (V):", `grid_V`, "the g
   only when there are grid tangents) and "Remove grid tangents".
 
 ## Code
-- `GridTool` (`grid_tool.py`, owned by `LoadLineMode.grid_tool`) has the states IDLE / MARKING / MOVING / ADDING
+- `GridTool` (`grid_tool.py`, owned by `GraphMode.grid_tool`) has the states IDLE / MARKING / MOVING / ADDING
   (`active` = any session, and so is `busy`; ADDING is the one-click session of "Add grid tangent here", started by
   `start_add(here)`). While a session runs the mode's `menu_state()` is the busy one, `_menu_blocked()` and
   `can_save_as()` say no, clicks go to `GridTool.on_click`, and the operating dot is hidden and the labels forced via

@@ -1,37 +1,57 @@
 # Modes and menus
-- Modes: `EMPTY`, `TEMPLATE` (a graphic file opened), `LOAD_LINE` (template or `.pcg`
-  opened, or a load line being drawn). `Document.modified` drives the "(modified)" title suffix.
+- Modes: `EMPTY` (no file open) and `GRAPH` (a graph is open: opened from an image, a template or a `.pcg`). There is no
+  "Template mode" and no stage the work moves through: `GraphMode` owns all the tools (`axis_tool`, `load_lines`,
+  `grid_tool`) and what can be done follows from what the document has (axes -> limits and a load line; a load line ->
+  grid tangents and an operating point; grid tangents and the operating point can come in either order, and a cathode
+  resistor operating point would need grid tangents). `Document.modified` drives the "(modified)" title suffix.
 - Menus are really added to / removed from the menu bar per mode (hiding top-level menus is unreliable;
-  `AppMenus._refresh_menubar`, the rules are each mode's `menu_state()`): File always; Graph in Template and Load Line
-  modes (its items are rebuilt from the mode's `graph_menu_entries()` on every update: ONE axes item, a checkable
-  "Show axes" ("Define axes" instead in Template mode while there are no axes), then for each electrical limit one of
-  "Define max X" / "Remove max X" (Define grayed out without axes) and a checkable "Show max X ..." that is grayed out
-  until the limit is defined); Load Line in Load Line mode, and in Template mode only once the axes are defined (Draw
-  DC Load Line is how a template moves on); View when a file is open; Help always. Submenus use a disabled stand-in
+  `AppMenus._refresh_menubar`, the rules are the mode's `menu_state()`): File always; Graph when a graph is open (its
+  items are rebuilt from the mode's `graph_menu_entries()` on every update: ONE axes item, a checkable "Show axes"
+  ("Define axes" instead while there are no axes), then for each electrical limit one of "Define max X" / "Remove max X"
+  (Define grayed out without axes) and a checkable "Show max X ..." that is grayed out until the limit is defined);
+  Load Line once the axes are defined; View when a file is open; Help always. Submenus use a disabled stand-in
   item to gray out reliably. "Delete DC load line" (Load Line menu and the load line's right-click menu) is one
   command.
-- Draw DC Load Line from a modified template first offers to save it; afterwards the document is
-  "(Untitled)". Opening a saved template does the same: it starts an untitled load line graph (the title shows
-  "(Untitled)", Save asks for a .pcg name). No route back to template editing. A changed freshly imported
-  image shows "(Untitled template)". Save writes silently once the file has a name; Save As
-  warns before replacing an existing file. Closing or quitting with unsaved changes asks first.
+- File menu: Import graph image, Load graph template, Open graph, Open Recent, Save, Save As, Save as Template, Close,
+  Quit. Save and Save As write `.pcg`; Save as Template writes `.pcg_tmpl` (see `docs/file_formats.md`). They are
+  enabled when the graph has axes and no grid tangent session runs. Opening a template starts an untitled graph;
+  a changed freshly imported image is also "(Untitled)" (`GraphMode.document_modified`). Save writes silently once
+  the file has a name; Save As warns before replacing an existing file. Closing or quitting with unsaved changes asks
+  first (Save / Discard / Cancel); drawing a load line never asks anything.
+- Activity (`pcg/activity.py`, Qt-free): `Activity` is IDLE, PICKING_AXES, CHOOSING_OPERATING_POINT or GRID_SESSION;
+  `GraphMode.activity()` computes it from the three tools (nothing is stored twice). `allowed_operations(doc, image_open,
+  activity)` returns the frozen `AllowedOperations` (open_files, save, close, define_axes, edit_axis_points,
+  axis_points_lock_reason, edit_graph, draw_load_line, load_line_commands, context_menu). `GraphMode.allowed_operations()` is the one
+  source for the menus (`menu_state`, including `busy`), the commands (a command refuses when not allowed), the
+  right-click menu and label dragging, `can_save_as` and the idle hint. While not IDLE only that activity's own
+  finish/cancel, View, Help and Quit work: Open/Recent, Save*, Close, the Graph menu, the Load Line items and the
+  right-click menu are disabled. When IDLE the document decides (axes -> edit/draw/save; load line -> its commands;
+  grid voltage tangents -> axis points locked). Clicks, hover and Esc are routed by activity (grid session ->
+  grid tool, choosing operating point -> load line tool, picking axes -> axis tool, idle -> default hover); the tools
+  call `host.update_menus()` when picking starts or stops. To add a rule: change `allowed_operations` and its table test
+  (`tests/test_activity.py`), nothing else.
+- The instructions section of the side panel shows the tool's prompt, or while there is none a hint for what to do
+  next (`idle_hint(doc, image_open)`: no file / no axes / axes / load line; `SidePanel.set_hint`, set by
+  `MainWindow._update_side_panel` whenever the overlays are redrawn or the mode changes; hidden while a grid session
+  shows its own panel). The hint is shown only when the activity is IDLE. Wording: no file "Open a graph, a graph
+  template, or plate curve graph image"; no axes "Define graph axes"; axes only "Draw a load line or define electrical
+  limits"; load line "Mark grid voltage tangents, choose operating point, or define electrical limits".
 - Electrical limits (`electrical_limits.py`, one table `ELECTRICAL_LIMITS`): max power (a curve,
   I = 1000 P / V), max voltage (a vertical line) and max current (a horizontal line), each with a value
   and a visible flag in the `Document` and the files. Define / Remove / Show / Hide work the same for
-  all three, in both image modes (`ImageMode.define_limit` etc.), from the Graph menu or the right-click
+  all three (`GraphMode.define_limit` etc.), from the Graph menu or the right-click
   menu; defining replaces the old value and shows it. The number popup refuses a value that would be
   completely off the graph (the `check` argument of `ask_numbers`, `ElectricalLimit.problem`).
   Wording: "curve" for power, "line" for voltage and current ("Define max power", "Remove max
   power", "Hide max power curve").
-- Right click anywhere on the image; the first match wins (`ImageMode.context_menu_entries`): a label
+- Right click anywhere on the image; the first match wins (`GraphMode.context_menu_entries`): a label
   (`OverlayRenderer.label_at`, which uses the `LabelRef` recorded for each label drawn) > an element of the mode
-  (Template: near an axis point, `NEAR_RADIUS`, only "Edit <point>" and "Select new <point>"; Load Line: within
-  `NEAR_LINE_PIXELS` (5 screen pixels, as far as the glow reaches) of the drawn load line (`LoadLineTool.near`), or on
+  (a grid tangent tick first (see `docs/grid_tangents.md`); then near an axis point, `NEAR_RADIUS`, only "Edit <point>"
+  and "Select new <point>"; then within `NEAR_LINE_PIXELS` (5 screen pixels, as far as the glow reaches) of the drawn load line (`LoadLineTool.near`), or on
   a grid tangent tick: "Set operating point", "Remove operating point" (only within `OPERATING_HIT_PIXELS` of the dot)
   and "Delete DC load line", see `docs/grid_tangents.md` for the tick items) > a limit curve / line
   (`limit_geometry.nearest_limit`, `NEAR_LIMIT_PIXELS`) > the general menu (exactly the Graph menu: the same
-  `graph_menu_entries()` list, same grayed-out and checked items, built by `menus.add_entries`). The two "near" tests
-  each exist in one mode only, so they never compete. No menu while picking or during a grid tangent session. Axis
+  `graph_menu_entries()` list, same grayed-out and checked items, built by `menus.add_entries`). No menu while picking or during a grid tangent session. Axis
   lines have no menu of their own (the general menu has Show axes). Entries are `modes.MenuEntry` tuples (text, slot,
   enabled, checked, items).
   - Label menu: "Hide label" (not for the axis titles, which are shown with the axes) and the submenu "Label

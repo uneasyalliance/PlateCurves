@@ -1,5 +1,5 @@
 """The DC load line commands: drawing a load line, clearing it, and choosing its operating point. It belongs to
-`LoadLineMode`, which checks that the commands are allowed (and moves to Load Line mode from Template mode first).
+`GraphMode`, which checks that the commands are allowed.
 
 `LoadLineTool(host)`: the host (the main window) is also the parent of the dialogs and provides
 `doc`, `view`, `commit(message=)`, `show_status_message(text)`, `show_prompt(text)`, `clear_prompt()` and
@@ -47,6 +47,7 @@ class LoadLineTool:
             self.preview = None
             self.host.view.set_picking(on=False)
             self.host.clear_prompt()
+            self.host.update_menus()
 
     def clear(self) -> None:
         self.highlighted = False
@@ -133,6 +134,7 @@ class LoadLineTool:
         self.highlighted = False
         self.host.view.set_picking(on=True, small_cursor=True)
         self.host.show_prompt(STR.OPERATING_PICK_PROMPT)
+        self.host.update_menus()
 
     def cancel_pick(self, message: str | None) -> bool:
         """Esc (or another command) while picking. Returns False if nothing was being picked."""

@@ -3,7 +3,8 @@
 The readout shows the values worth reading off the graph in groups: a bold heading above a two-column table (name,
 value) for each group, or nothing. The
 instructions section shows the prompt of the tool that is running (what to click, what Esc does) or, while grid
-tangents are marked, the grid tangent panel. Informational messages are not here: they go to the status line."""
+tangents are marked, the grid tangent panel; with neither it shows a hint for what to do next. Informational messages
+are not here: they go to the status line."""
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
@@ -75,6 +76,12 @@ class SidePanel(QWidget):
         self._prompt.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         self._prompt.hide()
         self._instructions.addWidget(self._prompt)
+        self._hint = QLabel()  # what to do next, shown while no tool prompts for anything
+        self._hint.setObjectName("prompt")
+        self._hint.setWordWrap(True)
+        self._hint.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+        self._hint.hide()
+        self._instructions.addWidget(self._hint)
         self._instructions.addStretch(1)
 
         outer.addWidget(_section("readout", readout_body), 1)  # (equal stretch: equal heights)
@@ -148,6 +155,17 @@ class SidePanel(QWidget):
     def show_prompt(self, text: str) -> None:
         self._prompt.setText(text)
         self._prompt.setVisible(bool(text))
+        self._hint.setVisible(bool(self._hint.text()) and not text)  # (a prompt replaces the hint)
+
+    def set_hint(self, text: str) -> None:
+        """The hint for what to do next ("" for none, e.g. while a tool's own panel is shown). It is only visible
+        while there is no prompt."""
+        self._hint.setText(text)
+        self._hint.setVisible(bool(text) and not self._prompt.text())
+
+    def hint(self) -> str:
+        """The hint, whether or not it is visible now."""
+        return self._hint.text()
 
     def clear_prompt(self) -> None:
         self.show_prompt("")

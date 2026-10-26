@@ -2,7 +2,6 @@
 from dataclasses import dataclass
 
 from . import STR
-from .mode_id import ModeId
 
 # Fields every saved file must contain. All the other fields a file can hold have a default
 # (the value in a fresh Document), which is used when the file leaves them out.
@@ -24,8 +23,7 @@ class FileKind:
     open_title: str  # menu item text and open dialog title
     shortcut: str  # keyboard shortcut of the open menu item
     save_title: str  # save dialog title ("" for images, which are never saved)
-    open_mode: ModeId  # mode entered after opening a file of this kind
-    has_load_line: bool = False  # also stores the template path and the DC load line
+    is_template: bool = False  # opening it starts an untitled graph; graphs saved later are based on it
 
     @property
     def open_filter(self) -> str:
@@ -46,8 +44,7 @@ IMAGE_FILE = FileKind(
         format="",
         open_title=STR.KIND_IMAGE_OPEN,
         shortcut="Ctrl+I",
-        save_title="",
-        open_mode=ModeId.TEMPLATE)
+        save_title="")
 TEMPLATE_FILE = FileKind(
         key="template",
         name=STR.KIND_TEMPLATE_NAME,
@@ -58,7 +55,7 @@ TEMPLATE_FILE = FileKind(
         open_title=STR.KIND_TEMPLATE_OPEN,
         shortcut="Ctrl+L",
         save_title=STR.KIND_TEMPLATE_SAVE,
-        open_mode=ModeId.LOAD_LINE)
+        is_template=True)
 GRAPH_FILE = FileKind(
         key="graph",
         name=STR.KIND_GRAPH_NAME,
@@ -68,9 +65,7 @@ GRAPH_FILE = FileKind(
         format="plate-curve-graph",
         open_title=STR.KIND_GRAPH_OPEN,
         shortcut="Ctrl+O",
-        save_title=STR.KIND_GRAPH_SAVE,
-        open_mode=ModeId.LOAD_LINE,
-        has_load_line=True)
+        save_title=STR.KIND_GRAPH_SAVE)
 OPEN_KINDS = (IMAGE_FILE, TEMPLATE_FILE, GRAPH_FILE)  # order of the File menu items
 SAVED_KINDS = (TEMPLATE_FILE, GRAPH_FILE)  # kinds that we save (they have a "format")
 

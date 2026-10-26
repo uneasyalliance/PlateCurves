@@ -179,28 +179,6 @@ def ask_numbers_or_extra(
     return None
 
 
-def ask_save_template_first(parent: QWidget, name: str) -> QMessageBox.StandardButton:
-    """The question before a modified template moves on to a load line: "Save as template before drawing
-    load line?" Returns QMessageBox.StandardButton.Save, .Discard (the button reads "Continue without
-    saving") or .Cancel."""
-    buttons = QMessageBox.StandardButton
-    box = QMessageBox(
-            QMessageBox.Icon.Question,
-            STR.SAVE_TEMPLATE_TITLE,
-            STR.SAVE_TEMPLATE_ASK.format(name=name),
-            buttons.Save | buttons.Discard | buttons.Cancel,
-            parent)
-    box.setDefaultButton(buttons.Save)
-    box.button(buttons.Discard).setText(STR.CONTINUE_WITHOUT_SAVING)
-    box.exec()
-    clicked = box.clickedButton()
-    for answer in (buttons.Save, buttons.Discard):
-        if clicked is box.button(answer):
-            return answer
-
-    return buttons.Cancel  # the Cancel button, Esc or closing the window
-
-
 def show_notice(parent: QWidget, title: str, message: str) -> None:
     """A warning popup with an OK button (the user has to dismiss it)."""
     box = QMessageBox(
