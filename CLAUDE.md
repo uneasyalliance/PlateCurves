@@ -62,8 +62,8 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
     Chains nested inside a branch of another `if` need no blank line before or after (the nesting sets them off).
     Consecutive plain `if`s (no elif/else) need none, unless the first ends in `return`/`raise`.
     The blank-line rules are applied to `pcg/`; existing test scripts are not reformatted for them.
-- **Type hints** on every function in `pcg/` (parameters and return, `-> None` included), in the `X | None` style (not
-  `Optional`). Shared shapes are aliases in `pcg/aliases.py` (`Point`, `Rect`, `Anchor`, `JsonDict`). Qt-facing modules
+- **Type hints** on every function in `pcg/` (parameters and return, `-> None` included; `mypy.ini` enforces it), in the
+  `X | None` style (not `Optional`; ruff `UP007` / `UP045` enforce it). Shared shapes are aliases in `pcg/aliases.py` (`Point`, `Rect`, `Anchor`, `JsonDict`). Qt-facing modules
   use `from __future__ import annotations` and import `MainWindow` / `GraphView` only under `TYPE_CHECKING`. An
   attribute that starts as `None` is declared (`self.step: int | None = None`); where code relies on a value being
   set, use a local `assert x is not None` rather than a cast.
