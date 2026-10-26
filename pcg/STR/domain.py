@@ -263,9 +263,6 @@ def grid_marked(count: int) -> str:
 
 
 # ---- Grid tangents: the control panel
-GRID_PANEL_TITLE_MARK = "Load line grid tangent selection"
-GRID_PANEL_TITLE_ADD = "Add grid tangent"
-GRID_PANEL_TITLE_MOVE = "Move grid tangent"
 GRID_PANEL_HELP_MARK = (
         "Pin the long line on the load line and turn it to lie along each grid voltage curve, from left to "
         "right. Cancel discards the points; Done keeps them.")
@@ -286,7 +283,12 @@ GRID_PANEL_POINTS = "Points marked: {count}"
 
 # ---- Load line: readings and labels drawn on the graph
 POINT_READING = "{volts},  {ma}"  # a point on the graph, and the operating point
-OPERATING_READOUT = "Vp = {volts}\nIp = {ma}"  # the data readout of the side panel
+# The data readout of the side panel
+READOUT_LIMIT = "{name}: {value}"
+READOUT_RESISTOR_RA = "Ra = {ra}"
+READOUT_RESISTOR_B_PLUS = "B+ = {b_plus}"
+READOUT_CONSTANT_CURRENT = "Constant current = {current}"
+OPERATING_READOUT = "Vp = {volts}\nIp = {ma}"
 LOAD_LINE_TAG_RESISTOR = "Rp = {ra}"
 LOAD_LINE_TAG_CURRENT = "Ip = {current}"
 LIMIT_TAG_POWER = "{watts} max"

@@ -3,7 +3,7 @@ to do, the controls of the tangent gauge as a table, how many points there are s
 buttons. It is not a window, and its buttons don't take focus, so it never takes the keyboard from the view (Esc
 and Enter keep working).
 
-Look: a frame and title band in the marker blue, so it stands out from the picture. The buttons are the system's own,
+Look: no frame or title (it sits on the instructions section's background). The buttons are the system's own,
 with Accept as the default button (what Enter does); Accept is disabled while something keeps the gauge from being
 accepted, and the reason is written above the buttons. The table has the columns Slide and Turn and the rows Panel
 (step buttons), Keys and Mouse."""
@@ -25,7 +25,6 @@ from PySide6.QtWidgets import (
         QWidget)
 
 from . import STR
-from .style import MARKER_COLOR
 
 if TYPE_CHECKING:
     from .graph_view import GraphView
@@ -34,10 +33,6 @@ COMMAND_KEY = "\u2318" if sys.platform == "darwin" else STR.KEY_CTRL  # (Cmd on 
 MARK = "mark"  # the kinds of session the panel is shown for
 ADD = "add"
 MOVE = "move"
-PANEL_TITLES = {
-        MARK: STR.GRID_PANEL_TITLE_MARK,
-        ADD: STR.GRID_PANEL_TITLE_ADD,
-        MOVE: STR.GRID_PANEL_TITLE_MOVE}
 PANEL_HELPS = {
         MARK: STR.GRID_PANEL_HELP_MARK,
         ADD: STR.GRID_PANEL_HELP_ADD,
@@ -58,10 +53,7 @@ STEP_COLUMNS = [
                 [("\u21ba", "rotate", 1), ("\u21bb", "rotate", -1)],
                 "\u2191 \u2193",
                 STR.GRID_PANEL_TURN_MOUSE)]
-ACCENT = MARKER_COLOR.name()  # "#0078ff"
 PANEL_STYLE = (
-        f"QFrame#gridPanel {{ background-color: #fbfdff; border: 2px solid {ACCENT}; }}"
-        f"QLabel#title {{ background-color: {ACCENT}; color: white; font-weight: bold; padding: 5px 8px; }}"
         "QLabel#help { color: #222222; }"
         "QLabel#keys { color: #555555; font-size: 11px; }"
         "QLabel#rowhead { color: #555555; }"
@@ -81,20 +73,14 @@ class GridPanel(QFrame):
         super().__init__(parent)
         self._view = view
         self.setFocusProxy(view)  # whatever would take the keyboard here passes it to the view
-        self.setObjectName("gridPanel")
-        self.setAutoFillBackground(True)
         self.setStyleSheet(PANEL_STYLE)
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(2, 2, 2, 2)  # (inside the frame's border)
+        outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
-        self._title = QLabel(PANEL_TITLES[MARK])
-        self._title.setObjectName("title")
-        self._title.setWordWrap(True)
-        outer.addWidget(self._title)
         body = QWidget()
         self._body = body
         layout = QVBoxLayout(body)
-        layout.setContentsMargins(8, 8, 8, 8)
+        layout.setContentsMargins(0, 0, 0, 0)
         self._help = QLabel(PANEL_HELPS[MARK])
         self._help.setObjectName("help")
         self._help.setWordWrap(True)
@@ -190,7 +176,6 @@ class GridPanel(QFrame):
     def show_panel(self, count: int, kind: str) -> None:
         """Show the panel for a session of this kind (MARK, ADD or MOVE): its texts and buttons differ (adding or
         moving one grid tangent has only Cancel and Accept, and no count)."""
-        self._title.setText(PANEL_TITLES[kind])
         self._help.setText(PANEL_HELPS[kind])
         self._notes.setText(PANEL_NOTES[kind])
         self._done.setVisible(kind == MARK)

@@ -128,6 +128,13 @@ def label_texts(win):
     return [i.text() for i in win.scene.items() if isinstance(i, QGraphicsSimpleTextItem)]
 
 
+def operating_readout(win):
+    """The operating point's part of the side panel's data readout ("" when there is none)."""
+    readout = win.side_panel.readout()
+    start = readout.find(STR.OPERATING_READOUT.split("{")[0])
+    return "" if start < 0 else readout[start:]
+
+
 def load_line_tag(win):
     """The load line's label on the graph ("Rp = 2 kΩ" or "Ip = 5 mA"), or None if it isn't drawn."""
     tag = STR.LOAD_LINE_TAG_RESISTOR.split("{")[0]
@@ -392,17 +399,18 @@ win2._show_context_menu(far)
 assert limit_text("define", "power") in menus_seen[-1] and STR.MENU_DELETE_LOAD_LINE not in menus_seen[-1], menus_seen
 
 # choosing the operating point: the cross-hair pointer, a click puts the dot on the line, a readout in the corner
-assert win2.side_panel.readout() == "" and not circles(win2)
+assert operating_readout(win2) == "" and not circles(win2)
+assert STR.READOUT_RESISTOR_RA.split("{")[0] in win2.side_panel.readout()  # (the line itself is in the readout)
 assert win2.side_panel.prompt() == ""
 win2.select_operating_point()
 assert win2.view.viewport().cursor().shape() == Qt.CursorShape.CrossCursor
 assert win2.side_panel.prompt() == STR.OPERATING_PICK_PROMPT  # the instructions, not the status line
 win2.mode.hover(QPointF(*on_line))
-assert win2.side_panel.readout() != ""  # where it would go
+assert operating_readout(win2) != ""  # where it would go
 assert circles(win2) == 1  # the preview dot
 win2.mode.handle_escape()  # Esc cancels
 assert win2.doc.load_line.operating_point_plate_V is None and not circles(win2)
-assert win2.side_panel.readout() == "" and win2.side_panel.prompt() == ""
+assert operating_readout(win2) == "" and win2.side_panel.prompt() == ""
 assert win2.view.viewport().cursor().shape() != Qt.CursorShape.CrossCursor
 win2.select_operating_point()
 click_scene(win2, *on_line)
@@ -410,7 +418,7 @@ line2 = win2.doc.load_line
 operating = line2.operating_point_plate_V
 assert operating is not None and abs(operating - 250) < 1.5 and abs(line2.current_at(operating) - 25) < 1.0, operating
 assert line2.spans(operating) and win2.doc.modified and circles(win2) == 1
-assert win2.side_panel.readout() == line2.readout_text(a2, operating)  # the data readout beside the graph
+assert operating_readout(win2) == line2.readout_text(a2, operating)  # the data readout beside the graph
 assert win2.side_panel.prompt() == ""  # (the prompt went when the point was set)
 assert win2.view.geometry().right() < win2.side_panel.geometry().left()  # the panel is right of the graph
 assert not any(i.text().startswith("Vp") for i in win2.scene.items() if isinstance(i, QGraphicsSimpleTextItem))
@@ -429,7 +437,7 @@ settle()
 assert win3.mode_id == ModeId.LOAD_LINE and win3.doc.load_line == win2.doc.load_line
 assert "g.pcg" in win3.windowTitle()
 assert win3.doc.load_line.operating_point_plate_V == 220.0 and circles(win3) == 1
-assert win3.side_panel.readout() == win3.doc.load_line.readout_text(win3.doc.axes, 220.0)
+assert operating_readout(win3) == win3.doc.load_line.readout_text(win3.doc.axes, 220.0)
 assert load_line_tag(win3) is not None
 
 # press-and-hold on the load line's label, then drag: it moves, and keeps the new place
@@ -629,8 +637,9 @@ assert not line.grid_tangents
 print("marking grid tangents: ok")
 win3.remove_operating_point()
 assert win3.doc.load_line.operating_point_plate_V is None and not circles(win3)
-assert win3.side_panel.readout() == ""
+assert operating_readout(win3) == ""
 win3.clear_load_line()
+assert STR.READOUT_RESISTOR_RA.split("{")[0] not in win3.side_panel.readout()  # the line is gone from it
 assert win3.doc.load_line is None
 print("load line: ok")
 

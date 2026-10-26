@@ -10,23 +10,27 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QScrollArea, QVBoxLay
 
 SIDE_PANEL_WIDTH = 340
 SECTION_MARGIN = 8
+READOUT_BACKGROUND = "#eef4fb"  # pale blue
+INSTRUCTIONS_BACKGROUND = "#fbf6e9"  # pale warm cream
 SIDE_STYLE = (
-        "QScrollArea { background-color: #fbfdff; border: 1px solid #b0b8c4; }"
-        "QWidget#sectionBody { background-color: #fbfdff; }"
-        "QLabel#readout { color: #222222; font-size: 15px; font-weight: bold; }"
+        "QScrollArea { border: 1px solid #b0b8c4; }"
+        f"QScrollArea#readoutSection, QWidget#readoutBody {{ background-color: {READOUT_BACKGROUND}; }}"
+        f"QScrollArea#instructionsSection, QWidget#instructionsBody {{ background-color: {INSTRUCTIONS_BACKGROUND}; }}"
+        "QLabel#readout { color: #222222; font-size: 14px; }"
         "QLabel#prompt { color: #222222; }")
 
 
-def _section(body: QWidget) -> QScrollArea:
+def _section(name: str, body: QWidget) -> QScrollArea:
     """A section: it scrolls if what it holds is taller than the room it has (the sections never ask for more room,
     so they stay the same height)."""
     area = QScrollArea()
+    area.setObjectName(name + "Section")
     area.setWidgetResizable(True)
     area.setFrameShape(QFrame.Shape.NoFrame)
     area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
     area.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # the keyboard stays with the graph view
     area.viewport().setFocusPolicy(Qt.FocusPolicy.NoFocus)
-    body.setObjectName("sectionBody")
+    body.setObjectName(name + "Body")
     area.setWidget(body)
     return area
 
@@ -50,6 +54,7 @@ class SidePanel(QWidget):
         self._readout = QLabel()
         self._readout.setObjectName("readout")
         self._readout.setWordWrap(True)
+        self._readout.setTextFormat(Qt.TextFormat.PlainText)
         self._readout.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         readout_layout.addWidget(self._readout)
         readout_layout.addStretch(1)
@@ -69,8 +74,8 @@ class SidePanel(QWidget):
         self._instructions.addWidget(self._prompt)
         self._instructions.addStretch(1)
 
-        outer.addWidget(_section(readout_body), 1)  # (equal stretch: equal heights)
-        outer.addWidget(_section(self._instructions_body), 1)
+        outer.addWidget(_section("readout", readout_body), 1)  # (equal stretch: equal heights)
+        outer.addWidget(_section("instructions", self._instructions_body), 1)
 
     # ------------------------------------------------- the data readout
     def set_readout(self, text: str | None) -> None:

@@ -42,9 +42,9 @@ quantity stays "grid voltage" (popup field "Grid voltage (V):", `grid_V`, "the g
   and Accept plus the "Points marked" count, adding and moving have only Cancel and Accept.
 - The panel is a table: columns Slide | Turn; rows Panel (step buttons), Keys, Mouse ("click or drag" | "hold Space,
   scroll"). A line above the buttons says what keeps the gauge from being accepted (`set_problem`, which also disables
-  Accept). Accept is the default button. Look: marker-blue frame and title band, system buttons (a stylesheet on a
-  button flattens it). Its height comes from `layout.totalHeightForWidth` after invalidating the nested layouts
-  (`adjustSize` cut the text off, and stale layout sizes made the panel jump when the problem line hid).
+  Accept). Accept is the default button. Look: no frame or title bar (the section behind it is the background), system buttons (a
+  stylesheet on a button flattens it). Its height is whatever the layout needs; the instructions section scrolls if it
+  is taller than the room.
 - The panel and its buttons never keep the keyboard: buttons have `NoFocus`, the panel and the buttons have the view as
   focus proxy, and `GraphView.focus_view` is called at the start of every session, after the grid-voltage popup and
   after each panel button press.
