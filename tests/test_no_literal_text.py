@@ -76,11 +76,11 @@ EXCEPTIONS = {
     "overlay.py": {".10g"},
     "recent.py": {"PlateCurveGrapher", "recentFiles"},
     "grid_panel.py": {"gridPanel", "#b35c00", "#c00000", "color: ", "; font-weight: bold;"},
-    "side_panel.py": {"#eef4fb", "#fbf6e9", "Section", "Body"}}
+    "side_panel.py": {"#fbf6e9", "#1f3a6e", "Section", "Body"}}
 EXCEPTION_PREFIXES = {  # style sheet pieces
     "graph_view.py": ("QLabel {",),
     "grid_panel.py": ("QLabel#",),
-    "side_panel.py": ("QScrollArea {", "; }QScrollArea#", "; }QLabel#")}
+    "side_panel.py": ("QScrollArea {", "; }QScrollArea#", "; }QLabel#", "; font-size: 14px; }QLabel#")}
 
 
 def docstring_ids(tree: ast.AST) -> set[int]:

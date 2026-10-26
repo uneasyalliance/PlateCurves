@@ -14,12 +14,16 @@ from .graph_data import Groups
 
 SIDE_PANEL_WIDTH = 340
 SECTION_MARGIN = 8
+READOUT_SIDE_MARGIN = SIDE_PANEL_WIDTH // 6  # the readout's margin left and right: 1/6 of the panel's width
+ROW_SPACING = 2  # between the rows of a table, and between a heading and its table
+HEADING_COLOR = "#1f3a6e"  # dark blue
 BACKGROUND = "#fbf6e9"  # pale warm cream (both sections)
 SIDE_STYLE = (
         "QScrollArea { border: 1px solid #b0b8c4; }"
         f"QScrollArea#readoutSection, QWidget#readoutBody {{ background-color: {BACKGROUND}; }}"
         f"QScrollArea#instructionsSection, QWidget#instructionsBody {{ background-color: {BACKGROUND}; }}"
-        "QLabel#heading, QLabel#cell { color: #222222; font-size: 14px; }"
+        f"QLabel#heading {{ color: {HEADING_COLOR}; font-size: 14px; }}"
+        "QLabel#cell { color: #222222; font-size: 14px; }"
         "QLabel#prompt { color: #222222; }")
 
 
@@ -50,9 +54,9 @@ class SidePanel(QWidget):
         readout_body = QWidget()
         readout_layout = QVBoxLayout(readout_body)
         readout_layout.setContentsMargins(
+                READOUT_SIDE_MARGIN,
                 SECTION_MARGIN,
-                SECTION_MARGIN,
-                SECTION_MARGIN,
+                READOUT_SIDE_MARGIN,
                 SECTION_MARGIN)
         self._readout_layout = readout_layout
         self._groups: Groups = []
@@ -98,12 +102,16 @@ class SidePanel(QWidget):
             bold = QFont(heading_label.font())
             bold.setBold(True)
             heading_label.setFont(bold)
-            layout.addWidget(heading_label)
+            group = QWidget()  # heading and table together, so the space between them is its own
+            stack = QVBoxLayout(group)
+            stack.setContentsMargins(0, 0, 0, 0)
+            stack.setSpacing(ROW_SPACING)
+            stack.addWidget(heading_label)
             table = QWidget()
             grid = QGridLayout(table)
             grid.setContentsMargins(0, 0, 0, 0)
             grid.setHorizontalSpacing(12)
-            grid.setVerticalSpacing(2)
+            grid.setVerticalSpacing(ROW_SPACING)
             cells = []
             for number, (name, value) in enumerate(rows):
                 name_label = QLabel(name)
@@ -117,7 +125,8 @@ class SidePanel(QWidget):
                 grid.addWidget(value_label, number, 1)
                 cells.append((name_label, value_label))
             grid.setColumnStretch(0, 1)
-            layout.addWidget(table)
+            stack.addWidget(table)
+            layout.addWidget(group)
             self._tables.append((heading_label, cells))
         layout.addStretch(1)
 
