@@ -10,7 +10,7 @@ from helpers import limits
 
 import pcg.overlay as ov
 from pcg.axis_calibration import AxisCalibration as AC
-from pcg.constants import X_UNITS, Y_UNITS
+from pcg import text
 from pcg.document import Document
 from pcg.load_line_model import LoadLine
 
@@ -105,9 +105,10 @@ for label, cal in [("level", level), ("tilted", tilted), ("rotated", rotated), (
     assert (round(cal.ox, 2), round(cal.oy, 2), round(ex, 2), round(ey, 2)) in lines, label
     assert (round(cal.ox, 2), round(cal.oy, 2), round(fx, 2), round(fy, 2)) in lines, label
     titles = {t.text: t for t in texts}
-    assert X_UNITS in titles and Y_UNITS in titles, label
-    assert close(titles[X_UNITS].rot, -cal.angle), (label, titles[X_UNITS].rot)  # both titles follow the tilt
-    assert close(titles[Y_UNITS].rot, -(90 + cal.angle)), (label, titles[Y_UNITS].rot)
+    assert text.AXIS_X_UNITS in titles and text.AXIS_Y_UNITS in titles, label
+    x_title = titles[text.AXIS_X_UNITS]
+    assert close(x_title.rot, -cal.angle), (label, x_title.rot)  # both titles follow the tilt
+    assert close(titles[text.AXIS_Y_UNITS].rot, -(90 + cal.angle)), (label, titles[text.AXIS_Y_UNITS].rot)
     doc.limits = limits(power=5.0)
     assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_power_curve, doc, 5.0)), label
     for ll in (LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0), LoadLine.constant_current(current_ma=5.0)):
@@ -277,11 +278,11 @@ for visibility, line_drawn, label_drawn in ((Visibility.SHOWN, True, True), (Vis
     shown = texts_drawn(moved)
     assert ("100 V max" in shown) == label_drawn, visibility
     assert any(e[:2] == ("item", "GPoly") for e in scene.log) == line_drawn, visibility
-for key, text in (("power", "5 W max"), ("current", "20 mA max")):  # the other limits work the same way
+for key, tag in (("power", "5 W max"), ("current", "20 mA max")):  # the other limits work the same way
     both = Document(axes=hid, limits=limits(power=5.0, current=20.0))
-    assert text in texts_drawn(both)
+    assert tag in texts_drawn(both)
     both.limits[key] = DefinedLimit(both.limits[key].value, ElementDisplay(Visibility.LABEL_HIDDEN))
-    assert text not in texts_drawn(both)
+    assert tag not in texts_drawn(both)
 
 # the load line's label: moved, with a background, or hidden
 line = LoadLine.constant_current(current_ma=20.0)
@@ -303,10 +304,11 @@ assert backgrounds == []
 titled = Document(axes=replace(level, x_title=Placement(dx=6.0, dy=-2.0, background=Background.OPAQUE)))
 moved_titles = texts_drawn(titled)
 assert len(backgrounds) == 1
-assert moved_titles[X_UNITS] == (round(base[X_UNITS][0] + 6.0, 2), round(base[X_UNITS][1] - 2.0, 2))
-assert moved_titles[Y_UNITS] == base[Y_UNITS]
-assert {k: v for k, v in moved_titles.items() if k not in (X_UNITS, Y_UNITS)} == {
-    k: v for k, v in base.items() if k not in (X_UNITS, Y_UNITS)}
+x_base = base[text.AXIS_X_UNITS]
+assert moved_titles[text.AXIS_X_UNITS] == (round(x_base[0] + 6.0, 2), round(x_base[1] - 2.0, 2))
+assert moved_titles[text.AXIS_Y_UNITS] == base[text.AXIS_Y_UNITS]
+assert {k: v for k, v in moved_titles.items() if k not in (text.AXIS_X_UNITS, text.AXIS_Y_UNITS)} == {
+    k: v for k, v in base.items() if k not in (text.AXIS_X_UNITS, text.AXIS_Y_UNITS)}
 
 # the graph data label: the operating point's values, upper right of the image unless moved; nothing without data
 line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
@@ -315,17 +317,17 @@ assert not any(t.startswith("Vp") for t in texts_drawn(doc))
 operating = 200.0
 line.operating_point_plate_V = operating
 shown = texts_drawn(doc)
-text = line.corner_text(hid, operating)
-assert shown[text] == (round(450 - 20.0 - 0.5 * r._font_px(), 2), round(0.5 * r._font_px(), 2)), shown[text]
+reading = line.corner_text(hid, operating)
+assert shown[reading] == (round(450 - 20.0 - 0.5 * r._font_px(), 2), round(0.5 * r._font_px(), 2)), shown[reading]
 other = 180.0
 other_text = line.corner_text(hid, other)
-assert other_text in texts_drawn(doc, preview=other) and text not in texts_drawn(doc, preview=other)
+assert other_text in texts_drawn(doc, preview=other) and reading not in texts_drawn(doc, preview=other)
 assert doc.load_line.operating_point_plate_V == operating
 doc.data_label = LabelDisplay(placement=Placement(dx=-30.0, dy=40.0, background=Background.TRANSLUCENT))
-assert texts_drawn(doc)[text] == (round(shown[text][0] - 30.0, 2), round(shown[text][1] + 40.0, 2))
+assert texts_drawn(doc)[reading] == (round(shown[reading][0] - 30.0, 2), round(shown[reading][1] + 40.0, 2))
 assert len(backgrounds) == 1
 doc.data_label = LabelDisplay(shown=False)
-assert text not in texts_drawn(doc) and other_text not in texts_drawn(doc, preview=other)
+assert reading not in texts_drawn(doc) and other_text not in texts_drawn(doc, preview=other)
 print("labels: ok")
 
 # finding the label under a scene position (for the right-click menu)
@@ -337,12 +339,12 @@ doc = Document(axes=level, limits=limits(power=5.0, voltage=100.0, current=20.0)
 positions = texts_drawn(doc)
 by_text = {
     "5 W max": limit_label("power"), "100 V max": limit_label("voltage"), "20 mA max": limit_label("current"),
-    "Rp = 2 k\u03a9": LOAD_LINE_LABEL, line.corner_text(level, 200.0): DATA_LABEL, X_UNITS: X_TITLE_LABEL,
-    Y_UNITS: Y_TITLE_LABEL}
+    "Rp = 2 k\u03a9": LOAD_LINE_LABEL, line.corner_text(level, 200.0): DATA_LABEL, text.AXIS_X_UNITS: X_TITLE_LABEL,
+    text.AXIS_Y_UNITS: Y_TITLE_LABEL}
 assert set(by_text) <= set(positions), set(by_text) - set(positions)
-for text, ref in by_text.items():
-    x, y = positions[text]
-    assert r.label_at((x + 5, y + 4)) == ref, (text, r.label_at((x + 5, y + 4)))  # inside the text
+for drawn_text, ref in by_text.items():
+    x, y = positions[drawn_text]
+    assert r.label_at((x + 5, y + 4)) == ref, (drawn_text, r.label_at((x + 5, y + 4)))  # inside the text
 assert [t for t in positions if t not in by_text]  # (the tick values are drawn too, but are not labels)
 assert r.label_at((-500.0, -500.0)) is None
 x, y = positions["100 V max"]
@@ -362,7 +364,7 @@ assert (round(default[0] + 7.0, 2), round(default[1] + 3.0, 2)) == item.pos
 assert r.label_geometry(limit_label("current")) is not None and r.label_geometry(DATA_LABEL) is not None
 assert r.label_geometry(limit_label("power")) is not None
 item, default = r.label_geometry(X_TITLE_LABEL)
-assert item.text == X_UNITS
+assert item.text == text.AXIS_X_UNITS
 doc.limits.pop("voltage")
 texts_drawn(doc)
 assert r.label_geometry(limit_label("voltage")) is None  # not drawn

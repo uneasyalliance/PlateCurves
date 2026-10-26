@@ -180,7 +180,7 @@ def ask_save_path(parent: QWidget, kind: FileKind, default: str) -> str | None:
 def _confirm_replace(parent: QWidget, path: str) -> bool:
     answer = QMessageBox.question(
             parent,
-            text.SAVE_AS_TITLE,
+            text.SAVE_AS,
             text.SAVE_REPLACE_ASK.format(name=os.path.basename(path)),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No)

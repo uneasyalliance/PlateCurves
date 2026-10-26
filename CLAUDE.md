@@ -81,10 +81,11 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   carries a group prefix; the same text is never defined twice (`tests/test_strings.py` checks both, and that every
   name is used). No alias constants for wording (use `text.NAME` directly, in the code and in tests). A test that checks
   the exact expected wording uses a literal string; a test that checks "this message was shown" in a conceptual sense uses
-  `text.NAME`. Migration status: `docs/strings_migration.md`.
+  `text.NAME`. `tests/test_no_literal_text.py` finds wording left in the code (a literal passed straight to a message
+  box, menu, label, status line or popup); exceptions: file keys and other names that are data, not wording.
 - A constant used by one module is defined in that module (e.g. `NEAR_LINE_PIXELS` in `load_line_tool`,
   `ZOOM_MAX` in `graph_view`, `AUTO_ZOOM` in `axis_tool`); `constants.py` keeps only shared ones
-  (`X_UNITS`, `Y_UNITS`, `OHM`, `VERSION`, `WINDOW_FRAME_HEIGHT`); `MARKER_SIZE` and `PICK_CURSOR_SIZE` are in `style.py`.
+  (`OHM`, `VERSION`, `WINDOW_FRAME_HEIGHT`; the axis unit names "Plate Volts" / "Plate milliamps" are wording, in `text`); `MARKER_SIZE` and `PICK_CURSOR_SIZE` are in `style.py`.
 - Units are written V and mA.
 
 ## Structure (top to bottom)
@@ -153,5 +154,4 @@ the end. (Older scripts still stop at their first failed `assert`.)
 - `docs/input_and_drawing.md`: mouse, wheel and keyboard behavior, defining axes (zoom, snapping), cursors, drawing details.
 - `docs/display_data.md`: label placement, visibility, backgrounds, the graph data label, moving labels.
 - `docs/operating_point.md`: the operating point (data, choosing, drawing).
-- `docs/strings_migration.md`: what wording is already in `pcg/text/` and what is left (temporary).
 - `docs/grid_tangents.md`: grid tangents: data and rules, sessions, the panel, the gauge and its controls, drawing, code.

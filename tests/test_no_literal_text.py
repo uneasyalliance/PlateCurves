@@ -1,0 +1,63 @@
+"""Looks for wording left in the code: a string literal (or f-string) passed straight to something the user sees
+(a message box, a menu, a label, the status line, a popup title). It all belongs in pcg/text. No Qt."""
+import ast
+import os
+
+from helpers import Checks
+
+check = Checks()
+root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pcg")
+
+# Calls whose arguments the user reads, by the name of the function or method
+SINKS = {
+    "warning", "question", "about", "information", "critical", "QMessageBox", "QLabel", "QAction", "QPushButton",
+    "addMenu", "setWindowTitle", "showMessage", "show_message", "commit", "cancel", "setText", "setToolTip",
+    "setStatusTip", "ask_numbers", "ask_numbers_or_extra", "MenuEntry", "show_help_table", "getSaveFileName",
+    "set_problem", "cancel_pick", "show_tip"}
+# Literals that are allowed (file name, text): not wording
+ALLOWED = {("recent.py", "PlateCurveGrapher")}
+
+
+def has_letters(value: str) -> bool:
+    return any(c.isalpha() for c in value)
+
+
+def call_name(node: ast.Call) -> str | None:
+    if isinstance(node.func, ast.Attribute):
+        return node.func.attr
+    if isinstance(node.func, ast.Name):
+        return node.func.id
+    return None
+
+
+def literals(node: ast.AST) -> list[ast.AST]:
+    """The string literals and f-strings written directly in the arguments of a call (also inside lists and tuples
+    of arguments, and in a conditional)."""
+    found = []
+    for child in ast.iter_child_nodes(node):
+        if isinstance(child, ast.Constant) and isinstance(child.value, str) and has_letters(child.value):
+            found.append(child)
+        elif isinstance(child, ast.JoinedStr):
+            if any(isinstance(v, ast.Constant) and has_letters(str(v.value)) for v in child.values):
+                found.append(child)
+        elif isinstance(child, (ast.List, ast.Tuple, ast.IfExp, ast.BinOp)):
+            found += literals(child)
+    return found
+
+
+for file in sorted(os.listdir(root)):
+    if not file.endswith(".py"):
+        continue
+    with open(os.path.join(root, file), encoding="utf-8") as f:
+        tree = ast.parse(f.read())
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Call) and call_name(node) in SINKS):
+            continue
+        holders = [*node.args, *[k.value for k in node.keywords]]
+        for holder in holders:
+            for lit in literals(ast.Tuple(elts=[holder], ctx=ast.Load())):
+                value = lit.value if isinstance(lit, ast.Constant) else "<f-string>"
+                if (file, value) not in ALLOWED:
+                    check(False, f"pcg/{file}:{lit.lineno}: wording in the code: {value!r}")
+
+check.finish()

@@ -2,6 +2,7 @@
 import math
 from collections.abc import Sequence
 
+from . import text
 from .aliases import JsonDict
 from .axis_calibration import AXIS_FIELDS, AxisCalibration
 from .display import Background, Visibility
@@ -42,11 +43,11 @@ def _field_problems(
     extra = [k for k in obj if k not in fields and k not in optional]
     bad = [k for k in numeric if k in obj and not _is_number(obj[k])]
     if missing:
-        problems.append(f"{label}: missing data: " + ", ".join(missing))
+        problems.append(text.FILE_MISSING_DATA.format(label=label, items=", ".join(missing)))
     if extra:
-        problems.append(f"{label}: unexpected data: " + ", ".join(extra))
+        problems.append(text.FILE_UNEXPECTED_DATA.format(label=label, items=", ".join(extra)))
     if bad:
-        problems.append(f"{label}: these values must be numbers: " + ", ".join(bad))
+        problems.append(text.FILE_NOT_NUMBERS.format(label=label, items=", ".join(bad)))
     return problems
 
 
@@ -58,10 +59,14 @@ def _wrong_format(data: JsonDict, kind: FileKind) -> list[str] | None:
 
     other = next((k for k in SAVED_KINDS if k.format == fmt), None)
     if other is not None:
-        return [f"this is {other.description} file, but a {kind.key} file was expected "
-                f"(format is {fmt!r}, expected {kind.format!r})"]
+        return [
+                text.FILE_WRONG_KIND.format(
+                        other=other.description,
+                        kind=kind.key,
+                        fmt=fmt,
+                        expected=kind.format)]
 
-    return [f"wrong file format: format is {fmt!r}, expected {kind.format!r}"]
+    return [text.FILE_WRONG_FORMAT.format(fmt=fmt, expected=kind.format)]
 
 
 def _basic_problems(data: JsonDict, kind: FileKind) -> list[str]:
@@ -70,26 +75,23 @@ def _basic_problems(data: JsonDict, kind: FileKind) -> list[str]:
     problems = []
     missing = [k for k in required if k not in data]
     if missing:
-        problems.append("missing data: " + ", ".join(missing))
+        problems.append(text.FILE_MISSING_TOP.format(items=", ".join(missing)))
     # Other fields that aren't recognized are ignored, but a file must not contain the image
     # itself: it has to refer to the image by path and checksum.
     image_data = [k for k in data if "image" in k.lower() and k not in required]
     if image_data:
-        problems.append(
-                "contains image data (" + ", ".join(
-                        image_data) + "); the image must be referred to "
-                        "by image_path and image_sha256 instead")
+        problems.append(text.FILE_IMAGE_DATA.format(items=", ".join(image_data)))
 
     if "image_path" in data and not (isinstance(data["image_path"], str) and data["image_path"]):
-        problems.append("image_path must be a non-empty text value")
+        problems.append(text.FILE_IMAGE_PATH)
     if "image_sha256" in data and not isinstance(data["image_sha256"], str):
-        problems.append("image_sha256 must be a text value")
+        problems.append(text.FILE_IMAGE_SHA)
     for limit in ELECTRICAL_LIMITS:
         problems += _limit_problems(limit, data.get(limit.file_key))
     if kind.has_load_line:
         template_path = data.get("template_path")
         if template_path is not None and not isinstance(template_path, str):
-            problems.append("template_path must be a text value or null")
+            problems.append(text.FILE_TEMPLATE_PATH)
     return problems
 
 
@@ -100,7 +102,7 @@ def _placement_problems(label: str, placement: object, optional: Sequence[str] =
         return []
 
     if not isinstance(placement, dict):
-        return [f"{label} must be an object"]
+        return [text.FILE_NOT_OBJECT.format(label=label)]
 
     problems = _field_problems(
             label,
@@ -109,10 +111,10 @@ def _placement_problems(label: str, placement: object, optional: Sequence[str] =
             numeric=("dx", "dy"),
             optional=PLACEMENT_FIELDS + tuple(optional))
     if any(_is_number(placement.get(k)) and not math.isfinite(placement[k]) for k in ("dx", "dy")):
-        problems.append(f"{label}: dx and dy must be finite")
+        problems.append(text.FILE_DX_DY.format(label=label))
     background = placement.get("background")
     if "background" in placement and background not in [b.value for b in Background]:
-        problems.append(f"{label}: unknown background {background!r}")
+        problems.append(text.FILE_UNKNOWN_BACKGROUND.format(label=label, value=background))
     return problems
 
 
@@ -120,7 +122,7 @@ def _label_display_problems(label: str, display: object) -> list[str]:
     """Problems with a label that is shown or hidden on its own: its placement and a true / false `shown`."""
     problems = _placement_problems(label, display, optional=("shown",))
     if isinstance(display, dict) and "shown" in display and not isinstance(display["shown"], bool):
-        problems.append(f"{label}: shown must be true or false")
+        problems.append(text.FILE_NOT_TRUE_FALSE.format(label=f"{label}: shown"))
     return problems
 
 
@@ -131,7 +133,7 @@ def _limit_problems(limit: ElectricalLimit, defined: object) -> list[str]:
         return []
 
     if not isinstance(defined, dict):
-        return [f"{label} must be an object or null"]
+        return [text.FILE_NOT_OBJECT_OR_NULL.format(label=label)]
 
     problems = _field_problems(
             label,
@@ -141,16 +143,16 @@ def _limit_problems(limit: ElectricalLimit, defined: object) -> list[str]:
             optional=("visibility", "label"))
     visibility = defined.get("visibility")
     if "visibility" in defined and visibility not in [v.value for v in Visibility]:
-        problems.append(f"{label}: unknown visibility {visibility!r}")
+        problems.append(text.FILE_UNKNOWN_VISIBILITY.format(label=label, value=visibility))
     return problems + _placement_problems(f"{label} label", defined.get("label"))
 
 
 def _axes_problems(axes: object) -> list[str]:
     if axes is None:
-        return ["the file has no axis definitions"]  # a template or load line graph is useless without them
+        return [text.FILE_NO_AXES]  # a template or load line graph is useless without them
 
     if not isinstance(axes, dict):
-        return ["axes must be an object"]
+        return [text.FILE_NOT_OBJECT.format(label="axes")]
 
     problems = _field_problems(
             "axes",
@@ -159,7 +161,7 @@ def _axes_problems(axes: object) -> list[str]:
             numeric=AXIS_FIELDS,
             optional=("visible", "x_title", "y_title"))
     if "visible" in axes and not isinstance(axes["visible"], bool):
-        problems.append("axes: visible must be true or false")
+        problems.append(text.FILE_NOT_TRUE_FALSE.format(label="axes: visible"))
     problems += _placement_problems("axes x_title", axes.get("x_title"))
     problems += _placement_problems("axes y_title", axes.get("y_title"))
     return problems
@@ -170,11 +172,11 @@ def _load_line_problems(load_line: object) -> list[str]:
         return []
 
     if not isinstance(load_line, dict):
-        return ["load_line must be an object or null"]
+        return [text.FILE_NOT_OBJECT_OR_NULL.format(label="load_line")]
 
     line_kind = load_line.get("kind")
     if not isinstance(line_kind, str) or line_kind not in LOAD_LINE_FIELDS:
-        return [f"load_line: unknown kind {line_kind!r} (expected 'resistor' or 'current')"]
+        return [text.FILE_LOAD_LINE_KIND.format(kind=line_kind)]
 
     fields = LOAD_LINE_FIELDS[line_kind]
     problems = _field_problems(
@@ -184,23 +186,23 @@ def _load_line_problems(load_line: object) -> list[str]:
             numeric=fields[1:])
     problems += _label_display_problems("load_line label", load_line.get("label"))
     if line_kind == "resistor" and _is_number(load_line.get("ra_kohm")) and load_line["ra_kohm"] <= 0:
-        problems.append("load_line: ra_kohm must be greater than zero")
+        problems.append(text.FILE_RA_POSITIVE)
     operating = load_line.get("operating_point_plate_V")
     if operating is not None and not _is_finite_number(operating):
-        problems.append("load_line: operating_point_plate_V must be a number or null")
+        problems.append(text.FILE_OPERATING_TYPE)
     problems += _grid_tangents_problems(load_line)
     if not problems and operating is not None:
         if not LoadLine.from_dict(load_line).spans(float(operating)):
-            problems.append("load_line: the operating point is not on the load line")
+            problems.append(text.FILE_OPERATING_OFF)
 
     if not problems and load_line.get("grid_tangents"):
         line = LoadLine.from_dict(load_line)
         if not all(line.spans(tangent.plate_V) for tangent in line.grid_tangents):
-            problems.append("load_line: a grid tangent is not on the load line")
+            problems.append(text.FILE_TANGENT_OFF)
 
         order = order_problem(line.grid_tangents)
         if order is not None:
-            problems.append(f"load_line: grid_tangents: {order}")
+            problems.append(text.FILE_TANGENT_ORDER.format(order=order))
 
     return problems
 
@@ -209,17 +211,17 @@ def _grid_tangents_problems(load_line: JsonDict) -> list[str]:
     """What is wrong with the shapes of grid_tangents and grid_labels_shown (not with the values' relations)."""
     problems = []
     if "grid_labels_shown" in load_line and not isinstance(load_line["grid_labels_shown"], bool):
-        problems.append("load_line: grid_labels_shown must be true or false")
+        problems.append(text.FILE_NOT_TRUE_FALSE.format(label="load_line: grid_labels_shown"))
     points = load_line.get("grid_tangents")
     if points is None:
         return problems
 
     if not isinstance(points, list):
-        return [*problems, "load_line: grid_tangents must be a list"]
+        return [*problems, text.FILE_TANGENTS_LIST]
 
     for index, point in enumerate(points):
         if not isinstance(point, dict):
-            problems.append(f"load_line: grid_tangents[{index}] must be an object")
+            problems.append(text.FILE_TANGENT_OBJECT.format(index=index))
             continue
 
         problems += _field_problems(
@@ -229,7 +231,7 @@ def _grid_tangents_problems(load_line: JsonDict) -> list[str]:
                 numeric=GRID_TANGENT_FIELDS)
         infinite = [k for k in GRID_TANGENT_FIELDS if _is_number(point.get(k)) and not _is_finite_number(point[k])]
         if infinite:
-            problems.append(f"load_line grid_tangents[{index}]: must be finite numbers: " + ", ".join(infinite))
+            problems.append(text.FILE_TANGENT_FINITE.format(index=index, items=", ".join(infinite)))
 
     return problems
 
@@ -245,14 +247,14 @@ def _off_graph_problems(axes: JsonDict, load_line: JsonDict) -> list[str]:
     if LoadLine.from_dict(load_line).is_visible(calibration):
         return []
 
-    return ["load_line: the load line is completely off the graph"]
+    return [text.FILE_LOAD_LINE_OFF_GRAPH]
 
 
 def validate_document(data: object, kind: FileKind) -> list[str]:
     """Check the structure of a loaded template / .pcg file (kind is TEMPLATE_FILE or GRAPH_FILE).
     Returns a list of human-readable problems (empty if the file is well formed)."""
     if not isinstance(data, dict):
-        return ["the file does not contain a JSON object"]
+        return [text.FILE_NOT_JSON_OBJECT]
 
     wrong = _wrong_format(data, kind)
     if wrong is not None:

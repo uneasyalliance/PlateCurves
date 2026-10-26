@@ -427,3 +427,4 @@ table in instruction panel should have:
 
 extract colors and unicode chars
 text is too general. S. or STR.
+are there tests that just test a text.something against "", remove too trivial

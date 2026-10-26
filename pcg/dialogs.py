@@ -149,7 +149,7 @@ def ask_numbers_or_extra(
                 return
 
             if positive and v <= 0:
-                QMessageBox.warning(dlg, title, f"{name} must be greater than zero.")
+                QMessageBox.warning(dlg, title, text.NUMBER_POSITIVE.format(name=name))
                 edit.setFocus()
                 edit.selectAll()
                 return

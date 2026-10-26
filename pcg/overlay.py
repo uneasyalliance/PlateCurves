@@ -29,9 +29,10 @@ from PySide6.QtWidgets import (
         QGraphicsScene,
         QGraphicsSimpleTextItem)
 
+from . import text
 from .aliases import Point, Rect
 from .axis_calibration import AxisCalibration
-from .constants import OHM, X_UNITS, Y_UNITS
+from .constants import OHM
 from .display import Background, ElementDisplay, Placement
 from .document import Document
 from .electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE
@@ -240,7 +241,7 @@ class OverlayRenderer:
 
         # Axis titles: X centered beyond the X tick labels, Y beyond the Y tick labels, each turned
         # to run along its axis.
-        t = self._overlay_text(text=X_UNITS, bold=True)
+        t = self._overlay_text(text=text.AXIS_X_UNITS, bold=True)
         br = t.boundingRect()
         gap = tick + pad + x_label_h + pad + br.height() / 2
         tx, ty = (a.ox + ex) / 2 + gap * xo, (a.oy + ey) / 2 + gap * yo
@@ -251,7 +252,7 @@ class OverlayRenderer:
         self._add_background(item=t, background=a.x_title.background)
         self._labels.append((X_TITLE_LABEL, t, default))
 
-        t = self._overlay_text(text=Y_UNITS, bold=True)
+        t = self._overlay_text(text=text.AXIS_Y_UNITS, bold=True)
         br = t.boundingRect()
         gap = tick + pad + y_label_w + pad + br.height() / 2
         cx, cy = (a.ox + fx) / 2 - gap * ux, (a.oy + fy) / 2 - gap * uy
@@ -375,7 +376,7 @@ class OverlayRenderer:
         if not ll.is_constant_current():
             # just above and to the right of the midpoint of the visible part of the line
             self._overlay_label(
-                    text=f"Rp = {ll.ra_kohm:g} k{OHM}",
+                    text=text.LOAD_LINE_TAG_RESISTOR.format(ra=ll.ra_kohm, ohm=OHM),
                     color=LOAD_LINE_COLOR,
                     position=lambda br: ((q1[0] + q2[0]) / 2 + pad, (q1[1] + q2[1]) / 2 - pad - br.height()),
                     placement=ll.label.placement,
@@ -384,7 +385,7 @@ class OverlayRenderer:
             # above the right-hand end of the line
             right = q2 if q2[0] >= q1[0] else q1
             self._overlay_label(
-                    text=f"Ip = {ll.current_ma:g} mA",
+                    text=text.LOAD_LINE_TAG_CURRENT.format(current=ll.current_ma),
                     color=LOAD_LINE_COLOR,
                     position=lambda br: (right[0] - br.width() - pad, right[1] - pad - br.height()),
                     placement=ll.label.placement,
@@ -559,7 +560,7 @@ class OverlayRenderer:
         if last_visible is not None and display.visibility.label_shown():
             pad = self._font_px() * 0.3
             self._overlay_label(
-                    text=f"{watts:g} W max",
+                    text=text.LIMIT_TAG_POWER.format(watts=watts),
                     color=QColor(150, 150, 150),
                     position=lambda br: (last_visible[0] - br.width() - pad, last_visible[1] + pad),
                     placement=display.label,
@@ -605,7 +606,7 @@ class OverlayRenderer:
         self._draw_limit_line(
                 p1=(volts, y_lo),
                 p2=(volts, y_hi),
-                label=f"{volts:g} V max",
+                label=text.LIMIT_TAG_VOLTAGE.format(volts=volts),
                 label_position=lambda br, q1, q2: (q2[0] - br.width() - pad, q2[1] + pad),
                 display=display,
                 ref=ref)
@@ -624,7 +625,7 @@ class OverlayRenderer:
         self._draw_limit_line(
                 p1=(x_lo, ma),
                 p2=(x_hi, ma),
-                label=f"{ma:g} mA max",
+                label=text.LIMIT_TAG_CURRENT.format(ma=ma),
                 label_position=lambda br, q1, q2: (q1[0] + pad, q1[1] - pad - br.height()),
                 display=display,
                 ref=ref)

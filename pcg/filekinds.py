@@ -29,7 +29,7 @@ class FileKind:
 
     @property
     def open_filter(self) -> str:
-        return self.file_filter + ";;All files (*)"
+        return self.file_filter + ";;" + text.FILTER_ALL_FILES
 
     @property
     def required_keys(self) -> tuple[str, ...]:

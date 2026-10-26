@@ -27,6 +27,12 @@ MENU_FIT_TO_WINDOW = "Fit to Window"
 MOUSE = "Mouse"
 KEYBOARD = "Keyboard"
 
+# ---- Keys
+KEY_CTRL = "Ctrl"
+
+# ---- File dialogs
+FILTER_ALL_FILES = "All files (*)"
+
 # ---- Buttons
 BTN_CANCEL = "Cancel"
 BTN_DONE = "Done"
@@ -78,7 +84,7 @@ CHECKSUM_FAILURE = (
 # ---- Saving a file
 SAVE_FAILED_TITLE = "Save failed"
 SAVE_FAILED = "Could not save {kind}:\n{detail}"
-SAVE_AS_TITLE = "Save As"
+SAVE_AS = "Save As"  # the dialog title and the Help row
 SAVE_REPLACE_ASK = "{name} already exists.\nDo you want to replace it?"
 SAVED = "Saved: {path}"
 CANNOT_SAVE_TITLE = "Cannot save"
@@ -93,6 +99,7 @@ CONTINUE_WITHOUT_SAVING = "Continue without saving"
 
 # ---- Number entry
 NUMBER_REQUIRED = "Please enter a decimal number for {name}."
+NUMBER_POSITIVE = "{name} must be greater than zero."
 
 # ---- Other
 NO_CHANGE = "No change."

@@ -31,7 +31,7 @@ from .style import MARKER_COLOR
 if TYPE_CHECKING:
     from .graph_view import GraphView
 
-COMMAND_KEY = "\u2318" if sys.platform == "darwin" else "Ctrl"  # (Cmd on a Mac)
+COMMAND_KEY = "\u2318" if sys.platform == "darwin" else text.KEY_CTRL  # (Cmd on a Mac)
 MARK = "mark"  # the kinds of session the panel is shown for
 ADD = "add"
 MOVE = "move"

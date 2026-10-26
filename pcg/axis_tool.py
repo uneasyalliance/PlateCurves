@@ -30,7 +30,6 @@ from .axis_calibration import (
         axes_acceptable,
         axis_directions,
         nearest_axis_point)
-from .constants import X_UNITS, Y_UNITS
 from .dialogs import ask_numbers
 from .geometry import clip_segment
 from .style import MARKER_COLOR, MARKER_SIZE, Z_GUIDE, Z_MARKER, cosmetic_pen
@@ -45,8 +44,8 @@ AUTO_ZOOM = 5.0  # while defining axes, zoom this many times the "fit the image"
 DEFINE_PROMPTS = [text.AXES_PROMPT_ORIGIN, text.AXES_PROMPT_X, text.AXES_PROMPT_Y]
 # Steps 2 and 3 of defining axes: the title and the units of the value popup
 AXIS_POINT_STEPS = [
-        (text.AXIS_POINT_X, X_UNITS),
-        (text.AXIS_POINT_Y, Y_UNITS)]
+        (text.AXIS_POINT_X, text.AXIS_X_UNITS),
+        (text.AXIS_POINT_Y, text.AXIS_Y_UNITS)]
 SELECT_NEW_WARNINGS = {  # shown in the message area at the bottom of the window
         "origin": text.AXIS_WARNING_ORIGIN,
         "x": text.AXIS_WARNING_X,
@@ -223,7 +222,7 @@ class DefineAxesTool:
             vals = ask_numbers(
                     parent=host,
                     title=text.AXIS_ORIGIN_TITLE,
-                    fields=[(f"{X_UNITS}:", "0.0"), (f"{Y_UNITS}:", "0.0")],
+                    fields=[(f"{text.AXIS_X_UNITS}:", "0.0"), (f"{text.AXIS_Y_UNITS}:", "0.0")],
                     near=near,
                     clearance=clearance)
             if vals is None:
@@ -564,7 +563,7 @@ class AxisTool:
         near, clearance = self.popup_anchor(at)
         if which == "origin":
             title = text.AXIS_ORIGIN_TITLE
-            fields = [(f"{X_UNITS}:", repr(float(axes.x0))), (f"{Y_UNITS}:", repr(float(axes.y0)))]
+            fields = [(f"{text.AXIS_X_UNITS}:", repr(float(axes.x0))), (f"{text.AXIS_Y_UNITS}:", repr(float(axes.y0)))]
         elif which == "x":
             title, units = AXIS_POINT_STEPS[0]
             fields = [(f"{units}:", repr(float(axes.x1)))]
