@@ -50,6 +50,7 @@ MENU_OPERATING_REMOVE = "Remove operating point"
 # ---- Load Line menu and right-click menu: grid voltage tangents
 MENU_GRID_MARK = "Mark grid voltage tangents..."
 MENU_GRID_DONE = "Done marking grid voltage tangents"
+MENU_GRID_CANCEL = "Cancel marking grid voltage tangents"
 MENU_GRID_LABELS = "Show grid voltage tangent labels"
 MENU_GRID_REMOVE_ALL = "Remove grid voltage tangents"
 MENU_GRID_ADD = "Add grid voltage tangent here"
@@ -233,6 +234,11 @@ GRID_MSG_REMOVED = "Grid voltage tangents removed."
 # ---- Grid voltage tangents: popup and prompts
 GRID_POPUP_TITLE = "Grid Tangent"
 GRID_VOLTAGE_FIELD = "Grid voltage ({unit}):"
+GRID_REQUIREMENT = (
+        "At least 2 grid voltage tangents with an operating point between them are required for load line "
+        "calculations")
+GRID_OPERATING_BETWEEN = "Operating point should be between 2 grid voltage tangents."
+GRID_CONTINUE_ADDING = "Continue adding"
 GRID_DONE_SELECTING = "Done selecting grid voltage tangents"
 
 # ---- Grid voltage tangents: why the gauge can't be accepted
@@ -257,29 +263,23 @@ GRID_ORDER_GRID = "the grid voltages must decrease as the plate voltages increas
 # ---- Grid voltage tangents: messages
 GRID_MSG_CANCELLED = "Grid voltage tangent marking cancelled."
 GRID_MSG_USE_DONE = "Marking grid voltage tangents ends with Done."
-GRID_MSG_NONE_MARKED = "No grid voltage tangents marked; the earlier ones are kept."
-GRID_MSG_MARKED_ONE = "Grid voltage tangents marked: 1 point."
-GRID_MSG_MARKED_MANY = "Grid voltage tangents marked: {count} points."
+GRID_MSG_NEED_MORE = "Mark at least 2 grid voltage tangents, or cancel marking."
+GRID_MSG_MARKED = "Grid voltage tangents marked: {count} points."
 GRID_MSG_MOVED = "Grid voltage tangent moved."
 GRID_MSG_ADDED = "Grid voltage tangent added."
 GRID_MSG_REMOVED_ONE = "Grid voltage tangent removed."
 
 
-def grid_marked(count: int) -> str:
-    """The message after marking: "Grid voltage tangents marked: 1 point." or "... 3 points."."""
-    return GRID_MSG_MARKED_ONE if count == 1 else GRID_MSG_MARKED_MANY.format(count=count)
-
-
 # ---- Grid voltage tangents: the control panel
 GRID_PANEL_HELP_MARK = (
         "Pin the long line on the load line and turn it to lie along each grid voltage curve, from left to "
-        "right. Done ends the marking and keeps the points.")
+        "right. Done keeps the points once there are 2 or more; Cancel, until then, brings back the earlier ones.")
 GRID_PANEL_HELP_ADD = (
         "Pin the long line on the load line and turn it to lie along the grid voltage curve, then accept "
         "and enter its grid voltage.")
 GRID_PANEL_HELP_MOVE = (
         "Pin the long line at the new place and turn it to lie along the grid voltage curve, then accept.")
-GRID_PANEL_NOTE_MARK = "Shift: 10 times as much.\nAccept: Enter or Accept. Done: {key} + Enter."
+GRID_PANEL_NOTE_MARK = "Shift: 10 times as much.\nAccept: Enter or Accept. Done: {key} + Enter.\n{requirement}"
 GRID_PANEL_NOTE = "Shift: 10 times as much.\nAccept: Enter or Accept."
 GRID_PANEL_SLIDE = "Slide"
 GRID_PANEL_TURN = "Turn"

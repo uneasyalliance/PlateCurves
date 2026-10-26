@@ -2,7 +2,7 @@
 already has. No Qt."""
 from __future__ import annotations
 
-from . import STR
+from . import STR, grid_rules as rules
 from .document import Document
 
 
@@ -17,5 +17,8 @@ def idle_hint(doc: Document, image_open: bool) -> str:
 
     if doc.load_line is None:
         return STR.HINT_AXES
+
+    if rules.operating_misplaced(doc.load_line):
+        return STR.GRID_REQUIREMENT  # (the operating point is not between two grid voltage tangents)
 
     return STR.HINT_LOAD_LINE

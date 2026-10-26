@@ -9,6 +9,9 @@
   `LoadLine` holds the calculations (`data_ends`, `visible_part`, `volts_at_fraction`, `volts_at_ma`, `current_at`,
   `spans`, and the texts `text` / `readout_rows` / `values` for a plate voltage); later features (cathode resistor, gm,
   power) should build on `LoadLine`.
+- With grid voltage tangents, the operating point should be between two of them (`grid_rules.operating_misplaced`, see
+  `docs/grid_tangents.md`): placing it elsewhere is allowed but shows an OK notice, and the side panel hint becomes the
+  requirement text while it is not between.
 - Choosing (all in the Load Line menu, items grayed out when not applicable): "Select operating point" (standard
   cross-hair pointer `Qt.CrossCursor`, a preview dot follows the pointer snapped to the line, click accepts, Esc
   cancels, no right-click menu meanwhile); "Set operating point by current..." (popup for mA only, limited to the

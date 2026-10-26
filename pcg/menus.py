@@ -64,7 +64,7 @@ class AppMenus:
     these methods: open_file(kind=), open_recent(path), clear_recent(), save, save_as, save_as_template, close_file,
     close, draw_resistor_load_line, draw_constant_current_load_line, clear_load_line, select_operating_point,
     set_operating_point_by_current, remove_operating_point, toggle_grid_labels, remove_grid_tangents,
-    mark_grid_tangents, finish_marking_grid, zoom_in, zoom_out,
+    mark_grid_tangents, finish_marking_grid, cancel_marking_grid, zoom_in, zoom_out,
     fit_to_window, show_about, show_mouse_help, show_keyboard_help (the Graph menu's items call
     whatever its entries say).
     Which menus and items are on or enabled is decided by the modes (modes.MenuState), not here."""
@@ -144,6 +144,7 @@ class AppMenus:
         load_menu.addSeparator()
         self._mark_grid_act = self._add(menu=load_menu, text=STR.MENU_GRID_MARK, slot=w.mark_grid_tangents)
         self._done_grid_act = self._add(menu=load_menu, text=STR.MENU_GRID_DONE, slot=w.finish_marking_grid)
+        self._cancel_grid_act = self._add(menu=load_menu, text=STR.MENU_GRID_CANCEL, slot=w.cancel_marking_grid)
         self._grid_labels_act = self._add(
                 menu=load_menu,
                 text=STR.MENU_GRID_LABELS,
@@ -235,6 +236,9 @@ class AppMenus:
         self._remove_operating_act.setEnabled(menu_state.remove_operating_point)
         self._mark_grid_act.setVisible(menu_state.mark_grid)
         self._done_grid_act.setVisible(menu_state.marking_grid)
+        self._done_grid_act.setEnabled(menu_state.done_grid)
+        self._cancel_grid_act.setVisible(menu_state.marking_grid)
+        self._cancel_grid_act.setEnabled(menu_state.cancel_grid)
         self._set_busy(menu_state.busy)
         self._grid_labels_act.setVisible(menu_state.grid_labels)  # (there is nothing to show without grid tangents)
         self._grid_labels_act.setChecked(menu_state.grid_labels_checked)

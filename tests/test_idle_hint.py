@@ -4,7 +4,7 @@ from pcg import STR
 from pcg.axis_calibration import AxisCalibration as AC
 from pcg.document import Document
 from pcg.idle_hint import idle_hint
-from pcg.load_line_model import LoadLine
+from pcg.load_line_model import GridTangent, LoadLine
 
 check = Checks()
 cal = AC(ox=10, oy=70, angle=0, x_len=80, y_len=65, x0=0, y0=0, x1=400, y1=100)
@@ -17,6 +17,18 @@ check(idle_hint(Document(axes=cal, load_line=line), image_open=True) == STR.HINT
 line.operating_point_plate_V = 200.0
 check(idle_hint(Document(axes=cal, load_line=line), image_open=True) == STR.HINT_LOAD_LINE,
       "the grid tangents and the operating point come in either order: the hint does not change")
+# the requirement of the calculations: an operating point between two grid voltage tangents
+tangents = [GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.2), GridTangent(grid_V=-2.0, plate_V=250.0, slope_mA_per_V=0.2)]
+gridded = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
+gridded.grid_tangents = list(tangents)
+check(idle_hint(Document(axes=cal, load_line=gridded), image_open=True) == STR.HINT_LOAD_LINE, "no operating point")
+gridded.operating_point_plate_V = 150.0
+check(idle_hint(Document(axes=cal, load_line=gridded), image_open=True) == STR.HINT_LOAD_LINE, "between")
+gridded.operating_point_plate_V = 300.0
+check(idle_hint(Document(axes=cal, load_line=gridded), image_open=True) == STR.GRID_REQUIREMENT, "outside: the warning")
+gridded.operating_point_plate_V = 150.0
+gridded.grid_tangents = tangents[:1]
+check(idle_hint(Document(axes=cal, load_line=gridded), image_open=True) == STR.GRID_REQUIREMENT, "only one tangent")
 check(len({STR.HINT_NO_FILE, STR.HINT_NO_AXES, STR.HINT_AXES, STR.HINT_LOAD_LINE}) == 4, "four different hints")
 
 check.finish()

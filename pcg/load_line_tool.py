@@ -17,7 +17,8 @@ from typing import TYPE_CHECKING
 
 from . import STR
 from .aliases import Point
-from .dialogs import ask_numbers
+from . import grid_rules
+from .dialogs import ask_numbers, show_notice
 from .geometry import point_segment_distance, segment_fraction
 from .load_line_model import LoadLine
 from .style import OPERATING_HIT_PIXELS, LOAD_LINE_GLOW_REACH, LOAD_LINE_WIDTH
@@ -186,6 +187,8 @@ class LoadLineTool:
 
         line.operating_point_plate_V = plate_V
         self.host.commit(message=STR.OPERATING_MSG_SET.format(reading=line.text(axes=axes, plate_V=plate_V)))
+        if grid_rules.operating_misplaced(line):
+            show_notice(parent=self.host, title=STR.GRID_POPUP_TITLE, message=STR.GRID_OPERATING_BETWEEN)
 
     def ask_operating_by_current(self) -> None:
         """Ask for the plate current and put the operating point at that current on the (resistor) load line. The

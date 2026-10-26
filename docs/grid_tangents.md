@@ -22,10 +22,21 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
 - Load Line > "Mark grid tangents..." (a load line exists) becomes "Done marking grid tangents" while marking. Marking picks points left to right, at least `GRID_MIN_SPACING` apart on the screen. Each accept opens
   a popup up and to the right of the point (empty box for the first two points, then the last step is pre-filled;
   buttons OK, "Done selecting grid tangents", Cancel). Ctrl/Cmd + Enter or Done keeps the session's points (a new session replaces the old points).
-  Marking has NO other way out (user's decision, so that a slip can't throw the work away): no Cancel button or menu
-  item, and Esc only shows `STR.GRID_MSG_USE_DONE` on the status line. Done with nothing marked keeps the earlier
-  points. Closing the graph or quitting drops the session quietly and restores the earlier points. Moving or adding
-  one tangent (one-click sessions) keep Esc and the panel's Cancel. While marking, the operating dot stays visible and the
+  The requirement (user's rule, `grid_rules`): calculations need at least `MIN_TANGENTS` = 2 grid voltage tangents with
+  the operating point between them (`operating_between`: within the lowest and highest plate voltage, on a tangent
+  counts; `operating_misplaced(line)`: tangents and an operating point exist but it is not between). So in a marking
+  session Done (button, menu, Ctrl/Cmd + Enter, the popup's Done button) works only with 2 or more tangents marked,
+  and Cancel (button, menu, Esc: `GridTool.request_cancel`) only with fewer; Cancel throws away the new tangents and
+  brings back the earlier ones, with no confirmation (at most one tangent is lost). With 2 or more, Esc / Cancel only
+  show `STR.GRID_MSG_USE_DONE`; Done with too few shows `STR.GRID_MSG_NEED_MORE`. Done with an operating point that
+  is not between two tangents asks `STR.GRID_OPERATING_BETWEEN` with the buttons "Done" and "Continue adding" (the
+  default). The panel's note says `STR.GRID_REQUIREMENT`. Placing the operating point (any way) where it is not
+  between two tangents (when tangents exist) is allowed, with an OK-only notice (`LoadLineTool.set_operating_point`).
+  Moving, adding or removing tangents never asks: whenever the operating point is not between two tangents the idle
+  hint (information panel) is `STR.GRID_REQUIREMENT` instead of the usual hint (`idle_hint`). Files with fewer
+  tangents or the operating point outside are valid (the rule is for the calculations, not the file). Closing the graph
+  or quitting drops a session quietly and restores the earlier points. Moving or adding one tangent (one-click
+  sessions) keep Esc and the panel's Cancel. While marking, the operating dot stays visible and the
   grid labels are forced on. The labels flag is never changed by marking, moving or adding; only the menu toggles it,
   and removing the last tangent puts it back to the default (True).
 - When a new tangent starts (a marking session starts, and after each accepted one) the view slides, keeping its
@@ -38,7 +49,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   accept the popup appears, empty, showing the allowed range). A tangent and the operating dot in reach together give one
   combined menu (operating items, separator, tangent items). Load Line > "Remove grid tangents". There is no editing of a
   voltage: remove and add the point again.
-- While a session runs (marking, moving or adding) only View, Help, Done (Cancel for moving / adding) and Quit work (Quit cancels first),
+- While a session runs (marking, moving or adding) only View, Help, Done / Cancel (as the rule above allows) and Quit work (Quit cancels first),
   and the right-click menu is off. `MenuState.busy` makes `AppMenus._set_busy` gray out File (except Quit), Open Recent
   and the Graph menu.
 - Marking does not zoom or move the view; the user zooms with the View commands. A toggle or other aid for seeing the
@@ -50,7 +61,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   floats over the graph, so it needs no placement code. It still passes the keyboard to the view (`view` is its focus
   proxy and its buttons take no focus). The old status line prompts for marking are gone: the panel carries them.
   `show_panel(count, kind)` with kind `MARK` / `ADD` / `MOVE` sets its own title and help text; marking has Done
-  and Accept plus the "Points marked" count (no Cancel), adding and moving have only Cancel and Accept.
+  (enabled from 2 points), Cancel (enabled below that) and Accept plus the "Points marked" count, adding and moving have only Cancel and Accept.
 - The panel is a table: columns Slide | Turn; rows Panel (step buttons), Keys, Mouse ("click or drag" | "hold Space,
   scroll"). Accept is the default button and is always enabled (problems are shown in popups, see ACCEPT below). Look: no frame or title bar (the section behind it is the background), system buttons (a
   stylesheet on a button flattens it). Its height is whatever the layout needs; the instructions section scrolls if it
@@ -74,7 +85,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   `viewportTransform`, not `mapFromScene`, because half-pixel steps must not round away. Plain pointer movement does
   nothing. There are no modes, Tab, right-click or Ctrl/Cmd mouse behavior and no rotate gesture.
 - ACCEPT: Enter or the panel's Accept button (`GridTool.accept`; a click on the view does not accept). DONE (marking):
-  Ctrl/Cmd + Enter or the Done button (`handle_enter(finish=True)`). Esc cancels a move / add, not marking.
+  Ctrl/Cmd + Enter or the Done button (`handle_enter(finish=True)`). Esc cancels (see above).
 - `GridTool.accept()` (Enter or the Accept button) checks in this order: (1) `position_problem()`: not to the right of
   the last tangent / too close / same place / between neighbours (moving) gives a modal popup (`dialogs.show_notice`,
   OK button); the session stays open and nothing is stored. (2) `adjust_warning()`: a gauge that was not adjusted gives

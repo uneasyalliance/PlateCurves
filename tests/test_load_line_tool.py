@@ -8,7 +8,7 @@ import pcg.load_line_tool as llt
 from pcg import STR
 from pcg.axis_calibration import AxisCalibration as AC
 from pcg.document import Document
-from pcg.load_line_model import LoadLine
+from pcg.load_line_model import GridTangent, LoadLine
 from pcg.modes import mode_for
 from pcg.mode_id import ModeId
 
@@ -220,4 +220,20 @@ h.mode.select_operating_point()
 h.mode.reset()  # leaving the mode or clearing the scene while picking
 assert not h.mode.load_lines.picking and h.picking_calls[-1] == (False, False)
 print("operating point: ok")
+
+# placing the operating point where it is not between two grid voltage tangents: a notice (the point is placed)
+notices = []
+llt.show_notice = lambda **k: notices.append(k)
+line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
+h = operating_host(line)
+h.mode.load_lines.set_operating_point(150.0)
+assert notices == [] and line.operating_point_plate_V == 150.0  # no tangents: nothing to be between
+line.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=120.0, slope_mA_per_V=0.2),
+                      GridTangent(grid_V=-2.0, plate_V=200.0, slope_mA_per_V=0.2)]
+h.mode.load_lines.set_operating_point(160.0)
+assert notices == [] and line.operating_point_plate_V == 160.0  # between
+h.mode.load_lines.set_operating_point(250.0)
+assert line.operating_point_plate_V == 250.0  # (placed all the same)
+assert notices == [{"parent": h, "title": STR.GRID_POPUP_TITLE, "message": STR.GRID_OPERATING_BETWEEN}]
+print("operating point between tangents: ok")
 print("ALL OK")

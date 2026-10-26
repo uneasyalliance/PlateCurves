@@ -62,6 +62,22 @@ check(rules.suggested_grid_V(points[:1]) is None and rules.suggested_grid_V(poin
 added = rules.with_point(points, point(-1.0, 75.0))
 check([p.grid_V for p in added] == [0.0, -1.0, -2.0, -4.0], "with_point puts it in its place")
 check(len(points) == 3, "with_point leaves the list alone")
+check(not rules.can_finish(0) and not rules.can_finish(1) and rules.can_finish(2), "Done needs 2 points")
+check(rules.operating_between(points, 50.0) and rules.operating_between(points, 150.0), "on a point counts")
+check(rules.operating_between(points, 100.0) and not rules.operating_between(points, 49.9), "inside the range")
+check(not rules.operating_between(points, 150.1) and not rules.operating_between(points[:1], 50.0), "outside / one")
+misplaced = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
+check(not rules.operating_misplaced(misplaced), "no tangents, no operating point")
+misplaced.operating_point_plate_V = 10.0
+check(not rules.operating_misplaced(misplaced), "an operating point alone is fine")
+misplaced.grid_tangents = list(points)
+check(rules.operating_misplaced(misplaced), "outside the tangents")
+misplaced.operating_point_plate_V = 120.0
+check(not rules.operating_misplaced(misplaced), "between")
+misplaced.grid_tangents = points[:1]
+check(rules.operating_misplaced(misplaced), "one tangent is not enough")
+misplaced.operating_point_plate_V = None
+check(not rules.operating_misplaced(misplaced), "no operating point: nothing to place")
 check(rules.order_problem(points) is None and rules.order_problem([]) is None, "a good list")
 check(rules.order_problem([points[1], points[0]]) is not None, "plate voltages must increase")
 check(rules.order_problem([points[0], replace(points[1], grid_V=0.0)]) is not None, "grid voltages must decrease")

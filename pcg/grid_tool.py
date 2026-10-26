@@ -194,7 +194,7 @@ class GridTool:
         """Show the panel for a session of this kind (MARK, ADD or MOVE), making it the first time."""
         if self._panel is None:
             self._panel = self._make_panel(
-                    self.cancel,
+                    self.request_cancel,
                     self.finish,
                     self.accept,
                     self._panel_step)
@@ -482,7 +482,7 @@ class GridTool:
                 plate_V=plate_V,
                 points=points,
                 default="" if suggested is None else f"{suggested:g}",
-                extra_button=STR.GRID_DONE_SELECTING)
+                extra_button=STR.GRID_DONE_SELECTING if rules.can_finish(len(points) + 1) else None)
         if answer is None:
             return  # the click is dropped
 
@@ -497,6 +497,7 @@ class GridTool:
         if self._panel is not None:
             self._panel.set_count(len(points))
 
+        self.host.update_menus()
         if done:
             self.finish()
 
@@ -526,19 +527,46 @@ class GridTool:
         return answer[0][0], answer[1]
 
     def finish(self) -> None:
-        """Done (button, Enter or menu): keep the points marked. With none marked, the earlier ones stay."""
+        """Done (button, Enter or menu): keep the points marked. It needs enough points (below that, only Cancel ends
+        marking); an operating point that is not between two of them gets a question."""
         if self.state is not GridState.MARKING:
             return
 
         line = self.host.doc.load_line
         assert line is not None
-        if not line.grid_tangents:
-            self.cancel(message=STR.GRID_MSG_NONE_MARKED)
+        if not rules.can_finish(len(line.grid_tangents)):
+            self.host.show_status_message(STR.GRID_MSG_NEED_MORE)
+            return
+
+        if rules.operating_misplaced(line) and not ask_anyway(
+                parent=self.host,
+                title=STR.GRID_POPUP_TITLE,
+                message=STR.GRID_OPERATING_BETWEEN,
+                anyway=STR.BTN_DONE,
+                keep=STR.GRID_CONTINUE_ADDING):
+            self.host.view.focus_view()
             return
 
         count = len(line.grid_tangents)
         self._end_session()
-        self.host.commit(message=STR.grid_marked(count))
+        self.host.commit(message=STR.GRID_MSG_MARKED.format(count=count))
+
+    def request_cancel(self) -> None:
+        """Cancel asked for by the user (button, Esc or menu). Marking can be cancelled only until it has enough points
+        to be finished (then Done is the way out); moving and adding are always cancelled."""
+        if self.state is GridState.MARKING and rules.can_finish(len(self._points())):
+            self.host.show_status_message(STR.GRID_MSG_USE_DONE)
+            return
+
+        self.cancel()
+
+    def can_finish(self) -> bool:
+        """True while marking with enough points for Done."""
+        return self.state is GridState.MARKING and rules.can_finish(len(self._points()))
+
+    def can_cancel(self) -> bool:
+        """True while marking with too few points for Done (Cancel then brings back the earlier ones)."""
+        return self.state is GridState.MARKING and not rules.can_finish(len(self._points()))
 
     def cancel(self, message: str = STR.GRID_MSG_CANCELLED) -> None:
         """Cancel (button, Esc or menu): the points from before the session come back."""
@@ -580,14 +608,9 @@ class GridTool:
             self._panel.hide_panel()
 
     def handle_escape(self) -> bool:
-        """Esc: moving or adding one grid voltage tangent is cancelled; marking has no way out but Done (so that
-        the work can't be thrown away by a slip), and says so."""
-        if self.state is GridState.MARKING:
-            self.host.show_status_message(STR.GRID_MSG_USE_DONE)
-            return True
-
+        """Esc: cancels (see `request_cancel`; marking with enough points says that Done is the way out)."""
         if self.active:
-            self.cancel()
+            self.request_cancel()
             return True
 
         return False

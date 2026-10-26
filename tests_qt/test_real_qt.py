@@ -530,7 +530,9 @@ for label in panel.findChildren(QLabel):  # no wrapped text is cut off
 buttons = panel.findChildren(QPushButton)
 assert sorted(b.text() for b in buttons) == sorted(
     ["\u25c0", "\u25b6", "\u21ba", "\u21bb", STR.BTN_CANCEL, STR.BTN_DONE, STR.BTN_ACCEPT])
-assert not panel.findChild(QPushButton, "cancel").isVisible()  # marking ends with Done only
+assert panel.findChild(QPushButton, "cancel").isVisible() and panel.findChild(QPushButton, "cancel").isEnabled()
+assert not panel.findChild(QPushButton, "done").isEnabled()  # (Done needs 2 points)
+assert STR.GRID_REQUIREMENT in "".join(label.text() for label in panel.findChildren(QLabel))
 assert all(b.focusPolicy() == Qt.FocusPolicy.NoFocus for b in buttons)
 assert QApplication.focusWidget() is win3.view  # the keyboard is with the view from the start
 assert [b.text() for b in buttons if b.isDefault()] == [STR.BTN_ACCEPT]
@@ -603,12 +605,10 @@ win3.view.dragged.emit(QPointF(*spot_xy[1]))  # a drag with the button down slid
 assert gauge_tool.center != center1
 QTest.keyClick(win3.view, Qt.Key.Key_Down, Qt.KeyboardModifier.ControlModifier)  # (not ours: the view may scroll)
 assert abs(gauge_tool.gauge().theta - theta3) < 1e-6
-QTest.keyClick(win3, Qt.Key.Key_Escape)  # Esc does not leave marking
+assert not panel.findChild(QPushButton, "done").isEnabled() and panel.findChild(QPushButton, "cancel").isEnabled()
+QTest.keyClick(win3, Qt.Key.Key_Escape)  # one point is too few for Done: Esc cancels, nothing was there before
 settle()
-assert panel.isVisible() and win3.mode.grid_tool.active
-panel.findChild(QPushButton, "done").click()  # Done is the way out: the one tangent placed is kept
-settle()
-assert len(line.grid_tangents) == 1 and not panel.isVisible() and circles(win3) == 1
+assert not line.grid_tangents and not panel.isVisible() and circles(win3) == 1
 win3.mark_grid_tangents()
 settle()
 grid_answers[:] = [(-1.0, False), (-3.0, True)]

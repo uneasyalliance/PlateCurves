@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
         QVBoxLayout,
         QWidget)
 
-from . import STR
+from . import STR, grid_rules as rules
 
 if TYPE_CHECKING:
     from .graph_view import GraphView
@@ -37,7 +37,7 @@ PANEL_HELPS = {
         ADD: STR.GRID_PANEL_HELP_ADD,
         MOVE: STR.GRID_PANEL_HELP_MOVE}
 PANEL_NOTES = {
-        MARK: STR.GRID_PANEL_NOTE_MARK.format(key=COMMAND_KEY),
+        MARK: STR.GRID_PANEL_NOTE_MARK.format(key=COMMAND_KEY, requirement=STR.GRID_REQUIREMENT),
         ADD: STR.GRID_PANEL_NOTE,
         MOVE: STR.GRID_PANEL_NOTE}
 # The table's columns: (head, step buttons (glyph, kind, direction), keys, mouse)
@@ -71,6 +71,7 @@ class GridPanel(QFrame):
             on_step: Callable[[str, int, bool], None]) -> None:
         super().__init__(parent)
         self._view = view
+        self._kind = MARK
         self.setFocusProxy(view)  # whatever would take the keyboard here passes it to the view
         self.setStyleSheet(PANEL_STYLE)
         outer = QVBoxLayout(self)
@@ -162,11 +163,12 @@ class GridPanel(QFrame):
 
     def show_panel(self, count: int, kind: str) -> None:
         """Show the panel for a session of this kind (MARK, ADD or MOVE): its texts and buttons differ (adding or
-        moving one grid tangent has only Cancel and Accept, and no count; marking has Done and Accept, no Cancel)."""
+        moving one grid tangent has only Cancel and Accept, and no count; marking has Done, enabled from 2 points on,
+        and Cancel, enabled until then)."""
         self._help.setText(PANEL_HELPS[kind])
         self._notes.setText(PANEL_NOTES[kind])
+        self._kind = kind
         self._done.setVisible(kind == MARK)
-        self._cancel.setVisible(kind != MARK)  # (marking ends with Done only)
         self._count.setVisible(kind == MARK)
         self.set_count(count)
         self.show()
@@ -176,3 +178,8 @@ class GridPanel(QFrame):
 
     def set_count(self, count: int) -> None:
         self._count.setText(STR.GRID_PANEL_POINTS.format(count=count))
+        if self._kind == MARK:  # Done once there are enough points, Cancel until then
+            self._done.setEnabled(rules.can_finish(count))
+            self._cancel.setEnabled(not rules.can_finish(count))
+        else:
+            self._cancel.setEnabled(True)

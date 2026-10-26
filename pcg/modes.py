@@ -66,6 +66,8 @@ class MenuState:
     grid_labels_checked: bool = False  # ... and checked
     remove_grid_tangents: bool = False  # Load Line > Remove grid tangents
     mark_grid: bool = False  # Load Line > Mark grid tangents... is there (a load line exists, nothing is being marked)
+    done_grid: bool = False  # Done marking is enabled (there are enough points) ...
+    cancel_grid: bool = False  # ... Cancel marking is (there are too few)
     marking_grid: bool = False  # ... replaced by Done marking grid tangents while they are marked
     busy: bool = False  # a grid session runs: only View, Help, Done / Cancel and Quit work
     close: bool = False  # File > Close
@@ -212,6 +214,9 @@ class EmptyMode:
     def finish_marking_grid(self) -> None:
         pass
 
+    def cancel_marking_grid(self) -> None:
+        pass
+
 
 class GraphMode(EmptyMode):
     """A graph is open: define and edit the axes, mark the electrical limits, draw a DC load line, mark grid tangents
@@ -283,6 +288,8 @@ class GraphMode(EmptyMode):
                 remove_grid_tangents=commands and tangents,
                 mark_grid=commands,
                 marking_grid=self.grid_tool.state is GridState.MARKING,
+                done_grid=self.grid_tool.can_finish(),
+                cancel_grid=self.grid_tool.can_cancel(),
                 busy=busy,
                 close=can.close)
 
@@ -695,6 +702,9 @@ class GraphMode(EmptyMode):
 
     def finish_marking_grid(self) -> None:
         self.grid_tool.finish()
+
+    def cancel_marking_grid(self) -> None:
+        self.grid_tool.request_cancel()
 
     def clear_load_line(self) -> None:
         if self.host.doc.load_line is not None:

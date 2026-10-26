@@ -528,6 +528,9 @@ class MainWindow(QMainWindow):
     def finish_marking_grid(self) -> None:
         self.mode.finish_marking_grid()
 
+    def cancel_marking_grid(self) -> None:
+        self.mode.cancel_marking_grid()
+
     def toggle_axes_visible(self) -> None:
         self.mode.toggle_axes_visible()
 

@@ -176,7 +176,8 @@ click(h, 150.0)
 click(h, 200.0)
 check(grid(h) == [(-1.0, 150.0), (-2.0, 200.0)] and h.panels[0].count == 2, f"two points {grid(h)}")
 check(asked[0][0] == "" and asked[1][0] == "", "no suggestion for the first two")
-check(asked[0][2] == STR.GRID_DONE_SELECTING and asked[0][5] == STR.GRID_POPUP_TITLE, "the Done button")
+check(asked[0][2] is None and asked[1][2] == STR.GRID_DONE_SELECTING, "the Done button, from the second point on")
+check(asked[0][5] == STR.GRID_POPUP_TITLE, "the title")
 check(asked[0][4] == 24 and asked[0][3] == cal.to_image(volts=150.0, ma=75.0), "popup near the point")
 check(not any(e[0] == "zoom" for e in h.log if isinstance(e, tuple)), "the view doesn't move after a point")
 click(h, 250.0)
@@ -207,21 +208,42 @@ check(len(asked) == n + 1, "nothing asked for a click left of the points")
 answers[:] = [(-5.0, True)]
 click(h, 280.0)
 check(grid(h)[-1] == (-5.0, 280.0) and tool.state is gt.GridState.IDLE and not tool.busy, "done by the popup")
-check(h.committed[-1] == STR.GRID_MSG_MARKED_MANY.format(count=4), h.committed)
+check(h.committed[-1] == STR.GRID_MSG_MARKED.format(count=4), h.committed)
 check(h.doc.load_line.grid_labels_shown is True, "the labels setting is left alone when marking ends")
 check(not h.panels[0].shown and "fit" not in h.log, "panel gone, the view left alone")
 check(("picking", False, False) in h.log, "pointer back")
 check(h.doc.modified and not h.mode.menu_state().busy, "modified, menus back")
 
-# ---- Done with the button/Enter/menu; Enter and Esc
+# ---- Done needs 2 points, Cancel is for fewer
 h = make(points=[(0.0, 80.0)], labels_shown=True)
 tool = h.mode.grid_tool
 check(h.mode.handle_enter() is False and h.mode.handle_escape() is False, "nothing to end")
 h.mode.mark_grid_tangents()
+state = h.mode.menu_state()
+check(state.cancel_grid and not state.done_grid, "no points: Cancel is enabled, Done is not")
+asked.clear()
 answers[:] = [(-1.0, False)]
 click(h, 150.0)
-check(h.mode.handle_enter(finish=True) is True and tool.state is gt.GridState.IDLE, "Ctrl+Enter keeps the points")
-check(grid(h) == [(-1.0, 150.0)] and h.committed[-1] == STR.GRID_MSG_MARKED_ONE, "one point")
+check(asked[-1][2] is None, "no Done button in the popup of the first point")
+state = h.mode.menu_state()
+check(state.cancel_grid and not state.done_grid, "one point: still Cancel only")
+h.status.clear()
+check(h.mode.handle_enter(finish=True) is True and tool.state is gt.GridState.MARKING, "Ctrl+Enter: too few")
+h.panels[0].on_done()
+check(h.status == [STR.GRID_MSG_NEED_MORE] * 2 and grid(h) == [(-1.0, 150.0)], f"told to mark more {h.status}")
+h.mode.cancel_marking_grid()  # Cancel: the earlier points come back, nothing is committed
+check(grid(h) == [(0.0, 80.0)] and tool.state is gt.GridState.IDLE and h.status[-1] == STR.GRID_MSG_CANCELLED,
+      "cancelled with one point")
+check(not h.committed and not h.doc.modified, "and the document is unchanged")
+for how in ("escape", "panel"):  # Esc and the button cancel too
+    h.mode.mark_grid_tangents()
+    answers[:] = [(-1.0, False)]
+    click(h, 150.0)
+    if how == "escape":
+        check(h.mode.handle_escape() is True, "Esc used")
+    else:
+        h.panels[0].on_cancel()
+    check(grid(h) == [(0.0, 80.0)] and tool.state is gt.GridState.IDLE, f"{how}: cancelled")
 
 # plain Enter accepts the gauge as it is (refused until turned), the panel's Accept button does the same
 h = make(points=[])
@@ -236,31 +258,44 @@ answers[:] = [(-1.0, False), (-2.0, False)]
 check(h.mode.handle_enter() is True and grid(h) == [(-1.0, 150.0)] and tool.state is gt.GridState.MARKING, "Enter")
 slide_to(h, 200.0)
 tool.rotate(5.0)
+asked.clear()
 h.panels[0].on_accept()
 check(grid(h) == [(-1.0, 150.0), (-2.0, 200.0)] and tool.state is gt.GridState.MARKING, "the Accept button")
+check(asked[-1][2] == STR.GRID_DONE_SELECTING, "the second point's popup has the Done button")
+state = h.mode.menu_state()
+check(state.done_grid and not state.cancel_grid, "two points: Done is enabled, Cancel is not")
+h.status.clear()
+check(h.mode.handle_escape() is True and tool.state is gt.GridState.MARKING and h.status == [STR.GRID_MSG_USE_DONE],
+      "Esc with enough points only says that Done ends it")
+h.mode.cancel_marking_grid()
+check(tool.state is gt.GridState.MARKING and h.status[-1] == STR.GRID_MSG_USE_DONE, "the Cancel command says the same")
 h.panels[0].on_done()
-check(tool.state is gt.GridState.IDLE and h.committed[-1] == STR.GRID_MSG_MARKED_MANY.format(count=2),
-        "the Done button")
+check(tool.state is gt.GridState.IDLE and h.committed[-1] == STR.GRID_MSG_MARKED.format(count=2), "the Done button")
 
-# ---- marking has no way out but Done: Esc only says so (no work is thrown away); no Cancel button or menu item
-h = make(points=[(0.0, 80.0)], labels_shown=True)
+# an operating point that is not between two of the points: Done asks (Continue adding is the default)
+h = make(points=[], operating=290.0)
 tool = h.mode.grid_tool
 h.mode.mark_grid_tangents()
-answers[:] = [(-1.0, False)]
+answers[:] = [(-1.0, False), (-2.0, False)]
 click(h, 150.0)
-h.status.clear()
-check(h.mode.handle_escape() is True and tool.state is gt.GridState.MARKING, "Esc is used up, marking goes on")
-check(grid(h) == [(-1.0, 150.0)] and h.status == [STR.GRID_MSG_USE_DONE], f"the points stay, a hint {h.status}")
-check(not hasattr(h.mode, "cancel_marking_grid"), "no cancel command")
+click(h, 200.0)
+n = len(warnings)
+anyway_answers[:] = [False]
 h.panels[0].on_done()
-check(grid(h) == [(-1.0, 150.0)] and tool.state is gt.GridState.IDLE, "Done is the way out")
-
-# Done with nothing marked keeps the earlier points
-h = make(points=[(0.0, 80.0)])
+check(warnings[n] == (STR.GRID_POPUP_TITLE, STR.GRID_OPERATING_BETWEEN, STR.BTN_DONE, STR.GRID_CONTINUE_ADDING),
+      "the question")
+check(tool.state is gt.GridState.MARKING and not h.committed, "Continue adding: marking goes on")
+anyway_answers[:] = [True]
+h.panels[0].on_done()
+check(tool.state is gt.GridState.IDLE and h.committed[-1] == STR.GRID_MSG_MARKED.format(count=2), "Done anyway")
+h = make(points=[], operating=175.0)  # between the two: no question
 h.mode.mark_grid_tangents()
+answers[:] = [(-1.0, False), (-2.0, False)]
+click(h, 150.0)
+click(h, 200.0)
+n = len(warnings)
 h.panels[0].on_done()
-check(grid(h) == [(0.0, 80.0)] and h.status[-1] == STR.GRID_MSG_NONE_MARKED, "no picks")
-check(not h.committed, "nothing committed")
+check(len(warnings) == n and h.mode.grid_tool.state is gt.GridState.IDLE, "between: no question")
 
 # the session is dropped quietly when the mode is left or the window closes
 h = make(points=[(0.0, 80.0)])
@@ -679,6 +714,7 @@ check(warnings[-1][2:] == (STR.GRID_ACCEPT_ANYWAY, STR.GRID_KEEP_ADJUSTING), "th
 # Done never accepts the pending gauge, so it has no popups
 shown, popups = len(warnings), len(notices)
 h.mode.handle_enter(finish=True)
-check(len(warnings) == shown and len(notices) == popups and tool.state is gt.GridState.IDLE, "Done: no popups")
+check(len(warnings) == shown and len(notices) == popups and tool.state is gt.GridState.MARKING,
+      "Done: no popups (and with one point, too few)")
 
 check.finish()

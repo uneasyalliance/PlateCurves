@@ -253,7 +253,8 @@ m._load_line_menu = Menu("draw")
 m._open_acts = [Act(), Act()]
 m._recent_menu = Menu("recent")
 for name in ("save", "save_as", "save_template", "close", "draw_off", "clear_load_line", "select_operating",
-             "operating_by_current", "remove_operating", "grid_labels", "remove_grid", "mark_grid", "done_grid"):
+             "operating_by_current", "remove_operating", "grid_labels", "remove_grid", "mark_grid",
+             "done_grid", "cancel_grid"):
     setattr(m, f"_{name}_act", Act())
 
 
@@ -325,7 +326,22 @@ m.update(
     graph_entries=[],
     can_save=False,
     can_save_as=False)
-assert (m._mark_grid_act.visible, m._done_grid_act.visible) == (False, True)
+assert (m._mark_grid_act.visible, m._done_grid_act.visible, m._cancel_grid_act.visible) == (False, True, True)
+assert (m._done_grid_act.enabled, m._cancel_grid_act.enabled) == (False, False)  # (neither is asked for here)
+m.update(
+    menu_state=MenuState(menus=("file", "graph", "load_line", "view", "help"), busy=True, marking_grid=True,
+                         done_grid=True),
+    graph_entries=[],
+    can_save=False,
+    can_save_as=False)
+assert (m._done_grid_act.enabled, m._cancel_grid_act.enabled) == (True, False)  # enough points: Done only
+m.update(
+    menu_state=MenuState(menus=("file", "graph", "load_line", "view", "help"), busy=True, marking_grid=True,
+                         cancel_grid=True),
+    graph_entries=[],
+    can_save=False,
+    can_save_as=False)
+assert (m._done_grid_act.enabled, m._cancel_grid_act.enabled) == (False, True)  # too few: Cancel only
 assert not any(act.enabled for act in m._open_acts) and m._recent_menu.act.enabled is False
 assert m._graph_menu.act.enabled is False and m._close_act.enabled is False and m._save_act.enabled is False
 assert (m._select_operating_act.enabled, m._clear_load_line_act.enabled) == (False, False)
@@ -334,7 +350,7 @@ m.update(
     graph_entries=[],
     can_save=False,
     can_save_as=False)
-assert m._done_grid_act.visible is False
+assert m._done_grid_act.visible is False and m._cancel_grid_act.visible is False
 present(ModeId.GRAPH, axes=True, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0))
 assert all(act.enabled for act in m._open_acts) and m._graph_menu.act.enabled is True  # back to normal
 present(ModeId.GRAPH, axes=True)

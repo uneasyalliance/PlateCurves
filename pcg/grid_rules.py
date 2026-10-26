@@ -9,8 +9,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from . import STR
-from .load_line_model import GridTangent
+from .load_line_model import GridTangent, LoadLine
 
+MIN_TANGENTS = 2  # fewest grid voltage tangents that calculations can use (to interpolate between two)
 SAME_PLACE_TOLERANCE = 1e-9  # plate voltages this close (relative to the larger of them and 1 V) are the same place
 
 
@@ -91,3 +92,25 @@ def order_problem(points: Sequence[GridTangent]) -> str | None:
             return STR.GRID_ORDER_GRID
 
     return None
+
+
+def can_finish(count: int) -> bool:
+    """True if a marking session with this many tangents may end with Done (below this it can only be cancelled)."""
+    return count >= MIN_TANGENTS
+
+
+def operating_between(points: Sequence[GridTangent], plate_V: float) -> bool:
+    """True if there are at least MIN_TANGENTS points and `plate_V` lies between the lowest and the highest plate
+    voltage of them (on a point counts)."""
+    if len(points) < MIN_TANGENTS:
+        return False
+
+    plates = [point.plate_V for point in points]
+    return min(plates) <= plate_V <= max(plates)
+
+
+def operating_misplaced(line: LoadLine) -> bool:
+    """True if the line has grid voltage tangents and an operating point, but the operating point is not between two
+    of the tangents (what any calculation based on the tangents needs)."""
+    plate_V = line.operating_point_plate_V
+    return bool(line.grid_tangents) and plate_V is not None and not operating_between(line.grid_tangents, plate_V)
