@@ -34,8 +34,10 @@ quantity stays "grid voltage" (popup field "Grid voltage (V):", `grid_V`, "the g
   labels while zoomed in is still open. The pointer is the standard arrow (`set_picking(arrow_cursor=True)`).
 
 ## The panel (`grid_panel.py`)
-- `GridPanel(view, ...)` is a child of the view itself, NOT of its viewport (Qt scrolls the viewport's children along
-  with the picture, which took the panel out of sight); `GraphView.resized` repositions it (top right of the viewport).
+- `GridPanel(parent, view, ...)` lives in the instructions section of the side panel (`docs/side_panel.md`): the tool
+  makes it with `host.side_panel.instructions_parent()` as its parent and adds it with `add_instructions`. It no longer
+  floats over the graph, so it needs no placement code. It still passes the keyboard to the view (`view` is its focus
+  proxy and its buttons take no focus). The old status line prompts for marking are gone: the panel carries them.
   `show_panel(count, kind)` with kind `MARK` / `ADD` / `MOVE` sets its own title and help text; marking has Cancel, Done
   and Accept plus the "Points marked" count, adding and moving have only Cancel and Accept.
 - The panel is a table: columns Slide | Turn; rows Panel (step buttons), Keys, Mouse ("click or drag" | "hold Space,

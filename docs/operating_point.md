@@ -7,7 +7,7 @@
   plot rectangle) and saved only in `.pcg` files, inside `load_line`; a saved point that is off the line
   (`LoadLine.spans(plate_V)`: a resistor line from 0 V to B+, a constant current line anywhere) is a validation error.
   `LoadLine` holds the calculations (`data_ends`, `visible_part`, `volts_at_fraction`, `volts_at_ma`, `current_at`,
-  `spans`, and the texts `text` / `corner_text` / `values` for a plate voltage); later features (cathode resistor, gm,
+  `spans`, and the texts `text` / `readout_text` / `values` for a plate voltage); later features (cathode resistor, gm,
   power) should build on `LoadLine`.
 - Choosing (all in the Load Line menu, items grayed out when not applicable): "Select operating point" (standard
   cross-hair pointer `Qt.CrossCursor`, a preview dot follows the pointer snapped to the line, click accepts, Esc
@@ -17,6 +17,6 @@
   visible segment, so it works in any space.
 - Drawing: a dot in the load line's color, `OPERATING_DOT_DIAMETER` (3 line widths) screen pixels, `Z_OPERATING_POINT`
   (`OverlayRenderer._draw_operating_point`, `redraw(operating_preview=)`; while the load line is highlighted the dot
-  gets a white ring, `OPERATING_DOT_RING_*`). The readout `Vp = ... V   Ip = ... mA` is the graph data label (see
-  `docs/display_data.md`); the same text with the preview while picking. Hovering within `OPERATING_HIT_PIXELS` of the dot
+  gets a white ring, `OPERATING_DOT_RING_*`). The readout `Vp = ... V` / `Ip = ... mA` (two lines) is the data readout of the side panel (see
+  `docs/side_panel.md`), always present; the same text with the preview while picking. Hovering within `OPERATING_HIT_PIXELS` of the dot
   shows the tooltip `Operating point: ...`.

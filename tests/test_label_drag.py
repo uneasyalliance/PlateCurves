@@ -5,7 +5,9 @@ import pcg.label_drag as ld
 from pcg import labels
 from pcg.display import Background, Placement
 from pcg.document import Document
-from pcg.labels import DATA_LABEL, LabelRef
+from pcg.labels import LOAD_LINE_LABEL, LabelRef
+from pcg.load_line_model import LoadLine
+from pcg import STR
 
 
 class Rect:
@@ -65,7 +67,7 @@ class Overlay:
         self.item, self.present = item, True
 
     def label_at(self, p):
-        return DATA_LABEL if self.item.x <= p[0] <= self.item.x + 20 and self.item.y <= p[1] <= self.item.y + 10 \
+        return LOAD_LINE_LABEL if self.item.x <= p[0] <= self.item.x + 20 and self.item.y <= p[1] <= self.item.y + 10 \
             else None
 
     def label_geometry(self, ref): return (self.item, (100.0, 50.0)) if self.present else None
@@ -103,7 +105,7 @@ class Timer:
 
 class Host:
     def __init__(self):
-        self.doc = Document()
+        self.doc = Document(load_line=LoadLine.constant_current(current_ma=5.0))
         self.item = Item(110.0, 60.0)  # moved by (10, 10) from its default (100, 50)
         self.image, self.scene, self.view, self.mode = Image(), Scene(), View(), Mode()
         self.overlay = Overlay(self.item)
@@ -125,7 +127,7 @@ def make():
 
 
 def offset(host):
-    p = labels.placement(doc=host.doc, ref=DATA_LABEL)
+    p = labels.placement(doc=host.doc, ref=LOAD_LINE_LABEL)
     return p.dx, p.dy
 
 
@@ -168,15 +170,15 @@ assert host.scene.items[0].rect.l == 128.0  # 2 left of the label
 drag.on_release((135.0, 75.0))
 assert not host.scene.items and not host.view.moving and not drag.active
 assert offset(host) == (30.0, 20.0)  # from the unmoved position (100, 50)
-assert host.commits == ["Graph data label moved."], host.commits
+assert host.commits == [STR.LABEL_MSG_MOVED.format(label=STR.LABEL_NAME_LOAD_LINE)], host.commits
 
 # The background is kept
-labels.set_placement(doc=host.doc, ref=DATA_LABEL, new=Placement(dx=30.0, dy=20.0, background=Background.OPAQUE))
+labels.set_placement(doc=host.doc, ref=LOAD_LINE_LABEL, new=Placement(dx=30.0, dy=20.0, background=Background.OPAQUE))
 drag.on_press((135.0, 75.0), (5.0, 5.0))
 timer.fire()
 drag.on_move((125.0, 75.0), (0.0, 15.0))
 drag.on_release((125.0, 75.0))
-placement = labels.placement(doc=host.doc, ref=DATA_LABEL)
+placement = labels.placement(doc=host.doc, ref=LOAD_LINE_LABEL)
 assert placement.background is Background.OPAQUE and (placement.dx, placement.dy) == (20.0, 20.0)
 
 # The label is kept on the image
@@ -215,5 +217,5 @@ host.overlay.present = False
 timer.fire()
 assert not drag.active and not host.scene.items
 
-assert isinstance(DATA_LABEL, LabelRef)
+assert isinstance(LOAD_LINE_LABEL, LabelRef)
 print("ALL OK")

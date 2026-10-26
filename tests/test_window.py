@@ -51,6 +51,9 @@ def make_window(mode_id=S.TEMPLATE, axes=cal, **doc_kw):
         update_near=lambda pt: None)
     w.overlay = types.SimpleNamespace(
         forget=lambda: f.calls.append("forget"), redraw=lambda **k: f.redraws.append(k), label_at=lambda pt: None)
+    f.readouts, f.prompts = [], []  # what the side panel was asked to show (readout; instructions, "" = nothing)
+    w.side_panel = types.SimpleNamespace(
+        set_readout=f.readouts.append, show_prompt=f.prompts.append, clear_prompt=lambda: f.prompts.append(""))
     w.scene = types.SimpleNamespace(clear=lambda: None, setSceneRect=lambda r: None)
     w.view = types.SimpleNamespace(
         hide_tip=lambda: f.calls.append("hide_tip"),
@@ -356,4 +359,28 @@ assert w.mode._voltage_current_tooltip_text(PF(50, 40)) == STR.POINT_READING.for
 assert w.mode._voltage_current_tooltip_text(PF(300, 300)) is None
 assert make_window(S.TEMPLATE, axes=None).mode._voltage_current_tooltip_text(PF(50, 40)) is None  # no axes yet
 print("pointer: ok")
+
+# ================================================================ the side panel: data readout and instructions
+line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
+w = make_window(S.LOAD_LINE, cal, load_line=line)
+w.redraw_overlays()
+assert w.f.readouts[-1] is None  # no operating point: nothing to read
+line.operating_point_plate_V = 200.0
+w.redraw_overlays()
+assert w.f.readouts[-1] == line.readout_text(cal, 200.0)
+assert w.f.readouts[-1] == STR.OPERATING_READOUT.format(
+        volts=STR.volts(line.values(cal, 200.0)[0]), ma=STR.milliamps(line.values(cal, 200.0)[1]))
+w.doc.load_line = None
+w.redraw_overlays()
+assert w.f.readouts[-1] is None  # the line is gone, so is the reading
+w.show_prompt(STR.OPERATING_PICK_PROMPT)  # a prompt goes to the instructions, never to the status line
+assert w.f.prompts[-1] == STR.OPERATING_PICK_PROMPT and STR.OPERATING_PICK_PROMPT not in w.f.status
+w.show_status_message(STR.NO_CHANGE)  # a message goes to the status line, and leaves the prompt alone
+assert w.f.status[-1] == STR.NO_CHANGE and w.f.prompts[-1] == STR.OPERATING_PICK_PROMPT
+w.commit(message=STR.NO_CHANGE)  # an edit ends whatever was being asked
+assert w.f.prompts[-1] == "" and w.f.status[-1] == STR.NO_CHANGE
+w.show_prompt(STR.OPERATING_PICK_PROMPT)
+w.set_mode(S.TEMPLATE)  # leaving a mode ends it too
+assert w.f.prompts[-1] == ""
+print("side panel: ok")
 print("ALL OK")

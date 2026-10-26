@@ -2,7 +2,8 @@
 `LoadLineMode`, which checks that the commands are allowed (and moves to Load Line mode from Template mode first).
 
 `LoadLineTool(host)`: the host (the main window) is also the parent of the dialogs and provides
-`doc`, `view`, `commit(message=)`, `show_message(text)` and `redraw_overlays()`. The view tells where scene points
+`doc`, `view`, `commit(message=)`, `show_status_message(text)`, `show_prompt(text)`, `clear_prompt()` and
+`redraw_overlays()`. The view tells where scene points
 are in its viewport (`viewport_point(x, y)`, as (x, y) in pixels) and shows the cross-hair pointer
 (`set_picking(on=, small_cursor=)`).
 
@@ -45,6 +46,7 @@ class LoadLineTool:
             self.picking = False
             self.preview = None
             self.host.view.set_picking(on=False)
+            self.host.clear_prompt()
 
     def clear(self) -> None:
         self.highlighted = False
@@ -130,7 +132,7 @@ class LoadLineTool:
         self.picking = True
         self.highlighted = False
         self.host.view.set_picking(on=True, small_cursor=True)
-        self.host.show_message(STR.OPERATING_PICK_PROMPT)
+        self.host.show_prompt(STR.OPERATING_PICK_PROMPT)
 
     def cancel_pick(self, message: str | None) -> bool:
         """Esc (or another command) while picking. Returns False if nothing was being picked."""
@@ -140,7 +142,7 @@ class LoadLineTool:
         self.reset()
         self.host.redraw_overlays()
         if message:
-            self.host.show_message(message)
+            self.host.show_status_message(message)
         return True
 
     def on_pick_hover(self, here: Point) -> None:

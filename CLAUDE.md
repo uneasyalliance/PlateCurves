@@ -100,8 +100,8 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   `with_x_end_at` / `with_y_end_at`, `nearest_axis_point`, `axes_acceptable`), `electrical_limits` (the
   `ELECTRICAL_LIMITS` table: max power, voltage, current), `label_drag` (press-and-hold label moving), `grid_rules`
   (rules for the grid tangents), `grid_geometry` (tick and label directions), `gauge_geometry` (the tangent gauge:
-  angles, slopes in data units, the `Gauge` that is drawn), `graph_data` (`graph_data_text`: the text of the graph data
-  label), `labels` (`LabelRef`: which label, and reading / changing its display data), `limit_geometry` (where the
+  angles, slopes in data units, the `Gauge` that is drawn), `graph_data` (`graph_data_text`: the text of the data readout in the
+  side panel), `labels` (`LabelRef`: which label, and reading / changing its display data), `limit_geometry` (where the
   limits are; which one is under the pointer), `display` (`Visibility`, `Placement`, `Background`, `ElementDisplay`,
   `LabelDisplay`), `load_line_model` (`LoadLine`: the DC load line and its calculations, all in terms of the plate
   voltage along the line; `GridTangent`: `grid_V`, `plate_V`, `slope_mA_per_V`), `document` (`Document`,
@@ -140,7 +140,7 @@ clearing the scene) and `menu_state()` (a `MenuState`: which top-level menus are
 enabled; `AppMenus.update` only applies it). Outside `modes.py` and `filekinds.py` nothing compares modes.
 
 Host pattern: `AxisTool(view, scene, host)` calls back the host (MainWindow) through `doc, image,
-image_item, show_message, commit, redraw_overlays, animate_to_fit`; `LoadLineTool(host)` through
+image_item, show_status_message, show_prompt, clear_prompt, commit, redraw_overlays, animate_to_fit`; `LoadLineTool(host)` through
 `doc, commit` (the host is also the dialog parent); the modes use `doc, image, view, scene, save,
 set_mode, set_modified, commit`; `AppMenus(window)` calls window methods;
 `OverlayRenderer.redraw(doc, image, axes_forced)`.
@@ -157,6 +157,7 @@ the end. (Older scripts still stop at their first failed `assert`.)
 - `docs/axes.md`: the tilted axes model, editing axis points (Edit, Select new).
 - `docs/file_formats.md`: JSON file format, required fields, validation, save rules.
 - `docs/input_and_drawing.md`: mouse, wheel and keyboard behavior, defining axes (zoom, snapping), cursors, drawing details.
-- `docs/display_data.md`: label placement, visibility, backgrounds, the graph data label, moving labels.
+- `docs/display_data.md`: label placement, visibility, backgrounds, moving labels.
+- `docs/side_panel.md`: the panel right of the graph: data readout, instructions (prompts), window layout.
 - `docs/operating_point.md`: the operating point (data, choosing, drawing).
 - `docs/grid_tangents.md`: grid tangents: data and rules, sessions, the panel, the gauge and its controls, drawing, code.

@@ -38,8 +38,7 @@ from .electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE
 from .geometry import tick_values
 from .gauge_geometry import Gauge
 from .grid_geometry import label_style, tick_direction
-from .graph_data import graph_data_text
-from .labels import DATA_LABEL, LOAD_LINE_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL, LabelRef, limit_label
+from .labels import LOAD_LINE_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL, LabelRef, limit_label
 from .style import (
         AXIS_COLOR,
         AXIS_WIDTH,
@@ -176,7 +175,6 @@ class OverlayRenderer:
                 self._draw_operating_point(plate_V)
         if doc.axes.visible or axes_forced:
             self._draw_axes()
-        self._draw_data_label(operating_preview)
 
     def _draw_axes(self) -> None:
         a = self._axes()
@@ -628,21 +626,6 @@ class OverlayRenderer:
                 label_position=lambda br, q1, q2: (q1[0] + pad, q1[1] - pad - br.height()),
                 display=display,
                 ref=ref)
-
-    def _draw_data_label(self, operating_preview: float | None) -> None:
-        """The graph data label, in the upper right corner of the image unless it was moved."""
-        text = graph_data_text(doc=self.doc, operating_preview=operating_preview)
-        if text is None or not self.doc.data_label.shown:
-            return
-
-        margin = self._font_px() * 0.5
-        w, _ = self._image_size()
-        self._overlay_label(
-                text=text,
-                color=LOAD_LINE_COLOR,
-                position=lambda br: (w - br.width() - margin, margin),
-                placement=self.doc.data_label.placement,
-                ref=DATA_LABEL)
 
     def label_pad(self) -> float:
         """How far the background of a label reaches beyond its text (image pixels)."""

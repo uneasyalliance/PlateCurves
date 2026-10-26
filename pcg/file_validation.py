@@ -261,8 +261,6 @@ def validate_document(data: object, kind: FileKind) -> list[str]:
         return wrong
 
     problems = _basic_problems(data, kind)
-    if kind.has_load_line:
-        problems += _label_display_problems("data_label", data.get("data_label"))
     axes = data.get("axes")
     problems += _axes_problems(axes)
     if kind.has_load_line and data.get("load_line") is not None:

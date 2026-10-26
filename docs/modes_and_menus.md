@@ -37,14 +37,13 @@
   - Label menu: "Hide label" (not for the axis titles, which are shown with the axes) and the submenu "Label
     background" (Opaque / Translucent / Transparent, current one checked). Commands `set_label_shown`,
     `toggle_label_shown`, `set_label_background`; `labels.py` reads and changes any label's display data by
-    `LabelRef` (`LabelKind` LIMIT / LOAD_LINE / DATA / X_TITLE / Y_TITLE) so the modes need no per-kind code.
+    `LabelRef` (`LabelKind` LIMIT / LOAD_LINE / X_TITLE / Y_TITLE) so the modes need no per-kind code.
   - Limit menu: "Hide <limit>", checkable "Show <limit> label", "Remove <limit>". Load line menu: "Set operating point",
     "Remove operating point" (on the dot), checkable "Show load line label", "Delete DC load line".
   - Graph > "Change all labels background" is a submenu (Opaque / Translucent / Transparent; `slot` is None for such a
     `MenuEntry`, `add_entries` makes the submenu); it is in the general menu too and present when axes exist.
     `Document.set_label_backgrounds` changes every placement; no change = a status message, no edit.
-  - "Show graph data" (checkable, Graph menu and general menu, Load Line mode only) brings back the graph data label;
-    grayed out when there is no data to show. The bring-back items are the only way to show a hidden label again.
+  - The bring-back items (for a hidden limit label or the load line label) are the only way to show a hidden label again.
 - While the pointer is within the load line distance the load line gets a soft glow: 8 stacked translucent lines of the
   same blue under it, 10 down to 3 screen pixels wide, reaching `LOAD_LINE_GLOW_REACH` (2 line widths) beyond each edge
   (`LOAD_LINE_GLOW_*` in `style.py`; `LoadLineTool.update_near`, `OverlayRenderer.redraw(load_line_highlighted=)`).

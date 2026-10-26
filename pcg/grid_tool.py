@@ -2,7 +2,8 @@
 which checks that the commands are allowed. The rules (which grid voltages a place may have) are in `grid_rules`.
 
 `GridTool(host, line_tool)`: the host (the main window) is the parent of the popups and provides `doc`, `view`,
-`commit(message=)`, `show_message(text)`, `redraw_overlays()` and `update_menus()`. The view tells where scene points
+`commit(message=)`, `show_status_message(text)`, `side_panel` (where the panel goes), `redraw_overlays()` and
+`update_menus()`. The view tells where scene points
 are (`viewport_point(x, y)`, `global_point(x, y)`, `viewport_extent()`) and shows the standard arrow while picking
 (`set_picking(on=, arrow_cursor=)`): the tool draws the tangent gauge instead (`gauge()`). The view is never zoomed or
 moved by the tool. The LoadLineTool turns a viewport position into the nearest point of the load line (`snapped`).
@@ -99,12 +100,16 @@ class GridTool:
             on_done: Callable[[], None],
             on_accept: Callable[[], None],
             on_step: StepHandler) -> Panel:
-        return GridPanel(
-                self.host.view,
+        side = self.host.side_panel
+        panel = GridPanel(
+                parent=side.instructions_parent(),
+                view=self.host.view,
                 on_cancel=on_cancel,
                 on_done=on_done,
                 on_accept=on_accept,
                 on_step=on_step)
+        side.add_instructions(panel)
+        return panel
 
     @property
     def active(self) -> bool:
@@ -173,7 +178,6 @@ class GridTool:
         self.center = self._next_center()
         self.host.view.set_picking(on=True, arrow_cursor=True)
         self._show_panel(kind=MARK)
-        self.host.show_message(STR.GRID_PROMPT_MARK)
         self.host.redraw_overlays()
         self.host.update_menus()
 
@@ -256,7 +260,7 @@ class GridTool:
 
         found = self.problem()
         if found is not None:
-            self.host.show_message(found[0])
+            self.host.show_status_message(found[0])
             return
 
         if self.state is GridState.MARKING:
@@ -507,7 +511,7 @@ class GridTool:
         self._restore()
         self._end_session()
         self.host.redraw_overlays()
-        self.host.show_message(message)
+        self.host.show_status_message(message)
 
     def _restore(self) -> None:
         line = self.host.doc.load_line
@@ -574,7 +578,6 @@ class GridTool:
             self._theta = gauge_math.theta_of(axes, old.slope_mA_per_V)
         self.host.view.set_picking(on=True, arrow_cursor=True)
         self._show_panel(kind=MOVE)
-        self.host.show_message(STR.GRID_PROMPT_ONE)
         self.host.redraw_overlays()
         self.host.update_menus()
 
@@ -611,7 +614,6 @@ class GridTool:
         self.center = plate_V
         self.host.view.set_picking(on=True, arrow_cursor=True)
         self._show_panel(kind=ADD)
-        self.host.show_message(STR.GRID_PROMPT_ONE)
         self.host.redraw_overlays()
         self.host.update_menus()
 

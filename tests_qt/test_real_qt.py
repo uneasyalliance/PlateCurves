@@ -38,7 +38,6 @@ import pcg.recent as recent  # noqa: E402
 from pcg.axis_calibration import AXIS_POINT_NAMES  # noqa: E402
 from pcg.electrical_limits import CURRENT, POWER, VOLTAGE  # noqa: E402
 from pcg.display import Background  # noqa: E402
-from pcg.labels import DATA_LABEL  # noqa: E402
 from pcg.load_line_model import GridTangent  # noqa: E402
 from pcg.style import Z_GRID_TICK  # noqa: E402
 from pcg.filekinds import GRAPH_FILE, IMAGE_FILE, TEMPLATE_FILE  # noqa: E402
@@ -129,9 +128,10 @@ def label_texts(win):
     return [i.text() for i in win.scene.items() if isinstance(i, QGraphicsSimpleTextItem)]
 
 
-def data_label(win):
-    """The graph data label (the operating point's values), or None if it isn't drawn."""
-    found = [i for i in win.scene.items() if isinstance(i, QGraphicsSimpleTextItem) and i.text().startswith("Vp = ")]
+def load_line_tag(win):
+    """The load line's label on the graph ("Rp = 2 kΩ" or "Ip = 5 mA"), or None if it isn't drawn."""
+    tag = STR.LOAD_LINE_TAG_RESISTOR.split("{")[0]
+    found = [i for i in win.scene.items() if isinstance(i, QGraphicsSimpleTextItem) and i.text().startswith(tag)]
     return found[0] if found else None
 
 
@@ -392,15 +392,17 @@ win2._show_context_menu(far)
 assert limit_text("define", "power") in menus_seen[-1] and STR.MENU_DELETE_LOAD_LINE not in menus_seen[-1], menus_seen
 
 # choosing the operating point: the cross-hair pointer, a click puts the dot on the line, a readout in the corner
-assert data_label(win2) is None and not circles(win2)
+assert win2.side_panel.readout() == "" and not circles(win2)
+assert win2.side_panel.prompt() == ""
 win2.select_operating_point()
 assert win2.view.viewport().cursor().shape() == Qt.CursorShape.CrossCursor
+assert win2.side_panel.prompt() == STR.OPERATING_PICK_PROMPT  # the instructions, not the status line
 win2.mode.hover(QPointF(*on_line))
-assert data_label(win2) is not None  # where it would go
+assert win2.side_panel.readout() != ""  # where it would go
 assert circles(win2) == 1  # the preview dot
 win2.mode.handle_escape()  # Esc cancels
 assert win2.doc.load_line.operating_point_plate_V is None and not circles(win2)
-assert data_label(win2) is None
+assert win2.side_panel.readout() == "" and win2.side_panel.prompt() == ""
 assert win2.view.viewport().cursor().shape() != Qt.CursorShape.CrossCursor
 win2.select_operating_point()
 click_scene(win2, *on_line)
@@ -408,16 +410,10 @@ line2 = win2.doc.load_line
 operating = line2.operating_point_plate_V
 assert operating is not None and abs(operating - 250) < 1.5 and abs(line2.current_at(operating) - 25) < 1.0, operating
 assert line2.spans(operating) and win2.doc.modified and circles(win2) == 1
-assert data_label(win2).text() == line2.corner_text(a2, operating)
-label = data_label(win2)  # upper right corner of the image, inside it
-assert 0 <= label.pos().y() < 40 and label.pos().x() + label.boundingRect().width() <= win2.image.width()
-assert label.pos().x() > win2.image.width() / 2
-shown_item = graph_items(win2)[STR.GRAPH_DATA_SHOW]  # Graph > Show graph data hides and brings back the label
-assert shown_item.isEnabled() and shown_item.isChecked()
-win2.mode.toggle_label_shown(DATA_LABEL)
-assert data_label(win2) is None and not graph_items(win2)[STR.GRAPH_DATA_SHOW].isChecked()
-win2.mode.toggle_label_shown(DATA_LABEL)
-assert data_label(win2) is not None and graph_items(win2)[STR.GRAPH_DATA_SHOW].isChecked()
+assert win2.side_panel.readout() == line2.readout_text(a2, operating)  # the data readout beside the graph
+assert win2.side_panel.prompt() == ""  # (the prompt went when the point was set)
+assert win2.view.geometry().right() < win2.side_panel.geometry().left()  # the panel is right of the graph
+assert not any(i.text().startswith("Vp") for i in win2.scene.items() if isinstance(i, QGraphicsSimpleTextItem))
 readout = win2.mode.hover(QPointF(*a2.to_image(volts=operating, ma=line2.current_at(operating))))
 assert readout == "Operating point: " + line2.text(a2, operating)
 win2.mode.hover(QPointF(*on_line))
@@ -433,14 +429,15 @@ settle()
 assert win3.mode_id == ModeId.LOAD_LINE and win3.doc.load_line == win2.doc.load_line
 assert "g.pcg" in win3.windowTitle()
 assert win3.doc.load_line.operating_point_plate_V == 220.0 and circles(win3) == 1
-assert data_label(win3) is not None
+assert win3.side_panel.readout() == win3.doc.load_line.readout_text(win3.doc.axes, 220.0)
+assert load_line_tag(win3) is not None
 
-# press-and-hold on the data label, then drag: it moves, and keeps the new place
+# press-and-hold on the load line's label, then drag: it moves, and keeps the new place
 win3.view.stop_animation()
 win3.fit_to_window()
 settle()
-before = data_label(win3).pos()
-start = win3.view.mapFromScene(data_label(win3).sceneBoundingRect().center())
+before = load_line_tag(win3).pos()
+start = win3.view.mapFromScene(load_line_tag(win3).sceneBoundingRect().center())
 viewport = win3.view.viewport()
 QTest.mousePress(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start)
 QTest.qWait(label_drag.HOLD_MS + 200)
@@ -450,21 +447,21 @@ QTest.mouseMove(viewport, start - QPoint(60, 0))
 QTest.mouseRelease(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start - QPoint(60, 0))
 settle()
 assert not win3.label_drag.active and viewport.cursor().shape() == Qt.CursorShape.ArrowCursor
-assert data_label(win3).pos().x() < before.x() and win3.doc.data_label.placement.dx < 0
+assert load_line_tag(win3).pos().x() < before.x() and win3.doc.load_line.label.placement.dx < 0
 assert win3.doc.modified
 
 # a quick click on it moves nothing; Esc while holding puts it back
-placed = data_label(win3).pos()
-start = win3.view.mapFromScene(data_label(win3).sceneBoundingRect().center())
+placed = load_line_tag(win3).pos()
+start = win3.view.mapFromScene(load_line_tag(win3).sceneBoundingRect().center())
 QTest.mouseClick(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start)
-assert data_label(win3).pos() == placed
+assert load_line_tag(win3).pos() == placed
 QTest.mousePress(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start)
 QTest.qWait(label_drag.HOLD_MS + 200)
 QTest.mouseMove(viewport, start + QPoint(0, 40))
 QTest.keyClick(win3, Qt.Key.Key_Escape)
 QTest.mouseRelease(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start + QPoint(0, 40))
 settle()
-assert data_label(win3).pos() == placed and not win3.label_drag.active
+assert load_line_tag(win3).pos() == placed and not win3.label_drag.active
 print("label drag: ok")
 
 # grid tangents: a tick for each, labels only when asked for, and the menu items that go with them
@@ -529,14 +526,14 @@ assert [b.text() for b in buttons if b.isDefault()] == [STR.BTN_ACCEPT]
 accept_button = panel.findChild(QPushButton, "accept")
 assert not accept_button.isEnabled()  # (not turned yet) and the panel says why
 assert any(label.isVisible() and label.text() == STR.GRID_TURN_FIRST for label in panel.findChildren(QLabel))
-viewport_area = win3.view.viewport().geometry()
-assert panel.parent() is win3.view and viewport_area.contains(panel.geometry()), (panel.geometry(), viewport_area)
+assert panel.parent() is win3.side_panel.instructions_parent()  # in the instructions section, not over the graph
+assert win3.side_panel.prompt() == ""  # (the panel carries the instructions)
 for _ in range(2):  # panning and zooming the picture (as the automatic zoom does) must not take the panel along
     win3.view.centerOn(QPointF(*spot_xy[1]))
     win3.view.horizontalScrollBar().setValue(win3.view.horizontalScrollBar().minimum())
     win3.view.verticalScrollBar().setValue(win3.view.verticalScrollBar().maximum())
     settle()
-    assert panel.isVisible() and viewport_area.contains(panel.geometry()), (panel.geometry(), viewport_area)
+    assert panel.isVisible()
 assert win3.menus._done_grid_act.isVisible() and not win3.menus._mark_grid_act.isVisible()
 assert not win3.menus._open_acts[0].isEnabled() and not win3.menus._graph_menu.menuAction().isEnabled()
 grid_answers[:] = [(-1.0, False), (-3.0, False)]
@@ -553,7 +550,7 @@ QTest.keyClick(win3, Qt.Key.Key_Return)
 assert not line.grid_tangents  # (refused: the line was not turned)
 win3.gauge_step(grid_tool.TURN, 1, False)  # the first turn hides the hint: the panel keeps its place
 settle()
-assert panel.pos().y() == top and viewport_area.contains(panel.geometry()), (panel.pos(), top)
+assert panel.pos().y() == top, (panel.pos(), top)
 win3.gauge_step(grid_tool.TURN, 1, False)
 settle()
 assert panel.pos().y() == top
@@ -619,7 +616,6 @@ for step_button in (panel.findChild(QPushButton, "accept"), panel.findChild(QPus
 assert QApplication.focusWidget() is win3.view
 for label in panel.findChildren(QLabel):  # (the texts fit here too)
     assert label.heightForWidth(label.width()) <= label.height(), (label.text(), label.height())
-assert viewport_area.contains(panel.geometry()), (panel.geometry(), viewport_area)
 midway = line.volts_at_fraction(axes=axes, fraction=0.45)
 assert midway is not None
 accept_at(win3, *axes.to_image(volts=midway, ma=line.current_at(midway)))
@@ -633,7 +629,7 @@ assert not line.grid_tangents
 print("marking grid tangents: ok")
 win3.remove_operating_point()
 assert win3.doc.load_line.operating_point_plate_V is None and not circles(win3)
-assert data_label(win3) is None
+assert win3.side_panel.readout() == ""
 win3.clear_load_line()
 assert win3.doc.load_line is None
 print("load line: ok")

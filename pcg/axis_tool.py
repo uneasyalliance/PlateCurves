@@ -5,8 +5,8 @@ new position for an axis point, and the circle shown when the pointer is near a 
 markers and guide lines in `TempItems`) and starts one picking tool at a time: `DefineAxesTool` or
 `SelectNewTool`. Editing the values of a point and the hover circle are in `AxisTool` itself.
 It belongs to `TemplateMode`, so it exists only in Template mode. The window gives it these
-things (`host`): the attributes doc, image and image_item, and the methods show_message(text),
-commit(message=), redraw_overlays() and animate_to_fit()."""
+things (`host`): the attributes doc, image and image_item, and the methods show_status_message(text),
+show_prompt(text), clear_prompt(), commit(message=), redraw_overlays() and animate_to_fit()."""
 from __future__ import annotations
 
 import math
@@ -123,7 +123,7 @@ class DefineAxesTool:
         self.pending = {}
         self.step = 0
         self.owner.view.set_picking(True)
-        self.owner.host.show_message(DEFINE_PROMPTS[0])
+        self.owner.host.show_prompt(DEFINE_PROMPTS[0])
         self.show_expected_point(step=0)
 
     def show_expected_point(self, step: int) -> None:
@@ -263,7 +263,7 @@ class DefineAxesTool:
 
         if step < 2:
             self.step = step + 1
-            host.show_message(DEFINE_PROMPTS[step + 1])
+            host.show_prompt(DEFINE_PROMPTS[step + 1])
             if step == 1:
                 self._start_snap_guide()
             self.show_expected_point(step=step + 1)
@@ -316,7 +316,7 @@ class SelectNewTool:
         pt = owner.axis_point_position(which)
         if which != "origin":
             self._start_guide()
-        owner.host.show_message(
+        owner.host.show_prompt(
                 STR.AXIS_SELECT_NEW_PROMPT.format(
                         name=AXIS_POINT_NAMES[which],
                         warning=SELECT_NEW_WARNINGS[which]))
@@ -396,14 +396,14 @@ class SelectNewTool:
         owner.cancel(message=None)
         name = AXIS_POINT_NAMES[which].capitalize()
         if candidate == original:
-            host.show_message(STR.NO_CHANGE)
+            host.show_status_message(STR.NO_CHANGE)
         else:
             accepted: AxisCalibration | None = candidate
             if not (which == "origin" and original.x0 == 0 and original.y0 == 0):
                 accepted = owner.ask_point_values(axes=candidate, which=which, at=pt)
 
             if accepted is None:
-                host.show_message(STR.AXIS_MSG_NOT_MOVED.format(name=name))
+                host.show_status_message(STR.AXIS_MSG_NOT_MOVED.format(name=name))
             else:
                 host.doc.axes = accepted
                 moved = STR.AXIS_MSG_MOVED_VALUES if accepted != candidate else STR.AXIS_MSG_MOVED
@@ -465,8 +465,9 @@ class AxisTool:
         self._near_marker = None
         self.view.set_picking(False)
         self.items.clear()
+        self.host.clear_prompt()
         if message:
-            self.host.show_message(message)
+            self.host.show_status_message(message)
 
     def on_pick_hover(self, scene_pt: QPointF) -> None:
         """The pointer moved while picking."""
@@ -548,7 +549,7 @@ class AxisTool:
             return
 
         if new == a:
-            self.host.show_message(STR.NO_CHANGE)
+            self.host.show_status_message(STR.NO_CHANGE)
             return
 
         self.host.doc.axes = new

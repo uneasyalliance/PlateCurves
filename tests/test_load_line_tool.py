@@ -25,7 +25,10 @@ def make_host(mode_id=S.LOAD_LINE, axes=cal, **doc_kw):
         scene_point_of_global=lambda pos: pos)  # the screen is the image
     h.label_under = None  # the label the pointer is on
     h.overlay = types.SimpleNamespace(label_at=lambda pt: h.label_under)
-    h.show_message = h.status.append
+    h.prompts = []  # what the instructions section shows over time ("" = nothing)
+    h.show_status_message = h.status.append
+    h.show_prompt = h.prompts.append
+    h.clear_prompt = lambda: h.prompts.append("")
     h.redraw_overlays = lambda: setattr(h, "redraws", h.redraws + 1)
     h.image = None if mode_id == S.EMPTY else FakeImage(450, 450)
     h.save = lambda: None
@@ -114,7 +117,7 @@ res = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
 h = operating_host(res)
 mode, tool = h.mode, h.mode.load_lines
 mode.select_operating_point()  # the cross-hair pointer, a prompt, and the next click is a pick
-assert tool.picking and h.picking_calls == [(True, True)] and h.status[-1] == STR.OPERATING_PICK_PROMPT
+assert tool.picking and h.picking_calls == [(True, True)] and h.prompts[-1] == STR.OPERATING_PICK_PROMPT
 assert pointer(h, 50, 40) is None and h.redraws == 1  # no tooltip while picking; the preview dot moves
 preview = mode.operating_preview()
 assert preview is not None and res.spans(preview) and 0 <= res.current_at(preview) <= 100 and 100 <= preview <= 300
@@ -130,6 +133,7 @@ assert mode.context_menu_entries((50, 40)) == []  # no right-click menu while pi
 mode.handle_escape()  # Esc cancels: nothing changes
 assert not tool.picking and h.picking_calls[-1] == (False, False) and h.doc.load_line.operating_point_plate_V is None
 assert h.status[-1] == STR.OPERATING_MSG_NOT_CHANGED and mode.handle_escape() is False and not h.doc.modified
+assert h.prompts[-1] == ""  # the prompt goes when picking ends
 
 mode.select_operating_point()
 pointer(h, 50, 40)
@@ -137,6 +141,7 @@ mode.on_click(PF(50, 40))  # a click sets it, ends picking, and marks the docume
 point = h.doc.load_line.operating_point_plate_V
 assert point == preview and not tool.picking and h.picking_calls[-1] == (False, False) and h.doc.modified
 assert mode.operating_preview() is None and h.status[-1].startswith("Operating point set: ")
+assert h.prompts[-1] == ""
 mode.on_click(PF(60, 60))  # not picking: a click does nothing
 assert h.doc.load_line.operating_point_plate_V == point
 

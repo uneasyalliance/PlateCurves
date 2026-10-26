@@ -323,28 +323,16 @@ assert moved_titles[STR.AXIS_Y_UNITS] == base[STR.AXIS_Y_UNITS]
 assert {k: v for k, v in moved_titles.items() if k not in (STR.AXIS_X_UNITS, STR.AXIS_Y_UNITS)} == {
     k: v for k, v in base.items() if k not in (STR.AXIS_X_UNITS, STR.AXIS_Y_UNITS)}
 
-# the graph data label: the operating point's values, upper right of the image unless moved; nothing without data
+# the operating point's values are in the side panel, not drawn as a label on the graph
 line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
 doc = Document(axes=hid, load_line=line)
-assert not any(t.startswith("Vp") for t in texts_drawn(doc))
-operating = 200.0
-line.operating_point_plate_V = operating
-shown = texts_drawn(doc)
-reading = line.corner_text(hid, operating)
-assert shown[reading] == (round(450 - 20.0 - 0.5 * r._font_px(), 2), round(0.5 * r._font_px(), 2)), shown[reading]
-other = 180.0
-other_text = line.corner_text(hid, other)
-assert other_text in texts_drawn(doc, preview=other) and reading not in texts_drawn(doc, preview=other)
-assert doc.load_line.operating_point_plate_V == operating
-doc.data_label = LabelDisplay(placement=Placement(dx=-30.0, dy=40.0, background=Background.TRANSLUCENT))
-assert texts_drawn(doc)[reading] == (round(shown[reading][0] - 30.0, 2), round(shown[reading][1] + 40.0, 2))
-assert len(backgrounds) == 1
-doc.data_label = LabelDisplay(shown=False)
-assert reading not in texts_drawn(doc) and other_text not in texts_drawn(doc, preview=other)
+line.operating_point_plate_V = 200.0
+reading = line.readout_text(hid, 200.0)
+assert reading not in texts_drawn(doc) and not any(t.startswith("Vp") for t in texts_drawn(doc, preview=180.0))
 print("labels: ok")
 
 # finding the label under a scene position (for the right-click menu)
-from pcg.labels import DATA_LABEL, LOAD_LINE_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL, limit_label  # noqa: E402
+from pcg.labels import LOAD_LINE_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL, limit_label  # noqa: E402
 
 line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
 line.operating_point_plate_V = 200.0
@@ -352,7 +340,7 @@ doc = Document(axes=level, limits=limits(power=5.0, voltage=100.0, current=20.0)
 positions = texts_drawn(doc)
 by_text = {
     tag_w(5): limit_label("power"), tag_v(100): limit_label("voltage"), tag_ma(20): limit_label("current"),
-    "Rp = 2 k\u03a9": LOAD_LINE_LABEL, line.corner_text(level, 200.0): DATA_LABEL, STR.AXIS_X_UNITS: X_TITLE_LABEL,
+    "Rp = 2 k\u03a9": LOAD_LINE_LABEL, STR.AXIS_X_UNITS: X_TITLE_LABEL,
     STR.AXIS_Y_UNITS: Y_TITLE_LABEL}
 assert set(by_text) <= set(positions), set(by_text) - set(positions)
 for drawn_text, ref in by_text.items():
@@ -374,7 +362,7 @@ positions = texts_drawn(doc)
 item, default = r.label_geometry(limit_label("voltage"))  # the unmoved place, to compute an offset from
 assert item.text == tag_v(100) and item.pos == positions[tag_v(100)]
 assert (round(default[0] + 7.0, 2), round(default[1] + 3.0, 2)) == item.pos
-assert r.label_geometry(limit_label("current")) is not None and r.label_geometry(DATA_LABEL) is not None
+assert r.label_geometry(limit_label("current")) is not None
 assert r.label_geometry(limit_label("power")) is not None
 item, default = r.label_geometry(X_TITLE_LABEL)
 assert item.text == STR.AXIS_X_UNITS

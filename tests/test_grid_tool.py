@@ -62,7 +62,9 @@ def make(points=(), labels_shown=False, operating=None):
         animate_to=lambda x, y, bounds, magnification: h.log.append(("zoom", round(x, 1), round(y, 1), magnification)))
     h.label_under = None
     h.overlay = types.SimpleNamespace(label_at=lambda pt: h.label_under)
-    h.show_message = h.status.append
+    h.show_status_message = h.status.append
+    h.show_prompt = lambda text: h.log.append(("prompt", text))
+    h.clear_prompt = lambda: h.log.append(("prompt", ""))
     h.redraws = 0
     h.redraw_overlays = lambda: setattr(h, "redraws", h.redraws + 1)
     h.update_menus = lambda: h.log.append("menus")
@@ -138,7 +140,7 @@ h.mode.mark_grid_tangents()
 check(tool.state is gt.GridState.MARKING and tool.active and tool.busy, "marking")
 check(h.doc.load_line.grid_tangents == [], "the session starts empty")
 check(("picking", True, True) in h.log and h.panels[0].shown and h.panels[0].count == 0, "cross-hair and panel")
-check(h.status[-1] == STR.GRID_PROMPT_MARK, "prompt")
+check(h.panels[0].kind == "mark" and not h.status, "the instructions are the panel, not the status line")
 check(not any(e[0] == "zoom" for e in h.log if isinstance(e, tuple)), "the view is not zoomed")
 state = h.mode.menu_state()
 check(state.busy and state.marking_grid and not state.mark_grid and not state.close, "busy menu state")
@@ -259,7 +261,7 @@ tick = h.mode.context_menu_entries(at(150.0))
 tick_texts = [e.text for e in tick]
 check(tick_texts == [STR.MENU_GRID_MOVE, STR.MENU_GRID_REMOVE], f"tick menu {tick_texts}")
 tick[0].slot()
-check(tool.state is gt.GridState.MOVING and h.status[-1] == STR.GRID_PROMPT_ONE and h.mode.menu_state().busy, "moving")
+check(tool.state is gt.GridState.MOVING and h.mode.menu_state().busy, "moving")
 check(h.panels[0].shown and h.panels[0].kind == "move", "the panel is shown for a move")
 check(not h.mode.menu_state().marking_grid, "no Done / Cancel items when moving")
 check(not any(e[0] == "zoom" for e in h.log if isinstance(e, tuple)), "no zoom to the tick")
@@ -353,7 +355,7 @@ def watching(**kw):
 
 gt.ask_numbers_or_extra = watching
 [e for e in entries if e.text == STR.MENU_GRID_ADD][0].slot()
-check(tool.state is gt.GridState.ADDING and tool.active and h.status[-1] == STR.GRID_PROMPT_ONE, "a session starts")
+check(tool.state is gt.GridState.ADDING and tool.active, "a session starts")
 check(h.panels[0].shown and h.panels[0].kind == "add", "the panel for an add")
 check(abs(h.mode.grid_gauge().center_plate_V - 125.0) < 0.01, "the gauge starts where it was asked for")
 check(asked == [] and h.mode.context_menu_entries(on_line) == [], "no popup yet, no right-click menu")

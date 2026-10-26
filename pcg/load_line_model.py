@@ -201,7 +201,7 @@ class LoadLine:
         volts, ma = self.values(axes=axes, plate_V=plate_V)
         return STR.POINT_READING.format(volts=STR.volts(volts), ma=STR.milliamps(ma))
 
-    def corner_text(self, axes: AxisCalibration, plate_V: float) -> str:
-        """The values at this plate voltage like "Vp = 200.0 V   Ip = 46.20 mA"."""
+    def readout_text(self, axes: AxisCalibration, plate_V: float) -> str:
+        """The values at this plate voltage like "Vp = 200.0 V" and "Ip = 46.20 mA" on two lines."""
         volts, ma = self.values(axes=axes, plate_V=plate_V)
-        return STR.LOAD_LINE_READING_CORNER.format(volts=STR.volts(volts), ma=STR.milliamps(ma))
+        return STR.OPERATING_READOUT.format(volts=STR.volts(volts), ma=STR.milliamps(ma))

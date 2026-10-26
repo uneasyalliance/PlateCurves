@@ -30,9 +30,8 @@ from .filekinds import GRAPH_FILE, TEMPLATE_FILE, FileKind
 from . import STR, labels
 from .gauge_geometry import Gauge
 from .geometry import axis_value_decimals, fmt_fixed
-from .graph_data import graph_data_text
 from .grid_tool import GridState, GridTool
-from .labels import DATA_LABEL, LOAD_LINE_LABEL, LabelRef, limit_label
+from .labels import LOAD_LINE_LABEL, LabelRef, limit_label
 from .limit_geometry import nearest_limit
 from .load_line_tool import LoadLineTool
 from .mode_id import ModeId
@@ -308,7 +307,7 @@ class ImageMode(EmptyMode):
                     checked=limit.visible(d))
             groups.append([first, show])
         if d.axes is not None:
-            groups.append([*self._graph_data_entries(), self._label_backgrounds_entry()])
+            groups.append([self._label_backgrounds_entry()])
         entries: list[MenuEntry | None] = []
         for group in groups:
             if entries:
@@ -327,10 +326,6 @@ class ImageMode(EmptyMode):
                 STR.LABELS_ALL_BACKGROUNDS,
                 None,
                 items=tuple(self._background_entry(background) for background in Background))
-
-    def _graph_data_entries(self) -> list[MenuEntry]:
-        """The Graph menu item that shows or hides the graph data label (only where there is one)."""
-        return []
 
     def _menu_blocked(self) -> bool:
         """True while something is being picked: there is no right-click menu then."""
@@ -487,7 +482,7 @@ class ImageMode(EmptyMode):
         if host.doc.set_label_backgrounds(background):
             host.commit(message=STR.LABELS_MSG_BACKGROUNDS_SET.format(background=name))
         else:
-            host.show_message(STR.LABELS_MSG_BACKGROUNDS_ALREADY.format(background=name))
+            host.show_status_message(STR.LABELS_MSG_BACKGROUNDS_ALREADY.format(background=name))
 
     def start_load_line(self) -> bool:
         return self.host.image is not None and self.host.doc.axes is not None
@@ -697,15 +692,6 @@ class LoadLineMode(ImageMode):
     def _menu_blocked(self) -> bool:
         # (no menu while the operating point is being chosen or grid tangents are marked)
         return self.load_lines.picking or self.grid_tool.active
-
-    def _graph_data_entries(self) -> list[MenuEntry]:
-        d = self.host.doc
-        return [
-                MenuEntry(
-                        STR.GRAPH_DATA_SHOW,
-                        lambda: self.toggle_label_shown(DATA_LABEL),
-                        enabled=graph_data_text(d) is not None,
-                        checked=d.data_label.shown)]
 
     def _element_menu_entries(self, global_pos: QPoint) -> list[MenuEntry | None] | None:
         """On the load line: set the operating point there, remove it (on the operating point), show or hide the line's

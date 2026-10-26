@@ -17,7 +17,7 @@
 - Required: `format`, `version`, `image_path`, `image_sha256`, `axes`. Everything else defaults to the
   fresh `Document()` value when missing: `max_power`, `max_voltage`, `max_current` (null = not defined, else an object:
   the value as `watts` / `plate_V` / `plate_mA`, plus optional `visibility` and `label`, see `docs/display_data.md`);
-  `.pcg` also `template_path`, `data_label` (a label display), `load_line` (`{kind, ra_kohm, b_plus_v}` or
+  `.pcg` also `template_path`, `load_line` (`{kind, ra_kohm, b_plus_v}` or
   `{kind, current_ma}`, plus optional `label`, an optional `operating_point_plate_V` (a number), and optional
   `grid_tangents` (a list of `{grid_V, plate_V, slope_mA_per_V}`, all required) with `grid_labels_shown`).
 - `axes` is an object with exactly the `AXIS_FIELDS` (`ox, oy, angle, x_len, y_len, x0, y0, x1, y1`) and the optional

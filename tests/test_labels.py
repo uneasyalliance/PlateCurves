@@ -10,7 +10,7 @@ from pcg.display import Background, ElementDisplay, LabelDisplay, Placement, Vis
 from pcg.document import Document
 from pcg.electrical_limits import CURRENT, POWER, VOLTAGE, DefinedLimit
 from pcg.labels import (
-    DATA_LABEL, LOAD_LINE_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL, LabelKind, LabelRef, can_hide, is_shown, limit_label,
+    LOAD_LINE_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL, LabelKind, LabelRef, can_hide, is_shown, limit_label,
     name, placement, set_background, set_placement, set_shown)
 from pcg.limit_geometry import limit_segments, nearest_limit
 from pcg.load_line_model import LoadLine
@@ -20,15 +20,15 @@ cal = AC(ox=10, oy=70, angle=0, x_len=80, y_len=65, x0=0, y0=0, x1=400, y1=100)
 # ---------------------------------------------------------------- names and what can be hidden
 assert [name(limit_label(limit.key)) for limit in (POWER, VOLTAGE, CURRENT)] == [
     "Max power curve label", "Max voltage line label", "Max current line label"]
-assert [name(r) for r in (LOAD_LINE_LABEL, DATA_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL)] == [
-    STR.LABEL_NAME_LOAD_LINE, STR.LABEL_NAME_DATA, STR.LABEL_NAME_X_TITLE, STR.LABEL_NAME_Y_TITLE]
-assert [can_hide(r) for r in (limit_label("power"), LOAD_LINE_LABEL, DATA_LABEL)] == [True] * 3
+assert [name(r) for r in (LOAD_LINE_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL)] == [
+    STR.LABEL_NAME_LOAD_LINE, STR.LABEL_NAME_X_TITLE, STR.LABEL_NAME_Y_TITLE]
+assert [can_hide(r) for r in (limit_label("power"), LOAD_LINE_LABEL)] == [True] * 2
 assert not can_hide(X_TITLE_LABEL) and not can_hide(Y_TITLE_LABEL)
 assert LabelRef(kind=LabelKind.LIMIT, key="power") == limit_label("power") != limit_label("current")
 
 # ---------------------------------------------------------------- reading and changing a label's display data
 doc = Document(axes=replace(cal), limits=limits(power=2.0), load_line=LoadLine.constant_current(current_ma=5.0))
-assert all(is_shown(doc, r) for r in (limit_label("power"), LOAD_LINE_LABEL, DATA_LABEL, X_TITLE_LABEL))
+assert all(is_shown(doc, r) for r in (limit_label("power"), LOAD_LINE_LABEL, X_TITLE_LABEL))
 assert not is_shown(doc, limit_label("voltage"))  # not defined: no label
 set_shown(doc, limit_label("power"), False)
 assert doc.limits["power"].display.visibility is Visibility.LABEL_HIDDEN and not is_shown(doc, limit_label("power"))
@@ -40,13 +40,12 @@ assert doc.limits["power"].display.visibility is Visibility.HIDDEN and not is_sh
 set_shown(doc, limit_label("voltage"), False)  # not defined: nothing happens
 assert "voltage" not in doc.limits
 set_shown(doc, LOAD_LINE_LABEL, False)
-set_shown(doc, DATA_LABEL, False)
-assert not is_shown(doc, LOAD_LINE_LABEL) and doc.load_line.label.shown is False and doc.data_label.shown is False
+assert not is_shown(doc, LOAD_LINE_LABEL) and doc.load_line.label.shown is False
 set_shown(doc, X_TITLE_LABEL, False)  # the axis titles are shown with the axes
 assert is_shown(doc, X_TITLE_LABEL) and not is_shown(Document(axes=None), X_TITLE_LABEL)
 
 moved = Placement(dx=3.0, dy=-2.0, background=Background.TRANSLUCENT)
-for ref in (limit_label("current"), LOAD_LINE_LABEL, DATA_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL):
+for ref in (limit_label("current"), LOAD_LINE_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL):
     doc = Document(axes=replace(cal), limits=limits(current=5.0), load_line=LoadLine.constant_current(current_ma=5.0))
     assert placement(doc, ref) == Placement()
     set_placement(doc, ref, moved)
@@ -55,7 +54,7 @@ for ref in (limit_label("current"), LOAD_LINE_LABEL, DATA_LABEL, X_TITLE_LABEL, 
     assert placement(doc, ref) == Placement(3.0, -2.0, Background.OPAQUE), ref
 doc = Document(axes=replace(cal), limits=limits(current=5.0), load_line=LoadLine.constant_current(current_ma=5.0))
 set_placement(doc, X_TITLE_LABEL, moved)  # only that label changes
-assert doc.axes.y_title == Placement() and doc.data_label == LabelDisplay() and doc.load_line.label == LabelDisplay()
+assert doc.axes.y_title == Placement() and doc.load_line.label == LabelDisplay()
 nothing = Document()  # a label of something that isn't there: nothing happens
 for ref in (limit_label("power"), LOAD_LINE_LABEL, X_TITLE_LABEL):
     set_placement(nothing, ref, moved)

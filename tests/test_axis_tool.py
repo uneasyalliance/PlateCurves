@@ -28,7 +28,9 @@ at.QMessageBox = types.SimpleNamespace(warning=lambda parent, title, text: MSGS.
 host = types.SimpleNamespace(
     doc=Document(), image=FakeImage(450, 450),
     image_item=types.SimpleNamespace(sceneBoundingRect=lambda: "bounds"),
-    show_message=lambda text: log.append(("status", text)),
+    show_status_message=lambda text: log.append(("status", text)),
+    show_prompt=lambda text: log.append(("prompt", text)),
+    clear_prompt=lambda: log.append(("prompt", "")),
     commit=lambda message=None: log.append(("commit", message)),
     redraw_overlays=lambda: log.append(("redraw", host.doc.axes is None or host.doc.axes.visible)),
     animate_to_fit=lambda: log.append("fit"))
@@ -79,12 +81,13 @@ def click(step, x, y, value):
 reset()
 tool.start_define()
 assert tool.picking and ("picking", True) in log and ("zoom", "low", "high", at.AUTO_ZOOM) in log, log
-assert ("status", at.DEFINE_PROMPTS[0]) in log
+assert ("prompt", at.DEFINE_PROMPTS[0]) in log
 tool.cancel(message="x")
 assert not tool.picking and ("picking", False) in log
 tool.start_define()
 tool.handle_escape()  # Esc cancels
-assert not tool.picking and ("status", STR.AXES_MSG_CANCELLED) in log
+assert not tool.picking and ("status", STR.AXES_MSG_CANCELLED) in log and log[-1] != ("prompt", "x")
+assert [e for e in log if e[0] == "prompt"][-1] == ("prompt", "")  # the prompt goes with the tool
 assert tool.handle_escape() is False  # nothing to cancel
 
 # the origin step, then X and Y by hand
@@ -234,15 +237,15 @@ def committed():
 
 start("x")  # starting: zoom in on the point, picking cursor, the warning in the message area, no circle
 assert ("picking", True) in log and ("zoom", 350.0, 400.0, at.AUTO_ZOOM) in log, log
-status = [e[1] for e in log if isinstance(e, tuple) and e[0] == "status"][0]
+status = [e[1] for e in log if isinstance(e, tuple) and e[0] == "prompt"][0]
 assert status.startswith(STR.AXIS_SELECT_NEW_PROMPT.format(name=STR.AXIS_POINT_X, warning="").rstrip())
 assert at.SELECT_NEW_WARNINGS["x"] in status
 assert [m for m in markers if m != "dropped"] == [], markers
 assert tool.select_new.cross is not None and tool.select_new.guide is not None
 start("origin")
-assert at.SELECT_NEW_WARNINGS["origin"] in [e[1] for e in log if e[0] == "status"][0] and tool.select_new.cross is None
+assert at.SELECT_NEW_WARNINGS["origin"] in [e[1] for e in log if e[0] == "prompt"][0] and tool.select_new.cross is None
 start("y")
-assert at.SELECT_NEW_WARNINGS["y"] in [e[1] for e in log if e[0] == "status"][0]
+assert at.SELECT_NEW_WARNINGS["y"] in [e[1] for e in log if e[0] == "prompt"][0]
 assert at.SELECT_NEW_WARNINGS["x"] == (
     "Adjusting the X axis reference point may change the Y axis reference point, "
     "check for best fit to underlying graph")

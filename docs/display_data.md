@@ -9,9 +9,8 @@
   (`DefinedLimit(value, display)`; `Document.limits` maps `ElectricalLimit.key` to it; an undefined limit is simply
   absent). Hiding an element hides its label too; showing it brings both back.
 - `LabelDisplay(shown, placement)` is for a label of something that is always shown: `LoadLine.label` (the Rp / Ip
-  text, belongs to the load line) and `Document.data_label` (the graph data label: today the operating point's `Vp` / `Ip`
-  values, later data from other elements; it belongs to the graph, so it is saved in `.pcg` files only and keeps its
-  place whatever happens to the operating point). The data itself stays with its element (`LoadLine.operating_point_plate_V`).
+  text, belongs to the load line). (The operating point's values are not a label: they are the data readout of the side
+  panel, see `docs/side_panel.md`.)
 - Axes: `AxisCalibration.visible` (axes with ticks and tick values are one unit) and the two title placements
   `x_title`, `y_title`. `Document.axes_hidden()` says axes exist but are hidden.
 - Saved forms: `Placement` = `{dx, dy, background}`; `ElementDisplay` = `{visibility, label: Placement}`; `LabelDisplay`
@@ -21,9 +20,6 @@
   (`LABEL_BACKGROUND_COLORS`, `LABEL_BACKGROUND_PAD`) that is a child of the text item, stacked behind it, so it moves
   and turns with the text. A label whose `Visibility` / `shown` says hidden is not drawn. The axis titles use their
   placements the same way; the tick values have no placement. Labels scale with the image (font size from the image).
-- Graph data label: `graph_data.graph_data_text(doc, operating_preview)` builds its text (None = nothing to show, so no
-  label); its default place is the upper right corner of the image (`OverlayRenderer._draw_data_label`). While the
-  operating point is being chosen the preview's values are shown. Extend the text there when other data is added.
 - Moving a label: press and hold the left button on it (`LabelDrag` in `label_drag.py`, `HOLD_MS` = 350), then drag.
   States IDLE > PENDING (button down; moving more than `QApplication.startDragDistance()` or releasing cancels it) >
   ARMED (dashed `MARKER_COLOR` outline, four-arrow pointer via `GraphView.set_moving_label`) > DRAGGING (the item

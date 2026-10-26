@@ -175,13 +175,11 @@ def limit_description(name: str, noun: str) -> str:
 
 # ---- Labels: names, commands, messages
 LABEL_NAME_LOAD_LINE = "Load line label"
-LABEL_NAME_DATA = "Graph data label"
 LABEL_NAME_X_TITLE = "X axis title"
 LABEL_NAME_Y_TITLE = "Y axis title"
 LABEL_HIDE = "Hide label"
 LABEL_BACKGROUND = "Label background"
 LABELS_ALL_BACKGROUNDS = "Change all labels background"
-GRAPH_DATA_SHOW = "Show graph data"
 LABEL_MSG_MOVED = "{label} moved."
 BACKGROUND_OPAQUE = "Opaque"
 BACKGROUND_TRANSLUCENT = "Translucent"
@@ -234,12 +232,6 @@ GRID_MSG_REMOVED = "Grid tangents removed."
 GRID_POPUP_TITLE = "Grid Tangent"
 GRID_VOLTAGE_FIELD = "Grid voltage ({unit}):"
 GRID_DONE_SELECTING = "Done selecting grid tangents"
-GRID_PROMPT_MARK = (
-        "Click on the load line to place the pin, hold Space and scroll to turn the line to follow each grid voltage "
-        "curve, then press Enter or Accept, from left to right. Esc cancels.")
-GRID_PROMPT_ONE = (
-        "Click on the load line to place the pin, hold Space and scroll to turn the line to follow the grid voltage "
-        "curve, then press Enter or Accept. Esc cancels.")
 
 # ---- Grid tangents: why the gauge can't be accepted
 GRID_TURN_FIRST = "Turn the line to follow the curve first."
@@ -294,7 +286,7 @@ GRID_PANEL_POINTS = "Points marked: {count}"
 
 # ---- Load line: readings and labels drawn on the graph
 POINT_READING = "{volts},  {ma}"  # a point on the graph, and the operating point
-LOAD_LINE_READING_CORNER = "Vp = {volts}   Ip = {ma}"
+OPERATING_READOUT = "Vp = {volts}\nIp = {ma}"  # the data readout of the side panel
 LOAD_LINE_TAG_RESISTOR = "Rp = {ra}"
 LOAD_LINE_TAG_CURRENT = "Ip = {current}"
 LIMIT_TAG_POWER = "{watts} max"

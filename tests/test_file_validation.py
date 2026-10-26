@@ -89,9 +89,8 @@ assert every.axes.x_title.background is every.axes.y_title.background is Backgro
 assert all(d.display.label.background is Background.OPAQUE for d in every.limits.values())
 assert every.limits["current"].display.visibility.value == "hidden"  # nothing else about them changes
 assert every.load_line.label.placement.background is Background.OPAQUE
-assert every.data_label.placement.background is Background.OPAQUE
 assert every.set_label_backgrounds(Background.OPAQUE) is False  # already
-assert Document().set_label_backgrounds(Background.OPAQUE) is True  # (the graph data label still changes)
+assert Document().set_label_backgrounds(Background.OPAQUE) is False  # no labels at all
 assert Document().set_label_backgrounds(Background.TRANSPARENT) is False
 
 # the operating point (just its plate voltage) is saved with the load line, only in graph files, and must be on the line
@@ -120,33 +119,25 @@ assert any("operating_point_plate_V must be a number" in p for p in validate_doc
 saved["load_line"] = {"kind": "current", "current_ma": 5.0, "operating_point_plate_V": 7.0}
 assert validate_document(saved, G) == []
 
-# the load line's label and the graph's data label (which belongs to the graph): shown or hidden, moved, backgrounds
+# the load line's label: shown or hidden, moved, backgrounds
 res.label = LabelDisplay(shown=False, placement=Placement(dx=-8.0, dy=3.5, background=Background.TRANSLUCENT))
 assert res.to_dict()["label"] == {"shown": False, "dx": -8.0, "dy": 3.5, "background": "translucent"}
 assert LoadLine.from_dict(json.loads(json.dumps(res.to_dict()))) == res
-data_label = LabelDisplay(shown=False, placement=Placement(dx=1.0, dy=2.0, background=Background.OPAQUE))
 styled = json.loads(json.dumps(Document(
-    image_path="/x.png", image_sha256="ab", axes=level, load_line=res, data_label=data_label).to_dict(G)))
-assert styled["data_label"] == {"shown": False, "dx": 1.0, "dy": 2.0, "background": "opaque"}
+    image_path="/x.png", image_sha256="ab", axes=level, load_line=res).to_dict(G)))
+assert "data_label" not in styled  # (the data readout is in the side panel, not a label)
 assert validate_document(styled, G) == []
 back = Document.from_dict(styled, G, "/a/b.pcg")
-assert back.load_line == res and back.data_label == data_label
-assert "data_label" not in Document(axes=level, data_label=data_label).to_dict(T)  # templates have no graph data
-assert Document.from_dict(dict(styled, data_label=None), G, "/a/b.pcg").data_label == LabelDisplay()
+assert back.load_line == res
 styled["load_line"]["label"] = {"dx": 5}  # only the given values; the others are the defaults
 assert validate_document(styled, G) == []
 assert Document.from_dict(styled, G, "/a/b.pcg").load_line.label == LabelDisplay(placement=Placement(dx=5.0))
 for where, junk, word in (
         ("label", {"shown": "yes"}, STR.FILE_NOT_TRUE_FALSE.format(label="shown")), ("label", {"dx": None}, "numbers"),
         ("label", {"background": 1}, "background"), ("label", [1], "object"),
-        ("label", {"visibility": "shown"}, "unexpected"),
-        ("data_label", {"shown": 0}, STR.FILE_NOT_TRUE_FALSE.format(label="data_label: shown")),
-        ("data_label", {"dy": "2"}, "numbers")):
+        ("label", {"visibility": "shown"}, "unexpected")):
     bad = json.loads(json.dumps(graph.to_dict(G)))
-    if where == "label":
-        bad["load_line"]["label"] = junk
-    else:
-        bad["data_label"] = junk
+    bad["load_line"]["label"] = junk
     problems = validate_document(bad, G)
     assert len(problems) == 1 and word in problems[0] and (where in problems[0] or "label" in problems[0]), problems
 
@@ -173,7 +164,7 @@ flat = LoadLine.constant_current(current_ma=5.0)
 assert flat.spans(1e6) and flat.current_at(7.0) == 5.0
 reading = STR.POINT_READING.format(volts=STR.volts("200.0"), ma=STR.milliamps("25.00"))
 assert res.text(level, 200.0) == reading, res.text(level, 200.0)
-assert res.corner_text(level, 200.0) == STR.LOAD_LINE_READING_CORNER.format(volts=STR.volts("200.0"),
+assert res.readout_text(level, 200.0) == STR.OPERATING_READOUT.format(volts=STR.volts("200.0"),
         ma=STR.milliamps("25.00"))
 assert LoadLine.resistor(ra_kohm=2.0, b_plus_v=1000.0).visible_part(level) is None  # all above the plot
 assert LoadLine.constant_current(current_ma=500.0).visible_part(level) is None  # above the plot

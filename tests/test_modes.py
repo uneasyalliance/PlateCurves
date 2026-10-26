@@ -14,7 +14,7 @@ from pcg.display import Background, Visibility
 from pcg.document import Document
 from pcg.electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE
 from pcg.filekinds import GRAPH_FILE, TEMPLATE_FILE
-from pcg.labels import DATA_LABEL, LOAD_LINE_LABEL, X_TITLE_LABEL, limit_label
+from pcg.labels import LOAD_LINE_LABEL, X_TITLE_LABEL, limit_label
 from pcg.load_line_model import LoadLine
 from pcg.modes import MenuState, mode_for
 from pcg.mode_id import ModeId
@@ -128,7 +128,7 @@ assert graph(S.LOAD_LINE, limits=limits(power=2.0, hidden=("power",)), axes_visi
             (limit_text("show", "power"), True, False), None,
     (limit_text("define", "voltage"), True, None), (limit_text("show", "voltage"), False, True), None,
     (limit_text("define", "current"), True, None), (limit_text("show", "current"), False, True), None,
-    (STR.GRAPH_DATA_SHOW, False, True), (STR.LABELS_ALL_BACKGROUNDS, True, None)]
+    (STR.LABELS_ALL_BACKGROUNDS, True, None)]
 print("menu states: ok")
 
 # Graph > Change all labels background: a submenu with the three backgrounds
@@ -137,7 +137,7 @@ assert entry.text == STR.LABELS_ALL_BACKGROUNDS and entry.slot is None and entry
 assert [e.text for e in entry.items] == [STR.BACKGROUND_OPAQUE, STR.BACKGROUND_TRANSLUCENT,
         STR.BACKGROUND_TRANSPARENT]
 h = make_host(S.LOAD_LINE, limits=limits(power=2.0))
-h.show_message = lambda text: None
+h.show_status_message = lambda text: None
 sub_entries = [e for e in h.mode.graph_menu_entries() if e and e.items][0].items
 sub_entries[0].slot()
 assert POWER.defined(h.doc).display.label.background.value == "opaque"
@@ -147,7 +147,7 @@ sub_entries[0].slot()  # nothing to change: no edit
 assert len(h.committed) == 1
 h = make_host(S.TEMPLATE)
 h.shown = []
-h.show_message = h.shown.append
+h.show_status_message = h.shown.append
 h.mode.set_all_label_backgrounds(modes.Background.TRANSPARENT)  # (they are transparent already)
 assert h.shown == [STR.LABELS_MSG_BACKGROUNDS_ALREADY.format(background="transparent")] and h.committed == []
 h = make_host(S.TEMPLATE, axes=None)
@@ -269,7 +269,7 @@ print("context menu: ok")
 # ---------------------------------------------------------------- label menus, limit menus, graph data
 def labeled(mode_id=S.LOAD_LINE, **kw):
     h = make_host(mode_id, **kw)
-    h.show_message = lambda text: None
+    h.show_status_message = lambda text: None
     return h
 
 
@@ -368,23 +368,6 @@ power_curve = cal.to_image(volts=200, ma=1000.0 * 5.0 / 200)  # the max power cu
 h = labeled(limits=limits(power=5.0))
 assert texts(h.mode.context_menu_entries((power_curve[0], power_curve[1] + 2)))[0] == limit_text("hide", "power")
 
-# the graph data label: Show graph data in the Graph menu (and so in the general menu), only in Load Line mode
-h = labeled(load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0))
-item = [e for e in h.mode.graph_menu_entries() if e and e.text == STR.GRAPH_DATA_SHOW][0]
-assert (item.enabled, item.checked) == (False, True)  # nothing to show yet
-h.doc.load_line.operating_point_plate_V = h.doc.load_line.volts_at_ma(plate_mA=40.0)
-item = [e for e in h.mode.context_menu_entries(FAR) if e and e.text == STR.GRAPH_DATA_SHOW][0]
-assert (item.enabled, item.checked) == (True, True)
-item.slot()
-assert h.doc.data_label.shown is False and h.committed == ["Graph data label hidden."]
-item = [e for e in h.mode.graph_menu_entries() if e and e.text == STR.GRAPH_DATA_SHOW][0]
-assert (item.enabled, item.checked) == (True, False)
-item.slot()
-assert h.doc.data_label.shown is True and h.committed[-1] == "Graph data label shown."
-h.label_under = DATA_LABEL
-h.mode.context_menu_entries(FAR)[0].slot()  # its own menu hides it too
-assert h.doc.data_label.shown is False
-assert not [e for e in labeled(S.TEMPLATE).mode.graph_menu_entries() if e and e.text == STR.GRAPH_DATA_SHOW]
 print("label menus: ok")
 
 

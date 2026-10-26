@@ -1,8 +1,7 @@
-"""The small panel in the top right corner of the view that is shown while grid tangents are marked: what
+"""The panel that is shown in the instructions section of the side panel while grid tangents are marked: what
 to do, the controls of the tangent gauge as a table, how many points there are so far, and Cancel, Done and Accept
-buttons. It is a child of the view itself (not of its viewport, which Qt scrolls together with its children when the
-picture is panned or zoomed, taking the panel away) and not a window, so it never takes the keyboard from the view (Esc
-and Enter keep working); its buttons don't take focus either. It follows the view's size changes.
+buttons. It is not a window, and its buttons don't take focus, so it never takes the keyboard from the view (Esc
+and Enter keep working).
 
 Look: a frame and title band in the marker blue, so it stands out from the picture. The buttons are the system's own,
 with Accept as the default button (what Enter does); Accept is disabled while something keeps the gauge from being
@@ -59,8 +58,6 @@ STEP_COLUMNS = [
                 [("\u21ba", "rotate", 1), ("\u21bb", "rotate", -1)],
                 "\u2191 \u2193",
                 STR.GRID_PANEL_TURN_MOUSE)]
-PANEL_MARGIN = 12  # pixels from the top and right edges of the view
-PANEL_WIDTH = 320
 ACCENT = MARKER_COLOR.name()  # "#0078ff"
 PANEL_STYLE = (
         f"QFrame#gridPanel {{ background-color: #fbfdff; border: 2px solid {ACCENT}; }}"
@@ -75,18 +72,17 @@ PANEL_STYLE = (
 class GridPanel(QFrame):
     def __init__(
             self,
+            parent: QWidget,
             view: GraphView,
             on_cancel: Callable[[], None],
             on_done: Callable[[], None],
             on_accept: Callable[[], None],
             on_step: Callable[[str, int, bool], None]) -> None:
-        super().__init__(view)
+        super().__init__(parent)
         self._view = view
         self.setFocusProxy(view)  # whatever would take the keyboard here passes it to the view
-        view.resized.connect(self.place)
         self.setObjectName("gridPanel")
         self.setAutoFillBackground(True)
-        self.setFixedWidth(PANEL_WIDTH)
         self.setStyleSheet(PANEL_STYLE)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(2, 2, 2, 2)  # (inside the frame's border)
@@ -182,9 +178,6 @@ class GridPanel(QFrame):
             self._problem.setStyleSheet(f"color: {color}; font-weight: bold;")
             self._problem.setText(text)
 
-        if self.isVisible():
-            self.place()
-
     def _pressed(self, action: Callable[..., None], *args: object) -> None:
         """A button was pressed: do its action, and keep the keyboard with the view (the buttons never take it)."""
         action(*args)
@@ -203,27 +196,10 @@ class GridPanel(QFrame):
         self._done.setVisible(kind == MARK)
         self._count.setVisible(kind == MARK)
         self.set_count(count)
-        self.place()
         self.show()
-        self.raise_()
 
     def hide_panel(self) -> None:
         self.hide()
 
     def set_count(self, count: int) -> None:
         self._count.setText(STR.GRID_PANEL_POINTS.format(count=count))
-
-    def place(self) -> None:
-        """Put the panel in the top right corner of the view's viewport (also called when the view is resized). Its
-        height is what its wrapped texts need at this width (adjustSize alone cuts them off)."""
-        layout = self.layout()
-        assert layout is not None
-        inner = self._body.layout()
-        assert inner is not None
-        inner.invalidate()  # (a text shown or hidden changes the sizes the layouts remembered)
-        inner.activate()
-        layout.invalidate()
-        layout.activate()
-        self.resize(PANEL_WIDTH, layout.totalHeightForWidth(PANEL_WIDTH))
-        area = self._view.viewport().geometry()  # (in the view's coordinates: beside any scroll bar)
-        self.move(max(area.left(), area.right() + 1 - self.width() - PANEL_MARGIN), area.top() + PANEL_MARGIN)

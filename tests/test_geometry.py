@@ -29,6 +29,10 @@ w, h = geometry.default_window_size(available_width=1000, available_height=1000)
 assert (w, h) == (1000, 750), (w, h)  # 4:3, but no wider than the screen
 w, h = geometry.default_window_size(available_width=3000, available_height=1032)
 assert (w, h) == (1333, 1000), (w, h)
+w, h = geometry.default_window_size(available_width=3000, available_height=1032, side_width=340)
+assert (w, h) == (1333 + 340, 1000), (w, h)  # the graph area keeps its size: the window grows by the side panel
+w, h = geometry.default_window_size(available_width=1000, available_height=1000, side_width=340)
+assert (w, h) == (1000, 495), (w, h)  # no room for both: the graph gets narrower (660 wide, 4:3), the panel stays
 x, y = geometry.popup_position(point=(500, 500), size=(100, 50), area=(0, 0, 1000, 1000), clearance=20)
 assert (x, y) == (520, 430)  # above and to the right
 x, y = geometry.popup_position(point=(950, 20), size=(100, 50), area=(0, 0, 1000, 1000), clearance=20)

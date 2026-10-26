@@ -41,6 +41,7 @@ from .files import (
         report_display_error,
         write_document)
 from .geometry import default_window_size
+from .graph_data import graph_data_text
 from .graph_view import GraphView
 from .help_text import keyboard_help_rows, mouse_help_rows
 from .label_drag import LabelDrag
@@ -49,8 +50,10 @@ from .mode_id import ModeId
 from .modes import EmptyMode, mode_for
 from .overlay import OverlayRenderer
 from .recent import RecentFiles
+from .side_panel import SIDE_PANEL_WIDTH, SidePanel, with_side_panel
 from .style import Z_IMAGE
 
+MIN_GRAPH_WIDTH = 400  # narrowest the graph area can get when the window is made narrower
 MENU_ZOOM_STEP = 1.25  # View > Zoom in multiplies the zoom by this, Zoom out divides by it
 
 
@@ -67,7 +70,9 @@ class MainWindow(QMainWindow):
 
         self.scene = QGraphicsScene(self)
         self.view = GraphView(self.scene)
-        self.setCentralWidget(self.view)
+        self.side_panel = SidePanel()  # the data readout and the instructions, right of the graph
+        self.view.setMinimumWidth(MIN_GRAPH_WIDTH)
+        self.setCentralWidget(with_side_panel(view=self.view, side=self.side_panel))
         self.overlay = OverlayRenderer(self.scene)  # draws axes, load line and max power curve
         self.label_drag = LabelDrag(self)  # moving a label by press-and-hold, then drag
         self.view.label_drag = self.label_drag
@@ -92,24 +97,35 @@ class MainWindow(QMainWindow):
     def mode_id(self) -> ModeId:
         return self.mode.mode_id
 
-    def show_message(self, text: str) -> None:
+    def show_status_message(self, text: str) -> None:
+        """An informational message (what happened, what is wrong): on the status line."""
         self.statusBar().showMessage(text)
+
+    def show_prompt(self, text: str) -> None:
+        """What the user is asked to do now (click here, Esc cancels): in the instructions section of the side panel."""
+        self.side_panel.show_prompt(text)
+
+    def clear_prompt(self) -> None:
+        self.side_panel.clear_prompt()
 
     def commit(self, message: str | None = None) -> None:
         """Finish an edit command: redraw the overlays, mark the document modified, and show
         an optional status message."""
+        self.clear_prompt()
         self.redraw_overlays()
         self.set_modified(True)
         if message:
             self.statusBar().showMessage(message)
 
     def redraw_overlays(self) -> None:
+        preview = self.mode.operating_preview()
+        self.side_panel.set_readout(graph_data_text(doc=self.doc, operating_preview=preview))
         self.overlay.redraw(
                 doc=self.doc,
                 image=self.image,
                 axes_forced=self.mode.axes_forced(),
                 load_line_highlighted=self.mode.load_line_highlighted(),
-                operating_preview=self.mode.operating_preview(),
+                operating_preview=preview,
                 operating_hidden=self.mode.operating_hidden(),
                 grid_labels_forced=self.mode.grid_labels_forced(),
                 gauge=self.mode.grid_gauge())
@@ -164,6 +180,7 @@ class MainWindow(QMainWindow):
         self.image = None
         self.image_item = None
         self.doc = Document()
+        self.side_panel.set_readout(None)
         self.set_mode(ModeId.EMPTY)
         self._update_title()
         self.statusBar().showMessage(STR.MSG_EMPTY)
@@ -176,6 +193,7 @@ class MainWindow(QMainWindow):
 
     def set_mode(self, mode_id: ModeId) -> None:
         self.mode.leave()
+        self.clear_prompt()
         self.mode = mode_for(mode_id, self)
         self._update_menu_state()
 
@@ -232,7 +250,8 @@ class MainWindow(QMainWindow):
         screen = QApplication.primaryScreen().availableGeometry()
         w, h = default_window_size(
                 available_width=screen.width(),
-                available_height=screen.height())
+                available_height=screen.height(),
+                side_width=SIDE_PANEL_WIDTH)
         left = screen.x() + (screen.width() - w) // 2
         top = screen.y() + WINDOW_FRAME_HEIGHT + (screen.height() - WINDOW_FRAME_HEIGHT - h) // 2
         self.setGeometry(QRect(left, top, w, h))
