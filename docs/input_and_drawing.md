@@ -1,0 +1,40 @@
+# Input behavior (native feel on macOS, Linux, Windows)
+- Wheel / trackpad swipe: scroll. Shift+wheel: horizontal. Ctrl+wheel (Cmd on macOS) and
+  trackpad pinch: zoom, limited to 1/4 to 10 times the baseline size. Arrow keys / Page keys
+  scroll (except during a grid tangent session). Pan by grabbing only with Space+drag; dragging without Space does
+  not pan. Qt maps the Mac Cmd key to `ControlModifier` (physical Ctrl is `MetaModifier`).
+- A plain click picks points while a multi-step operation (defining axes) asks for them.
+- Defining axes animates the view (about 1 s each, `AUTO_ZOOM` = 5x the fit size) to where the next point is
+  expected: the image's bottom left corner flush with the window's for the origin; right edge flush, level with the
+  origin, for the X point; top edge flush, above the origin, for the Y point (`anchored_center`; this does not follow
+  the tilt, on purpose). Esc keeps the current zoom/pan; finishing zooms back to fit the image. Wheel, Space+drag or
+  zoom commands interrupt it; clicks during it are ignored. Each picked point is shown as a circle with full-diameter
+  cross-hairs (children of the circle, so they share its lifetime).
+- The X point is used as clicked (it sets the tilt). The Y point **snaps** onto the line through
+  the origin at right angles to the X axis: after the X point, a thin guide line (image-sized,
+  marker color) is drawn along that line and a line across it, parallel to the X axis and also
+  image-sized, follows the pointer at the snapped position (`DefineAxesTool._start_snap_guide`,
+  `hover`); a click is projected onto the guide, the marker and popup go to the snapped
+  point, and `y_len` is the signed distance along it. Both lines are temp items (removed with the
+  markers).
+- Minimum axis length: `MIN_AXIS_FRACTION` = 20% of the image width (X) or height (Y). The cursor
+  cannot be stopped, so over a too-short spot the picking cursor becomes the "not allowed" pointer
+  (`GraphView.set_blocked`), and a click shows `AXIS_TOO_SHORT` and picks nothing. The limit is
+  applied only when defining, not when loading files.
+- The window always opens 4:3, as tall as the main screen's usable area allows
+  (`default_window_size`), centered. Its size and position are deliberately not saved.
+- Point-picking uses a custom crosshair cursor (thin dark line with a light edge), `PICK_CURSOR_SIZE`
+  (127, odd) screen pixels across on every platform. The picked-point circle (with
+  full-diameter cross-hairs, ignoring view transformations) is `MARKER_SIZE` (49, odd) at any zoom; nothing about the
+  size depends on the image, font or window. The value popups are placed above and to the right of the picked point,
+  clear of its marker (`popup_position`: flips left/below when there is no room).
+- Hover inside the plot rectangle (`AxisCalibration.contains`) shows a fixed-decimals "V / I" tooltip.
+- Help menu: About, Mouse, Keyboard (two-column tables, Esc closes, text matches the platform
+  running).
+
+
+# Drawing details
+- The electrical limits (power curve, voltage and current lines) and load line are clipped to the (possibly tilted) plot
+  rectangle; their labels are not clipped but kept on the image. Axis ticks point away from the plot, perpendicular to
+  each axis; tick labels stay upright; the X and Y titles are rotated to run along their axes. Load line labels:
+  `Rp = {} kΩ` and `Ip = {} mA`. Load line width 2 px, bright blue; axes use cosmetic pens.

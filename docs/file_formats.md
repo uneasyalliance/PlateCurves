@@ -1,0 +1,28 @@
+# File formats (JSON, image not embedded)
+- A load line must show on the graph: `LoadLine.is_visible(axes)` (a visible part at least `MIN_VISIBLE_PIXELS` long
+  whose middle is strictly inside the plot, so not along an edge or touching a corner). The draw popups refuse such a
+  line through `ask_numbers(check=)` (`LoadLineTool._off_graph_problem`), and `validate_document` reports a loaded one
+  as "the load line is completely off the graph".
+- A load line graph (`.pcg`) is never saved without a DC load line: Save and Save As stay available, but
+  `mode.save_problem()` (Load Line mode: `NO_LOAD_LINE_TO_SAVE`, a `SaveProblem(reason, hint)`) makes the window show a
+  "Cannot save" popup first and write nothing. Any change in Load Line mode (including show / hide) counts, so
+  closing, quitting or opening another file asks "... has been modified, but can't be saved without a DC load line.
+  Discard your changes?" (Discard / Cancel only); an unmodified graph closes without a question. Template files can't
+  be edited after they are opened (to change a template, define a new one from the image).
+- Axes are required: `validate_document` rejects a template or `.pcg` with no / null `axes` ("the file has no axis
+  definitions"), so Load Line mode is never entered without axes (`LoadLineMode.__init__` asserts it, and the mode has
+  no "no axes" branches). A template without axes can't be saved (Save and Save As are grayed out).
+- Files are written as standard indented JSON (`json.dump(..., indent=2)` plus a final newline), not in the project's
+  own code layout style; the reader ignores whitespace.
+- Required: `format`, `version`, `image_path`, `image_sha256`, `axes`. Everything else defaults to the
+  fresh `Document()` value when missing: `max_power`, `max_voltage`, `max_current` (null = not defined, else an object:
+  the value as `watts` / `plate_V` / `plate_mA`, plus optional `visibility` and `label`, see `docs/display_data.md`);
+  `.pcg` also `template_path`, `data_label` (a label display), `load_line` (`{kind, ra_kohm, b_plus_v}` or
+  `{kind, current_ma}`, plus optional `label`, an optional `operating_point_plate_V` (a number), and optional
+  `grid_tangents` (a list of `{grid_V, plate_V, slope_mA_per_V}`, all required) with `grid_labels_shown`).
+- `axes` is an object with exactly the `AXIS_FIELDS` (`ox, oy, angle, x_len, y_len, x0, y0, x1, y1`) and the optional
+  `visible` (true / false), `x_title` and `y_title` (placements).
+- Unrecognized fields are ignored, **except** anything image-like (embedded image data) is
+  invalid. The image is loaded only from the stored path and checked against its SHA-256.
+- Problems are reported in detail (missing data, wrong types, wrong file kind, load line without
+  axes, an operating point or grid tangent that is not on its load line).

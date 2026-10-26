@@ -1,0 +1,97 @@
+# Grid tangents (Load Line mode)
+Nomenclature (user's): "grid tangent" is the feature everywhere (menus, messages, file keys, code); the electrical
+quantity stays "grid voltage" (popup field "Grid voltage (V):", `grid_V`, "the grid voltage curve" on the image).
+
+## Data and rules
+- `LoadLine.grid_tangents: list[GridTangent]` (`grid_V`, `plate_V`, `slope_mA_per_V`: all three required and finite;
+  the slope of the plate curve at that point of the load line, in data units; the current is computed from the line,
+  never stored) ordered by increasing plate voltage, and `grid_labels_shown` (default False). Saved in `load_line` as
+  `grid_tangents` / `grid_labels_shown` only when there are points. They are valid for that line only, so they go with
+  it (no warning). Validation: every point on the line (`spans`), plate voltages strictly increase, grid voltages
+  strictly decrease (`grid_rules.order_problem`); the minimum screen spacing is not checked when reading a file.
+- Rule (`grid_rules`, Qt-free): going right along a load line the grid voltage falls, so grid voltages strictly decrease
+  as plate voltages increase; `allowed_range` / `grid_problem` (text like "Must be between -2 V and -4 V.") /
+  `same_place` / `suggested_grid_V` / `with_point`. `skip` leaves out the point being moved.
+
+## Sessions and menus
+- Load Line > "Mark grid tangents..." (a load line exists) becomes "Done marking grid tangents" while marking, plus
+  "Cancel marking grid tangents". Marking picks points left to right, at least one tick width apart. Each accept opens
+  a popup up and to the right of the point (empty box for the first two points, then the last step is pre-filled;
+  buttons OK, "Done selecting grid tangents", Cancel). Ctrl/Cmd + Enter or Done keeps the session's points; Esc or
+  Cancel discards them (a new session replaces the old points). While marking, the operating dot is hidden and the
+  grid labels are forced on; the labels flag is set to False when marking ends.
+- Afterwards: right-click a tick = "Move this grid tangent" (a one-click session: the gauge starts at the stored
+  tangent and has to be turned again; the point stays between its neighbours and keeps its voltage) and "Remove this
+  grid tangent". Right-click the load line = "Mark grid tangents..." while there are no grid tangents, else "Add grid
+  tangent here" (a one-click session: the gauge starts at the clicked place, the line has to be turned, and after the
+  accept the popup appears, empty, showing the allowed range). A tick and the operating dot in reach together give one
+  combined menu (operating items, separator, tick items). Load Line > "Remove grid tangents". There is no editing of a
+  voltage: remove and add the point again.
+- While a session runs (marking, moving or adding) only View, Help, Done / Cancel and Quit work (Quit cancels first),
+  and the right-click menu is off. `MenuState.busy` makes `AppMenus._set_busy` gray out File (except Quit), Open Recent
+  and the Graph menu.
+- Marking does not zoom or move the view; the user zooms with the View commands. A toggle or other aid for seeing the
+  labels while zoomed in is still open. The pointer is the standard arrow (`set_picking(arrow_cursor=True)`).
+
+## The panel (`grid_panel.py`)
+- `GridPanel(view, ...)` is a child of the view itself, NOT of its viewport (Qt scrolls the viewport's children along
+  with the picture, which took the panel out of sight); `GraphView.resized` repositions it (top right of the viewport).
+  `show_panel(count, kind)` with kind `MARK` / `ADD` / `MOVE` sets its own title and help text; marking has Cancel, Done
+  and Accept plus the "Points marked" count, adding and moving have only Cancel and Accept.
+- The panel is a table: columns Slide | Turn; rows Panel (step buttons), Keys, Mouse ("click or drag" | "hold Space,
+  scroll"). A line above the buttons says what keeps the gauge from being accepted (`set_problem`, which also disables
+  Accept). Accept is the default button. Look: marker-blue frame and title band, system buttons (a stylesheet on a
+  button flattens it). Its height comes from `layout.totalHeightForWidth` after invalidating the nested layouts
+  (`adjustSize` cut the text off, and stale layout sizes made the panel jump when the problem line hid).
+- The panel and its buttons never keep the keyboard: buttons have `NoFocus`, the panel and the buttons have the view as
+  focus proxy, and `GraphView.focus_view` is called at the start of every session, after the grid-voltage popup and
+  after each panel button press.
+
+## The tangent gauge (user's name for it)
+- While a grid tangent is picked, a long thin line in orange (`GAUGE_COLOR`, as wide as the load line, with a pale
+  translucent band `GAUGE_HALO_*` under it as a separate item so it shows on black curves; `GAUGE_FRACTION` = 40% of
+  the view's shorter side, at least `GAUGE_LEAST`; a `GAUGE_GAP` gap in the middle) is drawn through the place where the
+  crossing would go (the center, "the pin"); the user slides it along the load line and turns it to lie along the
+  plate curve (`mode.grid_gauge()`, `redraw(gauge=)`; it stays when the pointer leaves and goes when the session ends).
+- Controls (user's choices): a mouse press on the view puts the pin at the nearest point of the load line and dragging
+  slides it (`GraphView.clicked` / `dragged` -> `mode.on_click / on_drag` -> `GridTool.pin`); Space + scroll turns the
+  line about the pin (`GraphView.wheelEvent` while `_space_down`, `WHEEL_DEGREES` = 0.25 per notch, trackpad momentum
+  ignored; Space + drag still pans); the arrow keys (left / right slide, up / down turn) and the panel's step buttons
+  (held down they repeat) move it in steps of `STEP_PIXELS` = 0.5 screen pixels (a turn step moves the line's ends that
+  far, `gauge_geometry.end_step`), Shift = `FAST` (10) times. `GraphView.viewport_point` uses the float
+  `viewportTransform`, not `mapFromScene`, because half-pixel steps must not round away. Plain pointer movement does
+  nothing. There are no modes, Tab, right-click or Ctrl/Cmd mouse behavior and no rotate gesture.
+- ACCEPT: Enter or the panel's Accept button (`GridTool.accept`; a click on the view does not accept). DONE (marking):
+  Ctrl/Cmd + Enter or the Done button (`handle_enter(finish=True)`). Esc cancels.
+- `GridTool.problem()` says why the gauge can't be accepted ((text, is_hint) or None): not to the right of the last
+  tangent / too close / same place / between neighbours (moving), in red; and "Turn the line to follow the curve
+  first." (`TURN_FIRST`, a hint in orange) until the angle was adjusted for this point (`_adjusted`). The panel shows it
+  and disables Accept; accepting anyway (Enter) shows the text in the status line.
+- The angle left by the previous crossing is carried over only as the starting position (the first starts at right
+  angles to the load line); every tangent has to be turned. In a marking session the next pin starts a rough guess to
+  the right (`_next_center`): `FIRST_GUESS` = 5% along the visible line for the first, `FIRST_GAP` = 7.5% of the line
+  right of the first for the second, then `GAP_GROWTH` = 1.15 times the last gap, never nearer than `MIN_GAP_PIXELS`,
+  never beyond the right end. Add starts at the right-clicked place; Move starts at the stored tangent.
+- `gauge_geometry` (Qt-free): the angle `theta` is the picture angle in (-90, 90]; `slope_of / theta_of` convert with
+  the axis calibration (tilted and unequally scaled axes), and the gauge is kept within `GAUGE_LIMIT` = 89 degrees of
+  the volts axis (a plate curve is never vertical). No readout of the angle (the user asked for none).
+
+## Drawing
+- `OverlayRenderer._draw_grid_tangents`, `redraw(operating_hidden=, grid_labels_forced=)`: a tick across the line,
+  `GRID_TICK_LENGTH` (1.5 x the operating dot) screen pixels, `Z_GRID_TICK`, the same size at any zoom
+  (`ItemIgnoresTransformations`). A label (value only, `{:g}`, `GRID_LABEL_PIXELS` = 20 screen px, load line color,
+  transparent, not movable, not hit-tested, not a `LabelRef`) past the tick's upper end, along the tick but tilted at
+  most `MAX_LABEL_TILT` (67.5 degrees; a constant current line gets north-northeast text); `grid_geometry` does the
+  directions. Menu: "Show grid tangent labels" (checkable; Load Line menu and the load line's right-click menu, present
+  only when there are grid tangents) and "Remove grid tangents".
+
+## Code
+- `GridTool` (`grid_tool.py`, owned by `LoadLineMode.grid_tool`) has the states IDLE / MARKING / MOVING / ADDING
+  (`active` = any session, and so is `busy`; ADDING is the one-click session of "Add grid tangent here", started by
+  `start_add(here)`). While a session runs the mode's `menu_state()` is the busy one, `_menu_blocked()` and
+  `can_save_as()` say no, clicks go to `GridTool.on_click`, and the operating dot is hidden and the labels forced via
+  `mode.operating_hidden()` / `mode.grid_labels_forced()` into `redraw`. Esc (`handle_escape`) and Enter
+  (`handle_enter`, from `MainWindow.keyPressEvent`) end a session; `reset()` (scene cleared, mode left, window
+  closing) drops it quietly, restoring the earlier points. The popup is `dialogs.ask_numbers_or_extra` (`ask_numbers`
+  is a wrapper) with the extra button "Done selecting grid tangents"; screen spacing is checked in viewport pixels
+  (`GRID_TICK_LENGTH`), same-place with `grid_rules.same_place`. The panel is created on first use (`make_panel`).
