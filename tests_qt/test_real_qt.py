@@ -329,29 +329,47 @@ print("number popup warning: ok")
 one_of_seen = []
 
 
-def drive_one_of(index, text):
+def drive_one_of(steps):
+    """Type `steps` ((box, text) pairs) into the popup, noting after each the boxes' enabled states and texts, then
+    press OK if it is enabled, or cancel."""
     def act():
         dlg = QApplication.activeModalWidget()
         edits = dlg.findChildren(QLineEdit)
-        edits[index].setText(text)
         ok = dlg.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Ok)
-        one_of_seen.append(([e.isEnabled() for e in edits], ok.isEnabled()))
+        one_of_seen.append(([e.text() for e in edits], [e.isEnabled() for e in edits], ok.isEnabled()))
+        for index, text in steps:
+            edits[index].setText(text)
+            one_of_seen.append(([e.text() for e in edits], [e.isEnabled() for e in edits], ok.isEnabled()))
         if ok.isEnabled():
             ok.click()
         else:
-            edits[index].setText("")
-            one_of_seen.append(([e.isEnabled() for e in edits], ok.isEnabled()))
             dlg.reject()
     QTimer.singleShot(0, act)
 
 
-one_of_boxes = [("Rk:", "hint", True), ("Ib:", "hint", False), ("Ec:", "hint", True)]
-drive_one_of(2, "-3")
-assert dialogs.ask_one_of(parent=win, title="t", note="n", fields=one_of_boxes, check=lambda i, v: None) == (2, -3.0)
-drive_one_of(0, "9")
-assert dialogs.ask_one_of(parent=win, title="t", note="n", fields=one_of_boxes, check=lambda i, v: "no") is None
-assert one_of_seen == [([False, False, True], True), ([True, False, False], False), ([True, False, True], False)], \
-    one_of_seen
+one_of_boxes = [("Rk:", "hint", True, "0.5"), ("Ib:", "hint", False, "8"), ("Ec:", "hint", True, "-3")]
+
+
+def follow(index, value):
+    return ["0.4", "9", "-3.6"]
+
+
+# changing the grid voltage: the others gray out and show what would follow; OK works
+drive_one_of([(2, "-3.6")])
+answer = dialogs.ask_one_of(
+        parent=win, title="t", note="n", fields=one_of_boxes, check=lambda i, v: None, others=follow)
+assert answer == (2, -3.6), answer
+assert one_of_seen == [(["0.5", "8", "-3"], [True, False, True], False),
+                       (["0.4", "9", "-3.6"], [False, False, True], True)], one_of_seen
+# changing it back, or clearing it, brings the others back; a refused value keeps OK off
+one_of_seen.clear()
+drive_one_of([(0, "0.7"), (0, ""), (0, "0.6")])
+answer = dialogs.ask_one_of(
+        parent=win, title="t", note="n", fields=one_of_boxes, check=lambda i, v: "no", others=follow)
+assert answer is None
+assert one_of_seen[1:] == [(["0.7", "8", "-3"], [True, False, False], False),
+                           (["", "8", "-3"], [True, False, True], False),
+                           (["0.6", "8", "-3"], [True, False, False], False)], one_of_seen
 print("operating point popup: ok")
 
 # the number boxes take at most 3 significant figures: the fourth key does nothing, and nor does a letter

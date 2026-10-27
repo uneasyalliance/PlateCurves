@@ -20,9 +20,13 @@
   - Load Line > "Set operating point by parameters..." and, right-click on the dot, "Edit operating point...": the popup
     "Set Operating Point" (`dialogs.ask_one_of`) has three boxes, "Cathode resistor", "Plate current" and "Grid
     voltage". Needs at least `grid_rules.MIN_TANGENTS` = 2 grid tangents (otherwise grayed out: only the graphical
-    methods are left). The user fills in ONE: while a box has text the others are grayed out (and return when it is
-    cleared). Each box shows the range the grid tangents allow, in gray (e.g. "-4 V to -2.5 mV"), plus the present
-    value of an existing operating point ("now ..."); a value outside the range shows a red warning and OK is refused.
+    methods are left). The boxes open with the present values of the operating point (in the units of the labels, 3
+    significant figures; empty if there is no point yet). The user changes ONE: it becomes the active box and the others
+    are grayed out; while it holds a valid number they show the values that number would give (`results` in
+    `LoadLineTool.ask_operating_by_parameters`, passed to the popup as `others`). Changing it back to its starting text,
+    or clearing it, brings the others back (a cleared box stays empty so that something new can be typed). OK is
+    enabled only for a changed box with a valid value. Each box shows the range the grid tangents allow, in gray (e.g.
+    "-4 V to -2.5 mV"); a value outside the range shows a red warning and OK is refused.
     The Plate current box is always grayed on a constant current line. `pcg/operating_params.py` (Qt-free) finds the
     plate voltage: Ib from `volts_at_ma`; Ec by inverting the piecewise-linear interpolation between adjacent
     tangents; Rk = -Ec / Ib by solving it per tangent segment (Rk rises steadily along the line, so there is one

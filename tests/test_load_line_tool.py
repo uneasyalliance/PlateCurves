@@ -195,9 +195,14 @@ assert h.doc.load_line.operating_point_plate_V == 220.0  # (Ib 40 mA is at 220 V
 llt.ask_one_of = lambda **k: (2, -4.0)  # Ec -4 V: halfway between the tangents
 mode.set_operating_point_by_parameters()
 assert h.doc.load_line.operating_point_plate_V == 180.0 and h.status[-1].startswith("Operating point set")
-llt.ask_one_of = lambda **k: None  # cancelled
+llt.ask_one_of = lambda **k: asked.append(k)  # cancelled (None)
 mode.set_operating_point_by_parameters()
 assert h.doc.load_line.operating_point_plate_V == 180.0
+fields, follow = asked[-1]["fields"], asked[-1]["others"]
+assert [f[3] for f in fields] == ["0.0667", "60", "-4"], fields  # the present values: Rk, Ib, Ec
+assert follow(2, -3.0) == ["0.0375", "80", "-3"]  # Ec -3 V is at 140 V: Ib 80 mA, Rk 3 V / 80 mA
+assert follow(1, 70.0) == ["0.05", "70", "-3.5"], follow(1, 70.0)
+assert follow(2, -9.0) == ["0.0667", "60", "-4"]  # a value out of range: the starting texts
 h.doc.load_line.grid_tangents.clear()
 h2 = operating_host(LoadLine.constant_current(current_ma=5.0))
 h2.doc.load_line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1),

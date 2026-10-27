@@ -219,10 +219,8 @@ class LoadLineTool:
         for parameter, label, unit, show, now in parameters:
             span = operating_params.value_range(line, parameter)
             hint = "" if span is None else self._range_hint(span, show)
-            if span is not None and now is not None:
-                hint = STR.OPERATING_PARAM_NOW.format(range=hint, value=show(now))
-
-            fields.append((label.format(unit=unit), hint, span is not None))
+            start = "" if now is None else STR.significant(now)  # (in the unit of the label)
+            fields.append((label.format(unit=unit), hint, span is not None, start))
 
         def outside(index: int, value: float) -> str | None:
             if operating_params.plate_V_for(line, parameters[index][0], value) is not None:
@@ -233,12 +231,25 @@ class LoadLineTool:
             assert span is not None
             return STR.OPERATING_PARAM_OUTSIDE.format(range=self._range_hint(span, show))
 
+        def results(index: int, value: float) -> list[str]:
+            """What every box would show if box `index` had this value."""
+            plate_V = operating_params.plate_V_for(line, parameters[index][0], value)
+            grid_V = None if plate_V is None else operating_params.grid_bias_at(line, plate_V)
+            if plate_V is None or grid_V is None:
+                return [field[3] for field in fields]
+
+            current = line.current_at(plate_V)
+            rk = -grid_V / current if current > 0 else None
+            return [fields[position][3] if number is None else STR.significant(number)
+                    for position, number in enumerate((rk, current, grid_V))]
+
         answer = ask_one_of(
                 parent=self.host,
                 title=STR.OPERATING_PARAMS_TITLE,
                 note=STR.OPERATING_PARAMS_NOTE,
                 fields=fields,
-                check=outside)
+                check=outside,
+                others=results)
         if answer is None:
             return
 

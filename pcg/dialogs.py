@@ -209,19 +209,22 @@ def ask_one_of(
         parent: QWidget,
         title: str,
         note: str,  # a line above the boxes
-        fields: list[tuple[str, str, bool]],  # (label, hint beside the box, usable) of each box
-        check: Callable[[int, float], str | None]) -> tuple[int, float] | None:  # (box, number) -> warning or None
-    """Modal popup with one text box per field, of which exactly one is filled in. While one box has text the others
-    are grayed out (and come back when it is cleared); a box that is not `usable` is always grayed out. `check` is
-    called with the box number and its value whenever the box holds a number, and returns a warning (shown in red; OK
-    is refused while there is one) or None. Returns (box number, value), or None if the user cancels."""
+        fields: list[tuple[str, str, bool, str]],  # (label, hint beside the box, usable, starting text) of each box
+        check: Callable[[int, float], str | None],  # (box, number) -> warning or None
+        others: Callable[[int, float], list[str]]) -> tuple[int, float] | None:  # (box, number) -> all boxes' texts
+    """Modal popup with one text box per field. The boxes open with their starting texts; changing one makes it THE
+    box: the others are grayed out (and come back, with their starting texts, when the box is changed back to its
+    starting text or cleared; a cleared box stays empty so that something else can be typed). A box that is not
+    `usable` is always grayed out. While the box holds a number that `check` accepts, the grayed boxes show what that
+    number would make of them (`others` gives the texts of all the boxes). `check` returns a warning (shown in red;
+    OK is refused while there is one) or None. Returns (box number, value), or None if the user cancels."""
     dlg = QDialog(parent)
     dlg.setWindowTitle(title)
     form = QFormLayout(dlg)
     form.addRow(QLabel(note))
     edits = []
-    for label, hint, usable in fields:
-        edit = number_edit()
+    for label, hint, usable, start in fields:
+        edit = number_edit(start)
         edit.setMinimumWidth(100)
         edit.setEnabled(usable)
         hint_label = QLabel(hint)
@@ -240,35 +243,56 @@ def ask_one_of(
     form.addRow(buttons)
     buttons.rejected.connect(dlg.reject)
     ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
+    state: dict[str, int | bool | None] = {"changed": None, "last": None, "updating": False}
 
-    def entry() -> tuple[int, float] | None:
-        """(box number, value) of the filled-in box, or None if no box holds a number."""
+    def typed() -> tuple[int, float] | None:
+        """(box number, value) of the changed box, or None if there is none or it holds no number."""
+        index = state["changed"]
+        if not isinstance(index, int):
+            return None
+
+        try:
+            value = float(edits[index].text().strip())
+        except ValueError:
+            return None
+
+        return (index, value) if math.isfinite(value) else None
+
+    def show_texts(texts: list[str]) -> None:
+        state["updating"] = True
         for index, edit in enumerate(edits):
-            text = edit.text().strip()
-            if not text:
-                continue
-
-            try:
-                value = float(text)
-            except ValueError:
-                return None
-
-            return (index, value) if math.isfinite(value) else None
-
-        return None
+            if index not in (state["changed"], state["last"]) and edit.text() != texts[index]:
+                edit.setText(texts[index])
+        state["updating"] = False
 
     def refresh() -> None:
-        filled = [index for index, edit in enumerate(edits) if edit.text().strip()]
+        changed = state["changed"]
         for index, edit in enumerate(edits):
-            edit.setEnabled(fields[index][2] and (not filled or filled[0] == index))
+            edit.setEnabled(fields[index][2] and (changed is None or changed == index))
 
-        typed = entry()
-        problem = None if typed is None else check(typed[0], typed[1])
+        entry = typed()
+        problem = None if entry is None else check(entry[0], entry[1])
         warning.setText(problem or "")
-        ok_button.setEnabled(typed is not None and problem is None)
+        if entry is not None and problem is None:
+            show_texts(others(entry[0], entry[1]))
+        else:
+            show_texts([start for _, _, _, start in fields])
+        ok_button.setEnabled(entry is not None and problem is None)
 
-    for edit in edits:
-        edit.textChanged.connect(lambda _text: refresh())
+    def edited(index: int, text: str) -> None:
+        if state["updating"]:
+            return
+
+        state["last"] = index  # (the box being typed in keeps what is typed, whatever the others show)
+        if text.strip() == fields[index][3].strip() or not text.strip():
+            if state["changed"] == index:
+                state["changed"] = None  # (changed back, or cleared: the others come back)
+        else:
+            state["changed"] = index
+        refresh()
+
+    for number, edit in enumerate(edits):
+        edit.textChanged.connect(lambda text, n=number: edited(n, text))
     refresh()
 
     def on_accept() -> None:
@@ -278,8 +302,9 @@ def ask_one_of(
     buttons.accepted.connect(on_accept)
     first_usable = next((edit for edit, field in zip(edits, fields) if field[2]), edits[0])
     first_usable.setFocus()
+    first_usable.selectAll()
     if dlg.exec() == QDialog.DialogCode.Accepted:
-        return entry()
+        return typed()
 
     return None
 
