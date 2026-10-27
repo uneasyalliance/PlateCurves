@@ -16,8 +16,7 @@ from .info_icon import ICON_SIZE, InfoIcon
 
 SIDE_PANEL_WIDTH = 340
 SECTION_MARGIN = 8
-READOUT_LEFT_MARGIN = SIDE_PANEL_WIDTH // 8  # the readout's margin on the left: 1/8 of the panel's width
-READOUT_RIGHT_MARGIN = 8  # (small: the longest rows, with their info icon, need the room)
+READOUT_SIDE_MARGIN = 32  # the readout's margin left and right, the same (small: the longest rows need the room)
 ROW_SPACING = 2  # between the rows of a table, and between a heading and its table
 HEADING_COLOR = "#1f3a6e"  # dark blue
 BACKGROUND = "#fbf6e9"  # pale warm cream (both sections)
@@ -57,9 +56,9 @@ class SidePanel(QWidget):
         readout_body = QWidget()
         readout_layout = QVBoxLayout(readout_body)
         readout_layout.setContentsMargins(
-                READOUT_LEFT_MARGIN,
+                READOUT_SIDE_MARGIN,
                 SECTION_MARGIN,
-                READOUT_RIGHT_MARGIN,
+                READOUT_SIDE_MARGIN,
                 SECTION_MARGIN)
         self._readout_layout = readout_layout
         self._groups: Groups = []

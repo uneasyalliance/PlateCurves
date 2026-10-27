@@ -40,5 +40,6 @@ image height, same width at any zoom, `Z_GRID_TICK`), and, when the grid voltage
 upper end. Drawn whenever the small-signal group is shown (also for the preview while choosing the point), not when the
 slope is not positive. It is not hit-tested (nothing can be picked or moved there).
 
-Info icons: every calculated row has one (see `docs/side_panel.md`); `graph_data.readout_info` builds the explanation
-(`STR.READOUT_INFO_*`: meaning and formula, then the formula with the numbers in it, `STR.operand` brackets negatives).
+Info icons: every row has one (see `docs/side_panel.md`); `graph_data.readout_info` builds the explanation
+(`STR.READOUT_INFO_*`: meaning and formula, then the formula with the numbers in it; `STR.operand` brackets a negative
+number that follows an operator, so the templates have a field for each use, e.g. `ec_first` and `ec_first_after`).

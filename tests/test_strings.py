@@ -15,6 +15,12 @@ check = Checks()
 modules = {"general": general, "domain": domain, "help": help_text}
 
 
+def is_constant_name(name):
+    """A text constant's name: a group prefix in capitals, then capitals, except where an abbreviation or unit symbol
+    keeps its own capitalization as it is written (READOUT_rp, READOUT_Ec, UNIT_mA_PER_V)."""
+    return name.split("_")[0].isupper() and re.fullmatch(r"[A-Za-z0-9_]+", name) is not None and not name.islower()
+
+
 def public(module):
     """The names a module defines for others: constants and functions, nothing imported or private."""
     return {name: value for name, value in vars(module).items()
@@ -30,10 +36,10 @@ for module_name, module in modules.items():
         seen[name] = module_name
         check(getattr(STR, name) is value, f"STR.{name} is not the one in {module_name}")
         if isinstance(value, str):
-            check(name.isupper(), f"{name}: a text constant has an upper case name")
+            check(is_constant_name(name), f"{name}: a text constant has a name in capitals (but for abbreviations)")
         else:
             check(name.islower() and value.__module__ == module.__name__, f"{name}: a function defined in its module")
-    check(not [n for n, v in vars(module).items() if not n.startswith("_") and not (n in names or n.isupper())],
+    check(not [n for n, v in vars(module).items() if not n.startswith("_") and not (n in names or is_constant_name(n))],
           f"{module_name}: only wording is public (underscore the imports)")
 
 # ---------------------------------------------------------------- the same text is not written twice under two names

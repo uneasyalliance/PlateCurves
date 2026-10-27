@@ -13,13 +13,16 @@
     operating point is being chosen. Always shown; there is no show / hide setting. Each group is a bold heading
     (`QLabel#heading`) above its own two-column table (`QGridLayout`: names left, values right-aligned, regular
     weight, and an info icon in a third column, always reserved so that the values line up); the tables are rebuilt
-    only when the content changed. The readout's margins are `READOUT_LEFT_MARGIN` (1/8 of the panel) and
-    `READOUT_RIGHT_MARGIN` (8 px): the longest row ("Small-signal gain" with its value and icon) needs the room.
-    **Info icons** (`pcg/info_icon.py`): every calculated row has a small circled "i" (`InfoIcon`, painted by hand, not a
-    glyph) in the third column: Ib, and the Small-Signal Values rows. Values the user entered or picked (Max power /
-    voltage / current, Ra, B+, Constant current, Eb) have none. Clicking opens an `InfoPopup` (a Qt popup window, so a
-    click elsewhere closes it): the row's name in bold, what the value is, its formula, and the formula with this
-    graph's numbers in it (just the first two where a value can't be calculated). The texts are `STR.READOUT_INFO_*`;
+    only when the content changed. The readout has the same margin on both sides (`READOUT_SIDE_MARGIN`, 32 px; the
+    panel is not widened for it): the longest row ("Small-signal gain" with its value and icon) needs the room.
+    **Info icons** (`pcg/info_icon.py`): every value has a small circled "i" (`InfoIcon`, painted by hand, not a glyph,
+    light gray, `ICON_COLOR`, its own definition) in the third column. Clicking opens an `InfoPopup` (a Qt popup
+    window, so a click elsewhere closes it): the row's name in bold and the explanation. A value the user entered or
+    picked (the limits, Ra, B+, Constant current, Eb) says where it comes from; a calculated one (Ib and the Small-Signal
+    Values) says what it is, its formula, and the formula with this graph's numbers in it (just the first two where a
+    value can't be calculated). In the formulas division is " / ", a negative number that starts the expression or a
+    bracketed part has no brackets and one after an operator does (`STR.operand`), and a formula with a definition
+    (Ec) puts it after "where:" on an indented line. The texts are `STR.READOUT_INFO_*`;
     `graph_data.readout_info(doc, operating_preview)` builds them by row name (so the names are unique across groups)
     and `set_readout` shows an icon for each row whose name is in that dict. Tests read the icons back with
     `readout_info_icons()`. Groups, in this order, each only when it has data:

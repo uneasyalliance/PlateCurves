@@ -8,7 +8,7 @@ from PySide6.QtGui import QColor, QFont, QMouseEvent, QPainter, QPaintEvent, QPa
 from PySide6.QtWidgets import QApplication, QFrame, QLabel, QVBoxLayout, QWidget
 
 ICON_SIZE = 14  # pixels across
-ICON_COLOR = QColor(31, 58, 110)  # the readout's heading blue
+ICON_COLOR = QColor(170, 170, 170)  # light gray (its own value; the power curve happens to be the same gray)
 ICON_LINE_WIDTH = 1.2
 POPUP_WIDTH = 300  # pixels: the width of the explanation's text
 POPUP_MARGIN = 8

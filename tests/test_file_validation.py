@@ -163,8 +163,8 @@ assert flat.spans(1e6) and flat.current_at(7.0) == 5.0
 reading = STR.POINT_READING.format(volts=STR.volts("200.0"), ma=STR.milliamps("25.00"))
 assert res.text(level, 200.0) == reading, res.text(level, 200.0)
 assert res.readout_rows(level, 200.0) == [
-        (STR.READOUT_VP, STR.volts("200.0")),
-        (STR.READOUT_IP, STR.milliamps("25.00"))]
+        (STR.READOUT_Eb, STR.volts("200.0")),
+        (STR.READOUT_Ib, STR.milliamps("25.00"))]
 assert LoadLine.resistor(ra_kohm=2.0, b_plus_v=1000.0).visible_part(level) is None  # all above the plot
 assert LoadLine.constant_current(current_ma=500.0).visible_part(level) is None  # above the plot
 # is_visible: a useful part strictly inside the plot (not on an edge, not touching a corner, not a sliver)

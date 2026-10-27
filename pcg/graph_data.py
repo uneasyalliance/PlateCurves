@@ -35,7 +35,7 @@ def _load_line_rows(doc: Document) -> Rows:
     if line.is_constant_current():
         return [(STR.READOUT_CONSTANT_CURRENT, STR.milliamps(line.current_ma))]
 
-    return [(STR.READOUT_RA, STR.kilohms(line.ra_kohm)),
+    return [(STR.READOUT_Ra, STR.kilohms(line.ra_kohm)),
             (STR.READOUT_B_PLUS, STR.volts(line.b_plus_v))]
 
 
@@ -64,13 +64,13 @@ def small_signal_rows(values: SmallSignal) -> Rows:
     """The rows of the small-signal values (the gains as the factor and in decibels on one line)."""
     return [
             (STR.READOUT_INTERPOLATED, STR.curves_between(values.grid_V_first, values.grid_V_second)),
-            (STR.READOUT_EC, STR.volts(STR.significant(values.grid_bias_V))),
-            (STR.READOUT_RP, _optional(values.plate_resistance_kohm, lambda v: STR.kilohms(STR.significant(v)))),
-            (STR.READOUT_GM, _optional(
+            (STR.READOUT_Ec, STR.volts(STR.significant(values.grid_bias_V))),
+            (STR.READOUT_rp, _optional(values.plate_resistance_kohm, lambda v: STR.kilohms(STR.significant(v)))),
+            (STR.READOUT_gm, _optional(
                     values.transconductance_mA_per_V,
-                    lambda v: STR.quantity(STR.significant(v), STR.UNIT_MA_PER_V))),
-            (STR.READOUT_MU, _optional(values.amplification_factor, STR.significant)),
-            (STR.READOUT_ZOUT, _optional(values.output_impedance_kohm, lambda v: STR.kilohms(STR.significant(v)))),
+                    lambda v: STR.quantity(STR.significant(v), STR.UNIT_mA_PER_V))),
+            (STR.READOUT_mu, _optional(values.amplification_factor, STR.significant)),
+            (STR.READOUT_Zout, _optional(values.output_impedance_kohm, lambda v: STR.kilohms(STR.significant(v)))),
             (STR.READOUT_SMALL_SIGNAL_GAIN, _optional(values.small_signal_gain, STR.gain)),
             (STR.READOUT_SWING_GAIN, _optional(values.swing_gain, STR.gain))]
 
@@ -105,89 +105,110 @@ def _explained(text: str, numbers: str | None) -> str:
 
 def _plate_current_info(line: LoadLine, plate_V: float) -> str:
     if line.is_constant_current():
-        return STR.READOUT_INFO_IB_CONSTANT
+        return STR.READOUT_INFO_Ib_CONSTANT
 
-    numbers = STR.READOUT_INFO_IB_NUMBERS.format(
+    numbers = STR.READOUT_INFO_Ib_NUMBERS.format(
             b_plus=STR.volts(line.b_plus_v),
             eb=STR.volts(STR.significant(plate_V)),
             ra=STR.kilohms(line.ra_kohm),
             ib=STR.milliamps(STR.significant(line.current_at(plate_V))))
-    return _explained(STR.READOUT_INFO_IB, numbers)
+    return _explained(STR.READOUT_INFO_Ib, numbers)
 
 
 def _small_signal_info(values: SmallSignal) -> Info:
-    sig, num = STR.significant, STR.operand
+    sig, after = STR.significant, STR.operand  # (a number that follows an operator has brackets if it is negative)
     rp, gm = values.plate_resistance_kohm, values.transconductance_mA_per_V
     mu, zout = values.amplification_factor, values.output_impedance_kohm
     gain, swing = values.small_signal_gain, values.swing_gain
-    ec_numbers = STR.READOUT_INFO_EC_NUMBERS.format(
-            eb=num(values.plate_V),
-            eb_first=num(values.plate_V_first),
-            eb_second=num(values.plate_V_second),
-            ec_first=num(values.grid_V_first),
-            ec_second=num(values.grid_V_second),
+    ec_numbers = STR.READOUT_INFO_Ec_NUMBERS.format(
+            eb=sig(values.plate_V),
+            eb_first=sig(values.plate_V_first),
+            eb_second=sig(values.plate_V_second),
+            ec_first=sig(values.grid_V_first),
+            ec_first_after=after(values.grid_V_first),
+            ec_second=sig(values.grid_V_second),
             t=sig(values.fraction),
             ec=STR.volts(sig(values.grid_bias_V)))
-    rp_numbers = None if rp is None else STR.READOUT_INFO_RP_NUMBERS.format(
-            slope=STR.quantity(sig(values.slope_mA_per_V), STR.UNIT_MA_PER_V),
+    rp_numbers = None if rp is None else STR.READOUT_INFO_rp_NUMBERS.format(
+            slope=STR.quantity(sig(values.slope_mA_per_V), STR.UNIT_mA_PER_V),
             rp=STR.kilohms(sig(rp)))
-    gm_numbers = None if gm is None else STR.READOUT_INFO_GM_NUMBERS.format(
-            i_first=num(values.current_first_mA),
-            i_second=num(values.current_second_mA),
-            ec_first=num(values.grid_V_first),
-            ec_second=num(values.grid_V_second),
-            gm=STR.quantity(sig(gm), STR.UNIT_MA_PER_V))
-    mu_numbers = None if mu is None or gm is None or rp is None else STR.READOUT_INFO_MU_NUMBERS.format(
-            gm=num(gm),
-            rp=num(rp),
-            mu=sig(mu))
-    constant = values.ra_kohm is None
+    gm_numbers = None if gm is None else STR.READOUT_INFO_gm_NUMBERS.format(
+            i_first=sig(values.current_first_mA),
+            i_second_after=after(values.current_second_mA),
+            ec_first=sig(values.grid_V_first),
+            ec_second_after=after(values.grid_V_second),
+            gm=STR.quantity(sig(gm), STR.UNIT_mA_PER_V))
+    mu_numbers = None
+    if mu is not None and gm is not None and rp is not None:
+        mu_numbers = STR.READOUT_INFO_mu_NUMBERS.format(
+                gm=sig(gm),
+                rp=sig(rp),
+                mu=sig(mu))
+
     zout_numbers = None
     if zout is not None and rp is not None and values.ra_kohm is not None:
-        zout_numbers = STR.READOUT_INFO_ZOUT_NUMBERS.format(
-                rp=num(rp),
-                ra=num(values.ra_kohm),
+        zout_numbers = STR.READOUT_INFO_Zout_NUMBERS.format(
+                rp=sig(rp),
+                ra=sig(values.ra_kohm),
                 zout=STR.kilohms(sig(zout)))
 
     gain_numbers = None
     if gain is not None and gm is not None and zout is not None:
         gain_numbers = STR.READOUT_INFO_SMALL_SIGNAL_GAIN_NUMBERS.format(
-                gm=num(gm),
-                zout=num(zout),
+                gm_after=after(gm),
+                zout=sig(zout),
                 gain=STR.gain(gain))
 
     swing_numbers = None if swing is None else STR.READOUT_INFO_SWING_GAIN_NUMBERS.format(
-            eb_first=num(values.plate_V_first),
-            eb_second=num(values.plate_V_second),
-            ec_first=num(values.grid_V_first),
-            ec_second=num(values.grid_V_second),
+            eb_first=sig(values.plate_V_first),
+            eb_second=sig(values.plate_V_second),
+            ec_second=sig(values.grid_V_second),
+            ec_first_after=after(values.grid_V_first),
             gain=STR.gain(swing))
+    constant = values.ra_kohm is None
     return {
             STR.READOUT_INTERPOLATED: STR.READOUT_INFO_INTERPOLATED,
-            STR.READOUT_EC: _explained(STR.READOUT_INFO_EC, ec_numbers),
-            STR.READOUT_RP: _explained(STR.READOUT_INFO_RP, rp_numbers),
-            STR.READOUT_GM: _explained(STR.READOUT_INFO_GM, gm_numbers),
-            STR.READOUT_MU: _explained(STR.READOUT_INFO_MU, mu_numbers),
-            STR.READOUT_ZOUT: _explained(
-                    STR.READOUT_INFO_ZOUT_CONSTANT if constant else STR.READOUT_INFO_ZOUT,
+            STR.READOUT_Ec: _explained(STR.READOUT_INFO_Ec, ec_numbers),
+            STR.READOUT_rp: _explained(STR.READOUT_INFO_rp, rp_numbers),
+            STR.READOUT_gm: _explained(STR.READOUT_INFO_gm, gm_numbers),
+            STR.READOUT_mu: _explained(STR.READOUT_INFO_mu, mu_numbers),
+            STR.READOUT_Zout: _explained(
+                    STR.READOUT_INFO_Zout_CONSTANT if constant else STR.READOUT_INFO_Zout,
                     zout_numbers),
             STR.READOUT_SMALL_SIGNAL_GAIN: _explained(STR.READOUT_INFO_SMALL_SIGNAL_GAIN, gain_numbers),
             STR.READOUT_SWING_GAIN: _explained(STR.READOUT_INFO_SWING_GAIN, swing_numbers)}
 
 
+def _limit_info(doc: Document) -> Info:
+    return {
+            limit.name.capitalize(): STR.READOUT_INFO_LIMIT.format(name=limit.name, noun=limit.noun)
+            for limit in ELECTRICAL_LIMITS
+            if limit.value(doc) is not None}
+
+
+def _load_line_info(line: LoadLine) -> Info:
+    if line.is_constant_current():
+        return {STR.READOUT_CONSTANT_CURRENT: STR.READOUT_INFO_CONSTANT_CURRENT}
+
+    return {STR.READOUT_Ra: STR.READOUT_INFO_Ra, STR.READOUT_B_PLUS: STR.READOUT_INFO_B_PLUS}
+
+
 def readout_info(doc: Document, operating_preview: float | None = None) -> Info:
-    """The explanation of each calculated value of the readout, by the name of its row: what it is, its formula, and
-    the formula with this graph's numbers in it. (The values the user entered or picked, such as Ra, B+ and Eb, have
-    none. It follows the same operating point as `graph_data_groups`.)"""
+    """The explanation of each value of the readout, by the name of its row. A value the user entered or picked says
+    where it comes from; a calculated one says what it is, its formula, and the formula with this graph's numbers in
+    it. It follows the same rows (and operating point) as `graph_data_groups`."""
+    info = _limit_info(doc)
     line = doc.load_line
-    if doc.axes is None or line is None:
-        return {}
+    if line is None:
+        return info
 
+    info.update(_load_line_info(line))
     plate_V = _operating_plate_V(line, operating_preview)
-    if plate_V is None:
-        return {}
+    if doc.axes is None or plate_V is None:
+        return info
 
-    info = {STR.READOUT_IP: _plate_current_info(line, plate_V)}
+    info[STR.READOUT_Eb] = STR.READOUT_INFO_Eb
+    info[STR.READOUT_Ib] = _plate_current_info(line, plate_V)
     values = small_signal(line=line, plate_V=plate_V)
     if values is not None:
         info.update(_small_signal_info(values))

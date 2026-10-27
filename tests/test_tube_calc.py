@@ -90,11 +90,11 @@ check([heading for heading, _ in groups][-2:] == [STR.READOUT_HEADING_OPERATING,
 rows = dict(groups[-1][1])
 check(rows == {
     STR.READOUT_INTERPOLATED: "-2 V, -4 V",
-    STR.READOUT_EC: "-3 V",
-    STR.READOUT_RP: "10 kΩ",
-    STR.READOUT_GM: "2 mA/V",
-    STR.READOUT_MU: "20",
-    STR.READOUT_ZOUT: "6.67 kΩ",
+    STR.READOUT_Ec: "-3 V",
+    STR.READOUT_rp: "10 kΩ",
+    STR.READOUT_gm: "2 mA/V",
+    STR.READOUT_mu: "20",
+    STR.READOUT_Zout: "6.67 kΩ",
     STR.READOUT_SMALL_SIGNAL_GAIN: "-13.3 (22.5 dB)",
     STR.READOUT_SWING_GAIN: "-13.3 (22.5 dB)"}, rows)
 check([name for name, _ in groups[-1][1]][0] == STR.READOUT_INTERPOLATED, "the basis comes first")
@@ -108,7 +108,7 @@ shown = graph_data_groups(Document(axes=cal, load_line=line), operating_preview=
 check(shown[-1][0] == STR.READOUT_HEADING_SMALL_SIGNAL, "the values follow the preview while choosing the point")
 flat_rows = dict(small_signal_rows := graph_data_groups(
         Document(axes=cal, load_line=flat_curve), operating_preview=140.0)[-1][1])
-check(flat_rows[STR.READOUT_RP] == STR.READOUT_UNAVAILABLE and flat_rows[STR.READOUT_MU] == STR.READOUT_UNAVAILABLE,
+check(flat_rows[STR.READOUT_rp] == STR.READOUT_UNAVAILABLE and flat_rows[STR.READOUT_mu] == STR.READOUT_UNAVAILABLE,
       "a value that can't be calculated is a dash")
 
 # the values the explanations and the interpolated tangent use
@@ -124,61 +124,78 @@ check(STR.operand(-3.0) == "(-3)" and STR.operand(2.5) == "2.5" and STR.operand(
 line.operating_point_plate_V = 140.0
 info = readout_info(Document(axes=cal, load_line=line))
 check(set(info) == {
-    STR.READOUT_IP,
+    STR.READOUT_Ra,
+    STR.READOUT_B_PLUS,
+    STR.READOUT_Eb,
+    STR.READOUT_Ib,
     STR.READOUT_INTERPOLATED,
-    STR.READOUT_EC,
-    STR.READOUT_RP,
-    STR.READOUT_GM,
-    STR.READOUT_MU,
-    STR.READOUT_ZOUT,
+    STR.READOUT_Ec,
+    STR.READOUT_rp,
+    STR.READOUT_gm,
+    STR.READOUT_mu,
+    STR.READOUT_Zout,
     STR.READOUT_SMALL_SIGNAL_GAIN,
     STR.READOUT_SWING_GAIN}, sorted(info))
-check(info[STR.READOUT_IP] == STR.READOUT_INFO_IB + "\n" + STR.READOUT_INFO_IB_NUMBERS.format(
+check(info[STR.READOUT_Ib] == STR.READOUT_INFO_Ib + "\n" + STR.READOUT_INFO_Ib_NUMBERS.format(
         b_plus="300 V",
         eb="140 V",
         ra="20 kΩ",
-        ib="8 mA"), info[STR.READOUT_IP])
+        ib="8 mA"), info[STR.READOUT_Ib])
 check(info[STR.READOUT_INTERPOLATED] == STR.READOUT_INFO_INTERPOLATED, "no numbers to put in")
-check(info[STR.READOUT_EC].endswith(STR.READOUT_INFO_EC_NUMBERS.format(
+check(info[STR.READOUT_Ec].endswith(STR.READOUT_INFO_Ec_NUMBERS.format(
         eb="140",
         eb_first="127",
         eb_second="153",
-        ec_first="(-2)",
-        ec_second="(-4)",
+        ec_first="-2",
+        ec_first_after="(-2)",
+        ec_second="-4",
         t="0.5",
-        ec="-3 V")), info[STR.READOUT_EC])
-check(info[STR.READOUT_RP].endswith(STR.READOUT_INFO_RP_NUMBERS.format(slope="0.1 mA/V", rp="10 kΩ")), "rp")
-check(info[STR.READOUT_GM].endswith(STR.READOUT_INFO_GM_NUMBERS.format(
+        ec="-3 V")), info[STR.READOUT_Ec])
+check("Ec = -2 + 0.5 × (-4 - (-2)) = -3 V\nwhere:\n    t = (140 - 127) / (153 - 127) = 0.5" in info[STR.READOUT_Ec],
+      "no brackets on a negative number that starts a group, brackets after an operator, the Ec layout")
+check(info[STR.READOUT_rp].endswith(STR.READOUT_INFO_rp_NUMBERS.format(slope="0.1 mA/V", rp="10 kΩ")), "rp")
+check(info[STR.READOUT_gm].endswith(STR.READOUT_INFO_gm_NUMBERS.format(
         i_first="10",
-        i_second="6",
-        ec_first="(-2)",
-        ec_second="(-4)",
-        gm="2 mA/V")), info[STR.READOUT_GM])
-check(info[STR.READOUT_MU].endswith(STR.READOUT_INFO_MU_NUMBERS.format(gm="2", rp="10", mu="20")), "mu")
-check(info[STR.READOUT_ZOUT].endswith(STR.READOUT_INFO_ZOUT_NUMBERS.format(rp="10", ra="20", zout="6.67 kΩ")), "Zout")
+        i_second_after="6",
+        ec_first="-2",
+        ec_second_after="(-4)",
+        gm="2 mA/V")), info[STR.READOUT_gm])
+check(info[STR.READOUT_mu].endswith(STR.READOUT_INFO_mu_NUMBERS.format(gm="2", rp="10", mu="20")), "mu")
+check(info[STR.READOUT_Zout].endswith(STR.READOUT_INFO_Zout_NUMBERS.format(rp="10", ra="20", zout="6.67 kΩ")), "Zout")
 check(info[STR.READOUT_SMALL_SIGNAL_GAIN].endswith(STR.READOUT_INFO_SMALL_SIGNAL_GAIN_NUMBERS.format(
-        gm="2",
+        gm_after="2",
         zout="6.67",
         gain="-13.3 (22.5 dB)")), info[STR.READOUT_SMALL_SIGNAL_GAIN])
 check(info[STR.READOUT_SWING_GAIN].endswith(STR.READOUT_INFO_SWING_GAIN_NUMBERS.format(
         eb_first="127",
         eb_second="153",
-        ec_first="(-2)",
-        ec_second="(-4)",
+        ec_first_after="(-2)",
+        ec_second="-4",
         gain="-13.3 (22.5 dB)")), info[STR.READOUT_SWING_GAIN])
 shown_info = readout_info(Document(axes=cal, load_line=line), operating_preview=300.0)
-check(set(shown_info) == {STR.READOUT_IP}, "outside the tangents: only the plate current")
+check(set(shown_info) == {STR.READOUT_Ra, STR.READOUT_B_PLUS, STR.READOUT_Eb, STR.READOUT_Ib},
+      "outside the tangents: no small-signal values")
+check(info[STR.READOUT_Eb] == STR.READOUT_INFO_Eb and info[STR.READOUT_Ra] == STR.READOUT_INFO_Ra, "picked, entered")
 line.operating_point_plate_V = None
-check(readout_info(Document(axes=cal, load_line=line)) == {}, "no operating point: none")
-check(readout_info(Document(load_line=line), operating_preview=140.0) == {}, "no axes: none")
+check(set(readout_info(Document(axes=cal, load_line=line))) == {STR.READOUT_Ra, STR.READOUT_B_PLUS},
+      "no operating point: the load line's values only")
+check(set(readout_info(Document(load_line=line), operating_preview=140.0)) == {STR.READOUT_Ra, STR.READOUT_B_PLUS},
+      "no axes: the same")
 check(readout_info(Document(axes=cal)) == {}, "no load line: none")
+from pcg.electrical_limits import DefinedLimit
+limited = Document(axes=cal, limits={"power": DefinedLimit(value=12.5), "current": DefinedLimit(value=60.0)})
+check(readout_info(limited) == {
+    "Max power": STR.READOUT_INFO_LIMIT.format(name="max power", noun="curve"),
+    "Max current": STR.READOUT_INFO_LIMIT.format(name="max current", noun="line")}, "the limits")
 flat.operating_point_plate_V = 140.0
 flat_info = readout_info(Document(axes=cal, load_line=flat))
-check(flat_info[STR.READOUT_IP] == STR.READOUT_INFO_IB_CONSTANT, "a constant current line")
-check(flat_info[STR.READOUT_ZOUT] == STR.READOUT_INFO_ZOUT_CONSTANT, "Zout is rp alone")
+check(flat_info[STR.READOUT_Ib] == STR.READOUT_INFO_Ib_CONSTANT, "a constant current line")
+check(flat_info[STR.READOUT_CONSTANT_CURRENT] == STR.READOUT_INFO_CONSTANT_CURRENT and STR.READOUT_Ra not in flat_info,
+      "and its own entered value")
+check(flat_info[STR.READOUT_Zout] == STR.READOUT_INFO_Zout_CONSTANT, "Zout is rp alone")
 flat_curve.operating_point_plate_V = 140.0
 dash_info = readout_info(Document(axes=cal, load_line=flat_curve))
-check(dash_info[STR.READOUT_RP] == STR.READOUT_INFO_RP, "a value that can't be calculated has no numbers")
-check(dash_info[STR.READOUT_EC] != STR.READOUT_INFO_EC, "but the others do")
+check(dash_info[STR.READOUT_rp] == STR.READOUT_INFO_rp, "a value that can't be calculated has no numbers")
+check(dash_info[STR.READOUT_Ec] != STR.READOUT_INFO_Ec, "but the others do")
 
 check.finish()
