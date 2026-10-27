@@ -16,6 +16,10 @@ check(STR.scaled(0.0123, V) == "12.3 mV" and STR.scaled(-0.5, V) == "-500 mV" an
 check(STR.scaled(1234, V) == "1.23 kV" and STR.scaled(999.6, V) == "1 kV", "rounding up into the next unit")
 check(STR.scaled(0.25, MA) == "250 µA" and STR.scaled(40, MA) == "40 mA", "milliamps")
 check(STR.scaled(0.4, GM) == "400 µA/V" and STR.scaled(2, GM) == "2 mA/V", "transconductance")
+check(STR.scaled(0.000123, V) == "123 \u00b5V" and STR.scaled(0.0004, KOHM) == "400 m\u03a9", "the small units")
+check(STR.scaled(1e-8, V) == "0.01 \u00b5V", "(nothing below the micro)")
+check(STR.scaled(999.6, KOHM) == "1 M\u03a9" and STR.scaled(1000, MA) == "1 A", "1000 is 1 of the next unit up")
+check(STR.scaled(1e6, V) == "1000 kV", "(except at the top of the ladder)")
 check(STR.scaled(0, V) == "0 V" and STR.scaled(0.5, "dB") == "0.5 dB", "zero, and a unit with no others")
 check(STR.scaled(0.3 * 3, KOHM) == "900 Ω", "noise digits")
 

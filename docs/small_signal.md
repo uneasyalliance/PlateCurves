@@ -49,8 +49,9 @@ number that follows an operator, so the templates have a field for each use, e.g
 
 Units (`STR.scaled`, `STR.volts` / `milliamps` / `watts` / `kilohms`, `_LADDERS` in `STR/domain.py`): ONE rule for every
 electrical quantity shown anywhere (readout, tags on the graph, status messages, tooltips, the pointer's V / I readout,
-popup hints and warnings): 3 significant figures, in the unit where the number is from 1 to 1000. Volts mV / V / kV,
-currents µA / mA / A, resistances Ω / kΩ / MΩ, watts mW / W / kW, mA/V as µA/V / mA/V / A/V; zero and gains stay as
+popup hints and warnings): 3 significant figures, in the unit where the number is from 1 to 1000. Volts µV / mV / V / kV,
+currents nA / µA / mA / A, resistances mΩ / Ω / kΩ / MΩ, watts µW / mW / W / kW, mA/V as nA/V / µA/V / mA/V / A/V (a number
+that rounds to 1000 is 1 of the next unit up; only the top of a ladder shows 1000); zero and gains stay as
 they are. There are no exceptions (typed values, ranges, Eb and Ib follow it too; stored values stay exact, only the
 text rounds). The unit "A" is allowed in the strings although it is also the gain's symbol (`AMBIGUOUS_UNITS` in
 `tests/test_strings.py`). In the info texts the operands of a formula stay in the units they are calculated in

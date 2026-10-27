@@ -21,7 +21,7 @@
     "Set Operating Point" (`dialogs.ask_one_of`) has three boxes, "Cathode resistor", "Plate current" and "Grid
     voltage". Needs at least `grid_rules.MIN_TANGENTS` = 2 grid tangents (otherwise grayed out: only the graphical
     methods are left). The user fills in ONE: while a box has text the others are grayed out (and return when it is
-    cleared). Each box shows the range the grid tangents allow, in gray (e.g. "-4 V to under 0 V"), plus the present
+    cleared). Each box shows the range the grid tangents allow, in gray (e.g. "-4 V to -2.5 mV"), plus the present
     value of an existing operating point ("now ..."); a value outside the range shows a red warning and OK is refused.
     The Plate current box is always grayed on a constant current line. `pcg/operating_params.py` (Qt-free) finds the
     plate voltage: Ib from `volts_at_ma`; Ec by inverting the piecewise-linear interpolation between adjacent
@@ -35,10 +35,11 @@
     puts the dot back. A press released early, or moved away before the time is up, does nothing.
   - "Remove operating point" is a separate item (and in the right-click menu on the dot).
 - The grid voltage of the operating point has to be negative. When the grid tangents run up to 0 V
-  (`operating_params.lowest_allowed_V`: the plate voltage where the interpolated Ec reaches zero; when the first tangent
-  is at or above 0 V and the last below), plate voltages up to it are refused: a click or the right-click "Set
+  (`operating_params.zero_grid_V`: the plate voltage where the interpolated Ec reaches zero; when the first tangent is
+  at or above 0 V and the last below), plate voltages below `first_allowed_V` (that plus `ZERO_GRID_MARGIN_V` = 0.1 V,
+  so Ec shows as a few millivolts, not as zeros) are refused: a click or the right-click "Set
   operating point" there shows a notice (`OPERATING_GRID_NEGATIVE`) and, while choosing, goes on choosing; a drag
-  stops just past it; the popup's ranges and checks exclude 0 V (and 0 ohms). A saved file whose point is already
+  stops at that limit; the popup's ranges and checks start there. A saved file whose point is already
   there loads as it is. Tangents that don't reach 0 V refuse nothing.
 - Drawing: a dot in the load line's color, `OPERATING_DOT_DIAMETER` (3 line widths) screen pixels, `Z_OPERATING_POINT`
   (`OverlayRenderer._draw_operating_point`, `redraw(operating_preview=)`; while the load line is highlighted the dot

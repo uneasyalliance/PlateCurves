@@ -7,8 +7,9 @@ only the part of the line between the outermost grid tangents is covered (no ext
 the values that can be had, `plate_V_for` the plate voltage of a value.
 
 The grid voltage of an operating point has to be negative (a grid at or above zero volts draws current, which these
-calculations don't cover): `lowest_allowed_V` is where the line's grid voltage reaches zero when the tangents run up
-to it (the point has to be on the far side of it), and the values below it are refused everywhere."""
+calculations don't cover): `zero_grid_V` is where the line's grid voltage reaches zero when the tangents run up to
+it, and the point has to be at least ZERO_GRID_MARGIN_V past it (`first_allowed_V`): plate voltages below that are
+refused everywhere, and the ranges of the parameters start there."""
 from __future__ import annotations
 
 from enum import Enum
@@ -17,7 +18,7 @@ from .grid_rules import MIN_TANGENTS
 from .load_line_model import GridTangent, LoadLine
 
 EDGE_TOLERANCE = 1e-9  # a position this close (in volts) outside a segment still counts as in it
-JUST_PAST_ZERO_V = 1e-6  # how far past the zero volt grid place a point has to be (plate volts)
+ZERO_GRID_MARGIN_V = 0.1  # how far past the zero volt grid place an operating point has to be (plate volts)
 
 
 class Parameter(Enum):
@@ -36,9 +37,9 @@ def _ordered(line: LoadLine) -> list[GridTangent]:
     return sorted(line.grid_tangents, key=lambda tangent: tangent.plate_V)
 
 
-def lowest_allowed_V(line: LoadLine | None) -> float | None:
-    """The plate voltage the operating point has to be above because the grid voltage must be negative, or None if
-    the grid tangents don't reach zero volts (then nothing is refused)."""
+def zero_grid_V(line: LoadLine | None) -> float | None:
+    """The plate voltage where the grid voltage along the line reaches zero, or None if the grid tangents don't
+    run up to zero volts (then nothing is refused)."""
     if line is None or len(line.grid_tangents) < MIN_TANGENTS:
         return None
 
@@ -49,19 +50,24 @@ def lowest_allowed_V(line: LoadLine | None) -> float | None:
     return _from_grid_voltage(line, 0.0)
 
 
+def first_allowed_V(line: LoadLine | None) -> float | None:
+    """The lowest plate voltage an operating point may have (a margin past the zero volt grid place), or None if
+    there is no such limit."""
+    zero = zero_grid_V(line)
+    return None if zero is None else zero + ZERO_GRID_MARGIN_V
+
+
 def refused(line: LoadLine | None, plate_V: float) -> bool:
-    """True if an operating point at this plate voltage is not allowed (its grid voltage would not be negative)."""
-    lowest = lowest_allowed_V(line)
-    return lowest is not None and plate_V <= lowest
+    """True if an operating point at this plate voltage is not allowed (its grid voltage would not be negative, or
+    too near zero volts)."""
+    lowest = first_allowed_V(line)
+    return lowest is not None and plate_V < lowest
 
 
 def nearest_allowed(line: LoadLine | None, plate_V: float) -> float:
-    """The plate voltage itself, or if it is refused the place just past zero grid volts."""
-    lowest = lowest_allowed_V(line)
-    if lowest is None or plate_V > lowest:
-        return plate_V
-
-    return lowest + JUST_PAST_ZERO_V
+    """The plate voltage itself, or if it is refused the lowest one that is allowed."""
+    lowest = first_allowed_V(line)
+    return plate_V if lowest is None else max(plate_V, lowest)
 
 
 def grid_bias_at(line: LoadLine, plate_V: float) -> float | None:
@@ -82,14 +88,14 @@ def _rk(grid_V: float, current_mA: float) -> float | None:
 
 def value_range(line: LoadLine, parameter: Parameter) -> tuple[float, float] | None:
     """(lowest, highest) value of the parameter along the line between the outermost grid tangents, as far as the grid
-    voltage is negative (a limit at zero volts is not itself allowed); None if it can't be set (too few tangents, a
+    voltage is negative and not too near zero; None if it can't be set (too few tangents, a
     constant current line has one current, no plate current at an end)."""
     if not available(line):
         return None
 
     ordered = _ordered(line)
     near = ordered[0].plate_V
-    lowest = lowest_allowed_V(line)
+    lowest = first_allowed_V(line)
     if lowest is not None:
         near = lowest
     far = ordered[-1].plate_V

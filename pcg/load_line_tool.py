@@ -218,7 +218,7 @@ class LoadLineTool:
         fields = []
         for parameter, label, unit, show, now in parameters:
             span = operating_params.value_range(line, parameter)
-            hint = "" if span is None else self._range_hint(parameter, span, show)
+            hint = "" if span is None else self._range_hint(span, show)
             if span is not None and now is not None:
                 hint = STR.OPERATING_PARAM_NOW.format(range=hint, value=show(now))
 
@@ -231,7 +231,7 @@ class LoadLineTool:
             parameter, show = parameters[index][0], parameters[index][3]
             span = operating_params.value_range(line, parameter)
             assert span is not None
-            return STR.OPERATING_PARAM_OUTSIDE.format(range=self._range_hint(parameter, span, show))
+            return STR.OPERATING_PARAM_OUTSIDE.format(range=self._range_hint(span, show))
 
         answer = ask_one_of(
                 parent=self.host,
@@ -248,18 +248,10 @@ class LoadLineTool:
 
     @staticmethod
     def _range_hint(
-            parameter: operating_params.Parameter,
             span: tuple[float, float],
             show: Callable[[float], str]) -> str:
-        """The values a parameter can have, like "-4 V to -2 V" (zero grid volts and zero ohms are not included)."""
-        low, high = show(span[0]), show(span[1])
-        if parameter is operating_params.Parameter.GRID_VOLTAGE and span[1] >= 0:
-            return STR.OPERATING_PARAM_RANGE_UNDER.format(low=low, high=high)
-
-        if parameter is operating_params.Parameter.CATHODE_RESISTOR and span[0] <= 0:
-            return STR.OPERATING_PARAM_RANGE_OVER.format(low=low, high=high)
-
-        return STR.OPERATING_PARAM_RANGE.format(low=low, high=high)
+        """The values a parameter can have, like "-4 V to -2.5 mV"."""
+        return STR.OPERATING_PARAM_RANGE.format(low=show(span[0]), high=show(span[1]))
 
     # ---- dragging the operating point (press-and-hold on its dot, see operating_drag.py)
     def drag_to(self, here: Point) -> None:

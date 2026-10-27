@@ -274,7 +274,7 @@ assert not tool.picking and line.operating_point_plate_V == 180.0
 
 assert h.mode.can_drag_operating(h.view.viewport_point(*h.doc.axes.to_image(volts=180.0, ma=60.0)))
 tool.drag_to((100.0, 0.0))  # dragged past the 0 V place: stops just past it
-assert 120.0 < h.mode.operating_preview() < 120.001
+assert abs(h.mode.operating_preview() - 120.1) < 1e-9, h.mode.operating_preview()
 tool.drag_to((160.0, 0.0))
 assert h.mode.operating_preview() == 160.0 and line.operating_point_plate_V == 180.0  # (not set until released)
 tool.finish_drag()

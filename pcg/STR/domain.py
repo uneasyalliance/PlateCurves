@@ -71,22 +71,28 @@ UNIT_KILOHM = "k" + UNIT_OHM
 UNIT_mA_PER_V = "mA/V"
 UNIT_DECIBEL = "dB"
 # the units a value can be shown in instead (a number from 1 to 1000 in the best one), see `scaled`
+UNIT_MICROVOLT = "\u00b5V"
 UNIT_MILLIVOLT = "mV"
 UNIT_KILOVOLT = "kV"
+UNIT_NANOAMP = "nA"
 UNIT_MICROAMP = "\u00b5A"
 UNIT_AMP = "A"
+UNIT_MICROWATT = "\u00b5W"
 UNIT_MILLIWATT = "mW"
 UNIT_KILOWATT = "kW"
 UNIT_MEGOHM = "M" + UNIT_OHM
+UNIT_MILLIOHM = "m" + UNIT_OHM
+UNIT_NANOAMP_PER_V = "nA/V"
 UNIT_MICROAMP_PER_V = "\u00b5A/V"
 UNIT_AMP_PER_V = "A/V"
 # For each unit a value may be given in: (steps of 1000 from that unit, the unit there), smallest first
 _LADDERS = {
-        UNIT_VOLT: ((-1, UNIT_MILLIVOLT), (0, UNIT_VOLT), (1, UNIT_KILOVOLT)),
-        UNIT_MILLIAMP: ((-1, UNIT_MICROAMP), (0, UNIT_MILLIAMP), (1, UNIT_AMP)),
-        UNIT_WATT: ((-1, UNIT_MILLIWATT), (0, UNIT_WATT), (1, UNIT_KILOWATT)),
-        UNIT_KILOHM: ((-1, UNIT_OHM), (0, UNIT_KILOHM), (1, UNIT_MEGOHM)),
-        UNIT_mA_PER_V: ((-1, UNIT_MICROAMP_PER_V), (0, UNIT_mA_PER_V), (1, UNIT_AMP_PER_V))}
+        UNIT_VOLT: ((-2, UNIT_MICROVOLT), (-1, UNIT_MILLIVOLT), (0, UNIT_VOLT), (1, UNIT_KILOVOLT)),
+        UNIT_MILLIAMP: ((-2, UNIT_NANOAMP), (-1, UNIT_MICROAMP), (0, UNIT_MILLIAMP), (1, UNIT_AMP)),
+        UNIT_WATT: ((-2, UNIT_MICROWATT), (-1, UNIT_MILLIWATT), (0, UNIT_WATT), (1, UNIT_KILOWATT)),
+        UNIT_KILOHM: ((-2, UNIT_MILLIOHM), (-1, UNIT_OHM), (0, UNIT_KILOHM), (1, UNIT_MEGOHM)),
+        UNIT_mA_PER_V: (
+                (-2, UNIT_NANOAMP_PER_V), (-1, UNIT_MICROAMP_PER_V), (0, UNIT_mA_PER_V), (1, UNIT_AMP_PER_V))}
 READOUT_BOTH_UNITS = "{given} ({scaled})"
 
 
@@ -325,8 +331,6 @@ OPERATING_PARAMS_NOTE = "Fill in one of the boxes (the grid voltage has to be be
 OPERATING_PARAM_Rk = "Cathode resistor ({unit}):"
 OPERATING_PARAM_Ib = "Plate current ({unit}):"
 OPERATING_PARAM_RANGE = "{low} to {high}"
-OPERATING_PARAM_RANGE_UNDER = "{low} to under {high}"
-OPERATING_PARAM_RANGE_OVER = "over {low} to {high}"
 OPERATING_PARAM_NOW = "{range}, now {value}"
 OPERATING_GRID_NEGATIVE = "The grid voltage of the operating point has to be below zero volts."
 OPERATING_PARAM_OUTSIDE = "Outside the grid tangents. This line allows {range}."

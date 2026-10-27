@@ -50,23 +50,25 @@ check(value_range(level, Ib) is None and plate_V_for(level, Ib, 5.0) is None, "n
 check(plate_V_for(level, Ec, -4.0) == 180.0 and math.isclose(plate_V_for(level, Rk, 0.8), 180.0), "level line")
 
 # a grid voltage that is not negative is refused: the tangents run up to 0 V
-from pcg.operating_params import lowest_allowed_V, nearest_allowed, refused  # noqa: E402
+from pcg.operating_params import first_allowed_V, nearest_allowed, refused, zero_grid_V  # noqa: E402
 
 zero = LoadLine.resistor(ra_kohm=20.0, b_plus_v=300.0)
 zero.grid_tangents = [GridTangent(grid_V=1.0, plate_V=100.0, slope_mA_per_V=0.1),
                       GridTangent(grid_V=-3.0, plate_V=180.0, slope_mA_per_V=0.1)]
-check(lowest_allowed_V(zero) == 120.0, lowest_allowed_V(zero))  # (Ec = 1 - 4 (Eb - 100) / 80 = 0 at 120 V)
-check(refused(zero, 100.0) and refused(zero, 120.0) and not refused(zero, 121.0), "refused up to 120 V")
-check(nearest_allowed(zero, 90.0) > 120.0 and nearest_allowed(zero, 150.0) == 150.0, "nearest allowed")
-check(value_range(zero, Ec)[1] == 0.0 and value_range(zero, Ec)[0] == -3.0, value_range(zero, Ec))
+# (Ec = 1 - 4 (Eb - 100) / 80 = 0 at 120 V)
+check(zero_grid_V(zero) == 120.0 and abs(first_allowed_V(zero) - 120.1) < 1e-9, zero_grid_V(zero))
+check(refused(zero, 100.0) and refused(zero, 120.0) and refused(zero, 120.05) and not refused(zero, 121.0),
+      "refused up to 120.1 V")
+check(abs(nearest_allowed(zero, 90.0) - 120.1) < 1e-9 and nearest_allowed(zero, 150.0) == 150.0, "nearest allowed")
+check(math.isclose(value_range(zero, Ec)[1], -0.005) and value_range(zero, Ec)[0] == -3.0, value_range(zero, Ec))
 check(plate_V_for(zero, Ec, 0.0) is None and plate_V_for(zero, Ec, 0.5) is None, "Ec at and above zero")
 check(math.isclose(plate_V_for(zero, Ec, -1.0), 140.0), "Ec -1 V")
-check(math.isclose(value_range(zero, Rk)[0], 0.0) and plate_V_for(zero, Rk, 0.0) is None, "Rk over zero")
+check(value_range(zero, Rk)[0] > 0 and plate_V_for(zero, Rk, 0.0) is None, "Rk over zero")
 check(plate_V_for(zero, Ib, 9.0) is None and plate_V_for(zero, Ib, 8.5) is not None, "Ib below 9 mA is far enough")
-check(lowest_allowed_V(line) is None and not refused(line, 10.0), "tangents that don't reach 0 V refuse nothing")
+check(zero_grid_V(line) is None and not refused(line, 10.0), "tangents that don't reach 0 V refuse nothing")
 allpos = LoadLine.resistor(ra_kohm=20.0, b_plus_v=300.0)
 allpos.grid_tangents = [GridTangent(grid_V=2.0, plate_V=100.0, slope_mA_per_V=0.1),
                         GridTangent(grid_V=1.0, plate_V=180.0, slope_mA_per_V=0.1)]
-check(not available(allpos) and lowest_allowed_V(allpos) is None, "no negative grid voltage at all")
+check(not available(allpos) and zero_grid_V(allpos) is None, "no negative grid voltage at all")
 
 check.finish()
