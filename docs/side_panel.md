@@ -12,8 +12,11 @@
     units are in the value, e.g. "12.5 W"), so it follows edits, file opening and closing, and the preview while the
     operating point is being chosen. Always shown; there is no show / hide setting. Each group is a bold heading
     (`QLabel#heading`) above its own two-column table (`QGridLayout`: names left, values right-aligned, regular
-    weight, and an info icon in a third column, always reserved so that the values line up); the tables are rebuilt
-    only when the content changed. The readout has the same margin on both sides (`READOUT_SIDE_MARGIN`, 32 px; the
+    weight, and an info icon in a third column, always reserved so that the values line up); nothing is done when the
+    content is the same, and when only values or explanations differ (the rows are the same) the existing labels and
+    icons are changed in place (no flicker while the operating point is dragged); the tables are rebuilt only when the
+    rows changed. The groups and tables use `QSizePolicy.Ignored` horizontally, so the panel's width rules and a long
+    value can't push the right-aligned numbers and icons sideways. The readout has the same margin on both sides (`READOUT_SIDE_MARGIN`, 32 px; the
     panel is not widened for it): the longest row ("Small-signal gain" with its value and icon) needs the room.
     **Info icons** (`pcg/info_icon.py`): every value has a small circled "i" (`InfoIcon`, painted by hand, not a glyph,
     light gray, `ICON_COLOR`, its own definition) in the third column. Clicking opens an `InfoPopup` (a Qt popup

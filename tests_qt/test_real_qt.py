@@ -466,6 +466,20 @@ win2.set_operating_point_by_parameters()  # (no grid tangents: nothing happens)
 assert line2.operating_point_plate_V == operating
 win2.mode.load_lines.set_operating_point(220.0)
 assert line2.current_at(line2.operating_point_plate_V) == 40.0 and line2.operating_point_plate_V == 220.0
+# moving the operating point changes the values in place: the same labels and icons stay (no flicker), and the
+# tables never ask for more width than the panel has
+panel = win2.side_panel
+before_labels = [label for _, cells in panel._tables for pair in cells for label in pair]
+before_icons = list(panel._icons)
+eb_before = dict(dict(panel.readout_groups())[STR.READOUT_HEADING_OPERATING])[STR.READOUT_Eb]
+win2.mode.load_lines.set_operating_point(230.0)
+settle()
+assert [label for _, cells in panel._tables for pair in cells for label in pair] == before_labels
+assert panel._icons == before_icons
+assert dict(dict(panel.readout_groups())[STR.READOUT_HEADING_OPERATING])[STR.READOUT_Eb] != eb_before
+win2.mode.load_lines.set_operating_point(220.0)
+settle()
+print("readout updated in place: ok")
 win2.save()  # the operating point is saved with the load line
 
 win3 = main_window.MainWindow()

@@ -9,7 +9,15 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
-from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+        QFrame,
+        QGridLayout,
+        QHBoxLayout,
+        QLabel,
+        QScrollArea,
+        QSizePolicy,
+        QVBoxLayout,
+        QWidget)
 
 from .graph_data import Groups, Info
 from .info_icon import ICON_SIZE, InfoIcon
@@ -93,13 +101,19 @@ class SidePanel(QWidget):
     # ------------------------------------------------- the data readout
     def set_readout(self, groups: Groups, info: Info) -> None:
         """Show these groups (heading, rows of (name, value)) in the readout; an empty list shows nothing. A row
-        whose name is in `info` gets an info icon that shows that explanation. The tables are rebuilt only if the
-        content changed."""
+        whose name is in `info` gets an info icon that shows that explanation. Nothing is done if the content is the
+        same; if only the values (or the explanations) differ, the existing labels are changed in place (no flicker
+        while the operating point is dragged); the tables are rebuilt only when the rows themselves changed."""
         if groups == self._groups and info == self._info:
             return
 
+        same_rows = self._same_rows(groups, info)
         self._groups = [(heading, list(rows)) for heading, rows in groups]
         self._info = dict(info)
+        if same_rows:
+            self._update_in_place()
+            return
+
         layout = self._readout_layout
         while layout.count():
             item = layout.takeAt(0)
@@ -116,11 +130,13 @@ class SidePanel(QWidget):
             bold.setBold(True)
             heading_label.setFont(bold)
             group = QWidget()  # heading and table together, so the space between them is its own
+            group.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)  # (the panel's width rules)
             stack = QVBoxLayout(group)
             stack.setContentsMargins(0, 0, 0, 0)
             stack.setSpacing(ROW_SPACING)
             stack.addWidget(heading_label)
             table = QWidget()
+            table.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
             grid = QGridLayout(table)
             grid.setContentsMargins(0, 0, 0, 0)
             grid.setHorizontalSpacing(12)
@@ -148,6 +164,24 @@ class SidePanel(QWidget):
             layout.addWidget(group)
             self._tables.append((heading_label, cells))
         layout.addStretch(1)
+
+    def _same_rows(self, groups: Groups, info: Info) -> bool:
+        """True if the rows (headings, names, which have an info icon) are those on show, so only texts differ."""
+
+        def shape(these: Groups, explained: Info) -> list[tuple[str, list[tuple[str, bool]]]]:
+            return [(heading, [(name, name in explained) for name, _ in rows]) for heading, rows in these]
+
+        return bool(self._tables) and shape(groups, info) == shape(self._groups, self._info)
+
+    def _update_in_place(self) -> None:
+        """Put the new values and explanations into the labels and icons that are there."""
+        icons = iter(self._icons)
+        for (_, rows), (_, cells) in zip(self._groups, self._tables):
+            for (name, value), (_, value_label) in zip(rows, cells):
+                if value_label.text() != value:
+                    value_label.setText(value)
+                if name in self._info:
+                    next(icons).text = self._info[name]
 
     def readout_groups(self) -> Groups:
         """What the readout shows, read back from its labels: (heading, rows of (name, value))."""
