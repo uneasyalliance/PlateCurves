@@ -185,8 +185,8 @@ check(readout_info(Document(axes=cal)) == {}, "no load line: none")
 from pcg.electrical_limits import DefinedLimit
 limited = Document(axes=cal, limits={"power": DefinedLimit(value=12.5), "current": DefinedLimit(value=60.0)})
 check(readout_info(limited) == {
-    "Max power": STR.READOUT_INFO_LIMIT.format(name="max power", noun="curve"),
-    "Max current": STR.READOUT_INFO_LIMIT.format(name="max current", noun="line")}, "the limits")
+    "Max plate dissipation": STR.READOUT_INFO_LIMIT.format(name="max plate dissipation", noun="curve"),
+    "Max plate current": STR.READOUT_INFO_LIMIT.format(name="max plate current", noun="line")}, "the limits")
 flat.operating_point_plate_V = 140.0
 flat_info = readout_info(Document(axes=cal, load_line=flat))
 check(flat_info[STR.READOUT_Ib] == STR.READOUT_INFO_Ib_CONSTANT, "a constant current line")

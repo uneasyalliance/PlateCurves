@@ -276,23 +276,20 @@ assert present(ModeId.GRAPH) == ["file", "graph", "view", "help"]  # the Load Li
 assert present(ModeId.GRAPH, axes=True) == ["file", "graph", "load_line", "view", "help"]
 present(ModeId.GRAPH)  # no axes yet: only "Define axes"; the limits are grayed out
 assert graph_texts() == [
-    STR.AXES_DEFINE, "--", limit_text("define", "power"), limit_text("show", "power"), "--",
-            limit_text("define", "voltage"),
-    limit_text("show", "voltage"), "--", limit_text("define", "current"), limit_text("show", "current")]
-assert [e.enabled for e in m._graph_menu.entries if e] == [True] + [False] * 6
+    STR.AXES_DEFINE, "--", STR.LIMITS_EDIT, limit_text("show", "power"), limit_text("show", "voltage"),
+    limit_text("show", "current")]
+assert [e.enabled for e in m._graph_menu.entries if e] == [True] + [False] * 4
 assert m._load_line_menu.act.enabled is False and m._load_line_menu.act.visible is False
 assert m._draw_off_act.visible is True
 present(ModeId.GRAPH, axes=True, limits=limits(power=2.0, hidden=("power",)))
 assert graph_texts() == [
-    STR.AXES_SHOW, "--", limit_text("remove", "power"), limit_text("show", "power"), "--",
-            limit_text("define", "voltage"),
-    limit_text("show", "voltage"), "--", limit_text("define", "current"), limit_text("show", "current"), "--",
-            STR.LABELS_ALL_BACKGROUNDS]
+    STR.AXES_SHOW, "--", STR.LIMITS_EDIT, limit_text("show", "power"), limit_text("show", "voltage"),
+    limit_text("show", "current"), "--", STR.LABELS_ALL_BACKGROUNDS]
 power_show = m._graph_menu.entries[3]
 assert (power_show.enabled, power_show.checked) == (True, False)  # defined, but hidden
-voltage_show = m._graph_menu.entries[6]
+voltage_show = m._graph_menu.entries[4]
 assert (voltage_show.enabled, voltage_show.checked) == (False, True)  # not defined: grayed out
-assert m._graph_menu.entries[5].enabled is True  # Define max voltage
+assert m._graph_menu.entries[2].enabled is True  # Electrical limits...
 assert m._load_line_menu.act.enabled and m._load_line_menu.act.visible and m._draw_off_act.visible is False
 assert m._clear_load_line_act.enabled is False  # there is no load line to clear
 present(ModeId.GRAPH, axes=True, axes_visible=False)

@@ -81,7 +81,7 @@ main_window.QMenu = CaptureMenu
 answers = []
 axis_tool.ask_numbers = lambda **k: answers.pop(0)
 load_line_tool.ask_numbers = lambda **k: answers.pop(0)
-modes.ask_numbers = lambda **k: answers.pop(0)
+modes.ask_optional_numbers = lambda **k: answers.pop(0)
 save_to = []
 main_window.ask_save_path = lambda parent, kind, default: save_to.pop(0)
 
@@ -175,7 +175,7 @@ assert win.mode_id == ModeId.GRAPH and win.image_item is not None
 assert top_menus(win) == NO_AXES_MENUS, top_menus(win)
 items = graph_items(win)  # no axes yet: only "Define axes" is usable, and only one axes item is shown
 assert items[STR.AXES_DEFINE].isEnabled() and STR.AXES_SHOW not in items
-assert not items[limit_text("define", "power")].isEnabled() and not items[limit_text("show", "power")].isEnabled()
+assert not items[STR.LIMITS_EDIT].isEnabled() and not items[limit_text("show", "power")].isEnabled()
 print("open image: ok")
 
 # ================================================================ defining the axes with real clicks
@@ -192,7 +192,7 @@ assert abs(a.x_len - 300) < 4 and abs(abs(a.y_len) - 350) < 4, a
 assert (a.x0, a.y0, a.x1, a.y1) == (0.0, 0.0, 300.0, 50.0) and win.doc.modified
 items = graph_items(win)
 assert STR.AXES_DEFINE not in items and items[STR.AXES_SHOW].isEnabled() and items[STR.AXES_SHOW].isChecked()
-assert items[limit_text("define", "voltage")].isEnabled() and limit_text("remove", "voltage") not in items
+assert items[STR.LIMITS_EDIT].isEnabled()  # (one item for all three limits)
 assert not items[limit_text("show", "voltage")].isEnabled()  # grayed out until it is defined
 assert top_menus(win) == GRAPH_MODE_MENUS, top_menus(win)  # the Load Line menu appears with the axes
 print("define axes: ok")
@@ -216,9 +216,8 @@ assert menus_seen[-1] == [f"Edit {name}", f"Select new {name}"], menus_seen  # o
 win._show_context_menu(far_pos)  # outside the circle: the general menu, identical to the Graph menu
 assert menu_states[-1] == graph_states(win), (menu_states[-1], graph_states(win))
 assert menus_seen[-1] == [
-        STR.AXES_SHOW, limit_text("define", "power"), limit_text("show", "power"), limit_text("define", "voltage"),
-        limit_text("show", "voltage"), limit_text("define", "current"), limit_text("show", "current"),
-        STR.LABELS_ALL_BACKGROUNDS], menus_seen
+        STR.AXES_SHOW, STR.LIMITS_EDIT, limit_text("show", "power"), limit_text("show", "voltage"),
+        limit_text("show", "current"), STR.LABELS_ALL_BACKGROUNDS], menus_seen
 print("hover circle and context menu: ok")
 
 # ================================================================ Select new (X point), with a real click
@@ -238,16 +237,12 @@ print("select new: ok")
 
 # ================================================================ the electrical limits (Graph menu commands)
 items_before = len(win.scene.items())
-answers[:] = [[150.0]]
-win.define_limit(VOLTAGE)
-answers[:] = [[20.0]]
-win.define_limit(CURRENT)
-answers[:] = [[2.0]]
-win.define_limit(POWER)
+answers[:] = [[2.0, 150.0, 20.0]]  # one popup for all three limits (power, voltage, current)
+win.edit_limits()
 assert (VOLTAGE.value(win.doc), CURRENT.value(win.doc), POWER.value(win.doc)) == (150.0, 20.0, 2.0)
 assert len(win.scene.items()) > items_before + 3  # a clipped line (and a label) for each
 items = graph_items(win)
-assert items[limit_text("remove", "voltage")].isEnabled() and limit_text("define", "voltage") not in items
+assert items[STR.LIMITS_EDIT].isEnabled()
 assert items[limit_text("show", "power")].isEnabled() and items[limit_text("show", "power")].isChecked()
 win.toggle_limit_visible(CURRENT)
 assert not CURRENT.visible(win.doc) and not graph_items(win)[limit_text("show", "current")].isChecked()
@@ -330,6 +325,21 @@ assert dialogs.ask_numbers(parent=win, title="t", fields=[("V:", "")], positive=
 assert seen == [(True, []), (False, ["That value is off the graph."])], seen
 print("number popup warning: ok")
 
+
+def drive_boxes(texts):
+    def act():
+        dlg = QApplication.activeModalWidget()
+        for edit, text in zip(dlg.findChildren(QLineEdit), texts):
+            edit.setText(text)
+        dlg.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Ok).click()
+    QTimer.singleShot(0, act)
+
+
+drive_boxes(["12.5", "", " 250 "])  # the limits popup: an empty box is no value
+fields = [("A:", ""), ("B:", "7"), ("C:", "")]
+assert dialogs.ask_optional_numbers(parent=win, title="t", note="n", fields=fields) == [12.5, None, 250.0]
+print("optional numbers popup: ok")
+
 # the crosshair cursor used while picking is 127 pixels across
 cursor = win.view._crosshair_cursor().pixmap()
 assert round(cursor.width() / cursor.devicePixelRatio()) == 127, cursor.width()
@@ -357,7 +367,7 @@ assert hasattr(win2.mode, "axis_tool")  # a template opens into the same mode as
 assert len(win2.scene.items()) > 1  # the overlays were drawn
 items = graph_items(win2)
 assert STR.AXES_DEFINE not in items
-assert items[limit_text("define", "power")].isEnabled() and items[STR.AXES_SHOW].isEnabled()
+assert items[STR.LIMITS_EDIT].isEnabled() and items[STR.AXES_SHOW].isEnabled()
 print("open template: ok")
 
 # ================================================================ load line, save, reopen
@@ -384,7 +394,7 @@ win2.mode.pointer_left_viewport()
 assert win2.mode.load_line_highlighted() is False
 far = win2.view.viewport().mapToGlobal(win2.view.mapFromScene(QPointF(on_line[0] - 60, on_line[1] + 60)))
 win2._show_context_menu(far)
-assert limit_text("define", "power") in menus_seen[-1] and STR.MENU_DELETE_LOAD_LINE not in menus_seen[-1], menus_seen
+assert STR.LIMITS_EDIT in menus_seen[-1] and STR.MENU_DELETE_LOAD_LINE not in menus_seen[-1], menus_seen
 
 # choosing the operating point: the cross-hair pointer, a click puts the dot on the line, a readout in the corner
 assert operating_readout(win2) == [] and not circles(win2)

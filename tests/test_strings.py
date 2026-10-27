@@ -98,8 +98,10 @@ for name in seen:
     check(re.search(r"\bSTR\." + name + r"\b", used) or inside, f"{name} is not used anywhere in pcg/")
 
 # ---------------------------------------------------------------- the functions that assemble wording
-check(STR.limit_description(name=STR.LIMIT_POWER_NAME, noun=STR.LIMIT_NOUN_CURVE) == "Max power curve", "limit")
-check(STR.limit_description(name=STR.LIMIT_VOLTAGE_NAME, noun=STR.LIMIT_NOUN_LINE) == "Max voltage line", "limit")
+check(STR.limit_description(name=STR.LIMIT_POWER_NAME, noun=STR.LIMIT_NOUN_CURVE)
+      == "Max plate dissipation curve", "limit")
+check(STR.limit_description(name=STR.LIMIT_VOLTAGE_NAME, noun=STR.LIMIT_NOUN_LINE)
+      == "Max plate voltage line", "limit")
 for value, capital, lower in (("opaque", "Opaque", "opaque"), ("translucent", "Translucent", "translucent"),
                               ("transparent", "Transparent", "transparent")):
     check(STR.background_name(value=value, capital=True) == capital, f"{value} with a capital")

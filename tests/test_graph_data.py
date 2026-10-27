@@ -9,9 +9,9 @@ from pcg.load_line_model import LoadLine
 
 check = Checks()
 cal = AC(ox=10, oy=70, angle=0, x_len=80, y_len=65, x0=0, y0=0, x1=400, y1=100)
-power = ("Max power", STR.watts(12.5))
-voltage = ("Max voltage", STR.volts(250))
-current = ("Max current", STR.milliamps(60))
+power = ("Max plate dissipation", STR.watts(12.5))
+voltage = ("Max plate voltage", STR.volts(250))
+current = ("Max plate current", STR.milliamps(60))
 all_limits = (STR.READOUT_HEADING_LIMITS, [power, voltage, current])
 resistor = (STR.READOUT_HEADING_LOAD_LINE, [
         (STR.READOUT_Ra, STR.kilohms(2)),

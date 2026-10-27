@@ -16,20 +16,19 @@ if TYPE_CHECKING:
     from .document import Document
 
 AxisValue = Callable[[AxisCalibration], float]  # picks one number out of the axes
-# (axes, value, noun) -> a warning if the limit would be off the graph, else None
-OffGraphCheck = Callable[[AxisCalibration, float, str], str | None]
+# (axes, value) -> what is wrong (to follow the limit's description) if the limit would be off the graph, else None
+OffGraphCheck = Callable[[AxisCalibration, float], str | None]
 
 
 def _outside_range(low: AxisValue, high: AxisValue, unit: str) -> OffGraphCheck:
     """A function that checks a value against the graph's range in data units (picks `low` and `high`
     out of the axes)."""
-    def check(axes: AxisCalibration, value: float, noun: str) -> str | None:
+    def check(axes: AxisCalibration, value: float) -> str | None:
         lo, hi = low(axes), high(axes)
         if lo <= value <= hi:
             return None
 
         return STR.LIMIT_OFF_GRAPH.format(
-                noun=noun,
                 low=lo,
                 high=hi,
                 unit=unit)
@@ -37,12 +36,12 @@ def _outside_range(low: AxisValue, high: AxisValue, unit: str) -> OffGraphCheck:
     return check
 
 
-def _power_off_graph(axes: AxisCalibration, watts: float, noun: str) -> str | None:
+def _power_off_graph(axes: AxisCalibration, watts: float) -> str | None:
     """The curve I(mA) = 1000 * P / V falls as V rises, so it is on the graph exactly when its value at
     the right edge is not above the top and its value at the left edge (infinite at 0 V) is not below
     the bottom."""
     x_lo, y_lo, x_hi, y_hi = axes.data_range()
-    message = STR.LIMIT_POWER_OFF_GRAPH.format(noun=noun)
+    message = STR.LIMIT_POWER_OFF_GRAPH
     if x_hi <= 0:
         return message
 
@@ -67,17 +66,13 @@ class DefinedLimit:
 @dataclass(frozen=True)
 class ElectricalLimit:
     key: str  # "power", "voltage" or "current"
-    name: str  # as shown in menus and messages: "max power"
+    name: str  # as shown in menus and messages: "max plate dissipation"
     noun: str  # "curve" or "line"
     unit: str  # STR.UNIT_WATT, UNIT_VOLT or UNIT_MILLIAMP
     field_label: str  # label of the number box in the define popup
     file_key: str  # the key of the saved files holding the limit (null if it is not defined)
     value_key: str  # the key in that object holding the value
     off_graph: OffGraphCheck
-
-    @property
-    def define_text(self) -> str:
-        return STR.LIMIT_DEFINE.format(name=self.name)
 
     @property
     def remove_text(self) -> str:
@@ -139,8 +134,9 @@ class ElectricalLimit:
         return DefinedLimit(value=float(data[self.value_key]), display=ElementDisplay.from_dict(data))
 
     def problem(self, axes: AxisCalibration, value: float) -> str | None:
-        """A warning (text) if this value would put the limit completely off the graph, else None."""
-        return self.off_graph(axes, value, self.noun)
+        """What is wrong (to follow `description`: "would be completely off the graph ...") if this value would put the
+        limit completely off the graph, else None."""
+        return self.off_graph(axes, value)
 
 
 POWER = ElectricalLimit(

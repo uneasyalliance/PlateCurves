@@ -179,6 +179,67 @@ def ask_numbers_or_extra(
     return None
 
 
+def ask_optional_numbers(
+        parent: QWidget,
+        title: str,
+        note: str,  # a line above the boxes
+        fields: list[tuple[str, str]]) -> list[float | None] | None:  # (label, default text) of each box
+    """Modal popup with one ordinary text box per (label, default_text) pair, under the line `note`. A box may be left
+    empty (that value is None); any other box has to hold a number above zero, or a notice says so and the popup
+    stays. Returns one value per box, or None if the user cancels."""
+    dlg = QDialog(parent)
+    dlg.setWindowTitle(title)
+    form = QFormLayout(dlg)
+    form.addRow(QLabel(note))
+    edits = []
+    for label, default in fields:
+        edit = QLineEdit(default)
+        edit.setMinimumWidth(180)
+        form.addRow(label, edit)
+        edits.append(edit)
+    buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+    form.addRow(buttons)
+    buttons.rejected.connect(dlg.reject)
+    result: list[float | None] = []
+
+    def on_accept() -> None:
+        values: list[float | None] = []
+        for (label, _), edit in zip(fields, edits):
+            name = label.rstrip(":")
+            text = edit.text().strip()
+            if not text:
+                values.append(None)
+                continue
+
+            try:
+                v = float(text)
+                if not math.isfinite(v):
+                    raise ValueError
+            except ValueError:
+                QMessageBox.warning(dlg, title, STR.NUMBER_REQUIRED.format(name=name))
+                edit.setFocus()
+                edit.selectAll()
+                return
+
+            if v <= 0:
+                QMessageBox.warning(dlg, title, STR.NUMBER_POSITIVE.format(name=name))
+                edit.setFocus()
+                edit.selectAll()
+                return
+
+            values.append(v)
+        result.extend(values)
+        dlg.accept()
+
+    buttons.accepted.connect(on_accept)
+    edits[0].setFocus()
+    edits[0].selectAll()
+    if dlg.exec() == QDialog.DialogCode.Accepted:
+        return list(result)
+
+    return None
+
+
 def show_notice(parent: QWidget, title: str, message: str) -> None:
     """A warning popup with an OK button (the user has to dismiss it)."""
     box = QMessageBox(

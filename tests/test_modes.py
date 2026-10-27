@@ -109,23 +109,14 @@ def graph(mode_id, **kw):
 
 
 assert make_host(S.EMPTY).mode.graph_menu_entries() == []
-assert graph(S.GRAPH, axes=None) == [
-    (STR.AXES_DEFINE, True, None), None, (limit_text("define", "power"), False, None),
-            (limit_text("show", "power"), False, True), None,
-    (limit_text("define", "voltage"), False, None), (limit_text("show", "voltage"), False, True), None,
-    (limit_text("define", "current"), False, None), (limit_text("show", "current"), False, True)]
+shows_gone = [(limit_text("show", key), False, True) for key in ("power", "voltage", "current")]
+assert graph(S.GRAPH, axes=None) == [(STR.AXES_DEFINE, True, None), None, (STR.LIMITS_EDIT, False, None), *shows_gone]
 assert graph(S.GRAPH) == [
-    (STR.AXES_SHOW, True, True), None, (limit_text("define", "power"), True, None),
-            (limit_text("show", "power"), False, True), None,
-    (limit_text("define", "voltage"), True, None), (limit_text("show", "voltage"), False, True), None,
-    (limit_text("define", "current"), True, None), (limit_text("show", "current"), False, True), None,
+    (STR.AXES_SHOW, True, True), None, (STR.LIMITS_EDIT, True, None), *shows_gone, None,
     (STR.LABELS_ALL_BACKGROUNDS, True, None)]
 assert graph(S.GRAPH, limits=limits(power=2.0, hidden=("power",)), axes_visible=False) == [
-    (STR.AXES_SHOW, True, False), None, (limit_text("remove", "power"), True, None),
-            (limit_text("show", "power"), True, False), None,
-    (limit_text("define", "voltage"), True, None), (limit_text("show", "voltage"), False, True), None,
-    (limit_text("define", "current"), True, None), (limit_text("show", "current"), False, True), None,
-    (STR.LABELS_ALL_BACKGROUNDS, True, None)]
+    (STR.AXES_SHOW, True, False), None, (STR.LIMITS_EDIT, True, None),
+    (limit_text("show", "power"), True, False), *shows_gone[1:], None, (STR.LABELS_ALL_BACKGROUNDS, True, None)]
 print("menu states: ok")
 
 # Graph > Change all labels background: a submenu with the three backgrounds
@@ -308,14 +299,15 @@ assert background.slot is None and [(e.text, e.checked) for e in background.item
     (STR.BACKGROUND_OPAQUE, False), (STR.BACKGROUND_TRANSLUCENT, False), (STR.BACKGROUND_TRANSPARENT, True)]
 background.items[0].slot()
 assert POWER.defined(h.doc).display.label.background is Background.OPAQUE
-assert h.committed == [STR.LABEL_MSG_BACKGROUND.format(label="Max power curve label", background="opaque")], \
+assert h.committed == [STR.LABEL_MSG_BACKGROUND.format(
+    label="Max plate dissipation curve label", background="opaque")], \
     h.committed
 background.items[0].slot()  # already: nothing changes
 assert len(h.committed) == 1
 assert [(e.text, e.checked) for e in h.mode.context_menu_entries(FAR)[1].items][0] == (STR.BACKGROUND_OPAQUE, True)
 entries[0].slot()
 assert POWER.visibility(h.doc) is Visibility.LABEL_HIDDEN and POWER.visible(h.doc)  # the curve stays
-assert h.committed[-1] == "Max power curve label hidden."
+assert h.committed[-1] == "Max plate dissipation curve label hidden."
 h.mode.set_label_shown(ref=limit_label("power"), shown=False)  # already hidden: nothing
 assert len(h.committed) == 2
 h.label_under = X_TITLE_LABEL  # an axis title: background only (it is shown with the axes)
@@ -369,17 +361,17 @@ assert texts(h.mode.context_menu_entries(on_current)) == [
     limit_text("hide", "current"), limit_text("show_label", "current"), limit_text("remove", "current")]
 entries[1].slot()  # hide the label only
 assert VOLTAGE.visibility(h.doc) is Visibility.LABEL_HIDDEN and VOLTAGE.visible(h.doc)
-assert h.committed == ["Max voltage line label hidden."], h.committed
+assert h.committed == ["Max plate voltage line label hidden."], h.committed
 assert h.mode.context_menu_entries(on_voltage)[1].checked is False
 h.mode.context_menu_entries(on_voltage)[1].slot()
 assert VOLTAGE.visibility(h.doc) is Visibility.SHOWN
 h.mode.context_menu_entries(on_voltage)[0].slot()  # hide the line (and with it the label)
-assert VOLTAGE.visibility(h.doc) is Visibility.HIDDEN and h.committed[-1] == "Max voltage line hidden."
+assert VOLTAGE.visibility(h.doc) is Visibility.HIDDEN and h.committed[-1] == "Max plate voltage line hidden."
 assert texts(h.mode.context_menu_entries(on_voltage))[0] == STR.AXES_SHOW  # a hidden line isn't there to click
 h.mode.toggle_limit_visible(VOLTAGE)  # shown again with its label
 assert VOLTAGE.visibility(h.doc) is Visibility.SHOWN
 h.mode.context_menu_entries(on_current)[2].slot()
-assert CURRENT.value(h.doc) is None and h.committed[-1] == "Max current line removed."
+assert CURRENT.value(h.doc) is None and h.committed[-1] == "Max plate current line removed."
 # the load line wins over a limit line under the same pointer
 h = labeled(load_line=LoadLine.constant_current(current_ma=50.0), limits=limits(voltage=200.0))
 assert texts(h.mode.context_menu_entries((volts_line[0], on_line[1] + 1))) == ON_LINE_MENU
@@ -451,47 +443,82 @@ print("one activity at a time: ok")
 
 
 # ---------------------------------------------------------------- commands
-def define(mode_id, limit, reply, **kw):
-    """Run Define for `limit` with the popup answered by `reply`; returns the host and the popup's arguments."""
+def edit(reply, mode_id=S.GRAPH, anyway=True, **kw):
+    """Run "Electrical limits..." with the popup answered by `reply` (one value or None per limit; a list of replies is
+    taken in turn) and the off-graph question answered `anyway`; returns the host, the popups' arguments and the
+    off-graph questions asked."""
     h = make_host(mode_id, **kw)
-    shown = []
-    modes.ask_numbers = lambda **k: shown.append(k) or reply
-    h.mode.define_limit(limit)
-    return h, shown
+    shown, asked = [], []
+    replies = reply if reply and isinstance(reply[0], list) else [reply]
+    modes.ask_optional_numbers = lambda **k: shown.append(k) or (replies.pop(0) if replies else None)
+    modes.ask_anyway = lambda **k: asked.append(k) or anyway
+    h.mode.edit_limits()
+    return h, shown, asked
 
 
-h, shown = define(S.GRAPH, POWER, [12.5])
-assert POWER.value(h.doc) == 12.5 and POWER.visible(h.doc)
-assert h.committed == [STR.LIMIT_MSG_SET.format(description="Max power curve", value=STR.watts(12.5))]
-assert shown[0]["title"] == limit_text("define", "power") and shown[0]["positive"] is True
-assert shown[0]["fields"] == [(STR.LIMIT_POWER_FIELD, "")]
-check = shown[0]["check"]  # the popup refuses values that would be completely off the graph
-assert check([12.5]) is None and check([40.0]) is None and "off the graph" in check([41.0])
-h, shown = define(S.GRAPH, VOLTAGE, [250.0])  # (with a load line or without)
-assert VOLTAGE.value(h.doc) == 250.0 and h.committed == [STR.LIMIT_MSG_SET.format(description="Max voltage line",
-        value=STR.volts(250))]
-assert shown[0]["check"]([400.0]) is None and f"0 to 400 {STR.UNIT_VOLT}" in shown[0]["check"]([401.0])
-h, shown = define(S.GRAPH, CURRENT, [60.0], limits=limits(current=10.0, hidden=("current",)))  # shows again
-assert CURRENT.value(h.doc) == 60.0 and CURRENT.visible(h.doc)
-assert h.committed == [STR.LIMIT_MSG_SET.format(description="Max current line", value=STR.milliamps(60))]
-assert shown[0]["check"]([100.0]) is None and shown[0]["check"]([-1.0]) is not None
-h, shown = define(S.GRAPH, POWER, None)  # cancelled
+h, shown, asked = edit([12.5, None, None])
+assert POWER.value(h.doc) == 12.5 and POWER.visible(h.doc) and VOLTAGE.value(h.doc) is None
+assert h.committed == [STR.LIMIT_MSG_SET.format(description="Max plate dissipation curve", value=STR.watts(12.5))]
+assert shown[0]["title"] == STR.LIMITS_TITLE and shown[0]["note"] == STR.LIMITS_NOTE
+assert shown[0]["fields"] == [(limit.field_label, "") for limit in ELECTRICAL_LIMITS] and asked == []
+h, shown, asked = edit([None, 250.0, 60.0])
+assert (VOLTAGE.value(h.doc), CURRENT.value(h.doc)) == (250.0, 60.0)
+assert h.committed == [" ".join([
+    STR.LIMIT_MSG_SET.format(description="Max plate voltage line", value=STR.volts(250)),
+    STR.LIMIT_MSG_SET.format(description="Max plate current line", value=STR.milliamps(60))])], h.committed
+# the boxes start with what is defined; an unchanged value is left as it is (a hidden limit stays hidden); a changed
+# one is shown again; a cleared box removes the limit; one message tells all
+h, shown, asked = edit(
+    [2.0, 250.0, None], limits=limits(power=2.0, voltage=100.0, current=10.0, hidden=("power", "voltage")))
+assert shown[0]["fields"] == [(POWER.field_label, "2"), (VOLTAGE.field_label, "100"), (CURRENT.field_label, "10")]
+assert POWER.value(h.doc) == 2.0 and not POWER.visible(h.doc), "unchanged: untouched"
+assert VOLTAGE.value(h.doc) == 250.0 and VOLTAGE.visible(h.doc) and CURRENT.value(h.doc) is None
+assert h.committed == [" ".join([
+    STR.LIMIT_MSG_SET.format(description="Max plate voltage line", value=STR.volts(250)),
+    STR.LIMIT_MSG_REMOVED.format(description="Max plate current line")])], h.committed
+h, shown, asked = edit([2.0, 100.0, None], limits=limits(power=2.0, voltage=100.0))  # nothing changed: no edit
+assert h.committed == [] and asked == []
+h, shown, asked = edit(None)  # cancelled
 assert POWER.value(h.doc) is None and h.committed == []
-h, shown = define(S.GRAPH, POWER, [1.0], axes=None)  # no axes: no popup
+h, shown, asked = edit([1.0, None, None], axes=None)  # no axes: no popup
 assert shown == [] and POWER.value(h.doc) is None
-h, shown = define(S.EMPTY, POWER, [1.0])
+h, shown, asked = edit([1.0, None, None], mode_id=S.EMPTY)
 assert shown == [] and POWER.value(h.doc) is None and h.committed == []
+# a new or changed limit that would be completely off the graph: the user is asked (Set anyway / Back)
+off = [None, 401.0, 500.0]  # the graph covers 0 to 400 V and 0 to 100 mA
+h, shown, asked = edit(off, anyway=True)
+assert len(asked) == 1 and (VOLTAGE.value(h.doc), CURRENT.value(h.doc)) == (401.0, 500.0), "set anyway"
+assert asked[0]["title"] == STR.LIMIT_OFF_GRAPH_TITLE and asked[0]["anyway"] == STR.LIMIT_OFF_GRAPH_ANYWAY
+assert asked[0]["keep"] == STR.LIMIT_OFF_GRAPH_BACK
+assert asked[0]["message"] == STR.LIMIT_OFF_GRAPH_MESSAGE.format(items="\n".join([
+    STR.LIMIT_OFF_GRAPH_ITEM.format(
+        description="Max plate voltage line",
+        problem=STR.LIMIT_OFF_GRAPH.format(low=0, high=400, unit=STR.UNIT_VOLT)),
+    STR.LIMIT_OFF_GRAPH_ITEM.format(
+        description="Max plate current line",
+        problem=STR.LIMIT_OFF_GRAPH.format(low=0, high=100, unit=STR.UNIT_MILLIAMP))])), asked[0]["message"]
+h, shown, asked = edit([off, [None, 300.0, 60.0]], anyway=False)  # Back: the popup again, with what was typed
+assert len(shown) == 2 and shown[1]["fields"] == [(POWER.field_label, ""), (VOLTAGE.field_label, "401"),
+                                                   (CURRENT.field_label, "500")]
+assert (VOLTAGE.value(h.doc), CURRENT.value(h.doc)) == (300.0, 60.0) and len(asked) == 1, "then fine"
+h, shown, asked = edit([off, None], anyway=False)  # Back, then cancelled: nothing is set
+assert VOLTAGE.value(h.doc) is None and CURRENT.value(h.doc) is None and h.committed == []
+h, shown, asked = edit([None, 401.0, None], limits=limits(voltage=401.0))  # an unchanged off-graph value: no question
+assert asked == [] and h.committed == []
+h, shown, asked = edit([None, 100.0, 500.0], limits=limits(voltage=401.0, current=500.0))  # only the changed one
+assert asked == [] and VOLTAGE.value(h.doc) == 100.0 and h.committed == [
+    STR.LIMIT_MSG_SET.format(description="Max plate voltage line", value=STR.volts(100))]
 
 h = make_host(S.GRAPH, limits=limits(power=2.0, voltage=100.0))
 h.mode.toggle_limit_visible(POWER)
-assert not POWER.visible(h.doc) and h.committed[-1] == "Max power curve hidden."
+assert not POWER.visible(h.doc) and h.committed[-1] == "Max plate dissipation curve hidden."
 h.mode.toggle_limit_visible(POWER)
-assert POWER.visible(h.doc) and h.committed[-1] == "Max power curve shown."
+assert POWER.visible(h.doc) and h.committed[-1] == "Max plate dissipation curve shown."
 h.mode.toggle_limit_visible(CURRENT)  # not defined: nothing
 assert CURRENT.visible(h.doc) and len(h.committed) == 2
 VOLTAGE.toggle_visible(h.doc)
 h.mode.remove_limit(VOLTAGE)
-assert VOLTAGE.value(h.doc) is None and VOLTAGE.visible(h.doc) and h.committed[-1] == "Max voltage line removed."
+assert VOLTAGE.value(h.doc) is None and VOLTAGE.visible(h.doc) and h.committed[-1] == "Max plate voltage line removed."
 h.mode.remove_limit(CURRENT)  # not defined: nothing
 assert len(h.committed) == 3
 h.mode.toggle_axes_visible()

@@ -19,7 +19,7 @@ cal = AC(ox=10, oy=70, angle=0, x_len=80, y_len=65, x0=0, y0=0, x1=400, y1=100)
 
 # ---------------------------------------------------------------- names and what can be hidden
 assert [name(limit_label(limit.key)) for limit in (POWER, VOLTAGE, CURRENT)] == [
-    "Max power curve label", "Max voltage line label", "Max current line label"]
+    "Max plate dissipation curve label", "Max plate voltage line label", "Max plate current line label"]
 assert [name(r) for r in (LOAD_LINE_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL)] == [
     STR.LABEL_NAME_LOAD_LINE, STR.LABEL_NAME_X_TITLE, STR.LABEL_NAME_Y_TITLE]
 assert [can_hide(r) for r in (limit_label("power"), LOAD_LINE_LABEL)] == [True] * 2

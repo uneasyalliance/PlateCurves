@@ -492,8 +492,8 @@ class MainWindow(QMainWindow):
     def start_define_axes(self) -> None:
         self.mode.start_define_axes()
 
-    def define_limit(self, limit: ElectricalLimit) -> None:
-        self.mode.define_limit(limit)
+    def edit_limits(self) -> None:
+        self.mode.edit_limits()
 
     def remove_limit(self, limit: ElectricalLimit) -> None:
         self.mode.remove_limit(limit)

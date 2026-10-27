@@ -21,7 +21,7 @@ from PySide6.QtCore import QPoint, QPointF
 from .activity import Activity, AllowedOperations, allowed_operations
 from .axis_calibration import AXIS_POINT_NAMES
 from .axis_tool import AxisTool
-from .dialogs import ask_numbers, show_notice
+from .dialogs import ask_anyway, ask_optional_numbers, show_notice
 from .display import Background
 from .filekinds import GRAPH_FILE
 from .electrical_limits import ELECTRICAL_LIMITS, ElectricalLimit
@@ -172,7 +172,7 @@ class EmptyMode:
     def toggle_axes_visible(self) -> None:
         pass
 
-    def define_limit(self, limit: ElectricalLimit) -> None:
+    def edit_limits(self) -> None:
         pass
 
     def remove_limit(self, limit: ElectricalLimit) -> None:
@@ -352,25 +352,18 @@ class GraphMode(EmptyMode):
         return [MenuEntry(STR.AXES_SHOW, self.toggle_axes_visible, checked=d.axes.visible)]
 
     def graph_menu_entries(self) -> list[MenuEntry | None]:
-        """The Graph menu: the axes item, then for each electrical limit Define or Remove and a checkable
-        Show (grayed out until the limit is defined), in groups separated by lines."""
+        """The Graph menu: the axes item, then "Electrical limits..." with a checkable Show item for each limit (grayed
+        out until it is defined), then the label backgrounds, in groups separated by lines."""
         d = self.host.doc
         groups = [group for group in (self._axes_entries(),) if group]
+        limit_entries = [MenuEntry(STR.LIMITS_EDIT, self.edit_limits, enabled=d.axes is not None)]
         for limit in ELECTRICAL_LIMITS:
-            if limit.value(d) is None:
-                first = MenuEntry(
-                        limit.define_text,
-                        lambda limit=limit: self.define_limit(limit),
-                        enabled=d.axes is not None)
-            else:
-                first = MenuEntry(limit.remove_text, lambda limit=limit: self.remove_limit(limit))
-
-            show = MenuEntry(
+            limit_entries.append(MenuEntry(
                     limit.show_text,
                     lambda limit=limit: self.toggle_limit_visible(limit),
                     enabled=limit.value(d) is not None,
-                    checked=limit.visible(d))
-            groups.append([first, show])
+                    checked=limit.visible(d)))
+        groups.append(limit_entries)
         if d.axes is not None:
             groups.append([self._label_backgrounds_entry()])
         entries: list[MenuEntry | None] = []
@@ -509,28 +502,54 @@ class GraphMode(EmptyMode):
         host.doc.axes.visible = not host.doc.axes.visible
         host.commit(message=STR.AXES_MSG_SHOWN if host.doc.axes.visible else STR.AXES_MSG_HIDDEN)
 
-    def define_limit(self, limit: ElectricalLimit) -> None:
-        """Ask for the value of a max power / voltage / current and draw it (replacing any earlier one).
-        The popup refuses a value that would be completely off the graph."""
+    def edit_limits(self) -> None:
+        """Ask for the three electrical limits in one popup (an empty box is no limit) and apply what changed: a new or
+        changed value is defined (and shown), a cleared box removes the limit, an unchanged one is left as it is. If a
+        new or changed limit would be completely off the graph the user is warned, and can go back to the popup or set
+        it anyway. One status message tells what was done."""
         host = self.host
         axes = host.doc.axes
         if host.image is None or axes is None:
             return
 
-        vals = ask_numbers(
-                parent=host,
-                title=limit.define_text,
-                fields=[(limit.field_label, "")],
-                positive=True,
-                check=lambda values: limit.problem(axes=axes, value=values[0]))
-        if vals is None:
-            return
+        shown = [limit.value(host.doc) for limit in ELECTRICAL_LIMITS]
+        while True:
+            entered = ask_optional_numbers(
+                    parent=host,
+                    title=STR.LIMITS_TITLE,
+                    note=STR.LIMITS_NOTE,
+                    fields=[(limit.field_label, "" if value is None else STR.exact(value))
+                            for limit, value in zip(ELECTRICAL_LIMITS, shown)])
+            if entered is None:
+                return
 
-        limit.define(host.doc, vals[0])
-        host.commit(
-                message=STR.LIMIT_MSG_SET.format(
+            changes = [(limit, value) for limit, value in zip(ELECTRICAL_LIMITS, entered)
+                       if value != limit.value(host.doc)]
+            off_graph = [
+                    STR.LIMIT_OFF_GRAPH_ITEM.format(description=limit.description, problem=problem)
+                    for limit, value in changes
+                    if value is not None and (problem := limit.problem(axes=axes, value=value)) is not None]
+            if not off_graph or ask_anyway(
+                    parent=host,
+                    title=STR.LIMIT_OFF_GRAPH_TITLE,
+                    message=STR.LIMIT_OFF_GRAPH_MESSAGE.format(items="\n".join(off_graph)),
+                    anyway=STR.LIMIT_OFF_GRAPH_ANYWAY,
+                    keep=STR.LIMIT_OFF_GRAPH_BACK):
+                break
+
+            shown = entered  # (back to the popup with what was typed)
+        messages = []
+        for limit, value in changes:
+            if value is None:
+                limit.remove(host.doc)
+                messages.append(STR.LIMIT_MSG_REMOVED.format(description=limit.description))
+            else:
+                limit.define(host.doc, value)
+                messages.append(STR.LIMIT_MSG_SET.format(
                         description=limit.description,
-                        value=STR.quantity(vals[0], limit.unit)))
+                        value=STR.quantity(value, limit.unit)))
+        if messages:
+            host.commit(message=" ".join(messages))
 
     def remove_limit(self, limit: ElectricalLimit) -> None:
         host = self.host

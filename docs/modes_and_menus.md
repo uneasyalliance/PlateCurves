@@ -7,8 +7,9 @@
 - Menus are really added to / removed from the menu bar per mode (hiding top-level menus is unreliable;
   `AppMenus._refresh_menubar`, the rules are the mode's `menu_state()`): File always; Graph when a graph is open (its
   items are rebuilt from the mode's `graph_menu_entries()` on every update: ONE axes item, a checkable "Show axes"
-  ("Define axes" instead while there are no axes), then for each electrical limit one of "Define max X" / "Remove max X"
-  (Define grayed out without axes) and a checkable "Show max X ..." that is grayed out until the limit is defined);
+  ("Define axes" instead while there are no axes), then "Electrical limits..." (one item for all three; grayed out
+  without axes) and, for each electrical limit, a checkable "Show max X ..." that is grayed out until the limit is
+  defined);
   Load Line once the axes are defined; View when a file is open; Help always. Submenus use a disabled stand-in
   item to gray out reliably. "Delete DC load line" (Load Line menu and the load line's right-click menu) is one
   command.
@@ -36,14 +37,20 @@
   shows its own panel). The hint is shown only when the activity is IDLE. Wording: no file "Open a graph, a graph
   template, or plate curve graph image"; no axes "Define graph axes"; axes only "Draw a load line or define electrical
   limits"; load line "Mark grid voltage tangents, choose operating point, or define electrical limits".
-- Electrical limits (`electrical_limits.py`, one table `ELECTRICAL_LIMITS`): max power (a curve,
-  I = 1000 P / V), max voltage (a vertical line) and max current (a horizontal line), each with a value
-  and a visible flag in the `Document` and the files. Define / Remove / Show / Hide work the same for
-  all three (`GraphMode.define_limit` etc.), from the Graph menu or the right-click
-  menu; defining replaces the old value and shows it. The number popup refuses a value that would be
-  completely off the graph (the `check` argument of `ask_numbers`, `ElectricalLimit.problem`).
-  Wording: "curve" for power, "line" for voltage and current ("Define max power", "Remove max
-  power", "Hide max power curve").
+- Electrical limits (`electrical_limits.py`, one table `ELECTRICAL_LIMITS`): max plate dissipation (a curve,
+  I = 1000 P / V), max plate voltage (a vertical line) and max plate current (a horizontal line), each with a value
+  and a visible flag in the `Document` and the files (the file keys and the internal keys `power`, `voltage`,
+  `current` are unchanged). They are set from ONE popup, "Graph > Electrical limits..." (`GraphMode.edit_limits`,
+  `dialogs.ask_optional_numbers`): three boxes, each starting with the limit's current value or empty; an empty box
+  is no limit. On OK what changed is applied: a new or changed value is defined and shown (a moved label keeps its
+  place), a cleared box removes the limit, an unchanged value is left alone (a hidden limit stays hidden). One status
+  message joins the per-limit messages. A new or changed value that would be completely off the graph
+  (`ElectricalLimit.problem`) is allowed after a warning popup (`dialogs.ask_anyway`) naming each such limit, with
+  "Set anyway" and "Back" (Back returns to the popup with what was typed; Esc also means Back): an off-graph limit is
+  kept, written to the file and shown in the readout, but nothing is drawn for it. Show / Hide (Graph menu or the
+  right-click menu) and Remove (right-click menu) work on one limit at a time (`toggle_limit_visible`,
+  `remove_limit`). Wording: "curve" for dissipation, "line" for voltage and current ("Hide max plate dissipation
+  curve", "Remove max plate voltage").
 - Right click anywhere on the image; the first match wins (`GraphMode.context_menu_entries`): a label
   (`OverlayRenderer.label_at`, which uses the `LabelRef` recorded for each label drawn) > an element of the mode
   (a grid tangent tick first (see `docs/grid_tangents.md`); then near an axis point, `NEAR_RADIUS`, only "Edit <point>"

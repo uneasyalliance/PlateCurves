@@ -107,6 +107,11 @@ def gain(ratio: float) -> str:
     return f"{significant(ratio)} ({significant(20 * _log10(abs(ratio)))} {UNIT_DECIBEL})"
 
 
+def exact(number: float) -> str:
+    """A number written to be typed back into a box without losing digits: 12.5, 250, 0.0123456789."""
+    return format(number, ".15g")
+
+
 def operand(number: float) -> str:
     """A calculated number that follows an operator in a formula with the numbers put in, in brackets if it is
     negative: "(-3)", "2.5". (One that starts the formula or a bracketed part is written as it is, `significant`.)"""
@@ -177,9 +182,9 @@ AXIS_MSG_NOT_MOVED = "{name} not moved."
 AXIS_MSG_VALUES_CHANGED = "{name} values changed."
 
 # ---- Electrical limits: names (the noun says what it looks like)
-LIMIT_POWER_NAME = "max power"
-LIMIT_VOLTAGE_NAME = "max voltage"
-LIMIT_CURRENT_NAME = "max current"
+LIMIT_POWER_NAME = "max plate dissipation"
+LIMIT_VOLTAGE_NAME = "max plate voltage"
+LIMIT_CURRENT_NAME = "max plate current"
 LIMIT_NOUN_CURVE = "curve"
 LIMIT_NOUN_LINE = "line"
 LIMIT_POWER_FIELD = "Max plate dissipation (watts):"
@@ -187,7 +192,7 @@ LIMIT_VOLTAGE_FIELD = "Max plate voltage ({unit}):"
 LIMIT_CURRENT_FIELD = "Max plate current ({unit}):"
 
 # ---- Electrical limits: commands (menus and right-click menus)
-LIMIT_DEFINE = "Define {name}"
+LIMITS_EDIT = "Electrical limits..."
 LIMIT_REMOVE = "Remove {name}"
 LIMIT_SHOW = "Show {name} {noun}"
 LIMIT_HIDE = "Hide {name} {noun}"
@@ -198,8 +203,17 @@ LIMIT_MSG_SET = "{description} set to {value}."
 LIMIT_MSG_REMOVED = "{description} removed."
 LIMIT_MSG_SHOWN = "{description} shown."
 LIMIT_MSG_HIDDEN = "{description} hidden."
-LIMIT_OFF_GRAPH = "That {noun} would be completely off the graph (which covers {low:g} to {high:g} {unit})."
-LIMIT_POWER_OFF_GRAPH = "That power {noun} would be completely off the graph."
+LIMITS_TITLE = "Set Electrical Limits"
+LIMITS_NOTE = "Leave a box empty for no limit."
+LIMIT_OFF_GRAPH = "would be completely off the graph (it covers {low:g} to {high:g} {unit})."
+LIMIT_POWER_OFF_GRAPH = "would be completely off the graph."
+LIMIT_OFF_GRAPH_ITEM = "{description} {problem}"
+LIMIT_OFF_GRAPH_TITLE = "Off the Graph"
+LIMIT_OFF_GRAPH_MESSAGE = (
+        "{items}\n\n"
+        "Nothing is drawn for a limit that is off the graph, but it is kept and shown in the readout.")
+LIMIT_OFF_GRAPH_ANYWAY = "Set anyway"
+LIMIT_OFF_GRAPH_BACK = "Back"
 LIMIT_LABEL = "{description} label"
 
 

@@ -285,30 +285,30 @@ assert w.f.hints[-1] == STR.HINT_AXES and w.f.readouts
 print("hint: ok")
 
 # ================================================================ electrical limits and visibility
-answers = [[12.5]]
-modes.ask_numbers = lambda **k: answers[0]
+answers = [[12.5, None, None]]
+modes.ask_optional_numbers = lambda **k: answers[0]
 w = make_window(S.GRAPH)
-w.define_limit(POWER)
-assert POWER.value(w.doc) == 12.5 and w.f.status[-1] == STR.LIMIT_MSG_SET.format(description="Max power curve",
-        value=STR.watts(12.5))
+w.edit_limits()
+assert POWER.value(w.doc) == 12.5 and w.f.status[-1] == STR.LIMIT_MSG_SET.format(
+        description="Max plate dissipation curve", value=STR.watts(12.5))
 w.toggle_limit_visible(POWER)
-assert not POWER.visible(w.doc) and w.f.status[-1] == "Max power curve hidden."
+assert not POWER.visible(w.doc) and w.f.status[-1] == "Max plate dissipation curve hidden."
 w.toggle_axes_visible()
 assert not w.doc.axes.visible and w.f.status[-1] == STR.AXES_MSG_HIDDEN
 w.remove_limit(POWER)
 assert POWER.value(w.doc) is None and POWER.visible(w.doc)
 w = make_window(S.GRAPH)  # the same commands with a load line present
-answers[0] = [150.0]
-w.define_limit(VOLTAGE)
-assert VOLTAGE.value(w.doc) == 150.0 and w.f.status[-1] == STR.LIMIT_MSG_SET.format(description="Max voltage line",
-        value=STR.volts(150))
-answers[0] = [20.0]
-w.define_limit(CURRENT)
+answers[0] = [None, 150.0, None]
+w.edit_limits()
+assert VOLTAGE.value(w.doc) == 150.0 and w.f.status[-1] == STR.LIMIT_MSG_SET.format(
+        description="Max plate voltage line", value=STR.volts(150))
+answers[0] = [None, 150.0, 20.0]
+w.edit_limits()
 assert CURRENT.value(w.doc) == 20.0 and w.doc.modified
 w.remove_limit(VOLTAGE)
 assert VOLTAGE.value(w.doc) is None and CURRENT.value(w.doc) == 20.0
 w = make_window(S.EMPTY, axes=None)
-w.define_limit(POWER)
+w.edit_limits()
 w.remove_limit(POWER)
 assert POWER.value(w.doc) is None and w.f.status == []
 print("electrical limits: ok")
@@ -348,14 +348,12 @@ def menu(mode_id, axes, pw=False, at=(200, 200), axes_visible=True, power_visibl
 
 level = AC(ox=50, oy=400, angle=0, x_len=300, y_len=350, x0=0, y0=0, x1=300, y1=50)
 GENERAL = [
-    STR.AXES_SHOW, "--", limit_text("define", "power"), limit_text("show", "power"), "--",
-            limit_text("define", "voltage"), limit_text("show", "voltage"),
-    "--", limit_text("define", "current"), limit_text("show", "current"), "--", STR.LABELS_ALL_BACKGROUNDS]
+    STR.AXES_SHOW, "--", STR.LIMITS_EDIT, limit_text("show", "power"), limit_text("show", "voltage"),
+    limit_text("show", "current"), "--", STR.LABELS_ALL_BACKGROUNDS]
 # (without axes there is nothing to label)
 assert menu(S.GRAPH, None)[0] == STR.AXES_DEFINE and len(menu(S.GRAPH, None)) == len(GENERAL) - 2
 assert menu(S.GRAPH, level) == GENERAL
-assert menu(S.GRAPH, level, pw=True)[:4] == [STR.AXES_SHOW, "--", limit_text("remove", "power"),
-        limit_text("show", "power")]
+assert menu(S.GRAPH, level, pw=True)[:4] == [STR.AXES_SHOW, "--", STR.LIMITS_EDIT, limit_text("show", "power")]
 assert menu(S.GRAPH, level, axes_visible=False, power_visible=False,
         pw=True)[0] == STR.AXES_SHOW  # (checked or not)
 # on an axis point: only the commands for that point

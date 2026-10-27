@@ -18,15 +18,16 @@ assert "PySide6" not in sys.modules
 
 # ---------------------------------------------------------------- the table
 assert [limit.key for limit in ELECTRICAL_LIMITS] == ["power", "voltage", "current"]
-assert [(limit.define_text, limit.remove_text) for limit in ELECTRICAL_LIMITS] == [
-    (limit_text("define", "power"), limit_text("remove", "power")),
-            (limit_text("define", "voltage"), limit_text("remove", "voltage")),
-    (limit_text("define", "current"), limit_text("remove", "current"))]
+assert [limit.remove_text for limit in ELECTRICAL_LIMITS] == [
+    limit_text("remove", "power"), limit_text("remove", "voltage"), limit_text("remove", "current")]
+assert [limit.name for limit in ELECTRICAL_LIMITS] == [
+    "max plate dissipation", "max plate voltage", "max plate current"]
 assert [(limit.show_text, limit.hide_text) for limit in ELECTRICAL_LIMITS] == [
     (limit_text("show", "power"), limit_text("hide", "power")),
             (limit_text("show", "voltage"), limit_text("hide", "voltage")),
     (limit_text("show", "current"), limit_text("hide", "current"))]
-assert [limit.description for limit in ELECTRICAL_LIMITS] == ["Max power curve", "Max voltage line", "Max current line"]
+assert [limit.description for limit in ELECTRICAL_LIMITS] == [
+    "Max plate dissipation curve", "Max plate voltage line", "Max plate current line"]
 
 doc = Document()
 for limit in ELECTRICAL_LIMITS:
@@ -60,7 +61,7 @@ assert VOLTAGE.problem(a, 0.0) is None and VOLTAGE.problem(a, 400.0) is None and
 assert "off the graph" in VOLTAGE.problem(a, 400.5) and f"0 to 400 {STR.UNIT_VOLT}" in VOLTAGE.problem(a, -1.0)
 assert CURRENT.problem(a, 100.0) is None and f"0 to 100 {STR.UNIT_MILLIAMP}" in CURRENT.problem(a, 100.5)
 assert POWER.problem(a, 40.0) is None and POWER.problem(a, 0.5) is None  # 40 W just touches the top right corner
-assert "power curve" in POWER.problem(a, 40.5)
+assert STR.LIMIT_POWER_OFF_GRAPH == POWER.problem(a, 40.5)
 assert VOLTAGE.problem(AC(ox=10, oy=70, angle=0, x_len=80, y_len=65, x0=100, y0=0, x1=400, y1=100), 50.0)
 reversed_axes = AC(ox=10, oy=70, angle=0, x_len=80, y_len=65, x0=400, y0=100, x1=0, y1=0)  # the range is the same
 assert VOLTAGE.problem(reversed_axes, 200.0) is None and CURRENT.problem(reversed_axes, 50.0) is None
