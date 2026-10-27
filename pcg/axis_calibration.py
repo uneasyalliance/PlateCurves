@@ -115,7 +115,10 @@ class AxisCalibration:
 
     def axis_points(self) -> dict[str, Point]:
         """The three axis points by name ("origin", "x", "y"), each (x, y) in image pixels."""
-        return {"origin": (self.ox, self.oy), "x": self.x_end(), "y": self.y_end()}
+        return {
+                "origin": (self.ox, self.oy),
+                "x": self.x_end(),
+                "y": self.y_end()}
 
     def corners(self) -> list[Point]:
         """The four corners of the plot rectangle (origin, X end, far corner, Y end), (x, y) each."""
@@ -188,7 +191,10 @@ class AxisCalibration:
 
 
 # The three axis points, as named in menus
-AXIS_POINT_NAMES = {"origin": STR.AXIS_POINT_ORIGIN, "x": STR.AXIS_POINT_X, "y": STR.AXIS_POINT_Y}
+AXIS_POINT_NAMES = {
+        "origin": STR.AXIS_POINT_ORIGIN,
+        "x": STR.AXIS_POINT_X,
+        "y": STR.AXIS_POINT_Y}
 
 
 def nearest_axis_point(

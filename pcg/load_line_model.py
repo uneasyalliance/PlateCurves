@@ -27,7 +27,10 @@ class GridTangent:
     slope_mA_per_V: float
 
     def to_dict(self) -> JsonDict:
-        return {"grid_V": self.grid_V, "plate_V": self.plate_V, "slope_mA_per_V": self.slope_mA_per_V}
+        return {
+                "grid_V": self.grid_V,
+                "plate_V": self.plate_V,
+                "slope_mA_per_V": self.slope_mA_per_V}
 
     @classmethod
     def from_dict(cls, data: JsonDict) -> GridTangent:

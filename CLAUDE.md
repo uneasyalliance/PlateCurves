@@ -37,6 +37,10 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   - A continued line is indented 8 spaces relative to the line containing the opening bracket.
   - A list with more than three items (parameter, argument, list, dict, tuple; `self`/`cls` not counted) is always
     one item per line; a three-item list that has to split for any reason is also one item per line.
+  - A dict literal (key/value pairs) follows the same rules, except that its pairs count as items differently: with
+    three or more pairs it is always one pair per line, even if it would fit on one line; with two or fewer it may
+    stay on one line if it fits, and if it has to split it is one pair per line. (A `dict(...)` call and a
+    comprehension are not literals.)
   - A bracketed group of three or fewer items that fits within 120 columns stays on one line; do not break after
     the opening bracket just to put the items on a continuation line.
   - A group that has to be split and whose first item can start right after the opening bracket at no more than 8
