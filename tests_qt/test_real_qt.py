@@ -354,6 +354,22 @@ assert one_of_seen == [([False, False, True], True), ([True, False, False], Fals
     one_of_seen
 print("operating point popup: ok")
 
+# the number boxes take at most 3 significant figures: the fourth key does nothing, and nor does a letter
+from PySide6.QtTest import QTest  # noqa: E402
+
+box = dialogs.number_edit()
+box.show()
+QTest.keyClicks(box, "12.3456")
+assert box.text() == "12.3", box.text()
+box.clear()
+QTest.keyClicks(box, "-0.0123x4e")
+assert box.text() == "-0.0123", box.text()
+box.clear()
+QTest.keyClicks(box, "1250")
+assert box.text() == "1250", box.text()  # (3 significant figures)
+box.close()
+print("number box limit: ok")
+
 
 def drive_boxes(texts):
     def act():
@@ -448,7 +464,7 @@ line2 = win2.doc.load_line
 operating = line2.operating_point_plate_V
 assert operating is not None and abs(operating - 250) < 1.5 and abs(line2.current_at(operating) - 25) < 1.0, operating
 assert line2.spans(operating) and win2.doc.modified and circles(win2) == 1
-assert operating_readout(win2) == line2.readout_rows(a2, operating)  # the data readout beside the graph
+assert operating_readout(win2) == line2.readout_rows(operating)  # the data readout beside the graph
 # every value has an info icon (a calculated one explains itself, the others say where they come from); a click opens it
 icons = win2.side_panel.readout_info_icons()
 assert {STR.READOUT_Ra, STR.READOUT_B_PLUS, STR.READOUT_Eb, STR.READOUT_Ib} <= set(icons), icons
@@ -460,7 +476,7 @@ assert win2.side_panel.prompt() == ""  # (the prompt went when the point was set
 assert win2.view.geometry().right() < win2.side_panel.geometry().left()  # the panel is right of the graph
 assert not any(i.text().startswith("Vp") for i in win2.scene.items() if isinstance(i, QGraphicsSimpleTextItem))
 readout = win2.mode.hover(QPointF(*a2.to_image(volts=operating, ma=line2.current_at(operating))))
-assert readout == "Operating point: " + line2.text(a2, operating)
+assert readout == "Operating point: " + line2.text(operating)
 win2.mode.hover(QPointF(*on_line))
 win2.set_operating_point_by_parameters()  # (no grid tangents: nothing happens)
 assert line2.operating_point_plate_V == operating
@@ -489,7 +505,7 @@ settle()
 assert win3.mode_id == ModeId.GRAPH and win3.doc.load_line == win2.doc.load_line
 assert "g.pcg" in win3.windowTitle()
 assert win3.doc.load_line.operating_point_plate_V == 220.0 and circles(win3) == 1
-assert operating_readout(win3) == win3.doc.load_line.readout_rows(win3.doc.axes, 220.0)
+assert operating_readout(win3) == win3.doc.load_line.readout_rows(220.0)
 assert load_line_tag(win3) is not None
 
 # press-and-hold on the load line's label, then drag: it moves, and keeps the new place

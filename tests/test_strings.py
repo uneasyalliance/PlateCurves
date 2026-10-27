@@ -61,11 +61,14 @@ for name in seen:
 
 # ---------------------------------------------------------------- units are written only in the Units group
 units = {value for name, value in vars(domain).items() if name.startswith("UNIT_")}
+AMBIGUOUS_UNITS = {domain.UNIT_AMP}  # (amps: "A" is also the gain's symbol and clear from the context)
 for name in seen:
     value = getattr(STR, name)
     if isinstance(value, str) and not name.startswith("UNIT_"):
         without_fields = re.sub(r"\{[^}]*\}", " ", value)
-        bare = [unit for unit in units if re.search(r"(?<!\w)" + re.escape(unit) + r"(?!\w)", without_fields)]
+        bare = [
+            unit for unit in units - AMBIGUOUS_UNITS
+            if re.search(r"(?<!\w)" + re.escape(unit) + r"(?!\w)", without_fields)]
         check(not bare, f"{name}: the unit {bare} is written in the text; use a unit field or STR.volts()")
 
 # ---------------------------------------------------------------- every template formats with just the fields it names

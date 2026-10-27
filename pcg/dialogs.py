@@ -3,6 +3,7 @@ import math
 from collections.abc import Callable, Sequence
 
 from PySide6.QtCore import QPoint, Qt
+from PySide6.QtGui import QValidator
 from PySide6.QtWidgets import (
         QApplication,
         QDialog,
@@ -18,8 +19,31 @@ from PySide6.QtWidgets import (
 
 from . import STR
 from .constants import WINDOW_FRAME_HEIGHT
-from .geometry import popup_position
+from .geometry import popup_position, typed_number_allowed
 from .style import HINT_STYLE
+
+
+class NumberValidator(QValidator):
+    """Keeps a text box to numbers of at most 3 significant figures: a key that would make something else is simply
+    not accepted (nothing is shown)."""
+
+    def validate(self, text: str, pos: int) -> QValidator.State:  # type: ignore[override]
+        if not typed_number_allowed(text):
+            return QValidator.State.Invalid
+
+        try:
+            float(text)
+        except ValueError:
+            return QValidator.State.Intermediate  # (a sign or a point alone: more is to come)
+
+        return QValidator.State.Acceptable
+
+
+def number_edit(default: str = "") -> QLineEdit:
+    """A text box for a number (see NumberValidator)."""
+    edit = QLineEdit(default)
+    edit.setValidator(NumberValidator(edit))
+    return edit
 
 
 def place_popup(dlg: QDialog, near: QPoint | None, clearance: int) -> None:
@@ -88,7 +112,7 @@ def ask_numbers_or_extra(
     form = QFormLayout(dlg)
     edits = []
     for label, default in fields:
-        edit = QLineEdit(default)
+        edit = number_edit(default)
         edit.setMinimumWidth(180)
         form.addRow(label, edit)
         edits.append(edit)
@@ -197,7 +221,7 @@ def ask_one_of(
     form.addRow(QLabel(note))
     edits = []
     for label, hint, usable in fields:
-        edit = QLineEdit()
+        edit = number_edit()
         edit.setMinimumWidth(100)
         edit.setEnabled(usable)
         hint_label = QLabel(hint)
@@ -274,7 +298,7 @@ def ask_optional_numbers(
     form.addRow(QLabel(note))
     edits = []
     for label, default in fields:
-        edit = QLineEdit(default)
+        edit = number_edit(default)
         edit.setMinimumWidth(180)
         form.addRow(label, edit)
         edits.append(edit)

@@ -5,6 +5,7 @@ the end.
 Phrases are whole strings with {named} fields, never fragments to be glued together."""
 
 from decimal import Decimal as _Decimal
+from math import floor as _floor
 from math import log10 as _log10
 
 # ---- The application
@@ -69,34 +70,84 @@ UNIT_OHM = "\u03a9"
 UNIT_KILOHM = "k" + UNIT_OHM
 UNIT_mA_PER_V = "mA/V"
 UNIT_DECIBEL = "dB"
+# the units a value can be shown in instead (a number from 1 to 1000 in the best one), see `scaled`
+UNIT_MILLIVOLT = "mV"
+UNIT_KILOVOLT = "kV"
+UNIT_MICROAMP = "\u00b5A"
+UNIT_AMP = "A"
+UNIT_MILLIWATT = "mW"
+UNIT_KILOWATT = "kW"
+UNIT_MEGOHM = "M" + UNIT_OHM
+UNIT_MICROAMP_PER_V = "\u00b5A/V"
+UNIT_AMP_PER_V = "A/V"
+# For each unit a value may be given in: (steps of 1000 from that unit, the unit there), smallest first
+_LADDERS = {
+        UNIT_VOLT: ((-1, UNIT_MILLIVOLT), (0, UNIT_VOLT), (1, UNIT_KILOVOLT)),
+        UNIT_MILLIAMP: ((-1, UNIT_MICROAMP), (0, UNIT_MILLIAMP), (1, UNIT_AMP)),
+        UNIT_WATT: ((-1, UNIT_MILLIWATT), (0, UNIT_WATT), (1, UNIT_KILOWATT)),
+        UNIT_KILOHM: ((-1, UNIT_OHM), (0, UNIT_KILOHM), (1, UNIT_MEGOHM)),
+        UNIT_mA_PER_V: ((-1, UNIT_MICROAMP_PER_V), (0, UNIT_mA_PER_V), (1, UNIT_AMP_PER_V))}
+READOUT_BOTH_UNITS = "{given} ({scaled})"
 
 
 def quantity(number: float | str, unit: str) -> str:
-    """A number with its unit: "200 V". A number is written the short way (`:g`); text is used as it is (a value
-    already written with the graph's decimals)."""
+    """A number with its unit: "200 V". A number is written the short way (`:g`); text is used as it is."""
     return f"{number if isinstance(number, str) else format(number, 'g')} {unit}"
 
 
-def volts(number: float | str) -> str:
-    return quantity(number, UNIT_VOLT)
+def volts(number: float) -> str:
+    return scaled(number, UNIT_VOLT)
 
 
-def milliamps(number: float | str) -> str:
-    return quantity(number, UNIT_MILLIAMP)
+def milliamps(number: float) -> str:
+    return scaled(number, UNIT_MILLIAMP)
 
 
-def watts(number: float | str) -> str:
-    return quantity(number, UNIT_WATT)
+def watts(number: float) -> str:
+    return scaled(number, UNIT_WATT)
 
 
-def kilohms(number: float | str) -> str:
-    return quantity(number, UNIT_KILOHM)
+def kilohms(number: float) -> str:
+    return scaled(number, UNIT_KILOHM)
 
 
 def significant(number: float) -> str:
     """A calculated number with three significant figures, without an exponent: 62500, 0.0123, -32.5."""
     rounded = _Decimal(format(number, ".3g"))
     return "0" if rounded == 0 else format(rounded, "f")
+
+
+def _ladder_step(rounded: float, unit: str) -> tuple[int, str]:
+    """(steps of 1000 from `unit`, the unit there) that write the (rounded) number as 1 to 1000 of it, as far as the
+    units go. A unit that has no ladder, and zero, stay as they are."""
+    ladder = _LADDERS.get(unit)
+    if ladder is None or rounded == 0:
+        return 0, unit
+
+    steps = max(ladder[0][0], min(ladder[-1][0], _floor(_log10(abs(rounded)) / 3)))
+    return steps, dict(ladder)[steps]
+
+
+def scaled(number: float, unit: str) -> str:
+    """The way every electrical quantity is written: 3 significant figures, in the unit where the number is from 1 to
+    1000: 0.375 kilohms is "375 \u03a9", 1500 kilohms "1.5 M\u03a9", 46.25 mA "46.3 mA". A unit without others (or
+    zero) is as given."""
+    rounded = float(format(number, ".3g"))
+    steps, shown = _ladder_step(rounded, unit)
+    return quantity(significant(rounded / 1000 ** steps), shown)
+
+
+def given(number: float, unit: str) -> str:
+    """A calculated number in the unit it was calculated in (3 significant figures): the operands of a formula."""
+    return quantity(significant(number), unit)
+
+
+def both_units(number: float, unit: str) -> str:
+    """A calculated number as in a formula's result: in the unit it was calculated in and, if another unit shows it
+    better, that too: "0.375 k\u03a9 (375 \u03a9)"."""
+    same = given(number, unit)
+    better = scaled(number, unit)
+    return same if better == same else READOUT_BOTH_UNITS.format(given=same, scaled=better)
 
 
 def gain(ratio: float) -> str:
@@ -206,7 +257,7 @@ LIMIT_MSG_SHOWN = "{description} shown."
 LIMIT_MSG_HIDDEN = "{description} hidden."
 LIMITS_TITLE = "Set Electrical Limits"
 LIMITS_NOTE = "Leave a box empty for no limit."
-LIMIT_OFF_GRAPH = "would be completely off the graph (it covers {low:g} to {high:g} {unit})."
+LIMIT_OFF_GRAPH = "would be completely off the graph (it covers {low} to {high})."
 LIMIT_POWER_OFF_GRAPH = "would be completely off the graph."
 LIMIT_OFF_GRAPH_ITEM = "{description} {problem}"
 LIMIT_OFF_GRAPH_TITLE = "Off the Graph"
@@ -260,7 +311,7 @@ LOAD_LINE_CONSTANT_TITLE = "Constant Current DC Load Line"
 LOAD_LINE_CONSTANT_CURRENT = "Current ({unit}):"
 LOAD_LINE_CONSTANT_DRAWN = "Constant current load line drawn at {current}."
 LOAD_LINE_OFF_GRAPH = "No part of this load line is inside the graph."
-LOAD_LINE_OFF_GRAPH_CURRENT = "The current must be inside the graph: above {low:g} and below {high:g} {unit}."
+LOAD_LINE_OFF_GRAPH_CURRENT = "The current must be inside the graph: above {low} and below {high}."
 LOAD_LINE_MSG_DELETED = "DC load line deleted."
 
 # ---- Operating point

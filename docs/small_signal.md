@@ -46,3 +46,18 @@ slope is not positive. It is not hit-tested (nothing can be picked or moved ther
 Info icons: every row has one (see `docs/side_panel.md`); `graph_data.readout_info` builds the explanation
 (`STR.READOUT_INFO_*`: meaning and formula, then the formula with the numbers in it; `STR.operand` brackets a negative
 number that follows an operator, so the templates have a field for each use, e.g. `ec_first` and `ec_first_after`).
+
+Units (`STR.scaled`, `STR.volts` / `milliamps` / `watts` / `kilohms`, `_LADDERS` in `STR/domain.py`): ONE rule for every
+electrical quantity shown anywhere (readout, tags on the graph, status messages, tooltips, the pointer's V / I readout,
+popup hints and warnings): 3 significant figures, in the unit where the number is from 1 to 1000. Volts mV / V / kV,
+currents µA / mA / A, resistances Ω / kΩ / MΩ, watts mW / W / kW, mA/V as µA/V / mA/V / A/V; zero and gains stay as
+they are. There are no exceptions (typed values, ranges, Eb and Ib follow it too; stored values stay exact, only the
+text rounds). The unit "A" is allowed in the strings although it is also the gain's symbol (`AMBIGUOUS_UNITS` in
+`tests/test_strings.py`). In the info texts the operands of a formula stay in the units they are calculated in
+(`STR.given`), and the result also names the better unit when there is one: "Rk = -(-3) / 8 = 0.375 kΩ (375 Ω)"
+(`STR.both_units`).
+
+Input: every number box (`dialogs.number_edit`, `NumberValidator`) accepts only a sign, digits and a decimal point, with
+at most 3 significant figures (`geometry.significant_digits`: from the first digit that is not 0 to the last; the key
+that would make a fourth is not accepted, nothing is shown), so what is typed is shown back exactly. A box that opens
+with a longer prefilled number keeps it; typing around it is blocked until it is valid.

@@ -189,16 +189,16 @@ h.mode.leave()
 assert calls == [("cancel", None)]  # leaving drops a point being picked
 
 h = make_host()
-assert h.mode.hover(PF(50, 40)) == STR.POINT_READING.format(volts=STR.volts("200.0"),
-        ma=STR.milliamps("46.2")) and calls == ["near"]  # the hover circle, then the readout
+assert h.mode.hover(PF(50, 40)) == STR.POINT_READING.format(volts=STR.volts(200.0),
+        ma=STR.milliamps(46.2)) and calls == ["near"]  # the hover circle, then the readout
 assert h.mode.hover(PF(300, 300)) is None
 h.mode.axis_tool.picking = True
 calls.clear()
 assert h.mode.hover(PF(50, 40)) is None and calls == ["near", "pick_hover"]  # picking: no readout
 calls.clear()
 h = make_host(S.GRAPH, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0))
-assert h.mode.hover(PF(50, 40)) == STR.POINT_READING.format(volts=STR.volts("200.0"),
-        ma=STR.milliamps("46.2")) and calls == ["near"]  # (the readout is also there with a load line)
+assert h.mode.hover(PF(50, 40)) == STR.POINT_READING.format(volts=STR.volts(200.0),
+        ma=STR.milliamps(46.2)) and calls == ["near"]  # (the readout is also there with a load line)
 assert make_host(S.EMPTY).mode.hover(PF(50, 40)) is None
 assert make_host(S.GRAPH, axes=None).mode.hover(PF(50, 40)) is None  # no axes yet
 print("pointer: ok")
@@ -493,10 +493,10 @@ assert asked[0]["keep"] == STR.LIMIT_OFF_GRAPH_BACK
 assert asked[0]["message"] == STR.LIMIT_OFF_GRAPH_MESSAGE.format(items="\n".join([
     STR.LIMIT_OFF_GRAPH_ITEM.format(
         description="Max plate voltage line",
-        problem=STR.LIMIT_OFF_GRAPH.format(low=0, high=400, unit=STR.UNIT_VOLT)),
+        problem=STR.LIMIT_OFF_GRAPH.format(low=STR.volts(0), high=STR.volts(400))),
     STR.LIMIT_OFF_GRAPH_ITEM.format(
         description="Max plate current line",
-        problem=STR.LIMIT_OFF_GRAPH.format(low=0, high=100, unit=STR.UNIT_MILLIAMP))])), asked[0]["message"]
+        problem=STR.LIMIT_OFF_GRAPH.format(low=STR.milliamps(0), high=STR.milliamps(100)))])), asked[0]["message"]
 h, shown, asked = edit([off, [None, 300.0, 60.0]], anyway=False)  # Back: the popup again, with what was typed
 assert len(shown) == 2 and shown[1]["fields"] == [(POWER.field_label, ""), (VOLTAGE.field_label, "401"),
                                                    (CURRENT.field_label, "500")]

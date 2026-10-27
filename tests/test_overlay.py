@@ -347,7 +347,7 @@ assert {k: v for k, v in moved_titles.items() if k not in (STR.AXIS_X_UNITS, STR
 line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
 doc = Document(axes=hid, load_line=line)
 line.operating_point_plate_V = 200.0
-reading = STR.volts("200.0")
+reading = STR.volts(200.0)
 assert reading not in texts_drawn(doc) and not any(t.startswith("Vp") for t in texts_drawn(doc, preview=180.0))
 print("labels: ok")
 

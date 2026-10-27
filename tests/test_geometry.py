@@ -45,5 +45,14 @@ assert close(d(point=(3, 4), start=(0, 0), end=(0, 0)), 5)  # a zero length segm
 assert close(d(point=(0, 10), start=(0, 0), end=(10, 10)), 10 / 2 ** 0.5)  # a sloping segment
 print("geometry: ok")
 
+# typed numbers: at most 3 significant figures
+from pcg.geometry import significant_digits, typed_number_allowed  # noqa: E402
+
+assert [significant_digits(t) for t in ("0.0123", "12.3", "123", "1230", "100.5", "-0.50", "0", "1200.0")] == \
+    [3, 3, 3, 3, 4, 1, 0, 2]
+assert all(typed_number_allowed(t) for t in ("", "-", ".", "-.5", "12.5", "250", "1250", "0.0123", "+3", "100000"))
+assert not any(typed_number_allowed(t) for t in ("1235", "12.34", "1e3", "abc", "1.2.3", "--1", "0.01234", "12 5"))
+print("typed numbers: ok")
+
 assert "PySide6" not in sys.modules, "a logic module imported Qt"
 print("ALL OK")

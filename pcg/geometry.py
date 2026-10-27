@@ -1,6 +1,7 @@
 """Pure calculations: ticks, number formatting, line clipping, popup placement, view animation
 and window sizing. No Qt."""
 import math
+import re
 
 from .aliases import Anchor, Point, Rect
 from .constants import WINDOW_FRAME_HEIGHT
@@ -40,6 +41,23 @@ def axis_value_decimals(a: float, b: float) -> int:
         return 2
 
     return max(0, min(6, 3 - math.floor(math.log10(top))))
+
+
+MAX_TYPED_DIGITS = 3  # significant figures a number typed into a box may have
+_TYPED_NUMBER = re.compile(r"[+-]?\d*\.?\d*")
+
+
+def significant_digits(text: str) -> int:
+    """How many significant figures a typed number has: the digits from the first one that is not zero to the last
+    one that is not (so "0.0123", "12.3", "123" and "1230" all have 3)."""
+    digits = re.sub(r"\D", "", text).strip("0")
+    return len(digits)
+
+
+def typed_number_allowed(text: str) -> bool:
+    """True if `text` can be the start of a number the boxes accept: a sign, digits and a decimal point only, with
+    at most MAX_TYPED_DIGITS significant figures."""
+    return _TYPED_NUMBER.fullmatch(text) is not None and significant_digits(text) <= MAX_TYPED_DIGITS
 
 
 def fmt_fixed(v: float, decimals: int) -> str:

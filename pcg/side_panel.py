@@ -11,7 +11,6 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
         QFrame,
-        QGridLayout,
         QHBoxLayout,
         QLabel,
         QScrollArea,
@@ -137,29 +136,37 @@ class SidePanel(QWidget):
             stack.addWidget(heading_label)
             table = QWidget()
             table.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-            grid = QGridLayout(table)
-            grid.setContentsMargins(0, 0, 0, 0)
-            grid.setHorizontalSpacing(12)
-            grid.setVerticalSpacing(ROW_SPACING)
+            rows_layout = QVBoxLayout(table)
+            rows_layout.setContentsMargins(0, 0, 0, 0)
+            rows_layout.setSpacing(ROW_SPACING)
             cells = []
-            for number, (name, value) in enumerate(rows):
+            for name, value in rows:
+                # Each row is laid out by itself (name left, value right, the icon's place at the edge), so a long
+                # value only takes room from its own row's name and never moves the other rows.
+                row = QHBoxLayout()
+                row.setContentsMargins(0, 0, 0, 0)
+                row.setSpacing(12)
                 name_label = QLabel(name)
                 value_label = QLabel(value)
                 for cell in (name_label, value_label):
                     cell.setObjectName("cell")
                     cell.setTextFormat(Qt.TextFormat.PlainText)
                 name_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+                name_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
                 value_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-                grid.addWidget(name_label, number, 0)
-                grid.addWidget(value_label, number, 1)
+                row.addWidget(name_label, 1)
+                row.addWidget(value_label)
                 if name in info:
                     icon = InfoIcon(name=name, text=info[name])
-                    grid.addWidget(icon, number, 2)
+                    row.addWidget(icon)
                     self._icons.append(icon)
+                else:
+                    gap = QWidget()  # (the icon's place is always there, so the values line up)
+                    gap.setFixedSize(ICON_SIZE, ICON_SIZE)
+                    row.addWidget(gap)
 
+                rows_layout.addLayout(row)
                 cells.append((name_label, value_label))
-            grid.setColumnStretch(0, 1)
-            grid.setColumnMinimumWidth(2, ICON_SIZE)  # (the icon's column is always there, so the values line up)
             stack.addWidget(table)
             layout.addWidget(group)
             self._tables.append((heading_label, cells))

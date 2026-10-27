@@ -11,8 +11,9 @@
     `graph_data.graph_data_groups(doc, operating_preview)` (a list of `(heading, rows)`, rows are `(name, value)`;
     units are in the value, e.g. "12.5 W"), so it follows edits, file opening and closing, and the preview while the
     operating point is being chosen. Always shown; there is no show / hide setting. Each group is a bold heading
-    (`QLabel#heading`) above its own two-column table (`QGridLayout`: names left, values right-aligned, regular
-    weight, and an info icon in a third column, always reserved so that the values line up); nothing is done when the
+    (`QLabel#heading`) above its rows; every row is laid out by itself (`QHBoxLayout`: the name left, the value
+    right-aligned, regular weight, then the info icon's place, always reserved so that the values line up), so a long
+    value only takes room from its own row's name and never moves the other rows; nothing is done when the
     content is the same, and when only values or explanations differ (the rows are the same) the existing labels and
     icons are changed in place (no flicker while the operating point is dragged); the tables are rebuilt only when the
     rows changed. The groups and tables use `QSizePolicy.Ignored` horizontally, so the panel's width rules and a long

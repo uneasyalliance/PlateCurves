@@ -387,13 +387,13 @@ assert picked and "hide_tip" in w.f.calls
 w.f.axis_tool.picking = False
 w.f.calls.clear()
 w._on_hover(PF(50, 40), "vp")  # inside the plot: V / I readout
-reading = STR.POINT_READING.format(volts=STR.volts("200.0"), ma=STR.milliamps("46.2"))
+reading = STR.POINT_READING.format(volts=STR.volts(200.0), ma=STR.milliamps(46.2))
 assert w.f.calls == [("tip", reading)], w.f.calls
 w.f.calls.clear()
 w._on_hover(PF(300, 300), "vp")  # outside the plot
 assert w.f.calls == ["hide_tip"]
-assert w.mode._voltage_current_tooltip_text(PF(50, 40)) == STR.POINT_READING.format(volts=STR.volts("200.0"),
-        ma=STR.milliamps("46.2"))
+assert w.mode._voltage_current_tooltip_text(PF(50, 40)) == STR.POINT_READING.format(volts=STR.volts(200.0),
+        ma=STR.milliamps(46.2))
 assert w.mode._voltage_current_tooltip_text(PF(300, 300)) is None
 assert make_window(S.GRAPH, axes=None).mode._voltage_current_tooltip_text(PF(50, 40)) is None  # no axes yet
 print("pointer: ok")
@@ -407,7 +407,7 @@ load_line_group = (STR.READOUT_HEADING_LOAD_LINE,
 assert w.f.readouts[-1] == [load_line_group]  # no operating point yet: the line's values only
 line.operating_point_plate_V = 200.0
 w.redraw_overlays()
-assert w.f.readouts[-1] == [load_line_group, (STR.READOUT_HEADING_OPERATING, line.readout_rows(cal, 200.0))]
+assert w.f.readouts[-1] == [load_line_group, (STR.READOUT_HEADING_OPERATING, line.readout_rows(200.0))]
 w.doc.load_line = None
 w.redraw_overlays()
 assert w.f.readouts[-1] == []  # the line is gone, so is everything about it

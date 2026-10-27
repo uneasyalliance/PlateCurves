@@ -8,7 +8,7 @@ from . import STR
 from .aliases import JsonDict, Point
 from .axis_calibration import AxisCalibration
 from .display import LabelDisplay
-from .geometry import axis_value_decimals, clip_segment, fmt_fixed
+from .geometry import clip_segment
 
 # A load line shorter than this (image pixels) inside the plot rectangle is as good as not there
 MIN_VISIBLE_PIXELS = 3.0
@@ -193,18 +193,13 @@ class LoadLine:
 
         return -SPAN_TOLERANCE <= plate_V <= self.b_plus_v + SPAN_TOLERANCE
 
-    def values(self, axes: AxisCalibration, plate_V: float) -> tuple[str, str]:
-        """The plate voltage and the current at it as text (volts, mA), with the decimals the axes use."""
-        return (fmt_fixed(v=plate_V, decimals=axis_value_decimals(a=axes.x0, b=axes.x1)),
-                fmt_fixed(v=self.current_at(plate_V), decimals=axis_value_decimals(a=axes.y0, b=axes.y1)))
+    def text(self, plate_V: float) -> str:
+        """The values at this plate voltage like "200 V,  46.2 mA"."""
+        return STR.POINT_READING.format(
+                volts=STR.volts(plate_V),
+                ma=STR.milliamps(self.current_at(plate_V)))
 
-    def text(self, axes: AxisCalibration, plate_V: float) -> str:
-        """The values at this plate voltage like "200.0 V,  46.20 mA"."""
-        volts, ma = self.values(axes=axes, plate_V=plate_V)
-        return STR.POINT_READING.format(volts=STR.volts(volts), ma=STR.milliamps(ma))
-
-    def readout_rows(self, axes: AxisCalibration, plate_V: float) -> list[tuple[str, str]]:
-        """The operating point's rows of the readout: (name, value) for Vp and Ip."""
-        volts, ma = self.values(axes=axes, plate_V=plate_V)
-        return [(STR.READOUT_Eb, STR.volts(volts)),
-                (STR.READOUT_Ib, STR.milliamps(ma))]
+    def readout_rows(self, plate_V: float) -> list[tuple[str, str]]:
+        """The operating point's rows of the readout: (name, value) for Eb and Ib."""
+        return [(STR.READOUT_Eb, STR.volts(plate_V)),
+                (STR.READOUT_Ib, STR.milliamps(self.current_at(plate_V)))]

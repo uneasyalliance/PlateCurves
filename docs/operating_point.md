@@ -21,7 +21,7 @@
     "Set Operating Point" (`dialogs.ask_one_of`) has three boxes, "Cathode resistor", "Plate current" and "Grid
     voltage". Needs at least `grid_rules.MIN_TANGENTS` = 2 grid tangents (otherwise grayed out: only the graphical
     methods are left). The user fills in ONE: while a box has text the others are grayed out (and return when it is
-    cleared). Each box shows the range the grid tangents allow, in gray (e.g. "-4 to under 0 V"), plus the present
+    cleared). Each box shows the range the grid tangents allow, in gray (e.g. "-4 V to under 0 V"), plus the present
     value of an existing operating point ("now ..."); a value outside the range shows a red warning and OK is refused.
     The Plate current box is always grayed on a constant current line. `pcg/operating_params.py` (Qt-free) finds the
     plate voltage: Ib from `volts_at_ma`; Ec by inverting the piecewise-linear interpolation between adjacent

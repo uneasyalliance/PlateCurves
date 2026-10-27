@@ -23,7 +23,7 @@ def _limit_rows(doc: Document) -> Rows:
     for limit in ELECTRICAL_LIMITS:
         value = limit.value(doc)
         if value is not None:  # (defined, whether or not it is shown on the graph)
-            rows.append((limit.name.capitalize(), STR.quantity(value, limit.unit)))
+            rows.append((limit.name.capitalize(), STR.scaled(value, limit.unit)))
     return rows
 
 
@@ -33,10 +33,10 @@ def _load_line_rows(doc: Document) -> Rows:
         return []
 
     if line.is_constant_current():
-        return [(STR.READOUT_CONSTANT_CURRENT, STR.milliamps(line.current_ma))]
+        return [(STR.READOUT_CONSTANT_CURRENT, STR.scaled(line.current_ma, STR.UNIT_MILLIAMP))]
 
-    return [(STR.READOUT_Ra, STR.kilohms(line.ra_kohm)),
-            (STR.READOUT_B_PLUS, STR.volts(line.b_plus_v))]
+    return [(STR.READOUT_Ra, STR.scaled(line.ra_kohm, STR.UNIT_KILOHM)),
+            (STR.READOUT_B_PLUS, STR.scaled(line.b_plus_v, STR.UNIT_VOLT))]
 
 
 def _operating_plate_V(line: LoadLine, operating_preview: float | None) -> float | None:
@@ -53,24 +53,28 @@ def _operating_rows(doc: Document, operating_preview: float | None) -> Rows:
     if plate_V is None:
         return []
 
-    return line.readout_rows(axes=axes, plate_V=plate_V)
+    return line.readout_rows(plate_V=plate_V)
 
 
 def _optional(value: float | None, text: Callable[[float], str]) -> str:
     return STR.READOUT_UNAVAILABLE if value is None else text(value)
 
 
+def _kilohms(value: float) -> str:
+    return STR.scaled(value, STR.UNIT_KILOHM)
+
+
 def small_signal_rows(values: SmallSignal) -> Rows:
     """The rows of the small-signal values (the gains as the factor and in decibels on one line)."""
     return [(STR.READOUT_INTERPOLATED, STR.curves_between(values.grid_V_first, values.grid_V_second)),
-            (STR.READOUT_Ec, STR.volts(STR.significant(values.grid_bias_V))),
-            (STR.READOUT_Rk, _optional(values.cathode_resistance_kohm, lambda v: STR.kilohms(STR.significant(v)))),
-            (STR.READOUT_rp, _optional(values.plate_resistance_kohm, lambda v: STR.kilohms(STR.significant(v)))),
+            (STR.READOUT_Ec, STR.scaled(values.grid_bias_V, STR.UNIT_VOLT)),
+            (STR.READOUT_Rk, _optional(values.cathode_resistance_kohm, _kilohms)),
+            (STR.READOUT_rp, _optional(values.plate_resistance_kohm, _kilohms)),
             (STR.READOUT_gm, _optional(
                     values.transconductance_mA_per_V,
-                    lambda v: STR.quantity(STR.significant(v), STR.UNIT_mA_PER_V))),
+                    lambda v: STR.scaled(v, STR.UNIT_mA_PER_V))),
             (STR.READOUT_mu, _optional(values.amplification_factor, STR.significant)),
-            (STR.READOUT_Zout, _optional(values.output_impedance_kohm, lambda v: STR.kilohms(STR.significant(v)))),
+            (STR.READOUT_Zout, _optional(values.output_impedance_kohm, _kilohms)),
             (STR.READOUT_SMALL_SIGNAL_GAIN, _optional(values.small_signal_gain, STR.gain)),
             (STR.READOUT_SWING_GAIN, _optional(values.swing_gain, STR.gain))]
 
@@ -108,10 +112,10 @@ def _plate_current_info(line: LoadLine, plate_V: float) -> str:
         return STR.READOUT_INFO_Ib_CONSTANT
 
     numbers = STR.READOUT_INFO_Ib_NUMBERS.format(
-            b_plus=STR.volts(line.b_plus_v),
-            eb=STR.volts(STR.significant(plate_V)),
-            ra=STR.kilohms(line.ra_kohm),
-            ib=STR.milliamps(STR.significant(line.current_at(plate_V))))
+            b_plus=STR.given(line.b_plus_v, STR.UNIT_VOLT),
+            eb=STR.given(plate_V, STR.UNIT_VOLT),
+            ra=STR.given(line.ra_kohm, STR.UNIT_KILOHM),
+            ib=STR.both_units(line.current_at(plate_V), STR.UNIT_MILLIAMP))
     return _explained(STR.READOUT_INFO_Ib, numbers)
 
 
@@ -128,21 +132,21 @@ def _small_signal_info(values: SmallSignal) -> Info:
             ec_first_after=after(values.grid_V_first),
             ec_second=sig(values.grid_V_second),
             t=sig(values.fraction),
-            ec=STR.volts(sig(values.grid_bias_V)))
+            ec=STR.both_units(values.grid_bias_V, STR.UNIT_VOLT))
     rk = values.cathode_resistance_kohm
     rk_numbers = None if rk is None else STR.READOUT_INFO_Rk_NUMBERS.format(
             ec_after=after(values.grid_bias_V),
             ib=sig(values.current_mA),
-            rk=STR.kilohms(sig(rk)))
+            rk=STR.both_units(rk, STR.UNIT_KILOHM))
     rp_numbers = None if rp is None else STR.READOUT_INFO_rp_NUMBERS.format(
-            slope=STR.quantity(sig(values.slope_mA_per_V), STR.UNIT_mA_PER_V),
-            rp=STR.kilohms(sig(rp)))
+            slope=STR.given(values.slope_mA_per_V, STR.UNIT_mA_PER_V),
+            rp=STR.both_units(rp, STR.UNIT_KILOHM))
     gm_numbers = None if gm is None else STR.READOUT_INFO_gm_NUMBERS.format(
             i_first=sig(values.current_first_mA),
             i_second_after=after(values.current_second_mA),
             ec_first=sig(values.grid_V_first),
             ec_second_after=after(values.grid_V_second),
-            gm=STR.quantity(sig(gm), STR.UNIT_mA_PER_V))
+            gm=STR.both_units(gm, STR.UNIT_mA_PER_V))
     mu_numbers = None
     if mu is not None and gm is not None and rp is not None:
         mu_numbers = STR.READOUT_INFO_mu_NUMBERS.format(
@@ -155,7 +159,7 @@ def _small_signal_info(values: SmallSignal) -> Info:
         zout_numbers = STR.READOUT_INFO_Zout_NUMBERS.format(
                 rp=sig(rp),
                 ra=sig(values.ra_kohm),
-                zout=STR.kilohms(sig(zout)))
+                zout=STR.both_units(zout, STR.UNIT_KILOHM))
 
     gain_numbers = None
     if gain is not None and gm is not None and zout is not None:

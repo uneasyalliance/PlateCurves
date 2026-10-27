@@ -124,7 +124,7 @@ class LoadLineTool:
         if line is None or plate_V is None or axes is None or not self.near_operating_point(here):
             return None
 
-        return STR.OPERATING_TOOLTIP.format(reading=line.text(axes=axes, plate_V=plate_V))
+        return STR.OPERATING_TOOLTIP.format(reading=line.text(plate_V=plate_V))
 
     def start_pick(self) -> None:
         """Select operating point: the pointer becomes a cross-hair and the next click chooses the point."""
@@ -195,7 +195,7 @@ class LoadLineTool:
             return
 
         line.operating_point_plate_V = plate_V
-        self.host.commit(message=STR.OPERATING_MSG_SET.format(reading=line.text(axes=axes, plate_V=plate_V)))
+        self.host.commit(message=STR.OPERATING_MSG_SET.format(reading=line.text(plate_V=plate_V)))
         if grid_rules.operating_misplaced(line):
             show_notice(parent=self.host, title=STR.GRID_POPUP_TITLE, message=STR.GRID_OPERATING_BETWEEN)
 
@@ -220,7 +220,7 @@ class LoadLineTool:
             span = operating_params.value_range(line, parameter)
             hint = "" if span is None else self._range_hint(parameter, span, show)
             if span is not None and now is not None:
-                hint = STR.OPERATING_PARAM_NOW.format(range=hint, value=show(STR.significant(now)))
+                hint = STR.OPERATING_PARAM_NOW.format(range=hint, value=show(now))
 
             fields.append((label.format(unit=unit), hint, span is not None))
 
@@ -250,9 +250,9 @@ class LoadLineTool:
     def _range_hint(
             parameter: operating_params.Parameter,
             span: tuple[float, float],
-            show: Callable[[str], str]) -> str:
-        """The values a parameter can have, like "-4 to -2 V" (zero grid volts and zero ohms are not included)."""
-        low, high = STR.significant(span[0]), show(STR.significant(span[1]))
+            show: Callable[[float], str]) -> str:
+        """The values a parameter can have, like "-4 V to -2 V" (zero grid volts and zero ohms are not included)."""
+        low, high = show(span[0]), show(span[1])
         if parameter is operating_params.Parameter.GRID_VOLTAGE and span[1] >= 0:
             return STR.OPERATING_PARAM_RANGE_UNDER.format(low=low, high=high)
 
@@ -324,7 +324,7 @@ class LoadLineTool:
 
         if line.is_constant_current():
             _, low, _, high = axes.data_range()
-            return STR.LOAD_LINE_OFF_GRAPH_CURRENT.format(low=low, high=high, unit=STR.UNIT_MILLIAMP)
+            return STR.LOAD_LINE_OFF_GRAPH_CURRENT.format(low=STR.milliamps(low), high=STR.milliamps(high))
 
         return STR.LOAD_LINE_OFF_GRAPH
 

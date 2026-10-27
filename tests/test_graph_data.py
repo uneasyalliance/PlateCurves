@@ -40,12 +40,12 @@ check(graph_data_groups(Document(axes=cal, limits=limits(power=12.5), load_line=
 
 # the operating point last, or the preview while it is being chosen
 resistor_line.operating_point_plate_V = 200.0
-rows = resistor_line.readout_rows(cal, 200.0)
+rows = resistor_line.readout_rows(200.0)
 check(len(rows) == 2 and rows[0][0] == STR.READOUT_Eb and rows[1][0] == STR.READOUT_Ib, "two rows, Vp and Ip")
 doc = Document(axes=cal, limits=limits(power=12.5, voltage=250.0, current=60.0), load_line=resistor_line)
 check(graph_data_groups(doc) == [all_limits, resistor, (STR.READOUT_HEADING_OPERATING, rows)],
       "all groups in the defining order")
-preview = resistor_line.readout_rows(cal, 150.0)
+preview = resistor_line.readout_rows(150.0)
 check(graph_data_groups(doc, operating_preview=150.0)
       == [all_limits, resistor, (STR.READOUT_HEADING_OPERATING, preview)], "the preview replaces the operating point")
 resistor_line.operating_point_plate_V = None

@@ -73,6 +73,7 @@ EXCEPTIONS = {
         "axes: visible", "load_line: grid_labels_shown"},  # the file's own keys, named in a problem
     "filekinds.py": {"Ctrl+I", "Ctrl+L", "Ctrl+O", ".pcg_tmpl", "plate-graph-template", ".pcg", "plate-curve-graph"},
     "files.py": {"utf-8"},
+    "geometry.py": {"[+-]?\\d*\\.?\\d*", "\\D"},  # (patterns for the digits of a typed number)
     "overlay.py": {".10g"},
     "recent.py": {"PlateCurveGrapher", "recentFiles"},
     "grid_panel.py": {"gridPanel", "#b35c00", "#c00000", "color: ", "; font-weight: bold;"},

@@ -72,7 +72,7 @@ assert check([2.0, 300.0]) is None and "No part" in check([0.1, 1000.0])
 tool.draw_constant_current()
 check = asked[-1]["check"]
 assert check([50.0]) is None and check([0.0]) is not None and check([100.0]) is not None
-assert f"above 0 and below 100 {STR.UNIT_MILLIAMP}" in check([150.0])
+assert f"above {STR.milliamps(0)} and below {STR.milliamps(100)}" in check([150.0])
 llt.ask_numbers = lambda **k: None  # cancelled: nothing is drawn
 tool.draw_constant_current()
 assert h.doc.load_line is None
@@ -153,7 +153,7 @@ assert h.doc.load_line.operating_point_plate_V == point
 
 # the readout while the pointer is on the dot; the dot is on the line, so the line is highlighted too
 dot = h.view.viewport_point(*cal.to_image(volts=point, ma=res.current_at(point)))
-readout = "Operating point: " + res.text(cal, point)
+readout = "Operating point: " + res.text(point)
 assert pointer(h, dot[0] + 2, dot[1]) == readout
 assert pointer(h, dot[0] + 20, dot[1] + 20) != readout
 

@@ -28,7 +28,6 @@ from .electrical_limits import ELECTRICAL_LIMITS, ElectricalLimit
 from . import STR, labels, operating_params
 from .aliases import Point
 from .gauge_geometry import Gauge
-from .geometry import axis_value_decimals, fmt_fixed
 from .grid_tool import GridState, GridTool
 from .labels import LOAD_LINE_LABEL, LabelRef, limit_label
 from .limit_geometry import nearest_limit
@@ -331,11 +330,7 @@ class GraphMode(EmptyMode):
             return None
 
         volts, ma = a.to_data(px=sx, py=sy)
-        dec_v = axis_value_decimals(a=a.x0, b=a.x1)
-        dec_i = axis_value_decimals(a=a.y0, b=a.y1)
-        return STR.POINT_READING.format(
-                volts=STR.volts(fmt_fixed(v=volts, decimals=dec_v)),
-                ma=STR.milliamps(fmt_fixed(v=ma, decimals=dec_i)))
+        return STR.POINT_READING.format(volts=STR.volts(volts), ma=STR.milliamps(ma))
 
     def hover(self, scene_pt: QPointF) -> str | None:
         here = self.host.view.viewport_point(scene_pt.x(), scene_pt.y())
@@ -560,7 +555,7 @@ class GraphMode(EmptyMode):
                 limit.define(host.doc, value)
                 messages.append(STR.LIMIT_MSG_SET.format(
                         description=limit.description,
-                        value=STR.quantity(value, limit.unit)))
+                        value=STR.scaled(value, limit.unit)))
         if messages:
             host.commit(message=" ".join(messages))
 
