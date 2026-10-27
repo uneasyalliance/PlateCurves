@@ -85,7 +85,8 @@ for name, obj in dict(
     QGraphicsRectItem=lambda *a: backgrounds.append(a) or FakeItem(),
     QBrush=lambda *a: None, QPen=lambda *a: None, QGraphicsItem=Anything(), Qt=Anything(),
     QColor=lambda *a: a, QTransform=lambda: Transform(), QFont=lambda: Anything(),
-    cosmetic_pen=lambda color, width: ("pen", width), dashed_pen=lambda color, width: ("dashed pen", width)).items():
+    cosmetic_pen=lambda color, width: ("pen", width),
+    dashed_pen=lambda color, width, dash=None: ("dashed pen", width)).items():
     setattr(ov, name, obj)
 
 backgrounds = []  # the background rectangles made (rect, parent)
@@ -137,10 +138,29 @@ print("ticks on a level scan: ok")
 
 # the power curve label sits at the last visible point
 labels = []
-r._overlay_label = lambda text, color, position, placement=None, ref=None: labels.append((text, position(BR())))
+dashes = []
+real_dashed = ov.dashed_pen
+ov.dashed_pen = lambda color, width, dash=None: dashes.append((color, width, dash)) or real_dashed(
+    color=color, width=width, dash=dash)
+r._overlay_label = lambda text, color, position, placement=None, ref=None, pixel_size=None: labels.append(
+    (text, position(BR()), color, pixel_size))
 drawn(r._draw_power_curve, Document(axes=level, limits=limits(power=5.0)), 5.0)
 assert labels and labels[0][0] == "5 W max", labels
+# the limits are thin dashed light brown lines, and their tags the same color, two thirds of the usual text height
+halo_width = ov.LIMIT_WIDTH + ov.LIMIT_HALO_EXTRA
+halo_dash = (ov.LIMIT_DASH[0] * ov.LIMIT_WIDTH / halo_width, ov.LIMIT_DASH[1] * ov.LIMIT_WIDTH / halo_width)
+stroke = [(ov.LIMIT_HALO_COLOR, halo_width, halo_dash), (ov.LIMIT_COLOR, ov.LIMIT_WIDTH, ov.LIMIT_DASH)]
+assert dashes == stroke and ov.LIMIT_WIDTH < 2, dashes  # (a pale halo of the same dashes under them)
+assert abs(halo_dash[0] * halo_width - ov.LIMIT_DASH[0] * ov.LIMIT_WIDTH) < 1e-9, "the same lengths in pixels"
+assert ov.LIMIT_DASH[0] == ov.LIMIT_DASH[1], "the dash and the gap are equal"
+assert labels[0][2] is ov.LIMIT_COLOR and labels[0][3] == r._limit_font_px()
+assert r._limit_font_px() == max(ov.LIMIT_TEXT_LEAST, round(r._font_px() * 2 / 3))
 del r._overlay_label
+dashes.clear()
+drawn(r._draw_voltage_line, Document(axes=level, limits=limits(voltage=100.0)), 100.0)
+drawn(r._draw_current_line, Document(axes=level, limits=limits(current=5.0)), 5.0)
+assert dashes == stroke * 2, dashes
+ov.dashed_pen = real_dashed
 
 # while the pointer is on the load line a glow of translucent lines is drawn under it
 pens = []
@@ -205,7 +225,7 @@ for label, cal in [("level", level), ("tilted", tilted), ("rotated", rotated), (
     x_lo, y_lo, x_hi, y_hi = cal.data_range()
     mid_v, mid_ma = (x_lo + x_hi) / 2, (y_lo + y_hi) / 2
     labels.clear()
-    r._overlay_label = lambda text, color, position, placement=None, ref=None: labels.append(text)
+    r._overlay_label = lambda text, color, position, placement=None, ref=None, pixel_size=None: labels.append(text)
     assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_voltage_line, Document(axes=cal), mid_v)), label
     assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_current_line, Document(axes=cal), mid_ma)), label
     assert labels == [tag_v(mid_v), tag_ma(mid_ma)], (label, labels)
@@ -239,7 +259,7 @@ for doc in (Document(axes=hid), Document(axes=hid, limits=limits(voltage=100.0))
     scene.log.clear()
     r.redraw(doc=doc, image=r.image, axes_forced=False)
     polys.append(sum(1 for e in scene.log if e[:2] == ("item", "GPoly")))
-assert polys == [0, 1, 2, 3, 1], polys  # each defined and visible limit is drawn; the hidden one is not
+assert polys == [0, 2, 4, 6, 2], polys  # each shown limit: a halo and its dashes; the hidden one is not drawn
 scene.log.clear()
 n = len(r._items)
 r.redraw(doc=Document(axes=level), image=r.image, axes_forced=False)  # the old items are taken out first

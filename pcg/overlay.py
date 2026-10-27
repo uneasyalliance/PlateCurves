@@ -53,13 +53,18 @@ from .style import (
         GAUGE_WIDTH,
         LABEL_BACKGROUND_COLORS,
         LABEL_BACKGROUND_PAD,
+        LIMIT_COLOR,
+        LIMIT_DASH,
+        LIMIT_HALO_COLOR,
+        LIMIT_HALO_EXTRA,
+        LIMIT_TEXT_LEAST,
+        LIMIT_TEXT_SCALE,
+        LIMIT_WIDTH,
         LOAD_LINE_COLOR,
         LOAD_LINE_GLOW_COLOR,
         LOAD_LINE_GLOW_WIDTHS,
         LOAD_LINE_WIDTH,
         GAUGE_COLOR,
-        POWER_CURVE_COLOR,
-        POWER_CURVE_WIDTH,
         Z_OPERATING_POINT,
         Z_GRID_TICK,
         Z_LIMIT,
@@ -103,15 +108,24 @@ class OverlayRenderer:
         # 1/45 of the smaller side of the image, but at least 10 pixels
         return max(10, int(min(self.image.width(), self.image.height()) / 45))
 
-    def _font(self, bold: bool = False) -> QFont:
+    def _limit_font_px(self) -> int:
+        """The text height of the electrical limits' tags: LIMIT_TEXT_SCALE of the other text, but readable."""
+        return max(LIMIT_TEXT_LEAST, round(self._font_px() * LIMIT_TEXT_SCALE))
+
+    def _font(self, bold: bool = False, pixel_size: int | None = None) -> QFont:
         f = QFont()
-        f.setPixelSize(self._font_px())
+        f.setPixelSize(self._font_px() if pixel_size is None else pixel_size)
         f.setBold(bold)
         return f
 
-    def _overlay_text(self, text: str, color: QColor = AXIS_COLOR, bold: bool = False) -> QGraphicsSimpleTextItem:
+    def _overlay_text(
+            self,
+            text: str,
+            color: QColor = AXIS_COLOR,
+            bold: bool = False,
+            pixel_size: int | None = None) -> QGraphicsSimpleTextItem:  # (None: the usual overlay text height)
         t = QGraphicsSimpleTextItem(text)
-        t.setFont(self._font(bold))
+        t.setFont(self._font(bold=bold, pixel_size=pixel_size))
         t.setBrush(QBrush(color))
         t.setZValue(Z_TEXT)
         self.scene.addItem(t)
@@ -279,6 +293,21 @@ class OverlayRenderer:
         self._items.append(clip_item)
         return clip_item
 
+    def _add_limit_stroke(self, make_child: Callable[[QGraphicsItem], Any]) -> None:
+        """The stroke of an electrical limit line or curve (made by make_child(parent), clipped to the plot): dashes in
+        LIMIT_COLOR over a pale halo of the same dashes, LIMIT_HALO_EXTRA wider, so that they show on black curves."""
+        halo_width = LIMIT_WIDTH + LIMIT_HALO_EXTRA
+        halo_dash = (LIMIT_DASH[0] * LIMIT_WIDTH / halo_width, LIMIT_DASH[1] * LIMIT_WIDTH / halo_width)  # (the same
+        # lengths in pixels: the dash lengths are in line widths)
+        for color, width, dash, z in (
+                (LIMIT_HALO_COLOR, halo_width, halo_dash, Z_LIMIT - 0.01),
+                (LIMIT_COLOR, LIMIT_WIDTH, LIMIT_DASH, Z_LIMIT)):
+            self._add_clipped(
+                    clip=self._plot_clip_polygon(),
+                    z=z,
+                    make_child=make_child,
+                    pen=dashed_pen(color=color, width=width, dash=dash))
+
     def _add_background(self, item: QGraphicsSimpleTextItem, background: Background) -> None:
         """Put the background behind a label's text (none for a transparent one): a rectangle a little larger
         than the text, a child of the text so that it moves and turns with it."""
@@ -298,11 +327,12 @@ class OverlayRenderer:
             color: QColor,
             position: Callable[[QRectF], Point],
             placement: Placement = Placement(),
-            ref: LabelRef | None = None) -> QGraphicsSimpleTextItem:
+            ref: LabelRef | None = None,
+            pixel_size: int | None = None) -> QGraphicsSimpleTextItem:  # (None: the usual overlay text height)
         """Add a text label with the background of `placement`, at position(label_rect) -> (x, y) moved by the
         placement's offset. Labels are not clipped to the axes rectangle; they are only kept on the image. `ref`
         says which label it is (for finding it again with label_at)."""
-        t = self._overlay_text(text=text, color=color)
+        t = self._overlay_text(text=text, color=color, pixel_size=pixel_size)
         br = t.boundingRect()
         default = position(br)
         w, h = self._image_size()
@@ -581,20 +611,17 @@ class OverlayRenderer:
             else:
                 started = False
 
-        self._add_clipped(
-                clip=self._plot_clip_polygon(),
-                z=Z_LIMIT,
-                make_child=lambda parent: QGraphicsPathItem(path, parent),
-                pen=cosmetic_pen(color=POWER_CURVE_COLOR, width=POWER_CURVE_WIDTH))
+        self._add_limit_stroke(make_child=lambda parent: QGraphicsPathItem(path, parent))
 
         if last_visible is not None and display.visibility.label_shown():
             pad = self._font_px() * 0.3
             self._overlay_label(
                     text=STR.LIMIT_TAG_POWER.format(watts=STR.watts(watts)),
-                    color=QColor(150, 150, 150),
+                    color=LIMIT_COLOR,
                     position=lambda br: (last_visible[0] - br.width() - pad, last_visible[1] + pad),
                     placement=display.label,
-                    ref=ref)
+                    ref=ref,
+                    pixel_size=self._limit_font_px())
 
     def _draw_limit_line(
             self,
@@ -609,18 +636,15 @@ class OverlayRenderer:
         when `display` hides it)."""
         a = self._axes()
         q1, q2 = a.to_image(*p1), a.to_image(*p2)
-        self._add_clipped(
-                clip=self._plot_clip_polygon(),
-                z=Z_LIMIT,
-                make_child=lambda parent: QGraphicsLineItem(QLineF(QPointF(*q1), QPointF(*q2)), parent),
-                pen=cosmetic_pen(color=POWER_CURVE_COLOR, width=POWER_CURVE_WIDTH))
+        self._add_limit_stroke(make_child=lambda parent: QGraphicsLineItem(QLineF(QPointF(*q1), QPointF(*q2)), parent))
         if display.visibility.label_shown():
             self._overlay_label(
                     text=label,
-                    color=QColor(150, 150, 150),
+                    color=LIMIT_COLOR,
                     position=lambda br: label_position(br, q1, q2),
                     placement=display.label,
-                    ref=ref)
+                    ref=ref,
+                    pixel_size=self._limit_font_px())
 
     def _draw_voltage_line(
             self,

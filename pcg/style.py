@@ -5,8 +5,13 @@ from PySide6.QtGui import QColor, QPen
 from .display import Background
 
 AXIS_COLOR = QColor(200, 30, 30)
-POWER_CURVE_COLOR = QColor(170, 170, 170, 130)  # light gray; 4th value is alpha (0-255)
-POWER_CURVE_WIDTH = 4  # screen pixels
+LIMIT_COLOR = QColor(185, 135, 75)  # light brown: the electrical limit lines and curve, dashed, and their text
+LIMIT_WIDTH = 1.5  # screen pixels
+LIMIT_HALO_COLOR = QColor(255, 255, 255, 170)  # the pale band under the dashes, so they show on black curves too
+LIMIT_HALO_EXTRA = 2.0  # screen pixels: how much wider the halo is than the line
+LIMIT_DASH = (4.0, 4.0)  # the dash and the gap of a limit line, in line widths: equal
+LIMIT_TEXT_SCALE = 2 / 3  # the size of a limit's text, as a fraction of the other overlay text
+LIMIT_TEXT_LEAST = 8  # image pixels: the least text height of a limit's text, so that it can still be read
 MARKER_COLOR = QColor(0, 120, 255)
 LOAD_LINE_RGB = (30, 115, 255)  # bright blue
 LOAD_LINE_COLOR = QColor(*LOAD_LINE_RGB)
@@ -37,7 +42,7 @@ LABEL_BACKGROUND_COLORS = {  # behind a label's text (the transparent background
     Background.OPAQUE: QColor(255, 255, 255),
     Background.TRANSLUCENT: QColor(255, 255, 255, 170)}
 LABEL_BACKGROUND_PAD = 0.15  # how far the background reaches beyond the text, as a fraction of the font height
-NEAR_LIMIT_PIXELS = POWER_CURVE_WIDTH / 2 + 3  # how close (screen pixels) the pointer must be to a limit curve / line
+NEAR_LIMIT_PIXELS = 5.0  # how close (screen pixels) the pointer must be to a limit curve / line (the line is thin)
 AXIS_WIDTH = 1.5  # screen pixels: axis lines and ticks
 # Stacking order of the scene items, lowest first
 Z_IMAGE = 0
@@ -63,8 +68,12 @@ def cosmetic_pen(color: QColor, width: float) -> QPen:
     return pen
 
 
-def dashed_pen(color: QColor, width: float) -> QPen:
-    """A `cosmetic_pen` that draws a dashed line."""
+def dashed_pen(color: QColor, width: float, dash: tuple[float, float] | None = None) -> QPen:
+    """A `cosmetic_pen` that draws a dashed line: with the standard dashes, or `dash` = (dash, gap) in line widths."""
     pen = cosmetic_pen(color=color, width=width)
-    pen.setStyle(Qt.PenStyle.DashLine)
+    if dash is None:
+        pen.setStyle(Qt.PenStyle.DashLine)
+    else:
+        pen.setDashPattern(list(dash))
+
     return pen
