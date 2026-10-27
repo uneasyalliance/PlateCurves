@@ -160,15 +160,6 @@ class LoadLine:
         (v1, _), (v2, _) = part
         return v1 + fraction * (v2 - v1)
 
-    def visible_ma_range(self, axes: AxisCalibration) -> tuple[float, float] | None:
-        """(lowest, highest) mA of the visible part of the line, or None if none is visible."""
-        part = self.visible_part(axes)
-        if part is None:
-            return None
-
-        low, high = sorted((part[0][1], part[1][1]))
-        return low, high
-
     def current_at(self, plate_V: float) -> float:
         """The plate current (mA) of the line at this plate voltage."""
         if self.is_constant_current():

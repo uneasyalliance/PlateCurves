@@ -31,18 +31,6 @@ def tick_values(a: float, b: float, target: int = 8) -> list[float]:
     return [round(n * step, 10) for n in range(n0, n1 + 1)]
 
 
-def axis_value_decimals(a: float, b: float) -> int:
-    """How many decimal places to show for values on an axis that runs from data value `a` to
-    data value `b`: enough for 4 significant digits at the largest value on the axis, so every
-    value on that axis is shown with the same number of decimals (0 to 400 V gives 1 decimal,
-    0 to 50 mA gives 2). Never fewer than 0 or more than 6."""
-    top = max(abs(a), abs(b))
-    if top <= 0:
-        return 2
-
-    return max(0, min(6, 3 - math.floor(math.log10(top))))
-
-
 MAX_TYPED_DIGITS = 3  # significant figures a number typed into a box may have
 _TYPED_NUMBER = re.compile(r"[+-]?\d*\.?\d*")
 
@@ -58,13 +46,6 @@ def typed_number_allowed(text: str) -> bool:
     """True if `text` can be the start of a number the boxes accept: a sign, digits and a decimal point only, with
     at most MAX_TYPED_DIGITS significant figures."""
     return _TYPED_NUMBER.fullmatch(text) is not None and significant_digits(text) <= MAX_TYPED_DIGITS
-
-
-def fmt_fixed(v: float, decimals: int) -> str:
-    """Format with a fixed number of decimals (zero-filled); never shows '-0.0'."""
-    if round(v, decimals) == 0:
-        v = 0.0
-    return f"{v:.{decimals}f}"
 
 
 def clip_segment(
