@@ -167,30 +167,46 @@ assert away == [STR.MENU_OPERATING_SET, STR.MENU_GRID_MARK, STR.MENU_LOAD_LINE_L
     away
 entries = mode.context_menu_entries((dot[0] + 2, dot[1]))
 assert [e.text for e in entries] == [
-    STR.MENU_OPERATING_SET, STR.MENU_OPERATING_REMOVE, STR.MENU_GRID_MARK, STR.MENU_LOAD_LINE_LABEL,
-    STR.MENU_DELETE_LOAD_LINE]
+    STR.MENU_OPERATING_SET, STR.MENU_OPERATING_EDIT, STR.MENU_OPERATING_REMOVE, STR.MENU_GRID_MARK,
+    STR.MENU_LOAD_LINE_LABEL, STR.MENU_DELETE_LOAD_LINE]
 mode.context_menu_entries(far_end)[0].slot()
 assert h.doc.load_line.operating_point_plate_V is not None and h.doc.load_line.operating_point_plate_V != point
-entries[1].slot()
+entries[2].slot()
 assert h.doc.load_line.operating_point_plate_V is None and h.status[-1] == STR.OPERATING_MSG_REMOVED
 n = len(h.status)
 mode.remove_operating_point()  # none to remove
 assert len(h.status) == n
 
-# by plate current: only on a resistor line, only for currents the visible line has
+# by parameters: needs 2 grid tangents; one of Rk, Ib, Ec
 asked = []
-llt.ask_numbers = lambda **k: asked.append(k) or [40.0]
-mode.set_operating_point_by_current()
-assert h.doc.load_line.operating_point_plate_V == 220.0
-check = asked[0]["check"]
-assert check([40.0]) is None and check([100.0]) is None and check([0.0]) is None
-assert f"0 to 100 {STR.UNIT_MILLIAMP}" in check([150.0]) and check([-1.0]) is not None
+llt.ask_one_of = lambda **k: asked.append(k) or (1, 40.0)
+mode.set_operating_point_by_parameters()  # no grid tangents: nothing is asked
+assert not asked and h.doc.load_line.operating_point_plate_V is None
+h.doc.load_line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1)]
+mode.set_operating_point_by_parameters()  # one tangent is not enough
+assert not asked
+h.doc.load_line.grid_tangents.append(GridTangent(grid_V=-6.0, plate_V=260.0, slope_mA_per_V=0.1))
+assert h.mode.menu_state().set_operating_by_parameters
+mode.set_operating_point_by_parameters()
+fields, outside = asked[0]["fields"], asked[0]["check"]
+assert [f[2] for f in fields] == [True, True, True] and "-2" in fields[2][1] and "-6" in fields[2][1], fields
+assert outside(2, -4.0) is None and outside(2, -7.0) is not None and outside(1, 150.0) is not None
+assert h.doc.load_line.operating_point_plate_V == 220.0  # (Ib 40 mA is at 220 V)
+llt.ask_one_of = lambda **k: (2, -4.0)  # Ec -4 V: halfway between the tangents
+mode.set_operating_point_by_parameters()
+assert h.doc.load_line.operating_point_plate_V == 180.0 and h.status[-1].startswith("Operating point set")
+llt.ask_one_of = lambda **k: None  # cancelled
+mode.set_operating_point_by_parameters()
+assert h.doc.load_line.operating_point_plate_V == 180.0
+h.doc.load_line.grid_tangents.clear()
 h2 = operating_host(LoadLine.constant_current(current_ma=5.0))
-h2.mode.set_operating_point_by_current()  # a constant current line has one current: no popup
-assert len(asked) == 1 and h2.doc.load_line.operating_point_plate_V is None
-llt.ask_numbers = lambda **k: None  # cancelled
-mode.set_operating_point_by_current()
-assert h.doc.load_line.operating_point_plate_V == 220.0
+h2.doc.load_line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1),
+                                  GridTangent(grid_V=-6.0, plate_V=260.0, slope_mA_per_V=0.1)]
+asked.clear()
+llt.ask_one_of = lambda **k: asked.append(k) or None
+h2.mode.set_operating_point_by_parameters()  # a constant current line has one current: that box is unusable
+assert [f[2] for f in asked[0]["fields"]] == [True, False, True]
+llt.ask_one_of = lambda **k: None
 
 # a constant current line: the point slides along it in volts
 h2.mode.select_operating_point()
@@ -236,4 +252,40 @@ h.mode.load_lines.set_operating_point(250.0)
 assert line.operating_point_plate_V == 250.0  # (placed all the same)
 assert notices == [{"parent": h, "title": STR.GRID_POPUP_TITLE, "message": STR.GRID_OPERATING_BETWEEN}]
 print("operating point between tangents: ok")
+
+# the grid voltage of the operating point has to be negative: grid tangents running up to 0 V make the plate voltages
+# up to the 0 V place refused (a notice for a click, the dot stops there when dragged)
+notices.clear()
+line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
+line.grid_tangents = [GridTangent(grid_V=0.0, plate_V=120.0, slope_mA_per_V=0.2),
+                      GridTangent(grid_V=-2.0, plate_V=200.0, slope_mA_per_V=0.2)]
+h = operating_host(line)
+tool = h.mode.load_lines
+tool.snapped = lambda here: float(here[0])  # (the pointer's x is the plate voltage)
+tool.set_operating_here((100.0, 0.0))
+assert line.operating_point_plate_V is None and notices[-1]["message"] == STR.OPERATING_GRID_NEGATIVE
+tool.set_operating_here((150.0, 0.0))
+assert line.operating_point_plate_V == 150.0
+h.mode.select_operating_point()
+tool.on_pick_click((110.0, 0.0))  # refused: still choosing
+assert tool.picking and line.operating_point_plate_V == 150.0 and len(notices) == 2
+tool.on_pick_click((180.0, 0.0))
+assert not tool.picking and line.operating_point_plate_V == 180.0
+
+assert h.mode.can_drag_operating(h.view.viewport_point(*h.doc.axes.to_image(volts=180.0, ma=60.0)))
+tool.drag_to((100.0, 0.0))  # dragged past the 0 V place: stops just past it
+assert 120.0 < h.mode.operating_preview() < 120.001
+tool.drag_to((160.0, 0.0))
+assert h.mode.operating_preview() == 160.0 and line.operating_point_plate_V == 180.0  # (not set until released)
+tool.finish_drag()
+assert line.operating_point_plate_V == 160.0 and h.mode.operating_preview() is None
+tool.drag_to((190.0, 0.0))
+tool.cancel_drag()
+assert line.operating_point_plate_V == 160.0 and h.mode.operating_preview() is None
+line.operating_point_plate_V = 170.0
+tool.drag_to((170.0, 0.0))
+n = len(h.status)
+tool.finish_drag()  # not moved: nothing is committed
+assert len(h.status) == n and line.operating_point_plate_V == 170.0
+print("operating point: grid voltage below zero, dragging: ok")
 print("ALL OK")

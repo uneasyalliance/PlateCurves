@@ -27,4 +27,4 @@
   (`OverlayRenderer.label_geometry`) with `labels.set_placement` and commits "<Label> moved."; a release without a
   move changes nothing. Esc (checked before the mode's Esc), focus loss, closing / opening a file cancel. Only when
   `mode.can_edit_labels()` (image shown, not picking), not while the view animates or Space-panning. The right-click
-  menu is ignored while a drag is active. `GraphView` forwards the left button events through `view.label_drag`.
+  menu is ignored while a drag is active. `GraphView` forwards the left button events through `view.label_drag` (and, before it, `view.operating_drag`: the operating point's dot, see `docs/operating_point.md`).

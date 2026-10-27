@@ -46,8 +46,9 @@ MENU_LOAD_LINE_LABEL = "Show load line label"
 
 # ---- Load Line menu and right-click menu: the operating point
 MENU_OPERATING_SELECT = "Select operating point"
+MENU_OPERATING_EDIT = "Edit operating point..."
 MENU_OPERATING_SET = "Set operating point"
-MENU_OPERATING_BY_CURRENT = "Set operating point by current..."
+MENU_OPERATING_BY_PARAMETERS = "Set operating point by parameters..."
 MENU_OPERATING_REMOVE = "Remove operating point"
 
 # ---- Load Line menu and right-click menu: grid voltage tangents
@@ -268,9 +269,16 @@ OPERATING_TOOLTIP = "Operating point: {reading}"
 OPERATING_MSG_SET = "Operating point set: {reading}."
 OPERATING_MSG_REMOVED = "Operating point removed."
 OPERATING_MSG_NOT_CHANGED = "Operating point not changed."
-OPERATING_BY_CURRENT_TITLE = "Operating Point by Plate Current"
-OPERATING_BY_CURRENT_FIELD = "Plate current ({unit}):"
-OPERATING_BY_CURRENT_RANGE = "The load line shows {low:.4g} to {high:.4g} {unit}."
+OPERATING_PARAMS_TITLE = "Set Operating Point"
+OPERATING_PARAMS_NOTE = "Fill in one of the boxes (the grid voltage has to be below zero)."
+OPERATING_PARAM_Rk = "Cathode resistor ({unit}):"
+OPERATING_PARAM_Ib = "Plate current ({unit}):"
+OPERATING_PARAM_RANGE = "{low} to {high}"
+OPERATING_PARAM_RANGE_UNDER = "{low} to under {high}"
+OPERATING_PARAM_RANGE_OVER = "over {low} to {high}"
+OPERATING_PARAM_NOW = "{range}, now {value}"
+OPERATING_GRID_NEGATIVE = "The grid voltage of the operating point has to be below zero volts."
+OPERATING_PARAM_OUTSIDE = "Outside the grid tangents. This line allows {range}."
 
 # ---- Grid voltage tangents: messages
 GRID_MSG_LABELS_SHOWN = "Grid voltage tangent labels shown."
@@ -350,6 +358,7 @@ READOUT_HEADING_SMALL_SIGNAL = "Small-Signal Values"
 READOUT_INTERPOLATED = "Interpolated between:"
 READOUT_CURVES_VALUE = "{first}, {second}"
 READOUT_Ec = "Ec"
+READOUT_Rk = "Rk"
 READOUT_rp = "rp"
 READOUT_gm = "gm"
 READOUT_mu = "\u03bc"
@@ -386,6 +395,11 @@ READOUT_INFO_Ec_NUMBERS = (
         "Ec = {ec_first} + {t} \u00d7 ({ec_second} - {ec_first_after}) = {ec}\n"
         "where:\n"
         "    t = ({eb} - {eb_first}) / ({eb_second} - {eb_first}) = {t}")
+READOUT_INFO_Rk = (
+        "The cathode resistor that gives this operating point with self-bias: the grid bias divided by the plate "
+        "current. Not available without a negative grid bias and a plate current.\n"
+        "Rk = -Ec / Ib")
+READOUT_INFO_Rk_NUMBERS = "Rk = -{ec_after} / {ib} = {rk}"
 READOUT_INFO_rp = (
         "The plate resistance: the inverse of the slope of the plate curve at the operating point (the two tangents' "
         "slopes, interpolated).\n"

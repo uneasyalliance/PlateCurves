@@ -25,7 +25,7 @@ from .dialogs import ask_anyway, ask_optional_numbers, show_notice
 from .display import Background
 from .filekinds import GRAPH_FILE
 from .electrical_limits import ELECTRICAL_LIMITS, ElectricalLimit
-from . import STR, labels
+from . import STR, labels, operating_params
 from .aliases import Point
 from .gauge_geometry import Gauge
 from .geometry import axis_value_decimals, fmt_fixed
@@ -60,7 +60,7 @@ class MenuState:
     can_draw: bool = False  # Load Line > Draw DC Load Line
     clear_load_line: bool = False
     select_operating_point: bool = False  # Load Line > Select operating point
-    set_operating_by_current: bool = False  # Load Line > Set operating point by current
+    set_operating_by_parameters: bool = False  # Load Line > Set operating point by parameters (2+ grid tangents)
     remove_operating_point: bool = False
     grid_labels: bool = False  # Load Line > Show grid tangent labels is there (the line has grid tangents)
     grid_labels_checked: bool = False  # ... and checked
@@ -123,6 +123,19 @@ class EmptyMode:
     def operating_preview(self) -> float | None:
         """Where the operating point would go if the pointer clicked now (None when no point is being chosen)."""
         return None
+
+    def can_drag_operating(self, viewport_pt: Point) -> bool:
+        """True if a press at this viewport position can start dragging the operating point."""
+        return False
+
+    def drag_operating_to(self, viewport_pt: Point) -> None:
+        pass
+
+    def finish_operating_drag(self) -> None:
+        pass
+
+    def cancel_operating_drag(self) -> None:
+        pass
 
     def handle_escape(self) -> bool:
         """Esc was pressed. Returns True if it was used."""
@@ -196,7 +209,7 @@ class EmptyMode:
     def select_operating_point(self) -> None:
         pass
 
-    def set_operating_point_by_current(self) -> None:
+    def set_operating_point_by_parameters(self) -> None:
         pass
 
     def remove_operating_point(self) -> None:
@@ -281,7 +294,7 @@ class GraphMode(EmptyMode):
                 can_draw=can.draw_load_line,
                 clear_load_line=commands,
                 select_operating_point=commands and shown,
-                set_operating_by_current=commands and shown and line is not None and not line.is_constant_current(),
+                set_operating_by_parameters=commands and shown and operating_params.available(line),
                 remove_operating_point=commands and line is not None and line.operating_point_plate_V is not None,
                 grid_labels=commands and tangents,
                 grid_labels_checked=commands and tangents and line is not None and line.grid_labels_shown,
@@ -645,6 +658,19 @@ class GraphMode(EmptyMode):
     def operating_preview(self) -> float | None:
         return self.load_lines.preview
 
+    def can_drag_operating(self, viewport_pt: Point) -> bool:
+        return (self.allowed_operations().context_menu and not self.load_lines.picking
+                and self.load_lines.near_operating_point(viewport_pt))
+
+    def drag_operating_to(self, viewport_pt: Point) -> None:
+        self.load_lines.drag_to(viewport_pt)
+
+    def finish_operating_drag(self) -> None:
+        self.load_lines.finish_drag()
+
+    def cancel_operating_drag(self) -> None:
+        self.load_lines.cancel_drag()
+
     def handle_escape(self) -> bool:
         activity = self.activity()
         if activity is Activity.GRID_SESSION:
@@ -693,8 +719,14 @@ class GraphMode(EmptyMode):
         if not tool.near(here):
             return None
 
-        entries: list[MenuEntry | None] = [MenuEntry(STR.MENU_OPERATING_SET, lambda: tool.set_operating_here(here))]
+        entries: list[MenuEntry | None] = [
+                MenuEntry(STR.MENU_OPERATING_SET, lambda: tool.set_operating_here(here))]
         if tool.near_operating_point(here):
+            entries.append(
+                    MenuEntry(
+                            STR.MENU_OPERATING_EDIT,
+                            self.set_operating_point_by_parameters,
+                            enabled=operating_params.available(self.host.doc.load_line)))
             entries.append(MenuEntry(STR.MENU_OPERATING_REMOVE, self.remove_operating_point))
         line = self.host.doc.load_line
         if line is None or not line.grid_tangents:  # (one point at a time only once there are points to add to)
@@ -733,8 +765,8 @@ class GraphMode(EmptyMode):
         if self.allowed_operations().load_line_commands:
             self.load_lines.start_pick()
 
-    def set_operating_point_by_current(self) -> None:
-        self.load_lines.ask_operating_by_current()
+    def set_operating_point_by_parameters(self) -> None:
+        self.load_lines.ask_operating_by_parameters()
 
     def remove_operating_point(self) -> None:
         self.load_lines.remove_operating_point()

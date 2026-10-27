@@ -1,0 +1,72 @@
+"""Finding the operating point from Rk, Ib or Ec (operating_params)."""
+import math
+
+from helpers import Checks
+from pcg.load_line_model import GridTangent, LoadLine
+from pcg.operating_params import Parameter, available, plate_V_for, value_range
+from pcg.tube_calc import small_signal
+
+check = Checks()
+Rk, Ib, Ec = Parameter.CATHODE_RESISTOR, Parameter.PLATE_CURRENT, Parameter.GRID_VOLTAGE
+
+line = LoadLine.resistor(ra_kohm=20.0, b_plus_v=300.0)  # Ib = (300 - Eb) / 20
+check(not available(line) and value_range(line, Ec) is None, "no tangents")
+line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=126.0, slope_mA_per_V=0.1)]
+check(not available(line), "one tangent")
+line.grid_tangents.append(GridTangent(grid_V=-4.0, plate_V=154.0, slope_mA_per_V=0.1))
+check(available(line), "two tangents")
+
+check(value_range(line, Ec) == (-4.0, -2.0), value_range(line, Ec))
+check(value_range(line, Ib) == (7.3, 8.7), value_range(line, Ib))
+rk_low, rk_high = value_range(line, Rk)
+check(math.isclose(rk_low, 2 / 8.7) and math.isclose(rk_high, 4 / 7.3), (rk_low, rk_high))
+
+check(plate_V_for(line, Ec, -3.0) == 140.0, "Ec halfway")
+check(plate_V_for(line, Ec, -2.0) == 126.0 and plate_V_for(line, Ec, -4.0) == 154.0, "the ends are in")
+check(plate_V_for(line, Ec, -1.9) is None and plate_V_for(line, Ec, -4.1) is None, "outside the tangents")
+check(math.isclose(plate_V_for(line, Ib, 8.0), 140.0), "Ib 8 mA")
+check(plate_V_for(line, Ib, 9.0) is None and plate_V_for(line, Ib, 7.0) is None, "Ib outside")
+
+# Rk: the plate voltage found has -Ec / Ib equal to the Rk asked for
+for rk in (0.3, 0.4, 0.5, 0.54):
+    volts = plate_V_for(line, Rk, rk)
+    check(volts is not None and math.isclose(small_signal(line, volts).cathode_resistance_kohm, rk), (rk, volts))
+
+check(plate_V_for(line, Rk, 0.1) is None and plate_V_for(line, Rk, 0.6) is None, "Rk outside")
+
+# three tangents: the segment is found
+line.grid_tangents.append(GridTangent(grid_V=-8.0, plate_V=200.0, slope_mA_per_V=0.1))
+check(value_range(line, Ec) == (-8.0, -2.0), "outermost tangents")
+check(math.isclose(plate_V_for(line, Ec, -6.0), 177.0), plate_V_for(line, Ec, -6.0))
+volts = plate_V_for(line, Rk, 0.8)
+check(volts is not None and 154.0 <= volts <= 200.0 and math.isclose(
+    small_signal(line, volts).cathode_resistance_kohm, 0.8), volts)
+
+# a constant current line: no plate current to set; Rk and Ec work
+level = LoadLine.constant_current(current_ma=5.0)
+level.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1),
+                       GridTangent(grid_V=-6.0, plate_V=260.0, slope_mA_per_V=0.1)]
+check(value_range(level, Ib) is None and plate_V_for(level, Ib, 5.0) is None, "no current box")
+check(plate_V_for(level, Ec, -4.0) == 180.0 and math.isclose(plate_V_for(level, Rk, 0.8), 180.0), "level line")
+
+# a grid voltage that is not negative is refused: the tangents run up to 0 V
+from pcg.operating_params import lowest_allowed_V, nearest_allowed, refused  # noqa: E402
+
+zero = LoadLine.resistor(ra_kohm=20.0, b_plus_v=300.0)
+zero.grid_tangents = [GridTangent(grid_V=1.0, plate_V=100.0, slope_mA_per_V=0.1),
+                      GridTangent(grid_V=-3.0, plate_V=180.0, slope_mA_per_V=0.1)]
+check(lowest_allowed_V(zero) == 120.0, lowest_allowed_V(zero))  # (Ec = 1 - 4 (Eb - 100) / 80 = 0 at 120 V)
+check(refused(zero, 100.0) and refused(zero, 120.0) and not refused(zero, 121.0), "refused up to 120 V")
+check(nearest_allowed(zero, 90.0) > 120.0 and nearest_allowed(zero, 150.0) == 150.0, "nearest allowed")
+check(value_range(zero, Ec)[1] == 0.0 and value_range(zero, Ec)[0] == -3.0, value_range(zero, Ec))
+check(plate_V_for(zero, Ec, 0.0) is None and plate_V_for(zero, Ec, 0.5) is None, "Ec at and above zero")
+check(math.isclose(plate_V_for(zero, Ec, -1.0), 140.0), "Ec -1 V")
+check(math.isclose(value_range(zero, Rk)[0], 0.0) and plate_V_for(zero, Rk, 0.0) is None, "Rk over zero")
+check(plate_V_for(zero, Ib, 9.0) is None and plate_V_for(zero, Ib, 8.5) is not None, "Ib below 9 mA is far enough")
+check(lowest_allowed_V(line) is None and not refused(line, 10.0), "tangents that don't reach 0 V refuse nothing")
+allpos = LoadLine.resistor(ra_kohm=20.0, b_plus_v=300.0)
+allpos.grid_tangents = [GridTangent(grid_V=2.0, plate_V=100.0, slope_mA_per_V=0.1),
+                        GridTangent(grid_V=1.0, plate_V=180.0, slope_mA_per_V=0.1)]
+check(not available(allpos) and lowest_allowed_V(allpos) is None, "no negative grid voltage at all")
+
+check.finish()

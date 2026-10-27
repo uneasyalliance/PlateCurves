@@ -36,6 +36,7 @@ from .view_animation import ViewAnimator
 
 if TYPE_CHECKING:
     from .label_drag import LabelDrag
+    from .operating_drag import OperatingDrag
 
 WHEEL_ZOOM_STEP = 1.15  # zoom factor of one wheel notch (Ctrl/Cmd + wheel)
 ZOOM_MAX = 10.0  # zoom in up to 10 times the baseline size (original size, or the fitted size)
@@ -87,6 +88,7 @@ class GraphView(QGraphicsView):
         self._pan_start: QPoint | None = None
         self._moving_label = False  # a label is being dragged: the four-arrow pointer
         self.label_drag: LabelDrag | None = None  # set by the main window; gets the left button events
+        self.operating_drag: OperatingDrag | None = None  # likewise (the operating point's dot)
         self.gauge_input: GaugeInput | None = None  # set by the main window; gets the gauge's keys and wheel
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)  # so the arrow keys and Space work
         self._zoom_base = 1.0  # size the zoom limits are measured from (1.0 = original image size)
@@ -350,6 +352,8 @@ class GraphView(QGraphicsView):
         self._press_picked = False
         if self.label_drag is not None:
             self.label_drag.cancel()
+        if self.operating_drag is not None:
+            self.operating_drag.cancel()
         self._update_cursor()
         super().focusOutEvent(event)
 
@@ -362,6 +366,14 @@ class GraphView(QGraphicsView):
             self._update_cursor()
             event.accept()
             return
+
+        dot_drag = self.operating_drag
+        if left and not self._picking and dot_drag is not None:
+            pos = event.position().toPoint()
+            if dot_drag.on_press((pos.x(), pos.y())):
+                self.pointer_left.emit()  # hide the readout
+                event.accept()
+                return
 
         drag = self.label_drag
         if left and not self._picking and drag is not None:
@@ -393,7 +405,9 @@ class GraphView(QGraphicsView):
 
     def contextMenuEvent(self, event: QContextMenuEvent) -> None:
         drag = self.label_drag
-        if not self._picking and not (drag is not None and drag.active):
+        dot_drag = self.operating_drag
+        moving = (drag is not None and drag.active) or (dot_drag is not None and dot_drag.active)
+        if not self._picking and not moving:
             self.pointer_left.emit()  # hide the readout while the menu is open
             self.context_requested.emit(event.globalPos())
         event.accept()
@@ -407,6 +421,12 @@ class GraphView(QGraphicsView):
             self.verticalScrollBar().setValue(self.verticalScrollBar().value() - d.y())
             event.accept()
             return
+
+        dot_drag = self.operating_drag
+        if dot_drag is not None and dot_drag.active:
+            if dot_drag.on_move((pos.x(), pos.y())):
+                event.accept()
+                return
 
         drag = self.label_drag
         if drag is not None and drag.active:
@@ -424,6 +444,13 @@ class GraphView(QGraphicsView):
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         self._press_picked = False
+        dot_drag = self.operating_drag
+        if event.button() == Qt.MouseButton.LeftButton and dot_drag is not None and dot_drag.active:
+            release = event.position().toPoint()
+            dot_drag.on_release((release.x(), release.y()))
+            event.accept()
+            return
+
         drag = self.label_drag
         if event.button() == Qt.MouseButton.LeftButton and drag is not None and drag.active:
             drag.on_release(self.scene_pos(event.position().toPoint()))

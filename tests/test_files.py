@@ -253,7 +253,7 @@ m._load_line_menu = Menu("draw")
 m._open_acts = [Act(), Act()]
 m._recent_menu = Menu("recent")
 for name in ("save", "save_as", "save_template", "close", "draw_off", "clear_load_line", "select_operating",
-             "operating_by_current", "remove_operating", "grid_labels", "remove_grid", "mark_grid",
+             "operating_by_parameters", "remove_operating", "grid_labels", "remove_grid", "mark_grid",
              "done_grid", "cancel_grid"):
     setattr(m, f"_{name}_act", Act())
 
@@ -296,13 +296,19 @@ present(ModeId.GRAPH, axes=True, axes_visible=False)
 assert graph_texts()[0] == STR.AXES_SHOW and m._graph_menu.entries[0].checked is False
 present(ModeId.GRAPH, axes=True, load_line=LoadLine.constant_current(current_ma=1.0))
 assert m._clear_load_line_act.enabled is True
-operating_acts = (m._select_operating_act, m._operating_by_current_act, m._remove_operating_act)
+operating_acts = (m._select_operating_act, m._operating_by_parameters_act, m._remove_operating_act)
 assert tuple(a.enabled for a in operating_acts) == (True, False, False)
 present(ModeId.GRAPH, axes=True, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0))
-assert tuple(a.enabled for a in operating_acts) == (True, True, False)
+assert tuple(a.enabled for a in operating_acts) == (True, False, False)  # (by parameters needs 2 grid tangents)
 assert (m._grid_labels_act.visible, m._remove_grid_act.enabled) == (False, False)  # no grid tangents
 gridded = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
 gridded.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.25)]
+present(ModeId.GRAPH, axes=True, load_line=gridded)
+assert m._operating_by_parameters_act.enabled is False  # one tangent
+gridded.grid_tangents.append(GridTangent(grid_V=-4.0, plate_V=150.0, slope_mA_per_V=0.25))
+present(ModeId.GRAPH, axes=True, load_line=gridded)
+assert m._operating_by_parameters_act.enabled is True
+del gridded.grid_tangents[1]
 present(ModeId.GRAPH, axes=True, load_line=gridded)
 # (the labels are shown by default)
 assert (m._grid_labels_act.visible, m._grid_labels_act.checked, m._remove_grid_act.enabled) == (True, True, True)
@@ -313,7 +319,7 @@ assert STR.AXES_DEFINE not in graph_texts() and graph_texts()[0] == STR.AXES_SHO
 assert m._graph_menu.entries[2].enabled is True  # the limits can be defined here too
 present(ModeId.GRAPH, axes=True)
 assert m._clear_load_line_act.enabled is False
-assert not (m._select_operating_act.enabled or m._operating_by_current_act.enabled or m._remove_operating_act.enabled)
+assert not any(a.enabled for a in operating_acts)
 # grid tangents being marked: only Quit is left in the File menu, the Graph menu is off, Done is shown
 present(ModeId.GRAPH, axes=True, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0))
 assert (m._mark_grid_act.visible, m._done_grid_act.visible) == (True, False)

@@ -2,8 +2,8 @@
 - Modes: `EMPTY` (no file open) and `GRAPH` (a graph is open: opened from an image, a template or a `.pcg`). There is no
   "Template mode" and no stage the work moves through: `GraphMode` owns all the tools (`axis_tool`, `load_lines`,
   `grid_tool`) and what can be done follows from what the document has (axes -> limits and a load line; a load line ->
-  grid tangents and an operating point; grid tangents and the operating point can come in either order, and a cathode
-  resistor operating point would need grid tangents). `Document.modified` drives the "(modified)" title suffix.
+  grid tangents and an operating point; grid tangents and the operating point can come in either order, and an operating
+  point set by parameters needs at least two grid tangents). `Document.modified` drives the "(modified)" title suffix.
 - Menus are really added to / removed from the menu bar per mode (hiding top-level menus is unreliable;
   `AppMenus._refresh_menubar`, the rules are the mode's `menu_state()`): File always; Graph when a graph is open (its
   items are rebuilt from the mode's `graph_menu_entries()` on every update: ONE axes item, a checkable "Show axes"
@@ -55,7 +55,7 @@
   (`OverlayRenderer.label_at`, which uses the `LabelRef` recorded for each label drawn) > an element of the mode
   (a grid tangent tick first (see `docs/grid_tangents.md`); then near an axis point, `NEAR_RADIUS`, only "Edit <point>"
   and "Select new <point>"; then within `NEAR_LINE_PIXELS` (5 screen pixels, as far as the glow reaches) of the drawn load line (`LoadLineTool.near`), or on
-  a grid tangent tick: "Set operating point", "Remove operating point" (only within `OPERATING_HIT_PIXELS` of the dot)
+  a grid tangent tick: "Set operating point"; within `OPERATING_HIT_PIXELS` of the dot also "Edit operating point..." (the parameters popup; grayed out without 2 grid tangents) and "Remove operating point"
   and "Delete DC load line", see `docs/grid_tangents.md` for the tick items) > a limit curve / line
   (`limit_geometry.nearest_limit`, `NEAR_LIMIT_PIXELS`) > the general menu (exactly the Graph menu: the same
   `graph_menu_entries()` list, same grayed-out and checked items, built by `menus.add_entries`). No menu while picking or during a grid tangent session. Axis
@@ -65,7 +65,7 @@
     background" (Opaque / Translucent / Transparent, current one checked). Commands `set_label_shown`,
     `toggle_label_shown`, `set_label_background`; `labels.py` reads and changes any label's display data by
     `LabelRef` (`LabelKind` LIMIT / LOAD_LINE / X_TITLE / Y_TITLE) so the modes need no per-kind code.
-  - Limit menu: "Hide <limit>", checkable "Show <limit> label", "Remove <limit>". Load line menu: "Set operating point",
+  - Limit menu: "Hide <limit>", checkable "Show <limit> label", "Remove <limit>". Load line menu: "Set operating point", "Edit operating point..." and "Remove operating point" (on the dot),
     "Remove operating point" (on the dot), checkable "Show load line label", "Delete DC load line".
   - Graph > "Change all labels background" is a submenu (Opaque / Translucent / Transparent; `slot` is None for such a
     `MenuEntry`, `add_entries` makes the submenu); it is in the general menu too and present when axes exist.

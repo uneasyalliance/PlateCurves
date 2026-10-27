@@ -15,12 +15,12 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from . import STR
+from . import STR, grid_rules, operating_params
 from .aliases import Point
-from . import grid_rules
-from .dialogs import ask_numbers, show_notice
+from .dialogs import ask_numbers, ask_one_of, show_notice
 from .geometry import point_segment_distance, segment_fraction
 from .load_line_model import LoadLine
+from .tube_calc import small_signal
 from .style import OPERATING_HIT_PIXELS, LOAD_LINE_GLOW_REACH, LOAD_LINE_WIDTH
 
 if TYPE_CHECKING:
@@ -166,8 +166,8 @@ class LoadLineTool:
         """A click at viewport position `here` while picking: the operating point goes to the nearest point of the
         line."""
         plate_V = self.snapped(here)
-        if plate_V is None:
-            return
+        if plate_V is None or self._refused(plate_V):
+            return  # (still choosing after a refusal)
 
         self.reset()
         self.set_operating_point(plate_V)
@@ -175,8 +175,17 @@ class LoadLineTool:
     def set_operating_here(self, here: Point) -> None:
         """Right-click menu: the operating point goes to the point of the line nearest to viewport position `here`."""
         plate_V = self.snapped(here)
-        if plate_V is not None:
+        if plate_V is not None and not self._refused(plate_V):
             self.set_operating_point(plate_V)
+
+    def _refused(self, plate_V: float) -> bool:
+        """True (after saying why in a notice) if the operating point can't go at this plate voltage: its grid voltage
+        would not be negative."""
+        if not operating_params.refused(self._line(), plate_V):
+            return False
+
+        show_notice(parent=self.host, title=STR.GRID_POPUP_TITLE, message=STR.OPERATING_GRID_NEGATIVE)
+        return True
 
     def set_operating_point(self, plate_V: float) -> None:
         """Make the point of the load line at plate voltage `plate_V` the operating point, replacing any earlier
@@ -190,35 +199,91 @@ class LoadLineTool:
         if grid_rules.operating_misplaced(line):
             show_notice(parent=self.host, title=STR.GRID_POPUP_TITLE, message=STR.GRID_OPERATING_BETWEEN)
 
-    def ask_operating_by_current(self) -> None:
-        """Ask for the plate current and put the operating point at that current on the (resistor) load line. The
-        current has to be one the visible part of the line passes through."""
-        line, axes = self._line(), self.host.doc.axes
-        if line is None or axes is None or line.is_constant_current():
+    def ask_operating_by_parameters(self) -> None:
+        """Ask for one of the cathode resistor, plate current or grid voltage and put the operating point where the
+        load line has that value. The value has to be one the line has between its outermost grid tangents, with a
+        negative grid voltage. The boxes show the ranges and the operating point's present values."""
+        line = self._line()
+        if line is None or not operating_params.available(line):
             return
 
-        span = line.visible_ma_range(axes)
-        if span is None:
-            return
+        present = None if line.operating_point_plate_V is None else small_signal(line, line.operating_point_plate_V)
+        parameters = [
+                (operating_params.Parameter.CATHODE_RESISTOR, STR.OPERATING_PARAM_Rk, STR.UNIT_KILOHM, STR.kilohms,
+                 None if present is None else present.cathode_resistance_kohm),
+                (operating_params.Parameter.PLATE_CURRENT, STR.OPERATING_PARAM_Ib, STR.UNIT_MILLIAMP, STR.milliamps,
+                 None if present is None else present.current_mA),
+                (operating_params.Parameter.GRID_VOLTAGE, STR.GRID_VOLTAGE_FIELD, STR.UNIT_VOLT, STR.volts,
+                 None if present is None else present.grid_bias_V)]
+        fields = []
+        for parameter, label, unit, show, now in parameters:
+            span = operating_params.value_range(line, parameter)
+            hint = "" if span is None else self._range_hint(parameter, span, show)
+            if span is not None and now is not None:
+                hint = STR.OPERATING_PARAM_NOW.format(range=hint, value=show(STR.significant(now)))
 
-        low, high = span
+            fields.append((label.format(unit=unit), hint, span is not None))
 
-        def reachable(v: list[float]) -> str | None:
-            if low <= v[0] <= high:
+        def outside(index: int, value: float) -> str | None:
+            if operating_params.plate_V_for(line, parameters[index][0], value) is not None:
                 return None
 
-            return STR.OPERATING_BY_CURRENT_RANGE.format(low=low, high=high, unit=STR.UNIT_MILLIAMP)
+            parameter, show = parameters[index][0], parameters[index][3]
+            span = operating_params.value_range(line, parameter)
+            assert span is not None
+            return STR.OPERATING_PARAM_OUTSIDE.format(range=self._range_hint(parameter, span, show))
 
-        vals = ask_numbers(
+        answer = ask_one_of(
                 parent=self.host,
-                title=STR.OPERATING_BY_CURRENT_TITLE,
-                fields=[(STR.OPERATING_BY_CURRENT_FIELD.format(unit=STR.UNIT_MILLIAMP), "")],
-                positive=True,
-                check=reachable)
-        if vals is None:
+                title=STR.OPERATING_PARAMS_TITLE,
+                note=STR.OPERATING_PARAMS_NOTE,
+                fields=fields,
+                check=outside)
+        if answer is None:
             return
 
-        self.set_operating_point(line.volts_at_ma(plate_mA=vals[0]))
+        plate_V = operating_params.plate_V_for(line, parameters[answer[0]][0], answer[1])
+        if plate_V is not None:
+            self.set_operating_point(plate_V)
+
+    @staticmethod
+    def _range_hint(
+            parameter: operating_params.Parameter,
+            span: tuple[float, float],
+            show: Callable[[str], str]) -> str:
+        """The values a parameter can have, like "-4 to -2 V" (zero grid volts and zero ohms are not included)."""
+        low, high = STR.significant(span[0]), show(STR.significant(span[1]))
+        if parameter is operating_params.Parameter.GRID_VOLTAGE and span[1] >= 0:
+            return STR.OPERATING_PARAM_RANGE_UNDER.format(low=low, high=high)
+
+        if parameter is operating_params.Parameter.CATHODE_RESISTOR and span[0] <= 0:
+            return STR.OPERATING_PARAM_RANGE_OVER.format(low=low, high=high)
+
+        return STR.OPERATING_PARAM_RANGE.format(low=low, high=high)
+
+    # ---- dragging the operating point (press-and-hold on its dot, see operating_drag.py)
+    def drag_to(self, here: Point) -> None:
+        """While the dot is dragged: it follows the pointer along the line, staying where the grid voltage is
+        negative."""
+        plate_V = self.snapped(here)
+        if plate_V is not None:
+            self._set_preview(operating_params.nearest_allowed(self._line(), plate_V))
+
+    def finish_drag(self) -> None:
+        """The button was released: the point stays where the dot is."""
+        plate_V = self.preview
+        self.preview = None
+        line = self._line()
+        if plate_V is None or line is None or plate_V == line.operating_point_plate_V:
+            self.host.redraw_overlays()
+            return
+
+        self.set_operating_point(plate_V)
+
+    def cancel_drag(self) -> None:
+        """Esc: the dot goes back."""
+        self.preview = None
+        self.host.redraw_overlays()
 
     def remove_operating_point(self) -> None:
         line = self._line()

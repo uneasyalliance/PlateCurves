@@ -63,7 +63,7 @@ class AppMenus:
     """Builds the menu bar of `window` and keeps it right for the mode. The window must have
     these methods: open_file(kind=), open_recent(path), clear_recent(), save, save_as, save_as_template, close_file,
     close, draw_resistor_load_line, draw_constant_current_load_line, clear_load_line, select_operating_point,
-    set_operating_point_by_current, remove_operating_point, toggle_grid_labels, remove_grid_tangents,
+    set_operating_point_by_parameters, remove_operating_point, toggle_grid_labels, remove_grid_tangents,
     mark_grid_tangents, finish_marking_grid, cancel_marking_grid, zoom_in, zoom_out,
     fit_to_window, show_about, show_mouse_help, show_keyboard_help (the Graph menu's items call
     whatever its entries say).
@@ -133,10 +133,10 @@ class AppMenus:
                 menu=load_menu,
                 text=STR.MENU_OPERATING_SELECT,
                 slot=w.select_operating_point)
-        self._operating_by_current_act = self._add(
+        self._operating_by_parameters_act = self._add(
                 menu=load_menu,
-                text=STR.MENU_OPERATING_BY_CURRENT,
-                slot=w.set_operating_point_by_current)
+                text=STR.MENU_OPERATING_BY_PARAMETERS,
+                slot=w.set_operating_point_by_parameters)
         self._remove_operating_act = self._add(
                 menu=load_menu,
                 text=STR.MENU_OPERATING_REMOVE,
@@ -232,7 +232,7 @@ class AppMenus:
         self._draw_off_act.setVisible(not can_draw)
         self._clear_load_line_act.setEnabled(menu_state.clear_load_line)
         self._select_operating_act.setEnabled(menu_state.select_operating_point)
-        self._operating_by_current_act.setEnabled(menu_state.set_operating_by_current)
+        self._operating_by_parameters_act.setEnabled(menu_state.set_operating_by_parameters)
         self._remove_operating_act.setEnabled(menu_state.remove_operating_point)
         self._mark_grid_act.setVisible(menu_state.mark_grid)
         self._done_grid_act.setVisible(menu_state.marking_grid)

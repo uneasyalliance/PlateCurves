@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
         QDialogButtonBox,
         QFormLayout,
         QGridLayout,
+        QHBoxLayout,
         QLabel,
         QLineEdit,
         QMessageBox,
@@ -18,6 +19,7 @@ from PySide6.QtWidgets import (
 from . import STR
 from .constants import WINDOW_FRAME_HEIGHT
 from .geometry import popup_position
+from .style import HINT_STYLE
 
 
 def place_popup(dlg: QDialog, near: QPoint | None, clearance: int) -> None:
@@ -175,6 +177,85 @@ def ask_numbers_or_extra(
     place_popup(dlg=dlg, near=near, clearance=clearance)
     if dlg.exec() == QDialog.DialogCode.Accepted:
         return list(result), used_extra[0]
+
+    return None
+
+
+def ask_one_of(
+        parent: QWidget,
+        title: str,
+        note: str,  # a line above the boxes
+        fields: list[tuple[str, str, bool]],  # (label, hint beside the box, usable) of each box
+        check: Callable[[int, float], str | None]) -> tuple[int, float] | None:  # (box, number) -> warning or None
+    """Modal popup with one text box per field, of which exactly one is filled in. While one box has text the others
+    are grayed out (and come back when it is cleared); a box that is not `usable` is always grayed out. `check` is
+    called with the box number and its value whenever the box holds a number, and returns a warning (shown in red; OK
+    is refused while there is one) or None. Returns (box number, value), or None if the user cancels."""
+    dlg = QDialog(parent)
+    dlg.setWindowTitle(title)
+    form = QFormLayout(dlg)
+    form.addRow(QLabel(note))
+    edits = []
+    for label, hint, usable in fields:
+        edit = QLineEdit()
+        edit.setMinimumWidth(100)
+        edit.setEnabled(usable)
+        hint_label = QLabel(hint)
+        hint_label.setStyleSheet(HINT_STYLE)
+        row = QHBoxLayout()
+        row.addWidget(edit)
+        row.addWidget(hint_label)
+        form.addRow(label, row)
+        edits.append(edit)
+    warning = QLabel("")
+    warning.setWordWrap(True)
+    warning.setStyleSheet("color: #b00020;")
+    warning.setMinimumHeight(2 * warning.fontMetrics().height())  # room kept, so the popup doesn't jump
+    form.addRow(warning)
+    buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+    form.addRow(buttons)
+    buttons.rejected.connect(dlg.reject)
+    ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
+
+    def entry() -> tuple[int, float] | None:
+        """(box number, value) of the filled-in box, or None if no box holds a number."""
+        for index, edit in enumerate(edits):
+            text = edit.text().strip()
+            if not text:
+                continue
+
+            try:
+                value = float(text)
+            except ValueError:
+                return None
+
+            return (index, value) if math.isfinite(value) else None
+
+        return None
+
+    def refresh() -> None:
+        filled = [index for index, edit in enumerate(edits) if edit.text().strip()]
+        for index, edit in enumerate(edits):
+            edit.setEnabled(fields[index][2] and (not filled or filled[0] == index))
+
+        typed = entry()
+        problem = None if typed is None else check(typed[0], typed[1])
+        warning.setText(problem or "")
+        ok_button.setEnabled(typed is not None and problem is None)
+
+    for edit in edits:
+        edit.textChanged.connect(lambda _text: refresh())
+    refresh()
+
+    def on_accept() -> None:
+        if ok_button.isEnabled():  # (the Enter key gets here too)
+            dlg.accept()
+
+    buttons.accepted.connect(on_accept)
+    first_usable = next((edit for edit, field in zip(edits, fields) if field[2]), edits[0])
+    first_usable.setFocus()
+    if dlg.exec() == QDialog.DialogCode.Accepted:
+        return entry()
 
     return None
 

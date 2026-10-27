@@ -16,6 +16,9 @@ now. The abbreviations are only label text (`STR.READOUT_*`).
 Maths (see the module docstring), with tangent 0 the one with the lower plate voltage (the higher grid voltage) and
 t = (Eb - plate_V0) / (plate_V1 - plate_V0):
 - Ec = grid_V0 + t (grid_V1 - grid_V0)
+- Rk = -Ec / Ib, Ib = the load line's current at Eb (the "cathode resistor" of self-bias); "—" unless Ec is below zero (operating points at or above 0 V grid are refused, but a loaded file may have one)
+  and Ib above. Row "Rk" comes right after Ec. The operating point can also be set from a value of Rk, Ib or Ec
+  (`docs/operating_point.md`, `pcg/operating_params.py`).
 - rp = 1 / (slope0 + t (slope1 - slope0)) in kilohms (the slopes are in mA/V); "—" if the slope is not positive
 - gm = (I0 - I1) / (grid_V0 - grid_V1), Ik = the plate current of curve k at Eb, from its tangent line:
   `load_line.current_at(plate_Vk) + slopek (Eb - plate_Vk)`

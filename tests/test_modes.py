@@ -92,11 +92,11 @@ assert make_host(S.GRAPH, load_line=LoadLine.constant_current(current_ma=1.0)).m
     menus=ALL, can_draw=True, clear_load_line=True, select_operating_point=True, mark_grid=True, close=True)
 res = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
 assert make_host(S.GRAPH, load_line=res).mode.menu_state() == MenuState(
-    menus=ALL, can_draw=True, clear_load_line=True, select_operating_point=True, set_operating_by_current=True,
+    menus=ALL, can_draw=True, clear_load_line=True, select_operating_point=True,
     mark_grid=True, close=True)
 res.operating_point_plate_V = res.volts_at_ma(plate_mA=40.0)
 assert make_host(S.GRAPH, load_line=res).mode.menu_state() == MenuState(
-    menus=ALL, can_draw=True, clear_load_line=True, select_operating_point=True, set_operating_by_current=True,
+    menus=ALL, can_draw=True, clear_load_line=True, select_operating_point=True,
     remove_operating_point=True, mark_grid=True, close=True)
 off_plot = LoadLine.constant_current(current_ma=500.0)  # no part of it in the plot: nothing to put a point on
 assert make_host(S.GRAPH, load_line=off_plot).mode.menu_state() == MenuState(

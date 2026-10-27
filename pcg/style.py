@@ -77,3 +77,6 @@ def dashed_pen(color: QColor, width: float, dash: tuple[float, float] | None = N
         pen.setDashPattern(list(dash))
 
     return pen
+
+
+HINT_STYLE = "color: gray;"  # style sheet of the range hints beside a popup's boxes

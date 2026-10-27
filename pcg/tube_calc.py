@@ -12,6 +12,7 @@ tangent 1, and t = (Eb - plate_V0) / (plate_V1 - plate_V0):
   plate resistance rp = 1 / (slope0 + t (slope1 - slope0))                        (kilohms, if the slope is positive)
   transconductance gm = (I0 - I1) / (grid_V0 - grid_V1), where Ik is the plate current of curve k at Eb, found by
                         running its tangent out to Eb: Ik = current_at(plate_Vk) + slopek (Eb - plate_Vk)   (mA/V)
+  cathode resistor Rk = -Ec / Ib, for the plate current Ib of the load line at Eb (needs Ec below zero and Ib above)
   amplification    mu = gm rp
   output impedance Zout = rp in parallel with Ra (rp alone for a constant current load line)
   small-signal gain A = -gm Zout (= -mu Ra / (rp + Ra)); no load but the load line's own ("unloaded"); negative: the
@@ -44,6 +45,8 @@ class SmallSignal:
     current_second_mA: float
     ra_kohm: float | None  # None for a constant current load line
     grid_bias_V: float
+    current_mA: float  # the load line's plate current at the operating point
+    cathode_resistance_kohm: float | None  # -Ec / Ib; None unless Ec is below zero and Ib above
     plate_resistance_kohm: float | None
     transconductance_mA_per_V: float | None
     amplification_factor: float | None
@@ -94,6 +97,8 @@ def small_signal(line: LoadLine, plate_V: float) -> SmallSignal | None:
     else:
         zout = _parallel(rp, line.ra_kohm)
 
+    current = line.current_at(plate_V)
+    rk = -grid_bias / current if grid_bias < 0 < current else None
     gain = -gm * zout if gm is not None and zout is not None else None
     return SmallSignal(
             plate_V=plate_V,
@@ -107,6 +112,8 @@ def small_signal(line: LoadLine, plate_V: float) -> SmallSignal | None:
             current_second_mA=current_second,
             ra_kohm=None if line.is_constant_current() else line.ra_kohm,
             grid_bias_V=grid_bias,
+            current_mA=current,
+            cathode_resistance_kohm=rk,
             plate_resistance_kohm=rp,
             transconductance_mA_per_V=gm,
             amplification_factor=mu,

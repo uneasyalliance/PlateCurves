@@ -104,10 +104,10 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
 - Qt-free (tested without PySide6): `constants`, `mode_id` (ModeId enum: EMPTY, GRAPH), `idle_hint` (the hint for what to do next), `activity` (`Activity`, `AllowedOperations`, `allowed_operations`: what may be done now), `filekinds` (FileKind table,
   `kind_for_path`), `axis_calibration` (`axis_directions`, `AxisCalibration` with `with_origin_at` /
   `with_x_end_at` / `with_y_end_at`, `nearest_axis_point`, `axes_acceptable`), `electrical_limits` (the
-  `ELECTRICAL_LIMITS` table: max power, voltage, current), `label_drag` (press-and-hold label moving), `grid_rules`
+  `ELECTRICAL_LIMITS` table: max power, voltage, current), `label_drag` (press-and-hold label moving), `operating_drag` (press-and-hold dragging of the operating point's dot), `grid_rules`
   (rules for the grid tangents), `grid_geometry` (tick and label directions), `gauge_geometry` (the tangent gauge:
   angles, slopes in data units, the `Gauge` that is drawn), `graph_data` (`graph_data_groups`: the groups of the data readout in the
-  side panel; `readout_info`: the explanations behind the info icons), `tube_calc` (the small-signal values), `labels` (`LabelRef`: which label, and reading / changing its display data), `limit_geometry` (where the
+  side panel; `readout_info`: the explanations behind the info icons), `tube_calc` (the small-signal values), `operating_params` (plate voltage from Rk, Ib or Ec), `labels` (`LabelRef`: which label, and reading / changing its display data), `limit_geometry` (where the
   limits are; which one is under the pointer), `display` (`Visibility`, `Placement`, `Background`, `ElementDisplay`,
   `LabelDisplay`), `load_line_model` (`LoadLine`: the DC load line and its calculations, all in terms of the plate
   voltage along the line; `GridTangent`: `grid_V`, `plate_V`, `slope_mA_per_V`), `document` (`Document`,
@@ -117,7 +117,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
 - Wording: the package `STR` (`general`, `domain`, `help`; imports no Qt).
 - Type aliases: `aliases`.
 - Qt helpers: `style` (colors, `cosmetic_pen`, the `Z_*` stacking order of scene items), `shortcuts` (`SC_*`),
-  `help_text` (help rows), `dialogs` (`ask_numbers`, `ask_optional_numbers`, `ask_anyway`, `place_popup`, `show_help_table`), `info_icon` (`InfoIcon`, `InfoPopup`: the readout's info icons), `graph_view` (`GraphView`,
+  `help_text` (help rows), `dialogs` (`ask_numbers`, `ask_optional_numbers`, `ask_one_of`, `ask_anyway`, `place_popup`, `show_help_table`), `info_icon` (`InfoIcon`, `InfoPopup`: the readout's info icons), `graph_view` (`GraphView`,
   input handling, zoom limits), `view_animation` (`ViewAnimator`: the automatic zoom / pan), `recent`
   (`RecentFiles`), `files` (reading/writing images, templates, graphs, with message boxes parented on `parent`).
 - Parts of the window: `overlay` (`OverlayRenderer`: axes, electrical limits, load line drawing),

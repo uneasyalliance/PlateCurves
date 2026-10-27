@@ -64,6 +64,7 @@ def small_signal_rows(values: SmallSignal) -> Rows:
     """The rows of the small-signal values (the gains as the factor and in decibels on one line)."""
     return [(STR.READOUT_INTERPOLATED, STR.curves_between(values.grid_V_first, values.grid_V_second)),
             (STR.READOUT_Ec, STR.volts(STR.significant(values.grid_bias_V))),
+            (STR.READOUT_Rk, _optional(values.cathode_resistance_kohm, lambda v: STR.kilohms(STR.significant(v)))),
             (STR.READOUT_rp, _optional(values.plate_resistance_kohm, lambda v: STR.kilohms(STR.significant(v)))),
             (STR.READOUT_gm, _optional(
                     values.transconductance_mA_per_V,
@@ -128,6 +129,11 @@ def _small_signal_info(values: SmallSignal) -> Info:
             ec_second=sig(values.grid_V_second),
             t=sig(values.fraction),
             ec=STR.volts(sig(values.grid_bias_V)))
+    rk = values.cathode_resistance_kohm
+    rk_numbers = None if rk is None else STR.READOUT_INFO_Rk_NUMBERS.format(
+            ec_after=after(values.grid_bias_V),
+            ib=sig(values.current_mA),
+            rk=STR.kilohms(sig(rk)))
     rp_numbers = None if rp is None else STR.READOUT_INFO_rp_NUMBERS.format(
             slope=STR.quantity(sig(values.slope_mA_per_V), STR.UNIT_mA_PER_V),
             rp=STR.kilohms(sig(rp)))
@@ -167,6 +173,7 @@ def _small_signal_info(values: SmallSignal) -> Info:
     constant = values.ra_kohm is None
     return {STR.READOUT_INTERPOLATED: STR.READOUT_INFO_INTERPOLATED,
             STR.READOUT_Ec: _explained(STR.READOUT_INFO_Ec, ec_numbers),
+            STR.READOUT_Rk: _explained(STR.READOUT_INFO_Rk, rk_numbers),
             STR.READOUT_rp: _explained(STR.READOUT_INFO_rp, rp_numbers),
             STR.READOUT_gm: _explained(STR.READOUT_INFO_gm, gm_numbers),
             STR.READOUT_mu: _explained(STR.READOUT_INFO_mu, mu_numbers),

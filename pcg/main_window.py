@@ -49,6 +49,7 @@ from .aliases import Point
 from .activity import Activity
 from .idle_hint import idle_hint
 from .label_drag import LabelDrag
+from .operating_drag import OperatingDrag
 from .menus import AppMenus, add_entries
 from .mode_id import ModeId
 from .modes import EmptyMode, mode_for
@@ -80,6 +81,8 @@ class MainWindow(QMainWindow):
         self.overlay = OverlayRenderer(self.scene)  # draws axes, load line and max power curve
         self.label_drag = LabelDrag(self)  # moving a label by press-and-hold, then drag
         self.view.label_drag = self.label_drag
+        self.operating_drag = OperatingDrag(self)  # moving the operating point by press-and-hold on its dot
+        self.view.operating_drag = self.operating_drag
         self.view.gauge_input = self  # the keys and the wheel that slide and turn the tangent gauge
         self.view.clicked.connect(self._on_click)
         self.view.dragged.connect(self._on_drag)
@@ -205,6 +208,7 @@ class MainWindow(QMainWindow):
 
         self.mode.reset()
         self.label_drag.cancel()
+        self.operating_drag.cancel()
         self.overlay.forget()
         self.scene.clear()
         self.scene.setSceneRect(QRectF())
@@ -291,7 +295,9 @@ class MainWindow(QMainWindow):
         return self.mode.gauge_wheel(notches, fast)
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
-        if event.key() == Qt.Key.Key_Escape and (self.label_drag.handle_escape() or self.mode.handle_escape()):
+        escape_used = event.key() == Qt.Key.Key_Escape and (
+                self.label_drag.handle_escape() or self.operating_drag.handle_escape() or self.mode.handle_escape())
+        if escape_used:
             event.accept()
             return
 
@@ -334,6 +340,7 @@ class MainWindow(QMainWindow):
         """Display a new image. self.doc must already be the new document."""
         self.mode.reset()
         self.label_drag.cancel()
+        self.operating_drag.cancel()
         self.overlay.forget()
         self.scene.clear()
 
@@ -513,8 +520,8 @@ class MainWindow(QMainWindow):
     def select_operating_point(self) -> None:
         self.mode.select_operating_point()
 
-    def set_operating_point_by_current(self) -> None:
-        self.mode.set_operating_point_by_current()
+    def set_operating_point_by_parameters(self) -> None:
+        self.mode.set_operating_point_by_parameters()
 
     def remove_operating_point(self) -> None:
         self.mode.remove_operating_point()

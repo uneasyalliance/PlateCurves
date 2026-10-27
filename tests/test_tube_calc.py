@@ -91,6 +91,7 @@ rows = dict(groups[-1][1])
 check(rows == {
     STR.READOUT_INTERPOLATED: "-2 V, -4 V",
     STR.READOUT_Ec: "-3 V",
+    STR.READOUT_Rk: "0.375 kΩ",
     STR.READOUT_rp: "10 kΩ",
     STR.READOUT_gm: "2 mA/V",
     STR.READOUT_mu: "20",
@@ -130,6 +131,7 @@ check(set(info) == {
     STR.READOUT_Ib,
     STR.READOUT_INTERPOLATED,
     STR.READOUT_Ec,
+    STR.READOUT_Rk,
     STR.READOUT_rp,
     STR.READOUT_gm,
     STR.READOUT_mu,

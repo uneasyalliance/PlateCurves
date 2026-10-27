@@ -12,8 +12,8 @@ root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
 SINKS = {
     "warning", "question", "about", "information", "critical", "QMessageBox", "QLabel", "QAction", "QPushButton",
     "addMenu", "setWindowTitle", "showMessage", "show_message", "commit", "cancel", "setText", "setToolTip",
-    "setStatusTip", "ask_numbers", "ask_numbers_or_extra", "MenuEntry", "show_help_table", "getSaveFileName",
-    "cancel_pick", "show_tip"}
+    "setStatusTip", "ask_numbers", "ask_numbers_or_extra", "ask_one_of", "MenuEntry", "show_help_table",
+    "getSaveFileName", "cancel_pick", "show_tip"}
 # Literals that are allowed (file name, text): not wording
 ALLOWED = {("recent.py", "PlateCurveGrapher")}
 

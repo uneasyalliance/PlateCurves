@@ -325,6 +325,35 @@ assert dialogs.ask_numbers(parent=win, title="t", fields=[("V:", "")], positive=
 assert seen == [(True, []), (False, ["That value is off the graph."])], seen
 print("number popup warning: ok")
 
+# the real operating point popup: typing in one box grays out the others; a value the check refuses can't be accepted
+one_of_seen = []
+
+
+def drive_one_of(index, text):
+    def act():
+        dlg = QApplication.activeModalWidget()
+        edits = dlg.findChildren(QLineEdit)
+        edits[index].setText(text)
+        ok = dlg.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Ok)
+        one_of_seen.append(([e.isEnabled() for e in edits], ok.isEnabled()))
+        if ok.isEnabled():
+            ok.click()
+        else:
+            edits[index].setText("")
+            one_of_seen.append(([e.isEnabled() for e in edits], ok.isEnabled()))
+            dlg.reject()
+    QTimer.singleShot(0, act)
+
+
+one_of_boxes = [("Rk:", "hint", True), ("Ib:", "hint", False), ("Ec:", "hint", True)]
+drive_one_of(2, "-3")
+assert dialogs.ask_one_of(parent=win, title="t", note="n", fields=one_of_boxes, check=lambda i, v: None) == (2, -3.0)
+drive_one_of(0, "9")
+assert dialogs.ask_one_of(parent=win, title="t", note="n", fields=one_of_boxes, check=lambda i, v: "no") is None
+assert one_of_seen == [([False, False, True], True), ([True, False, False], False), ([True, False, True], False)], \
+    one_of_seen
+print("operating point popup: ok")
+
 
 def drive_boxes(texts):
     def act():
@@ -433,8 +462,9 @@ assert not any(i.text().startswith("Vp") for i in win2.scene.items() if isinstan
 readout = win2.mode.hover(QPointF(*a2.to_image(volts=operating, ma=line2.current_at(operating))))
 assert readout == "Operating point: " + line2.text(a2, operating)
 win2.mode.hover(QPointF(*on_line))
-answers[:] = [[40.0]]  # the popup's answer
-win2.set_operating_point_by_current()
+win2.set_operating_point_by_parameters()  # (no grid tangents: nothing happens)
+assert line2.operating_point_plate_V == operating
+win2.mode.load_lines.set_operating_point(220.0)
 assert line2.current_at(line2.operating_point_plate_V) == 40.0 and line2.operating_point_plate_V == 220.0
 win2.save()  # the operating point is saved with the load line
 
