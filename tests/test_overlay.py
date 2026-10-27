@@ -86,7 +86,7 @@ for name, obj in dict(
     QBrush=lambda *a: None, QPen=lambda *a: None, QGraphicsItem=Anything(), Qt=Anything(),
     QColor=lambda *a: a, QTransform=lambda: Transform(), QFont=lambda: Anything(),
     cosmetic_pen=lambda color, width: ("pen", width),
-    dashed_pen=lambda color, width, dash=None: ("dashed pen", width)).items():
+    dashed_pen=lambda color, width, dash=None: ("dashed pen", width, dash)).items():
     setattr(ov, name, obj)
 
 backgrounds = []  # the background rectangles made (rect, parent)
@@ -470,7 +470,8 @@ slope = 0.3  # (halfway between the two tangents' slopes)
 ux, uy = tangent_direction(level, slope)
 middle = [t for t in grid_ticks if t.pos == tuple(round(v, 2) for v in level.to_image(volts=150.0, ma=5.0))]
 assert len(grid_ticks) == 3 and len(middle) == 1 and texts == [], (len(grid_ticks), len(middle))
-assert middle[0].pen[0] == "dashed pen" and [t.pen[0] for t in grid_ticks if t is not middle[0]] == ["pen", "pen"]
+assert middle[0].pen == ("dashed pen", ov.LOAD_LINE_WIDTH, ov.EVEN_DASH), middle[0].pen  # (equal dashes and gaps)
+assert ov.EVEN_DASH[0] == ov.EVEN_DASH[1] and [t.pen[0] for t in grid_ticks if t is not middle[0]] == ["pen", "pen"]
 want = (-half * ux, -half * uy, half * ux, half * uy)
 assert tuple(round(v, 6) for v in middle[0].a) == tuple(round(v, 6) for v in want)
 flat.grid_labels_shown = True

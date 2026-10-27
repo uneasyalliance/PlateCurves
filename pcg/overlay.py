@@ -54,6 +54,7 @@ from .style import (
         LABEL_BACKGROUND_COLORS,
         LABEL_BACKGROUND_PAD,
         LIMIT_COLOR,
+        EVEN_DASH,
         LIMIT_DASH,
         LIMIT_HALO_COLOR,
         LIMIT_HALO_EXTRA,
@@ -514,15 +515,17 @@ class OverlayRenderer:
             color: QColor,
             dashed: bool = False) -> None:
         """A grid voltage tangent, `length` image pixels long (it scales with the image), centered on `at`; its
-        line is the same width at any zoom (dashed for the interpolated one)."""
+        line is the same width at any zoom (dashed, with equal dashes and gaps, for the interpolated one)."""
         half = length / 2
-        make_pen = dashed_pen if dashed else cosmetic_pen
         tick = QGraphicsLineItem(
                 -half * direction[0],
                 -half * direction[1],
                 half * direction[0],
                 half * direction[1])
-        tick.setPen(make_pen(color=color, width=LOAD_LINE_WIDTH))
+        if dashed:
+            tick.setPen(dashed_pen(color=color, width=LOAD_LINE_WIDTH, dash=EVEN_DASH))
+        else:
+            tick.setPen(cosmetic_pen(color=color, width=LOAD_LINE_WIDTH))
         tick.setPos(at)
         tick.setZValue(Z_GRID_TICK)
         self.scene.addItem(tick)
