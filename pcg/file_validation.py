@@ -59,12 +59,11 @@ def _wrong_format(data: JsonDict, kind: FileKind) -> list[str] | None:
 
     other = next((k for k in SAVED_KINDS if k.format == fmt), None)
     if other is not None:
-        return [
-                STR.FILE_WRONG_KIND.format(
-                        other=other.description,
-                        kind=kind.name,
-                        fmt=fmt,
-                        expected=kind.format)]
+        return [STR.FILE_WRONG_KIND.format(
+                other=other.description,
+                kind=kind.name,
+                fmt=fmt,
+                expected=kind.format)]
 
     return [STR.FILE_WRONG_FORMAT.format(fmt=fmt, expected=kind.format)]
 

@@ -62,8 +62,7 @@ def _optional(value: float | None, text: Callable[[float], str]) -> str:
 
 def small_signal_rows(values: SmallSignal) -> Rows:
     """The rows of the small-signal values (the gains as the factor and in decibels on one line)."""
-    return [
-            (STR.READOUT_INTERPOLATED, STR.curves_between(values.grid_V_first, values.grid_V_second)),
+    return [(STR.READOUT_INTERPOLATED, STR.curves_between(values.grid_V_first, values.grid_V_second)),
             (STR.READOUT_Ec, STR.volts(STR.significant(values.grid_bias_V))),
             (STR.READOUT_rp, _optional(values.plate_resistance_kohm, lambda v: STR.kilohms(STR.significant(v)))),
             (STR.READOUT_gm, _optional(
@@ -166,8 +165,7 @@ def _small_signal_info(values: SmallSignal) -> Info:
             ec_first_after=after(values.grid_V_first),
             gain=STR.gain(swing))
     constant = values.ra_kohm is None
-    return {
-            STR.READOUT_INTERPOLATED: STR.READOUT_INFO_INTERPOLATED,
+    return {STR.READOUT_INTERPOLATED: STR.READOUT_INFO_INTERPOLATED,
             STR.READOUT_Ec: _explained(STR.READOUT_INFO_Ec, ec_numbers),
             STR.READOUT_rp: _explained(STR.READOUT_INFO_rp, rp_numbers),
             STR.READOUT_gm: _explained(STR.READOUT_INFO_gm, gm_numbers),
@@ -180,8 +178,7 @@ def _small_signal_info(values: SmallSignal) -> Info:
 
 
 def _limit_info(doc: Document) -> Info:
-    return {
-            limit.name.capitalize(): STR.READOUT_INFO_LIMIT.format(name=limit.name, noun=limit.noun)
+    return {limit.name.capitalize(): STR.READOUT_INFO_LIMIT.format(name=limit.name, noun=limit.noun)
             for limit in ELECTRICAL_LIMITS
             if limit.value(doc) is not None}
 

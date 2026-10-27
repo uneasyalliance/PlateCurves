@@ -115,8 +115,7 @@ class AxisCalibration:
 
     def axis_points(self) -> dict[str, Point]:
         """The three axis points by name ("origin", "x", "y"), each (x, y) in image pixels."""
-        return {
-                "origin": (self.ox, self.oy),
+        return {"origin": (self.ox, self.oy),
                 "x": self.x_end(),
                 "y": self.y_end()}
 

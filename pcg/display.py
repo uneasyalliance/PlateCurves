@@ -48,8 +48,7 @@ class Placement:
         return replace(self, background=background)
 
     def to_dict(self) -> JsonDict:
-        return {
-                "dx": self.dx,
+        return {"dx": self.dx,
                 "dy": self.dy,
                 "background": self.background.value}
 
