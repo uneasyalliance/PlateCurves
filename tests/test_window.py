@@ -348,16 +348,16 @@ def menu(mode_id, axes, pw=False, at=(200, 200), axes_visible=True, power_visibl
 
 level = AC(ox=50, oy=400, angle=0, x_len=300, y_len=350, x0=0, y0=0, x1=300, y1=50)
 GENERAL = [
-    STR.AXES_SHOW, STR.AXES_SHOW_NUMBERS, STR.AXES_SHOW_LABELS, "--", STR.LIMITS_EDIT,
+    STR.AXES_MENU, "--", STR.LIMITS_EDIT,
     limit_text("show", "power"), limit_text("show", "voltage"),
     limit_text("show", "current"), "--", STR.LABELS_ALL_BACKGROUNDS]
 # (without axes there is nothing to label)
-assert menu(S.GRAPH, None)[0] == STR.AXES_DEFINE and len(menu(S.GRAPH, None)) == len(GENERAL) - 4
+assert menu(S.GRAPH, None)[0] == STR.AXES_DEFINE and len(menu(S.GRAPH, None)) == len(GENERAL) - 2
 assert menu(S.GRAPH, level) == [*GENERAL, "--", STR.LABEL_ADD]
-assert menu(S.GRAPH, level, pw=True)[:6] == [
-    STR.AXES_SHOW, STR.AXES_SHOW_NUMBERS, STR.AXES_SHOW_LABELS, "--", STR.LIMITS_EDIT, limit_text("show", "power")]
+assert menu(S.GRAPH, level, pw=True)[:4] == [
+    STR.AXES_MENU, "--", STR.LIMITS_EDIT, limit_text("show", "power")]
 assert menu(S.GRAPH, level, axes_visible=False, power_visible=False,
-        pw=True)[0] == STR.AXES_SHOW  # (checked or not)
+        pw=True)[0] == STR.AXES_MENU
 # on an axis point: only the commands for that point
 assert menu(S.GRAPH, level, at=(60, 395)) == [STR.AXIS_EDIT.format(name=STR.AXIS_POINT_ORIGIN),
         STR.AXIS_SELECT_NEW.format(name=STR.AXIS_POINT_ORIGIN)]

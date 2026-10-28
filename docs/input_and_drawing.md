@@ -35,6 +35,8 @@
 
 # Drawing details
 
+- The graph view's render hints are Antialiasing, TextAntialiasing and SmoothPixmapTransform. `setRenderHints`
+  replaces the defaults, so TextAntialiasing has to be named (without it the rotated axis titles are drawn rough).
 - Label font (`overlay.label_font`, the only place a label font is made): the system default family (`QFont()`), not bold, for
   every label: axis titles, tick values, limit tags, the load line tag, free labels and grid voltage labels. The text
   height of all but the grid voltage labels is image-relative (`OverlayRenderer._font_px`): `LABEL_SIZE_FRACTION` (1/45) of

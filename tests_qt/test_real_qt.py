@@ -179,7 +179,7 @@ settle()
 assert win.mode_id == ModeId.GRAPH and win.image_item is not None
 assert top_menus(win) == NO_AXES_MENUS, top_menus(win)
 items = graph_items(win)  # no axes yet: only "Define axes" is usable, and only one axes item is shown
-assert items[STR.AXES_DEFINE].isEnabled() and STR.AXES_SHOW not in items
+assert items[STR.AXES_DEFINE].isEnabled() and STR.AXES_MENU not in items
 assert not items[STR.LIMITS_EDIT].isEnabled() and not items[limit_text("show", "power")].isEnabled()
 print("open image: ok")
 
@@ -196,7 +196,10 @@ assert abs(a.ox - 50) < 3 and abs(a.oy - 400) < 3 and abs(a.angle) < 1.5, a
 assert abs(a.x_len - 300) < 4 and abs(abs(a.y_len) - 350) < 4, a
 assert (a.x0, a.y0, a.x1, a.y1) == (0.0, 0.0, 300.0, 50.0) and win.doc.modified
 items = graph_items(win)
-assert STR.AXES_DEFINE not in items and items[STR.AXES_SHOW].isEnabled() and items[STR.AXES_SHOW].isChecked()
+assert STR.AXES_DEFINE not in items and items[STR.AXES_MENU].isEnabled()
+axes_actions = {act.text(): act for act in items[STR.AXES_MENU].menu().actions()}  # a submenu of three checkable items
+assert list(axes_actions) == [STR.AXES_LINES, STR.AXES_NUMBERS, STR.AXES_LABELS], list(axes_actions)
+assert all(act.isCheckable() and act.isChecked() for act in axes_actions.values())
 assert items[STR.LIMITS_EDIT].isEnabled()  # (one item for all three limits)
 assert not items[limit_text("show", "voltage")].isEnabled()  # grayed out until it is defined
 assert top_menus(win) == GRAPH_MODE_MENUS, top_menus(win)  # the Load Line menu appears with the axes
@@ -221,7 +224,7 @@ assert menus_seen[-1] == [f"Edit {name}", f"Select new {name}"], menus_seen  # o
 win._show_context_menu(far_pos)  # outside the circle: the general menu, identical to the Graph menu
 assert menu_states[-1] == general_states(win), (menu_states[-1], general_states(win))
 assert menus_seen[-1] == [
-        STR.AXES_SHOW, STR.AXES_SHOW_NUMBERS, STR.AXES_SHOW_LABELS, STR.LIMITS_EDIT,
+        STR.AXES_MENU, STR.LIMITS_EDIT,
         limit_text("show", "power"), limit_text("show", "voltage"),
         limit_text("show", "current"), STR.LABELS_ALL_BACKGROUNDS, STR.LABEL_ADD], menus_seen
 print("hover circle and context menu: ok")
@@ -452,7 +455,7 @@ assert hasattr(win2.mode, "axis_tool")  # a template opens into the same mode as
 assert len(win2.scene.items()) > 1  # the overlays were drawn
 items = graph_items(win2)
 assert STR.AXES_DEFINE not in items
-assert items[STR.LIMITS_EDIT].isEnabled() and items[STR.AXES_SHOW].isEnabled()
+assert items[STR.LIMITS_EDIT].isEnabled() and items[STR.AXES_MENU].isEnabled()
 print("open template: ok")
 
 # ================================================================ load line, save, reopen

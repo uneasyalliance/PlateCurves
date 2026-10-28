@@ -284,18 +284,20 @@ assert m._load_line_menu.act.enabled is False and m._load_line_menu.act.visible 
 assert m._draw_off_act.visible is True
 present(ModeId.GRAPH, axes=True, limits=limits(power=2.0, hidden=("power",)))
 assert graph_texts() == [
-    STR.AXES_SHOW, STR.AXES_SHOW_NUMBERS, STR.AXES_SHOW_LABELS, "--", STR.LIMITS_EDIT,
+    STR.AXES_MENU, "--", STR.LIMITS_EDIT,
     limit_text("show", "power"), limit_text("show", "voltage"),
     limit_text("show", "current"), "--", STR.LABELS_ALL_BACKGROUNDS]
-power_show = m._graph_menu.entries[5]
+power_show = m._graph_menu.entries[3]
 assert (power_show.enabled, power_show.checked) == (True, False)  # defined, but hidden
-voltage_show = m._graph_menu.entries[6]
+voltage_show = m._graph_menu.entries[4]
 assert (voltage_show.enabled, voltage_show.checked) == (False, True)  # not defined: grayed out
-assert m._graph_menu.entries[4].enabled is True  # Electrical limits...
+assert m._graph_menu.entries[2].enabled is True  # Electrical limits...
 assert m._load_line_menu.act.enabled and m._load_line_menu.act.visible and m._draw_off_act.visible is False
 assert m._clear_load_line_act.enabled is False  # there is no load line to clear
 present(ModeId.GRAPH, axes=True, axes_visible=False)
-assert graph_texts()[0] == STR.AXES_SHOW and m._graph_menu.entries[0].checked is False
+axes_items = m._graph_menu.entries[0].items  # the lines, the numbers and the labels
+assert graph_texts()[0] == STR.AXES_MENU and [e.checked for e in axes_items] == [False, False, False]
+assert [e.text for e in axes_items] == [STR.AXES_LINES, STR.AXES_NUMBERS, STR.AXES_LABELS]
 present(ModeId.GRAPH, axes=True, load_line=LoadLine.constant_current(current_ma=1.0))
 assert m._clear_load_line_act.enabled is True
 operating_acts = (m._select_operating_act, m._operating_by_parameters_act, m._remove_operating_act)
@@ -317,8 +319,8 @@ assert (m._grid_labels_act.visible, m._grid_labels_act.checked, m._remove_grid_a
 gridded.grid_labels_shown = False
 present(ModeId.GRAPH, axes=True, load_line=gridded)
 assert m._grid_labels_act.checked is False
-assert STR.AXES_DEFINE not in graph_texts() and graph_texts()[0] == STR.AXES_SHOW  # axes can't be defined here
-assert m._graph_menu.entries[4].enabled is True  # the limits can be defined here too
+assert STR.AXES_DEFINE not in graph_texts() and graph_texts()[0] == STR.AXES_MENU  # axes can't be defined here
+assert m._graph_menu.entries[2].enabled is True  # the limits can be defined here too
 present(ModeId.GRAPH, axes=True)
 assert m._clear_load_line_act.enabled is False
 assert not any(a.enabled for a in operating_acts)

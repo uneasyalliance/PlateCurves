@@ -367,15 +367,18 @@ class GraphMode(EmptyMode):
         return self.load_lines.operating_tooltip(here) or self._voltage_current_tooltip_text(scene_pt)
 
     def _axes_entries(self) -> list[MenuEntry]:
-        """The Graph menu items for the axes: Define until they are defined, then a checkable Show for the lines, the
-        numbers and the labels (the titles)."""
+        """The Graph menu item for the axes: Define until they are defined, then the submenu "Axes" with a checkable
+        item each for the lines, the numbers and the labels (the titles)."""
         d = self.host.doc
         if d.axes is None:
             return [MenuEntry(STR.AXES_DEFINE, self.start_define_axes)]
 
-        return [MenuEntry(STR.AXES_SHOW, self.toggle_axes_visible, checked=d.axes.visible),
-                MenuEntry(STR.AXES_SHOW_NUMBERS, self.toggle_axis_numbers, checked=d.axes.numbers_visible),
-                MenuEntry(STR.AXES_SHOW_LABELS, self.toggle_axis_titles, checked=d.axes.titles_visible)]
+        return [MenuEntry(
+                STR.AXES_MENU,
+                None,
+                items=(MenuEntry(STR.AXES_LINES, self.toggle_axes_visible, checked=d.axes.visible),
+                       MenuEntry(STR.AXES_NUMBERS, self.toggle_axis_numbers, checked=d.axes.numbers_visible),
+                       MenuEntry(STR.AXES_LABELS, self.toggle_axis_titles, checked=d.axes.titles_visible)))]
 
     def graph_menu_entries(self) -> list[MenuEntry | None]:
         """The Graph menu: the axes item, then "Electrical limits..." with a checkable Show item for each limit (grayed
