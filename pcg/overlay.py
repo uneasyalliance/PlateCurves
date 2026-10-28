@@ -2,6 +2,7 @@
 curve, max voltage line and max current line. Everything is rebuilt from the document by
 OverlayRenderer.redraw()."""
 import math
+from functools import partial
 from collections.abc import Callable
 from typing import Any, NamedTuple
 
@@ -51,6 +52,7 @@ from .style import (
         OPERATING_DOT_DIAMETER,
         OPERATING_DOT_RING_COLOR,
         OPERATING_DOT_RING_WIDTH,
+        GRID_LABEL_CLEARANCE_CHARS,
         GRID_LABEL_GAP,
         GRID_LABEL_PIXELS,
         GAUGE_GAP,
@@ -61,6 +63,9 @@ from .style import (
         LABEL_BACKGROUND_PAD,
         LIMIT_COLOR,
         EVEN_DASH,
+        GRID_HALO_COLOR,
+        GRID_HALO_EXTRA,
+        GRID_LABEL_HALO_WIDTH,
         LIMIT_DASH,
         LIMIT_HALO_COLOR,
         LIMIT_HALO_EXTRA,
@@ -73,6 +78,8 @@ from .style import (
         LOAD_LINE_WIDTH,
         GAUGE_COLOR,
         Z_OPERATING_POINT,
+        Z_GRID_HALO,
+        Z_GRID_LABEL_HALO,
         Z_GRID_TICK,
         Z_LIMIT,
         Z_LINE,
@@ -101,6 +108,11 @@ class TickGeometry(NamedTuple):
     """Where a tick and its number label go."""
     line: Line
     label_at: Point
+
+
+def _reach(br: QRectF, d: Point) -> float:
+    """How far a box reaches along the direction `d`."""
+    return br.width() * abs(d[0]) + br.height() * abs(d[1])
 
 
 def resistor_tag(line: LoadLine) -> str:
@@ -215,8 +227,8 @@ class OverlayRenderer:
             if defined is not None and defined.display.visibility.element_shown():
                 self._limit_drawers[limit.key](defined.value, defined.display, limit_label(limit.key))
         if doc.load_line is not None:
-            self._draw_load_line()
             labels = grid_labels_forced or doc.load_line.grid_labels_shown
+            self._draw_load_line(grid_labels=labels)
             self._draw_grid_tangents(labels=labels, gauge=gauge)
             plate_V = operating_preview if operating_preview is not None else doc.load_line.operating_V()
             if plate_V is not None:
@@ -405,8 +417,9 @@ class OverlayRenderer:
         Load lines and max power curves are clipped to it."""
         return QPolygonF([QPointF(x, y) for x, y in self._axes().corners()])
 
-    def _draw_load_line(self) -> None:
-        """Draw the DC load line, clipped to the plot rectangle."""
+    def _draw_load_line(self, grid_labels: bool = False) -> None:
+        """Draw the DC load line, clipped to the plot rectangle. With `grid_labels` (the grid voltage labels are
+        shown) its label is moved along the line to lie beyond them."""
         a = self._axes()
         ll = self.doc.load_line
         assert ll is not None
@@ -446,26 +459,70 @@ class OverlayRenderer:
         if not ll.label.shown:
             return
 
-        q1 = a.to_image(*part[0])
-        q2 = a.to_image(*part[1])
+        q1, q2 = sorted((a.to_image(*part[0]), a.to_image(*part[1])))  # (left to right)
         pad = self._font_px() * 0.3
+        length = math.hypot(q2[0] - q1[0], q2[1] - q1[1])
+        d = ((q2[0] - q1[0]) / length, (q2[1] - q1[1]) / length) if length > 0 else (1.0, 0.0)
+
+        shift = partial(self._label_shift, q1=q1, d=d, length=length, grid_labels=grid_labels)
         if not ll.is_constant_current():
             # just above and to the right of the midpoint of the visible part of the line
             self._overlay_label(
                     text=resistor_tag(ll),
                     color=LOAD_LINE_COLOR,
-                    position=lambda br: ((q1[0] + q2[0]) / 2 + pad, (q1[1] + q2[1]) / 2 - pad - br.height()),
+                    position=lambda br: (
+                            (q1[0] + q2[0]) / 2 + pad + shift(br=br, s0=length / 2)[0],
+                            (q1[1] + q2[1]) / 2 - pad - br.height() + shift(br=br, s0=length / 2)[1]),
                     placement=ll.label.placement,
                     ref=LOAD_LINE_LABEL)
         else:
             # above the right-hand end of the line
-            right = q2 if q2[0] >= q1[0] else q1
             self._overlay_label(
                     text=STR.LOAD_LINE_TAG_CURRENT.format(current=STR.milliamps(ll.current_ma)),
                     color=LOAD_LINE_COLOR,
-                    position=lambda br: (right[0] - br.width() - pad, right[1] - pad - br.height()),
+                    position=lambda br: (
+                            q2[0] - br.width() - pad + shift(br=br, s0=length - _reach(br, d) - pad)[0],
+                            q2[1] - pad - br.height() + shift(br=br, s0=length - _reach(br, d) - pad)[1]),
                     placement=ll.label.placement,
                     ref=LOAD_LINE_LABEL)
+
+    def _label_shift(self, br: QRectF, s0: float, q1: Point, d: Point, length: float, grid_labels: bool) -> Point:
+        """The vector to move the load line label (box `br`, starting `s0` along the line from q1 in direction d)
+        so that it lies beyond the grid tangents and their labels (no move if they are not shown)."""
+        if not grid_labels:
+            return (0.0, 0.0)
+        delta = self._clear_of_grid_labels(q1=q1, d=d, length=length, s0=s0, extent=_reach(br, d)) - s0
+        return (d[0] * delta, d[1] * delta)
+
+    def _clear_of_grid_labels(
+            self,
+            q1: Point,  # the left end of the visible part of the load line, image pixels
+            d: Point,  # the unit direction along it (rightward)
+            length: float,
+            s0: float,  # where the load line label would start along the line, from q1
+            extent: float) -> float:  # how far along the line the label reaches
+        """Where along the line (from q1) the load line label starts so that it lies beyond the grid tangents and
+        their labels: `s0` if that is already clear of them, else just past the last one (or before the first one)
+        on the side with more room, else `s0` again if neither side has room for it."""
+        ll = self.doc.load_line
+        assert ll is not None and self.image is not None
+        if not ll.grid_tangents:
+            return s0
+
+        a = self._axes()
+        reach = tangent_length(self.image.height()) / 2 + GRID_LABEL_PIXELS * GRID_LABEL_CLEARANCE_CHARS
+        along = []
+        for point in ll.grid_tangents:
+            x, y = a.to_image(volts=point.plate_V, ma=ll.current_at(point.plate_V))
+            along.append((x - q1[0]) * d[0] + (y - q1[1]) * d[1])
+        first, last = min(along) - reach, max(along) + reach  # (the stretch the tangents and labels cover)
+        if s0 + extent <= first or s0 >= last:
+            return s0
+
+        right_fits, left_fits = last + extent <= length, first - extent >= 0
+        if right_fits and (not left_fits or length - last >= first):
+            return last
+        return first - extent if left_fits else s0
 
     def _draw_grid_tangents(self, labels: bool, gauge: Gauge | None) -> None:
         """The grid voltage tangents: a short line at each, along its slope (the same length on the screen at any
@@ -569,19 +626,22 @@ class OverlayRenderer:
         """A grid voltage tangent, `length` image pixels long (it scales with the image), centered on `at`; its
         line is the same width at any zoom (dashed, with equal dashes and gaps, for the interpolated one)."""
         half = length / 2
-        tick = QGraphicsLineItem(
-                -half * direction[0],
-                -half * direction[1],
-                half * direction[0],
-                half * direction[1])
-        if dashed:
-            tick.setPen(dashed_pen(color=color, width=LOAD_LINE_WIDTH, dash=EVEN_DASH))
-        else:
-            tick.setPen(cosmetic_pen(color=color, width=LOAD_LINE_WIDTH))
-        tick.setPos(at)
-        tick.setZValue(Z_GRID_TICK)
-        self.scene.addItem(tick)
-        self._items.append(tick)
+        for layer_color, extra, z in ((GRID_HALO_COLOR, GRID_HALO_EXTRA, Z_GRID_HALO), (color, 0.0, Z_GRID_TICK)):
+            # (a pale layer, a little wider, under the line, so that it shows against the dark grid curves)
+            tick = QGraphicsLineItem(
+                    -half * direction[0],
+                    -half * direction[1],
+                    half * direction[0],
+                    half * direction[1])
+            width = LOAD_LINE_WIDTH + extra
+            if dashed:
+                tick.setPen(dashed_pen(color=layer_color, width=width, dash=EVEN_DASH))
+            else:
+                tick.setPen(cosmetic_pen(color=layer_color, width=width))
+            tick.setPos(at)
+            tick.setZValue(z)
+            self.scene.addItem(tick)
+            self._items.append(tick)
 
     def _draw_grid_label(
             self,
@@ -591,25 +651,32 @@ class OverlayRenderer:
             tilt: float,  # degrees counterclockwise
             ends_at_anchor: bool) -> None:
         """One grid voltage label, past the upper end `at` of a tangent."""
-        label = QGraphicsSimpleTextItem(text)
         font = QFont()
         font.setPixelSize(GRID_LABEL_PIXELS)
-        label.setFont(font)
-        label.setBrush(QBrush(LOAD_LINE_COLOR))
-        label.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
-        br = label.boundingRect()
-        reach = GRID_LABEL_GAP  # screen pixels from the end of the tangent to the text
-        edge_x = br.width() if ends_at_anchor else 0.0  # the middle of the text's edge that faces the tick
-        # (the item's own transform applies even though it ignores the view's: local units are screen pixels)
-        transform = QTransform()
-        transform.translate(outward[0] * reach, outward[1] * reach)
-        transform.rotate(-tilt)
-        transform.translate(-edge_x, -br.height() / 2)
-        label.setTransform(transform)
-        label.setPos(at)
-        label.setZValue(Z_TEXT)
-        self.scene.addItem(label)
-        self._items.append(label)
+        for brush_color, outline, z in ((GRID_HALO_COLOR, GRID_LABEL_HALO_WIDTH, Z_GRID_LABEL_HALO),
+                                        (LOAD_LINE_COLOR, 0.0, Z_TEXT)):
+            # (a pale outline of the digits under the digits, so that they show against the dark grid curves)
+            label = QGraphicsSimpleTextItem(text)
+            label.setFont(font)
+            label.setBrush(QBrush(brush_color))
+            if outline:
+                label.setPen(cosmetic_pen(color=brush_color, width=outline))
+            else:
+                label.setPen(QPen(Qt.PenStyle.NoPen))
+            label.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
+            br = label.boundingRect()
+            reach = GRID_LABEL_GAP  # screen pixels from the end of the tangent to the text
+            edge_x = br.width() if ends_at_anchor else 0.0  # the middle of the text's edge that faces the tick
+            # (the item's own transform applies even though it ignores the view's: local units are screen pixels)
+            transform = QTransform()
+            transform.translate(outward[0] * reach, outward[1] * reach)
+            transform.rotate(-tilt)
+            transform.translate(-edge_x, -br.height() / 2)
+            label.setTransform(transform)
+            label.setPos(at)
+            label.setZValue(z)
+            self.scene.addItem(label)
+            self._items.append(label)
 
     def _draw_operating_point(self, plate_V: float) -> None:
         """The operating point: a dot in the load line's color, slightly larger than the line is wide. It has the

@@ -427,8 +427,15 @@ def ticks_and_labels(doc, **kw):
     scene.log.clear()
     r.redraw(doc=doc, image=r.image, axes_forced=False, **kw)
     grid_ticks = [i for i in r._items if getattr(i, "z", None) == ov.Z_GRID_TICK]
-    texts = [i for i in r._items if isinstance(i, Text) and hasattr(i, "transform")]
+    texts = [i for i in r._items if isinstance(i, Text) and hasattr(i, "transform") and i.z == ov.Z_TEXT]
     return grid_ticks, texts
+
+
+def halos():
+    """(the pale layers under the tangents, the pale outlines behind the labels) from the last redraw."""
+    layers = [i for i in r._items if getattr(i, "z", None) == ov.Z_GRID_HALO]
+    outlines = [i for i in r._items if isinstance(i, Text) and getattr(i, "z", None) == ov.Z_GRID_LABEL_HALO]
+    return layers, outlines
 
 
 flat = LoadLine.constant_current(current_ma=5.0)
@@ -515,5 +522,48 @@ flat.grid_tangents[1] = GridTangent(grid_V=-3.0, plate_V=200.0, slope_mA_per_V=-
 flat.grid_tangents[0] = GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=-0.1)
 assert len(ticks_and_labels(doc, operating_preview=150.0)[0]) == 2  # (a curve that doesn't rise: not drawn)
 flat.grid_tangents = []
+# a pale layer under every tangent (wider, same place and direction; dashed like its tangent) and a pale outline
+# behind every label (same text, same place)
+flat.grid_tangents = [
+    GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.5),
+    GridTangent(grid_V=-3.0, plate_V=200.0, slope_mA_per_V=0.1)]
+flat.operating_point_plate_V = 150.0
+flat.grid_labels_shown = False
+grid_ticks, texts = ticks_and_labels(doc)
+layers, outlines = halos()
+assert len(layers) == len(grid_ticks) == 3 and outlines == [] and texts == []  # (no labels, no outlines)
+for tick in grid_ticks:
+    layer = [h for h in layers if h.pos == tick.pos and h.a == tick.a]
+    assert len(layer) == 1 and layer[0].pen[1] == tick.pen[1] + ov.GRID_HALO_EXTRA, (layer, tick.pen)
+    assert layer[0].pen[0] == tick.pen[0]  # (dashed if the tangent is)
+flat.grid_labels_shown = True
+grid_ticks, texts = ticks_and_labels(doc)
+layers, outlines = halos()
+assert [t.text for t in outlines] == [t.text for t in texts] == ["-1", "-3", "-2"]
+assert [o.pos for o in outlines] == [t.pos for t in texts]
+assert [o.transform.calls for o in outlines] == [t.transform.calls for t in texts]
+flat.grid_tangents = []
+flat.operating_point_plate_V = None
 print("interpolated tangent: ok")
+# the load line label lies beyond the grid voltage labels (only while they are shown)
+tag = "Ra = 2 k\u03a9"
+line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
+doc = Document(axes=level, load_line=line)
+line.grid_labels_shown = False
+home = texts_drawn(doc)[tag]  # (its usual place: by the middle of the line)
+line.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=200.0, slope_mA_per_V=0.5)]
+assert texts_drawn(doc)[tag] == home  # (labels hidden: not moved)
+line.grid_labels_shown = True
+moved = texts_drawn(doc)[tag]
+assert moved[0] > home[0] and moved[1] > home[1] + 50, (home, moved)  # (further along the line, toward its lower end)
+assert moved[1] > level.to_image(volts=200.0, ma=line.current_at(200.0))[1]  # (past the tangent, on the roomier side)
+line.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=150.0, slope_mA_per_V=0.5)]
+assert texts_drawn(doc)[tag] == home  # (already clear of it: not moved)
+line.label = LabelDisplay(placement=Placement(dx=7.0, dy=3.0))
+line.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=200.0, slope_mA_per_V=0.5)]
+dragged = texts_drawn(doc)[tag]
+assert round(dragged[0] - moved[0], 6) == 7.0 and round(dragged[1] - moved[1], 6) == 3.0  # (a drag adds to it)
+line.label = LabelDisplay()
+line.grid_tangents = []
+print("load line label beyond grid labels: ok")
 print("ALL OK")
