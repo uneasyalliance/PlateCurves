@@ -145,7 +145,20 @@ class MainWindow(QMainWindow):
                 load_line_highlighted=self.mode.load_line_highlighted(),
                 operating_preview=preview,
                 grid_labels_forced=self.mode.grid_labels_forced(),
-                gauge=self.mode.grid_gauge())
+                gauge=self.mode.grid_gauge(),
+                fit_scale=self._fit_scale())
+
+    def _fit_scale(self) -> float:
+        """The zoom at which the whole image fits the view (screen pixels per image pixel); 1 if not known."""
+        image = self.image
+        if image is None or image.width() <= 0 or image.height() <= 0:
+            return 1.0
+
+        width, height = self.view.viewport_extent()
+        if width <= 0 or height <= 0:
+            return 1.0
+
+        return min(width / image.width(), height / image.height())
 
     def center_view_on(self, scene_point: Point) -> None:
         """Smoothly pan, keeping the zoom, to put this scene point in the middle of the view (as far as the image

@@ -52,7 +52,6 @@ from .style import (
         OPERATING_DOT_DIAMETER,
         OPERATING_DOT_RING_COLOR,
         OPERATING_DOT_RING_WIDTH,
-        GRID_LABEL_CLEARANCE_CHARS,
         GRID_LABEL_GAP,
         GRID_LABEL_PIXELS,
         GAUGE_GAP,
@@ -124,11 +123,6 @@ def _fixed_place(place: Point, br: QRectF) -> Point:
     return place
 
 
-def _reach(br: QRectF, d: Point) -> float:
-    """How far a box reaches along the direction `d`."""
-    return br.width() * abs(d[0]) + br.height() * abs(d[1])
-
-
 def resistor_tag(line: LoadLine) -> str:
     """The text beside a resistor load line: Ra, and on a second line Rk if the line has a cathode resistor."""
     if line.has_cathode_resistor():
@@ -146,6 +140,7 @@ class OverlayRenderer:
         # The labels among them, drawn last on top: which label, its text item, and where it would be unmoved
         self._labels: list[DrawnLabel] = []
         self._load_line_highlighted = False
+        self._fit_scale = 1.0  # the zoom at which the whole image fits the view (set by redraw)
         self._limit_drawers: dict[str, Callable[[float, ElementDisplay, LabelRef | None], None]] = {
                 POWER.key: self._draw_power_curve,
                 VOLTAGE.key: self._draw_voltage_line,
@@ -204,15 +199,18 @@ class OverlayRenderer:
             load_line_highlighted: bool = False,
             operating_preview: float | None = None,
             grid_labels_forced: bool = False,
-            gauge: Gauge | None = None) -> None:
+            gauge: Gauge | None = None,
+            fit_scale: float = 1.0) -> None:
         """Rebuild every overlay from the document. The axes are drawn when they are visible, or
         when `axes_forced` (the pointer is near an axis point). The load line is brighter when
         `load_line_highlighted` (the pointer is on it). The operating point dot is drawn at `operating_preview`
         (where the point would go if the pointer clicked now) instead of at the load line's operating point. The grid
         voltage tangent labels are drawn when the load
         line says so, or when `grid_labels_forced`. While a grid tangent is being picked, the tangent `gauge` is
-        drawn: a long line through the place where the crossing would go, in the marker color."""
+        drawn: a long line through the place where the crossing would go, in the marker color. `fit_scale` is the
+        zoom at which the whole image fits the window (screen pixels per image pixel)."""
         self.doc, self.image = doc, image
+        self._fit_scale = fit_scale if fit_scale > 0 else 1.0
         self._load_line_highlighted = load_line_highlighted
         for it in self._items:
             if it.scene() is not None:
@@ -228,7 +226,7 @@ class OverlayRenderer:
                 self._limit_drawers[limit.key](defined.value, defined.display, limit_label(limit.key))
         if doc.load_line is not None:
             labels = grid_labels_forced or doc.load_line.grid_labels_shown
-            self._draw_load_line(grid_labels=labels)
+            self._draw_load_line()
             self._draw_grid_tangents(labels=labels, gauge=gauge)
             plate_V = operating_preview if operating_preview is not None else doc.load_line.operating_V()
             if plate_V is not None:
@@ -440,9 +438,9 @@ class OverlayRenderer:
         Load lines and max power curves are clipped to it."""
         return QPolygonF([QPointF(x, y) for x, y in self._axes().corners()])
 
-    def _draw_load_line(self, grid_labels: bool = False) -> None:
-        """Draw the DC load line, clipped to the plot rectangle. With `grid_labels` (the grid voltage labels are
-        shown) its label is moved along the line to lie beyond them."""
+    def _draw_load_line(self) -> None:
+        """Draw the DC load line, clipped to the plot rectangle, and its label (by the line, lifted clear of where
+        grid tangents will go: `_label_lift`)."""
         a = self._axes()
         ll = self.doc.load_line
         assert ll is not None
@@ -487,15 +485,15 @@ class OverlayRenderer:
         length = math.hypot(q2[0] - q1[0], q2[1] - q1[1])
         d = ((q2[0] - q1[0]) / length, (q2[1] - q1[1]) / length) if length > 0 else (1.0, 0.0)
 
-        shift = partial(self._label_shift, q1=q1, d=d, grid_labels=grid_labels)
+        lift = self._label_lift(d)
         if not ll.is_constant_current():
             # just above and to the right of the midpoint of the visible part of the line
             self._overlay_label(
                     text=resistor_tag(ll),
                     color=LOAD_LINE_COLOR,
                     position=lambda br: (
-                            (q1[0] + q2[0]) / 2 + pad + shift(br=br, s0=length / 2)[0],
-                            (q1[1] + q2[1]) / 2 - pad - br.height() + shift(br=br, s0=length / 2)[1]),
+                            (q1[0] + q2[0]) / 2 + pad + lift[0],
+                            (q1[1] + q2[1]) / 2 - pad - br.height() + lift[1]),
                     placement=ll.label.placement,
                     ref=LOAD_LINE_LABEL)
         else:
@@ -504,32 +502,19 @@ class OverlayRenderer:
                     text=STR.LOAD_LINE_TAG_CURRENT.format(current=STR.milliamps(ll.current_ma)),
                     color=LOAD_LINE_COLOR,
                     position=lambda br: (
-                            q2[0] - br.width() - pad + shift(br=br, s0=length - _reach(br, d) - pad)[0],
-                            q2[1] - pad - br.height() + shift(br=br, s0=length - _reach(br, d) - pad)[1]),
+                            q2[0] - br.width() - pad + lift[0],
+                            q2[1] - pad - br.height() + lift[1]),
                     placement=ll.label.placement,
                     ref=LOAD_LINE_LABEL)
 
-    def _label_shift(self, br: QRectF, s0: float, q1: Point, d: Point, grid_labels: bool) -> Point:
-        """The vector to move the load line label (box `br`, starting `s0` along the line from q1 in direction d,
-        rightward) when a grid tangent or its label would be under it: straight off the line to its upper side
-        (the normal that points up the screen, or to the right of a vertical line), far enough to clear them. No
-        move if the grid labels are not shown or nothing is in the way."""
-        ll = self.doc.load_line
-        assert ll is not None and self.image is not None
-        if not grid_labels or not ll.grid_tangents:
-            return (0.0, 0.0)
-
-        a = self._axes()
-        half = tangent_length(self.image.height()) / 2
-        reach = half + GRID_LABEL_PIXELS * GRID_LABEL_CLEARANCE_CHARS  # (along the line: a tangent and its label)
-        extent = _reach(br, d)
-        for point in ll.grid_tangents:
-            x, y = a.to_image(volts=point.plate_V, ma=ll.current_at(point.plate_V))
-            along = (x - q1[0]) * d[0] + (y - q1[1]) * d[1]
-            if s0 - reach < along < s0 + extent + reach:
-                away = half + GRID_LABEL_PIXELS  # (off the line: the tangent's half and a label's height)
-                return (d[1] * away, -d[0] * away)
-        return (0.0, 0.0)
+    def _label_lift(self, d: Point) -> Point:
+        """How far the load line label's default place is moved off the line (line direction `d`, rightward): straight
+        to its upper side (the normal pointing up the screen), by half a tangent plus a grid label's height, so that
+        it is clear of any tangent and its label wherever one is marked later. The label's height is a size on the
+        screen, so it is taken as when the whole image fits the window (`fit_scale`)."""
+        assert self.image is not None
+        away = tangent_length(self.image.height()) / 2 + GRID_LABEL_PIXELS / self._fit_scale
+        return (d[1] * away, -d[0] * away)
 
     def _draw_grid_tangents(self, labels: bool, gauge: Gauge | None) -> None:
         """The grid voltage tangents: a short line at each, along its slope (the same length on the screen at any

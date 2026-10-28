@@ -46,7 +46,6 @@ GAUGE_COLOR = QColor(255, 122, 0)  # orange: the tangent being fitted (not the b
 GAUGE_WIDTH = LOAD_LINE_WIDTH  # screen pixels: the tangent gauge's line
 GAUGE_HALO_WIDTH = GAUGE_WIDTH + 2  # screen pixels: the pale band under it, so that it shows on black curves too
 GAUGE_HALO_COLOR = QColor(255, 255, 255, 170)
-GRID_LABEL_CLEARANCE_CHARS = 3  # a grid voltage label is taken to be this many heights wide, to make room
 GRID_LABEL_GAP = 2  # screen pixels between the end of a tick and its label
 OPERATING_HIT_PIXELS = OPERATING_DOT_DIAMETER / 2 + 4  # pointer distance (screen px) that shows the readout
 LABEL_BACKGROUND_COLORS = {  # behind a label's text (the transparent background has none)

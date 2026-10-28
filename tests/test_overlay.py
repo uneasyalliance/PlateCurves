@@ -355,7 +355,7 @@ from pcg.display import Background, ElementDisplay, LabelDisplay, Placement, Vis
 from pcg.electrical_limits import DefinedLimit  # noqa: E402
 
 
-def texts_drawn(doc, preview=None):
+def texts_drawn(doc, preview=None, fit=1.0):
     """(text, position) of every text item drawn by a full redraw, and the backgrounds made."""
     scene.log.clear()
     backgrounds.clear()
@@ -363,7 +363,7 @@ def texts_drawn(doc, preview=None):
     real_text = ov.QGraphicsSimpleTextItem
     ov.QGraphicsSimpleTextItem = lambda text: made.append(Text(text)) or made[-1]
     try:
-        r.redraw(doc=doc, image=FakeImage(450, 450), axes_forced=False, operating_preview=preview)
+        r.redraw(doc=doc, image=FakeImage(450, 450), axes_forced=False, operating_preview=preview, fit_scale=fit)
     finally:
         ov.QGraphicsSimpleTextItem = real_text
     return {t.text: t.pos for t in made}
@@ -614,32 +614,39 @@ assert [o.transform.calls for o in outlines] == [t.transform.calls for t in text
 flat.grid_tangents = []
 flat.operating_point_plate_V = None
 print("interpolated tangent: ok")
-# the load line label lies beyond the grid voltage labels (only while they are shown)
+# the load line label starts lifted off the line, clear of any grid tangent and label marked later; it never moves
+# by itself afterwards (a drag adds an offset)
 tag = "Ra = 2 k\u03a9"
 line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
 doc = Document(axes=level, load_line=line)
-line.grid_labels_shown = False
-home = texts_drawn(doc)[tag]  # (its usual place: by the middle of the line)
+home = texts_drawn(doc)[tag]
 line.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=200.0, slope_mA_per_V=0.5)]
-assert texts_drawn(doc)[tag] == home  # (labels hidden: not moved)
-line.grid_labels_shown = True
-moved = texts_drawn(doc)[tag]
-dx, dy = moved[0] - home[0], moved[1] - home[1]
-assert dx > 0 and dy < 0, (home, moved)  # (up and to the right)
-assert abs(math.hypot(dx, dy) - (LENGTH / 2 + ov.GRID_LABEL_PIXELS)) < 0.01, (dx, dy)
-# (straight off the line: perpendicular to it)
-ux, uy = 100.0, 350.0
-assert abs(dx * ux + dy * uy) < 0.01 * math.hypot(ux, uy) * math.hypot(dx, dy), (dx, dy)
-line.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=150.0, slope_mA_per_V=0.5)]
-assert texts_drawn(doc)[tag] == home  # (already clear of it: not moved)
+for shown in (True, False):
+    line.grid_labels_shown = shown
+    assert texts_drawn(doc)[tag] == home, "tangents and their labels do not move it"
+line.grid_tangents = []
+# lifted straight off the line to its upper side, by half a tangent and a label height as when the image fits
+ux, uy = 100.0, 350.0  # (the direction of the line from its left end, in the drawing)
+real_lift = r._label_lift
+r._label_lift = lambda d: (0.0, 0.0)
+plain = texts_drawn(doc)[tag]  # (the place by the line without the lift)
+del r._label_lift
+for fit in (1.0, 0.5):
+    spot = texts_drawn(doc, fit=fit)[tag]
+    away = LENGTH / 2 + ov.GRID_LABEL_PIXELS / fit
+    dx, dy = spot[0] - plain[0], spot[1] - plain[1]
+    assert dx > 0 and dy < 0, (fit, dx, dy)  # (up and to the right)
+    assert abs(math.hypot(dx, dy) - away) < 0.01, (fit, dx, dy, away)
+    assert abs(dx * ux + dy * uy) < 0.01 * math.hypot(ux, uy) * math.hypot(dx, dy), (dx, dy)  # perpendicular
+# a smaller fit zoom (a bigger window ratio the other way) lifts it further: the label height is on the screen
+assert texts_drawn(doc, fit=0.5)[tag][1] < texts_drawn(doc, fit=1.0)[tag][1]
+# a drag is an offset from that place and nothing else moves it
 line.label = LabelDisplay(placement=Placement(dx=7.0, dy=3.0))
-line.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=200.0, slope_mA_per_V=0.5)]
 dragged = texts_drawn(doc)[tag]
-assert round(dragged[0] - moved[0], 6) == 7.0 and round(dragged[1] - moved[1], 6) == 3.0  # (a drag adds to it)
-line.label = LabelDisplay()
-line.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=250.0, slope_mA_per_V=0.5)]
-assert texts_drawn(doc)[tag] == home  # (a tangent at the end, far from the middle: not moved)
+assert round(dragged[0] - home[0], 6) == 7.0 and round(dragged[1] - home[1], 6) == 3.0
+line.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=200.0, slope_mA_per_V=0.5)]
+assert texts_drawn(doc)[tag] == dragged
 line.label = LabelDisplay()
 line.grid_tangents = []
-print("load line label beyond grid labels: ok")
+print("load line label lifted: ok")
 print("ALL OK")

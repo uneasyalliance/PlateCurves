@@ -59,7 +59,7 @@ def make_window(mode_id=S.GRAPH, axes=cal, **doc_kw):
     w.view = types.SimpleNamespace(
         hide_tip=lambda: f.calls.append("hide_tip"),
         show_tip=lambda **k: f.calls.append(("tip", k["text"])),
-        viewport_point=lambda x, y: (x, y), viewport_point_of_global=lambda pos: (-1000, -1000),
+        viewport_point=lambda x, y: (x, y), viewport_extent=lambda: (900, 600), viewport_point_of_global=lambda pos: (-1000, -1000),
         scene_point_of_global=lambda pos: (-1000, -1000))
     w._set_image = lambda img: f.calls.append(("set_image", w.doc.title_name))
     w.mode = mode_for(mode_id, w)

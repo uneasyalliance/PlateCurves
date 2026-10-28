@@ -29,7 +29,7 @@ w.scene = type("S", (), {
     "addPixmap": lambda s, p: type(
         "I", (), {"setTransformationMode": lambda s, m: None, "setZValue": lambda s, z: None})()})()
 w.view = type("V", (), {"resetTransform": lambda s: None, "fit_item": lambda s, i: None, "hide_tip": lambda s: None,
-                          "set_picking": lambda s, on: None})()
+                          "viewport_extent": lambda s: (900, 600), "set_picking": lambda s, on: None})()
 w.overlay.scene = w.scene
 mw.QRectF = lambda *a: a
 
