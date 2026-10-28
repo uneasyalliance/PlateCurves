@@ -166,6 +166,8 @@ ov.dashed_pen = real_dashed
 pens = []
 real_pen = ov.cosmetic_pen
 ov.cosmetic_pen = lambda color, width: pens.append((color, width)) or real_pen(color=color, width=width)
+real_flat = ov.flat_pen
+ov.flat_pen = lambda color, width: pens.append((color, width)) or real_flat(color=color, width=width)
 doc = Document(axes=level, load_line=LoadLine.constant_current(current_ma=5.0))
 r._load_line_highlighted = False
 drawn(r._draw_load_line, doc)
@@ -188,19 +190,22 @@ assert r._load_line_highlighted is False and not any(c is ov.LOAD_LINE_GLOW_COLO
 # the band the operating point of a line with a cathode resistor must be in, under the line, only while it is unknown
 band_line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0, rk_kohm=0.1)
 band_doc = Document(axes=level, load_line=band_line)
+halo = (ov.OPERATING_BAND_HALO_COLOR, ov.OPERATING_BAND_WIDTH + ov.OPERATING_BAND_HALO_EXTRA)
+band = (ov.OPERATING_BAND_COLOR, ov.OPERATING_BAND_WIDTH)
 r._load_line_highlighted = False
 pens.clear()
 drawn(r._draw_load_line, band_doc)
-assert pens == [(ov.LOAD_LINE_COLOR, 2)], "no tangents: no band"
+assert pens == [halo, band, (ov.LOAD_LINE_COLOR, 2)], "no tangents: the whole line is the band"
 band_line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1)]
 pens.clear()
-drawn(r._draw_load_line, band_doc)
-assert pens == [(ov.OPERATING_BAND_COLOR, ov.OPERATING_BAND_WIDTH), (ov.LOAD_LINE_COLOR, 2)], pens  # band, then line
+log = drawn(r._draw_load_line, band_doc)
+assert pens == [halo, band, (ov.LOAD_LINE_COLOR, 2)], pens  # a pale halo, the band, then the line on top
 band_line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1),
                            GridTangent(grid_V=-6.0, plate_V=260.0, slope_mA_per_V=0.1)]
 pens.clear()
 drawn(r._draw_load_line, band_doc)
 assert pens == [(ov.LOAD_LINE_COLOR, 2)], "the point can be calculated: no band"
+ov.flat_pen = real_flat
 ov.cosmetic_pen = real_pen
 print("load line highlight: ok")
 
@@ -225,6 +230,8 @@ assert dots(Document(axes=level)) == []  # no load line
 pens = []
 real_pen = ov.cosmetic_pen
 ov.cosmetic_pen = lambda color, width: pens.append((color, width)) or real_pen(color=color, width=width)
+real_flat = ov.flat_pen
+ov.flat_pen = lambda color, width: pens.append((color, width)) or real_flat(color=color, width=width)
 operating = 200.0
 r._load_line_highlighted = False
 drawn(r._draw_operating_point, doc, operating)

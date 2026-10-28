@@ -25,8 +25,10 @@ LOAD_LINE_GLOW_LAYERS = 8
 LOAD_LINE_GLOW_WIDTHS = tuple(
         LOAD_LINE_WIDTH + 2 * LOAD_LINE_GLOW_REACH * (LOAD_LINE_GLOW_LAYERS - i) / LOAD_LINE_GLOW_LAYERS
         for i in range(LOAD_LINE_GLOW_LAYERS))  # 10 down to 3 pixels
-OPERATING_BAND_WIDTH = 4 * LOAD_LINE_WIDTH  # screen pixels: the part of the load line the operating point is on
-OPERATING_BAND_COLOR = QColor(30, 115, 255, 90)  # the load line's blue, translucent
+OPERATING_BAND_WIDTH = 6 * LOAD_LINE_WIDTH  # screen pixels: the part of the load line the operating point is on
+OPERATING_BAND_COLOR = QColor(255, 170, 90, 90)  # a pale orange (the gauge is orange, the load line blue)
+OPERATING_BAND_HALO_COLOR = QColor(255, 255, 255, 110)  # a pale layer under it so that it shows on dark and light scans
+OPERATING_BAND_HALO_EXTRA = 4  # screen pixels wider than the band
 OPERATING_DOT_DIAMETER = 3 * LOAD_LINE_WIDTH  # screen pixels: the operating point, a dot in the load line's color
 OPERATING_DOT_RING_WIDTH = 1.5  # screen pixels: the white ring around the dot while the load line is highlighted
 OPERATING_DOT_RING_COLOR = QColor(255, 255, 255)
@@ -68,6 +70,13 @@ def cosmetic_pen(color: QColor, width: float) -> QPen:
     pen.setWidthF(width)
     pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
     pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+    return pen
+
+
+def flat_pen(color: QColor, width: float) -> QPen:
+    """Like cosmetic_pen, but the ends of the stroke are cut square exactly where it ends."""
+    pen = cosmetic_pen(color=color, width=width)
+    pen.setCapStyle(Qt.PenCapStyle.FlatCap)
     return pen
 
 

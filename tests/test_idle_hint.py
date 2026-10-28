@@ -1,5 +1,5 @@
 """Tests of the hint for what to do next (pcg/idle_hint.py): it follows what the document has, not a stage. No Qt."""
-from helpers import Checks
+from helpers import Checks, limits
 from pcg import STR
 from pcg.axis_calibration import AxisCalibration as AC
 from pcg.document import Document
@@ -13,6 +13,9 @@ line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
 check(idle_hint(Document(), image_open=False) == STR.HINT_NO_FILE, "nothing open")
 check(idle_hint(Document(), image_open=True) == STR.HINT_NO_AXES, "an image, no axes")
 check(idle_hint(Document(axes=cal), image_open=True) == STR.HINT_AXES, "axes, no load line")
+check(idle_hint(Document(axes=cal, limits=limits(power=12.5)), image_open=True) == STR.HINT_AXES_LIMITED,
+      "axes and a limit, no load line: the limits are not suggested again")
+check("limits" not in STR.HINT_AXES_LIMITED and STR.HINT_AXES_LIMITED != STR.HINT_AXES, "its own hint")
 check(idle_hint(Document(axes=cal, load_line=line), image_open=True) == STR.HINT_LOAD_LINE, "a load line")
 line.operating_point_plate_V = 200.0
 check(idle_hint(Document(axes=cal, load_line=line), image_open=True) == STR.HINT_LOAD_LINE,
@@ -33,14 +36,18 @@ gridded.grid_tangents = tangents[:1]
 check(idle_hint(Document(axes=cal, load_line=gridded), image_open=True) == STR.GRID_REQUIREMENT, "only one tangent")
 check(len({STR.HINT_NO_FILE, STR.HINT_NO_AXES, STR.HINT_AXES, STR.HINT_LOAD_LINE}) == 4, "four different hints")
 
-rk_line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0, rk_kohm=0.05)
-check(idle_hint(Document(axes=cal, load_line=rk_line), image_open=True) == STR.HINT_LOAD_LINE_RK, "Rk: calculated")
-check(STR.HINT_LOAD_LINE_RK != STR.HINT_LOAD_LINE, "its own hint")
-
+rk_line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0, rk_kohm=0.1)
+rk_doc = Document(axes=cal, load_line=rk_line)
+check(idle_hint(rk_doc, image_open=True) == STR.HINT_LOAD_LINE_RK_BAND, "no tangents: the whole line")
 rk_line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1)]
-check(idle_hint(Document(axes=cal, load_line=rk_line), image_open=True) == STR.HINT_LOAD_LINE_RK_BAND, "the band")
+check(idle_hint(rk_doc, image_open=True) == STR.HINT_LOAD_LINE_RK_BAND, "the band narrowed")
 rk_line.grid_tangents.append(GridTangent(grid_V=-6.0, plate_V=260.0, slope_mA_per_V=0.1))
-rk_line.rk_kohm = 0.1
-check(idle_hint(Document(axes=cal, load_line=rk_line), image_open=True) == STR.HINT_LOAD_LINE_RK, "the point")
+check(idle_hint(rk_doc, image_open=True) == STR.HINT_LOAD_LINE_RK_DONE == "", "calculated: nothing more to do")
+rk_line.rk_kohm = 1e-6  # (a milliohm)
+rk_line.grid_tangents = [GridTangent(grid_V=0.5, plate_V=80.0, slope_mA_per_V=0.1),
+                         GridTangent(grid_V=-2.0, plate_V=200.0, slope_mA_per_V=0.1)]
+check(idle_hint(rk_doc, image_open=True) == STR.HINT_LOAD_LINE_RK_SMALL, "Rk too small")
+check(len({STR.HINT_LOAD_LINE, STR.HINT_LOAD_LINE_RK_BAND, STR.HINT_LOAD_LINE_RK_SMALL}) == 3, "three different hints")
+check("limits" not in STR.HINT_LOAD_LINE and "limits" in STR.HINT_AXES, "limits only before a load line")
 
 check.finish()

@@ -180,26 +180,36 @@ def plate_V_for(line: LoadLine, parameter: Parameter, value: float) -> float | N
     return None if refused(line, plate_V) else plate_V
 
 
+def rk_too_small(line: LoadLine) -> bool:
+    """True for a line with a cathode resistor whose bias point would have a grid voltage too near zero volts (or
+    above): the tangents run up to zero volts, and Rk is below the Rk of the first place that is allowed (which Rk
+    increases to the right from). More tangents can't help; Rk is too small."""
+    if not line.has_cathode_resistor() or zero_grid_V(line) is None:
+        return False
+
+    span = value_range(line, Parameter.CATHODE_RESISTOR)
+    return span is not None and line.rk_kohm < span.low
+
+
 def possible_span(line: LoadLine) -> Span | None:
     """Where the operating point of a line with a cathode resistor must be while it can't be calculated yet: the
-    lowest and highest plate voltage it can have, from the grid tangents so far (None for any other line, once it can
-    be calculated, with no usable tangent, or if the tangents contradict each other).
+    lowest and highest plate voltage it can have, from the grid tangents so far; the whole line before there is a
+    usable tangent. None for any other line, once the point can be calculated, when Rk is too small, or if the
+    tangents contradict each other (the order rule of grid_rules prevents that).
 
     Going right along the line Ib falls, so Rk = -Ec / Ib rises and |Ec| grows (the tangents are in that order, see
     grid_rules). For a tangent with r = -Ec / Ib below Rk the solution is to its right, and there |Ec| = Rk * Ib is
     less than Rk * Ib of the tangent: its plate current is between |Ec| / Rk and the tangent's. A tangent with r above
     Rk limits the other way. The span is where all the tangents' limits overlap; every tangent narrows it."""
-    if not line.has_cathode_resistor() or bias_plate_V(line) is not None:
+    if not line.has_cathode_resistor() or bias_plate_V(line) is not None or rk_too_small(line):
         return None
 
     low, high = 0.0, line.b_plus_v
-    used = False
     for tangent in line.grid_tangents:
         current = line.current_at(tangent.plate_V)
         if current <= 0:
             continue
 
-        used = True
         other_end = line.volts_at_ma(max(-tangent.grid_V, 0.0) / line.rk_kohm)  # (where Ib = |Ec| / Rk)
         ratio = -tangent.grid_V / current
         if ratio <= line.rk_kohm:
@@ -207,7 +217,7 @@ def possible_span(line: LoadLine) -> Span | None:
         if ratio >= line.rk_kohm:
             low, high = max(low, other_end), min(high, tangent.plate_V)
 
-    if not used or low > high + EDGE_TOLERANCE:
+    if low > high + EDGE_TOLERANCE:
         return None
 
     return Span(low=low, high=max(low, high))

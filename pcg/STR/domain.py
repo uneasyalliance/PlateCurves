@@ -35,10 +35,13 @@ MSG_IMAGE_IMPORTED = "Image imported. Next: Graph > Define axes."
 HINT_NO_FILE = "Open a graph, a graph template, or plate curve graph image"
 HINT_NO_AXES = "Define graph axes"
 HINT_AXES = "Draw a load line or define electrical limits"
-HINT_LOAD_LINE = "Mark grid voltage tangents, choose operating point, or define electrical limits"
+HINT_AXES_LIMITED = "Draw a load line"  # (some limit is already defined)
+HINT_LOAD_LINE = "Mark grid voltage tangents, or choose the operating point"
 HINT_LOAD_LINE_RK_BAND = (
-        "The operating point is on the highlighted part of the line. Mark a grid voltage tangent on each side of it.")
-HINT_LOAD_LINE_RK = "Mark grid voltage tangents to find the operating point, or define electrical limits"
+        "The operating point lies on the highlighted part of the line. It appears when grid voltage tangents are "
+        "marked on both sides of it.")
+HINT_LOAD_LINE_RK_SMALL = "Rk is too small for a negative grid voltage."
+HINT_LOAD_LINE_RK_DONE = ""  # (nothing to do next: the operating point is shown)
 
 # ---- Load Line menu and right-click menu: the load line
 MENU_LOAD_LINE = "&Load Line"

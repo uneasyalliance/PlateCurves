@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from . import STR, grid_rules as rules
 from .document import Document
-from .operating_params import possible_span
+from .operating_params import rk_too_small
 
 
 def idle_hint(doc: Document, image_open: bool) -> str:
@@ -17,12 +17,16 @@ def idle_hint(doc: Document, image_open: bool) -> str:
         return STR.HINT_NO_AXES
 
     if doc.load_line is None:
-        return STR.HINT_AXES
+        return STR.HINT_AXES_LIMITED if doc.limits else STR.HINT_AXES  # (no need to suggest limits once there is one)
 
     if rules.operating_misplaced(doc.load_line):
         return STR.GRID_REQUIREMENT  # (the operating point is not between two grid voltage tangents)
 
-    if doc.load_line.has_cathode_resistor():  # (the operating point is calculated from the tangents)
-        return STR.HINT_LOAD_LINE_RK_BAND if possible_span(doc.load_line) is not None else STR.HINT_LOAD_LINE_RK
+    line = doc.load_line
+    if line.has_cathode_resistor():  # (the operating point is calculated from the tangents)
+        if line.operating_V() is not None:
+            return STR.HINT_LOAD_LINE_RK_DONE
+
+        return STR.HINT_LOAD_LINE_RK_SMALL if rk_too_small(line) else STR.HINT_LOAD_LINE_RK_BAND
 
     return STR.HINT_LOAD_LINE

@@ -36,7 +36,7 @@
   `MainWindow._update_side_panel` whenever the overlays are redrawn or the mode changes; hidden while a grid session
   shows its own panel). The hint is shown only when the activity is IDLE. Wording: no file "Open a graph, a graph
   template, or plate curve graph image"; no axes "Define graph axes"; axes only "Draw a load line or define electrical
-  limits"; load line "Mark grid voltage tangents, choose operating point, or define electrical limits" (with a cathode resistor: "... to find the operating point ...").
+  limits"; load line "Mark grid voltage tangents, or choose the operating point" (the limits are not mentioned once a load line exists; with axes only the hint is "Draw a load line or define electrical limits", and just "Draw a load line" (`HINT_AXES_LIMITED`) as soon as any limit is defined). With a cathode resistor: the band hint (`HINT_LOAD_LINE_RK_BAND`) until the point is calculated, then empty (`HINT_LOAD_LINE_RK_DONE`), or `HINT_LOAD_LINE_RK_SMALL` when Rk is too small (see `docs/operating_point.md`).
 - Electrical limits (`electrical_limits.py`, one table `ELECTRICAL_LIMITS`): max plate dissipation (a curve,
   I = 1000 P / V), max plate voltage (a vertical line) and max plate current (a horizontal line), each with a value
   and a visible flag in the `Document` and the files (the file keys and the internal keys `power`, `voltage`,

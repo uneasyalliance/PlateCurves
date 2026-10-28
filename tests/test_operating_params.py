@@ -3,7 +3,7 @@ import math
 
 from helpers import Checks
 from pcg.load_line_model import GridTangent, LoadLine
-from pcg.operating_params import Parameter, available, plate_V_for, possible_span, value_range
+from pcg.operating_params import Parameter, available, plate_V_for, possible_span, rk_too_small, value_range
 from pcg.tube_calc import small_signal
 
 check = Checks()
@@ -75,7 +75,8 @@ check(not available(allpos) and zero_grid_V(allpos) is None, "no negative grid v
 # (Ra 2 k, Rk 0.1 k, B+ 300 V:
 # Ib = (300 - Eb) / 2.1 mA)
 rk_line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0, rk_kohm=0.1)
-check(possible_span(rk_line) is None, "no tangents: no span")
+span = possible_span(rk_line)
+check(span is not None and span.low == 0.0 and span.high == 300.0, "no tangents: the whole line")
 rk_line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1)]  # r = 2 / 95.2 mA: below Rk
 span = possible_span(rk_line)
 check(span is not None and span.low == 100.0 and math.isclose(span.high, 300 - 20 * 2.1), span)  # to Ib = 2 / 0.1 mA
@@ -100,10 +101,25 @@ rk_line.grid_tangents = [GridTangent(grid_V=1.0, plate_V=100.0, slope_mA_per_V=0
 span = possible_span(rk_line)
 check(span is not None and span.low == 100.0 and span.high == 300.0, span)
 rk_line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=300.0, slope_mA_per_V=0.1)]  # no plate current: unusable
-check(possible_span(rk_line) is None, "a tangent at B+ says nothing")
+span = possible_span(rk_line)
+check(span is not None and span.low == 0.0 and span.high == 300.0, "a tangent at B+ says nothing: the whole line")
 plain = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
 plain.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1)]
 constant = LoadLine.constant_current(current_ma=5.0)
 check(possible_span(plain) is None and possible_span(constant) is None, "no Rk, no span")
+
+# Rk too small: the tangents run up to 0 V and the solution would have a grid voltage too near it
+zero_line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0, rk_kohm=1e-6)  # (1 milliohm)
+zero_line.grid_tangents = [GridTangent(grid_V=0.5, plate_V=80.0, slope_mA_per_V=0.1),
+                           GridTangent(grid_V=-2.0, plate_V=200.0, slope_mA_per_V=0.1)]
+check(zero_line.operating_V() is None and rk_too_small(zero_line) and possible_span(zero_line) is None,
+      "Rk 1 milliohm: too small, no point and no span")
+zero_line.rk_kohm = 0.001
+check(not rk_too_small(zero_line) and zero_line.operating_V() is not None, "Rk 1 ohm: fine, Ec -0.09 V")
+zero_line.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.1),
+                           GridTangent(grid_V=-2.0, plate_V=200.0, slope_mA_per_V=0.1)]
+zero_line.rk_kohm = 1e-6
+check(not rk_too_small(zero_line), "tangents that don't reach 0 V: marking more may help")
+check(not rk_too_small(plain), "no Rk: never")
 
 check.finish()
