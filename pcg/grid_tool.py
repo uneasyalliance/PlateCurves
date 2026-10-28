@@ -470,13 +470,15 @@ class GridTool:
 
         return gauge_math.slope_of(axes, theta)
 
-    def _after_placing(self) -> None:
-        """The next crossing starts from this angle, but it is not stored for that one until adjusted."""
+    def _after_placing(self, show: bool = True) -> None:
+        """The next crossing starts from this angle, but it is not stored for that one until adjusted. The view slides
+        to the new gauge unless `show` is False (Done follows, and the view stays)."""
         self._theta = self._current_theta()
         self._adjusted = False
         self._moved = False
         self.center = self._next_center()
-        self._show_center()
+        if show:
+            self._show_center()
         self._update()
 
     def _show_center(self) -> None:
@@ -553,7 +555,7 @@ class GridTool:
                 plate_V=plate_V,
                 slope_mA_per_V=slope)
         points.append(new)
-        self._after_placing()
+        self._after_placing(show=not done)
         self.host.redraw_overlays()
         if self._panel is not None:
             self._panel.set_count(len(points))
@@ -561,6 +563,8 @@ class GridTool:
         self.host.update_menus()
         if done:
             self.finish()
+            if self.state is GridState.MARKING:  # (not finished: the question was answered "Continue adding")
+                self._show_center()
 
     def _ask(
             self,

@@ -838,4 +838,42 @@ h.panels[0].on_cancel()
 check(tool.state is gt.GridState.IDLE and grid(h) == [(0.0, 80.0)] and not h.committed,
       "Discard: the old points are back")
 
+# Done does not slide the view to a next place (it only does if marking goes on)
+h = make(points=[])
+tool = h.mode.grid_tool
+h.mode.mark_grid_tangents()
+answers[:] = [(-1.0, False), (-2.0, False), (-3.0, False)]
+click(h, 150.0)
+click(h, 200.0)
+slide_to(h, 250.0)
+
+
+def slid(h):
+    """True if the view was slid (centered on a new place) since the log was cleared."""
+    return any(e[0] == "center" for e in h.log if isinstance(e, tuple))
+
+
+h.log.clear()
+h.panels[0].on_done()
+check(tool.state is gt.GridState.IDLE and len(grid(h)) == 3 and not slid(h),
+      "Done with an adjusted gauge: the view stays")
+h.mode.mark_grid_tangents()
+answers[:] = [(-1.0, False), (-2.0, True)]
+click(h, 150.0)
+h.log.clear()
+click(h, 200.0)  # the popup's Done button
+check(tool.state is gt.GridState.IDLE and not slid(h), "the popup's Done button: the view stays")
+h = make(points=[], operating=290.0)  # Done asks about the operating point; Continue adding goes on, and slides
+tool = h.mode.grid_tool
+h.mode.mark_grid_tangents()
+answers[:] = [(-1.0, False), (-2.0, False)]
+click(h, 150.0)
+slide_to(h, 200.0)
+tool.rotate(5.0)
+anyway_answers[:] = [False]
+h.log.clear()
+h.panels[0].on_done()
+check(tool.state is gt.GridState.MARKING and len(grid(h)) == 2 and slid(h),
+      "Continue adding: marking goes on, the view slides to the next place")
+
 check.finish()
