@@ -66,7 +66,7 @@ class MenuState:
     remove_grid_tangents: bool = False  # Load Line > Remove grid tangents
     mark_grid: bool = False  # Load Line > Mark grid tangents... is there (a load line exists, nothing is being marked)
     done_grid: bool = False  # Done marking is enabled (there are enough points) ...
-    cancel_grid: bool = False  # ... Cancel marking is (there are too few)
+    cancel_grid: bool = False  # ... Cancel marking is (always, while marking)
     marking_grid: bool = False  # ... replaced by Done marking grid tangents while they are marked
     busy: bool = False  # a grid session runs: only View, Help, Done / Cancel and Quit work
     close: bool = False  # File > Close

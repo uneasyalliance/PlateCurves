@@ -506,7 +506,8 @@ class OverlayRenderer:
 
     def _draw_gauge(self, gauge: Gauge) -> None:
         """The tangent gauge: a line `gauge.length` screen pixels long through the gauge's center, turned to
-        `gauge.theta`, with a small gap in the middle so that the curve under the center shows."""
+        `gauge.theta`, with a small gap in the middle so that the curve under the center shows. A gauge that was
+        not adjusted yet is dashed (with even dashes), an adjusted one is solid."""
         a = self._axes()
         ll = self.doc.load_line
         assert ll is not None
@@ -523,7 +524,10 @@ class OverlayRenderer:
                         side * far * ux,
                         side * far * uy)
                 arm.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
-                arm.setPen(cosmetic_pen(color=color, width=width))
+                if color == GAUGE_COLOR and not gauge.adjusted:
+                    arm.setPen(dashed_pen(color=color, width=width, dash=EVEN_DASH))  # (a first guess: dashed)
+                else:
+                    arm.setPen(cosmetic_pen(color=color, width=width))
                 arm.setPos(at)
                 arm.setZValue(z)
                 self.scene.addItem(arm)

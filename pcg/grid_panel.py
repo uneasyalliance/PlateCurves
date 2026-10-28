@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
         QVBoxLayout,
         QWidget)
 
-from . import STR, grid_rules as rules
+from . import STR
 
 if TYPE_CHECKING:
     from .graph_view import GraphView
@@ -93,6 +93,10 @@ class GridPanel(QFrame):
         self._count = QLabel(STR.GRID_PANEL_POINTS.format(count=0))
         self._count.setObjectName("count")
         layout.addWidget(self._count)
+        self._hint = QLabel("")  # what Done will do with the line now on the graph
+        self._hint.setObjectName("keys")
+        self._hint.setWordWrap(True)
+        layout.addWidget(self._hint)
         row = QHBoxLayout()
         row.addStretch(1)
         for caption, slot, name in (
@@ -163,13 +167,16 @@ class GridPanel(QFrame):
 
     def show_panel(self, count: int, kind: str) -> None:
         """Show the panel for a session of this kind (MARK, ADD or MOVE): its texts and buttons differ (adding or
-        moving one grid tangent has only Cancel and Accept, and no count; marking has Done, enabled from 2 points on,
-        and Cancel, enabled until then)."""
+        moving one grid tangent has only Cancel and Accept, and no count or hint; marking has Done too, enabled by
+        `set_done`). Cancel is always enabled."""
         self._help.setText(PANEL_HELPS[kind])
         self._notes.setText(PANEL_NOTES[kind])
         self._kind = kind
         self._done.setVisible(kind == MARK)
         self._count.setVisible(kind == MARK)
+        self._hint.setVisible(kind == MARK)
+        self._cancel.setEnabled(True)
+        self._done.setEnabled(False)
         self.set_count(count)
         self.show()
 
@@ -178,8 +185,9 @@ class GridPanel(QFrame):
 
     def set_count(self, count: int) -> None:
         self._count.setText(STR.GRID_PANEL_POINTS.format(count=count))
-        if self._kind == MARK:  # Done once there are enough points, Cancel until then
-            self._done.setEnabled(rules.can_finish(count))
-            self._cancel.setEnabled(not rules.can_finish(count))
-        else:
-            self._cancel.setEnabled(True)
+
+    def set_done(self, enabled: bool, hint: str) -> None:
+        """Done is on or off (it needs 2 points, counting the line if it was adjusted), and `hint` says what it will do
+        with the line."""
+        self._done.setEnabled(enabled)
+        self._hint.setText(hint)

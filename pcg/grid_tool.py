@@ -18,8 +18,11 @@ be accepted until the angle was turned for that point; the angle is carried to t
 What keeps the gauge from being accepted (`problem`) is shown in the panel, and Accept is disabled meanwhile. In a
 marking session the next pin starts a rough guess to the right of the last one (`_next_center`).
 
-Marking (a session): the points so far are replaced by the new ones, picked from left to right; Done keeps them, Cancel
-puts the earlier ones back. Moving one point, or adding one (from the right-click menu), is a one-accept session.
+Marking (a session): the points so far are replaced by the new ones, picked from left to right; Done keeps them (and
+places the gauge first if it was adjusted: moved or turned; an untouched one is only a guess and is dropped), Cancel
+puts the earlier ones back (after a question, if the session has points of its own). Esc steps back one level: an
+adjusted gauge returns to its first guess, then the last point placed becomes the gauge again, then the session is
+cancelled. Moving one point, or adding one (from the right-click menu), is a one-accept session.
 Positions given to the tool are viewport pixels, (x, y). While a session runs (`active`) the operating dot is hidden
 and the grid labels are shown."""
 from __future__ import annotations
@@ -69,6 +72,8 @@ class Panel(Protocol):
 
     def set_count(self, count: int) -> None: ...
 
+    def set_done(self, enabled: bool, hint: str) -> None: ...
+
 
 class GridAnswer(NamedTuple):
     """What the grid voltage popup returns."""
@@ -112,6 +117,8 @@ class GridTool:
         self._theta: float | None = None  # the gauge's picture angle (None: at right angles to the load line)
         self._adjusted = False  # the gauge was turned for the grid tangent being picked
         self._moved = False  # the pin was moved since the gauge appeared (only a marking session asks for this)
+        self._taken_back: str | None = None  # the grid voltage of a tangent taken back, the popup's first text
+        self._done_shown: bool | None = None  # whether the panel's Done is enabled now
 
     def _qt_panel(
             self,
@@ -205,6 +212,7 @@ class GridTool:
         self._show_center()
         self.host.view.set_picking(on=True, arrow_cursor=True)
         self._show_panel(kind=MARK)
+        self._refresh_done()
         self.host.redraw_overlays()
         self.host.update_menus()
 
@@ -280,10 +288,32 @@ class GridTool:
 
     def _update(self) -> None:
         self.host.redraw_overlays()
+        self._refresh_done()
 
-    def accept(self) -> None:
+    def touched(self) -> bool:
+        """True if the gauge was adjusted: moved or turned (marking), turned (adding, moving). Done places such a
+        gauge; an untouched one is only a first guess."""
+        if self.state is GridState.MARKING:
+            return self._moved or self._adjusted
+
+        return self._adjusted
+
+    def _refresh_done(self) -> None:
+        """Tell the panel (and the menus, if it changed) whether Done is possible and what it will do with the gauge."""
+        if self.state is not GridState.MARKING or self._panel is None:
+            return
+
+        enabled = self.can_finish()
+        hint = STR.GRID_HINT_DONE_PLACES if self.touched() else STR.GRID_HINT_DONE_SKIPS
+        self._panel.set_done(enabled=enabled, hint=hint)
+        if enabled != self._done_shown:
+            self._done_shown = enabled
+            self.host.update_menus()
+
+    def accept(self, finish: bool = False) -> None:
         """Accept (Enter or the panel's button): the grid tangent goes where the pin is. A wrong place gets a popup
-        (nothing is stored); a gauge that was not adjusted gets a question."""
+        (nothing is stored); a gauge that was not adjusted gets a question. With `finish` (Done with an adjusted
+        gauge) the marking session ends after the tangent is placed."""
         if not self.active:
             return
 
@@ -306,7 +336,7 @@ class GridTool:
                 return
 
         if self.state is GridState.MARKING:
-            self._mark()
+            self._mark(finish=finish)
         elif self.state is GridState.MOVING:
             self._move_to()
         elif self.state is GridState.ADDING:
@@ -327,7 +357,8 @@ class GridTool:
                         width=width,
                         height=height,
                         fraction=GAUGE_FRACTION,
-                        least=GAUGE_LEAST))
+                        least=GAUGE_LEAST),
+                adjusted=self.touched())
 
     def _line_direction(self) -> Point | None:
         """A unit vector along the visible load line on the screen, pointing to the right."""
@@ -489,22 +520,31 @@ class GridTool:
         self._theta = None
         self._adjusted = False
         self._moved = False
+        self._taken_back = None
+        self._done_shown = None
 
-    def _mark(self) -> None:
+    def _mark(self, finish: bool = False) -> None:
+        """Ask for the grid voltage and store the tangent at the pin; with `finish` (Done with an adjusted gauge) the
+        session ends after it."""
         plate_V, slope = self.center, self._slope()
         assert plate_V is not None and slope is not None
         points = self._points()
 
         suggested = rules.suggested_grid_V(points)
+        if self._taken_back is not None:
+            default = self._taken_back
+        else:
+            default = "" if suggested is None else f"{suggested:g}"
         answer = self._ask(
                 plate_V=plate_V,
                 points=points,
-                default="" if suggested is None else f"{suggested:g}",
-                extra_button=STR.GRID_DONE_SELECTING if rules.can_finish(len(points) + 1) else None)
+                default=default,
+                extra_button=None if finish or not rules.can_finish(len(points) + 1) else STR.GRID_DONE_SELECTING)
         if answer is None:
             return  # the click is dropped
 
-        grid_V, done = answer.grid_V, answer.done
+        grid_V, done = answer.grid_V, answer.done or finish
+        self._taken_back = None
         new = GridTangent(
                 grid_V=grid_V,
                 plate_V=plate_V,
@@ -545,15 +585,21 @@ class GridTool:
         return GridAnswer(grid_V=answer.numbers[0], done=answer.used_extra)
 
     def finish(self) -> None:
-        """Done (button, Enter or menu): keep the points marked. It needs enough points (below that, only Cancel ends
+        """Done (button, Ctrl/Cmd + Enter or menu): keep the points marked. A gauge that was adjusted (moved or turned)
+        is placed first, like Accept does it (the same checks and questions, and the grid voltage is asked for); an
+        untouched one is dropped. It needs enough points, counting an adjusted gauge (below that, only Cancel ends
         marking); an operating point that is not between two of them gets a question."""
         if self.state is not GridState.MARKING:
             return
 
         line = self.host.doc.load_line
         assert line is not None
-        if not rules.can_finish(len(line.grid_tangents)):
+        if not self.can_finish():
             self.host.show_status_message(STR.GRID_MSG_NEED_MORE)
+            return
+
+        if self.touched():
+            self.accept(finish=True)  # (it comes back here, with the gauge placed and a new untouched one)
             return
 
         if rules.operating_misplaced(line) and not ask_anyway(
@@ -570,21 +616,63 @@ class GridTool:
         self.host.commit(message=STR.GRID_MSG_MARKED.format(count=count))
 
     def request_cancel(self) -> None:
-        """Cancel asked for by the user (button, Esc or menu). Marking can be cancelled only until it has enough points
-        to be finished (then Done is the way out); moving and adding are always cancelled."""
-        if self.state is GridState.MARKING and rules.can_finish(len(self._points())):
-            self.host.show_status_message(STR.GRID_MSG_USE_DONE)
-            return
+        """Cancel asked for by the user (the panel's button or the menu): the points from before the session come
+        back. A marking session that has tangents of its own asks first whether to discard them."""
+        if self.state is GridState.MARKING and self._points():
+            discard = ask_anyway(
+                    parent=self.host,
+                    title=STR.GRID_POPUP_TITLE,
+                    message=STR.GRID_CANCEL_DISCARD_MESSAGE,
+                    anyway=STR.GRID_CANCEL_DISCARD,
+                    keep=STR.GRID_KEEP_MARKING)
+            self.host.view.focus_view()
+            if not discard:
+                return
 
         self.cancel()
 
     def can_finish(self) -> bool:
-        """True while marking with enough points for Done."""
-        return self.state is GridState.MARKING and rules.can_finish(len(self._points()))
+        """True while marking with enough points for Done: the tangents placed, and the gauge if it was adjusted."""
+        if self.state is not GridState.MARKING:
+            return False
+
+        return rules.can_finish(len(self._points()) + (1 if self.touched() else 0))
 
     def can_cancel(self) -> bool:
-        """True while marking with too few points for Done (Cancel then brings back the earlier ones)."""
-        return self.state is GridState.MARKING and not rules.can_finish(len(self._points()))
+        """True while marking (Cancel is always possible)."""
+        return self.state is GridState.MARKING
+
+    def _reset_to_guess(self) -> None:
+        """The gauge goes back to where a new one would start: the first guess, at the previous tangent's angle."""
+        axes = self.host.doc.axes
+        assert axes is not None
+        points = self._points()
+        self._adjusted = False
+        self._moved = False
+        self._taken_back = None
+        self._theta = gauge_math.theta_of(axes, points[-1].slope_mA_per_V) if points else None
+        self.center = self._next_center()
+        self._show_center()
+        self._update()
+        self.host.show_status_message(STR.GRID_MSG_GAUGE_RESET)
+
+    def _take_back_last(self) -> None:
+        """The last tangent placed in this session turns back into the gauge, adjusted, at its place and angle (its
+        grid voltage is the popup's first text when it is accepted again)."""
+        axes = self.host.doc.axes
+        assert axes is not None
+        last = self._points().pop()
+        self.center = last.plate_V
+        self._theta = gauge_math.theta_of(axes, last.slope_mA_per_V)
+        self._moved = True
+        self._adjusted = True
+        self._taken_back = f"{last.grid_V:g}"
+        self._show_center()
+        if self._panel is not None:
+            self._panel.set_count(len(self._points()))
+
+        self._update()
+        self.host.show_status_message(STR.GRID_MSG_TAKEN_BACK)
 
     def cancel(self, message: str = STR.GRID_MSG_CANCELLED) -> None:
         """Cancel (button, Esc or menu): the points from before the session come back."""
@@ -626,12 +714,23 @@ class GridTool:
             self._panel.hide_panel()
 
     def handle_escape(self) -> bool:
-        """Esc: cancels (see `request_cancel`; marking with enough points says that Done is the way out)."""
-        if self.active:
-            self.request_cancel()
-            return True
+        """Esc. Marking steps back one level at a time: an adjusted gauge goes back to its first place; then the last
+        tangent placed turns back into the gauge; with none placed, the session is cancelled. Moving and adding are
+        cancelled."""
+        if not self.active:
+            return False
 
-        return False
+        if self.state is GridState.MARKING:
+            if self.touched():
+                self._reset_to_guess()
+                return True
+
+            if self._points():
+                self._take_back_last()
+                return True
+
+        self.cancel()
+        return True
 
     def handle_enter(self, finish: bool = False) -> bool:
         """Enter accepts the gauge; Ctrl/Cmd + Enter (`finish`) ends a marking session (Done)."""

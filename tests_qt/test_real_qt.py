@@ -705,8 +705,20 @@ win3.view.dragged.emit(QPointF(*spot_xy[1]))  # a drag with the button down slid
 assert gauge_tool.center != center1
 QTest.keyClick(win3.view, Qt.Key.Key_Down, Qt.KeyboardModifier.ControlModifier)  # (not ours: the view may scroll)
 assert abs(gauge_tool.gauge().theta - theta3) < 1e-6
-assert not panel.findChild(QPushButton, "done").isEnabled() and panel.findChild(QPushButton, "cancel").isEnabled()
-QTest.keyClick(win3, Qt.Key.Key_Escape)  # one point is too few for Done: Esc cancels, nothing was there before
+# one point placed and the gauge moved and turned: that makes 2, so Done is enabled (and Cancel always is)
+assert panel.findChild(QPushButton, "done").isEnabled() and panel.findChild(QPushButton, "cancel").isEnabled()
+assert gauge_tool.gauge().adjusted and panel._hint.text() == STR.GRID_HINT_DONE_PLACES
+QTest.keyClick(win3, Qt.Key.Key_Escape)  # Esc puts the moved and turned gauge back first
+settle()
+assert gauge_tool.active and not gauge_tool.touched() and panel.isVisible() and len(line.grid_tangents) == 1
+assert not panel.findChild(QPushButton, "done").isEnabled()  # (one point and a gauge that is only a guess)
+assert panel._hint.text() == STR.GRID_HINT_DONE_SKIPS
+QTest.keyClick(win3, Qt.Key.Key_Escape)  # then it takes the placed point back
+settle()
+assert gauge_tool.touched() and not line.grid_tangents and panel.isVisible()
+QTest.keyClick(win3, Qt.Key.Key_Escape)  # puts the gauge back
+settle()
+QTest.keyClick(win3, Qt.Key.Key_Escape)  # then, with nothing placed, Esc cancels; nothing was there before
 settle()
 assert not line.grid_tangents and not panel.isVisible() and circles(win3) == 1
 win3.mark_grid_tangents()

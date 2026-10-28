@@ -21,11 +21,12 @@ AIM_MIN_DISTANCE = 6.0  # screen pixels: nearer to the center than this, the poi
 @dataclass(frozen=True)
 class Gauge:
     """What is drawn: the gauge's center on the load line (its plate voltage), its picture angle `theta`, its length in
-    screen pixels."""
+    screen pixels, and whether it was adjusted (moved or turned): an untouched one is only a first guess."""
 
     center_plate_V: float
     theta: float
     length: float
+    adjusted: bool = True
 
 
 def normalize(theta: float) -> float:

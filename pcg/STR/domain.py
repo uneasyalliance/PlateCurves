@@ -370,7 +370,13 @@ GRID_ORDER_GRID = "the grid voltages must decrease as the plate voltages increas
 
 # ---- Grid voltage tangents: messages
 GRID_MSG_CANCELLED = "Grid voltage tangent marking cancelled."
-GRID_MSG_USE_DONE = "Marking grid voltage tangents ends with Done."
+GRID_MSG_GAUGE_RESET = "The line is back at its first place."
+GRID_MSG_TAKEN_BACK = "The last grid voltage tangent was taken back. Adjust it, or press Esc to reset the line."
+GRID_CANCEL_DISCARD_MESSAGE = "Discard the grid voltage tangents marked in this session?"
+GRID_CANCEL_DISCARD = "Discard"
+GRID_KEEP_MARKING = "Keep marking"
+GRID_HINT_DONE_PLACES = "Done will place this tangent."
+GRID_HINT_DONE_SKIPS = "Done will skip this tangent."
 GRID_MSG_NEED_MORE = "Mark at least 2 grid voltage tangents, or cancel marking."
 GRID_MSG_MARKED = "Grid voltage tangents marked: {count} points."
 GRID_MSG_MOVED = "Grid voltage tangent moved."
@@ -381,7 +387,8 @@ GRID_MSG_REMOVED_ONE = "Grid voltage tangent removed."
 # ---- Grid voltage tangents: the control panel
 GRID_PANEL_HELP_MARK = (
         "Pin the long line on the load line and turn it to lie along each grid voltage curve, from left to "
-        "right. Done keeps the points once there are 2 or more; Cancel, until then, brings back the earlier ones.")
+        "right. Done keeps the points once there are 2 or more (counting the line, if you moved or turned it); "
+        "Cancel brings back the earlier ones. Esc resets the line, then takes back the last tangent.")
 GRID_PANEL_HELP_ADD = (
         "Pin the long line on the load line and turn it to lie along the grid voltage curve, then accept "
         "and enter its grid voltage.")

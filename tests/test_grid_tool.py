@@ -33,10 +33,13 @@ class Panel:
     def __init__(self, on_cancel, on_done, on_accept, on_step):
         self.on_cancel, self.on_done, self.on_accept, self.on_step = on_cancel, on_done, on_accept, on_step
         self.shown, self.count, self.kind = False, None, None
+        self.done_enabled, self.hint = None, None
 
     def show_panel(self, count, kind): self.shown, self.count, self.kind = True, count, kind
     def hide_panel(self): self.shown = False
     def set_count(self, count): self.count = count
+
+    def set_done(self, enabled, hint): self.done_enabled, self.hint = enabled, hint
 
 
 def at(volts):
@@ -240,7 +243,10 @@ for how in ("escape", "panel"):  # Esc and the button cancel too
     h.mode.mark_grid_tangents()
     answers[:] = [(-1.0, False)]
     click(h, 150.0)
-    if how == "escape":
+    if how == "escape":  # one point placed: Esc takes it back, then resets the gauge, then cancels
+        check(h.mode.handle_escape() is True and grid(h) == [] and tool.touched(), "Esc: the point is taken back")
+        check(h.mode.handle_escape() is True and tool.state is gt.GridState.MARKING and not tool.touched(),
+              "Esc: the gauge is reset")
         check(h.mode.handle_escape() is True, "Esc used")
     else:
         h.panels[0].on_cancel()
@@ -264,12 +270,13 @@ h.panels[0].on_accept()
 check(grid(h) == [(-1.0, 150.0), (-2.0, 200.0)] and tool.state is gt.GridState.MARKING, "the Accept button")
 check(asked[-1][2] == STR.GRID_DONE_SELECTING, "the second point's popup has the Done button")
 state = h.mode.menu_state()
-check(state.done_grid and not state.cancel_grid, "two points: Done is enabled, Cancel is not")
-h.status.clear()
-check(h.mode.handle_escape() is True and tool.state is gt.GridState.MARKING and h.status == [STR.GRID_MSG_USE_DONE],
-      "Esc with enough points only says that Done ends it")
+check(state.done_grid and state.cancel_grid, "two points: Done and Cancel are both enabled")
+n = len(warnings)
+anyway_answers[:] = [False]
 h.mode.cancel_marking_grid()
-check(tool.state is gt.GridState.MARKING and h.status[-1] == STR.GRID_MSG_USE_DONE, "the Cancel command says the same")
+check(warnings[n] == (STR.GRID_POPUP_TITLE, STR.GRID_CANCEL_DISCARD_MESSAGE, STR.GRID_CANCEL_DISCARD,
+                      STR.GRID_KEEP_MARKING) and tool.state is gt.GridState.MARKING and len(grid(h)) == 2,
+      "Cancel with points of its own asks, and Keep marking goes on")
 h.panels[0].on_done()
 check(tool.state is gt.GridState.IDLE and h.committed[-1] == STR.GRID_MSG_MARKED.format(count=2), "the Done button")
 
@@ -717,5 +724,115 @@ shown, popups = len(warnings), len(notices)
 h.mode.handle_enter(finish=True)
 check(len(warnings) == shown and len(notices) == popups and tool.state is gt.GridState.MARKING,
       "Done: no popups (and with one point, too few)")
+
+# ---- marking: the gauge's look, Done placing an adjusted gauge, the Esc ladder, Cancel
+h = make(points=[(0.0, 80.0)])
+tool = h.mode.grid_tool
+h.mode.mark_grid_tangents()
+check(tool.gauge().adjusted is False and h.panels[0].hint == STR.GRID_HINT_DONE_SKIPS, "a new gauge: a first guess")
+check(h.panels[0].done_enabled is False, "Done is off with no points")
+slide_to(h, 150.0)
+check(tool.gauge().adjusted is True and h.panels[0].hint == STR.GRID_HINT_DONE_PLACES, "moved: adjusted")
+answers[:] = [(-1.0, False)]
+tool.rotate(5.0)
+tool.accept()
+check(grid(h) == [(-1.0, 150.0)] and tool.gauge().adjusted is False, "after Accept the next gauge is a guess again")
+check(h.panels[0].done_enabled is False and h.mode.menu_state().cancel_grid, "one point: no Done, Cancel is on")
+
+# Done needs 2: one point and an untouched gauge, or too few
+h.status.clear()
+h.panels[0].on_done()
+check(h.status == [STR.GRID_MSG_NEED_MORE] and tool.state is gt.GridState.MARKING,
+      "one point, untouched: told to mark more")
+
+# one point and an adjusted gauge: Done is possible and places the gauge (the grid voltage is always asked)
+tool.rotate(5.0)
+check(h.panels[0].done_enabled is True and h.mode.menu_state().done_grid and h.mode.menu_state().cancel_grid,
+      "an adjusted gauge counts as a point")
+asked.clear()
+answers[:] = [None]
+h.panels[0].on_done()
+check(asked[-1][2] is None and tool.state is gt.GridState.MARKING and grid(h) == [(-1.0, 150.0)],
+      "Done asks for the grid voltage, without a Done button; a cancelled popup goes back to the session")
+slide_to(h, 140.0)
+n = len(notices)
+h.panels[0].on_done()
+check(notices[n] == (STR.GRID_POPUP_TITLE, STR.GRID_RIGHT_OF_LAST) and grid(h) == [(-1.0, 150.0)],
+      "a wrong place: the notice, nothing stored, still marking")
+slide_to(h, 200.0)
+answers[:] = [(-2.0, False)]
+h.panels[0].on_done()
+check(grid(h) == [(-1.0, 150.0), (-2.0, 200.0)] and tool.state is gt.GridState.IDLE, "Done placed the gauge and ended")
+check(h.committed[-1] == STR.GRID_MSG_MARKED.format(count=2) and not h.panels[0].shown, "committed, panel gone")
+
+# two points and an untouched gauge: Done keeps the two (the gauge is dropped); an adjusted one makes three
+h = make(points=[])
+tool = h.mode.grid_tool
+h.mode.mark_grid_tangents()
+answers[:] = [(-1.0, False), (-2.0, False), (-3.0, True)]
+click(h, 150.0)
+click(h, 200.0)
+h.panels[0].on_done()
+check(grid(h) == [(-1.0, 150.0), (-2.0, 200.0)] and h.committed[-1] == STR.GRID_MSG_MARKED.format(count=2),
+      "an untouched gauge is dropped")
+h.mode.mark_grid_tangents()
+answers[:] = [(-1.0, False), (-2.0, False), (-3.0, False)]
+click(h, 150.0)
+click(h, 200.0)
+slide_to(h, 250.0)
+asked.clear()
+h.mode.handle_enter(finish=True)  # Ctrl/Cmd + Enter does the same as the button
+check(len(grid(h)) == 3 and tool.state is gt.GridState.IDLE and asked[-1][0] == "-3",
+      f"an adjusted gauge is placed by Done {grid(h)}")
+
+# the Esc ladder
+h = make(points=[(0.0, 80.0)])
+tool = h.mode.grid_tool
+h.mode.mark_grid_tangents()
+answers[:] = [(-1.0, False), (-2.5, False)]
+click(h, 150.0)
+click(h, 200.0)
+slide_to(h, 260.0)
+tool.rotate(30.0)
+turned = tool._current_theta()
+h.status.clear()
+check(h.mode.handle_escape() is True and not tool.touched() and len(grid(h)) == 2, "Esc 1: the adjusted gauge is reset")
+last_slope = h.doc.load_line.grid_tangents[-1].slope_mA_per_V
+check(h.status[-1] == STR.GRID_MSG_GAUGE_RESET and abs(tool._current_theta() - gg.theta_of(cal, last_slope)) < 1e-6,
+      "back at the angle of the last point")
+check(tool.center == tool._next_center(), "and at the guess")
+check(h.panels[0].hint == STR.GRID_HINT_DONE_SKIPS and h.panels[0].done_enabled is True, "panel follows the reset")
+check(turned != tool._current_theta(), "the turn was thrown away")
+check(h.mode.handle_escape() is True and len(grid(h)) == 1 and tool.touched(), "Esc 2: the last point is taken back")
+check(abs(tool.center - 200.0) < 0.01 and h.status[-1] == STR.GRID_MSG_TAKEN_BACK, "it is the gauge now, in its place")
+check(h.panels[0].count == 1 and tool.gauge().adjusted is True, "the count and the look follow")
+asked.clear()
+answers[:] = [(-2.5, False)]
+tool.accept()
+check(asked[-1][0] == "-2.5" and grid(h)[-1] == (-2.5, 200.0), "accepting it again: its old grid voltage is offered")
+check(h.mode.handle_escape() is True and len(grid(h)) == 1, "Esc: taken back again")
+check(h.mode.handle_escape() is True and not tool.touched(), "Esc: reset")
+check(h.mode.handle_escape() is True and len(grid(h)) == 0 and tool.touched(), "Esc: the first point is taken back")
+check(h.mode.handle_escape() is True and not tool.touched() and tool.state is gt.GridState.MARKING, "Esc: reset")
+check(h.mode.handle_escape() is True and tool.state is gt.GridState.IDLE and grid(h) == [(0.0, 80.0)],
+      "Esc with nothing left: cancelled, the earlier points are back")
+check(h.status[-1] == STR.GRID_MSG_CANCELLED and not h.committed, "and nothing was committed")
+
+# Cancel: always possible; a question only when the session has points of its own
+h = make(points=[(0.0, 80.0)])
+tool = h.mode.grid_tool
+h.mode.mark_grid_tangents()
+n = len(warnings)
+h.panels[0].on_cancel()
+check(len(warnings) == n and tool.state is gt.GridState.IDLE and grid(h) == [(0.0, 80.0)], "no points: no question")
+h.mode.mark_grid_tangents()
+answers[:] = [(-1.0, False)]
+click(h, 150.0)
+anyway_answers[:] = [False, True]
+h.panels[0].on_cancel()
+check(tool.state is gt.GridState.MARKING and grid(h) == [(-1.0, 150.0)], "Keep marking")
+h.panels[0].on_cancel()
+check(tool.state is gt.GridState.IDLE and grid(h) == [(0.0, 80.0)] and not h.committed,
+      "Discard: the old points are back")
 
 check.finish()

@@ -25,10 +25,17 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   The requirement (user's rule, `grid_rules`): calculations need at least `MIN_TANGENTS` = 2 grid voltage tangents with
   the operating point between them (`operating_between`: within the lowest and highest plate voltage, on a tangent
   counts; `operating_misplaced(line)`: tangents and an operating point exist but it is not between). So in a marking
-  session Done (button, menu, Ctrl/Cmd + Enter, the popup's Done button) works only with 2 or more tangents marked,
-  and Cancel (button, menu, Esc: `GridTool.request_cancel`) only with fewer; Cancel throws away the new tangents and
-  brings back the earlier ones, with no confirmation (at most one tangent is lost). With 2 or more, Esc / Cancel only
-  show `STR.GRID_MSG_USE_DONE`; Done with too few shows `STR.GRID_MSG_NEED_MORE`. Done with an operating point that
+  session Done (button, menu, Ctrl/Cmd + Enter, the popup's Done button) works only with 2 or more tangents, counting
+  the gauge if it was adjusted (`GridTool.touched()`: moved or turned; `can_finish`). Done with an adjusted gauge
+  places it first, through the same checks and questions as Accept (`accept(finish=True)`; the grid voltage popup has
+  no Done button then) and ends the session; an untouched gauge is only a first guess and is dropped. Done with too
+  few shows `STR.GRID_MSG_NEED_MORE`. Cancel (panel button or menu: `GridTool.request_cancel`) is always possible: it
+  throws away the session's tangents and brings back the earlier ones; if the session has tangents of its own it asks
+  first (`STR.GRID_CANCEL_DISCARD_MESSAGE`, buttons "Discard" and "Keep marking", the default). Esc (`handle_escape`)
+  steps back one level at a time: an adjusted gauge goes back to the first guess (`_reset_to_guess`: the next place and
+  the previous tangent's angle); then the last tangent placed turns back into an adjusted gauge at its place and angle
+  (`_take_back_last`; its grid voltage is the popup's first text when it is accepted again); with nothing placed it
+  cancels the session without a question. Done with an operating point that
   is not between two tangents asks `STR.GRID_OPERATING_BETWEEN` with the buttons "Done" and "Continue adding" (the
   default). The panel's note says `STR.GRID_REQUIREMENT`. Placing the operating point (any way) where it is not
   between two tangents (when tangents exist) is allowed, with an OK-only notice (`LoadLineTool.set_operating_point`).
@@ -61,7 +68,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   floats over the graph, so it needs no placement code. It still passes the keyboard to the view (`view` is its focus
   proxy and its buttons take no focus). The old status line prompts for marking are gone: the panel carries them.
   `show_panel(count, kind)` with kind `MARK` / `ADD` / `MOVE` sets its own title and help text; marking has Done
-  (enabled from 2 points), Cancel (enabled below that) and Accept plus the "Points marked" count, adding and moving have only Cancel and Accept.
+  (`set_done(enabled, hint)`: enabled from 2 points on, counting an adjusted gauge), Cancel (always enabled), Accept, the "Points marked" count and a hint line ("Done will place this tangent." for an adjusted gauge, "Done will skip this tangent." for a first guess); adding and moving have only Cancel and Accept. The gauge is drawn dashed (even dashes) while it is only a guess and solid once adjusted (`Gauge.adjusted`).
 - The panel is a table: columns Slide | Turn; rows Panel (step buttons), Keys, Mouse ("click or drag" | "hold Space,
   scroll"). Accept is the default button and is always enabled (problems are shown in popups, see ACCEPT below). Look: no frame or title bar (the section behind it is the background), system buttons (a
   stylesheet on a button flattens it). Its height is whatever the layout needs; the instructions section scrolls if it
@@ -85,7 +92,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   `viewportTransform`, not `mapFromScene`, because half-pixel steps must not round away. Plain pointer movement does
   nothing. There are no modes, Tab, right-click or Ctrl/Cmd mouse behavior and no rotate gesture.
 - ACCEPT: Enter or the panel's Accept button (`GridTool.accept`; a click on the view does not accept). DONE (marking):
-  Ctrl/Cmd + Enter or the Done button (`handle_enter(finish=True)`). Esc cancels (see above).
+  Ctrl/Cmd + Enter or the Done button (`handle_enter(finish=True)`). Esc steps back (see above).
 - `GridTool.accept()` (Enter or the Accept button) checks in this order: (1) `position_problem()`: not to the right of
   the last tangent / too close / same place / between neighbours (moving) gives a modal popup (`dialogs.show_notice`,
   OK button); the session stays open and nothing is stored. (2) `adjust_warning()`: a gauge that was not adjusted gives
@@ -93,7 +100,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   Marking asks for the pin to have been moved (`_moved`: clicked, dragged or slid since the gauge appeared at its
   suggested start) and turned (`_adjusted`); adding and moving ask only for a turn (any turn key or scroll counts).
   "Accept anyway" stores the current angle (at right angles to the load line if it was never turned). (3) Otherwise it
-  is stored. Done never accepts the pending gauge, so it shows no popups. All popup texts are in `STR` (`GRID_*`,
+  is stored. Done with an adjusted gauge runs these same steps (see above). All popup texts are in `STR` (`GRID_*`,
   `GRID_WARN_*`).
 - The angle left by the previous crossing is carried over only as the starting position (the first starts at right
   angles to the load line); the next crossing is again unmoved and unturned. In a marking session the next pin starts a rough guess to
@@ -120,7 +127,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   `start_add(here)`). While a session runs the mode's `menu_state()` is the busy one, `_menu_blocked()` and
   `can_save_as()` say no, clicks go to `GridTool.on_click`, and the labels are forced via
   `mode.grid_labels_forced()` into `redraw` (the operating dot stays). Esc (`handle_escape`) and Enter
-  (`handle_enter`, from `MainWindow.keyPressEvent`) end a session; `reset()` (scene cleared, mode left, window
+  (`handle_enter`, from `MainWindow.keyPressEvent`) work a session; `reset()` (scene cleared, mode left, window
   closing) drops it quietly, restoring the earlier points. The popup is `dialogs.ask_numbers_or_extra` (`ask_numbers`
   is a wrapper) with the extra button "Done selecting grid tangents"; screen spacing is checked in viewport pixels
   (`GRID_MIN_SPACING`, 1.5 x the operating dot); right-clicking a tangent hits its line (within `GRID_HIT_PIXELS` = 4), same-place with `grid_rules.same_place`. The panel is created on first use (`make_panel`).

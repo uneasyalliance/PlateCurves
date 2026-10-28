@@ -457,6 +457,9 @@ want = sorted(
     tuple(round(v, 3) for v in (k * inner * c, k * inner * s, k * outer * c, k * outer * s)) for k in (-1.0, 1.0))
 assert ends == want, (ends, want)
 assert all(arm.pos == tuple(round(v, 2) for v in level.to_image(volts=150.0, ma=5.0)) for arm in arms)
+assert [arm.pen[0] for arm in arms] == ["pen", "pen"], "an adjusted gauge is solid"
+guess, _ = ticks_and_labels(doc, gauge=Gauge(center_plate_V=150.0, theta=-30.0, length=200.0, adjusted=False))
+assert [arm.pen for arm in guess] == [("dashed pen", ov.GAUGE_WIDTH, ov.EVEN_DASH)] * 2, [arm.pen for arm in guess]
 assert ticks_and_labels(doc)[0] == []  # not given: not drawn
 print("grid tangents: ok")
 # the interpolated tangent through the operating point: dashed, between two grid voltage tangents only
