@@ -39,11 +39,12 @@ from .electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE
 from .geometry import tick_values
 from .gauge_geometry import Gauge
 from .grid_geometry import label_style, tangent_direction, tangent_length
-from .labels import LOAD_LINE_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL, LabelRef, limit_label
+from .labels import LOAD_LINE_LABEL, free_label, X_TITLE_LABEL, Y_TITLE_LABEL, LabelRef, limit_label
 from .load_line_model import LoadLine
 from .operating_params import possible_span
 from .style import (
         AXIS_COLOR,
+        FREE_LABEL_COLOR,
         AXIS_WIDTH,
         OPERATING_BAND_COLOR,
         OPERATING_BAND_HALO_COLOR,
@@ -108,6 +109,11 @@ class TickGeometry(NamedTuple):
     """Where a tick and its number label go."""
     line: Line
     label_at: Point
+
+
+def _fixed_place(place: Point, br: QRectF) -> Point:
+    """Where a label that starts at a fixed place goes (whatever its size)."""
+    return place
 
 
 def _reach(br: QRectF, d: Point) -> float:
@@ -234,6 +240,13 @@ class OverlayRenderer:
             if plate_V is not None:
                 self._draw_interpolated_tangent(plate_V=plate_V, labels=labels)
                 self._draw_operating_point(plate_V)
+        for index, text_label in enumerate(doc.free_labels):
+            self._overlay_label(
+                    text=text_label.text,
+                    color=FREE_LABEL_COLOR,
+                    position=partial(_fixed_place, (text_label.x, text_label.y)),
+                    placement=text_label.placement,
+                    ref=free_label(index))
         if doc.axes.visible or axes_forced:
             self._draw_axes()
 

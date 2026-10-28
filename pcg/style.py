@@ -16,6 +16,7 @@ EVEN_DASH = (4.0, 4.0)  # the dash and the gap of a dashed line, in line widths:
 LIMIT_DASH = EVEN_DASH  # (a limit line)
 LIMIT_TEXT_SCALE = 2 / 3  # the size of a limit's text, as a fraction of the other overlay text
 LIMIT_TEXT_LEAST = 8  # image pixels: the least text height of a limit's text, so that it can still be read
+FREE_LABEL_COLOR = QColor(20, 20, 20)  # the user's own labels: near black
 MARKER_COLOR = QColor(0, 120, 255)
 LOAD_LINE_RGB = (30, 115, 255)  # bright blue
 LOAD_LINE_COLOR = QColor(*LOAD_LINE_RGB)

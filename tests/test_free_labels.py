@@ -1,0 +1,141 @@
+"""Tests of the user's own labels (pcg/free_label.py): the data, the file format, the label references, the
+commands in the graph mode, and how they are drawn."""
+import json
+import types
+from dataclasses import replace
+
+from qt_stubs import FakeImage  # noqa: F401  (installs the fake PySide6)
+
+from helpers import Checks
+
+import pcg.modes as modes
+from pcg import STR, labels
+from pcg.axis_calibration import AxisCalibration as AC
+from pcg.display import Background, Placement
+from pcg.document import Document
+from pcg.file_validation import validate_document
+from pcg.filekinds import GRAPH_FILE, TEMPLATE_FILE
+from pcg.free_label import FreeLabel
+from pcg.labels import free_label
+from pcg.mode_id import ModeId
+from pcg.modes import mode_for
+
+check = Checks()
+cal = AC(ox=50, oy=400, angle=0, x_len=300, y_len=350, x0=0, y0=0, x1=300, y1=50)
+
+# ---- the data and the file
+moved = Placement(dx=3.0, dy=-4.0, background=Background.OPAQUE)
+one = FreeLabel(text="Class A\nstage", x=120.5, y=80.0, placement=moved)
+check(FreeLabel.from_dict(one.to_dict()) == one, "a label survives its saved form")
+check(one.with_text("x").text == "x" and one.with_background(Background.TRANSLUCENT).placement.dx == 3.0, "changes")
+
+doc = Document(image_path="/x.png", image_sha256="ab", axes=cal, free_labels=[one, FreeLabel(text="B", x=1.0, y=2.0)])
+for kind in (GRAPH_FILE, TEMPLATE_FILE):
+    data = json.loads(json.dumps(doc.to_dict(kind)))
+    check(validate_document(data, kind) == [] and len(data["labels"]) == 2, f"{kind.key}: written, valid")
+    again = Document.from_dict(data, kind, "/tmp/a.pcg")
+    check(again.free_labels == doc.free_labels, f"{kind.key}: read back")
+bare = Document(image_path="/x.png", image_sha256="ab", axes=cal)
+check("labels" not in bare.to_dict(GRAPH_FILE), "none: not written")
+
+good = json.loads(json.dumps(doc.to_dict(GRAPH_FILE)))
+
+
+def problems(**change):
+    data = json.loads(json.dumps(good))
+    data["labels"] = change["labels"]
+    return validate_document(data, GRAPH_FILE)
+
+
+check(problems(labels=None) == [], "null is no labels")
+check(problems(labels=[]) == [], "an empty list")
+check(problems(labels="x") == [STR.FILE_LABELS_LIST], "not a list")
+check(problems(labels=[5]) == [STR.FILE_LABEL_OBJECT.format(index=0)], "not an object")
+check(problems(labels=[{"text": "", "x": 1, "y": 2}]) == [STR.FILE_LABEL_TEXT.format(index=0)], "empty text")
+check(problems(labels=[{"text": 3, "x": 1, "y": 2}]) == [STR.FILE_LABEL_TEXT.format(index=0)], "text that is not text")
+check(problems(labels=[{"text": "a", "x": 1}]) == [STR.FILE_LABEL_POSITION.format(index=0)], "no y")
+check(problems(labels=[{"text": "a", "x": 1, "y": float("inf")}]) == [STR.FILE_LABEL_POSITION.format(index=0)], "inf")
+check(len(problems(labels=[{"text": "a", "x": 1, "y": 2, "background": "pink"}])) == 1, "unknown background")
+check(len(problems(labels=[{"text": "a", "x": 1, "y": 2, "dx": "no"}])) >= 1, "dx not a number")
+
+# ---- the label references
+ref = free_label(1)
+check(labels.is_free(ref) and not labels.is_free(labels.LOAD_LINE_LABEL), "free or not")
+check(not labels.can_hide(ref) and labels.name(ref) == STR.LABEL_NAME_FREE, "cannot be hidden; its name")
+check(labels.is_shown(doc, ref) and not labels.is_shown(doc, free_label(5)), "shown while it exists")
+check(labels.free_index(doc, ref) == 1 and labels.free_index(doc, free_label(2)) is None, "its index")
+check(labels.placement(doc, free_label(0)) == one.placement, "its placement")
+labels.set_background(doc, free_label(1), Background.OPAQUE)
+check(doc.free_labels[1].placement.background is Background.OPAQUE and doc.free_labels[1].x == 1.0, "background set")
+labels.set_placement(doc, free_label(1), Placement(dx=9.0, dy=1.0))
+check(doc.free_labels[1].placement.dx == 9.0, "placement set (a drag)")
+labels.set_placement(doc, free_label(9), Placement(dx=9.0))  # (nothing there)
+check(len(doc.free_labels) == 2, "no change")
+
+# every label gets the same background, the free ones too
+doc.set_label_backgrounds(Background.TRANSLUCENT)
+check(all(label.placement.background is Background.TRANSLUCENT for label in doc.free_labels), "all backgrounds")
+check(doc.set_label_backgrounds(Background.TRANSLUCENT) is False, "already: no change")
+
+# ---- the commands of the graph mode
+typed = []  # the texts the popup answers, in order (None: cancelled)
+asked = []
+modes.ask_text = lambda parent, title, prompt, text="": asked.append((title, prompt, text)) or typed.pop(0)
+
+
+def make(labels_=()):
+    h = types.SimpleNamespace(
+        doc=Document(axes=replace(cal, visible=True), free_labels=list(labels_)), committed=[], scene=None,
+        view=types.SimpleNamespace(
+            set_picking=lambda on, small_cursor=False: None, viewport_point=lambda x, y: (x, y),
+            focus_view=lambda: None, viewport_point_of_global=lambda pos: pos, scene_point_of_global=lambda pos: pos))
+    h.image = FakeImage(450, 450)
+    h.overlay = types.SimpleNamespace(label_at=lambda pt: h.label_under)
+    h.label_under = None
+    h.redraw_overlays = lambda: None
+    h.commit = lambda message=None: h.committed.append(message)
+    h.mode = mode_for(ModeId.GRAPH, h)
+    return h
+
+
+h = make()
+entries = h.mode.context_menu_entries((200.0, 100.0))
+check(entries[-1].text == STR.LABEL_ADD and entries[-2] is None, "the general menu offers Add label here")
+typed[:] = [None]
+entries[-1].slot()
+check(not h.doc.free_labels and not h.committed, "a cancelled popup adds nothing")
+typed[:] = ["Plate\nvoltage"]
+entries[-1].slot()
+check(h.doc.free_labels == [FreeLabel(text="Plate\nvoltage", x=200.0, y=100.0)] and
+      h.committed == [STR.LABEL_MSG_ADDED], f"added at the click: {h.doc.free_labels}")
+check(asked[-1] == (STR.LABEL_NAME_FREE, STR.LABEL_TEXT_PROMPT, ""), "the popup")
+
+h.label_under = free_label(0)
+entries = h.mode.context_menu_entries((200.0, 100.0))
+check([e.text if e else None for e in entries] == [STR.LABEL_EDIT_TEXT, STR.LABEL_DELETE, STR.LABEL_BACKGROUND],
+      f"the label's menu: edit, delete, background (no Hide): {[e and e.text for e in entries]}")
+typed[:] = [None]
+entries[0].slot()
+check(h.doc.free_labels[0].text == "Plate\nvoltage" and asked[-1][2] == "Plate\nvoltage", "edit: cancelled")
+typed[:] = ["Plate\nvoltage"]
+entries[0].slot()
+check(h.committed == [STR.LABEL_MSG_ADDED], "edit: the same text is no change")
+typed[:] = ["Anode volts"]
+entries[0].slot()
+check(h.doc.free_labels[0].text == "Anode volts" and h.committed[-1] == STR.LABEL_MSG_EDITED, "edit: changed")
+check(h.doc.free_labels[0].x == 200.0 and h.doc.free_labels[0].placement == Placement(), "and it stays where it is")
+entries[2].items[0].slot()
+check(h.doc.free_labels[0].placement.background is Background.OPAQUE, "the background menu")
+entries[1].slot()
+check(h.doc.free_labels == [] and h.committed[-1] == STR.LABEL_MSG_DELETED, "deleted")
+entries[1].slot()
+check(h.doc.free_labels == [], "deleting what is gone does nothing")
+
+# no axes: no Add entry (and no label)
+h = make()
+h.doc.axes = None
+check(all(e is None or e.text != STR.LABEL_ADD for e in h.mode.context_menu_entries((200.0, 100.0))), "needs axes")
+h.mode.add_label((1.0, 2.0))
+check(h.doc.free_labels == [], "and adds nothing")
+
+check.finish()

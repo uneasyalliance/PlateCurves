@@ -822,6 +822,30 @@ assert not win.mode.axis_tool.picking
 win.doc.load_line.grid_tangents = []
 print("axes locked by tangents: ok")
 
+# a label of the user's own: the multi-line popup (answered here), drawn, edited, and deleted
+from PySide6.QtWidgets import QGraphicsSimpleTextItem as _Text, QInputDialog as _InputDialog  # noqa: E402
+
+_real_multiline = _InputDialog.getMultiLineText
+_InputDialog.getMultiLineText = staticmethod(lambda parent, title, prompt, text="": ("Class A\nstage", True))
+try:
+    assert dialogs.ask_text(win, "t", "p") == "Class A\nstage"
+    _InputDialog.getMultiLineText = staticmethod(lambda parent, title, prompt, text="": ("  \n ", True))
+    assert dialogs.ask_text(win, "t", "p") is None  # only spaces: nothing
+    _InputDialog.getMultiLineText = staticmethod(lambda parent, title, prompt, text="": ("x", False))
+    assert dialogs.ask_text(win, "t", "p") is None  # cancelled
+    _InputDialog.getMultiLineText = staticmethod(lambda parent, title, prompt, text="": ("Class A\nstage", True))
+    win.mode.add_label((120.0, 90.0))
+    settle()
+    assert [(item.x, item.y, item.text) for item in win.doc.free_labels] == [(120.0, 90.0, "Class A\nstage")]
+    assert any(isinstance(i, _Text) and i.text() == "Class A\nstage" for i in win.scene.items())
+    win.mode.delete_label(modes.labels.free_label(0))
+    settle()
+    assert not win.doc.free_labels
+    assert not any(isinstance(i, _Text) and i.text() == "Class A\nstage" for i in win.scene.items())
+finally:
+    _InputDialog.getMultiLineText = _real_multiline
+print("free label: ok")
+
 win4 = main_window.MainWindow()
 win4.show()
 win4.open_file(IMAGE_FILE, image_path)

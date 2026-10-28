@@ -22,16 +22,21 @@ class LabelKind(Enum):
     LOAD_LINE = auto()
     X_TITLE = auto()
     Y_TITLE = auto()
+    FREE = auto()
 
 
 @dataclass(frozen=True)
 class LabelRef:
     kind: LabelKind
-    key: str = ""  # for a limit: its ElectricalLimit.key
+    key: str = ""  # for a limit: its ElectricalLimit.key; for a free label: its index in Document.free_labels
 
 
 def limit_label(key: str) -> LabelRef:
     return LabelRef(kind=LabelKind.LIMIT, key=key)
+
+
+def free_label(index: int) -> LabelRef:
+    return LabelRef(kind=LabelKind.FREE, key=str(index))
 
 
 LOAD_LINE_LABEL = LabelRef(kind=LabelKind.LOAD_LINE)
@@ -47,12 +52,26 @@ def name(ref: LabelRef) -> str:
 
     return {LabelKind.LOAD_LINE: STR.LABEL_NAME_LOAD_LINE,
             LabelKind.X_TITLE: STR.LABEL_NAME_X_TITLE,
-            LabelKind.Y_TITLE: STR.LABEL_NAME_Y_TITLE}[ref.kind]
+            LabelKind.Y_TITLE: STR.LABEL_NAME_Y_TITLE,
+            LabelKind.FREE: STR.LABEL_NAME_FREE}[ref.kind]
 
 
 def can_hide(ref: LabelRef) -> bool:
-    """False for the axis titles: they are shown with the axes."""
-    return ref.kind not in (LabelKind.X_TITLE, LabelKind.Y_TITLE)
+    """False for the axis titles (they are shown with the axes) and the free labels (they are deleted instead)."""
+    return ref.kind not in (LabelKind.X_TITLE, LabelKind.Y_TITLE, LabelKind.FREE)
+
+
+def is_free(ref: LabelRef) -> bool:
+    return ref.kind is LabelKind.FREE
+
+
+def free_index(doc: Document, ref: LabelRef) -> int | None:
+    """The index in `doc.free_labels` of a free label (None if there is no such label)."""
+    if ref.kind is not LabelKind.FREE:
+        return None
+
+    index = int(ref.key)
+    return index if 0 <= index < len(doc.free_labels) else None
 
 
 def is_shown(doc: Document, ref: LabelRef) -> bool:
@@ -62,6 +81,9 @@ def is_shown(doc: Document, ref: LabelRef) -> bool:
 
     if ref.kind is LabelKind.LOAD_LINE:
         return doc.load_line is not None and doc.load_line.label.shown
+
+    if ref.kind is LabelKind.FREE:
+        return free_index(doc, ref) is not None
 
     return doc.axes is not None and doc.axes.visible
 
@@ -86,6 +108,10 @@ def placement(doc: Document, ref: LabelRef) -> Placement:
     if ref.kind is LabelKind.LOAD_LINE:
         return Placement() if doc.load_line is None else doc.load_line.label.placement
 
+    if ref.kind is LabelKind.FREE:
+        index = free_index(doc, ref)
+        return Placement() if index is None else doc.free_labels[index].placement
+
     axes = doc.axes
     if axes is None:
         return Placement()
@@ -101,6 +127,10 @@ def set_placement(doc: Document, ref: LabelRef, new: Placement) -> None:
     elif ref.kind is LabelKind.LOAD_LINE:
         if doc.load_line is not None:
             doc.load_line.label = replace(doc.load_line.label, placement=new)
+    elif ref.kind is LabelKind.FREE:
+        index = free_index(doc, ref)
+        if index is not None:
+            doc.free_labels[index] = replace(doc.free_labels[index], placement=new)
     elif doc.axes is not None:
         if ref.kind is LabelKind.X_TITLE:
             doc.axes.x_title = new

@@ -21,9 +21,10 @@ from PySide6.QtCore import QPoint, QPointF
 from .activity import Activity, AllowedOperations, allowed_operations
 from .axis_calibration import AXIS_POINT_NAMES
 from .axis_tool import AxisTool
-from .dialogs import NumberField, ask_anyway, ask_optional_numbers, show_notice
+from .dialogs import NumberField, ask_anyway, ask_optional_numbers, ask_text, show_notice
 from .display import Background
 from .filekinds import GRAPH_FILE
+from .free_label import FreeLabel
 from .electrical_limits import ELECTRICAL_LIMITS, ElectricalLimit
 from . import STR, labels, operating_params
 from .aliases import Point
@@ -474,11 +475,19 @@ class GraphMode(EmptyMode):
         if limit is not None:
             return self.limit_menu_entries(limit)
 
-        return self.graph_menu_entries()
+        if host.doc.axes is None:
+            return self.graph_menu_entries()
+
+        at = host.view.scene_point_of_global(global_pos)
+        return [*self.graph_menu_entries(), None, MenuEntry(STR.LABEL_ADD, lambda: self.add_label(at))]
 
     def label_menu_entries(self, ref: LabelRef) -> list[MenuEntry | None]:
-        """The menu of a label: hide it (not the axis titles, which follow the axes) and choose its background."""
+        """The menu of a label: edit its text or delete it (a label of the user's own), hide it (not the axis titles,
+        which follow the axes, nor the user's own labels) and choose its background."""
         entries: list[MenuEntry | None] = []
+        if labels.is_free(ref):
+            entries.append(MenuEntry(STR.LABEL_EDIT_TEXT, lambda: self.edit_label_text(ref)))
+            entries.append(MenuEntry(STR.LABEL_DELETE, lambda: self.delete_label(ref)))
         if labels.can_hide(ref):
             entries.append(MenuEntry(STR.LABEL_HIDE, lambda: self.set_label_shown(ref=ref, shown=False)))
         current = labels.background(doc=self.host.doc, ref=ref)
@@ -594,6 +603,44 @@ class GraphMode(EmptyMode):
         labels.set_shown(doc=host.doc, ref=ref, shown=shown)
         done = STR.LABEL_MSG_SHOWN if shown else STR.LABEL_MSG_HIDDEN
         host.commit(message=done.format(label=labels.name(ref)))
+
+    def add_label(self, at: Point) -> None:
+        """Add a label of the user's own, starting at this place on the image (the text is asked for)."""
+        host = self.host
+        if host.doc.axes is None or not self.allowed_operations().context_menu:
+            return
+
+        text = ask_text(parent=host, title=STR.LABEL_NAME_FREE, prompt=STR.LABEL_TEXT_PROMPT)
+        if text is None:
+            return
+
+        host.doc.free_labels.append(FreeLabel(text=text, x=at[0], y=at[1]))
+        host.commit(message=STR.LABEL_MSG_ADDED)
+
+    def edit_label_text(self, ref: LabelRef) -> None:
+        """Change the text of one of the user's own labels."""
+        host = self.host
+        index = labels.free_index(doc=host.doc, ref=ref)
+        if index is None:
+            return
+
+        current = host.doc.free_labels[index]
+        text = ask_text(parent=host, title=STR.LABEL_NAME_FREE, prompt=STR.LABEL_TEXT_PROMPT, text=current.text)
+        if text is None or text == current.text:
+            return
+
+        host.doc.free_labels[index] = current.with_text(text)
+        host.commit(message=STR.LABEL_MSG_EDITED)
+
+    def delete_label(self, ref: LabelRef) -> None:
+        """Delete one of the user's own labels."""
+        host = self.host
+        index = labels.free_index(doc=host.doc, ref=ref)
+        if index is None:
+            return
+
+        del host.doc.free_labels[index]
+        host.commit(message=STR.LABEL_MSG_DELETED)
 
     def toggle_label_shown(self, ref: LabelRef) -> None:
         self.set_label_shown(ref=ref, shown=not labels.is_shown(doc=self.host.doc, ref=ref))

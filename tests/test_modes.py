@@ -217,6 +217,9 @@ for kw in ({}, {"limits": limits(power=1.0, current=5.0, hidden=("current",)), "
            {"axes": None}):  # the general menu is exactly the Graph menu: same items, same state
     h = make_host(**kw)
     general = [e and (e.text, e.enabled, e.checked) for e in h.mode.context_menu_entries(FAR)]
+    if h.doc.axes is not None:  # (with axes: and "Add label here..." after a separator)
+        assert general[-2] is None and general[-1][0] == STR.LABEL_ADD, kw
+        general = general[:-2]
     assert general == [e and (e.text, e.enabled, e.checked) for e in h.mode.graph_menu_entries()], kw
 assert texts(make_host(S.GRAPH, axes=None).mode.context_menu_entries(FAR))[0] == STR.AXES_DEFINE
 GENERAL = texts(make_host(S.GRAPH).mode.graph_menu_entries())
@@ -254,13 +257,14 @@ h = make_host(S.GRAPH, load_line=line)
 ON_LINE_MENU = [
     STR.MENU_OPERATING_SET, STR.MENU_GRID_MARK, STR.MENU_GRID_ADD, STR.MENU_LOAD_LINE_LABEL, STR.MENU_DELETE_LOAD_LINE]
 assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 3))) == ON_LINE_MENU
-assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 30))) == GENERAL
+assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 30))) == [*GENERAL, "--", STR.LABEL_ADD]
 assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] - 5))) == ON_LINE_MENU
 assert len(h.mode.context_menu_entries((cal.ox - 20, on_line[1]))) > 1  # beyond the end of the drawn line
 entries = h.mode.context_menu_entries((on_line[0], on_line[1] + 3))
 entries[-1][1]()
 assert h.doc.load_line is None and h.committed == [STR.LOAD_LINE_MSG_DELETED]
-assert texts(make_host(S.GRAPH).mode.context_menu_entries((on_line[0], on_line[1]))) == GENERAL  # no line
+no_line = texts(make_host(S.GRAPH).mode.context_menu_entries((on_line[0], on_line[1])))
+assert no_line == [*GENERAL, "--", STR.LABEL_ADD]  # no line
 
 # the load line is brighter while the pointer is on it (the same distance as for its right-click menu)
 h = make_host(S.GRAPH, load_line=line)

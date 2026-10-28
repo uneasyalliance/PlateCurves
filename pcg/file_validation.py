@@ -125,6 +125,30 @@ def _label_display_problems(label: str, display: object) -> list[str]:
     return problems
 
 
+def _free_labels_problems(items: object) -> list[str]:
+    """Problems with the user's own labels (the optional `labels` list): text, a position and a placement each."""
+    if items is None:
+        return []
+
+    if not isinstance(items, list):
+        return [STR.FILE_LABELS_LIST]
+
+    problems: list[str] = []
+    for index, item in enumerate(items):
+        name = STR.FILE_LABEL_ITEM.format(index=index)
+        if not isinstance(item, dict):
+            problems.append(STR.FILE_LABEL_OBJECT.format(index=index))
+            continue
+
+        problems += _placement_problems(name, item, optional=("text", "x", "y"))
+        text = item.get("text")
+        if not isinstance(text, str) or not text.strip():
+            problems.append(STR.FILE_LABEL_TEXT.format(index=index))
+        if not (_is_finite_number(item.get("x")) and _is_finite_number(item.get("y"))):
+            problems.append(STR.FILE_LABEL_POSITION.format(index=index))
+    return problems
+
+
 def _limit_problems(limit: ElectricalLimit, defined: object) -> list[str]:
     """Problems with the saved form of a limit (null = not defined)."""
     label = limit.file_key
@@ -278,6 +302,7 @@ def validate_document(data: object, kind: FileKind) -> list[str]:
     problems = _basic_problems(data, kind)
     axes = data.get("axes")
     problems += _axes_problems(axes)
+    problems += _free_labels_problems(data.get("labels"))
     if data.get("load_line") is not None:
         problems += _load_line_problems(data["load_line"])
         if not problems and isinstance(axes, dict):

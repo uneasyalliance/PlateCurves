@@ -352,7 +352,7 @@ GENERAL = [
     limit_text("show", "current"), "--", STR.LABELS_ALL_BACKGROUNDS]
 # (without axes there is nothing to label)
 assert menu(S.GRAPH, None)[0] == STR.AXES_DEFINE and len(menu(S.GRAPH, None)) == len(GENERAL) - 2
-assert menu(S.GRAPH, level) == GENERAL
+assert menu(S.GRAPH, level) == [*GENERAL, "--", STR.LABEL_ADD]
 assert menu(S.GRAPH, level, pw=True)[:4] == [STR.AXES_SHOW, "--", STR.LIMITS_EDIT, limit_text("show", "power")]
 assert menu(S.GRAPH, level, axes_visible=False, power_visible=False,
         pw=True)[0] == STR.AXES_SHOW  # (checked or not)
@@ -363,7 +363,7 @@ assert menu(S.GRAPH, level, at=(340, 420), axes_visible=False) == [
     STR.AXIS_EDIT.format(name=STR.AXIS_POINT_X), STR.AXIS_SELECT_NEW.format(name=STR.AXIS_POINT_X)]
 assert menu(S.GRAPH, level, at=(45, 60)) == [STR.AXIS_EDIT.format(name=STR.AXIS_POINT_Y),
         STR.AXIS_SELECT_NEW.format(name=STR.AXIS_POINT_Y)]
-assert menu(S.GRAPH, level, at=(100, 395)) == GENERAL  # beyond the circle's radius
+assert menu(S.GRAPH, level, at=(100, 395)) == [*GENERAL, "--", STR.LABEL_ADD]  # beyond the circle's radius
 assert menu(S.EMPTY, level) is None
 assert menu(S.GRAPH, level, picking=True) is None  # not while picking
 for at in ((200, 200), (60, 395)):  # nothing ever offers to remove the axes

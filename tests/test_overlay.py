@@ -416,6 +416,19 @@ texts_drawn(doc)
 assert r.label_geometry(limit_label("voltage")) is None  # not drawn
 print("label hit test: ok")
 
+# the user's own labels: drawn where they were put (moved by their offset), found by the pointer
+from pcg.free_label import FreeLabel  # noqa: E402
+from pcg.labels import free_label  # noqa: E402
+
+doc = Document(axes=level, free_labels=[FreeLabel(text="Class A", x=150.0, y=60.0),
+                                         FreeLabel(text="B", x=200.0, y=90.0, placement=Placement(dx=7.0, dy=3.0))])
+positions = texts_drawn(doc)
+assert positions["Class A"] == (150.0, 60.0) and positions["B"] == (207.0, 93.0), positions
+assert r.label_at((155.0, 64.0)) == free_label(0) and r.label_at((210.0, 96.0)) == free_label(1)
+item, default = r.label_geometry(free_label(1))
+assert default == (200.0, 90.0) and item.pos == (207.0, 93.0)
+print("free labels: ok")
+
 # grid voltage tangents and labels, and the operating dot (drawn while they are marked too)
 from pcg.gauge_geometry import Gauge
 from pcg.grid_geometry import tangent_direction, tangent_length

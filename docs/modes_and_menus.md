@@ -61,6 +61,13 @@
   `graph_menu_entries()` list, same grayed-out and checked items, built by `menus.add_entries`). No menu while picking or during a grid tangent session. Axis
   lines have no menu of their own (the general menu has Show axes). Entries are `modes.MenuEntry` tuples (text, slot,
   enabled, checked, items).
+  - The general menu (right-click away from everything, once axes exist) ends with a separator and "Add label here..."
+    (`GraphMode.add_label`): a multi-line text popup (`dialogs.ask_text`; empty or cancelled adds nothing) and a
+    label of the user's own (`free_label.FreeLabel`, `Document.free_labels`) at the click. Such a label is not
+    attached to anything: its place is image pixels, it has the usual placement (drag, background) and is never
+    hidden. Its menu: "Edit label text..." (`edit_label_text`), "Delete label" (`delete_label`, no question) and
+    "Label background"; `LabelKind.FREE` with the index as key (`labels.free_label`, `free_index`). Drawn near black
+    (`FREE_LABEL_COLOR`) in the overlay text size; included in "Change all labels background".
   - Label menu: "Hide label" (not for the axis titles, which are shown with the axes) and the submenu "Label
     background" (Opaque / Translucent / Transparent, current one checked). Commands `set_label_shown`,
     `toggle_label_shown`, `set_label_background`; `labels.py` reads and changes any label's display data by

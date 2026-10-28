@@ -11,6 +11,7 @@ from .constants import VERSION
 from .display import Background
 from .electrical_limits import ELECTRICAL_LIMITS, DefinedLimit
 from .filekinds import FileKind
+from .free_label import FreeLabel
 from .load_line_model import LoadLine
 
 
@@ -26,6 +27,8 @@ class Document:
     limits: dict[str, DefinedLimit] = field(default_factory=dict)
     # DC load line (with its grid tangents and operating point, if any), or None
     load_line: LoadLine | None = None
+    # text the user put on the graph, not attached to anything
+    free_labels: list[FreeLabel] = field(default_factory=list)
     base_template: str | None = None  # template file the graph is based on (stored in the files)
     title_name: str = ""  # name of the file loaded last (shown in the window title)
     modified: bool = False  # True if the file has unsaved changes
@@ -41,7 +44,8 @@ class Document:
         """Everything about how the labels with a background are shown (to compare before and after a change)."""
         axes = self.axes
         titles = None if axes is None else (axes.x_title, axes.y_title)
-        return titles, dict(self.limits), None if self.load_line is None else self.load_line.label
+        line_label = None if self.load_line is None else self.load_line.label
+        return titles, dict(self.limits), line_label, list(self.free_labels)
 
     def set_label_backgrounds(self, background: Background) -> bool:
         """Give every label the same background (the axis tick values have none). Returns True if any label changed."""
@@ -53,6 +57,7 @@ class Document:
             self.limits[key] = replace(defined, display=defined.display.with_background(background))
         if self.load_line is not None:
             self.load_line.label = self.load_line.label.with_background(background)
+        self.free_labels = [label.with_background(background) for label in self.free_labels]
         return self._label_displays() != before
 
     def to_dict(self, kind: FileKind) -> JsonDict:
@@ -69,6 +74,8 @@ class Document:
             data[limit.file_key] = limit.to_dict(defined) if defined else None
         data["template_path"] = self.base_template  # the template this graph is based on
         data["load_line"] = self.load_line.to_dict() if self.load_line else None
+        if self.free_labels:
+            data["labels"] = [label.to_dict() for label in self.free_labels]
         return data
 
     @classmethod
@@ -88,6 +95,8 @@ class Document:
         if data.get("load_line"):
             load_line = LoadLine.from_dict(data["load_line"])
 
+        free_labels = [FreeLabel.from_dict(item) for item in data.get("labels") or []]
+
         base_template: str | None
         if kind.is_template:
             base_template = os.path.abspath(path)  # graphs made from the template are based on it
@@ -100,6 +109,7 @@ class Document:
                 axes=axes,
                 limits=limits,
                 load_line=load_line,
+                free_labels=free_labels,
                 base_template=base_template,
                 title_name=os.path.basename(path),
                 file_paths={kind.key: path})

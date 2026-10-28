@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
         QFormLayout,
         QGridLayout,
         QHBoxLayout,
+        QInputDialog,
         QLabel,
         QLineEdit,
         QMessageBox,
@@ -418,6 +419,12 @@ def ask_optional_numbers(
         return list(result)
 
     return None
+
+
+def ask_text(parent: QWidget, title: str, prompt: str, text: str = "") -> str | None:
+    """A popup for text of several lines. Returns it (not empty or only spaces), or None if cancelled or empty."""
+    answer, accepted = QInputDialog.getMultiLineText(parent, title, prompt, text)
+    return answer if accepted and answer.strip() else None
 
 
 def show_notice(parent: QWidget, title: str, message: str) -> None:
