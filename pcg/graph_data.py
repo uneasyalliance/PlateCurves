@@ -6,6 +6,7 @@ and rows of (name, value). A group that has nothing to show is left out. The cal
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import NamedTuple
 
 from . import STR
 from .document import Document
@@ -14,7 +15,15 @@ from .load_line_model import LoadLine
 from .tube_calc import SmallSignal, small_signal
 
 Rows = list[tuple[str, str]]
-Groups = list[tuple[str, Rows]]
+
+
+class Group(NamedTuple):
+    """A heading of the readout and its rows (name, value)."""
+    heading: str
+    rows: Rows
+
+
+Groups = list[Group]
 Info = dict[str, str]  # the explanation of a calculated row, by the row's name
 
 
@@ -90,15 +99,15 @@ def _small_signal_rows(doc: Document, operating_preview: float | None) -> Rows:
 
 
 def graph_data_groups(doc: Document, operating_preview: float | None = None) -> Groups:
-    """The groups of the readout as (heading, rows), in display order; empty if there is nothing to show.
+    """The groups of the readout, in display order; empty if there is nothing to show.
     `operating_preview` is the plate voltage where the operating point would go if the pointer clicked now (shown
     instead of the real operating point while one is being chosen)."""
     groups = [
-            (STR.READOUT_HEADING_LIMITS, _limit_rows(doc)),
-            (STR.READOUT_HEADING_LOAD_LINE, _load_line_rows(doc)),
-            (STR.READOUT_HEADING_OPERATING, _operating_rows(doc, operating_preview)),
-            (STR.READOUT_HEADING_SMALL_SIGNAL, _small_signal_rows(doc, operating_preview))]
-    return [(heading, rows) for heading, rows in groups if rows]
+            Group(heading=STR.READOUT_HEADING_LIMITS, rows=_limit_rows(doc)),
+            Group(heading=STR.READOUT_HEADING_LOAD_LINE, rows=_load_line_rows(doc)),
+            Group(heading=STR.READOUT_HEADING_OPERATING, rows=_operating_rows(doc, operating_preview)),
+            Group(heading=STR.READOUT_HEADING_SMALL_SIGNAL, rows=_small_signal_rows(doc, operating_preview))]
+    return [group for group in groups if group.rows]
 
 
 def _explained(text: str, numbers: str | None) -> str:

@@ -71,7 +71,7 @@ class LabelDrag:
         self._item: QGraphicsSimpleTextItem | None = None  # the text item being moved
         self._start_pos: Point = (0.0, 0.0)  # where it was when armed
         self._default: Point = (0.0, 0.0)  # where it would be unmoved
-        self._bounds: Rect = (0.0, 0.0, 0.0, 0.0)  # its scene rectangle when armed
+        self._bounds = Rect(left=0.0, top=0.0, right=0.0, bottom=0.0)  # its scene rectangle when armed
         self._shift: Point = (0.0, 0.0)  # how far it has been moved (after keeping it on the image)
         self._outline: QGraphicsRectItem | None = None  # the outline item in the scene
 
@@ -165,11 +165,11 @@ class LabelDrag:
         pos = item.pos()
         self._start_pos = (pos.x(), pos.y())
         rect = item.sceneBoundingRect()
-        self._bounds = (
-                rect.left(),
-                rect.top(),
-                rect.right(),
-                rect.bottom())
+        self._bounds = Rect(
+                left=rect.left(),
+                top=rect.top(),
+                right=rect.right(),
+                bottom=rect.bottom())
         self._shift = (0.0, 0.0)
         self.state = DragState.ARMED
         outline = self.host.scene.addRect(self._outline_rect(dx=0.0, dy=0.0), self._dashed_pen())

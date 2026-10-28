@@ -1,6 +1,7 @@
 """Popups: number entry (plain text boxes), the help tables, and popup placement."""
 import math
 from collections.abc import Callable, Sequence
+from typing import NamedTuple
 
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QValidator
@@ -18,9 +19,49 @@ from PySide6.QtWidgets import (
         QWidget)
 
 from . import STR
+from .aliases import Rect
 from .constants import WINDOW_FRAME_HEIGHT
 from .geometry import popup_position, typed_number_allowed
+from .help_text import HelpHeading, HelpRow
 from .style import HINT_STYLE
+
+
+class NumberField(NamedTuple):
+    """One text box of a number popup."""
+    label: str
+    text: str  # what the box starts with ("" for an empty box)
+
+
+class OneOfField(NamedTuple):
+    """One text box of ask_one_of."""
+    label: str
+    hint: str  # written beside the box
+    usable: bool  # False: the box is always grayed out
+    start: str  # what the box starts with
+
+
+class OneOfAnswer(NamedTuple):
+    """What ask_one_of returns."""
+    box: int  # which box was changed
+    value: float
+
+
+class NumbersAnswer(NamedTuple):
+    """What ask_numbers_or_extra returns."""
+    numbers: list[float]
+    used_extra: bool  # the extra button was used, not OK
+
+
+class NewPopup(NamedTuple):
+    """The pieces of a new popup (see new_popup)."""
+    dlg: QDialog
+    form: QFormLayout
+
+
+class Footer(NamedTuple):
+    """The last rows of a popup (see add_footer)."""
+    buttons: QDialogButtonBox
+    warning: QLabel
 
 
 class NumberValidator(QValidator):
@@ -46,7 +87,7 @@ def number_edit(default: str = "") -> QLineEdit:
     return edit
 
 
-def new_popup(parent: QWidget, title: str, note: str | None = None) -> tuple[QDialog, QFormLayout]:
+def new_popup(parent: QWidget, title: str, note: str | None = None) -> NewPopup:
     """A popup with a form layout, holding the line `note` (above the boxes) if given. The caller adds its rows,
     then the footer (see add_footer)."""
     dlg = QDialog(parent)
@@ -55,10 +96,10 @@ def new_popup(parent: QWidget, title: str, note: str | None = None) -> tuple[QDi
     if note is not None:
         form.addRow(QLabel(note))
 
-    return dlg, form
+    return NewPopup(dlg=dlg, form=form)
 
 
-def add_footer(dlg: QDialog, form: QFormLayout, with_warning: bool) -> tuple[QDialogButtonBox, QLabel]:
+def add_footer(dlg: QDialog, form: QFormLayout, with_warning: bool) -> Footer:
     """Add the last rows of the form: the red warning label (its height is reserved, so the popup doesn't jump;
     it is left out of the form if not `with_warning`) and the OK/Cancel buttons (Cancel closes the popup)."""
     warning = QLabel("")
@@ -71,7 +112,7 @@ def add_footer(dlg: QDialog, form: QFormLayout, with_warning: bool) -> tuple[QDi
     buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
     form.addRow(buttons)
     buttons.rejected.connect(dlg.reject)
-    return buttons, warning
+    return Footer(buttons=buttons, warning=warning)
 
 
 def number_in(edit: QLineEdit) -> float | None:
@@ -114,10 +155,11 @@ def place_popup(dlg: QDialog, near: QPoint | None, clearance: int) -> None:
     x, y = popup_position(
             point=(near.x(), near.y()),
             size=(dlg.width(), dlg.height() + WINDOW_FRAME_HEIGHT),
-            area=(area.left(),
-                  area.top(),
-                  area.right(),
-                  area.bottom()),
+            area=Rect(
+                    left=area.left(),
+                    top=area.top(),
+                    right=area.right(),
+                    bottom=area.bottom()),
             clearance=clearance)
     dlg.move(round(x), round(y))
 
@@ -125,7 +167,7 @@ def place_popup(dlg: QDialog, near: QPoint | None, clearance: int) -> None:
 def ask_numbers(
         parent: QWidget,
         title: str,
-        fields: list[tuple[str, str]],  # (label, default text) of each box
+        fields: list[NumberField],
         positive: bool = False,  # every number must be above zero
         near: QPoint | None = None,  # screen position the popup keeps clear of
         clearance: int = 0,  # pixels to keep away from `near`
@@ -148,20 +190,20 @@ def ask_numbers(
             near=near,
             clearance=clearance,
             check=check)
-    return None if answer is None else answer[0]
+    return None if answer is None else answer.numbers
 
 
 def ask_numbers_or_extra(
         parent: QWidget,
         title: str,
-        fields: list[tuple[str, str]],
+        fields: list[NumberField],
         positive: bool = False,
         near: QPoint | None = None,
         clearance: int = 0,
         check: Callable[[list[float]], str | None] | None = None,
-        extra_button: str | None = None) -> tuple[list[float], bool] | None:
+        extra_button: str | None = None) -> NumbersAnswer | None:
     """Like ask_numbers, with a second accepting button called `extra_button` (if given) beside OK. It is
-    refused and enabled exactly like OK. Returns (numbers, True if the extra button was used), or None if the user
+    refused and enabled exactly like OK. Returns a NumbersAnswer, or None if the user
     cancels."""
 
     def typed_numbers() -> list[float] | None:
@@ -228,7 +270,7 @@ def ask_numbers_or_extra(
     edits[0].selectAll()
     place_popup(dlg=dlg, near=near, clearance=clearance)
     if dlg.exec() == QDialog.DialogCode.Accepted:
-        return list(result), used_extra[0]
+        return NumbersAnswer(numbers=list(result), used_extra=used_extra[0])
 
     return None
 
@@ -237,24 +279,24 @@ def ask_one_of(
         parent: QWidget,
         title: str,
         note: str,  # a line above the boxes
-        fields: list[tuple[str, str, bool, str]],  # (label, hint beside the box, usable, starting text) of each box
+        fields: list[OneOfField],
         check: Callable[[int, float], str | None],  # (box, number) -> warning or None
-        others: Callable[[int, float], list[str]]) -> tuple[int, float] | None:  # (box, number) -> all boxes' texts
+        others: Callable[[int, float], list[str]]) -> OneOfAnswer | None:  # (box, number) -> all boxes' texts
     """Modal popup with one text box per field. The boxes open with their starting texts; changing one makes it THE
     box: the others are grayed out (and come back, with their starting texts, when the box is changed back to its
     starting text or cleared; a cleared box stays empty so that something else can be typed). A box that is not
     `usable` is always grayed out. While the box holds a number that `check` accepts, the grayed boxes show what that
     number would make of them (`others` gives the texts of all the boxes). `check` returns a warning (shown in red;
-    OK is refused while there is one) or None. Returns (box number, value), or None if the user cancels."""
+    OK is refused while there is one) or None. Returns the changed box and its value, or None if the user cancels."""
 
-    def typed() -> tuple[int, float] | None:
-        """(box number, value) of the changed box, or None if there is none or it holds no number."""
+    def typed() -> OneOfAnswer | None:
+        """The changed box and its value, or None if there is none or it holds no number."""
         index = state["changed"]
         if not isinstance(index, int):
             return None
 
         value = number_in(edits[index])
-        return None if value is None else (index, value)
+        return None if value is None else OneOfAnswer(box=index, value=value)
 
     def show_texts(texts: list[str]) -> None:
         state["updating"] = True
@@ -266,15 +308,15 @@ def ask_one_of(
     def refresh() -> None:
         changed = state["changed"]
         for index, edit in enumerate(edits):
-            edit.setEnabled(fields[index][2] and (changed is None or changed == index))
+            edit.setEnabled(fields[index].usable and (changed is None or changed == index))
 
         entry = typed()
-        problem = None if entry is None else check(entry[0], entry[1])
+        problem = None if entry is None else check(entry.box, entry.value)
         warning.setText(problem or "")
         if entry is not None and problem is None:
-            show_texts(others(entry[0], entry[1]))
+            show_texts(others(entry.box, entry.value))
         else:
-            show_texts([start for _, _, _, start in fields])
+            show_texts([field.start for field in fields])
         ok_button.setEnabled(entry is not None and problem is None)
 
     def edited(index: int, text: str) -> None:
@@ -282,7 +324,7 @@ def ask_one_of(
             return
 
         state["last"] = index  # (the box being typed in keeps what is typed, whatever the others show)
-        if text.strip() == fields[index][3].strip() or not text.strip():
+        if text.strip() == fields[index].start.strip() or not text.strip():
             if state["changed"] == index:
                 state["changed"] = None  # (changed back, or cleared: the others come back)
         else:
@@ -315,7 +357,7 @@ def ask_one_of(
     refresh()
 
     buttons.accepted.connect(on_accept)
-    first_usable = next((edit for edit, field in zip(edits, fields) if field[2]), edits[0])
+    first_usable = next((edit for edit, field in zip(edits, fields) if field.usable), edits[0])
     first_usable.setFocus()
     first_usable.selectAll()
     if dlg.exec() == QDialog.DialogCode.Accepted:
@@ -328,7 +370,7 @@ def ask_optional_numbers(
         parent: QWidget,
         title: str,
         note: str,  # a line above the boxes
-        fields: list[tuple[str, str]]) -> list[float | None] | None:  # (label, default text) of each box
+        fields: list[NumberField]) -> list[float | None] | None:
     """Modal popup with one ordinary text box per (label, default_text) pair, under the line `note`. A box may be left
     empty (that value is None); any other box has to hold a number above zero, or a notice says so and the popup
     stays. Returns one value per box, or None if the user cancels."""
@@ -399,16 +441,16 @@ def ask_anyway(
     return box.clickedButton() is anyway_button
 
 
-def show_help_table(parent: QWidget, title: str, rows: Sequence[tuple[str, str | None]]) -> None:
+def show_help_table(parent: QWidget, title: str, rows: Sequence[HelpRow | HelpHeading]) -> None:
     """A small popup with the rows in two columns; Esc (or OK) closes it."""
     dialog = QDialog(parent)
     dialog.setWindowTitle(title)
     table = QGridLayout()  # unlabeled columns: the key or mouse action, then what it does
     table.setHorizontalSpacing(24)
-    for row, (action, descr_text) in enumerate(rows):
-        heading = QLabel(action)
+    for row, line in enumerate(rows):
+        heading = QLabel(line.text if isinstance(line, HelpHeading) else line.action)
         heading.setTextFormat(Qt.TextFormat.PlainText)
-        if descr_text is None:  # a heading line
+        if isinstance(line, HelpHeading):
             font = heading.font()
             font.setBold(True)
             heading.setFont(font)
@@ -419,7 +461,7 @@ def show_help_table(parent: QWidget, title: str, rows: Sequence[tuple[str, str |
                     1,
                     2)
             continue
-        description = QLabel(descr_text)
+        description = QLabel(line.does)
         description.setTextFormat(Qt.TextFormat.PlainText)
         table.addWidget(heading, row, 0)
         table.addWidget(description, row, 1)

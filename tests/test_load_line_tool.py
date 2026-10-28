@@ -5,6 +5,7 @@ import types
 from qt_stubs import FakeImage, PF
 
 import pcg.load_line_tool as llt
+from pcg.dialogs import OneOfAnswer
 from pcg import STR
 from pcg.axis_calibration import AxisCalibration as AC
 from pcg.document import Document
@@ -179,7 +180,7 @@ assert len(h.status) == n
 
 # by parameters: needs 2 grid tangents; one of Rk, Ib, Ec
 asked = []
-llt.ask_one_of = lambda **k: asked.append(k) or (1, 40.0)
+llt.ask_one_of = lambda **k: asked.append(k) or OneOfAnswer(box=1, value=40.0)
 mode.set_operating_point_by_parameters()  # no grid tangents: nothing is asked
 assert not asked and h.doc.load_line.operating_point_plate_V is None
 h.doc.load_line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1)]
@@ -192,7 +193,7 @@ fields, outside = asked[0]["fields"], asked[0]["check"]
 assert [f[2] for f in fields] == [True, True, True] and "-2" in fields[2][1] and "-6" in fields[2][1], fields
 assert outside(2, -4.0) is None and outside(2, -7.0) is not None and outside(1, 150.0) is not None
 assert h.doc.load_line.operating_point_plate_V == 220.0  # (Ib 40 mA is at 220 V)
-llt.ask_one_of = lambda **k: (2, -4.0)  # Ec -4 V: halfway between the tangents
+llt.ask_one_of = lambda **k: OneOfAnswer(box=2, value=-4.0)  # Ec -4 V: halfway between the tangents
 mode.set_operating_point_by_parameters()
 assert h.doc.load_line.operating_point_plate_V == 180.0 and h.status[-1].startswith("Operating point set")
 llt.ask_one_of = lambda **k: asked.append(k)  # cancelled (None)

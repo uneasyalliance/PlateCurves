@@ -13,13 +13,14 @@ turned into the nearest point of the part of the line inside the plot rectangle.
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from . import STR, grid_rules, operating_params
-from .aliases import Point
-from .dialogs import ask_numbers, ask_one_of, show_notice
+from .aliases import Point, Segment
+from .dialogs import NumberField, OneOfField, ask_numbers, ask_one_of, show_notice
 from .geometry import point_segment_distance, segment_fraction
 from .load_line_model import LoadLine
+from .operating_params import Span
 from .tube_calc import small_signal
 from .style import OPERATING_HIT_PIXELS, LOAD_LINE_GLOW_REACH, LOAD_LINE_WIDTH
 
@@ -29,6 +30,15 @@ if TYPE_CHECKING:
 # How close (screen pixels from the middle of the line) the pointer must be to count as on the load line:
 # as far as the glow shown around the line reaches
 NEAR_LINE_PIXELS = LOAD_LINE_WIDTH / 2 + LOAD_LINE_GLOW_REACH
+
+
+class OperatingParameter(NamedTuple):
+    """One of the things the operating point can be set by, with how its popup box is written."""
+    parameter: operating_params.Parameter
+    label: str  # the box's label, with a {unit} place
+    unit: str
+    show: Callable[[float], str]  # a value with its unit, scaled
+    present: float | None  # its value at the operating point now (in `unit`)
 
 
 class LoadLineTool:
@@ -66,7 +76,7 @@ class LoadLineTool:
             self.highlighted = on_line
             self.host.redraw_overlays()
 
-    def _viewport_part(self) -> tuple[Point, Point] | None:
+    def _viewport_part(self) -> Segment | None:
         """The ends, in viewport pixels, of the part of the load line inside the plot rectangle (None if the
         line is not there or none of it is inside)."""
         doc, view = self.host.doc, self.host.view
@@ -79,10 +89,11 @@ class LoadLineTool:
             return None
 
         (v1, i1), (v2, i2) = part
-        return (view.viewport_point(*axes.to_image(volts=v1, ma=i1)),
-                view.viewport_point(*axes.to_image(volts=v2, ma=i2)))
+        return Segment(
+                start=view.viewport_point(*axes.to_image(volts=v1, ma=i1)),
+                end=view.viewport_point(*axes.to_image(volts=v2, ma=i2)))
 
-    def viewport_ends(self) -> tuple[Point, Point] | None:
+    def viewport_ends(self) -> Segment | None:
         """The ends, in viewport pixels, of the part of the load line inside the plot rectangle (None if none)."""
         return self._viewport_part()
 
@@ -93,7 +104,7 @@ class LoadLineTool:
         if ends is None:
             return False
 
-        return point_segment_distance(point=here, start=ends[0], end=ends[1]) <= NEAR_LINE_PIXELS
+        return point_segment_distance(point=here, start=ends.start, end=ends.end) <= NEAR_LINE_PIXELS
 
     # ---- the operating point
     def snapped(self, here: Point) -> float | None:
@@ -211,40 +222,54 @@ class LoadLineTool:
         """The popup of ask_operating_by_parameters for `line`, and the move of the operating point it asks for."""
 
         def outside(index: int, value: float) -> str | None:
-            if operating_params.plate_V_for(line, parameters[index][0], value) is not None:
+            item = parameters[index]
+            if operating_params.plate_V_for(line, item.parameter, value) is not None:
                 return None
 
-            parameter, show = parameters[index][0], parameters[index][3]
-            span = operating_params.value_range(line, parameter)
+            span = operating_params.value_range(line, item.parameter)
             assert span is not None
-            return STR.OPERATING_PARAM_OUTSIDE.format(range=self._range_hint(span, show))
+            return STR.OPERATING_PARAM_OUTSIDE.format(range=self._range_hint(span, item.show))
 
         def results(index: int, value: float) -> list[str]:
             """What every box would show if box `index` had this value."""
-            plate_V = operating_params.plate_V_for(line, parameters[index][0], value)
+            plate_V = operating_params.plate_V_for(line, parameters[index].parameter, value)
             grid_V = None if plate_V is None else operating_params.grid_bias_at(line, plate_V)
             if plate_V is None or grid_V is None:
-                return [field[3] for field in fields]
+                return [field.start for field in fields]
 
             current = line.current_at(plate_V)
             rk = -grid_V / current if current > 0 else None
-            return [fields[position][3] if number is None else STR.significant(number)
+            return [fields[position].start if number is None else STR.significant(number)
                     for position, number in enumerate((rk, current, grid_V))]
 
         present = None if line.operating_point_plate_V is None else small_signal(line, line.operating_point_plate_V)
         parameters = [
-                (operating_params.Parameter.CATHODE_RESISTOR, STR.OPERATING_PARAM_Rk, STR.UNIT_KILOHM, STR.kilohms,
-                 None if present is None else present.cathode_resistance_kohm),
-                (operating_params.Parameter.PLATE_CURRENT, STR.OPERATING_PARAM_Ib, STR.UNIT_MILLIAMP, STR.milliamps,
-                 None if present is None else present.current_mA),
-                (operating_params.Parameter.GRID_VOLTAGE, STR.GRID_VOLTAGE_FIELD, STR.UNIT_VOLT, STR.volts,
-                 None if present is None else present.grid_bias_V)]
+                OperatingParameter(
+                        parameter=operating_params.Parameter.CATHODE_RESISTOR,
+                        label=STR.OPERATING_PARAM_Rk,
+                        unit=STR.UNIT_KILOHM,
+                        show=STR.kilohms,
+                        present=None if present is None else present.cathode_resistance_kohm),
+                OperatingParameter(
+                        parameter=operating_params.Parameter.PLATE_CURRENT,
+                        label=STR.OPERATING_PARAM_Ib,
+                        unit=STR.UNIT_MILLIAMP,
+                        show=STR.milliamps,
+                        present=None if present is None else present.current_mA),
+                OperatingParameter(
+                        parameter=operating_params.Parameter.GRID_VOLTAGE,
+                        label=STR.GRID_VOLTAGE_FIELD,
+                        unit=STR.UNIT_VOLT,
+                        show=STR.volts,
+                        present=None if present is None else present.grid_bias_V)]
         fields = []
-        for parameter, label, unit, show, now in parameters:
-            span = operating_params.value_range(line, parameter)
-            hint = "" if span is None else self._range_hint(span, show)
-            start = "" if now is None else STR.significant(now)  # (in the unit of the label)
-            fields.append((label.format(unit=unit), hint, span is not None, start))
+        for item in parameters:
+            span = operating_params.value_range(line, item.parameter)
+            fields.append(OneOfField(
+                    label=item.label.format(unit=item.unit),
+                    hint="" if span is None else self._range_hint(span, item.show),
+                    usable=span is not None,
+                    start="" if item.present is None else STR.significant(item.present)))  # (in the unit of the label)
 
         answer = ask_one_of(
                 parent=self.host,
@@ -256,16 +281,16 @@ class LoadLineTool:
         if answer is None:
             return
 
-        plate_V = operating_params.plate_V_for(line, parameters[answer[0]][0], answer[1])
+        plate_V = operating_params.plate_V_for(line, parameters[answer.box].parameter, answer.value)
         if plate_V is not None:
             self.set_operating_point(plate_V)
 
     @staticmethod
     def _range_hint(
-            span: tuple[float, float],
+            span: Span,
             show: Callable[[float], str]) -> str:
         """The values a parameter can have, like "-4 V to -2.5 mV"."""
-        return STR.OPERATING_PARAM_RANGE.format(low=show(span[0]), high=show(span[1]))
+        return STR.OPERATING_PARAM_RANGE.format(low=show(span.low), high=show(span.high))
 
     # ---- dragging the operating point (press-and-hold on its dot, see operating_drag.py)
     def drag_to(self, here: Point) -> None:
@@ -337,22 +362,22 @@ class LoadLineTool:
     def draw_resistor(self) -> None:
         self._ask_and_set(
                 title=STR.LOAD_LINE_RESISTOR_TITLE,
-                fields=[(STR.LOAD_LINE_RESISTOR_RA.format(unit=STR.UNIT_KILOHM), ""),
-                        (STR.LOAD_LINE_RESISTOR_B_PLUS.format(unit=STR.UNIT_VOLT), "")],
+                fields=[NumberField(label=STR.LOAD_LINE_RESISTOR_RA.format(unit=STR.UNIT_KILOHM), text=""),
+                        NumberField(label=STR.LOAD_LINE_RESISTOR_B_PLUS.format(unit=STR.UNIT_VOLT), text="")],
                 make_line=lambda v: LoadLine.resistor(ra_kohm=v[0], b_plus_v=v[1]),
                 message=lambda v: STR.LOAD_LINE_RESISTOR_DRAWN.format(ra=STR.kilohms(v[0]), b_plus=STR.volts(v[1])))
 
     def draw_constant_current(self) -> None:
         self._ask_and_set(
                 title=STR.LOAD_LINE_CONSTANT_TITLE,
-                fields=[(STR.LOAD_LINE_CONSTANT_CURRENT.format(unit=STR.UNIT_MILLIAMP), "")],
+                fields=[NumberField(label=STR.LOAD_LINE_CONSTANT_CURRENT.format(unit=STR.UNIT_MILLIAMP), text="")],
                 make_line=lambda v: LoadLine.constant_current(current_ma=v[0]),
                 message=lambda v: STR.LOAD_LINE_CONSTANT_DRAWN.format(current=STR.milliamps(v[0])))
 
     def _ask_and_set(
             self,
             title: str,
-            fields: list[tuple[str, str]],  # (label, default text) of each box
+            fields: list[NumberField],
             make_line: Callable[[list[float]], LoadLine],
             message: Callable[[list[float]], str]) -> None:
         """Shared by both drawing commands: ask for the values, store the

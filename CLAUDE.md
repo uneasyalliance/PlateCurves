@@ -73,7 +73,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
     the nested functions use are declared after them (they are looked up when the function
     is called). `tests/test_nested_first.py` checks this on `pcg/`.
 - **Type hints** on every function in `pcg/` (parameters and return, `-> None` included; `mypy.ini` enforces it), in the
-  `X | None` style (not `Optional`; ruff `UP007` / `UP045` enforce it). Shared shapes are aliases in `pcg/aliases.py` (`Point`, `Rect`, `Anchor`, `JsonDict`). Qt-facing modules
+  `X | None` style (not `Optional`; ruff `UP007` / `UP045` enforce it). Shared shapes are in `pcg/aliases.py`: the aliases `Point`, `Anchor`, `JsonDict` and the `NamedTuple`s `Rect`, `Line`, `Segment`, `Directions`, `DataRange`. A group of values that travels together (a popup's answer, a loaded file, a table row's labels) is a `NamedTuple` defined next to the code that makes it, not a bare tuple. Qt-facing modules
   use `from __future__ import annotations` and import `MainWindow` / `GraphView` only under `TYPE_CHECKING`. An
   attribute that starts as `None` is declared (`self.step: int | None = None`); where code relies on a value being
   set, use a local `assert x is not None` rather than a cast.
@@ -122,7 +122,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
 - Wording: the package `STR` (`general`, `domain`, `help`; imports no Qt).
 - Type aliases: `aliases`.
 - Qt helpers: `style` (colors, `cosmetic_pen`, the `Z_*` stacking order of scene items), `shortcuts` (`SC_*`),
-  `help_text` (help rows), `dialogs` (`ask_numbers`, `ask_optional_numbers`, `ask_one_of`, and their shared pieces `new_popup`, `add_footer`, `number_in`, `accepted_number`; `ask_anyway`, `place_popup`, `show_help_table`), `info_icon` (`InfoIcon`, `InfoPopup`: the readout's info icons), `graph_view` (`GraphView`,
+  `help_text` (`HelpRow`, `HelpHeading`: the help popups' rows), `dialogs` (`ask_numbers`, `ask_optional_numbers`, `ask_one_of`, and their shared pieces `new_popup`, `add_footer`, `number_in`, `accepted_number`; `ask_anyway`, `place_popup`, `show_help_table`), `info_icon` (`InfoIcon`, `InfoPopup`: the readout's info icons), `graph_view` (`GraphView`,
   input handling, zoom limits), `view_animation` (`ViewAnimator`: the automatic zoom / pan), `recent`
   (`RecentFiles`), `files` (reading/writing images, templates, graphs, with message boxes parented on `parent`).
 - Parts of the window: `overlay` (`OverlayRenderer`: axes, electrical limits, load line drawing),

@@ -25,6 +25,7 @@ in `SmallSignal` too, so that they can be shown (the readout's explanations) and
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import NamedTuple
 
 from .grid_rules import operating_between
 from .load_line_model import GridTangent, LoadLine
@@ -55,12 +56,18 @@ class SmallSignal:
     swing_gain: float | None
 
 
-def bracketing(points: list[GridTangent], plate_V: float) -> tuple[GridTangent, GridTangent] | None:
+class TangentPair(NamedTuple):
+    """Two neighboring grid tangents, the first at the lower plate voltage."""
+    first: GridTangent
+    second: GridTangent
+
+
+def bracketing(points: list[GridTangent], plate_V: float) -> TangentPair | None:
     """The two neighboring tangents that the plate voltage is between (on one counts), or None if there are none."""
     ordered = sorted(points, key=lambda point: point.plate_V)
     for first, second in zip(ordered, ordered[1:]):
         if first.plate_V <= plate_V <= second.plate_V and first.plate_V < second.plate_V:
-            return first, second
+            return TangentPair(first=first, second=second)
 
     return None
 

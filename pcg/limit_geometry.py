@@ -3,15 +3,13 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from .aliases import Point
+from .aliases import Point, Segment
 from .axis_calibration import AxisCalibration
 from .document import Document
 from .electrical_limits import ELECTRICAL_LIMITS, POWER, VOLTAGE, ElectricalLimit
 from .geometry import point_segment_distance
 
 POWER_CURVE_SAMPLES = 160  # points along the X axis used to follow the max power curve
-
-Segment = tuple[Point, Point]
 
 
 def limit_segments(limit: ElectricalLimit, value: float, axes: AxisCalibration) -> list[Segment]:
@@ -25,18 +23,18 @@ def limit_segments(limit: ElectricalLimit, value: float, axes: AxisCalibration) 
             ma = 1000.0 * value / v if v > 0 else None
             inside = ma is not None and y_lo <= ma <= y_hi
             points.append(axes.to_image(volts=v, ma=ma) if inside and ma is not None else None)
-        return [(a, b) for a, b in zip(points, points[1:]) if a is not None and b is not None]
+        return [Segment(start=a, end=b) for a, b in zip(points, points[1:]) if a is not None and b is not None]
 
     if limit is VOLTAGE:
         if not x_lo <= value <= x_hi:
             return []
 
-        return [(axes.to_image(volts=value, ma=y_lo), axes.to_image(volts=value, ma=y_hi))]
+        return [Segment(start=axes.to_image(volts=value, ma=y_lo), end=axes.to_image(volts=value, ma=y_hi))]
 
     if not y_lo <= value <= y_hi:
         return []
 
-    return [(axes.to_image(volts=x_lo, ma=value), axes.to_image(volts=x_hi, ma=value))]
+    return [Segment(start=axes.to_image(volts=x_lo, ma=value), end=axes.to_image(volts=x_hi, ma=value))]
 
 
 def nearest_limit(

@@ -5,7 +5,7 @@ import math
 from dataclasses import dataclass, field
 
 from . import STR
-from .aliases import JsonDict, Point
+from .aliases import JsonDict, Segment
 from .axis_calibration import AxisCalibration
 from .display import LabelDisplay
 from .geometry import clip_segment
@@ -106,16 +106,16 @@ class LoadLine:
         line.grid_labels_shown = bool(data.get("grid_labels_shown", True))
         return line
 
-    def data_ends(self, axes: AxisCalibration) -> tuple[Point, Point]:
+    def data_ends(self, axes: AxisCalibration) -> Segment:
         """Endpoints (volts, mA) of the line, before it is clipped to the plot: a resistor line runs
         from (0 V, B+/Ra mA) to (B+ V, 0 mA); a constant current line goes across the whole plot."""
         if not self.is_constant_current():
-            return (0.0, self.b_plus_v / self.ra_kohm), (self.b_plus_v, 0.0)
+            return Segment(start=(0.0, self.b_plus_v / self.ra_kohm), end=(self.b_plus_v, 0.0))
 
         x_lo, _, x_hi, _ = axes.data_range()
-        return (x_lo, self.current_ma), (x_hi, self.current_ma)
+        return Segment(start=(x_lo, self.current_ma), end=(x_hi, self.current_ma))
 
-    def visible_part(self, axes: AxisCalibration) -> tuple[Point, Point] | None:
+    def visible_part(self, axes: AxisCalibration) -> Segment | None:
         """The part of the line inside the plot rectangle as two (volts, mA) points, or None if none
         of it is inside."""
         (v1, i1), (v2, i2) = self.data_ends(axes)
@@ -132,7 +132,7 @@ class LoadLine:
         if seg is None:
             return None
 
-        return (seg[0], seg[1]), (seg[2], seg[3])
+        return Segment(start=(seg.x1, seg.y1), end=(seg.x2, seg.y2))
 
     def is_visible(self, axes: AxisCalibration) -> bool:
         """True if a useful part of the line is inside the plot rectangle: at least MIN_VISIBLE_PIXELS long, and

@@ -7,6 +7,7 @@ voltage); `skip` is the index of a point to leave out (the one being moved)."""
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import NamedTuple
 
 from . import STR
 from .load_line_model import GridTangent, LoadLine
@@ -34,17 +35,24 @@ def same_place(points: Sequence[GridTangent], plate_V: float, skip: int | None =
     return False
 
 
+class GridLimits(NamedTuple):
+    """What a new grid voltage has to stay inside of: None = no limit on that side."""
+    above: float | None  # it has to be below this (the grid voltage of the point to its left)
+    below: float | None  # and above this (that of the point to its right)
+
+
 def allowed_range(
         points: Sequence[GridTangent],
         plate_V: float,
-        skip: int | None = None) -> tuple[float | None, float | None]:
-    """(above, below): the grid voltage of a point at this plate voltage has to be below `above` (the grid voltage
-    of the point to its left) and above `below` (that of the point to its right); None = no limit on that side."""
+        skip: int | None = None) -> GridLimits:
+    """The limits `above` and `below`: the grid voltage of a point at this plate voltage has to be below `above`
+    (the grid voltage of the point to its left) and above `below` (that of the point to its right); None = no limit on
+    that side."""
     others = _others(points, skip)
     index = insert_index(points=points, plate_V=plate_V, skip=skip)
     above = others[index - 1].grid_V if index > 0 else None
     below = others[index].grid_V if index < len(others) else None
-    return above, below
+    return GridLimits(above=above, below=below)
 
 
 def grid_problem(

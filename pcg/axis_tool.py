@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from PySide6.QtCore import QLineF, QPoint, QPointF
 from PySide6.QtWidgets import (
@@ -30,7 +30,7 @@ from .axis_calibration import (
         axes_acceptable,
         axis_directions,
         nearest_axis_point)
-from .dialogs import ask_numbers
+from .dialogs import NumberField, ask_numbers
 from .geometry import clip_segment
 from .style import MARKER_COLOR, MARKER_SIZE, Z_GUIDE, Z_MARKER, cosmetic_pen
 
@@ -50,6 +50,18 @@ SELECT_NEW_WARNINGS = {  # shown in the message area at the bottom of the window
         "origin": STR.AXIS_WARNING_ORIGIN,
         "x": STR.AXIS_WARNING_X,
         "y": STR.AXIS_WARNING_Y}
+
+
+class SnappedPoint(NamedTuple):
+    """An axis point as it will be used."""
+    point: QPointF
+    length: float  # its distance from the origin along its axis (signed for the Y axis)
+
+
+class PopupAnchor(NamedTuple):
+    """Where a popup has to stay clear of."""
+    near: QPoint  # the screen position of the point
+    clearance: int  # pixels
 
 
 class TempItems:
@@ -150,18 +162,18 @@ class DefineAxesTool:
                 bounds=bounds,
                 magnification=AUTO_ZOOM)
 
-    def _snap_axis_point(self, step: int, pt: QPointF) -> tuple[QPointF, float]:
+    def _snap_axis_point(self, step: int, pt: QPointF) -> SnappedPoint:
         """The point picked for step 1 or 2 as it will be used, and its distance from the origin
         along its axis (signed for the Y axis). The X point is used as clicked. The Y point is
         snapped onto the line through the origin at right angles to the X axis."""
         p = self.pending
         dx, dy = pt.x() - p["ox"], pt.y() - p["oy"]
         if step == 1:
-            return pt, math.hypot(dx, dy)
+            return SnappedPoint(point=pt, length=math.hypot(dx, dy))
 
         _, (vx, vy) = axis_directions(p["angle"])
         d = dx * vx + dy * vy
-        return QPointF(p["ox"] + d * vx, p["oy"] + d * vy), d
+        return SnappedPoint(point=QPointF(p["ox"] + d * vx, p["oy"] + d * vy), length=d)
 
     def _min_axis_length(self, step: int) -> float:
         """Shortest allowed axis for step 1 (X, against the image width) or 2 (Y, height)."""
@@ -222,7 +234,8 @@ class DefineAxesTool:
             vals = ask_numbers(
                     parent=host,
                     title=STR.AXIS_ORIGIN_TITLE,
-                    fields=[(f"{STR.AXIS_X_UNITS}:", "0.0"), (f"{STR.AXIS_Y_UNITS}:", "0.0")],
+                    fields=[NumberField(label=f"{STR.AXIS_X_UNITS}:", text="0.0"),
+                            NumberField(label=f"{STR.AXIS_Y_UNITS}:", text="0.0")],
                     near=near,
                     clearance=clearance)
             if vals is None:
@@ -239,7 +252,7 @@ class DefineAxesTool:
             vals = ask_numbers(
                     parent=host,
                     title=title,
-                    fields=[(f"{units}:", "")],
+                    fields=[NumberField(label=f"{units}:", text="")],
                     near=near,
                     clearance=clearance)
             if vals is None:
@@ -483,11 +496,11 @@ class AxisTool:
             self._active.click(pt)
 
     # --------------------------------------------- Helpers the picking tools use
-    def popup_anchor(self, pt: QPointF) -> tuple[QPoint, int]:
+    def popup_anchor(self, pt: QPointF) -> PopupAnchor:
         """Where a scene point is on the screen, and how far a popup has to stay from it to
         clear the point's marker."""
         near = self.view.viewport().mapToGlobal(self.view.mapFromScene(pt))
-        return near, MARKER_SIZE // 2 + 24
+        return PopupAnchor(near=near, clearance=MARKER_SIZE // 2 + 24)
 
     def image_line(
             self,
@@ -567,13 +580,14 @@ class AxisTool:
         near, clearance = self.popup_anchor(at)
         if which == "origin":
             title = STR.AXIS_ORIGIN_TITLE
-            fields = [(f"{STR.AXIS_X_UNITS}:", repr(float(axes.x0))), (f"{STR.AXIS_Y_UNITS}:", repr(float(axes.y0)))]
+            fields = [NumberField(label=f"{STR.AXIS_X_UNITS}:", text=repr(float(axes.x0))),
+                      NumberField(label=f"{STR.AXIS_Y_UNITS}:", text=repr(float(axes.y0)))]
         elif which == "x":
             title, units = AXIS_POINT_STEPS[0]
-            fields = [(f"{units}:", repr(float(axes.x1)))]
+            fields = [NumberField(label=f"{units}:", text=repr(float(axes.x1)))]
         else:
             title, units = AXIS_POINT_STEPS[1]
-            fields = [(f"{units}:", repr(float(axes.y1)))]
+            fields = [NumberField(label=f"{units}:", text=repr(float(axes.y1)))]
 
         vals = ask_numbers(
                 parent=self.host,

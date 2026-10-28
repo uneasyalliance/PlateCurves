@@ -347,7 +347,10 @@ def drive_one_of(steps):
     QTimer.singleShot(0, act)
 
 
-one_of_boxes = [("Rk:", "hint", True, "0.5"), ("Ib:", "hint", False, "8"), ("Ec:", "hint", True, "-3")]
+one_of_boxes = [
+        dialogs.OneOfField(label="Rk:", hint="hint", usable=True, start="0.5"),
+        dialogs.OneOfField(label="Ib:", hint="hint", usable=False, start="8"),
+        dialogs.OneOfField(label="Ec:", hint="hint", usable=True, start="-3")]
 
 
 def follow(index, value):
@@ -587,7 +590,9 @@ print("grid tangents: ok")
 
 # marking grid tangents: the panel, the busy menus, real clicks, Done, moving a point
 grid_answers = []
-grid_tool.ask_numbers_or_extra = lambda **kw: ([grid_answers[0][0]], grid_answers.pop(0)[1])
+grid_tool.ask_numbers_or_extra = lambda **kw: dialogs.NumbersAnswer(
+        numbers=[grid_answers[0][0]],
+        used_extra=grid_answers.pop(0)[1])
 grid_notices, grid_warnings, anyway_answers = [], [], []  # the popups of the grid tool, answered without a user
 grid_tool.show_notice = lambda parent, title, message: grid_notices.append(message)
 

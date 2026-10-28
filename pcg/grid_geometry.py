@@ -7,6 +7,7 @@ tangent, tilted no more than MAX_LABEL_TILT from level (so a steep tangent gets 
 from __future__ import annotations
 
 import math
+from typing import NamedTuple
 
 from .aliases import Point
 from .axis_calibration import AxisCalibration
@@ -33,8 +34,14 @@ def tangent_direction(axes: AxisCalibration, slope_mA_per_V: float) -> Point:
     return px + 0.0, py + 0.0
 
 
-def label_style(outward: Point) -> tuple[float, bool]:
-    """(tilt, ends_at_anchor) for a label at the upper end of a tick that points along `outward`:
+class LabelStyle(NamedTuple):
+    """How a grid tangent label is turned."""
+    tilt: float  # degrees
+    ends_at_anchor: bool
+
+
+def label_style(outward: Point) -> LabelStyle:
+    """The tilt and where the text ends, for a label at the upper end of a tick that points along `outward`:
     the angle the text is turned counterclockwise as the reader sees it, in degrees (never beyond MAX_LABEL_TILT
     either way, and never upside down), and whether the text ends at the tick (True when the tick leans to the
     left, so the text reads toward it) instead of starting there."""
@@ -43,4 +50,4 @@ def label_style(outward: Point) -> tuple[float, bool]:
     if ends_at_anchor:
         ux, uy = -ux, -uy  # the text reads from the far end toward the tick (rightward, never upside down)
     tilt = math.degrees(math.atan2(-uy, ux))  # (-90..90]
-    return max(-MAX_LABEL_TILT, min(MAX_LABEL_TILT, tilt)), ends_at_anchor
+    return LabelStyle(tilt=max(-MAX_LABEL_TILT, min(MAX_LABEL_TILT, tilt)), ends_at_anchor=ends_at_anchor)

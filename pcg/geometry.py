@@ -2,8 +2,9 @@
 and window sizing. No Qt."""
 import math
 import re
+from typing import NamedTuple
 
-from .aliases import Anchor, Point, Rect
+from .aliases import Anchor, Line, Point, Rect
 from .constants import WINDOW_FRAME_HEIGHT
 
 
@@ -56,7 +57,7 @@ def clip_segment(
         left: float,  # the rectangle to clip to
         top: float,
         right: float,
-        bottom: float) -> Rect | None:
+        bottom: float) -> Line | None:
     """Liang-Barsky: the part of segment (x1,y1)-(x2,y2) inside the rectangle, as
     (x1, y1, x2, y2), or None if none of it is inside."""
     dx, dy = x2 - x1, y2 - y1
@@ -82,10 +83,10 @@ def clip_segment(
                 return None
 
             t1 = min(t1, r)
-    return (x1 + t0 * dx,
-            y1 + t0 * dy,
-            x1 + t1 * dx,
-            y1 + t1 * dy)
+    return Line(x1=x1 + t0 * dx,
+                y1=y1 + t0 * dy,
+                x2=x1 + t1 * dx,
+                y2=y1 + t1 * dy)
 
 
 def segment_fraction(point: Point, start: Point, end: Point) -> float:
@@ -130,18 +131,25 @@ def popup_position(
     return x, y
 
 
+class ViewState(NamedTuple):
+    """A zoom and the scene point at the middle of the window."""
+    scale: float
+    x: float
+    y: float
+
+
 def blend_view(
         start_scale: float,
         end_scale: float,
         start_center: Point,
         end_center: Point,
-        t: float) -> tuple[float, float, float]:
-    """The view part of the way (t = 0..1) from one zoom and center to another: (scale, x, y).
+        t: float) -> ViewState:
+    """The view part of the way (t = 0..1) from one zoom and center to another.
     The zoom changes by the same factor in equal times, so it looks even."""
     scale = start_scale * (end_scale / start_scale) ** t
     x = start_center[0] + (end_center[0] - start_center[0]) * t
     y = start_center[1] + (end_center[1] - start_center[1]) * t
-    return scale, x, y
+    return ViewState(scale=scale, x=x, y=y)
 
 
 def default_window_size(available_width: int, available_height: int, side_width: int = 0) -> tuple[int, int]:

@@ -6,7 +6,7 @@ import math
 from dataclasses import dataclass, replace
 
 from . import STR
-from .aliases import JsonDict, Point, Rect
+from .aliases import DataRange, Directions, JsonDict, Point
 from .display import Placement
 
 # Shortest allowed axis, as a fraction of the image width (X axis) or height (Y axis): short
@@ -14,13 +14,13 @@ from .display import Placement
 MIN_AXIS_FRACTION = 0.2
 
 
-def axis_directions(angle: float) -> tuple[Point, Point]:
+def axis_directions(angle: float) -> Directions:
     """Unit vectors (x, y) of the X axis and of the Y axis for a scan tilt of `angle` degrees
     (counterclockwise as seen on the screen), in image pixel coordinates (y points down). The
     Y axis is the X axis turned 90 degrees counterclockwise: straight up when angle is 0."""
     a = math.radians(angle)
     ux, uy = math.cos(a), -math.sin(a)
-    return (ux, uy), (uy, -ux)
+    return Directions(x=(ux, uy), y=(uy, -ux))
 
 
 @dataclass
@@ -99,7 +99,7 @@ class AxisCalibration:
         if self.x_len < 1e-6 or abs(self.y_len) < 1e-6 or self.x1 == self.x0 or self.y1 == self.y0:
             raise ValueError(STR.AXES_NOT_DISTINCT)
 
-    def directions(self) -> tuple[Point, Point]:
+    def directions(self) -> Directions:
         """Unit vectors of the X axis and of the Y axis (see axis_directions)."""
         return axis_directions(self.angle)
 
@@ -129,11 +129,11 @@ class AxisCalibration:
                 (fx, fy),
                 self.y_end()]
 
-    def data_range(self) -> Rect:
+    def data_range(self) -> DataRange:
         """(x_low, y_low, x_high, y_high): the data covered by the plot rectangle."""
         x_lo, x_hi = sorted((self.x0, self.x1))
         y_lo, y_hi = sorted((self.y0, self.y1))
-        return x_lo, y_lo, x_hi, y_hi
+        return DataRange(x_low=x_lo, y_low=y_lo, x_high=x_hi, y_high=y_hi)
 
     # data -> image pixels
     def to_image(self, volts: float, ma: float) -> Point:

@@ -13,12 +13,19 @@ refused everywhere, and the ranges of the parameters start there."""
 from __future__ import annotations
 
 from enum import Enum
+from typing import NamedTuple
 
 from .grid_rules import MIN_TANGENTS
 from .load_line_model import GridTangent, LoadLine
 
 EDGE_TOLERANCE = 1e-9  # a position this close (in volts) outside a segment still counts as in it
 ZERO_GRID_MARGIN_V = 0.1  # how far past the zero volt grid place an operating point has to be (plate volts)
+
+
+class Span(NamedTuple):
+    """The values a parameter can have along the line."""
+    low: float
+    high: float
 
 
 class Parameter(Enum):
@@ -86,10 +93,10 @@ def _rk(grid_V: float, current_mA: float) -> float | None:
     return -grid_V / current_mA if current_mA > 0 else None
 
 
-def value_range(line: LoadLine, parameter: Parameter) -> tuple[float, float] | None:
-    """(lowest, highest) value of the parameter along the line between the outermost grid tangents, as far as the grid
-    voltage is negative and not too near zero; None if it can't be set (too few tangents, a
-    constant current line has one current, no plate current at an end)."""
+def value_range(line: LoadLine, parameter: Parameter) -> Span | None:
+    """The lowest and highest value of the parameter along the line between the outermost grid tangents, as far as
+    the grid voltage is negative and not too near zero; None if it can't be set (too few tangents, a constant
+    current line has one current, no plate current at an end)."""
     if not available(line):
         return None
 
@@ -104,17 +111,17 @@ def value_range(line: LoadLine, parameter: Parameter) -> tuple[float, float] | N
         return None
 
     if parameter is Parameter.GRID_VOLTAGE:
-        return grid_far, grid_near
+        return Span(low=grid_far, high=grid_near)
 
     if parameter is Parameter.PLATE_CURRENT:
         if line.is_constant_current():
             return None
 
-        return line.current_at(far), line.current_at(near)
+        return Span(low=line.current_at(far), high=line.current_at(near))
 
     low = _rk(grid_near, line.current_at(near))
     high = _rk(grid_far, line.current_at(far))
-    return None if low is None or high is None else (low, high)
+    return None if low is None or high is None else Span(low=low, high=high)
 
 
 def _from_grid_voltage(line: LoadLine, grid_V: float) -> float | None:

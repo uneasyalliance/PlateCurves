@@ -6,6 +6,7 @@ offer to save the file being replaced) is decided by the caller."""
 import json
 import os
 import traceback
+from typing import NamedTuple
 
 from PySide6.QtGui import QImage, QImageReader
 from PySide6.QtWidgets import QFileDialog, QMessageBox, QWidget
@@ -29,8 +30,21 @@ def read_image_file(path: str) -> QImage:
     return img.convertToFormat(QImage.Format.Format_ARGB32)
 
 
-def load_image_document(parent: QWidget, path: str) -> tuple[Document, QImage] | None:
-    """A new Document for an image file and the image itself, as (doc, image). Returns None if
+class LoadedDocument(NamedTuple):
+    """A document read from a file and its image."""
+    doc: Document
+    image: QImage
+
+
+class ReferencedImage(NamedTuple):
+    """The image a saved file refers to, as read from the stored path."""
+    path: str
+    sha256: str  # as computed (lower case)
+    image: QImage
+
+
+def load_image_document(parent: QWidget, path: str) -> LoadedDocument | None:
+    """A new Document for an image file and the image itself, as a LoadedDocument. Returns None if
     the image can't be read (the user has been told). Saved files refer to the image by its path
     and checksum."""
     path = os.path.abspath(path)
@@ -41,13 +55,15 @@ def load_image_document(parent: QWidget, path: str) -> tuple[Document, QImage] |
         QMessageBox.warning(parent, STR.IMPORT_FAILED_TITLE, STR.IMPORT_FAILED.format(detail=exc))
         return None
 
-    return Document(image_path=path, image_sha256=sha, title_name=os.path.basename(path)), img
+    return LoadedDocument(
+            doc=Document(image_path=path, image_sha256=sha, title_name=os.path.basename(path)),
+            image=img)
 
 
-def _load_referenced_image(parent: QWidget, data: JsonDict) -> tuple[str, str, QImage] | None:
+def _load_referenced_image(parent: QWidget, data: JsonDict) -> ReferencedImage | None:
     """Load the image a template / .pcg file refers to, from exactly the stored path, and
     check it against the stored checksum.
-    Returns (path, sha256, QImage), or None if the image is missing or the checksum differs
+    Returns a ReferencedImage, or None if the image is missing or the checksum differs
     (the user has been told). Raises OSError / ValueError for unreadable files."""
     stored = str(data["image_path"])
     expected = str(data["image_sha256"])
@@ -66,12 +82,12 @@ def _load_referenced_image(parent: QWidget, data: JsonDict) -> tuple[str, str, Q
                         actual=actual))
         return None
 
-    return stored, actual, read_image_file(stored)
+    return ReferencedImage(path=stored, sha256=actual, image=read_image_file(stored))
 
 
-def load_saved_document(parent: QWidget, kind: FileKind, path: str) -> tuple[Document, QImage] | None:
+def load_saved_document(parent: QWidget, kind: FileKind, path: str) -> LoadedDocument | None:
     """Read a template or a .pcg graph file (kind says which) and the image it refers to.
-    Returns (doc, image), or None if the file can't be used (the user has been told)."""
+    Returns a LoadedDocument, or None if the file can't be used (the user has been told)."""
 
     def fail(detail: str) -> None:
         QMessageBox.warning(
@@ -102,9 +118,9 @@ def load_saved_document(parent: QWidget, kind: FileKind, path: str) -> tuple[Doc
         if located is None:
             return None  # image missing or checksum failure (already reported)
 
-        _, image_sha, img = located
+        img = located.image
         doc = Document.from_dict(data=data, kind=kind, path=path)
-        doc.image_sha256 = image_sha  # the checksum as computed (lower case)
+        doc.image_sha256 = located.sha256  # the checksum as computed (lower case)
     except (OSError, ValueError) as exc:
         fail(STR.FILE_DATA_UNUSABLE.format(detail=exc))
         return None
@@ -117,7 +133,7 @@ def load_saved_document(parent: QWidget, kind: FileKind, path: str) -> tuple[Doc
                         line=frame.lineno))
         return None
 
-    return doc, img
+    return LoadedDocument(doc=doc, image=img)
 
 
 def report_display_error(

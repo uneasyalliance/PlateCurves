@@ -28,13 +28,13 @@ import math
 from collections.abc import Callable
 from dataclasses import replace
 from enum import Enum, auto
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, NamedTuple, Protocol
 
 from . import gauge_geometry as gauge_math
 from . import grid_rules as rules
 from . import STR
 from .aliases import Point
-from .dialogs import ask_anyway, ask_numbers_or_extra, show_notice
+from .dialogs import NumberField, ask_anyway, ask_numbers_or_extra, show_notice
 from .geometry import point_segment_distance
 from .gauge_geometry import Gauge
 from .grid_panel import ADD, MARK, MOVE, GridPanel
@@ -70,6 +70,24 @@ class Panel(Protocol):
     def set_count(self, count: int) -> None: ...
 
 
+class GridAnswer(NamedTuple):
+    """What the grid voltage popup returns."""
+    grid_V: float
+    done: bool  # the extra button ("done selecting") was used, not OK
+
+
+class SavedGrid(NamedTuple):
+    """The grid tangents and label flag from before a marking session, put back by Cancel."""
+    tangents: list[GridTangent]
+    labels_shown: bool
+
+
+class NearestHit(NamedTuple):
+    """The grid tangent nearest to the pointer so far."""
+    distance: float  # viewport pixels
+    tangent: int  # its index
+
+
 class GridState(Enum):
     IDLE = auto()
     MARKING = auto()  # picking the grid tangents one after the other
@@ -88,7 +106,7 @@ class GridTool:
         self.state = GridState.IDLE
         self._make_panel = make_panel or self._qt_panel
         self._panel: Panel | None = None
-        self._saved: tuple[list[GridTangent], bool] | None = None  # the points and flag from before a marking session
+        self._saved: SavedGrid | None = None  # the points and flag from before a marking session
         self._moving = 0  # the index of the point being moved
         self.center: float | None = None  # plate voltage where the grid tangent would go (gauge center)
         self._theta: float | None = None  # the gauge's picture angle (None: at right angles to the load line)
@@ -158,7 +176,7 @@ class GridTool:
 
         half = tangent_length(image.height()) / 2
 
-        best: tuple[float, int] | None = None
+        best: NearestHit | None = None
         for index, point in enumerate(self._points()):
             cx, cy = axes.to_image(volts=point.plate_V, ma=self._line().current_at(point.plate_V))
             ux, uy = tangent_direction(axes=axes, slope_mA_per_V=point.slope_mA_per_V)
@@ -166,10 +184,10 @@ class GridTool:
             x1, y1 = view.viewport_point(cx - ux * half, cy - uy * half)
             x2, y2 = view.viewport_point(cx + ux * half, cy + uy * half)
             distance = point_segment_distance(point=here, start=(x1, y1), end=(x2, y2))
-            if distance <= GRID_HIT_PIXELS and (best is None or distance < best[0]):
-                best = (distance, index)
+            if distance <= GRID_HIT_PIXELS and (best is None or distance < best.distance):
+                best = NearestHit(distance=distance, tangent=index)
 
-        return None if best is None else best[1]
+        return None if best is None else best.tangent
 
     # ---- marking
     def start_marking(self) -> None:
@@ -179,7 +197,7 @@ class GridTool:
         if line is None or doc.axes is None or line.visible_part(doc.axes) is None or self.state is not GridState.IDLE:
             return
 
-        self._saved = (list(line.grid_tangents), line.grid_labels_shown)
+        self._saved = SavedGrid(tangents=list(line.grid_tangents), labels_shown=line.grid_labels_shown)
         line.grid_tangents = []
         self.state = GridState.MARKING
         self._reset_gauge()
@@ -486,7 +504,7 @@ class GridTool:
         if answer is None:
             return  # the click is dropped
 
-        grid_V, done = answer
+        grid_V, done = answer.grid_V, answer.done
         new = GridTangent(
                 grid_V=grid_V,
                 plate_V=plate_V,
@@ -506,7 +524,7 @@ class GridTool:
             plate_V: float,
             points: list[GridTangent],
             default: str,
-            extra_button: str | None) -> tuple[float, bool] | None:
+            extra_button: str | None) -> GridAnswer | None:
         """The popup for the grid voltage of the point at plate voltage `plate_V`, up and to the right of it. Returns
         (grid voltage, True if the extra button was used), or None if cancelled."""
         axes = self.host.doc.axes
@@ -515,7 +533,7 @@ class GridTool:
         answer = ask_numbers_or_extra(
                 parent=self.host,
                 title=STR.GRID_POPUP_TITLE,
-                fields=[(STR.GRID_VOLTAGE_FIELD.format(unit=STR.UNIT_VOLT), default)],
+                fields=[NumberField(label=STR.GRID_VOLTAGE_FIELD.format(unit=STR.UNIT_VOLT), text=default)],
                 near=self.host.view.global_point(x, y),
                 clearance=GRID_POPUP_CLEARANCE,
                 check=lambda values: rules.grid_problem(points=points, plate_V=plate_V, grid_V=values[0]),
@@ -524,7 +542,7 @@ class GridTool:
         if answer is None:
             return None
 
-        return answer[0][0], answer[1]
+        return GridAnswer(grid_V=answer.numbers[0], done=answer.used_extra)
 
     def finish(self) -> None:
         """Done (button, Enter or menu): keep the points marked. It needs enough points (below that, only Cancel ends
@@ -699,6 +717,6 @@ class GridTool:
         assert line is not None
         line.grid_tangents = rules.with_point(
                 points=points,
-                point=GridTangent(grid_V=answer[0], plate_V=plate_V, slope_mA_per_V=slope))
+                point=GridTangent(grid_V=answer.grid_V, plate_V=plate_V, slope_mA_per_V=slope))
         self._end_session()
         self.host.commit(message=STR.GRID_MSG_ADDED)

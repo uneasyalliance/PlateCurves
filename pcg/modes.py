@@ -21,7 +21,7 @@ from PySide6.QtCore import QPoint, QPointF
 from .activity import Activity, AllowedOperations, allowed_operations
 from .axis_calibration import AXIS_POINT_NAMES
 from .axis_tool import AxisTool
-from .dialogs import ask_anyway, ask_optional_numbers, show_notice
+from .dialogs import NumberField, ask_anyway, ask_optional_numbers, show_notice
 from .display import Background
 from .filekinds import GRAPH_FILE
 from .electrical_limits import ELECTRICAL_LIMITS, ElectricalLimit
@@ -526,7 +526,7 @@ class GraphMode(EmptyMode):
                     parent=host,
                     title=STR.LIMITS_TITLE,
                     note=STR.LIMITS_NOTE,
-                    fields=[(limit.field_label, "" if value is None else STR.exact(value))
+                    fields=[NumberField(label=limit.field_label, text="" if value is None else STR.exact(value))
                             for limit, value in zip(ELECTRICAL_LIMITS, shown)])
             if entered is None:
                 return

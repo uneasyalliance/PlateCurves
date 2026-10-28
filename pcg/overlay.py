@@ -3,7 +3,7 @@ curve, max voltage line and max current line. Everything is rebuilt from the doc
 OverlayRenderer.redraw()."""
 import math
 from collections.abc import Callable
-from typing import Any
+from typing import Any, NamedTuple
 
 from PySide6.QtCore import (
         QLineF,
@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
         QGraphicsSimpleTextItem)
 
 from . import STR
-from .aliases import Point, Rect
+from .aliases import Line, Point
 from .axis_calibration import AxisCalibration
 from .display import Background, ElementDisplay, Placement
 from .document import Document
@@ -77,6 +77,25 @@ from .style import (
 from .tube_calc import small_signal
 
 
+class DrawnLabel(NamedTuple):
+    """A label among the overlay items."""
+    ref: LabelRef
+    item: QGraphicsSimpleTextItem
+    default: Point  # where it would be unmoved
+
+
+class LabelPlace(NamedTuple):
+    """A drawn label's text item and where it would be unmoved."""
+    item: QGraphicsSimpleTextItem
+    default: Point
+
+
+class TickGeometry(NamedTuple):
+    """Where a tick and its number label go."""
+    line: Line
+    label_at: Point
+
+
 class OverlayRenderer:
     def __init__(self, scene: QGraphicsScene) -> None:
         self.scene = scene
@@ -84,7 +103,7 @@ class OverlayRenderer:
         self.image: QImage | None = None
         self._items: list[QGraphicsItem] = []  # the overlay items now in the scene
         # The labels among them, drawn last on top: which label, its text item, and where it would be unmoved
-        self._labels: list[tuple[LabelRef, QGraphicsSimpleTextItem, Point]] = []
+        self._labels: list[DrawnLabel] = []
         self._load_line_highlighted = False
         self._limit_drawers: dict[str, Callable[[float, ElementDisplay, LabelRef | None], None]] = {
                 POWER.key: self._draw_power_curve,
@@ -193,25 +212,27 @@ class OverlayRenderer:
 
     def _draw_axes(self) -> None:
 
-        def x_geometry(v: float, br: QRectF) -> tuple[Rect, Point]:
+        def x_geometry(v: float, br: QRectF) -> TickGeometry:
             """Tick line and label position for data value `v`; `br` is the label's bounding rectangle."""
             x, y = a.to_image(volts=v, ma=a.y0)
             lx, ly = x + (tick + pad) * xo, y + (tick + pad) * yo
-            line = (x,
-                    y,
-                    x + tick * xo,
-                    y + tick * yo)
-            return line, (lx - br.width() / 2, ly if yo >= 0 else ly - br.height())
+            line = Line(
+                    x1=x,
+                    y1=y,
+                    x2=x + tick * xo,
+                    y2=y + tick * yo)
+            return TickGeometry(line=line, label_at=(lx - br.width() / 2, ly if yo >= 0 else ly - br.height()))
 
-        def y_geometry(v: float, br: QRectF) -> tuple[Rect, Point]:
+        def y_geometry(v: float, br: QRectF) -> TickGeometry:
             """Tick line and label position for data value `v`; `br` is the label's bounding rectangle."""
             x, y = a.to_image(volts=a.x0, ma=v)
             lx, ly = x - (tick + pad) * ux, y - (tick + pad) * uy
-            line = (x,
-                    y,
-                    x - tick * ux,
-                    y - tick * uy)
-            return line, (lx - br.width(), ly - br.height() / 2)
+            line = Line(
+                    x1=x,
+                    y1=y,
+                    x2=x - tick * ux,
+                    y2=y - tick * uy)
+            return TickGeometry(line=line, label_at=(lx - br.width(), ly - br.height() / 2))
 
         a = self._axes()
         pen = cosmetic_pen(color=AXIS_COLOR, width=AXIS_WIDTH)
@@ -263,7 +284,7 @@ class OverlayRenderer:
         default = (tx - br.center().x(), ty - br.center().y())
         t.setPos(default[0] + a.x_title.dx, default[1] + a.x_title.dy)
         self._add_background(item=t, background=a.x_title.background)
-        self._labels.append((X_TITLE_LABEL, t, default))
+        self._labels.append(DrawnLabel(ref=X_TITLE_LABEL, item=t, default=default))
 
         t = self._overlay_text(text=STR.AXIS_Y_UNITS, bold=True)
         br = t.boundingRect()
@@ -274,7 +295,7 @@ class OverlayRenderer:
         default = (cx - br.center().x(), cy - br.center().y())
         t.setPos(default[0] + a.y_title.dx, default[1] + a.y_title.dy)
         self._add_background(item=t, background=a.y_title.background)
-        self._labels.append((Y_TITLE_LABEL, t, default))
+        self._labels.append(DrawnLabel(ref=Y_TITLE_LABEL, item=t, default=default))
 
     def _add_clipped(
             self,
@@ -342,13 +363,13 @@ class OverlayRenderer:
         t.setPos(max(0.0, min(x, w - br.width())), max(0.0, min(y, h - br.height())))
         self._add_background(item=t, background=placement.background)
         if ref is not None:
-            self._labels.append((ref, t, default))
+            self._labels.append(DrawnLabel(ref=ref, item=t, default=default))
         return t
 
     def _draw_ticks(
             self,
             values: list[float],
-            geometry: Callable[[float, QRectF], tuple[Rect, Point]],
+            geometry: Callable[[float, QRectF], TickGeometry],
             extent: Callable[[QRectF], float],
             pen: QPen) -> float:
         """Draw a tick and its number label for each value. geometry(v, label_rect) gives the
@@ -358,9 +379,9 @@ class OverlayRenderer:
         for v in values:
             t = self._overlay_text(text=f"{v:.10g}")
             br = t.boundingRect()
-            line, pos = geometry(v, br)
-            self._overlay_line(*line, pen)
-            t.setPos(*pos)
+            tick = geometry(v, br)
+            self._overlay_line(*tick.line, pen)
+            t.setPos(*tick.label_at)
             biggest = max(biggest, extent(br))
         return biggest
 
@@ -684,17 +705,17 @@ class OverlayRenderer:
         margin around the text counts, as far as the background reaches."""
         pad = self._font_px() * LABEL_BACKGROUND_PAD
         point = QPointF(*scene_point)
-        for ref, item, _ in reversed(self._labels):
-            if item.boundingRect().adjusted(-pad, -pad, pad, pad).contains(item.mapFromScene(point)):
-                return ref
+        for label in reversed(self._labels):
+            if label.item.boundingRect().adjusted(-pad, -pad, pad, pad).contains(label.item.mapFromScene(point)):
+                return label.ref
 
         return None
 
-    def label_geometry(self, ref: LabelRef) -> tuple[QGraphicsSimpleTextItem, Point] | None:
+    def label_geometry(self, ref: LabelRef) -> LabelPlace | None:
         """The text item of a drawn label and where it would be if it were not moved (x, y), or None if the label
         is not drawn."""
-        for found, item, default in self._labels:
-            if found == ref:
-                return item, default
+        for label in self._labels:
+            if label.ref == ref:
+                return LabelPlace(item=label.item, default=label.default)
 
         return None

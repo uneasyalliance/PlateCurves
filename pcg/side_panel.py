@@ -7,6 +7,8 @@ tangents are marked, the grid tangent panel; with neither it shows a hint for wh
 are not here: they go to the status line."""
 from __future__ import annotations
 
+from typing import NamedTuple
+
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
@@ -18,7 +20,7 @@ from PySide6.QtWidgets import (
         QVBoxLayout,
         QWidget)
 
-from .graph_data import Groups, Info
+from .graph_data import Group, Groups, Info
 from .info_icon import ICON_SIZE, InfoIcon
 
 SIDE_PANEL_WIDTH = 340
@@ -34,6 +36,18 @@ SIDE_STYLE = (
         f"QLabel#heading {{ color: {HEADING_COLOR}; font-size: 14px; }}"
         "QLabel#cell { color: #222222; font-size: 14px; }"
         "QLabel#prompt { color: #222222; }")
+
+
+class RowLabels(NamedTuple):
+    """The two labels of a readout row."""
+    name: QLabel
+    value: QLabel
+
+
+class TableLabels(NamedTuple):
+    """The labels of a readout group: its heading and its rows."""
+    heading: QLabel
+    rows: list[RowLabels]
 
 
 def _section(name: str, body: QWidget) -> QScrollArea:
@@ -71,7 +85,7 @@ class SidePanel(QWidget):
         self._groups: Groups = []
         self._info: Info = {}
         self._icons: list[InfoIcon] = []
-        self._tables: list[tuple[QLabel, list[tuple[QLabel, QLabel]]]] = []
+        self._tables: list[TableLabels] = []
 
         self._instructions_body = QWidget()
         self._instructions = QVBoxLayout(self._instructions_body)
@@ -107,7 +121,7 @@ class SidePanel(QWidget):
             return
 
         same_rows = self._same_rows(groups, info)
-        self._groups = [(heading, list(rows)) for heading, rows in groups]
+        self._groups = [Group(heading=group.heading, rows=list(group.rows)) for group in groups]
         self._info = dict(info)
         if same_rows:
             self._update_in_place()
@@ -166,10 +180,10 @@ class SidePanel(QWidget):
                     row.addWidget(gap)
 
                 rows_layout.addLayout(row)
-                cells.append((name_label, value_label))
+                cells.append(RowLabels(name=name_label, value=value_label))
             stack.addWidget(table)
             layout.addWidget(group)
-            self._tables.append((heading_label, cells))
+            self._tables.append(TableLabels(heading=heading_label, rows=cells))
         layout.addStretch(1)
 
     def _same_rows(self, groups: Groups, info: Info) -> bool:
@@ -183,19 +197,19 @@ class SidePanel(QWidget):
     def _update_in_place(self) -> None:
         """Put the new values and explanations into the labels and icons that are there."""
         icons = iter(self._icons)
-        for (_, rows), (_, cells) in zip(self._groups, self._tables):
-            for (name, value), (_, value_label) in zip(rows, cells):
-                if value_label.text() != value:
-                    value_label.setText(value)
+        for (_, rows), table in zip(self._groups, self._tables):
+            for (name, value), labels in zip(rows, table.rows):
+                if labels.value.text() != value:
+                    labels.value.setText(value)
                 if name in self._info:
                     next(icons).text = self._info[name]
 
     def readout_groups(self) -> Groups:
         """What the readout shows, read back from its labels: (heading, rows of (name, value))."""
         groups: Groups = []
-        for heading, cells in self._tables:
-            rows = [(name.text(), value.text()) for name, value in cells]
-            groups.append((heading.text(), rows))
+        for table in self._tables:
+            rows = [(labels.name.text(), labels.value.text()) for labels in table.rows]
+            groups.append(Group(heading=table.heading.text(), rows=rows))
         return groups
 
     def readout_info_icons(self) -> Info:
@@ -204,8 +218,8 @@ class SidePanel(QWidget):
 
     def readout_headings_bold(self) -> bool:
         """True if every heading is bold and no table cell is."""
-        headings = [heading for heading, _ in self._tables]
-        cells = [cell for _, pairs in self._tables for pair in pairs for cell in pair]
+        headings = [table.heading for table in self._tables]
+        cells = [cell for table in self._tables for labels in table.rows for cell in labels]
         return all(heading.font().bold() for heading in headings) and not any(cell.font().bold() for cell in cells)
 
     # ------------------------------------------------- the instructions

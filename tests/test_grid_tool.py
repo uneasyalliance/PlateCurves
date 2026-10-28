@@ -12,6 +12,7 @@ from pcg import STR
 from pcg.grid_geometry import tangent_direction, tangent_length
 import pcg.gauge_geometry as gg
 import pcg.grid_tool as gt
+from pcg.dialogs import NumbersAnswer
 from pcg.axis_calibration import AxisCalibration as AC
 from pcg.document import Document
 from pcg.load_line_model import GridTangent, LoadLine
@@ -96,10 +97,10 @@ answers = []  # what the popup answers, in order: (value, used_extra) or None
 
 
 def fake_popup(parent, title, fields, near, clearance, check, extra_button=None, **kw):
-    asked.append((fields[0][1], check, extra_button, near, clearance, title, parent))
+    asked.append((fields[0].text, check, extra_button, near, clearance, title, parent))
     probes.append({value: check([value]) for value in (1.0, -1.0, -1.5, -3.0, -5.0)})  # (while the popup is open)
     answer = answers.pop(0)
-    return None if answer is None else ([answer[0]], answer[1])
+    return None if answer is None else NumbersAnswer(numbers=[answer[0]], used_extra=answer[1])
 
 
 gt.ask_numbers_or_extra = fake_popup
