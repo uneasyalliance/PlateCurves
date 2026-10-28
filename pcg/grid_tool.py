@@ -483,11 +483,21 @@ class GridTool:
 
     def _show_center(self) -> None:
         """A new grid voltage tangent starts: the view slides (at its zoom) to put the first guess in the middle."""
+        spot = self.center_in_scene()
+        if spot is not None:
+            self.host.center_view_on(spot)
+
+    def center_in_scene(self) -> Point | None:
+        """The gauge's pin on the image (None when there is no gauge position)."""
         axes, line = self.host.doc.axes, self.host.doc.load_line
         if self.center is None or axes is None or line is None:
-            return
+            return None
 
-        self.host.center_view_on(axes.to_image(volts=self.center, ma=line.current_at(self.center)))
+        return axes.to_image(volts=self.center, ma=line.current_at(self.center))
+
+    def zoom_pivot(self) -> Point | None:
+        """What the menu zoom commands keep still: the gauge's pin while a tangent is being marked, added or moved."""
+        return self.center_in_scene() if self.active else None
 
     def _next_center(self) -> float | None:
         """Where the pin of the next grid tangent of a marking session starts: FIRST_GUESS along the visible load line

@@ -227,10 +227,11 @@ class GraphView(QGraphicsView):
         """Current zoom relative to the original image size (1.0 = original pixels)."""
         return self.transform().m11()
 
-    def zoom_by(self, factor: float) -> None:
+    def zoom_by(self, factor: float, pivot: Point | None = None) -> None:
         """Zoom by a factor. The zoom limits are ZOOM_MIN .. ZOOM_MAX times the baseline size.
         A step that crosses a limit is applied in full, but once a limit has been exceeded
-        no further zooming in that direction is allowed."""
+        no further zooming in that direction is allowed. With a `pivot` (a scene point) that spot stays where it is on
+        the screen (first brought to the middle if it is out of view); otherwise the pointer's spot stays."""
         self.stop_animation()
         current = self.zoom_scale()
         if current <= 0:
@@ -244,7 +245,22 @@ class GraphView(QGraphicsView):
         if factor < 1 and current < lo * (1 - eps):
             return  # already beyond the shrink limit
 
+        if pivot is None:
+            self.scale(factor, factor)
+            return
+
+        spot = QPointF(pivot[0], pivot[1])
+        if not self.viewport().rect().contains(self.mapFromScene(spot)):
+            self.centerOn(spot)
+
+        before = self.viewportTransform().map(spot)  # (not mapFromScene: that rounds to whole pixels)
+        self.setTransformationAnchor(QGraphicsView.ViewportAnchor.NoAnchor)
         self.scale(factor, factor)
+        self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
+        after = self.viewportTransform().map(spot)
+        bar_x, bar_y = self.horizontalScrollBar(), self.verticalScrollBar()
+        bar_x.setValue(bar_x.value() + round(after.x() - before.x()))
+        bar_y.setValue(bar_y.value() + round(after.y() - before.y()))
 
     def fit_item(self, item: QGraphicsItem) -> None:
         """Fit an item to the window, ignoring the zoom limits."""

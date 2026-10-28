@@ -821,5 +821,22 @@ assert win4.mode_id == ModeId.EMPTY and top_menus(win4) == {"File", "Help"}, top
 assert win4.side_panel.hint() == STR.HINT_NO_FILE
 print("close: ok")
 
+# menu zoom keeps a scene point still on the screen
+from PySide6.QtCore import QPointF as _QPointF
+
+win4.show()
+win4.open_file(IMAGE_FILE, image_path)  # (the window was emptied above)
+settle()
+picture = win4.image_item.sceneBoundingRect()
+spot = (picture.left() + picture.width() * 0.3, picture.top() + picture.height() * 0.3)
+win4.view.scale(6.0, 6.0)  # zoomed in so the picture overflows the view: a small picture is centered, not scrolled
+win4.view.centerOn(_QPointF(*spot))
+before = win4.view.viewportTransform().map(_QPointF(*spot))
+win4.view.zoom_by(1.25, pivot=spot)
+after = win4.view.viewportTransform().map(_QPointF(*spot))
+moved = abs(after.x() - before.x()), abs(after.y() - before.y())
+assert max(moved) < 1.5, (before, after, win4.view.viewport().size(), picture)
+print("zoom pivot: ok")
+
 assert not boxes, boxes
 print("ALL OK")

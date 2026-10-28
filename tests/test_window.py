@@ -422,3 +422,13 @@ w.set_mode(S.GRAPH)  # leaving a mode ends it too
 assert w.f.prompts[-1] == ""
 print("side panel: ok")
 print("ALL OK")
+
+
+# ================================================================ menu zoom pivots on what the mode names
+w = make_window()
+zooms = []
+w.view.zoom_by = lambda factor, pivot=None: zooms.append((factor, pivot))
+w.zoom_in()
+w.mode.zoom_pivot = lambda: (12.0, 34.0)
+w.zoom_out()
+assert zooms == [(mw.MENU_ZOOM_STEP, None), (1 / mw.MENU_ZOOM_STEP, (12.0, 34.0))], zooms

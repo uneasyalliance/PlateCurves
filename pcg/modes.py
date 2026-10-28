@@ -164,6 +164,10 @@ class EmptyMode:
         """Space + scroll: turns the tangent gauge. Returns True if it was used."""
         return False
 
+    def zoom_pivot(self) -> Point | None:
+        """The scene point the menu and keyboard zoom commands keep still (None: the pointer, as for the wheel)."""
+        return None
+
     def hover(self, scene_pt: QPointF) -> str | None:
         """The pointer moved over the image. Returns the tooltip text, or None for no tooltip."""
         return None
@@ -693,6 +697,9 @@ class GraphMode(EmptyMode):
 
     def gauge_wheel(self, notches: float, fast: bool = False) -> bool:
         return self.grid_tool.wheel(notches, fast)
+
+    def zoom_pivot(self) -> Point | None:
+        return self.grid_tool.zoom_pivot()
 
     # ---- the load line and what hangs on it
     def _grid_tangent_entries(self, here: Point, tick: int) -> list[MenuEntry | None]:

@@ -314,10 +314,10 @@ class MainWindow(QMainWindow):
             self.view.fit_item(self.image_item)
 
     def zoom_in(self) -> None:
-        self.view.zoom_by(MENU_ZOOM_STEP)
+        self.view.zoom_by(MENU_ZOOM_STEP, pivot=self.mode.zoom_pivot())
 
     def zoom_out(self) -> None:
-        self.view.zoom_by(1 / MENU_ZOOM_STEP)
+        self.view.zoom_by(1 / MENU_ZOOM_STEP, pivot=self.mode.zoom_pivot())
 
     def show_about(self) -> None:
         QMessageBox.about(

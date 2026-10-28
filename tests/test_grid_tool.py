@@ -411,8 +411,12 @@ tool = h.mode.grid_tool
 check(h.mode.grid_gauge() is None, "no gauge when idle")
 h.mode.hover(PF(*at(120.0)))
 check(h.mode.grid_gauge() is None, "still none: nothing is being picked")
+check(h.mode.zoom_pivot() is None, "no pivot when idle: the menu zoom uses the pointer")
 tool.start_move(1)
 check(h.mode.grid_gauge().center_plate_V == base_points_center(h, 1), "a move starts at the point")
+pivot = h.mode.zoom_pivot()
+check(pivot is not None and pivot == h.doc.axes.to_image(
+        volts=tool.center, ma=h.doc.load_line.current_at(tool.center)), "menu zoom pivots on the pin")
 redraws = h.redraws
 h.mode.hover(PF(*at(170.0)))
 check(abs(h.mode.grid_gauge().center_plate_V - 150.0) < 0.01 and h.redraws == redraws, "no engage key: no effect")
