@@ -25,6 +25,8 @@ LOAD_LINE_GLOW_LAYERS = 8
 LOAD_LINE_GLOW_WIDTHS = tuple(
         LOAD_LINE_WIDTH + 2 * LOAD_LINE_GLOW_REACH * (LOAD_LINE_GLOW_LAYERS - i) / LOAD_LINE_GLOW_LAYERS
         for i in range(LOAD_LINE_GLOW_LAYERS))  # 10 down to 3 pixels
+OPERATING_BAND_WIDTH = 4 * LOAD_LINE_WIDTH  # screen pixels: the part of the load line the operating point is on
+OPERATING_BAND_COLOR = QColor(30, 115, 255, 90)  # the load line's blue, translucent
 OPERATING_DOT_DIAMETER = 3 * LOAD_LINE_WIDTH  # screen pixels: the operating point, a dot in the load line's color
 OPERATING_DOT_RING_WIDTH = 1.5  # screen pixels: the white ring around the dot while the load line is highlighted
 OPERATING_DOT_RING_COLOR = QColor(255, 255, 255)

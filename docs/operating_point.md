@@ -25,6 +25,14 @@
     unavailable for such a line (`LoadLineTool.operating_chosen()`), the idle hint is `HINT_LOAD_LINE_RK`, and the
     readout shows Rk once, in the Load Line group (the calculated Rk row is left out of Small-Signal Values).
     Stages with fixed bias and an unbypassed Rk are not covered: draw them with "Resistor Loaded".
+  - *The band.* While a line with Rk has no calculated point yet, `operating_params.possible_span(line)` gives the
+    part of the line (plate voltages) the point must be on, and the overlay draws it under the line as a wide
+    translucent stroke (`OPERATING_BAND_WIDTH` = 4 line widths, `OPERATING_BAND_COLOR`, z `Z_LOAD_LINE_GLOW`); the idle
+    hint is `HINT_LOAD_LINE_RK_BAND` then. Rk = -Ec / Ib rises to the right and |Ec| grows to the right (the tangents'
+    order rule), so a tangent with r = -Ec / Ib below Rk puts the solution to its right and no further than where
+    Ib = |Ec| / Rk, one above Rk to its left and no nearer than that. The span is the overlap of the limits of all the
+    tangents (so it narrows with each one); none for no usable tangent (Ib 0 says nothing) or contradicting ones. Once
+    the point can be calculated it is shown and the band is not. Nothing of it is stored.
   - The grid tangents are crossings of one specific line, so a changed line cannot keep them. Lines are never edited:
     drawing again replaces the line, and if the old one has an operating point or grid tangents the user is asked
     first (`LoadLineTool._replace_allowed`, `ask_anyway` with Replace / Keep line; asked after the values popup's OK).

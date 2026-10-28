@@ -3,7 +3,7 @@ import math
 
 from helpers import Checks
 from pcg.load_line_model import GridTangent, LoadLine
-from pcg.operating_params import Parameter, available, plate_V_for, value_range
+from pcg.operating_params import Parameter, available, plate_V_for, possible_span, value_range
 from pcg.tube_calc import small_signal
 
 check = Checks()
@@ -70,5 +70,40 @@ allpos = LoadLine.resistor(ra_kohm=20.0, b_plus_v=300.0)
 allpos.grid_tangents = [GridTangent(grid_V=2.0, plate_V=100.0, slope_mA_per_V=0.1),
                         GridTangent(grid_V=1.0, plate_V=180.0, slope_mA_per_V=0.1)]
 check(not available(allpos) and zero_grid_V(allpos) is None, "no negative grid voltage at all")
+
+# the span an operating point with a cathode resistor must be in while it can't be calculated
+# (Ra 2 k, Rk 0.1 k, B+ 300 V:
+# Ib = (300 - Eb) / 2.1 mA)
+rk_line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0, rk_kohm=0.1)
+check(possible_span(rk_line) is None, "no tangents: no span")
+rk_line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1)]  # r = 2 / 95.2 mA: below Rk
+span = possible_span(rk_line)
+check(span is not None and span.low == 100.0 and math.isclose(span.high, 300 - 20 * 2.1), span)  # to Ib = 2 / 0.1 mA
+rk_line.grid_tangents = [GridTangent(grid_V=-6.0, plate_V=260.0, slope_mA_per_V=0.1)]  # r = 6 / 19 mA: above Rk
+span = possible_span(rk_line)
+check(span is not None and span.high == 260.0 and math.isclose(span.low, 300 - 60 * 2.1), span)  # from Ib = 6 / 0.1
+rk_line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1),
+                         GridTangent(grid_V=-3.0, plate_V=140.0, slope_mA_per_V=0.1)]
+span = possible_span(rk_line)
+check(rk_line.operating_V() is None and span is not None, "two tangents, both left of the solution: no point yet")
+check(span.low == 140.0 and math.isclose(span.high, 300 - 30 * 2.1), "each tangent narrows the span: " + str(span))
+rk_line.grid_tangents.append(GridTangent(grid_V=-6.0, plate_V=260.0, slope_mA_per_V=0.1))
+check(rk_line.operating_V() is not None and possible_span(rk_line) is None, "calculated: the point replaces the span")
+solved = rk_line.operating_V()
+rk_line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1)]
+span = possible_span(rk_line)
+check(span.low <= solved <= span.high, "the span contains the solution")
+rk_line.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=250.0, slope_mA_per_V=0.1),
+                         GridTangent(grid_V=-8.0, plate_V=150.0, slope_mA_per_V=0.1)]
+check(possible_span(rk_line) is None, "tangents that contradict each other: no span")
+rk_line.grid_tangents = [GridTangent(grid_V=1.0, plate_V=100.0, slope_mA_per_V=0.1)]  # a grid above zero: to the right
+span = possible_span(rk_line)
+check(span is not None and span.low == 100.0 and span.high == 300.0, span)
+rk_line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=300.0, slope_mA_per_V=0.1)]  # no plate current: unusable
+check(possible_span(rk_line) is None, "a tangent at B+ says nothing")
+plain = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
+plain.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1)]
+constant = LoadLine.constant_current(current_ma=5.0)
+check(possible_span(plain) is None and possible_span(constant) is None, "no Rk, no span")
 
 check.finish()

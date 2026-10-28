@@ -12,7 +12,7 @@ import pcg.overlay as ov
 from pcg.axis_calibration import AxisCalibration as AC
 from pcg import STR
 from pcg.document import Document
-from pcg.load_line_model import LoadLine
+from pcg.load_line_model import GridTangent, LoadLine
 
 
 def tag_v(volts):
@@ -185,6 +185,22 @@ assert r._load_line_highlighted is True and sum(1 for c, w in pens if c is ov.LO
 pens.clear()
 r.redraw(doc=doc, image=r.image, axes_forced=False)
 assert r._load_line_highlighted is False and not any(c is ov.LOAD_LINE_GLOW_COLOR for c, w in pens)
+# the band the operating point of a line with a cathode resistor must be in, under the line, only while it is unknown
+band_line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0, rk_kohm=0.1)
+band_doc = Document(axes=level, load_line=band_line)
+r._load_line_highlighted = False
+pens.clear()
+drawn(r._draw_load_line, band_doc)
+assert pens == [(ov.LOAD_LINE_COLOR, 2)], "no tangents: no band"
+band_line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1)]
+pens.clear()
+drawn(r._draw_load_line, band_doc)
+assert pens == [(ov.OPERATING_BAND_COLOR, ov.OPERATING_BAND_WIDTH), (ov.LOAD_LINE_COLOR, 2)], pens  # band, then line
+band_line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1),
+                           GridTangent(grid_V=-6.0, plate_V=260.0, slope_mA_per_V=0.1)]
+pens.clear()
+drawn(r._draw_load_line, band_doc)
+assert pens == [(ov.LOAD_LINE_COLOR, 2)], "the point can be calculated: no band"
 ov.cosmetic_pen = real_pen
 print("load line highlight: ok")
 
@@ -394,7 +410,6 @@ assert r.label_geometry(limit_label("voltage")) is None  # not drawn
 print("label hit test: ok")
 
 # grid voltage tangents and labels, and the operating dot (drawn while they are marked too)
-from pcg.load_line_model import GridTangent
 from pcg.gauge_geometry import Gauge
 from pcg.grid_geometry import tangent_direction, tangent_length
 

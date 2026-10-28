@@ -40,9 +40,12 @@ from .gauge_geometry import Gauge
 from .grid_geometry import label_style, tangent_direction, tangent_length
 from .labels import LOAD_LINE_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL, LabelRef, limit_label
 from .load_line_model import LoadLine
+from .operating_params import possible_span
 from .style import (
         AXIS_COLOR,
         AXIS_WIDTH,
+        OPERATING_BAND_COLOR,
+        OPERATING_BAND_WIDTH,
         OPERATING_DOT_DIAMETER,
         OPERATING_DOT_RING_COLOR,
         OPERATING_DOT_RING_WIDTH,
@@ -414,6 +417,15 @@ class OverlayRenderer:
                         z=Z_LOAD_LINE_GLOW,
                         make_child=lambda parent: QGraphicsLineItem(QLineF(p1, p2), parent),
                         pen=cosmetic_pen(color=LOAD_LINE_GLOW_COLOR, width=width))
+        span = possible_span(ll)
+        if span is not None:  # the operating point is on this part (it can't be calculated yet): a wide pale stroke
+            band_start = QPointF(*a.to_image(volts=span.low, ma=ll.current_at(span.low)))
+            band_end = QPointF(*a.to_image(volts=span.high, ma=ll.current_at(span.high)))
+            self._add_clipped(
+                    clip=self._plot_clip_polygon(),
+                    z=Z_LOAD_LINE_GLOW,
+                    make_child=lambda parent: QGraphicsLineItem(QLineF(band_start, band_end), parent),
+                    pen=cosmetic_pen(color=OPERATING_BAND_COLOR, width=OPERATING_BAND_WIDTH))
         self._add_clipped(
                 clip=self._plot_clip_polygon(),
                 z=Z_LINE,

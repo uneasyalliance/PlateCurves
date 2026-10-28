@@ -37,4 +37,10 @@ rk_line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0, rk_kohm=0.05)
 check(idle_hint(Document(axes=cal, load_line=rk_line), image_open=True) == STR.HINT_LOAD_LINE_RK, "Rk: calculated")
 check(STR.HINT_LOAD_LINE_RK != STR.HINT_LOAD_LINE, "its own hint")
 
+rk_line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1)]
+check(idle_hint(Document(axes=cal, load_line=rk_line), image_open=True) == STR.HINT_LOAD_LINE_RK_BAND, "the band")
+rk_line.grid_tangents.append(GridTangent(grid_V=-6.0, plate_V=260.0, slope_mA_per_V=0.1))
+rk_line.rk_kohm = 0.1
+check(idle_hint(Document(axes=cal, load_line=rk_line), image_open=True) == STR.HINT_LOAD_LINE_RK, "the point")
+
 check.finish()

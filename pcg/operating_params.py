@@ -180,6 +180,39 @@ def plate_V_for(line: LoadLine, parameter: Parameter, value: float) -> float | N
     return None if refused(line, plate_V) else plate_V
 
 
+def possible_span(line: LoadLine) -> Span | None:
+    """Where the operating point of a line with a cathode resistor must be while it can't be calculated yet: the
+    lowest and highest plate voltage it can have, from the grid tangents so far (None for any other line, once it can
+    be calculated, with no usable tangent, or if the tangents contradict each other).
+
+    Going right along the line Ib falls, so Rk = -Ec / Ib rises and |Ec| grows (the tangents are in that order, see
+    grid_rules). For a tangent with r = -Ec / Ib below Rk the solution is to its right, and there |Ec| = Rk * Ib is
+    less than Rk * Ib of the tangent: its plate current is between |Ec| / Rk and the tangent's. A tangent with r above
+    Rk limits the other way. The span is where all the tangents' limits overlap; every tangent narrows it."""
+    if not line.has_cathode_resistor() or bias_plate_V(line) is not None:
+        return None
+
+    low, high = 0.0, line.b_plus_v
+    used = False
+    for tangent in line.grid_tangents:
+        current = line.current_at(tangent.plate_V)
+        if current <= 0:
+            continue
+
+        used = True
+        other_end = line.volts_at_ma(max(-tangent.grid_V, 0.0) / line.rk_kohm)  # (where Ib = |Ec| / Rk)
+        ratio = -tangent.grid_V / current
+        if ratio <= line.rk_kohm:
+            low, high = max(low, tangent.plate_V), min(high, other_end)
+        if ratio >= line.rk_kohm:
+            low, high = max(low, other_end), min(high, tangent.plate_V)
+
+    if not used or low > high + EDGE_TOLERANCE:
+        return None
+
+    return Span(low=low, high=max(low, high))
+
+
 def bias_plate_V(line: LoadLine) -> float | None:
     """The plate voltage of a line with a cathode resistor where -Ec = Rk * Ib (its operating point), or None when
     the grid tangents don't allow it (too few, or none that run past the solution)."""

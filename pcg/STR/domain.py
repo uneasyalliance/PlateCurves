@@ -36,6 +36,8 @@ HINT_NO_FILE = "Open a graph, a graph template, or plate curve graph image"
 HINT_NO_AXES = "Define graph axes"
 HINT_AXES = "Draw a load line or define electrical limits"
 HINT_LOAD_LINE = "Mark grid voltage tangents, choose operating point, or define electrical limits"
+HINT_LOAD_LINE_RK_BAND = (
+        "The operating point is on the highlighted part of the line. Mark a grid voltage tangent on each side of it.")
 HINT_LOAD_LINE_RK = "Mark grid voltage tangents to find the operating point, or define electrical limits"
 
 # ---- Load Line menu and right-click menu: the load line
