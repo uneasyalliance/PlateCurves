@@ -106,6 +106,11 @@ def graph_states(win):
         for a in win.menus._graph_menu.actions()]
 
 
+def general_states(win):
+    """The general right-click menu: the Graph menu's items, a separator and "Add label here..." (axes defined)."""
+    return graph_states(win) + [None, (STR.LABEL_ADD, True, None)]
+
+
 def top_menus(win):
     return {a.text().replace("&", "") for a in win.menuBar().actions()}
 
@@ -214,10 +219,10 @@ far_pos = win.view.viewport().mapToGlobal(win.view.mapFromScene(QPointF(a.ox, a.
 name = AXIS_POINT_NAMES["origin"]
 assert menus_seen[-1] == [f"Edit {name}", f"Select new {name}"], menus_seen  # only the point's commands
 win._show_context_menu(far_pos)  # outside the circle: the general menu, identical to the Graph menu
-assert menu_states[-1] == graph_states(win), (menu_states[-1], graph_states(win))
+assert menu_states[-1] == general_states(win), (menu_states[-1], general_states(win))
 assert menus_seen[-1] == [
         STR.AXES_SHOW, STR.LIMITS_EDIT, limit_text("show", "power"), limit_text("show", "voltage"),
-        limit_text("show", "current"), STR.LABELS_ALL_BACKGROUNDS], menus_seen
+        limit_text("show", "current"), STR.LABELS_ALL_BACKGROUNDS, STR.LABEL_ADD], menus_seen
 print("hover circle and context menu: ok")
 
 # ================================================================ Select new (X point), with a real click
@@ -247,7 +252,7 @@ assert items[limit_text("show", "power")].isEnabled() and items[limit_text("show
 win.toggle_limit_visible(CURRENT)
 assert not CURRENT.visible(win.doc) and not graph_items(win)[limit_text("show", "current")].isChecked()
 win._show_context_menu(far_pos)
-assert menu_states[-1] == graph_states(win)
+assert menu_states[-1] == general_states(win), (menu_states[-1], general_states(win))
 win.remove_limit(CURRENT)
 win.remove_limit(POWER)
 assert CURRENT.value(win.doc) is None and POWER.value(win.doc) is None
@@ -294,7 +299,7 @@ assert menus_seen[-1] == [
 win.mode.context_menu_entries(on_line)[1].slot()  # Show max voltage label
 assert STR.LIMIT_TAG_VOLTAGE.format(volts=STR.volts(150)) in label_texts(win)
 win._show_context_menu(far_pos)
-assert menu_states[-1] == graph_states(win)  # elsewhere: the general menu
+assert menu_states[-1] == general_states(win)  # elsewhere: the general menu
 win.mode.set_all_label_backgrounds(Background.TRANSPARENT)
 
 # the real number popup: a value that is completely off the graph is warned about and can't be accepted
