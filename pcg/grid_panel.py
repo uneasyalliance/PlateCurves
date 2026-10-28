@@ -37,7 +37,7 @@ PANEL_HELPS = {
         ADD: STR.GRID_PANEL_HELP_ADD,
         MOVE: STR.GRID_PANEL_HELP_MOVE}
 PANEL_NOTES = {
-        MARK: STR.GRID_PANEL_NOTE_MARK.format(key=COMMAND_KEY, requirement=STR.GRID_REQUIREMENT),
+        MARK: STR.GRID_PANEL_NOTE_MARK.format(key=COMMAND_KEY),
         ADD: STR.GRID_PANEL_NOTE,
         MOVE: STR.GRID_PANEL_NOTE}
 # The table's columns: (head, step buttons (glyph, kind, direction), keys, mouse)
@@ -188,6 +188,6 @@ class GridPanel(QFrame):
 
     def set_done(self, enabled: bool, hint: str) -> None:
         """Done is on or off (it needs 2 points, counting the line if it was adjusted), and `hint` says what it will do
-        with the line."""
+        with the line; the rule for the calculations is written under it."""
         self._done.setEnabled(enabled)
-        self._hint.setText(hint)
+        self._hint.setText(STR.GRID_PANEL_HINT.format(hint=hint, requirement=STR.GRID_PANEL_REQUIREMENT))

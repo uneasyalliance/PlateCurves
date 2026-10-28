@@ -37,7 +37,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   (`_take_back_last`; its grid voltage is the popup's first text when it is accepted again); with nothing placed it
   cancels the session without a question. Done with an operating point that
   is not between two tangents asks `STR.GRID_OPERATING_BETWEEN` with the buttons "Done" and "Continue adding" (the
-  default). The panel's note says `STR.GRID_REQUIREMENT`. Placing the operating point (any way) where it is not
+  default). The panel says the rule under its Done hint (`STR.GRID_PANEL_REQUIREMENT`); the idle hint uses `STR.GRID_REQUIREMENT`. Placing the operating point (any way) where it is not
   between two tangents (when tangents exist) is allowed, with an OK-only notice (`LoadLineTool.set_operating_point`).
   Moving, adding or removing tangents never asks: whenever the operating point is not between two tangents the idle
   hint (information panel) is `STR.GRID_REQUIREMENT` instead of the usual hint (`idle_hint`). Files with fewer
@@ -68,7 +68,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   floats over the graph, so it needs no placement code. It still passes the keyboard to the view (`view` is its focus
   proxy and its buttons take no focus). The old status line prompts for marking are gone: the panel carries them.
   `show_panel(count, kind)` with kind `MARK` / `ADD` / `MOVE` sets its own title and help text; marking has Done
-  (`set_done(enabled, hint)`: enabled from 2 points on, counting an adjusted gauge), Cancel (always enabled), Accept, the "Points marked" count and a hint line ("Done will place this tangent." for an adjusted gauge, "Done will skip this tangent." for a first guess, "Done needs 2 tangents, each adjusted to a curve" while Done is disabled); adding and moving have only Cancel and Accept. The gauge is drawn dashed (even dashes) while it is only a guess and solid once adjusted (`Gauge.adjusted`).
+  (`set_done(enabled, hint)`: enabled from 2 points on, counting an adjusted gauge), Cancel (always enabled), Accept, the "Points marked" count and a hint line ("Done will place this tangent." for an adjusted gauge, "Done will skip this tangent." for a first guess, "Done needs 2 tangents, each adjusted to a curve" while Done is disabled), then, always, the rule for the calculations on a second line (`STR.GRID_PANEL_REQUIREMENT`; the panel's notes above keep only Shift, Accept and Done); adding and moving have only Cancel and Accept. The gauge is drawn dashed (even dashes) while it is only a guess and solid once adjusted (`Gauge.adjusted`).
 - The panel is a table: columns Slide | Turn; rows Panel (step buttons), Keys, Mouse ("click or drag" | "hold Space,
   scroll"). Accept is the default button and is always enabled (problems are shown in popups, see ACCEPT below). Look: no frame or title bar (the section behind it is the background), system buttons (a
   stylesheet on a button flattens it). Its height is whatever the layout needs; the instructions section scrolls if it

@@ -393,7 +393,9 @@ GRID_PANEL_HELP_ADD = (
         "Move and turn the line to be tangent to the grid voltage curve, then accept and enter grid voltage.")
 GRID_PANEL_HELP_MOVE = (
         "Move and turn the line to be tangent to the grid voltage curve, then accept.")
-GRID_PANEL_NOTE_MARK = "Shift: 10 times as much.\nAccept: Enter or Accept. Done: {key} + Enter.\n{requirement}"
+GRID_PANEL_NOTE_MARK = "Shift: 10 times as much.\nAccept: Enter or Accept. Done: {key} + Enter."
+GRID_PANEL_REQUIREMENT = "Calculations need the operating point between 2 tangents."
+GRID_PANEL_HINT = "{hint}\n{requirement}"
 GRID_PANEL_NOTE = "Shift: 10 times as much.\nAccept: Enter or Accept."
 GRID_PANEL_SLIDE = "Slide"
 GRID_PANEL_TURN = "Turn"

@@ -632,7 +632,7 @@ assert sorted(b.text() for b in buttons) == sorted(
     ["\u25c0", "\u25b6", "\u21ba", "\u21bb", STR.BTN_CANCEL, STR.BTN_DONE, STR.BTN_ACCEPT])
 assert panel.findChild(QPushButton, "cancel").isVisible() and panel.findChild(QPushButton, "cancel").isEnabled()
 assert not panel.findChild(QPushButton, "done").isEnabled()  # (Done needs 2 points)
-assert STR.GRID_REQUIREMENT in "".join(label.text() for label in panel.findChildren(QLabel))
+assert STR.GRID_PANEL_REQUIREMENT in "".join(label.text() for label in panel.findChildren(QLabel))
 assert all(b.focusPolicy() == Qt.FocusPolicy.NoFocus for b in buttons)
 assert QApplication.focusWidget() is win3.view  # the keyboard is with the view from the start
 assert [b.text() for b in buttons if b.isDefault()] == [STR.BTN_ACCEPT]
@@ -707,12 +707,13 @@ QTest.keyClick(win3.view, Qt.Key.Key_Down, Qt.KeyboardModifier.ControlModifier) 
 assert abs(gauge_tool.gauge().theta - theta3) < 1e-6
 # one point placed and the gauge moved and turned: that makes 2, so Done is enabled (and Cancel always is)
 assert panel.findChild(QPushButton, "done").isEnabled() and panel.findChild(QPushButton, "cancel").isEnabled()
-assert gauge_tool.gauge().adjusted and panel._hint.text() == STR.GRID_HINT_DONE_PLACES
+assert gauge_tool.gauge().adjusted and panel._hint.text().startswith(STR.GRID_HINT_DONE_PLACES)
+assert panel._hint.text().endswith(STR.GRID_PANEL_REQUIREMENT)
 QTest.keyClick(win3, Qt.Key.Key_Escape)  # Esc puts the moved and turned gauge back first
 settle()
 assert gauge_tool.active and not gauge_tool.touched() and panel.isVisible() and len(line.grid_tangents) == 1
 assert not panel.findChild(QPushButton, "done").isEnabled()  # (one point and a gauge that is only a guess)
-assert panel._hint.text() == STR.GRID_HINT_DONE_NEEDS
+assert panel._hint.text().startswith(STR.GRID_HINT_DONE_NEEDS)
 QTest.keyClick(win3, Qt.Key.Key_Escape)  # then it takes the placed point back
 settle()
 assert gauge_tool.touched() and not line.grid_tangents and panel.isVisible()
