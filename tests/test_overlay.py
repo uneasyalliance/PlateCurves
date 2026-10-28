@@ -555,14 +555,21 @@ line.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=200.0, slope_mA_per_V=0.5
 assert texts_drawn(doc)[tag] == home  # (labels hidden: not moved)
 line.grid_labels_shown = True
 moved = texts_drawn(doc)[tag]
-assert moved[0] > home[0] and moved[1] > home[1] + 50, (home, moved)  # (further along the line, toward its lower end)
-assert moved[1] > level.to_image(volts=200.0, ma=line.current_at(200.0))[1]  # (past the tangent, on the roomier side)
+dx, dy = moved[0] - home[0], moved[1] - home[1]
+assert dx > 0 and dy < 0, (home, moved)  # (up and to the right)
+assert abs(math.hypot(dx, dy) - (LENGTH / 2 + ov.GRID_LABEL_PIXELS)) < 0.01, (dx, dy)
+# (straight off the line: perpendicular to it)
+ux, uy = 100.0, 350.0
+assert abs(dx * ux + dy * uy) < 0.01 * math.hypot(ux, uy) * math.hypot(dx, dy), (dx, dy)
 line.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=150.0, slope_mA_per_V=0.5)]
 assert texts_drawn(doc)[tag] == home  # (already clear of it: not moved)
 line.label = LabelDisplay(placement=Placement(dx=7.0, dy=3.0))
 line.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=200.0, slope_mA_per_V=0.5)]
 dragged = texts_drawn(doc)[tag]
 assert round(dragged[0] - moved[0], 6) == 7.0 and round(dragged[1] - moved[1], 6) == 3.0  # (a drag adds to it)
+line.label = LabelDisplay()
+line.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=250.0, slope_mA_per_V=0.5)]
+assert texts_drawn(doc)[tag] == home  # (a tangent at the end, far from the middle: not moved)
 line.label = LabelDisplay()
 line.grid_tangents = []
 print("load line label beyond grid labels: ok")

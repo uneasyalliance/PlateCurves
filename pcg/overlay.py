@@ -464,7 +464,7 @@ class OverlayRenderer:
         length = math.hypot(q2[0] - q1[0], q2[1] - q1[1])
         d = ((q2[0] - q1[0]) / length, (q2[1] - q1[1]) / length) if length > 0 else (1.0, 0.0)
 
-        shift = partial(self._label_shift, q1=q1, d=d, length=length, grid_labels=grid_labels)
+        shift = partial(self._label_shift, q1=q1, d=d, grid_labels=grid_labels)
         if not ll.is_constant_current():
             # just above and to the right of the midpoint of the visible part of the line
             self._overlay_label(
@@ -486,43 +486,27 @@ class OverlayRenderer:
                     placement=ll.label.placement,
                     ref=LOAD_LINE_LABEL)
 
-    def _label_shift(self, br: QRectF, s0: float, q1: Point, d: Point, length: float, grid_labels: bool) -> Point:
-        """The vector to move the load line label (box `br`, starting `s0` along the line from q1 in direction d)
-        so that it lies beyond the grid tangents and their labels (no move if they are not shown)."""
-        if not grid_labels:
-            return (0.0, 0.0)
-        delta = self._clear_of_grid_labels(q1=q1, d=d, length=length, s0=s0, extent=_reach(br, d)) - s0
-        return (d[0] * delta, d[1] * delta)
-
-    def _clear_of_grid_labels(
-            self,
-            q1: Point,  # the left end of the visible part of the load line, image pixels
-            d: Point,  # the unit direction along it (rightward)
-            length: float,
-            s0: float,  # where the load line label would start along the line, from q1
-            extent: float) -> float:  # how far along the line the label reaches
-        """Where along the line (from q1) the load line label starts so that it lies beyond the grid tangents and
-        their labels: `s0` if that is already clear of them, else just past the last one (or before the first one)
-        on the side with more room, else `s0` again if neither side has room for it."""
+    def _label_shift(self, br: QRectF, s0: float, q1: Point, d: Point, grid_labels: bool) -> Point:
+        """The vector to move the load line label (box `br`, starting `s0` along the line from q1 in direction d,
+        rightward) when a grid tangent or its label would be under it: straight off the line to its upper side
+        (the normal that points up the screen, or to the right of a vertical line), far enough to clear them. No
+        move if the grid labels are not shown or nothing is in the way."""
         ll = self.doc.load_line
         assert ll is not None and self.image is not None
-        if not ll.grid_tangents:
-            return s0
+        if not grid_labels or not ll.grid_tangents:
+            return (0.0, 0.0)
 
         a = self._axes()
-        reach = tangent_length(self.image.height()) / 2 + GRID_LABEL_PIXELS * GRID_LABEL_CLEARANCE_CHARS
-        along = []
+        half = tangent_length(self.image.height()) / 2
+        reach = half + GRID_LABEL_PIXELS * GRID_LABEL_CLEARANCE_CHARS  # (along the line: a tangent and its label)
+        extent = _reach(br, d)
         for point in ll.grid_tangents:
             x, y = a.to_image(volts=point.plate_V, ma=ll.current_at(point.plate_V))
-            along.append((x - q1[0]) * d[0] + (y - q1[1]) * d[1])
-        first, last = min(along) - reach, max(along) + reach  # (the stretch the tangents and labels cover)
-        if s0 + extent <= first or s0 >= last:
-            return s0
-
-        right_fits, left_fits = last + extent <= length, first - extent >= 0
-        if right_fits and (not left_fits or length - last >= first):
-            return last
-        return first - extent if left_fits else s0
+            along = (x - q1[0]) * d[0] + (y - q1[1]) * d[1]
+            if s0 - reach < along < s0 + extent + reach:
+                away = half + GRID_LABEL_PIXELS  # (off the line: the tangent's half and a label's height)
+                return (d[1] * away, -d[0] * away)
+        return (0.0, 0.0)
 
     def _draw_grid_tangents(self, labels: bool, gauge: Gauge | None) -> None:
         """The grid voltage tangents: a short line at each, along its slope (the same length on the screen at any

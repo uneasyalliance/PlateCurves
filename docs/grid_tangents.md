@@ -122,11 +122,12 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   Visibility against the dark grid curves: under every tangent is a pale layer (`GRID_HALO_COLOR`, `GRID_HALO_EXTRA` = 2 px
   wider, same dash, `Z_GRID_HALO`), and behind every label a pale outline of the same text (`GRID_LABEL_HALO_WIDTH`,
   `Z_GRID_LABEL_HALO`); the load line itself is unchanged. The layer items are in the renderer's items like the rest.
-  Load line label: while the grid labels are shown (also when forced) the label's automatic position is moved along the
-  line until it lies beyond the tangents and their labels (`OverlayRenderer._clear_of_grid_labels`: each tangent is taken
-  to cover half its length plus `GRID_LABEL_CLEARANCE_CHARS` label heights along the line, since the labels' size in
-  image pixels depends on the zoom, which the renderer does not know). It goes to the side with more room, stays put
-  if it is already clear or neither side fits, and the user's drag offset is added on top.
+  Load line label: it keeps its usual place (centered on the visible line; above the right end for a constant current
+  line) unless, while the grid labels are shown (also when forced), a tangent and its label would be under it
+  (`OverlayRenderer._label_shift`: a tangent is taken to cover half its length plus `GRID_LABEL_CLEARANCE_CHARS` label
+  heights along the line, since the labels' size in image pixels depends on the zoom, which the renderer does not know).
+  Then the label moves straight off the line to its upper side (the normal pointing up the screen), by half a tangent
+  length plus a label height, never along the line. The user's drag offset is added on top.
   Menu: "Show grid tangent labels" (checkable; Load Line menu and the load line's right-click menu, present
   only when there are grid tangents) and "Remove grid tangents".
 
