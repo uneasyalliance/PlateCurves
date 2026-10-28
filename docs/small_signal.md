@@ -65,3 +65,19 @@ Input: every number box (`dialogs.number_edit`, `NumberValidator`) accepts only 
 at most 3 significant figures (`geometry.significant_digits`: from the first digit that is not 0 to the last; the key
 that would make a fourth is not accepted, nothing is shown), so what is typed is shown back exactly. A box that opens
 with a longer prefilled number keeps it; typing around it is blocked until it is valid.
+
+## Triode model (`pcg/triode_model.py`, Qt-free; first pass)
+- A rough model for placing and showing things, not for calculation: `Ip = K (Vg + Vp/mu)^X` (Child-Langmuir with a
+  different exponent). `EXPONENT` X = 1.4 is a fixed constant (Norman Koren, "Improved vacuum tube models for SPICE
+  simulations", https://normankoren.com/Audio/Tubemodspice_article.html: typically 1.3 to 1.4; the textbook 3/2 is only
+  an average). `fit(first, second, current_first, current_second)` finds mu and K from the two tangents that bracket the
+  operating point (each gives Vg, Vp, Ip and the slope: four numbers for two unknowns; a log-spaced search over mu with
+  K from the current errors, then golden-section refinement); None if a slope or current is not positive.
+- `model_tangent(line, plate_V) -> ModelTangent | None`: the grid voltage and slope of the curve through the operating
+  point, `Vg = (Ip/K)^(1/X) - Vp/mu`, `gp = X K (Vg + Vp/mu)^(X-1) / mu`; no extrapolation, like `small_signal`.
+- Not used for the readout or drawn: it was tried (a second, green dashed tangent beside the interpolated one). The
+  linear interpolation is already within about 0.5% in slope and under 1% of the grid step in Ec on exact curves, is
+  exact at the placed tangents, and agreed with the model to 0.002 V on an ECC83 chart, whereas a fit to both tangents
+  does not reproduce either tangent's slope exactly (4% off at the 0 V end there). So it is for rough uses only:
+  planned are the first guess for the next gauge in a marking sequence and a hint for a forgotten tangent. Tests:
+  `tests/test_triode_model.py` (exact curves with mu 20, X = EXPONENT).

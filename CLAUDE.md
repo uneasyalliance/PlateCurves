@@ -112,7 +112,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   `ELECTRICAL_LIMITS` table: max power, voltage, current), `label_drag` (press-and-hold label moving), `operating_drag` (press-and-hold dragging of the operating point's dot), `grid_rules`
   (rules for the grid tangents), `grid_geometry` (tick and label directions), `gauge_geometry` (the tangent gauge:
   angles, slopes in data units, the `Gauge` that is drawn), `graph_data` (`graph_data_groups`: the groups of the data readout in the
-  side panel; `readout_info`: the explanations behind the info icons), `tube_calc` (the small-signal values), `operating_params` (plate voltage from Rk, Ib or Ec), `labels` (`LabelRef`: which label, and reading / changing its display data), `limit_geometry` (where the
+  side panel; `readout_info`: the explanations behind the info icons), `tube_calc` (the small-signal values), `triode_model` (a rough Ip = K (Vg + Vp/mu)^X fit to two tangents; see docs/small_signal.md), `operating_params` (plate voltage from Rk, Ib or Ec), `labels` (`LabelRef`: which label, and reading / changing its display data), `limit_geometry` (where the
   limits are; which one is under the pointer), `display` (`Visibility`, `Placement`, `Background`, `ElementDisplay`,
   `LabelDisplay`), `load_line_model` (`LoadLine`, with an optional cathode resistor `rk_kohm`; `operating_V()` is the operating point's plate voltage, chosen or, with Rk, calculated by `operating_params`, which is why `grid_rules` and `operating_params` import `LoadLine` only for type checking: the DC load line and its calculations, all in terms of the plate
   voltage along the line; `GridTangent`: `grid_V`, `plate_V`, `slope_mA_per_V`), `document` (`Document`,
