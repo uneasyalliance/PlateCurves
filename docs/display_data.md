@@ -39,3 +39,40 @@
 and a background). They are in `Document.free_labels`, saved as the optional `labels` list (`docs/file_formats.md`),
 drawn by `OverlayRenderer.redraw` with `LabelRef(LabelKind.FREE, key=str(index))` so that hit-testing, dragging and the
 background menus work as for the other labels. They cannot be hidden, only deleted.
+
+## The visibility panel (`pcg/visibility_items.py`, `visibility_panel.py`, `visibility_tool.py`)
+- Graph > "Visibility..." (also in the general right-click menu, which is the Graph menu) replaces the whole side panel
+  (readout and instructions: `SidePanel.set_page`) by the visibility panel until it is closed. It is plain checkboxes
+  in a scroll area (no tree widget, so no collapse arrows), indented by what they belong to, with OK and Cancel pinned
+  below. Rows (`rows(tree)`): All (depth 0); the groups Axes, Electrical limits, DC load line, Grid voltage tangents
+  (1); the boxes (2), a label one level deeper (3) because it hangs on the item above it:
+  - Axes: lines, numbers, labels, independent.
+  - Electrical limits: each limit is one item (its line or curve), with "Its label" below it.
+  - DC load line: Line with "Its label" below it; Operating point beside Line (no label).
+  - Grid voltage tangents: Tangents and Interpolated tangent, and one shared "Grid voltage labels (both)" below them.
+  A group's box is checked, empty or partly checked (`Check`, `QCheckBox.setTristate`); a click on a group sets
+  everything in it (a partly checked one becomes checked), also the items grayed out for now. Everything is visible by
+  default.
+- It is live: every click calls `VisibilityTool._changed` (`VisibilityModel.apply` and a redraw). OK (or Enter) keeps it
+  as one edit (`host.commit()`, no status message); Cancel, Esc, leaving the graph or closing the window (`reset`), or
+  no difference in the end, puts everything back (applying the model read before the panel opened) and makes no edit.
+  Closing brings the readout back and gives the keyboard to the graph view (`view.focus_view()`).
+- The panel may take the keyboard (the first enabled box gets it on opening; Tab moves between boxes, Space toggles);
+  its buttons do not take focus. The panel handles Esc / Enter itself; with the keyboard in the view, `GraphMode`
+  does (`handle_escape` / `handle_enter`).
+- `Activity.EDITING_VISIBILITY` while it is open: the menus are limited to View, Help and Quit (so "Visibility..." is
+  grayed), right-click menus and label dragging are off, file open / close is blocked, clicks and hover do nothing;
+  panning and zooming still work.
+- `VisibilityModel` (Qt-free) holds the tree (`build_tree`) and the states by `Key(Part, limit)`. A leaf that is not
+  there (a limit that is not defined, no load line, no grid tangents) is grayed out, checked, and not counted in its
+  group. A label needs the item it belongs to (`Leaf.needs`): while that is unchecked the label's row is grayed out and
+  unchecked, and the label's own setting is kept (so the line coming back brings the label back as it was). Only the axis
+  numbers and titles are on their own. A limit has no separate setting for a hidden element's label (`Visibility`), so
+  a hidden limit's label is shown again with it.
+- Where the settings live (nothing new for the axes and limits): `AxisCalibration.visible` / `numbers_visible` /
+  `titles_visible`; the limits' `Visibility`; `LoadLine.label.shown`, `grid_labels_shown`, and the four flags
+  `line_shown`, `operating_point_shown`, `grid_tangents_shown`, `interpolated_shown` (`SHOWN_KEYS`; written to the file
+  only when false). The renderer draws a label only with its item (the Ra / Rk tag with the line, the grid voltages with
+  their tangents, the interpolated Ec with the interpolated tangent) and draws everything of the load line while a tool
+  works on it (`redraw(load_line_forced=...)`: choosing the operating point, a grid session). Hidden things are not
+  hit: `LoadLineTool.near`, `near_operating_point` and `GridTool.nearest_point` (idle) ignore them.

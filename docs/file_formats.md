@@ -24,7 +24,7 @@
   the value as `watts` / `plate_V` / `plate_mA`, plus optional `visibility` and `label`, see `docs/display_data.md`);
   `template_path`, `load_line` (`{kind, ra_kohm, b_plus_v}` with an optional `rk_kohm`, or
   `{kind, current_ma}`, plus optional `label`, an optional `operating_point_plate_V` (a number), and optional
-  `grid_tangents` (a list of `{grid_V, plate_V, slope_mA_per_V}`, all required) with `grid_labels_shown`); `labels`
+  `grid_tangents` (a list of `{grid_V, plate_V, slope_mA_per_V}`, all required) with `grid_labels_shown`); the optional true / false `line_shown`, `operating_point_shown`, `grid_tangents_shown` and `interpolated_shown` (written only when false); `labels`
   (the user's own labels, written only when there are any: a list of `{text, x, y}` with the optional placement keys
   `dx, dy, background`; `text` non-empty, `x` and `y` finite numbers on the image; `FreeLabel`).
 - `axes` is an object with exactly the `AXIS_FIELDS` (`ox, oy, angle, x_len, y_len, x0, y0, x1, y1`) and the optional

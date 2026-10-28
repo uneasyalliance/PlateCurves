@@ -542,6 +542,20 @@ check(STR.MENU_OPERATING_REMOVE not in [e.text for e in operating_only], "the op
 check(tool.nearest_point((at(150.0)[0] + 1, at(150.0)[1] + 1)) == 1, "near a tick")
 check(tool.nearest_point((at(150.0)[0] + 12, at(150.0)[1])) is None, "far from every tick")
 check(tool.nearest_point(at(104.0)) == 0 and tool.nearest_point(at(300.0)) is None, "nearest")
+# hidden things are not there to point at (a session shows them)
+line = h.doc.load_line
+lines = h.mode.load_lines
+check(lines.near(at(200.0)) and lines.near_operating_point(at(150.0)), "the line and the dot can be pointed at")
+line.line_shown = False
+check(not lines.near(at(200.0)) and lines.near_operating_point(at(150.0)), "a hidden line: not near")
+line.operating_point_shown = False
+check(not lines.near_operating_point(at(150.0)), "a hidden dot: not near")
+line.grid_tangents_shown = False
+check(tool.nearest_point(at(104.0)) is None, "hidden tangents: not hit")
+tool.state = gt.GridState.MARKING
+check(tool.nearest_point(at(104.0)) == 0, "while tangents are marked they show, and can be hit")
+tool.state = gt.GridState.IDLE
+line.line_shown = line.operating_point_shown = line.grid_tangents_shown = True
 h.doc.load_line = None
 check(tool.nearest_point(at(150.0)) is None, "no load line")
 

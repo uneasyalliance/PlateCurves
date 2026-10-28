@@ -6,9 +6,10 @@
   point set by parameters needs at least two grid tangents). `Document.modified` drives the "(modified)" title suffix.
 - Menus are really added to / removed from the menu bar per mode (hiding top-level menus is unreliable;
   `AppMenus._refresh_menubar`, the rules are the mode's `menu_state()`): File always; Graph when a graph is open (its
-  items are rebuilt from the mode's `graph_menu_entries()` on every update: ONE axes item, the submenu "Axes" with three checkable items:
-  "Axis lines" (the lines and tick marks), "Axis numbers" and "Axis labels" (the two titles together)
-  ("Define axes" instead while there are no axes), then "Electrical limits..." (one item for all three; grayed out
+  items are rebuilt from the mode's `graph_menu_entries()` on every update: the axes items: the submenu "Axes" with three checkable items:
+  "Axis lines" (the lines and tick marks), "Axis numbers" and "Axis labels" (the two titles together), and
+  "Visibility..." (`GraphMode.edit_visibility`, the visibility panel in `docs/display_data.md`) ("Define axes" instead while there are no
+  axes), then "Electrical limits..." (one item for all three; grayed out
   without axes) and, for each electrical limit, a checkable "Show max X ..." that is grayed out until the limit is
   defined);
   Load Line once the axes are defined; View when a file is open; Help always. Submenus use a disabled stand-in
@@ -20,8 +21,9 @@
   a changed freshly imported image is also "(Untitled)" (`GraphMode.document_modified`). Save writes silently once
   the file has a name; Save As warns before replacing an existing file. Closing or quitting with unsaved changes asks
   first (Save / Discard / Cancel); drawing a load line never asks anything.
-- Activity (`pcg/activity.py`, Qt-free): `Activity` is IDLE, PICKING_AXES, CHOOSING_OPERATING_POINT or GRID_SESSION;
-  `GraphMode.activity()` computes it from the three tools (nothing is stored twice). `allowed_operations(doc, image_open,
+- Activity (`pcg/activity.py`, Qt-free): `Activity` is IDLE, PICKING_AXES, CHOOSING_OPERATING_POINT, GRID_SESSION or
+  EDITING_VISIBILITY;
+  `GraphMode.activity()` computes it from the tools (nothing is stored twice). `allowed_operations(doc, image_open,
   activity)` returns the frozen `AllowedOperations` (open_files, save, close, define_axes, edit_axis_points,
   axis_points_lock_reason, edit_graph, draw_load_line, load_line_commands, context_menu). `GraphMode.allowed_operations()` is the one
   source for the menus (`menu_state`, including `busy`), the commands (a command refuses when not allowed), the

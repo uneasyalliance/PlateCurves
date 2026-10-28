@@ -50,3 +50,7 @@
 - The side panel never takes the keyboard: its scroll areas have `NoFocus`; the view keeps it.
 
 - The instructions section shows the active tool's prompt; with none, and only when the activity is IDLE, it shows the hint for what to do next (`idle_hint`, `SidePanel.set_hint`). See `docs/modes_and_menus.md`. When grid voltage tangents and an operating point exist but it is not between two tangents, the hint is the requirement (`STR.GRID_REQUIREMENT`) instead.
+
+## The visibility page
+While the visibility is edited, `SidePanel.set_page(panel)` hides the readout and instructions sections and shows the
+visibility panel in their place; `set_page(None)` brings them back (see `docs/display_data.md`).

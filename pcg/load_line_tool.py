@@ -105,9 +105,10 @@ class LoadLineTool:
 
     def near(self, here: Point) -> bool:
         """True if the viewport position `here` ((x, y) in pixels) is within NEAR_LINE_PIXELS of the part
-        of the load line that is drawn (the part inside the plot rectangle)."""
+        of the load line that is drawn (the part inside the plot rectangle); a hidden line is not there to point at."""
         ends = self._viewport_part()
-        if ends is None:
+        line = self._line()
+        if ends is None or line is None or not line.line_shown:
             return False
 
         return point_segment_distance(point=here, start=ends.start, end=ends.end) <= NEAR_LINE_PIXELS
@@ -128,7 +129,7 @@ class LoadLineTool:
         """True if the viewport position `here` is within OPERATING_HIT_PIXELS of the operating point's dot."""
         line, axes = self._line(), self.host.doc.axes
         plate_V = None if line is None else line.operating_V()
-        if line is None or plate_V is None or axes is None:
+        if line is None or plate_V is None or axes is None or not line.operating_point_shown:
             return False
 
         dot = self.host.view.viewport_point(*axes.to_image(volts=plate_V, ma=line.current_at(plate_V)))

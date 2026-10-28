@@ -224,10 +224,55 @@ assert menus_seen[-1] == [f"Edit {name}", f"Select new {name}"], menus_seen  # o
 win._show_context_menu(far_pos)  # outside the circle: the general menu, identical to the Graph menu
 assert menu_states[-1] == general_states(win), (menu_states[-1], general_states(win))
 assert menus_seen[-1] == [
-        STR.AXES_MENU, STR.LIMITS_EDIT,
+        STR.AXES_MENU, STR.VISIBILITY_MENU, STR.LIMITS_EDIT,
         limit_text("show", "power"), limit_text("show", "voltage"),
         limit_text("show", "current"), STR.LABELS_ALL_BACKGROUNDS, STR.LABEL_ADD], menus_seen
 print("hover circle and context menu: ok")
+
+# ================================================================ the visibility panel (real checkvboxes)
+side = win.side_panel
+win.mode.edit_visibility()
+page = side.page()
+vis_tool = win.mode.visibility
+assert page is not None and page.isVisible() and vis_tool.active, "the panel is shown"
+assert not side._sections[0].isVisible() and not side._sections[1].isVisible(), "readout and instructions give way"
+assert not win.menus._graph_menu.menuAction().isEnabled() and not win.menus._open_acts[0].isEnabled(), "busy menus"
+assert win.mode.context_menu_entries((0, 0)) == [], "no right-click menus while it is open"
+vboxes = {node.text: box for box, node in page.boxes}
+assert page.ok_button.isVisible() and page.cancel_button.isVisible()
+all_box = page.boxes[0][0]
+assert all_box.isTristate() and all_box.checkState() == Qt.CheckState.Checked
+limit_vboxes = [box for box, node in page.boxes if getattr(node, "text", "") == STR.VIS_LABEL]
+assert limit_vboxes and not limit_vboxes[0].isEnabled(), "an undefined limit's label is grayed out"
+axes_box, lines_box, numbers_box = (vboxes[STR.AXES_MENU], vboxes[STR.AXES_LINES], vboxes[STR.AXES_NUMBERS])
+assert lines_box.focusPolicy() != Qt.FocusPolicy.NoFocus, "the vboxes can take the keyboard"
+lines_box.click()
+assert win.doc.axes.visible is False, "a click is applied at once"
+partly = Qt.CheckState.PartiallyChecked
+assert axes_box.checkState() == partly and all_box.checkState() == partly
+axes_box.click()  # a partly checked group becomes checked
+assert win.doc.axes.visible and numbers_box.isChecked() and axes_box.checkState() == Qt.CheckState.Checked
+lines_box.setFocus()
+QTest.keyClick(lines_box, Qt.Key.Key_Space)
+assert win.doc.axes.visible is False, "Space toggles the focused box"
+QTest.keyClick(lines_box, Qt.Key.Key_Escape)  # Esc is Cancel wherever the keyboard is
+assert not vis_tool.active and win.doc.axes.visible and side.page() is None, "Esc: everything back"
+assert all(section.isVisible() for section in side._sections), "the readout and instructions are back"
+assert win.menus._graph_menu.menuAction().isEnabled()
+win.mode.edit_visibility()
+page = side.page()
+vboxes = {node.text: box for box, node in page.boxes}
+vboxes[STR.AXES_NUMBERS].click()
+page.ok_button.click()
+assert not win.doc.axes.numbers_visible and win.doc.modified and side.page() is None, "OK keeps it"
+win.doc.axes.numbers_visible = True
+win.redraw_overlays()
+win.mode.edit_visibility()
+page = side.page()
+{node.text: box for box, node in page.boxes}[STR.AXES_NUMBERS].click()
+win.mode.reset()  # leaving the graph counts as Cancel
+assert win.doc.axes.numbers_visible and side.page() is None
+print("visibility panel: ok")
 
 # ================================================================ Select new (X point), with a real click
 win.mode.axis_tool.select_new_axis_point("x")

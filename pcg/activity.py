@@ -1,8 +1,9 @@
 """What is underway, and what the user may do at any moment. No Qt.
 
-`Activity` says what the program is busy with: nothing (IDLE), picking axis points, choosing the operating point, or a
-grid voltage tangent session. While anything is underway only that activity's own finish or cancel, View, Help and Quit
-work. When IDLE, the document decides: what exists (axes, a load line, grid voltage tangents) says what may be done.
+`Activity` says what the program is busy with: nothing (IDLE), picking axis points, choosing the operating point, a
+grid voltage tangent session, or editing the visibility. While anything is underway only that activity's own finish or
+cancel, View, Help and Quit work (and panning and zooming). When IDLE, the document decides: what exists (axes, a load
+line, grid voltage tangents) says what may be done.
 
 `allowed_operations(doc, image_open, activity)` is the one place the rules live. The menus, the commands, the
 right-click menu, the label dragging and the hint for what to do next are all built from its answer, so they cannot
@@ -21,6 +22,7 @@ class Activity(Enum):
     PICKING_AXES = auto()  # defining the axes, or choosing a new place for an axis point
     CHOOSING_OPERATING_POINT = auto()
     GRID_SESSION = auto()  # marking, moving or adding grid voltage tangents
+    EDITING_VISIBILITY = auto()  # the visibility panel is open
 
 
 @dataclass(frozen=True)

@@ -59,7 +59,8 @@ def make_window(mode_id=S.GRAPH, axes=cal, **doc_kw):
     w.view = types.SimpleNamespace(
         hide_tip=lambda: f.calls.append("hide_tip"),
         show_tip=lambda **k: f.calls.append(("tip", k["text"])),
-        viewport_point=lambda x, y: (x, y), viewport_extent=lambda: (900, 600), viewport_point_of_global=lambda pos: (-1000, -1000),
+        viewport_point=lambda x, y: (x, y), viewport_extent=lambda: (900, 600),
+        viewport_point_of_global=lambda pos: (-1000, -1000),
         scene_point_of_global=lambda pos: (-1000, -1000))
     w._set_image = lambda img: f.calls.append(("set_image", w.doc.title_name))
     w.mode = mode_for(mode_id, w)
@@ -348,14 +349,14 @@ def menu(mode_id, axes, pw=False, at=(200, 200), axes_visible=True, power_visibl
 
 level = AC(ox=50, oy=400, angle=0, x_len=300, y_len=350, x0=0, y0=0, x1=300, y1=50)
 GENERAL = [
-    STR.AXES_MENU, "--", STR.LIMITS_EDIT,
+    STR.AXES_MENU, STR.VISIBILITY_MENU, "--", STR.LIMITS_EDIT,
     limit_text("show", "power"), limit_text("show", "voltage"),
     limit_text("show", "current"), "--", STR.LABELS_ALL_BACKGROUNDS]
 # (without axes there is nothing to label)
-assert menu(S.GRAPH, None)[0] == STR.AXES_DEFINE and len(menu(S.GRAPH, None)) == len(GENERAL) - 2
+assert menu(S.GRAPH, None)[0] == STR.AXES_DEFINE and len(menu(S.GRAPH, None)) == len(GENERAL) - 3
 assert menu(S.GRAPH, level) == [*GENERAL, "--", STR.LABEL_ADD]
-assert menu(S.GRAPH, level, pw=True)[:4] == [
-    STR.AXES_MENU, "--", STR.LIMITS_EDIT, limit_text("show", "power")]
+assert menu(S.GRAPH, level, pw=True)[:5] == [
+    STR.AXES_MENU, STR.VISIBILITY_MENU, "--", STR.LIMITS_EDIT, limit_text("show", "power")]
 assert menu(S.GRAPH, level, axes_visible=False, power_visible=False,
         pw=True)[0] == STR.AXES_MENU
 # on an axis point: only the commands for that point

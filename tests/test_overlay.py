@@ -649,4 +649,40 @@ assert texts_drawn(doc)[tag] == dragged
 line.label = LabelDisplay()
 line.grid_tangents = []
 print("load line label lifted: ok")
+# what of the load line is drawn (the visibility dialog): a label only with the item it belongs to
+line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
+line.grid_tangents = [
+    GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.5),
+    GridTangent(grid_V=-3.0, plate_V=200.0, slope_mA_per_V=0.1)]
+line.operating_point_plate_V = 150.0
+doc = Document(axes=replace(level, visible=False, numbers_visible=False, titles_visible=False), load_line=line)
+tag = "Ra = 2 k\u03a9"
+
+
+def parts(**kw):
+    """(the line, the dots, the tangent ticks incl. the interpolated one, the grid labels, the Ra tag drawn?)."""
+    grid_ticks, texts = ticks_and_labels(doc, **kw)
+    drawn_line = [e for e in scene.log if e[:2] == ("item", "GPoly")]
+    dots = [e for e in scene.log if e[:2] == ("item", "QGraphicsEllipseItem")]
+    r.redraw(doc=doc, image=r.image, axes_forced=False, **kw)
+    return (len(drawn_line), len(dots), len(grid_ticks), [t.text for t in texts],
+            tag in {i.text for i in r._items if isinstance(i, Text)})
+
+
+assert parts() == (1, 1, 3, ["-1", "-3", "-2"], True), parts()
+line.line_shown = False
+assert parts() == (0, 1, 3, ["-1", "-3", "-2"], False), parts()  # no line, no label; the rest stays
+line.line_shown, line.operating_point_shown = True, False
+assert parts() == (1, 0, 3, ["-1", "-3", "-2"], True), parts()
+line.operating_point_shown, line.grid_tangents_shown = True, False
+assert parts() == (1, 1, 1, ["-2"], True), parts()  # only the interpolated tangent and its label
+line.grid_tangents_shown, line.interpolated_shown = True, False
+assert parts() == (1, 1, 2, ["-1", "-3"], True), parts()
+line.grid_tangents_shown = False
+assert parts() == (1, 1, 0, [], True), parts()  # neither: no grid labels, though they are on
+assert line.grid_labels_shown
+line.line_shown = line.operating_point_shown = False
+assert parts() == (0, 0, 0, [], False), parts()  # everything hidden
+assert parts(load_line_forced=True) == (1, 1, 3, ["-1", "-3", "-2"], True), "a tool at work shows it all"
+print("load line parts: ok")
 print("ALL OK")

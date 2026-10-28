@@ -113,11 +113,11 @@ assert make_host(S.EMPTY).mode.graph_menu_entries() == []
 shows_gone = [(limit_text("show", key), False, True) for key in ("power", "voltage", "current")]
 assert graph(S.GRAPH, axes=None) == [(STR.AXES_DEFINE, True, None), None, (STR.LIMITS_EDIT, False, None), *shows_gone]
 assert graph(S.GRAPH) == [
-    (STR.AXES_MENU, True, None), None,
+    (STR.AXES_MENU, True, None), (STR.VISIBILITY_MENU, True, None), None,
     (STR.LIMITS_EDIT, True, None), *shows_gone, None,
     (STR.LABELS_ALL_BACKGROUNDS, True, None)]
 assert graph(S.GRAPH, limits=limits(power=2.0, hidden=("power",)), axes_visible=False) == [
-    (STR.AXES_MENU, True, None), None, (STR.LIMITS_EDIT, True, None),
+    (STR.AXES_MENU, True, None), (STR.VISIBILITY_MENU, True, None), None, (STR.LIMITS_EDIT, True, None),
     (limit_text("show", "power"), True, False), *shows_gone[1:], None, (STR.LABELS_ALL_BACKGROUNDS, True, None)]
 axes_menu = make_host(S.GRAPH).mode.graph_menu_entries()[0]  # the submenu: lines, numbers, labels (all checked)
 assert axes_menu.slot is None and [(e.text, e.enabled, e.checked) for e in axes_menu.items] == [
@@ -373,7 +373,7 @@ assert texts(entries) == [limit_text("hide", "voltage"), limit_text("show_label"
         limit_text("remove", "voltage")]
 assert entries[1].checked is True
 far_menu = h.mode.context_menu_entries((volts_line[0] + 12, 20.0))  # too far from the line: the general menu
-assert [e.text if e else None for e in far_menu][:2] == [STR.AXES_MENU, None]
+assert [e.text if e else None for e in far_menu][:3] == [STR.AXES_MENU, STR.VISIBILITY_MENU, None]
 on_current = (30.0, cal.to_image(volts=0, ma=50)[1] - 2)
 assert texts(h.mode.context_menu_entries(on_current)) == [
     limit_text("hide", "current"), limit_text("show_label", "current"), limit_text("remove", "current")]

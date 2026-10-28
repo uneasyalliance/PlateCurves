@@ -9,7 +9,7 @@ from .display import Background, Visibility
 from .electrical_limits import ELECTRICAL_LIMITS, ElectricalLimit
 from .filekinds import SAVED_KINDS, FileKind
 from .grid_rules import order_problem
-from .load_line_model import LoadLine
+from .load_line_model import SHOWN_KEYS, LoadLine
 
 LOAD_LINE_FIELDS = {"resistor": ("kind", "ra_kohm", "b_plus_v"), "current": ("kind", "current_ma")}
 # These keys of a load line are checked on their own
@@ -18,7 +18,8 @@ LOAD_LINE_OPTIONAL = (
         "rk_kohm",
         "label",
         "grid_tangents",
-        "grid_labels_shown")
+        "grid_labels_shown",
+        *SHOWN_KEYS)
 GRID_TANGENT_FIELDS = ("grid_V", "plate_V", "slope_mA_per_V")
 PLACEMENT_FIELDS = ("dx", "dy", "background")
 
@@ -252,6 +253,9 @@ def _grid_tangents_problems(load_line: JsonDict) -> list[str]:
     problems = []
     if "grid_labels_shown" in load_line and not isinstance(load_line["grid_labels_shown"], bool):
         problems.append(STR.FILE_NOT_TRUE_FALSE.format(label="load_line: grid_labels_shown"))
+    for key in SHOWN_KEYS:
+        if key in load_line and not isinstance(load_line[key], bool):
+            problems.append(STR.FILE_NOT_TRUE_FALSE.format(label=STR.FILE_LOAD_LINE_FIELD.format(key=key)))
     points = load_line.get("grid_tangents")
     if points is None:
         return problems

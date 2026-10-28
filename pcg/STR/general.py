@@ -36,6 +36,7 @@ FILTER_ALL_FILES = "All files (*)"
 
 # ---- Buttons
 BTN_CANCEL = "Cancel"
+BTN_OK = "OK"
 BTN_DONE = "Done"
 BTN_ACCEPT = "Accept"
 

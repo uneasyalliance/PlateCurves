@@ -1,0 +1,258 @@
+"""Tests of the visibility panel's model (pcg/visibility_items.py), the load line's visibility flags in the file, and
+the command in the graph mode."""
+import json
+import types
+from dataclasses import replace
+
+from qt_stubs import FakeImage  # noqa: F401  (installs the fake PySide6)
+
+from helpers import Checks, limits
+
+from pcg import STR
+from pcg.axis_calibration import AxisCalibration as AC
+from pcg.display import Visibility
+from pcg.document import Document
+from pcg.electrical_limits import CURRENT, POWER, VOLTAGE
+from pcg.file_validation import validate_document
+from pcg.filekinds import GRAPH_FILE
+from pcg.load_line_model import GridTangent, LoadLine
+from pcg.mode_id import ModeId
+from pcg.modes import mode_for
+from pcg.activity import Activity
+from pcg.visibility_items import (
+    KEY_AXIS_LABELS, KEY_AXIS_LINES, KEY_AXIS_NUMBERS, KEY_GRID_INTERPOLATED, KEY_GRID_LABELS, KEY_GRID_TANGENTS,
+    KEY_LOAD_LABEL, KEY_LOAD_LINE, KEY_LOAD_OPERATING, Check, Key, Part, VisibilityModel, leaves, rows)
+
+check = Checks()
+cal = AC(ox=50, oy=400, angle=0, x_len=300, y_len=350, x0=0, y0=0, x1=300, y1=50)
+power_line, power_label = Key(Part.LIMIT_LINE, "power"), Key(Part.LIMIT_LABEL, "power")
+
+
+def tangents_line():
+    line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
+    line.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.5),
+                          GridTangent(grid_V=-3.0, plate_V=200.0, slope_mA_per_V=0.1)]
+    return line
+
+
+# ---- the tree: everything is visible to begin with; what is not there is grayed out and does not count
+doc = Document(axes=replace(cal))
+model = VisibilityModel(doc)
+check(model.tree.text == STR.VIS_ALL and [g.text for g in model.tree.children] == [
+    STR.AXES_MENU, STR.VIS_LIMITS, STR.VIS_LOAD_LINE, STR.VIS_GRID], "the top group holds the four groups")
+check(all(model.displayed(leaf.key) for leaf in leaves(model.tree)), "all visible by default")
+check(model.check(model.tree) is Check.ON, "so All is checked")
+check(model.enabled(KEY_AXIS_LINES) and not model.enabled(power_line) and not model.enabled(KEY_LOAD_LINE)
+      and not model.enabled(KEY_GRID_TANGENTS), "the axes can be changed; limits, load line, tangents are not there")
+model.set_leaf(power_line, False)
+check(model.states[power_line] is True, "an item that is not there can't be changed")
+
+# ---- a limit: its label needs its line
+doc = Document(axes=replace(cal), limits=limits(power=5.0))
+model = VisibilityModel(doc)
+check(model.enabled(power_line) and model.enabled(power_label), "a defined limit can be changed")
+model.set_leaf(power_line, False)
+check(not model.displayed(power_label) and not model.enabled(power_label), "no line, no label: grayed out, unchecked")
+check(model.states[power_label] is True, "but the label's own setting is kept")
+model.apply(doc)
+check(POWER.visibility(doc) is Visibility.HIDDEN, "hidden")
+model.set_leaf(power_line, True)
+model.set_leaf(power_label, False)
+check(model.check(model.tree.children[1]) is Check.PARTIAL, "the group of limits is partly checked")
+model.apply(doc)
+check(POWER.visibility(doc) is Visibility.LABEL_HIDDEN, "the line alone")
+check(VisibilityModel(doc).states[power_label] is False and VisibilityModel(doc).states[power_line] is True,
+      "read back from the document")
+model.set_leaf(power_label, True)
+model.apply(doc)
+check(POWER.visibility(doc) is Visibility.SHOWN, "both")
+check(VisibilityModel(replace(doc, limits=limits(power=5.0, hidden=("power",)))).states[power_label] is True,
+      "a hidden limit's label comes back with it (the document has no separate setting)")
+
+# ---- groups: a click sets everything in the group, also what is grayed out for now
+doc = Document(axes=replace(cal), limits=limits(power=5.0, voltage=200.0, current=20.0), load_line=tangents_line())
+model = VisibilityModel(doc)
+limits_group = model.tree.children[1]
+model.set_leaf(power_line, False)
+check(model.check(limits_group) is Check.PARTIAL, "partly checked")
+model.set_group(limits_group, True)
+check(model.check(limits_group) is Check.ON and model.displayed(power_label), "checked: all of them")
+model.set_group(model.tree, False)
+check(model.check(model.tree) is Check.OFF and not any(model.displayed(leaf.key) for leaf in leaves(model.tree)),
+      "All unchecked: everything is hidden")
+model.set_leaf(KEY_AXIS_LINES, True)
+check(model.check(model.tree) is Check.PARTIAL and model.check(model.tree.children[0]) is Check.PARTIAL,
+      "one item on: All and its group are partly checked")
+model.apply(doc)
+axes = doc.axes
+check((axes.visible, axes.numbers_visible, axes.titles_visible) == (True, False, False), "axes written")
+check(all(not limit.visible(doc) for limit in (POWER, VOLTAGE, CURRENT)), "limits written")
+line = doc.load_line
+check((line.line_shown, line.operating_point_shown, line.grid_tangents_shown, line.interpolated_shown) == (
+    False, False, False, False) and line.label.shown is False and line.grid_labels_shown is False, "load line written")
+back = VisibilityModel(doc)
+check(not back.displayed(KEY_LOAD_LINE) and back.displayed(KEY_AXIS_LINES), "and read back")
+
+# ---- the load line label needs the line; the grid labels need the tangents or the interpolated tangent
+model = VisibilityModel(Document(axes=replace(cal), load_line=tangents_line()))
+model.set_leaf(KEY_LOAD_LINE, False)
+check(not model.displayed(KEY_LOAD_LABEL) and model.displayed(KEY_LOAD_OPERATING), "no line: no label; the dot stays")
+model.set_leaf(KEY_GRID_TANGENTS, False)
+check(model.enabled(KEY_GRID_LABELS), "the interpolated tangent still has a label")
+model.set_leaf(KEY_GRID_INTERPOLATED, False)
+check(not model.enabled(KEY_GRID_LABELS) and not model.displayed(KEY_GRID_LABELS), "neither: no labels")
+model.set_leaf(KEY_GRID_TANGENTS, True)
+check(model.displayed(KEY_GRID_LABELS), "tangents back: the labels' own setting returns")
+# a load line without tangents: the grid items are not there, and apply leaves their flags alone
+bare = Document(axes=replace(cal), load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0))
+model = VisibilityModel(bare)
+check(not model.enabled(KEY_GRID_TANGENTS) and model.enabled(KEY_LOAD_LINE), "no tangents: their items are grayed out")
+model.set_group(model.tree, False)
+model.apply(bare)
+check(bare.load_line.grid_tangents_shown and not bare.load_line.line_shown, "their flags are left alone")
+
+# ---- the file: written only when something is hidden, read back, checked
+line = tangents_line()
+d = Document(image_path="/x.png", image_sha256="ab", axes=replace(cal), load_line=line)
+check(all(key not in d.to_dict(GRAPH_FILE)["load_line"] for key in (
+    "line_shown", "operating_point_shown", "grid_tangents_shown", "interpolated_shown")), "default: nothing written")
+line.line_shown, line.interpolated_shown = False, False
+data = json.loads(json.dumps(d.to_dict(GRAPH_FILE)))
+check(data["load_line"]["line_shown"] is False and data["load_line"]["interpolated_shown"] is False
+      and "operating_point_shown" not in data["load_line"], "only what is hidden is written")
+check(validate_document(data, GRAPH_FILE) == [], "valid")
+again = Document.from_dict(data, GRAPH_FILE, "/tmp/a.pcg").load_line
+check((again.line_shown, again.interpolated_shown, again.operating_point_shown, again.grid_tangents_shown) == (
+    False, False, True, True), "read back")
+data["load_line"]["grid_tangents_shown"] = "no"
+check(any(STR.FILE_LOAD_LINE_FIELD.format(key="grid_tangents_shown") in p for p in validate_document(data, GRAPH_FILE)),
+      "not true or false: a problem")
+
+# ---- the rows of the panel: dependents are below what they depend on, indented
+doc = Document(axes=replace(cal), limits=limits(power=5.0), load_line=tangents_line())
+lines = [(r.node.text, r.depth) for r in rows(VisibilityModel(doc).tree)]
+check(lines[:5] == [(STR.VIS_ALL, 0), (STR.AXES_MENU, 1), (STR.AXES_LINES, 2), (STR.AXES_NUMBERS, 2),
+                    (STR.AXES_LABELS, 2)], f"axes: three at one level: {lines[:5]}")
+limit_rows = lines[6:12]
+check(limit_rows[0] == (POWER.description, 2) and limit_rows[1] == (STR.VIS_LABEL, 3)
+      and limit_rows[2][1] == 2 and limit_rows[3] == (STR.VIS_LABEL, 3), f"limit, its label below: {limit_rows}")
+check(lines[-8:] == [(STR.VIS_LOAD_LINE, 1), (STR.VIS_LINE, 2), (STR.VIS_LABEL, 3), (STR.VIS_OPERATING, 2),
+                     (STR.VIS_GRID, 1), (STR.VIS_TANGENTS, 2), (STR.VIS_INTERPOLATED, 2), (STR.VIS_GRID_LABELS, 3)],
+      f"load line and grid: {lines[-8:]}")
+
+# ---- the session in the graph mode (a fake panel stands in for the Qt one)
+panels = []  # the fake panels made
+seen = []  # what the graph showed (numbers, voltage line) at each redraw while the panel was open
+
+
+class FakePanel:
+    def __init__(self, model, on_change, on_ok, on_cancel):
+        self.model, self.on_change, self.on_ok, self.on_cancel = model, on_change, on_ok, on_cancel
+        self.dismissed = False
+
+    def dismiss(self):
+        self.dismissed = True
+
+    def click(self, key, shown):
+        self.model.set_leaf(key, shown)
+        self.on_change()  # (a click on the box: the graph shows it at once)
+
+
+def make(doc_):
+    h = types.SimpleNamespace(
+        doc=doc_, committed=[], scene=None, redraws=0, menu_updates=0, focused=0,
+        view=types.SimpleNamespace(
+            set_picking=lambda on, small_cursor=False: None, viewport_point=lambda x, y: (x, y),
+            focus_view=lambda: None, viewport_point_of_global=lambda pos: pos, scene_point_of_global=lambda pos: pos))
+    h.view.focus_view = lambda: setattr(h, "focused", h.focused + 1)
+    h.image = FakeImage(450, 450)
+    h.overlay = types.SimpleNamespace(label_at=lambda pt: None)
+
+    def redraw():
+        h.redraws += 1
+        seen.append((h.doc.axes.numbers_visible, VOLTAGE.visible(h.doc)))
+
+    h.redraw_overlays = redraw
+    h.update_menus = lambda: setattr(h, "menu_updates", h.menu_updates + 1)
+    h.commit = lambda message=None: h.committed.append(message)
+    h.mode = mode_for(ModeId.GRAPH, h)
+
+    def make_panel(model, on_change, on_ok, on_cancel):
+        panels.append(FakePanel(model, on_change, on_ok, on_cancel))
+        return panels[-1]
+
+    h.mode.visibility._make_panel = make_panel
+    return h
+
+
+def opened():
+    h = make(Document(axes=replace(cal), limits=limits(voltage=200.0)))
+    h.mode.edit_visibility()
+    return h, panels[-1]
+
+
+h = make(Document(axes=replace(cal), limits=limits(voltage=200.0)))
+entries = h.mode.graph_menu_entries()
+check([e.text for e in entries if e][:2] == [STR.AXES_MENU, STR.VISIBILITY_MENU], "the Graph menu item")
+check(entries[1].slot is not None and not entries[1].items, "a plain item that opens the panel")
+check(h.mode.activity() is Activity.IDLE, "idle before")
+
+h, p = opened()
+check(h.mode.activity() is Activity.EDITING_VISIBILITY and h.mode.visibility.active, "the activity")
+check(h.menu_updates == 1 and h.redraws == 1, "menus and side panel updated on opening")
+state = h.mode.menu_state()
+check(state.busy and not state.close, "busy: the menus are limited")
+can = h.mode.allowed_operations()
+check(not (can.open_files or can.save or can.close or can.edit_graph or can.draw_load_line or can.context_menu
+           or can.define_axes), "nothing but the panel's own work is allowed")
+check(h.mode.context_menu_entries((0, 0)) == [], "no right-click menu")
+h.mode.edit_visibility()
+check(len(panels) == 1, "a second Visibility... does nothing")
+h.mode.on_click(types.SimpleNamespace(x=lambda: 10, y=lambda: 10))
+check(h.mode.hover(types.SimpleNamespace(x=lambda: 10, y=lambda: 10)) is None, "the pointer does nothing")
+
+p.click(KEY_AXIS_NUMBERS, False)
+p.click(Key(Part.LIMIT_LINE, "voltage"), False)
+check(seen[-2:] == [(False, True), (False, False)], f"live: each click redrew the graph: {seen[-2:]}")
+p.on_ok()
+check(h.committed == [None] and not h.doc.axes.numbers_visible and not VOLTAGE.visible(h.doc),
+      "OK: one edit, no message")
+check(p.dismissed and h.focused == 1 and h.mode.activity() is Activity.IDLE, "closed, the view has the keyboard")
+
+h, p = opened()
+p.click(KEY_AXIS_LINES, False)
+check(not h.doc.axes.visible, "shown while open")
+p.on_cancel()
+check(h.committed == [] and h.doc.axes.visible and h.redraws >= 2, "Cancel: no edit, put back, redrawn")
+check(p.dismissed and h.mode.activity() is Activity.IDLE, "closed")
+
+h, p = opened()
+p.click(KEY_AXIS_LABELS, False)
+check(h.mode.handle_escape() and h.doc.axes.titles_visible and p.dismissed and h.committed == [], "Esc is Cancel")
+check(not h.mode.handle_escape(), "and Esc does nothing more")
+
+h, p = opened()
+p.click(KEY_AXIS_LABELS, False)
+check(h.mode.handle_enter() and not h.doc.axes.titles_visible and h.committed == [None], "Enter is OK")
+
+h, p = opened()
+p.click(KEY_AXIS_LINES, False)
+p.click(KEY_AXIS_LINES, True)
+p.on_ok()
+check(h.committed == [] and h.doc.axes.visible, "OK with nothing different in the end: no edit")
+
+h, p = opened()
+p.on_ok()
+check(h.committed == [], "OK without a change: no edit")
+
+h, p = opened()
+p.click(KEY_AXIS_LINES, False)
+h.mode.visibility.reset()
+check(h.doc.axes.visible and p.dismissed and h.mode.activity() is Activity.IDLE, "leaving the graph is Cancel")
+h.mode.visibility.reset()
+
+h = make(Document())
+h.mode.edit_visibility()
+check(not h.mode.visibility.active, "no axes: no panel")
+
+check.finish()

@@ -17,6 +17,10 @@ MIN_VISIBLE_PIXELS = 3.0
 SPAN_TOLERANCE = 1e-9
 
 
+# The saved keys (and field names) of what of a load line is drawn; true when left out
+SHOWN_KEYS = ("line_shown", "operating_point_shown", "grid_tangents_shown", "interpolated_shown")
+
+
 @dataclass(frozen=True)
 class GridTangent:
     """Where the load line crosses the plate curve of one grid voltage, and the curve's tangent there: the grid
@@ -65,6 +69,12 @@ class LoadLine:
     # grid voltage; see grid_rules.py). They are valid for this line only and go with it.
     grid_tangents: list[GridTangent] = field(default_factory=list)
     grid_labels_shown: bool = True  # the grid voltages are written next to their tangents
+    # What of it is drawn (the visibility dialog). A label is drawn only with the item it belongs to: the line's label
+    # with the line, a tangent's grid voltage with that tangent (the interpolated one's with it).
+    line_shown: bool = True  # the line itself
+    operating_point_shown: bool = True  # the operating point's dot, and the band where it will be
+    grid_tangents_shown: bool = True  # the grid voltage tangents
+    interpolated_shown: bool = True  # the tangent interpolated through the operating point
 
     @classmethod
     def resistor(cls, ra_kohm: float, b_plus_v: float, rk_kohm: float = 0.0) -> LoadLine:
@@ -112,6 +122,10 @@ class LoadLine:
             data["grid_tangents"] = [tangent.to_dict() for tangent in self.grid_tangents]
             data["grid_labels_shown"] = self.grid_labels_shown
 
+        for key in SHOWN_KEYS:  # (written only when something is hidden)
+            if not getattr(self, key):
+                data[key] = False
+
         return data
 
     @classmethod
@@ -131,6 +145,9 @@ class LoadLine:
 
         line.grid_tangents = [GridTangent.from_dict(tangent) for tangent in data.get("grid_tangents") or []]
         line.grid_labels_shown = bool(data.get("grid_labels_shown", True))
+        for key in SHOWN_KEYS:
+            setattr(line, key, bool(data.get(key, True)))
+
         return line
 
     def data_ends(self, axes: AxisCalibration) -> Segment:

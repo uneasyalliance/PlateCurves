@@ -181,8 +181,12 @@ class GridTool:
         """The index of the grid tangent whose line (along its slope, `tangent_length` long in image pixels) is
         within GRID_HIT_PIXELS (screen) of the viewport position `here` (the nearest one), if any."""
         axes, image = self.host.doc.axes, self.host.image
-        if self.host.doc.load_line is None or axes is None or image is None:
+        line = self.host.doc.load_line
+        if line is None or axes is None or image is None:
             return None
+
+        if not line.grid_tangents_shown and self.state is GridState.IDLE:
+            return None  # hidden tangents are not there to point at (a session shows them)
 
         half = tangent_length(image.height()) / 2
 

@@ -146,7 +146,8 @@ class MainWindow(QMainWindow):
                 operating_preview=preview,
                 grid_labels_forced=self.mode.grid_labels_forced(),
                 gauge=self.mode.grid_gauge(),
-                fit_scale=self._fit_scale())
+                fit_scale=self._fit_scale(),
+                load_line_forced=self.mode.activity() in (Activity.CHOOSING_OPERATING_POINT, Activity.GRID_SESSION))
 
     def _fit_scale(self) -> float:
         """The zoom at which the whole image fits the view (screen pixels per image pixel); 1 if not known."""

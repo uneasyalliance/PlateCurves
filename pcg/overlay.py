@@ -200,7 +200,8 @@ class OverlayRenderer:
             operating_preview: float | None = None,
             grid_labels_forced: bool = False,
             gauge: Gauge | None = None,
-            fit_scale: float = 1.0) -> None:
+            fit_scale: float = 1.0,
+            load_line_forced: bool = False) -> None:
         """Rebuild every overlay from the document. The axes are drawn when they are visible, or
         when `axes_forced` (the pointer is near an axis point). The load line is brighter when
         `load_line_highlighted` (the pointer is on it). The operating point dot is drawn at `operating_preview`
@@ -208,7 +209,8 @@ class OverlayRenderer:
         voltage tangent labels are drawn when the load
         line says so, or when `grid_labels_forced`. While a grid tangent is being picked, the tangent `gauge` is
         drawn: a long line through the place where the crossing would go, in the marker color. `fit_scale` is the
-        zoom at which the whole image fits the window (screen pixels per image pixel)."""
+        zoom at which the whole image fits the window (screen pixels per image pixel). Everything of the load line is
+        drawn when `load_line_forced` (a tool is working on it), whatever the visibility settings say."""
         self.doc, self.image = doc, image
         self._fit_scale = fit_scale if fit_scale > 0 else 1.0
         self._load_line_highlighted = load_line_highlighted
@@ -224,14 +226,18 @@ class OverlayRenderer:
             defined = limit.defined(doc)
             if defined is not None and defined.display.visibility.element_shown():
                 self._limit_drawers[limit.key](defined.value, defined.display, limit_label(limit.key))
-        if doc.load_line is not None:
-            labels = grid_labels_forced or doc.load_line.grid_labels_shown
-            self._draw_load_line()
-            self._draw_grid_tangents(labels=labels, gauge=gauge)
-            plate_V = operating_preview if operating_preview is not None else doc.load_line.operating_V()
+        line = doc.load_line
+        if line is not None:
+            labels = grid_labels_forced or line.grid_labels_shown
+            self._draw_load_line(line=load_line_forced or line.line_shown,
+                                 band=load_line_forced or line.operating_point_shown)
+            self._draw_grid_tangents(labels=labels, tangents=load_line_forced or line.grid_tangents_shown, gauge=gauge)
+            plate_V = operating_preview if operating_preview is not None else line.operating_V()
             if plate_V is not None:
-                self._draw_interpolated_tangent(plate_V=plate_V, labels=labels)
-                self._draw_operating_point(plate_V)
+                if load_line_forced or line.interpolated_shown:
+                    self._draw_interpolated_tangent(plate_V=plate_V, labels=labels)
+                if load_line_forced or line.operating_point_shown:
+                    self._draw_operating_point(plate_V)
         for index, text_label in enumerate(doc.free_labels):
             self._overlay_label(
                     text=text_label.text,
@@ -438,16 +444,17 @@ class OverlayRenderer:
         Load lines and max power curves are clipped to it."""
         return QPolygonF([QPointF(x, y) for x, y in self._axes().corners()])
 
-    def _draw_load_line(self) -> None:
-        """Draw the DC load line, clipped to the plot rectangle, and its label (by the line, lifted clear of where
-        grid tangents will go: `_label_lift`)."""
+    def _draw_load_line(self, line: bool = True, band: bool = True) -> None:
+        """Draw the DC load line (with `line`), clipped to the plot rectangle, and its label (by the line, lifted clear
+        of where grid tangents will go: `_label_lift`; no line, no label), and (with `band`) the band where the
+        operating point will be."""
         a = self._axes()
         ll = self.doc.load_line
         assert ll is not None
         (v1, i1), (v2, i2) = ll.data_ends(a)
         p1 = QPointF(*a.to_image(volts=v1, ma=i1))
         p2 = QPointF(*a.to_image(volts=v2, ma=i2))
-        if self._load_line_highlighted:  # the pointer is on the line: a soft glow under it, widest layer first
+        if line and self._load_line_highlighted:  # the pointer is on the line: a soft glow, widest layer first
             for width in LOAD_LINE_GLOW_WIDTHS:
                 self._add_clipped(
                         clip=self._plot_clip_polygon(),
@@ -455,7 +462,7 @@ class OverlayRenderer:
                         make_child=lambda parent: QGraphicsLineItem(QLineF(p1, p2), parent),
                         pen=cosmetic_pen(color=LOAD_LINE_GLOW_COLOR, width=width))
         span = possible_span(ll)
-        if span is not None:  # the operating point is on this part (it can't be calculated yet): a wide pale stroke
+        if band and span is not None:  # the operating point will be on this part: a wide pale stroke
             band_start = QPointF(*a.to_image(volts=span.low, ma=ll.current_at(span.low)))
             band_end = QPointF(*a.to_image(volts=span.high, ma=ll.current_at(span.high)))
             for color, width in ((OPERATING_BAND_HALO_COLOR, OPERATING_BAND_WIDTH + OPERATING_BAND_HALO_EXTRA),
@@ -465,6 +472,9 @@ class OverlayRenderer:
                         z=Z_LOAD_LINE_GLOW,
                         make_child=lambda parent: QGraphicsLineItem(QLineF(band_start, band_end), parent),
                         pen=flat_pen(color=color, width=width))
+        if not line:
+            return
+
         self._add_clipped(
                 clip=self._plot_clip_polygon(),
                 z=Z_LINE,
@@ -516,11 +526,12 @@ class OverlayRenderer:
         away = tangent_length(self.image.height()) / 2 + GRID_LABEL_PIXELS / self._fit_scale
         return (d[1] * away, -d[0] * away)
 
-    def _draw_grid_tangents(self, labels: bool, gauge: Gauge | None) -> None:
+    def _draw_grid_tangents(self, labels: bool, gauge: Gauge | None, tangents: bool = True) -> None:
         """The grid voltage tangents: a short line at each, along its slope (the same length on the screen at any
         zoom), and with `labels` the grid voltage written beyond its upper end, small, in the line's color and the
         same size at any zoom, along the tangent (see grid_geometry). The tangent `gauge` of the
-        crossing that is being picked is in the marker color."""
+        crossing that is being picked is in the marker color. Without `tangents` none of the tangents is drawn, nor
+        their labels."""
         a = self._axes()
         ll = self.doc.load_line
         assert ll is not None
@@ -529,7 +540,7 @@ class OverlayRenderer:
 
         assert self.image is not None
         length = tangent_length(self.image.height())
-        for point in ll.grid_tangents:
+        for point in ll.grid_tangents if tangents else []:
             at = QPointF(*a.to_image(volts=point.plate_V, ma=ll.current_at(point.plate_V)))
             ux, uy = tangent_direction(axes=a, slope_mA_per_V=point.slope_mA_per_V)
             tilt, ends_at_anchor = label_style((ux, uy))

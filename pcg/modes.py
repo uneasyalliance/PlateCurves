@@ -31,6 +31,7 @@ from .aliases import Point
 from .gauge_geometry import Gauge
 from .grid_tool import GridState, GridTool
 from .labels import LOAD_LINE_LABEL, LabelRef, limit_label
+from .visibility_tool import VisibilityTool
 from .limit_geometry import nearest_limit
 from .load_line_tool import LoadLineTool
 from .mode_id import ModeId
@@ -192,6 +193,9 @@ class EmptyMode:
     def toggle_axis_numbers(self) -> None:
         pass
 
+    def edit_visibility(self) -> None:
+        pass
+
     def toggle_axis_titles(self) -> None:
         pass
 
@@ -256,14 +260,19 @@ class GraphMode(EmptyMode):
         self.axis_tool = AxisTool(view=host.view, scene=host.scene, host=host)
         self.load_lines = LoadLineTool(host)
         self.grid_tool = GridTool(host, self.load_lines)
+        self.visibility = VisibilityTool(host)
 
     def reset(self) -> None:
         self.axis_tool.cancel(message=None)  # a point being picked, the circle near a point
         self.load_lines.reset()  # a operating point being chosen
         self.grid_tool.reset()  # grid tangents being marked
+        self.visibility.reset()  # the visibility panel (counts as Cancel)
 
     def activity(self) -> Activity:
         """What is underway, from the tools (they own their own states)."""
+        if self.visibility.active:
+            return Activity.EDITING_VISIBILITY
+
         if self.grid_tool.active:
             return Activity.GRID_SESSION
 
@@ -350,6 +359,9 @@ class GraphMode(EmptyMode):
     def hover(self, scene_pt: QPointF) -> str | None:
         here = self.host.view.viewport_point(scene_pt.x(), scene_pt.y())
         activity = self.activity()
+        if activity is Activity.EDITING_VISIBILITY:
+            return None
+
         if activity is Activity.GRID_SESSION:
             return None  # (the pointer does nothing then: a press pins the gauge, see on_click / on_drag)
 
@@ -378,7 +390,8 @@ class GraphMode(EmptyMode):
                 None,
                 items=(MenuEntry(STR.AXES_LINES, self.toggle_axes_visible, checked=d.axes.visible),
                        MenuEntry(STR.AXES_NUMBERS, self.toggle_axis_numbers, checked=d.axes.numbers_visible),
-                       MenuEntry(STR.AXES_LABELS, self.toggle_axis_titles, checked=d.axes.titles_visible)))]
+                       MenuEntry(STR.AXES_LABELS, self.toggle_axis_titles, checked=d.axes.titles_visible))),
+                MenuEntry(STR.VISIBILITY_MENU, self.edit_visibility)]
 
     def graph_menu_entries(self) -> list[MenuEntry | None]:
         """The Graph menu: the axes item, then "Electrical limits..." with a checkable Show item for each limit (grayed
@@ -550,6 +563,13 @@ class GraphMode(EmptyMode):
         axes.numbers_visible = not axes.numbers_visible
         self.host.commit()
 
+    def edit_visibility(self) -> None:
+        """Open the visibility panel (see visibility_tool.py): show or hide groups and items of the overlay, live."""
+        if self.host.doc.axes is None or not self.allowed_operations().context_menu:
+            return
+
+        self.visibility.start()
+
     def toggle_axis_titles(self) -> None:
         """Show or hide both axis titles together."""
         axes = self.host.doc.axes
@@ -717,6 +737,9 @@ class GraphMode(EmptyMode):
     def on_click(self, pt: QPointF) -> None:
         here = self.host.view.viewport_point(pt.x(), pt.y())
         activity = self.activity()
+        if activity is Activity.EDITING_VISIBILITY:
+            return
+
         if activity is Activity.GRID_SESSION:
             self.grid_tool.on_click(here)
         elif activity is Activity.CHOOSING_OPERATING_POINT:
@@ -753,6 +776,9 @@ class GraphMode(EmptyMode):
 
     def handle_escape(self) -> bool:
         activity = self.activity()
+        if activity is Activity.EDITING_VISIBILITY:
+            return self.visibility.handle_escape()
+
         if activity is Activity.GRID_SESSION:
             return self.grid_tool.handle_escape()
 
@@ -765,6 +791,9 @@ class GraphMode(EmptyMode):
         return False
 
     def handle_enter(self, finish: bool = False) -> bool:
+        if self.visibility.active:
+            return self.visibility.handle_enter()
+
         return self.grid_tool.handle_enter(finish=finish)
 
     def grid_labels_forced(self) -> bool:
