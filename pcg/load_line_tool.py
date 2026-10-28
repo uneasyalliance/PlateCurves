@@ -204,23 +204,11 @@ class LoadLineTool:
         load line has that value. The value has to be one the line has between its outermost grid tangents, with a
         negative grid voltage. The boxes show the ranges and the operating point's present values."""
         line = self._line()
-        if line is None or not operating_params.available(line):
-            return
+        if line is not None and operating_params.available(line):
+            self._ask_operating(line)
 
-        present = None if line.operating_point_plate_V is None else small_signal(line, line.operating_point_plate_V)
-        parameters = [
-                (operating_params.Parameter.CATHODE_RESISTOR, STR.OPERATING_PARAM_Rk, STR.UNIT_KILOHM, STR.kilohms,
-                 None if present is None else present.cathode_resistance_kohm),
-                (operating_params.Parameter.PLATE_CURRENT, STR.OPERATING_PARAM_Ib, STR.UNIT_MILLIAMP, STR.milliamps,
-                 None if present is None else present.current_mA),
-                (operating_params.Parameter.GRID_VOLTAGE, STR.GRID_VOLTAGE_FIELD, STR.UNIT_VOLT, STR.volts,
-                 None if present is None else present.grid_bias_V)]
-        fields = []
-        for parameter, label, unit, show, now in parameters:
-            span = operating_params.value_range(line, parameter)
-            hint = "" if span is None else self._range_hint(span, show)
-            start = "" if now is None else STR.significant(now)  # (in the unit of the label)
-            fields.append((label.format(unit=unit), hint, span is not None, start))
+    def _ask_operating(self, line: LoadLine) -> None:
+        """The popup of ask_operating_by_parameters for `line`, and the move of the operating point it asks for."""
 
         def outside(index: int, value: float) -> str | None:
             if operating_params.plate_V_for(line, parameters[index][0], value) is not None:
@@ -242,6 +230,21 @@ class LoadLineTool:
             rk = -grid_V / current if current > 0 else None
             return [fields[position][3] if number is None else STR.significant(number)
                     for position, number in enumerate((rk, current, grid_V))]
+
+        present = None if line.operating_point_plate_V is None else small_signal(line, line.operating_point_plate_V)
+        parameters = [
+                (operating_params.Parameter.CATHODE_RESISTOR, STR.OPERATING_PARAM_Rk, STR.UNIT_KILOHM, STR.kilohms,
+                 None if present is None else present.cathode_resistance_kohm),
+                (operating_params.Parameter.PLATE_CURRENT, STR.OPERATING_PARAM_Ib, STR.UNIT_MILLIAMP, STR.milliamps,
+                 None if present is None else present.current_mA),
+                (operating_params.Parameter.GRID_VOLTAGE, STR.GRID_VOLTAGE_FIELD, STR.UNIT_VOLT, STR.volts,
+                 None if present is None else present.grid_bias_V)]
+        fields = []
+        for parameter, label, unit, show, now in parameters:
+            span = operating_params.value_range(line, parameter)
+            hint = "" if span is None else self._range_hint(span, show)
+            start = "" if now is None else STR.significant(now)  # (in the unit of the label)
+            fields.append((label.format(unit=unit), hint, span is not None, start))
 
         answer = ask_one_of(
                 parent=self.host,

@@ -192,6 +192,27 @@ class OverlayRenderer:
             self._draw_axes()
 
     def _draw_axes(self) -> None:
+
+        def x_geometry(v: float, br: QRectF) -> tuple[Rect, Point]:
+            """Tick line and label position for data value `v`; `br` is the label's bounding rectangle."""
+            x, y = a.to_image(volts=v, ma=a.y0)
+            lx, ly = x + (tick + pad) * xo, y + (tick + pad) * yo
+            line = (x,
+                    y,
+                    x + tick * xo,
+                    y + tick * yo)
+            return line, (lx - br.width() / 2, ly if yo >= 0 else ly - br.height())
+
+        def y_geometry(v: float, br: QRectF) -> tuple[Rect, Point]:
+            """Tick line and label position for data value `v`; `br` is the label's bounding rectangle."""
+            x, y = a.to_image(volts=a.x0, ma=v)
+            lx, ly = x - (tick + pad) * ux, y - (tick + pad) * uy
+            line = (x,
+                    y,
+                    x - tick * ux,
+                    y - tick * uy)
+            return line, (lx - br.width(), ly - br.height() / 2)
+
         a = self._axes()
         pen = cosmetic_pen(color=AXIS_COLOR, width=AXIS_WIDTH)
         (ux, uy), (vx, vy) = a.directions()
@@ -219,26 +240,6 @@ class OverlayRenderer:
         # against them. Labels stay upright however the scan is tilted.
         side = -1.0 if a.y_len > 0 else 1.0
         xo, yo = side * vx, side * vy  # unit vector pointing away from the plot, from the X axis
-
-        def x_geometry(v: float, br: QRectF) -> tuple[Rect, Point]:
-            """Tick line and label position for data value `v`; `br` is the label's bounding rectangle."""
-            x, y = a.to_image(volts=v, ma=a.y0)
-            lx, ly = x + (tick + pad) * xo, y + (tick + pad) * yo
-            line = (x,
-                    y,
-                    x + tick * xo,
-                    y + tick * yo)
-            return line, (lx - br.width() / 2, ly if yo >= 0 else ly - br.height())
-
-        def y_geometry(v: float, br: QRectF) -> tuple[Rect, Point]:
-            """Tick line and label position for data value `v`; `br` is the label's bounding rectangle."""
-            x, y = a.to_image(volts=a.x0, ma=v)
-            lx, ly = x - (tick + pad) * ux, y - (tick + pad) * uy
-            line = (x,
-                    y,
-                    x - tick * ux,
-                    y - tick * uy)
-            return line, (lx - br.width(), ly - br.height() / 2)
 
         x_label_h = self._draw_ticks(
                 values=tick_values(a=a.x0, b=a.x1),

@@ -23,6 +23,7 @@ OffGraphCheck = Callable[[AxisCalibration, float], str | None]
 def _outside_range(low: AxisValue, high: AxisValue, unit: str) -> OffGraphCheck:
     """A function that checks a value against the graph's range in data units (picks `low` and `high`
     out of the axes)."""
+
     def check(axes: AxisCalibration, value: float) -> str | None:
         lo, hi = low(axes), high(axes)
         if lo <= value <= hi:

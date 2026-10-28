@@ -67,6 +67,11 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
     Chains nested inside a branch of another `if` need no blank line before or after (the nesting sets them off).
     Consecutive plain `if`s (no elif/else) need none, unless the first ends in `return`/`raise`.
     The blank-line rules are applied to `pcg/`; existing test scripts are not reformatted for them.
+  - Nested definitions come first: a function or class defined inside a function is placed right after the docstring,
+    before any other statement (never inside an `if` or loop); a class defined inside a class is placed before the
+    other members. Each nested definition has a blank line before it, even directly after the docstring. Variables
+    the nested functions use are declared after them (they are looked up when the function
+    is called). `tests/test_nested_first.py` checks this on `pcg/`.
 - **Type hints** on every function in `pcg/` (parameters and return, `-> None` included; `mypy.ini` enforces it), in the
   `X | None` style (not `Optional`; ruff `UP007` / `UP045` enforce it). Shared shapes are aliases in `pcg/aliases.py` (`Point`, `Rect`, `Anchor`, `JsonDict`). Qt-facing modules
   use `from __future__ import annotations` and import `MainWindow` / `GraphView` only under `TYPE_CHECKING`. An

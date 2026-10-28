@@ -49,6 +49,17 @@ class ViewAnimator:
         fits `bounds` (a QRectF) in the window. x and y say what is in the middle of the window
         horizontally and vertically: a scene coordinate, or "low" / "high" to put that edge of
         `bounds` against that edge of the window (see anchored_center)."""
+
+        def step(t: float) -> None:
+            scale, cx, cy = blend_view(
+                    start_scale=start_scale,
+                    end_scale=end_scale,
+                    start_center=start,
+                    end_center=end,
+                    t=t)
+            view.setTransform(QTransform.fromScale(scale, scale))
+            view.centerOn(QPointF(cx, cy))
+
         self.stop()
         view = self.view
         size = view.viewport().size()
@@ -71,16 +82,6 @@ class ViewAnimator:
                 half=size.height() / 2 / end_scale,
                 where=y)
         end = (end_x, end_y)
-
-        def step(t: float) -> None:
-            scale, cx, cy = blend_view(
-                    start_scale=start_scale,
-                    end_scale=end_scale,
-                    start_center=start,
-                    end_center=end,
-                    t=t)
-            view.setTransform(QTransform.fromScale(scale, scale))
-            view.centerOn(QPointF(cx, cy))
 
         animation = QVariantAnimation(view)
         animation.setStartValue(0.0)

@@ -163,18 +163,6 @@ def ask_numbers_or_extra(
     """Like ask_numbers, with a second accepting button called `extra_button` (if given) beside OK. It is
     refused and enabled exactly like OK. Returns (numbers, True if the extra button was used), or None if the user
     cancels."""
-    dlg, form = new_popup(parent=parent, title=title)
-    edits = []
-    for label, default in fields:
-        edit = number_edit(default)
-        edit.setMinimumWidth(180)
-        form.addRow(label, edit)
-        edits.append(edit)
-    buttons, warning = add_footer(dlg=dlg, form=form, with_warning=check is not None)
-    ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
-    extra = None
-    if extra_button is not None:
-        extra = buttons.addButton(extra_button, QDialogButtonBox.ButtonRole.ActionRole)
 
     def typed_numbers() -> list[float] | None:
         """The numbers now in the boxes, or None if any box is not a number."""
@@ -195,13 +183,6 @@ def ask_numbers_or_extra(
         if extra is not None:
             extra.setEnabled(problem is None)
 
-    for edit in edits:
-        edit.textChanged.connect(lambda _text: show_warning())
-    show_warning()
-
-    result: list[float] = []
-    used_extra = [False]
-
     def on_accept() -> None:
         values = []
         for (label, _), edit in zip(fields, edits):
@@ -216,14 +197,32 @@ def ask_numbers_or_extra(
         result.extend(values)
         dlg.accept()
 
+    def on_extra() -> None:
+        used_extra[0] = True
+        on_accept()
+        if not result:
+            used_extra[0] = False  # (the numbers were refused: the popup stays)
+
+    dlg, form = new_popup(parent=parent, title=title)
+    edits = []
+    for label, default in fields:
+        edit = number_edit(default)
+        edit.setMinimumWidth(180)
+        form.addRow(label, edit)
+        edits.append(edit)
+    buttons, warning = add_footer(dlg=dlg, form=form, with_warning=check is not None)
+    ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
+    extra = None
+    if extra_button is not None:
+        extra = buttons.addButton(extra_button, QDialogButtonBox.ButtonRole.ActionRole)
+
+    result: list[float] = []
+    used_extra = [False]
+    for edit in edits:
+        edit.textChanged.connect(lambda _text: show_warning())
+    show_warning()
     buttons.accepted.connect(on_accept)
     if extra is not None:
-        def on_extra() -> None:
-            used_extra[0] = True
-            on_accept()
-            if not result:
-                used_extra[0] = False  # (the numbers were refused: the popup stays)
-
         extra.clicked.connect(on_extra)
     edits[0].setFocus()
     edits[0].selectAll()
@@ -247,22 +246,6 @@ def ask_one_of(
     `usable` is always grayed out. While the box holds a number that `check` accepts, the grayed boxes show what that
     number would make of them (`others` gives the texts of all the boxes). `check` returns a warning (shown in red;
     OK is refused while there is one) or None. Returns (box number, value), or None if the user cancels."""
-    dlg, form = new_popup(parent=parent, title=title, note=note)
-    edits = []
-    for label, hint, usable, start in fields:
-        edit = number_edit(start)
-        edit.setMinimumWidth(100)
-        edit.setEnabled(usable)
-        hint_label = QLabel(hint)
-        hint_label.setStyleSheet(HINT_STYLE)
-        row = QHBoxLayout()
-        row.addWidget(edit)
-        row.addWidget(hint_label)
-        form.addRow(label, row)
-        edits.append(edit)
-    buttons, warning = add_footer(dlg=dlg, form=form, with_warning=True)
-    ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
-    state: dict[str, int | bool | None] = {"changed": None, "last": None, "updating": False}
 
     def typed() -> tuple[int, float] | None:
         """(box number, value) of the changed box, or None if there is none or it holds no number."""
@@ -306,13 +289,30 @@ def ask_one_of(
             state["changed"] = index
         refresh()
 
-    for number, edit in enumerate(edits):
-        edit.textChanged.connect(lambda text, n=number: edited(n, text))
-    refresh()
-
     def on_accept() -> None:
         if ok_button.isEnabled():  # (the Enter key gets here too)
             dlg.accept()
+
+    dlg, form = new_popup(parent=parent, title=title, note=note)
+    edits = []
+    for label, hint, usable, start in fields:
+        edit = number_edit(start)
+        edit.setMinimumWidth(100)
+        edit.setEnabled(usable)
+        hint_label = QLabel(hint)
+        hint_label.setStyleSheet(HINT_STYLE)
+        row = QHBoxLayout()
+        row.addWidget(edit)
+        row.addWidget(hint_label)
+        form.addRow(label, row)
+        edits.append(edit)
+    buttons, warning = add_footer(dlg=dlg, form=form, with_warning=True)
+    ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
+    state: dict[str, int | bool | None] = {"changed": None, "last": None, "updating": False}
+
+    for number, edit in enumerate(edits):
+        edit.textChanged.connect(lambda text, n=number: edited(n, text))
+    refresh()
 
     buttons.accepted.connect(on_accept)
     first_usable = next((edit for edit, field in zip(edits, fields) if field[2]), edits[0])
@@ -332,15 +332,6 @@ def ask_optional_numbers(
     """Modal popup with one ordinary text box per (label, default_text) pair, under the line `note`. A box may be left
     empty (that value is None); any other box has to hold a number above zero, or a notice says so and the popup
     stays. Returns one value per box, or None if the user cancels."""
-    dlg, form = new_popup(parent=parent, title=title, note=note)
-    edits = []
-    for label, default in fields:
-        edit = number_edit(default)
-        edit.setMinimumWidth(180)
-        form.addRow(label, edit)
-        edits.append(edit)
-    buttons, _ = add_footer(dlg=dlg, form=form, with_warning=False)
-    result: list[float | None] = []
 
     def on_accept() -> None:
         values: list[float | None] = []
@@ -357,6 +348,15 @@ def ask_optional_numbers(
         result.extend(values)
         dlg.accept()
 
+    dlg, form = new_popup(parent=parent, title=title, note=note)
+    edits = []
+    for label, default in fields:
+        edit = number_edit(default)
+        edit.setMinimumWidth(180)
+        form.addRow(label, edit)
+        edits.append(edit)
+    buttons, _ = add_footer(dlg=dlg, form=form, with_warning=False)
+    result: list[float | None] = []
     buttons.accepted.connect(on_accept)
     edits[0].setFocus()
     edits[0].selectAll()
