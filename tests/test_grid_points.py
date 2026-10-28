@@ -62,7 +62,7 @@ check(rules.suggested_grid_V(points[:1]) is None and rules.suggested_grid_V(poin
 added = rules.with_point(points, point(-1.0, 75.0))
 check([p.grid_V for p in added] == [0.0, -1.0, -2.0, -4.0], "with_point puts it in its place")
 check(len(points) == 3, "with_point leaves the list alone")
-check(not rules.can_finish(0) and not rules.can_finish(1) and rules.can_finish(2), "Done needs 2 points")
+check(not rules.can_finish(0) and rules.can_finish(1) and rules.can_finish(2), "Done needs a point")
 check(rules.operating_between(points, 50.0) and rules.operating_between(points, 150.0), "on a point counts")
 check(rules.operating_between(points, 100.0) and not rules.operating_between(points, 49.9), "inside the range")
 check(not rules.operating_between(points, 150.1) and not rules.operating_between(points[:1], 50.0), "outside / one")

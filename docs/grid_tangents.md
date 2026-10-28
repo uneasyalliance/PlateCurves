@@ -25,18 +25,18 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   The requirement (user's rule, `grid_rules`): calculations need at least `MIN_TANGENTS` = 2 grid voltage tangents with
   the operating point between them (`operating_between`: within the lowest and highest plate voltage, on a tangent
   counts; `operating_misplaced(line)`: tangents and an operating point exist but it is not between). So in a marking
-  session Done (button, menu, Ctrl/Cmd + Enter, the popup's Done button) works only with 2 or more tangents, counting
-  the gauge if it was adjusted (`GridTool.touched()`: moved or turned; `can_finish`). Done with an adjusted gauge
+  session Done (button, menu, Ctrl/Cmd + Enter, the popup's Done button) works with 1 or more tangents (one already
+  narrows the operating point's band; `grid_rules.can_finish`), counting the gauge if it was adjusted (`GridTool.touched()`: moved or turned; `can_finish`). Done with an adjusted gauge
   places it first, through the same checks and questions as Accept (`accept(finish=True)`; the grid voltage popup has
-  no Done button then) and ends the session; an untouched gauge is only a first guess and is dropped. Done with too
-  few shows `STR.GRID_MSG_NEED_MORE`. Cancel (panel button or menu: `GridTool.request_cancel`) is always possible: it
+  no Done button then) and ends the session; an untouched gauge is only a first guess and is dropped. Done with none
+  shows `STR.GRID_MSG_NEED_MORE`. Cancel (panel button or menu: `GridTool.request_cancel`) is always possible: it
   throws away the session's tangents and brings back the earlier ones; if the session has tangents of its own it asks
   first (`STR.GRID_CANCEL_DISCARD_MESSAGE`, buttons "Discard" and "Keep marking", the default). Esc (`handle_escape`)
   steps back one level at a time: an adjusted gauge goes back to the first guess (`_reset_to_guess`: the next place and
   the previous tangent's angle); then the last tangent placed turns back into an adjusted gauge at its place and angle
   (`_take_back_last`; its grid voltage is the popup's first text when it is accepted again); with nothing placed it
-  cancels the session without a question. Done with an operating point that
-  is not between two tangents asks `STR.GRID_OPERATING_BETWEEN` with the buttons "Done" and "Continue adding" (the
+  cancels the session without a question. Done with 2 or more tangents and an operating point that
+  is not between two of them asks `STR.GRID_OPERATING_BETWEEN` with the buttons "Done" and "Continue adding" (the
   default). The panel says the rule under its Done hint (`STR.GRID_PANEL_REQUIREMENT`); the idle hint uses `STR.GRID_REQUIREMENT`. Placing the operating point (any way) where it is not
   between two tangents (when tangents exist) is allowed, with an OK-only notice (`LoadLineTool.set_operating_point`).
   Moving, adding or removing tangents never asks: whenever the operating point is not between two tangents the idle
@@ -51,7 +51,9 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   limits how far it can pan). Moving or adding one does not do this.
 - Afterwards: right-click a tangent = "Move this grid tangent" (a one-click session: the gauge starts at the stored
   tangent and has to be turned again; the point stays between its neighbours and keeps its voltage) and "Remove this
-  grid tangent". Right-click the load line = "Mark grid tangents..." while there are no grid tangents, else "Add grid
+  grid tangent". Right-click the load line = "Mark grid tangents..." while there are no grid tangents (the session starts at the clicked
+  place: the pin snaps to the nearest point of the line, counts as moved, and the view is not slid; the Load Line menu's
+  item has no click and starts at the first guess), and always "Add grid
   tangent here" (a one-click session: the gauge starts at the clicked place, the line has to be turned, and after the
   accept the popup appears, empty, showing the allowed range). A tangent and the operating dot in reach together give one
   combined menu (operating items, separator, tangent items). Load Line > "Remove grid tangents". There is no editing of a
@@ -68,7 +70,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   floats over the graph, so it needs no placement code. It still passes the keyboard to the view (`view` is its focus
   proxy and its buttons take no focus). The old status line prompts for marking are gone: the panel carries them.
   `show_panel(count, kind)` with kind `MARK` / `ADD` / `MOVE` sets its own title and help text; marking has Done
-  (`set_done(enabled, hint)`: enabled from 2 points on, counting an adjusted gauge), Cancel (always enabled), Accept, the "Points marked" count and a hint line ("Done will place this tangent." for an adjusted gauge, "Done will skip this tangent." for a first guess, "Done needs 2 tangents, each adjusted to a curve" while Done is disabled), then, always, the rule for the calculations on a second line (`STR.GRID_PANEL_REQUIREMENT`; the panel's notes above keep only Shift, Accept and Done); adding and moving have only Cancel and Accept. The gauge is drawn dashed (even dashes) while it is only a guess and solid once adjusted (`Gauge.adjusted`).
+  (`set_done(enabled, hint)`: enabled from 1 point on, counting an adjusted gauge), Cancel (always enabled), Accept, the "Points marked" count and a hint line ("Done will place this tangent." for an adjusted gauge, "Done will skip this tangent." for a first guess, "Done needs a tangent adjusted to a curve" while Done is disabled), then, always, the rule for the calculations on a second line (`STR.GRID_PANEL_REQUIREMENT`; the panel's notes above keep only Shift, Accept and Done); adding and moving have only Cancel and Accept. The gauge is drawn dashed (even dashes) while it is only a guess and solid once adjusted (`Gauge.adjusted`).
 - The panel is a table: columns Slide | Turn; rows Panel (step buttons), Keys, Mouse ("click or drag" | "hold Space,
   scroll"). Accept is the default button and is always enabled (problems are shown in popups, see ACCEPT below). Look: no frame or title bar (the section behind it is the background), system buttons (a
   stylesheet on a button flattens it). Its height is whatever the layout needs; the instructions section scrolls if it

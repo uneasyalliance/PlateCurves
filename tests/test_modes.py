@@ -251,7 +251,8 @@ assert picked == [] and h.mode.axis_tool.picking is False
 line = LoadLine.constant_current(current_ma=50.0)
 on_line = cal.to_image(volts=200, ma=50)
 h = make_host(S.GRAPH, load_line=line)
-ON_LINE_MENU = [STR.MENU_OPERATING_SET, STR.MENU_GRID_MARK, STR.MENU_LOAD_LINE_LABEL, STR.MENU_DELETE_LOAD_LINE]
+ON_LINE_MENU = [
+    STR.MENU_OPERATING_SET, STR.MENU_GRID_MARK, STR.MENU_GRID_ADD, STR.MENU_LOAD_LINE_LABEL, STR.MENU_DELETE_LOAD_LINE]
 assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 3))) == ON_LINE_MENU
 assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 30))) == GENERAL
 assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] - 5))) == ON_LINE_MENU
@@ -333,12 +334,12 @@ assert not make_host(S.EMPTY).mode.can_edit_labels()
 # the load line's label: shown / hidden with the load line's menu (and back); the label's own menu hides it
 line = LoadLine.constant_current(current_ma=50.0)
 h = labeled(load_line=line)
-show_label = h.mode.context_menu_entries((on_line[0], on_line[1] + 3))[2]
+show_label = h.mode.context_menu_entries((on_line[0], on_line[1] + 3))[3]
 assert (show_label.text, show_label.checked) == (STR.MENU_LOAD_LINE_LABEL, True)
 show_label.slot()
 assert h.doc.load_line.label.shown is False and h.committed == ["Load line label hidden."]
-assert h.mode.context_menu_entries((on_line[0], on_line[1] + 3))[2].checked is False
-h.mode.context_menu_entries((on_line[0], on_line[1] + 3))[2].slot()
+assert h.mode.context_menu_entries((on_line[0], on_line[1] + 3))[3].checked is False
+h.mode.context_menu_entries((on_line[0], on_line[1] + 3))[3].slot()
 assert h.doc.load_line.label.shown is True and h.committed[-1] == "Load line label shown."
 h.label_under = LOAD_LINE_LABEL
 h.mode.context_menu_entries(FAR)[0].slot()

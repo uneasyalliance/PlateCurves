@@ -164,11 +164,13 @@ ends = ((30, 5), (70, 70))
 far_end = max(ends, key=lambda e: abs(e[0] - dot[0]) + abs(e[1] - dot[1]))
 away = [e.text for e in mode.context_menu_entries(far_end)]
 # (not on the dot)
-assert away == [STR.MENU_OPERATING_SET, STR.MENU_GRID_MARK, STR.MENU_LOAD_LINE_LABEL, STR.MENU_DELETE_LOAD_LINE], \
-    away
+assert away == [
+    STR.MENU_OPERATING_SET, STR.MENU_GRID_MARK, STR.MENU_GRID_ADD, STR.MENU_LOAD_LINE_LABEL,
+    STR.MENU_DELETE_LOAD_LINE], away
 entries = mode.context_menu_entries((dot[0] + 2, dot[1]))
 assert [e.text for e in entries] == [
     STR.MENU_OPERATING_SET, STR.MENU_OPERATING_EDIT, STR.MENU_OPERATING_REMOVE, STR.MENU_GRID_MARK,
+    STR.MENU_GRID_ADD,
     STR.MENU_LOAD_LINE_LABEL, STR.MENU_DELETE_LOAD_LINE]
 mode.context_menu_entries(far_end)[0].slot()
 assert h.doc.load_line.operating_point_plate_V is not None and h.doc.load_line.operating_point_plate_V != point

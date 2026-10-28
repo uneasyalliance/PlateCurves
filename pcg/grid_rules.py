@@ -105,8 +105,9 @@ def order_problem(points: Sequence[GridTangent]) -> str | None:
 
 
 def can_finish(count: int) -> bool:
-    """True if a marking session with this many tangents may end with Done (below this it can only be cancelled)."""
-    return count >= MIN_TANGENTS
+    """True if a marking session with this many tangents may end with Done (with none it can only be cancelled). One
+    is enough: the calculations need two, but one already narrows the operating point's band."""
+    return count >= 1
 
 
 def operating_between(points: Sequence[GridTangent], plate_V: float) -> bool:

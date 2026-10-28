@@ -197,8 +197,11 @@ class GridTool:
         return None if best is None else best.tangent
 
     # ---- marking
-    def start_marking(self) -> None:
-        """Mark grid tangents...: take clicks (the view stays as it is) until Done or Cancel."""
+    def start_marking(self, here: Point | None = None) -> None:
+        """Mark grid tangents...: take clicks (the view stays as it is) until Done or Cancel. With `here` (the
+        viewport position of the right-click that brought up the menu) the first pin starts at the nearest point of
+        the load line and the view stays where it is; otherwise it starts at the first guess, which the view slides
+        to the middle."""
         doc = self.host.doc
         line = doc.load_line
         if line is None or doc.axes is None or line.visible_part(doc.axes) is None or self.state is not GridState.IDLE:
@@ -208,8 +211,13 @@ class GridTool:
         line.grid_tangents = []
         self.state = GridState.MARKING
         self._reset_gauge()
-        self.center = self._next_center()
-        self._show_center()
+        clicked = None if here is None else self.line_tool.snapped(here)
+        if clicked is None:
+            self.center = self._next_center()
+            self._show_center()
+        else:
+            self.center = clicked
+            self._moved = True  # (the user chose the place)
         self.host.view.set_picking(on=True, arrow_cursor=True)
         self._show_panel(kind=MARK)
         self._refresh_done()
@@ -619,7 +627,7 @@ class GridTool:
             self.accept(finish=True)  # (it comes back here, with the gauge placed and a new untouched one)
             return
 
-        if rules.operating_misplaced(line) and not ask_anyway(
+        if len(line.grid_tangents) >= rules.MIN_TANGENTS and rules.operating_misplaced(line) and not ask_anyway(
                 parent=self.host,
                 title=STR.GRID_POPUP_TITLE,
                 message=STR.GRID_OPERATING_BETWEEN,

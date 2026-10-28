@@ -180,7 +180,7 @@ click(h, 150.0)
 click(h, 200.0)
 check(grid(h) == [(-1.0, 150.0), (-2.0, 200.0)] and h.panels[0].count == 2, f"two points {grid(h)}")
 check(asked[0][0] == "" and asked[1][0] == "", "no suggestion for the first two")
-check(asked[0][2] is None and asked[1][2] == STR.GRID_DONE_SELECTING, "the Done button, from the second point on")
+check(asked[0][2] == STR.GRID_DONE_SELECTING == asked[1][2], "the Done button, from the first point on")
 check(asked[0][5] == STR.GRID_POPUP_TITLE, "the title")
 check(asked[0][4] == 24 and asked[0][3] == cal.to_image(volts=150.0, ma=75.0), "popup near the point")
 check(not any(e[0] == "zoom" for e in h.log if isinstance(e, tuple)), "the view doesn't move after a point")
@@ -228,13 +228,9 @@ check(state.cancel_grid and not state.done_grid, "no points: Cancel is enabled, 
 asked.clear()
 answers[:] = [(-1.0, False)]
 click(h, 150.0)
-check(asked[-1][2] is None, "no Done button in the popup of the first point")
+check(asked[-1][2] == STR.GRID_DONE_SELECTING, "the first point's popup has the Done button: one is enough")
 state = h.mode.menu_state()
-check(state.cancel_grid and not state.done_grid, "one point: still Cancel only")
-h.status.clear()
-check(h.mode.handle_enter(finish=True) is True and tool.state is gt.GridState.MARKING, "Ctrl+Enter: too few")
-h.panels[0].on_done()
-check(h.status == [STR.GRID_MSG_NEED_MORE] * 2 and grid(h) == [(-1.0, 150.0)], f"told to mark more {h.status}")
+check(state.cancel_grid and state.done_grid, "one point: Done and Cancel")
 h.mode.cancel_marking_grid()  # Cancel: the earlier points come back, nothing is committed
 check(grid(h) == [(0.0, 80.0)] and tool.state is gt.GridState.IDLE and h.status[-1] == STR.GRID_MSG_CANCELLED,
       "cancelled with one point")
@@ -435,9 +431,39 @@ check(h.mode.grid_gauge() is None, "the gauge goes with the session")
 
 h = make(points=[])
 entries = [e.text for e in h.mode.context_menu_entries(at(125.0))]
-check(STR.MENU_GRID_MARK in entries and STR.MENU_GRID_ADD not in entries, f"no points yet: {entries}")
+check(STR.MENU_GRID_MARK in entries and STR.MENU_GRID_ADD in entries, f"no points yet: {entries}")
+h.log.clear()
 [e for e in h.mode.context_menu_entries(at(125.0)) if e.text == STR.MENU_GRID_MARK][0].slot()
 check(h.mode.grid_tool.state is gt.GridState.MARKING, "the menu item starts marking")
+check(h.mode.grid_tool.center is not None and abs(h.mode.grid_tool.center - 125.0) < 0.5,
+      f"at the right-click place {h.mode.grid_tool.center}")
+check(h.mode.grid_tool._moved and not any(e[0] == "center" for e in h.log if isinstance(e, tuple)),
+      "counts as placed by the user, and the view stays")
+h.mode.grid_tool.cancel()
+h = make(points=[])
+[e for e in h.mode.context_menu_entries(at(125.0)) if e.text == STR.MENU_GRID_MARK][0].slot()
+h.mode.grid_tool.cancel()
+h.mode.mark_grid_tangents()  # (from the Load Line menu: the first guess, not the click place)
+check(h.mode.grid_tool.center != 125.0 and not h.mode.grid_tool._moved, "the menu bar starts at the first guess")
+h.mode.grid_tool.cancel()
+h = make(points=[])
+[e for e in h.mode.context_menu_entries(at(125.0)) if e.text == STR.MENU_GRID_ADD][0].slot()
+check(h.mode.grid_tool.state is gt.GridState.ADDING, "one point can be added when there are none")
+h.mode.grid_tool.cancel()
+h = make(points=[])
+h.mode.mark_grid_tangents()
+answers[:] = [(-1.0, False)]
+click(h, 150.0)
+h.panels[0].on_done()
+check(grid(h) == [(-1.0, 150.0)] and h.mode.grid_tool.state is gt.GridState.IDLE
+      and h.committed[-1] == STR.GRID_MSG_MARKED.format(count=1), "a session may end with one tangent")
+h.mode.grid_tool.start_marking()  # (replaces it; one tangent and an operating point not between: no question)
+h.doc.load_line.operating_point_plate_V = 100.0
+answers[:] = [(-1.0, False)]
+click(h, 150.0)
+n = len(warnings)
+h.panels[0].on_done()
+check(len(warnings) == n and h.mode.grid_tool.state is gt.GridState.IDLE, "with one tangent, no question")
 
 # ---- adding a point: a session of one click with the gauge, then the popup
 h = make(points=base)
@@ -726,8 +752,8 @@ check(warnings[-1][2:] == (STR.GRID_ACCEPT_ANYWAY, STR.GRID_KEEP_ADJUSTING), "th
 # Done never accepts the pending gauge, so it has no popups
 shown, popups = len(warnings), len(notices)
 h.mode.handle_enter(finish=True)
-check(len(warnings) == shown and len(notices) == popups and tool.state is gt.GridState.MARKING,
-      "Done: no popups (and with one point, too few)")
+check(len(warnings) == shown and len(notices) == popups and tool.state is gt.GridState.IDLE,
+      "Done: no popups (and with one point, it ends the session)")
 
 # ---- marking: the gauge's look, Done placing an adjusted gauge, the Esc ladder, Cancel
 h = make(points=[(0.0, 80.0)])
@@ -736,20 +762,15 @@ h.mode.mark_grid_tangents()
 check(tool.gauge().adjusted is False and h.panels[0].hint == STR.GRID_HINT_DONE_NEEDS, "a new gauge: a first guess")
 check(h.panels[0].done_enabled is False, "Done is off with no points")
 slide_to(h, 150.0)
-check(tool.gauge().adjusted is True and h.panels[0].hint == STR.GRID_HINT_DONE_NEEDS,
-      "moved: adjusted, but one tangent is too few for Done")
+check(tool.gauge().adjusted is True and h.panels[0].hint == STR.GRID_HINT_DONE_PLACES,
+      "moved: adjusted, so Done will place it")
+check(h.panels[0].done_enabled is True, "and one tangent is enough for Done")
 answers[:] = [(-1.0, False)]
 tool.rotate(5.0)
 tool.accept()
 check(grid(h) == [(-1.0, 150.0)] and tool.gauge().adjusted is False, "after Accept the next gauge is a guess again")
-check(h.panels[0].done_enabled is False and h.mode.menu_state().cancel_grid, "one point: no Done, Cancel is on")
-check(h.panels[0].hint == STR.GRID_HINT_DONE_NEEDS, "and the hint says why")
-
-# Done needs 2: one point and an untouched gauge, or too few
-h.status.clear()
-h.panels[0].on_done()
-check(h.status == [STR.GRID_MSG_NEED_MORE] and tool.state is gt.GridState.MARKING,
-      "one point, untouched: told to mark more")
+check(h.panels[0].done_enabled is True and h.mode.menu_state().cancel_grid, "one point: Done and Cancel are on")
+check(h.panels[0].hint == STR.GRID_HINT_DONE_SKIPS, "and Done will skip the untouched gauge")
 
 # one point and an adjusted gauge: Done is possible and places the gauge (the grid voltage is always asked)
 tool.rotate(5.0)

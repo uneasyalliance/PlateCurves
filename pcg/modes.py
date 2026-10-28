@@ -740,8 +740,9 @@ class GraphMode(EmptyMode):
                             enabled=operating_params.available(self.host.doc.load_line)))
             entries.append(MenuEntry(STR.MENU_OPERATING_REMOVE, self.remove_operating_point))
         line = self.host.doc.load_line
-        if line is None or not line.grid_tangents:  # (one point at a time only once there are points to add to)
-            entries.append(MenuEntry(STR.MENU_GRID_MARK, self.mark_grid_tangents))
+        if line is None or not line.grid_tangents:  # (marking starts at the click; it replaces points, so only if none)
+            entries.append(MenuEntry(STR.MENU_GRID_MARK, lambda: self.mark_grid_tangents_at(here)))
+            entries.append(MenuEntry(STR.MENU_GRID_ADD, lambda: grid.start_add(here)))
         else:
             entries.append(MenuEntry(STR.MENU_GRID_ADD, lambda: grid.start_add(here)))
             entries.append(
@@ -761,6 +762,11 @@ class GraphMode(EmptyMode):
     def mark_grid_tangents(self) -> None:
         if self.allowed_operations().load_line_commands:
             self.grid_tool.start_marking()
+
+    def mark_grid_tangents_at(self, here: Point) -> None:
+        """Mark grid tangents... chosen from the right-click menu: the first pin starts where the click was."""
+        if self.allowed_operations().load_line_commands:
+            self.grid_tool.start_marking(here=here)
 
     def finish_marking_grid(self) -> None:
         self.grid_tool.finish()

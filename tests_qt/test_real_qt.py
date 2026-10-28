@@ -466,7 +466,8 @@ on_line = a2.to_image(volts=250, ma=25)
 near_line = win2.view.viewport().mapToGlobal(win2.view.mapFromScene(QPointF(*on_line)))
 win2._show_context_menu(near_line)
 assert menus_seen[-1] == [
-    STR.MENU_OPERATING_SET, STR.MENU_GRID_MARK, STR.MENU_LOAD_LINE_LABEL, STR.MENU_DELETE_LOAD_LINE], menus_seen
+    STR.MENU_OPERATING_SET, STR.MENU_GRID_MARK, STR.MENU_GRID_ADD, STR.MENU_LOAD_LINE_LABEL,
+    STR.MENU_DELETE_LOAD_LINE], menus_seen
 win2.mode.hover(QPointF(*on_line))  # the pointer on the line: drawn brighter
 assert win2.mode.load_line_highlighted() is True
 win2.mode.hover(QPointF(on_line[0] - 60, on_line[1] + 60))
@@ -647,7 +648,7 @@ buttons = panel.findChildren(QPushButton)
 assert sorted(b.text() for b in buttons) == sorted(
     ["\u25c0", "\u25b6", "\u21ba", "\u21bb", STR.BTN_CANCEL, STR.BTN_DONE, STR.BTN_ACCEPT])
 assert panel.findChild(QPushButton, "cancel").isVisible() and panel.findChild(QPushButton, "cancel").isEnabled()
-assert not panel.findChild(QPushButton, "done").isEnabled()  # (Done needs 2 points)
+assert not panel.findChild(QPushButton, "done").isEnabled()  # (Done needs a tangent)
 assert STR.GRID_PANEL_REQUIREMENT in "".join(label.text() for label in panel.findChildren(QLabel))
 assert all(b.focusPolicy() == Qt.FocusPolicy.NoFocus for b in buttons)
 assert QApplication.focusWidget() is win3.view  # the keyboard is with the view from the start
@@ -728,8 +729,8 @@ assert panel._hint.text().endswith(STR.GRID_PANEL_REQUIREMENT)
 QTest.keyClick(win3, Qt.Key.Key_Escape)  # Esc puts the moved and turned gauge back first
 settle()
 assert gauge_tool.active and not gauge_tool.touched() and panel.isVisible() and len(line.grid_tangents) == 1
-assert not panel.findChild(QPushButton, "done").isEnabled()  # (one point and a gauge that is only a guess)
-assert panel._hint.text().startswith(STR.GRID_HINT_DONE_NEEDS)
+assert panel.findChild(QPushButton, "done").isEnabled()  # (one point is enough; the gauge is only a guess)
+assert panel._hint.text().startswith(STR.GRID_HINT_DONE_SKIPS)
 QTest.keyClick(win3, Qt.Key.Key_Escape)  # then it takes the placed point back
 settle()
 assert gauge_tool.touched() and not line.grid_tangents and panel.isVisible()
