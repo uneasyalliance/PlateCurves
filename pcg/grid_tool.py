@@ -304,7 +304,10 @@ class GridTool:
             return
 
         enabled = self.can_finish()
-        hint = STR.GRID_HINT_DONE_PLACES if self.touched() else STR.GRID_HINT_DONE_SKIPS
+        if not enabled:
+            hint = STR.GRID_HINT_DONE_NEEDS
+        else:
+            hint = STR.GRID_HINT_DONE_PLACES if self.touched() else STR.GRID_HINT_DONE_SKIPS
         self._panel.set_done(enabled=enabled, hint=hint)
         if enabled != self._done_shown:
             self._done_shown = enabled

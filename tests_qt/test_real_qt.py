@@ -712,7 +712,7 @@ QTest.keyClick(win3, Qt.Key.Key_Escape)  # Esc puts the moved and turned gauge b
 settle()
 assert gauge_tool.active and not gauge_tool.touched() and panel.isVisible() and len(line.grid_tangents) == 1
 assert not panel.findChild(QPushButton, "done").isEnabled()  # (one point and a gauge that is only a guess)
-assert panel._hint.text() == STR.GRID_HINT_DONE_SKIPS
+assert panel._hint.text() == STR.GRID_HINT_DONE_NEEDS
 QTest.keyClick(win3, Qt.Key.Key_Escape)  # then it takes the placed point back
 settle()
 assert gauge_tool.touched() and not line.grid_tangents and panel.isVisible()

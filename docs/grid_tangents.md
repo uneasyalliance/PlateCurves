@@ -68,7 +68,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   floats over the graph, so it needs no placement code. It still passes the keyboard to the view (`view` is its focus
   proxy and its buttons take no focus). The old status line prompts for marking are gone: the panel carries them.
   `show_panel(count, kind)` with kind `MARK` / `ADD` / `MOVE` sets its own title and help text; marking has Done
-  (`set_done(enabled, hint)`: enabled from 2 points on, counting an adjusted gauge), Cancel (always enabled), Accept, the "Points marked" count and a hint line ("Done will place this tangent." for an adjusted gauge, "Done will skip this tangent." for a first guess); adding and moving have only Cancel and Accept. The gauge is drawn dashed (even dashes) while it is only a guess and solid once adjusted (`Gauge.adjusted`).
+  (`set_done(enabled, hint)`: enabled from 2 points on, counting an adjusted gauge), Cancel (always enabled), Accept, the "Points marked" count and a hint line ("Done will place this tangent." for an adjusted gauge, "Done will skip this tangent." for a first guess, "Done needs 2 tangents, each adjusted to a curve" while Done is disabled); adding and moving have only Cancel and Accept. The gauge is drawn dashed (even dashes) while it is only a guess and solid once adjusted (`Gauge.adjusted`).
 - The panel is a table: columns Slide | Turn; rows Panel (step buttons), Keys, Mouse ("click or drag" | "hold Space,
   scroll"). Accept is the default button and is always enabled (problems are shown in popups, see ACCEPT below). Look: no frame or title bar (the section behind it is the background), system buttons (a
   stylesheet on a button flattens it). Its height is whatever the layout needs; the instructions section scrolls if it
@@ -81,7 +81,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
 - While a grid tangent is picked, a long thin line in orange (`GAUGE_COLOR`, as wide as the load line, with a pale
   translucent band `GAUGE_HALO_*` under it as a separate item so it shows on black curves; `GAUGE_FRACTION` = 28% of
   the view's shorter side, at least `GAUGE_LEAST` = 84 px; a `GAUGE_GAP` gap in the middle) is drawn through the place where the
-  crossing would go (the center, "the pin"); the user slides it along the load line and turns it to lie along the
+  crossing would go (the center, "the pin"); the user slides it along the load line and turns it to be tangent to the
   plate curve (`mode.grid_gauge()`, `redraw(gauge=)`; it stays when the pointer leaves and goes when the session ends).
 - Controls (user's choices): a mouse press on the view puts the pin at the nearest point of the load line and dragging
   slides it (`GraphView.clicked` / `dragged` -> `mode.on_click / on_drag` -> `GridTool.pin`); Space + scroll turns the

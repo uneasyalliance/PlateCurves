@@ -355,9 +355,9 @@ GRID_TOO_CLOSE = "Too close to the next grid voltage tangent."
 GRID_BETWEEN_NEIGHBOURS = "A grid voltage tangent can only move between its neighbours."
 GRID_SAME_PLACE = "There is already a grid voltage tangent there."
 # The warning before a gauge that was not adjusted is accepted
-GRID_WARN_NOT_MOVED = "The line has not been moved since it appeared. Accept it anyway?"
-GRID_WARN_NOT_TURNED = "The line has not been turned to follow the curve. Accept it anyway?"
-GRID_WARN_NEITHER = "The line has been neither moved nor turned. Accept it anyway?"
+GRID_WARN_NOT_MOVED = "The line has not been moved to its place on the curve. Accept it anyway?"
+GRID_WARN_NOT_TURNED = "The line has not been turned to be tangent to the curve. Accept it anyway?"
+GRID_WARN_NEITHER = "The line has been neither moved nor turned to be tangent to the curve. Accept it anyway?"
 GRID_ACCEPT_ANYWAY = "Accept anyway"
 GRID_KEEP_ADJUSTING = "Keep adjusting"
 
@@ -377,6 +377,7 @@ GRID_CANCEL_DISCARD = "Discard"
 GRID_KEEP_MARKING = "Keep marking"
 GRID_HINT_DONE_PLACES = "Done will place this tangent."
 GRID_HINT_DONE_SKIPS = "Done will skip this tangent."
+GRID_HINT_DONE_NEEDS = "Done needs 2 tangents, each adjusted to a curve"
 GRID_MSG_NEED_MORE = "Mark at least 2 grid voltage tangents, or cancel marking."
 GRID_MSG_MARKED = "Grid voltage tangents marked: {count} points."
 GRID_MSG_MOVED = "Grid voltage tangent moved."
@@ -386,14 +387,12 @@ GRID_MSG_REMOVED_ONE = "Grid voltage tangent removed."
 
 # ---- Grid voltage tangents: the control panel
 GRID_PANEL_HELP_MARK = (
-        "Pin the long line on the load line and turn it to lie along each grid voltage curve, from left to "
-        "right. Done keeps the points once there are 2 or more (counting the line, if you moved or turned it); "
-        "Cancel brings back the earlier ones. Esc resets the line, then takes back the last tangent.")
+        "Move and turn the line to be tangent to each grid voltage curve, from left to right. Done keeps the points "
+        "once 2 or more have been accepted; Cancel reverts the changes. Esc steps back.")
 GRID_PANEL_HELP_ADD = (
-        "Pin the long line on the load line and turn it to lie along the grid voltage curve, then accept "
-        "and enter its grid voltage.")
+        "Move and turn the line to be tangent to the grid voltage curve, then accept and enter grid voltage.")
 GRID_PANEL_HELP_MOVE = (
-        "Pin the long line at the new place and turn it to lie along the grid voltage curve, then accept.")
+        "Move and turn the line to be tangent to the grid voltage curve, then accept.")
 GRID_PANEL_NOTE_MARK = "Shift: 10 times as much.\nAccept: Enter or Accept. Done: {key} + Enter.\n{requirement}"
 GRID_PANEL_NOTE = "Shift: 10 times as much.\nAccept: Enter or Accept."
 GRID_PANEL_SLIDE = "Slide"

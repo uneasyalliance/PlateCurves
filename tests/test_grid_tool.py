@@ -729,15 +729,17 @@ check(len(warnings) == shown and len(notices) == popups and tool.state is gt.Gri
 h = make(points=[(0.0, 80.0)])
 tool = h.mode.grid_tool
 h.mode.mark_grid_tangents()
-check(tool.gauge().adjusted is False and h.panels[0].hint == STR.GRID_HINT_DONE_SKIPS, "a new gauge: a first guess")
+check(tool.gauge().adjusted is False and h.panels[0].hint == STR.GRID_HINT_DONE_NEEDS, "a new gauge: a first guess")
 check(h.panels[0].done_enabled is False, "Done is off with no points")
 slide_to(h, 150.0)
-check(tool.gauge().adjusted is True and h.panels[0].hint == STR.GRID_HINT_DONE_PLACES, "moved: adjusted")
+check(tool.gauge().adjusted is True and h.panels[0].hint == STR.GRID_HINT_DONE_NEEDS,
+      "moved: adjusted, but one tangent is too few for Done")
 answers[:] = [(-1.0, False)]
 tool.rotate(5.0)
 tool.accept()
 check(grid(h) == [(-1.0, 150.0)] and tool.gauge().adjusted is False, "after Accept the next gauge is a guess again")
 check(h.panels[0].done_enabled is False and h.mode.menu_state().cancel_grid, "one point: no Done, Cancel is on")
+check(h.panels[0].hint == STR.GRID_HINT_DONE_NEEDS, "and the hint says why")
 
 # Done needs 2: one point and an untouched gauge, or too few
 h.status.clear()
@@ -749,6 +751,7 @@ check(h.status == [STR.GRID_MSG_NEED_MORE] and tool.state is gt.GridState.MARKIN
 tool.rotate(5.0)
 check(h.panels[0].done_enabled is True and h.mode.menu_state().done_grid and h.mode.menu_state().cancel_grid,
       "an adjusted gauge counts as a point")
+check(h.panels[0].hint == STR.GRID_HINT_DONE_PLACES, "and Done will place it")
 asked.clear()
 answers[:] = [None]
 h.panels[0].on_done()
