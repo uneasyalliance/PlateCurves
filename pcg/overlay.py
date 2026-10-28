@@ -70,8 +70,9 @@ from .style import (
         LIMIT_DASH,
         LIMIT_HALO_COLOR,
         LIMIT_HALO_EXTRA,
-        LIMIT_TEXT_LEAST,
-        LIMIT_TEXT_SCALE,
+        LABEL_SIZE_FRACTION,
+        LABEL_SIZE_LEAST,
+        LABEL_SIZE_SCALE,
         LIMIT_WIDTH,
         LOAD_LINE_COLOR,
         LOAD_LINE_GLOW_COLOR,
@@ -109,6 +110,13 @@ class TickGeometry(NamedTuple):
     """Where a tick and its number label go."""
     line: Line
     label_at: Point
+
+
+def label_font(pixel_size: float) -> QFont:
+    """The one font of every label: the system default, not bold, `pixel_size` pixels high."""
+    font = QFont()
+    font.setPixelSize(int(pixel_size))
+    return font
 
 
 def _fixed_place(place: Point, br: QRectF) -> Point:
@@ -155,30 +163,16 @@ class OverlayRenderer:
         return image.width(), image.height()
 
     def _font_px(self) -> int:
+        """The text height of every label (image pixels): LABEL_SIZE_FRACTION of the image's smaller side times
+        LABEL_SIZE_SCALE (the size setting for all labels), but at least LABEL_SIZE_LEAST."""
         if self.image is None:
             return 12
+        side = min(self.image.width(), self.image.height())
+        return max(LABEL_SIZE_LEAST, int(side * LABEL_SIZE_FRACTION * LABEL_SIZE_SCALE))
 
-        # 1/45 of the smaller side of the image, but at least 10 pixels
-        return max(10, int(min(self.image.width(), self.image.height()) / 45))
-
-    def _limit_font_px(self) -> int:
-        """The text height of the electrical limits' tags: LIMIT_TEXT_SCALE of the other text, but readable."""
-        return max(LIMIT_TEXT_LEAST, round(self._font_px() * LIMIT_TEXT_SCALE))
-
-    def _font(self, bold: bool = False, pixel_size: int | None = None) -> QFont:
-        f = QFont()
-        f.setPixelSize(self._font_px() if pixel_size is None else pixel_size)
-        f.setBold(bold)
-        return f
-
-    def _overlay_text(
-            self,
-            text: str,
-            color: QColor = AXIS_COLOR,
-            bold: bool = False,
-            pixel_size: int | None = None) -> QGraphicsSimpleTextItem:  # (None: the usual overlay text height)
+    def _overlay_text(self, text: str, color: QColor = AXIS_COLOR) -> QGraphicsSimpleTextItem:
         t = QGraphicsSimpleTextItem(text)
-        t.setFont(self._font(bold=bold, pixel_size=pixel_size))
+        t.setFont(label_font(self._font_px()))
         t.setBrush(QBrush(color))
         t.setZValue(Z_TEXT)
         self.scene.addItem(t)
@@ -315,7 +309,7 @@ class OverlayRenderer:
 
         # Axis titles: X centered beyond the X tick labels, Y beyond the Y tick labels, each turned
         # to run along its axis.
-        t = self._overlay_text(text=STR.AXIS_X_UNITS, bold=True)
+        t = self._overlay_text(text=STR.AXIS_X_UNITS)
         br = t.boundingRect()
         gap = tick + pad + x_label_h + pad + br.height() / 2
         tx, ty = (a.ox + ex) / 2 + gap * xo, (a.oy + ey) / 2 + gap * yo
@@ -326,7 +320,7 @@ class OverlayRenderer:
         self._add_background(item=t, background=a.x_title.background)
         self._labels.append(DrawnLabel(ref=X_TITLE_LABEL, item=t, default=default))
 
-        t = self._overlay_text(text=STR.AXIS_Y_UNITS, bold=True)
+        t = self._overlay_text(text=STR.AXIS_Y_UNITS)
         br = t.boundingRect()
         gap = tick + pad + y_label_w + pad + br.height() / 2
         cx, cy = (a.ox + fx) / 2 - gap * ux, (a.oy + fy) / 2 - gap * uy
@@ -390,12 +384,11 @@ class OverlayRenderer:
             color: QColor,
             position: Callable[[QRectF], Point],
             placement: Placement = Placement(),
-            ref: LabelRef | None = None,
-            pixel_size: int | None = None) -> QGraphicsSimpleTextItem:  # (None: the usual overlay text height)
+            ref: LabelRef | None = None) -> QGraphicsSimpleTextItem:
         """Add a text label with the background of `placement`, at position(label_rect) -> (x, y) moved by the
         placement's offset. Labels are not clipped to the axes rectangle; they are only kept on the image. `ref`
         says which label it is (for finding it again with label_at)."""
-        t = self._overlay_text(text=text, color=color, pixel_size=pixel_size)
+        t = self._overlay_text(text=text, color=color)
         br = t.boundingRect()
         default = position(br)
         w, h = self._image_size()
@@ -648,8 +641,7 @@ class OverlayRenderer:
             tilt: float,  # degrees counterclockwise
             ends_at_anchor: bool) -> None:
         """One grid voltage label, past the upper end `at` of a tangent."""
-        font = QFont()
-        font.setPixelSize(GRID_LABEL_PIXELS)
+        font = label_font(GRID_LABEL_PIXELS)
         for brush_color, outline, z in ((GRID_HALO_COLOR, GRID_LABEL_HALO_WIDTH, Z_GRID_LABEL_HALO),
                                         (LOAD_LINE_COLOR, 0.0, Z_TEXT)):
             # (a pale outline of the digits under the digits, so that they show against the dark grid curves)
@@ -739,8 +731,7 @@ class OverlayRenderer:
                     color=LIMIT_COLOR,
                     position=lambda br: (last_visible[0] - br.width() - pad, last_visible[1] + pad),
                     placement=display.label,
-                    ref=ref,
-                    pixel_size=self._limit_font_px())
+                    ref=ref)
 
     def _draw_voltage_line(
             self,
@@ -763,8 +754,7 @@ class OverlayRenderer:
                     color=LIMIT_COLOR,
                     position=lambda br: (q2[0] - br.width() - pad, q2[1] + pad),
                     placement=display.label,
-                    ref=ref,
-                    pixel_size=self._limit_font_px())
+                    ref=ref)
 
     def _draw_current_line(
             self,
@@ -787,8 +777,7 @@ class OverlayRenderer:
                     color=LIMIT_COLOR,
                     position=lambda br: (q1[0] + pad, q1[1] - pad - br.height()),
                     placement=display.label,
-                    ref=ref,
-                    pixel_size=self._limit_font_px())
+                    ref=ref)
 
     def label_pad(self) -> float:
         """How far the background of a label reaches beyond its text (image pixels)."""

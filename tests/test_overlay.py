@@ -142,8 +142,8 @@ dashes = []
 real_dashed = ov.dashed_pen
 ov.dashed_pen = lambda color, width, dash=None: dashes.append((color, width, dash)) or real_dashed(
     color=color, width=width, dash=dash)
-r._overlay_label = lambda text, color, position, placement=None, ref=None, pixel_size=None: labels.append(
-    (text, position(BR()), color, pixel_size))
+r._overlay_label = lambda text, color, position, placement=None, ref=None: labels.append(
+    (text, position(BR()), color))
 drawn(r._draw_power_curve, Document(axes=level, limits=limits(power=5.0)), 5.0)
 assert labels and labels[0][0] == "5 W max", labels
 # the limits are thin dashed light brown lines, and their tags the same color, two thirds of the usual text height
@@ -153,8 +153,11 @@ stroke = [(ov.LIMIT_HALO_COLOR, halo_width, halo_dash), (ov.LIMIT_COLOR, ov.LIMI
 assert dashes == stroke and ov.LIMIT_WIDTH < 2, dashes  # (a pale halo of the same dashes under them)
 assert abs(halo_dash[0] * halo_width - ov.LIMIT_DASH[0] * ov.LIMIT_WIDTH) < 1e-9, "the same lengths in pixels"
 assert ov.LIMIT_DASH[0] == ov.LIMIT_DASH[1], "the dash and the gap are equal"
-assert labels[0][2] is ov.LIMIT_COLOR and labels[0][3] == r._limit_font_px()
-assert r._limit_font_px() == max(ov.LIMIT_TEXT_LEAST, round(r._font_px() * 2 / 3))
+assert labels[0][2] is ov.LIMIT_COLOR
+# every label has the one size: LABEL_SIZE_FRACTION of the image's smaller side, at least LABEL_SIZE_LEAST
+side = min(r.image.width(), r.image.height())
+assert r._font_px() == max(ov.LABEL_SIZE_LEAST, int(side * ov.LABEL_SIZE_FRACTION * ov.LABEL_SIZE_SCALE)), r._font_px()
+assert not hasattr(r, "_limit_font_px") and not hasattr(r, "_font")
 del r._overlay_label
 dashes.clear()
 drawn(r._draw_voltage_line, Document(axes=level, limits=limits(voltage=100.0)), 100.0)
@@ -248,7 +251,7 @@ for label, cal in [("level", level), ("tilted", tilted), ("rotated", rotated), (
     x_lo, y_lo, x_hi, y_hi = cal.data_range()
     mid_v, mid_ma = (x_lo + x_hi) / 2, (y_lo + y_hi) / 2
     labels.clear()
-    r._overlay_label = lambda text, color, position, placement=None, ref=None, pixel_size=None: labels.append(text)
+    r._overlay_label = lambda text, color, position, placement=None, ref=None: labels.append(text)
     assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_voltage_line, Document(axes=cal), mid_v)), label
     assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_current_line, Document(axes=cal), mid_ma)), label
     assert labels == [tag_v(mid_v), tag_ma(mid_ma)], (label, labels)
