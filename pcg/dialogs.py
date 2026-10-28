@@ -46,6 +46,62 @@ def number_edit(default: str = "") -> QLineEdit:
     return edit
 
 
+def new_popup(parent: QWidget, title: str, note: str | None = None) -> tuple[QDialog, QFormLayout]:
+    """A popup with a form layout, holding the line `note` (above the boxes) if given. The caller adds its rows,
+    then the footer (see add_footer)."""
+    dlg = QDialog(parent)
+    dlg.setWindowTitle(title)
+    form = QFormLayout(dlg)
+    if note is not None:
+        form.addRow(QLabel(note))
+
+    return dlg, form
+
+
+def add_footer(dlg: QDialog, form: QFormLayout, with_warning: bool) -> tuple[QDialogButtonBox, QLabel]:
+    """Add the last rows of the form: the red warning label (its height is reserved, so the popup doesn't jump;
+    it is left out of the form if not `with_warning`) and the OK/Cancel buttons (Cancel closes the popup)."""
+    warning = QLabel("")
+    warning.setWordWrap(True)
+    warning.setStyleSheet("color: #b00020;")
+    warning.setMinimumHeight(2 * warning.fontMetrics().height())
+    if with_warning:
+        form.addRow(warning)
+
+    buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+    form.addRow(buttons)
+    buttons.rejected.connect(dlg.reject)
+    return buttons, warning
+
+
+def number_in(edit: QLineEdit) -> float | None:
+    """The finite number in a text box, or None if it holds anything else."""
+    try:
+        value = float(edit.text().strip())
+    except ValueError:
+        return None
+
+    return value if math.isfinite(value) else None
+
+
+def accepted_number(dlg: QDialog, title: str, label: str, edit: QLineEdit, positive: bool) -> float | None:
+    """The number in a box for an OK press; if it is not a number (or not above zero when `positive`), a notice
+    says so, the box gets the focus, and None is returned."""
+    name = label.rstrip(":")
+    value = number_in(edit)
+    if value is None:
+        problem = STR.NUMBER_REQUIRED
+    elif positive and value <= 0:
+        problem = STR.NUMBER_POSITIVE
+    else:
+        return value
+
+    QMessageBox.warning(dlg, title, problem.format(name=name))
+    edit.setFocus()
+    edit.selectAll()
+    return None
+
+
 def place_popup(dlg: QDialog, near: QPoint | None, clearance: int) -> None:
     """Move a popup so that it does not cover the screen position `near` (see popup_position);
     nothing is done if `near` is None."""
@@ -107,24 +163,14 @@ def ask_numbers_or_extra(
     """Like ask_numbers, with a second accepting button called `extra_button` (if given) beside OK. It is
     refused and enabled exactly like OK. Returns (numbers, True if the extra button was used), or None if the user
     cancels."""
-    dlg = QDialog(parent)
-    dlg.setWindowTitle(title)
-    form = QFormLayout(dlg)
+    dlg, form = new_popup(parent=parent, title=title)
     edits = []
     for label, default in fields:
         edit = number_edit(default)
         edit.setMinimumWidth(180)
         form.addRow(label, edit)
         edits.append(edit)
-    buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-    warning = QLabel("")
-    warning.setWordWrap(True)
-    warning.setStyleSheet("color: #b00020;")
-    warning.setMinimumHeight(2 * warning.fontMetrics().height())  # room kept, so the popup doesn't jump
-    if check is not None:
-        form.addRow(warning)
-    form.addRow(buttons)
-    buttons.rejected.connect(dlg.reject)
+    buttons, warning = add_footer(dlg=dlg, form=form, with_warning=check is not None)
     ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
     extra = None
     if extra_button is not None:
@@ -132,12 +178,8 @@ def ask_numbers_or_extra(
 
     def typed_numbers() -> list[float] | None:
         """The numbers now in the boxes, or None if any box is not a number."""
-        try:
-            values = [float(edit.text().strip()) for edit in edits]
-        except ValueError:
-            return None
-
-        return values if all(math.isfinite(v) for v in values) else None
+        values = [number_in(edit) for edit in edits]
+        return None if None in values else [v for v in values if v is not None]
 
     def current_warning() -> str | None:
         values = typed_numbers()
@@ -163,21 +205,8 @@ def ask_numbers_or_extra(
     def on_accept() -> None:
         values = []
         for (label, _), edit in zip(fields, edits):
-            name = label.rstrip(":")
-            try:
-                v = float(edit.text().strip())
-                if not math.isfinite(v):
-                    raise ValueError
-            except ValueError:
-                QMessageBox.warning(dlg, title, STR.NUMBER_REQUIRED.format(name=name))
-                edit.setFocus()
-                edit.selectAll()
-                return
-
-            if positive and v <= 0:
-                QMessageBox.warning(dlg, title, STR.NUMBER_POSITIVE.format(name=name))
-                edit.setFocus()
-                edit.selectAll()
+            v = accepted_number(dlg=dlg, title=title, label=label, edit=edit, positive=positive)
+            if v is None:
                 return
 
             values.append(v)
@@ -218,10 +247,7 @@ def ask_one_of(
     `usable` is always grayed out. While the box holds a number that `check` accepts, the grayed boxes show what that
     number would make of them (`others` gives the texts of all the boxes). `check` returns a warning (shown in red;
     OK is refused while there is one) or None. Returns (box number, value), or None if the user cancels."""
-    dlg = QDialog(parent)
-    dlg.setWindowTitle(title)
-    form = QFormLayout(dlg)
-    form.addRow(QLabel(note))
+    dlg, form = new_popup(parent=parent, title=title, note=note)
     edits = []
     for label, hint, usable, start in fields:
         edit = number_edit(start)
@@ -234,14 +260,7 @@ def ask_one_of(
         row.addWidget(hint_label)
         form.addRow(label, row)
         edits.append(edit)
-    warning = QLabel("")
-    warning.setWordWrap(True)
-    warning.setStyleSheet("color: #b00020;")
-    warning.setMinimumHeight(2 * warning.fontMetrics().height())  # room kept, so the popup doesn't jump
-    form.addRow(warning)
-    buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-    form.addRow(buttons)
-    buttons.rejected.connect(dlg.reject)
+    buttons, warning = add_footer(dlg=dlg, form=form, with_warning=True)
     ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
     state: dict[str, int | bool | None] = {"changed": None, "last": None, "updating": False}
 
@@ -251,12 +270,8 @@ def ask_one_of(
         if not isinstance(index, int):
             return None
 
-        try:
-            value = float(edits[index].text().strip())
-        except ValueError:
-            return None
-
-        return (index, value) if math.isfinite(value) else None
+        value = number_in(edits[index])
+        return None if value is None else (index, value)
 
     def show_texts(texts: list[str]) -> None:
         state["updating"] = True
@@ -317,44 +332,25 @@ def ask_optional_numbers(
     """Modal popup with one ordinary text box per (label, default_text) pair, under the line `note`. A box may be left
     empty (that value is None); any other box has to hold a number above zero, or a notice says so and the popup
     stays. Returns one value per box, or None if the user cancels."""
-    dlg = QDialog(parent)
-    dlg.setWindowTitle(title)
-    form = QFormLayout(dlg)
-    form.addRow(QLabel(note))
+    dlg, form = new_popup(parent=parent, title=title, note=note)
     edits = []
     for label, default in fields:
         edit = number_edit(default)
         edit.setMinimumWidth(180)
         form.addRow(label, edit)
         edits.append(edit)
-    buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
-    form.addRow(buttons)
-    buttons.rejected.connect(dlg.reject)
+    buttons, _ = add_footer(dlg=dlg, form=form, with_warning=False)
     result: list[float | None] = []
 
     def on_accept() -> None:
         values: list[float | None] = []
         for (label, _), edit in zip(fields, edits):
-            name = label.rstrip(":")
-            text = edit.text().strip()
-            if not text:
+            if not edit.text().strip():
                 values.append(None)
                 continue
 
-            try:
-                v = float(text)
-                if not math.isfinite(v):
-                    raise ValueError
-            except ValueError:
-                QMessageBox.warning(dlg, title, STR.NUMBER_REQUIRED.format(name=name))
-                edit.setFocus()
-                edit.selectAll()
-                return
-
-            if v <= 0:
-                QMessageBox.warning(dlg, title, STR.NUMBER_POSITIVE.format(name=name))
-                edit.setFocus()
-                edit.selectAll()
+            v = accepted_number(dlg=dlg, title=title, label=label, edit=edit, positive=True)
+            if v is None:
                 return
 
             values.append(v)
