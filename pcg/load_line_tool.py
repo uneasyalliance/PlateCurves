@@ -368,23 +368,23 @@ class LoadLineTool:
     def draw_resistor(self) -> None:
         self._ask_and_set(
                 title=STR.LOAD_LINE_RESISTOR_TITLE,
-                fields=[NumberField(label=STR.LOAD_LINE_RESISTOR_RA.format(unit=STR.UNIT_KILOHM), text=""),
-                        NumberField(label=STR.LOAD_LINE_RESISTOR_B_PLUS.format(unit=STR.UNIT_VOLT), text="")],
-                make_line=lambda v: LoadLine.resistor(ra_kohm=v[0], b_plus_v=v[1]),
-                message=lambda v: STR.LOAD_LINE_RESISTOR_DRAWN.format(ra=STR.kilohms(v[0]), b_plus=STR.volts(v[1])))
+                fields=[NumberField(label=STR.LOAD_LINE_RESISTOR_B_PLUS.format(unit=STR.UNIT_VOLT), text=""),
+                        NumberField(label=STR.LOAD_LINE_RESISTOR_RA.format(unit=STR.UNIT_KILOHM), text="")],
+                make_line=lambda v: LoadLine.resistor(ra_kohm=v[1], b_plus_v=v[0]),
+                message=lambda v: STR.LOAD_LINE_RESISTOR_DRAWN.format(ra=STR.kilohms(v[1]), b_plus=STR.volts(v[0])))
 
     def draw_resistor_cathode(self) -> None:
         """A resistor line with a cathode resistor: its operating point is calculated from the grid tangents."""
         self._ask_and_set(
                 title=STR.LOAD_LINE_RK_TITLE,
-                fields=[NumberField(label=STR.LOAD_LINE_RESISTOR_RA.format(unit=STR.UNIT_KILOHM), text=""),
-                        NumberField(label=STR.LOAD_LINE_RESISTOR_B_PLUS.format(unit=STR.UNIT_VOLT), text=""),
+                fields=[NumberField(label=STR.LOAD_LINE_RESISTOR_B_PLUS.format(unit=STR.UNIT_VOLT), text=""),
+                        NumberField(label=STR.LOAD_LINE_RESISTOR_RA.format(unit=STR.UNIT_KILOHM), text=""),
                         NumberField(label=STR.LOAD_LINE_RESISTOR_RK.format(unit=STR.UNIT_KILOHM), text="")],
-                make_line=lambda v: LoadLine.resistor(ra_kohm=v[0], b_plus_v=v[1], rk_kohm=v[2]),
+                make_line=lambda v: LoadLine.resistor(ra_kohm=v[1], b_plus_v=v[0], rk_kohm=v[2]),
                 message=lambda v: STR.LOAD_LINE_RESISTOR_RK_DRAWN.format(
-                        ra=STR.kilohms(v[0]),
+                        ra=STR.kilohms(v[1]),
                         rk=STR.kilohms(v[2]),
-                        b_plus=STR.volts(v[1])),
+                        b_plus=STR.volts(v[0])),
                 note=STR.LOAD_LINE_RK_NOTE)
 
     def draw_constant_current(self) -> None:

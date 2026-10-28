@@ -72,6 +72,9 @@ echo "Unzipped into $TARGET_DIR"
 rm -f "$DEST_ZIP" || die "failed to remove '$DEST_ZIP'"
 echo "Removed $DEST_ZIP"
 
+# --- clear cache --------------------------------------------------------------
+find . -name __pycache__ -prune -exec rm -rf {} +
+
 # --- Run checks --------------------------------------------------------------
 cd "$TARGET_DIR" || die "could not cd into '$TARGET_DIR'"
 

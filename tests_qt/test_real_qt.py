@@ -450,7 +450,7 @@ assert items[STR.LIMITS_EDIT].isEnabled() and items[STR.AXES_SHOW].isEnabled()
 print("open template: ok")
 
 # ================================================================ load line, save, reopen
-answers[:] = [[2.0, 300.0]]
+answers[:] = [[300.0, 2.0]]  # B+, then Ra
 win2.draw_resistor_load_line()
 assert win2.doc.load_line == LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0) and win2.doc.modified
 draw_items = [a.text() for a in win2.menus._load_line_menu.actions()]

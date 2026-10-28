@@ -11,7 +11,7 @@
   power) should build on `LoadLine`.
 - **A cathode resistor (`LoadLine.rk_kohm`, resistor lines only, 0 = none).** There is only ever one Rk, so a resistor
   line is in one of two states, chosen by which Load Line > Draw DC Load Line command draws it: "Resistor Loaded" (no
-  Rk) or "Resistor Loaded (specify cathode resistor)" (the popup asks for Ra, B+ and a required Rk; only this one has
+  Rk) or "Resistor Loaded (specify cathode resistor)" (the popup asks for B+, Ra and a required Rk, in that order, B+ first; only this one has
   the Rk box):
   - *No Rk*: the line runs from (0 V, B+/Ra) to (B+, 0) and the operating point is chosen as described here. The Rk
     shown (Small-Signal Values) is the calculated -Ec / Ib. The line is then a small approximation (the drop across

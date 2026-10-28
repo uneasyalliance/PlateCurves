@@ -54,7 +54,7 @@ def make_host(mode_id=S.GRAPH, axes=cal, **doc_kw):
 # ---------------------------------------------------------------- the tool
 h = make_host()
 tool = llt.LoadLineTool(h)
-llt.ask_numbers = lambda **k: [2.0, 300.0]
+llt.ask_numbers = lambda **k: [300.0, 2.0]
 tool.draw_resistor()
 assert h.doc.load_line == LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0) and h.doc.modified
 assert h.status[-1] == STR.LOAD_LINE_RESISTOR_DRAWN.format(ra=STR.kilohms(2), b_plus=STR.volts(300))
@@ -69,7 +69,7 @@ asked = []
 llt.ask_numbers = lambda **k: asked.append(k) or None
 tool.draw_resistor()
 check = asked[-1]["check"]
-assert check([2.0, 300.0]) is None and "No part" in check([0.1, 1000.0])
+assert check([300.0, 2.0]) is None and "No part" in check([1000.0, 0.1])
 tool.draw_constant_current()
 check = asked[-1]["check"]
 assert check([50.0]) is None and check([0.0]) is not None and check([100.0]) is not None
@@ -81,7 +81,7 @@ print("load line tool: ok")
 
 # ---------------------------------------------------------------- through the modes
 h = make_host(S.GRAPH)  # drawing needs only axes
-llt.ask_numbers = lambda **k: [2.0, 300.0]
+llt.ask_numbers = lambda **k: [300.0, 2.0]
 h.mode.draw_resistor_load_line()
 assert h.mode.mode_id == S.GRAPH and h.doc.load_line == LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
 llt.ask_numbers = lambda **k: [5.0]
@@ -309,18 +309,22 @@ assert LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0).current_at(100.0) == 100.0
 h = make_host()
 tool = llt.LoadLineTool(h)
 asked = []
-llt.ask_numbers = lambda **k: asked.append(k) or [2.0, 300.0, 0.1]
+llt.ask_numbers = lambda **k: asked.append(k) or [300.0, 2.0, 0.1]
 tool.draw_resistor_cathode()
 assert h.doc.load_line == LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0, rk_kohm=0.1)
 assert h.status[-1] == STR.LOAD_LINE_RESISTOR_RK_DRAWN.format(
         ra=STR.kilohms(2), rk=STR.kilohms(0.1), b_plus=STR.volts(300))
 fields = asked[-1]["fields"]
 assert len(fields) == 3 and not any(f.optional for f in fields), "Rk is required here"
+assert [f.label for f in fields] == [STR.LOAD_LINE_RESISTOR_B_PLUS.format(unit=STR.UNIT_VOLT),
+                                     STR.LOAD_LINE_RESISTOR_RA.format(unit=STR.UNIT_KILOHM),
+                                     STR.LOAD_LINE_RESISTOR_RK.format(unit=STR.UNIT_KILOHM)], "B+ is the first box"
 assert asked[-1]["title"] == STR.LOAD_LINE_RK_TITLE and asked[-1]["note"] == STR.LOAD_LINE_RK_NOTE
 asked.clear()
-llt.ask_numbers = lambda **k: asked.append(k) or [2.0, 300.0]
+llt.ask_numbers = lambda **k: asked.append(k) or [300.0, 2.0]
 tool.draw_resistor()  # the plain resistor line asks for Ra and B+ only, and never has Rk
 assert len(asked[-1]["fields"]) == 2 and asked[-1].get("note") is None
+assert asked[-1]["fields"][0].label == STR.LOAD_LINE_RESISTOR_B_PLUS.format(unit=STR.UNIT_VOLT), "B+ first"
 assert asked[-1]["title"] == STR.LOAD_LINE_RESISTOR_TITLE
 assert h.doc.load_line == LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0) and not h.doc.load_line.has_cathode_resistor()
 llt.ask_numbers = lambda **k: asked.append(k) or [5.0]
@@ -331,7 +335,7 @@ assert len(asked[-1]["fields"]) == 1 and asked[-1].get("note") is None
 line = h.doc.load_line
 tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1),
             GridTangent(grid_V=-6.0, plate_V=260.0, slope_mA_per_V=0.1)]
-llt.ask_numbers = lambda **k: [2.0, 300.0, 0.1]
+llt.ask_numbers = lambda **k: [300.0, 2.0, 0.1]
 h = make_host()
 tool = llt.LoadLineTool(h)
 tool.draw_resistor_cathode()
@@ -377,7 +381,7 @@ def answer(yes):
 h = make_host(load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0))
 tool = llt.LoadLineTool(h)
 llt.ask_anyway = answer(False)
-llt.ask_numbers = lambda **k: [1.0, 200.0]
+llt.ask_numbers = lambda **k: [200.0, 1.0]
 tool.draw_resistor()
 assert questions == [] and h.doc.load_line.ra_kohm == 1.0, "nothing on the line: no question"
 h.doc.load_line.operating_point_plate_V = 100.0
