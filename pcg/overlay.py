@@ -626,66 +626,53 @@ class OverlayRenderer:
                     ref=ref,
                     pixel_size=self._limit_font_px())
 
-    def _draw_limit_line(
-            self,
-            p1: Point,  # data points (volts, mA)
-            p2: Point,
-            label: str,
-            label_position: Callable[[QRectF, Point, Point], Point],
-            display: ElementDisplay,
-            ref: LabelRef | None) -> None:
-        """A max voltage / max current line from data point `p1` to `p2` (volts, mA), clipped to the
-        plot rectangle; the label is placed by label_position(label_rect, image_p1, image_p2) (and left out
-        when `display` hides it)."""
-        a = self._axes()
-        q1, q2 = a.to_image(*p1), a.to_image(*p2)
-        self._add_limit_stroke(make_child=lambda parent: QGraphicsLineItem(QLineF(QPointF(*q1), QPointF(*q2)), parent))
-        if display.visibility.label_shown():
-            self._overlay_label(
-                    text=label,
-                    color=LIMIT_COLOR,
-                    position=lambda br: label_position(br, q1, q2),
-                    placement=display.label,
-                    ref=ref,
-                    pixel_size=self._limit_font_px())
-
     def _draw_voltage_line(
             self,
             volts: float,
             display: ElementDisplay = ElementDisplay(),
             ref: LabelRef | None = None) -> None:
-        """A vertical line at `volts`, labeled at its top end."""
-        x_lo, y_lo, x_hi, y_hi = self._axes().data_range()
+        """A vertical line at `volts`, clipped to the plot rectangle and labeled at its top end (the label is left
+        out when `display` hides it)."""
+        a = self._axes()
+        x_lo, y_lo, x_hi, y_hi = a.data_range()
         if not x_lo <= volts <= x_hi:
             return  # not on the graph (the axes were changed after the value was set)
 
-        pad = self._font_px() * 0.3
-        self._draw_limit_line(
-                p1=(volts, y_lo),
-                p2=(volts, y_hi),
-                label=STR.LIMIT_TAG_VOLTAGE.format(volts=STR.volts(volts)),
-                label_position=lambda br, q1, q2: (q2[0] - br.width() - pad, q2[1] + pad),
-                display=display,
-                ref=ref)
+        q1, q2 = a.to_image(volts, y_lo), a.to_image(volts, y_hi)
+        self._add_limit_stroke(make_child=lambda parent: QGraphicsLineItem(QLineF(QPointF(*q1), QPointF(*q2)), parent))
+        if display.visibility.label_shown():
+            pad = self._font_px() * 0.3
+            self._overlay_label(
+                    text=STR.LIMIT_TAG_VOLTAGE.format(volts=STR.volts(volts)),
+                    color=LIMIT_COLOR,
+                    position=lambda br: (q2[0] - br.width() - pad, q2[1] + pad),
+                    placement=display.label,
+                    ref=ref,
+                    pixel_size=self._limit_font_px())
 
     def _draw_current_line(
             self,
             ma: float,
             display: ElementDisplay = ElementDisplay(),
             ref: LabelRef | None = None) -> None:
-        """A horizontal line at `ma`, labeled above its left end."""
-        x_lo, y_lo, x_hi, y_hi = self._axes().data_range()
+        """A horizontal line at `ma`, clipped to the plot rectangle and labeled above its left end (the label is left
+        out when `display` hides it)."""
+        a = self._axes()
+        x_lo, y_lo, x_hi, y_hi = a.data_range()
         if not y_lo <= ma <= y_hi:
             return
 
-        pad = self._font_px() * 0.3
-        self._draw_limit_line(
-                p1=(x_lo, ma),
-                p2=(x_hi, ma),
-                label=STR.LIMIT_TAG_CURRENT.format(ma=STR.milliamps(ma)),
-                label_position=lambda br, q1, q2: (q1[0] + pad, q1[1] - pad - br.height()),
-                display=display,
-                ref=ref)
+        q1, q2 = a.to_image(x_lo, ma), a.to_image(x_hi, ma)
+        self._add_limit_stroke(make_child=lambda parent: QGraphicsLineItem(QLineF(QPointF(*q1), QPointF(*q2)), parent))
+        if display.visibility.label_shown():
+            pad = self._font_px() * 0.3
+            self._overlay_label(
+                    text=STR.LIMIT_TAG_CURRENT.format(ma=STR.milliamps(ma)),
+                    color=LIMIT_COLOR,
+                    position=lambda br: (q1[0] + pad, q1[1] - pad - br.height()),
+                    placement=display.label,
+                    ref=ref,
+                    pixel_size=self._limit_font_px())
 
     def label_pad(self) -> float:
         """How far the background of a label reaches beyond its text (image pixels)."""
