@@ -31,7 +31,7 @@
     and `set_readout` shows an icon for each row whose name is in that dict. Tests read the icons back with
     `readout_info_icons()`. Groups, in this order, each only when it has data:
     (1) Electrical Limits (the limits that are defined, hidden ones too, in the `ELECTRICAL_LIMITS` order: Max power,
-    Max voltage, Max current); (2) Load Line (`Ra`, `B+`, or `Constant current`); (3) Operating Point (`Eb`, `Ib`, from
+    Max voltage, Max current); (2) Load Line (`Ra`, `Rk` only when the line has one, `B+`, or `Constant current`); (3) Operating Point (`Eb`, `Ib`, from
     `LoadLine.readout_rows`); (4) Small-Signal Values (only when the operating point is between two grid voltage
     tangents; see `docs/small_signal.md`). Texts are `STR.READOUT_*`. Add new data as a group in `graph_data.py` at the place in
     that order where it is defined or derived. Tests read it back with `readout_groups()` and

@@ -15,6 +15,7 @@ LOAD_LINE_FIELDS = {"resistor": ("kind", "ra_kohm", "b_plus_v"), "current": ("ki
 # These keys of a load line are checked on their own
 LOAD_LINE_OPTIONAL = (
         "operating_point_plate_V",
+        "rk_kohm",
         "label",
         "grid_tangents",
         "grid_labels_shown")
@@ -185,6 +186,7 @@ def _load_line_problems(load_line: object) -> list[str]:
     problems += _label_display_problems("load_line label", load_line.get("label"))
     if line_kind == "resistor" and _is_number(load_line.get("ra_kohm")) and load_line["ra_kohm"] <= 0:
         problems.append(STR.FILE_RA_POSITIVE)
+    problems += _rk_problems(load_line, line_kind)
     operating = load_line.get("operating_point_plate_V")
     if operating is not None and not _is_finite_number(operating):
         problems.append(STR.FILE_OPERATING_TYPE)
@@ -203,6 +205,21 @@ def _load_line_problems(load_line: object) -> list[str]:
             problems.append(STR.FILE_TANGENT_ORDER.format(order=order))
 
     return problems
+
+
+def _rk_problems(load_line: JsonDict, line_kind: str) -> list[str]:
+    """What is wrong with the optional cathode resistor."""
+    if "rk_kohm" not in load_line:
+        return []
+
+    rk = load_line["rk_kohm"]
+    if line_kind != "resistor":
+        return [STR.FILE_RK_RESISTOR_ONLY]
+
+    if not _is_finite_number(rk) or rk <= 0:
+        return [STR.FILE_RK_POSITIVE]
+
+    return []
 
 
 def _grid_tangents_problems(load_line: JsonDict) -> list[str]:

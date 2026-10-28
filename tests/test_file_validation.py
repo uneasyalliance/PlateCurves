@@ -117,6 +117,24 @@ assert any("operating_point_plate_V must be a number" in p for p in validate_doc
 saved["load_line"] = {"kind": "current", "current_ma": 5.0, "operating_point_plate_V": 7.0}
 assert validate_document(saved, G) == []
 
+# the cathode resistor: saved with a resistor line (its operating point is calculated, so none is saved)
+with_rk = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0, rk_kohm=0.5)
+with_rk.operating_point_plate_V = 100.0
+saved_rk = with_rk.to_dict()
+assert saved_rk["rk_kohm"] == 0.5 and "operating_point_plate_V" not in saved_rk
+assert "rk_kohm" not in LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0).to_dict(), "no Rk: nothing saved"
+assert LoadLine.from_dict(json.loads(json.dumps(saved_rk))) == LoadLine.resistor(2.0, 250.0, rk_kohm=0.5)
+saved["load_line"] = dict(saved_rk)
+assert validate_document(saved, G) == []
+saved["load_line"] = dict(saved_rk, operating_point_plate_V=100.0)  # (ignored: the point is calculated)
+assert validate_document(saved, G) == []
+assert Document.from_dict(saved, G, "/a/b.pcg").load_line.operating_point_plate_V is None
+for bad in (0.0, -1.0, "x", float("inf")):
+    saved["load_line"] = dict(saved_rk, rk_kohm=bad)
+    assert STR.FILE_RK_POSITIVE in validate_document(saved, G), (bad, validate_document(saved, G))
+saved["load_line"] = {"kind": "current", "current_ma": 5.0, "rk_kohm": 0.5}
+assert STR.FILE_RK_RESISTOR_ONLY in validate_document(saved, G)
+
 # the load line's label: shown or hidden, moved, backgrounds
 res.label = LabelDisplay(shown=False, placement=Placement(dx=-8.0, dy=3.5, background=Background.TRANSLUCENT))
 assert res.to_dict()["label"] == {"shown": False, "dx": -8.0, "dy": 3.5, "background": "translucent"}

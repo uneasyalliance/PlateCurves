@@ -31,7 +31,10 @@ A value that can't be calculated shows "—" (`STR.READOUT_UNAVAILABLE`). Number
 exponent (`STR.significant`); the gain wording is `STR.gain`.
 
 Tests: `tests/test_tube_calc.py` uses an ideal triode (mu 20, rp 10 k) where every value is known exactly.
-Next (open): cathode resistor bias (Rk = |Ec| / Ib, the shifted load line, the unbypassed gain) builds on Ec.
+The Rk row is left out when the load line has its own cathode resistor (`LoadLine.rk_kohm`, see `docs/operating_point.md`):
+there is only one Rk, and the operating point of such a line is where -Ec = Rk * Ib. The values here still use Ra alone
+(Zout, the gains assume a bypassed Rk).
+Next (open): the AC load line, and the unbypassed gain with Rk.
 
 Also kept in `SmallSignal`, for the explanations and the drawing: `plate_V` (the operating point), `plate_V_first/second`
 (the crossings), `fraction` (t), `slope_mA_per_V` (interpolated), `current_first_mA/second_mA` (each curve's current at

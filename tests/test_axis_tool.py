@@ -52,7 +52,7 @@ answer = None
 
 
 def fake_ask(parent, title, fields, near=None, clearance=0):
-    asked.append((title, fields, near, clearance))
+    asked.append((title, [(f.label, f.text) for f in fields], near, clearance))
     return answer
 
 

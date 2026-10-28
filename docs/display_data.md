@@ -8,7 +8,7 @@
   alone, both hidden. `ElementDisplay(visibility, label: Placement)` goes with each defined limit
   (`DefinedLimit(value, display)`; `Document.limits` maps `ElectricalLimit.key` to it; an undefined limit is simply
   absent). Hiding an element hides its label too; showing it brings both back.
-- `LabelDisplay(shown, placement)` is for a label of something that is always shown: `LoadLine.label` (the Rp / Ip
+- `LabelDisplay(shown, placement)` is for a label of something that is always shown: `LoadLine.label` (the Ra / Rk or Ip
   text, belongs to the load line). (The operating point's values are not a label: they are the data readout of the side
   panel, see `docs/side_panel.md`.)
 - Axes: `AxisCalibration.visible` (axes with ticks and tick values are one unit) and the two title placements

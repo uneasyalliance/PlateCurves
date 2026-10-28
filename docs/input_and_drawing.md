@@ -37,7 +37,7 @@
 - The electrical limits (power curve, voltage and current lines) and load line are clipped to the (possibly tilted) plot
   rectangle; their labels are not clipped but kept on the image. Axis ticks point away from the plot, perpendicular to
   each axis; tick labels stay upright; the X and Y titles are rotated to run along their axes. Load line labels:
-  `Rp = {} kΩ` and `Ip = {} mA`. Load line width 2 px, bright blue; axes use cosmetic pens.
+  `Ra = {} kΩ` (with a second line `Rk = {} kΩ` when the line has a cathode resistor, `overlay.resistor_tag`) and `Ip = {} mA`. Load line width 2 px, bright blue; axes use cosmetic pens.
 - The electrical limits are thin (`LIMIT_WIDTH`, 1.5 px) dashed (`style.dashed_pen`, dash and gap equal: `LIMIT_DASH` = `EVEN_DASH` = 4 line widths each, also used for the interpolated tangent) opaque light brown (`LIMIT_COLOR`) lines over a pale halo (`LIMIT_HALO_COLOR`, the same dashes
   `LIMIT_HALO_EXTRA` px wider, a second item under the dashes: `OverlayRenderer._add_limit_stroke`), so they show on black
   curves and on the paper; their tags use the same color at `LIMIT_TEXT_SCALE` (2/3) of the other

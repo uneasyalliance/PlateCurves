@@ -36,11 +36,13 @@ HINT_NO_FILE = "Open a graph, a graph template, or plate curve graph image"
 HINT_NO_AXES = "Define graph axes"
 HINT_AXES = "Draw a load line or define electrical limits"
 HINT_LOAD_LINE = "Mark grid voltage tangents, choose operating point, or define electrical limits"
+HINT_LOAD_LINE_RK = "Mark grid voltage tangents to find the operating point, or define electrical limits"
 
 # ---- Load Line menu and right-click menu: the load line
 MENU_LOAD_LINE = "&Load Line"
 MENU_DRAW_LOAD_LINE = "Draw DC Load Line"
 MENU_DRAW_RESISTOR = "Resistor Loaded"
+MENU_DRAW_RESISTOR_RK = "Resistor Loaded (specify cathode resistor)"
 MENU_DRAW_CONSTANT_CURRENT = "Constant Current"
 MENU_DELETE_LOAD_LINE = "Delete DC load line"
 MENU_LOAD_LINE_LABEL = "Show load line label"
@@ -312,7 +314,18 @@ def background_name(value: str, capital: bool) -> str:
 LOAD_LINE_RESISTOR_TITLE = "Resistor Loaded DC Load Line"
 LOAD_LINE_RESISTOR_RA = "Ra ({unit}):"
 LOAD_LINE_RESISTOR_B_PLUS = "B+ voltage ({unit}):"
+LOAD_LINE_RESISTOR_RK = "Cathode resistor Rk ({unit}):"
+LOAD_LINE_RK_TITLE = "DC Load Line with Cathode Resistor"
+LOAD_LINE_RK_NOTE = "Rk sets the grid bias. The operating point is found from the grid voltage tangents."
 LOAD_LINE_RESISTOR_DRAWN = "DC load line drawn: Ra = {ra}, B+ = {b_plus}."
+LOAD_LINE_RESISTOR_RK_DRAWN = "DC load line drawn: Ra = {ra}, Rk = {rk}, B+ = {b_plus}."
+LOAD_LINE_REPLACE_AND = " and "
+LOAD_LINE_REPLACE_TITLE = "Replace DC Load Line"
+LOAD_LINE_REPLACE_MESSAGE = "Replace the DC load line? This removes {what}."
+LOAD_LINE_REPLACE_OPERATING = "its operating point"
+LOAD_LINE_REPLACE_TANGENTS = "its grid voltage tangents"
+LOAD_LINE_REPLACE = "Replace"
+LOAD_LINE_KEEP = "Keep line"
 LOAD_LINE_CONSTANT_TITLE = "Constant Current DC Load Line"
 LOAD_LINE_CONSTANT_CURRENT = "Current ({unit}):"
 LOAD_LINE_CONSTANT_DRAWN = "Constant current load line drawn at {current}."
@@ -432,6 +445,9 @@ READOUT_UNAVAILABLE = "\u2014"
 # the "numbers" version is the formula with the graph's values filled in (shown when they can all be calculated)
 READOUT_INFO_LIMIT = "The {name} you entered. It is marked on the graph as a {noun}."
 READOUT_INFO_Ra = "The load resistor, as entered when the load line was drawn. It sets the slope of the load line."
+READOUT_INFO_Rk_LINE = (
+        "The cathode resistor, as entered when the load line was drawn. It adds to Ra in the slope of the load line, "
+        "and sets the operating point: where the grid voltage is -Ib * Rk, between the grid voltage tangents.")
 READOUT_INFO_B_PLUS = (
         "The supply voltage, as entered when the load line was drawn: the plate voltage where the load line reaches "
         "zero plate current.")
@@ -443,6 +459,10 @@ READOUT_INFO_Ib = (
         "The plate current at the operating point: the load line's current at the plate voltage Eb.\n"
         "Ib = (B+ - Eb) / Ra")
 READOUT_INFO_Ib_NUMBERS = "Ib = ({b_plus} - {eb}) / {ra} = {ib}"
+READOUT_INFO_Ib_RK = (
+        "The plate current at the operating point: the load line's current at the plate voltage Eb.\n"
+        "Ib = (B+ - Eb) / (Ra + Rk)")
+READOUT_INFO_Ib_RK_NUMBERS = "Ib = ({b_plus} - {eb}) / ({ra} + {rk}) = {ib}"
 READOUT_INFO_Ib_CONSTANT = "The plate current of the constant current load line: the same at every plate voltage."
 READOUT_INFO_INTERPOLATED = (
         "The two grid voltage tangents on either side of the operating point. Only these two are used: the values "
@@ -494,7 +514,8 @@ READOUT_INFO_SWING_GAIN = (
         "a badly placed tangent or strongly curved characteristics.\n"
         "A = (Eb2 - Eb1) / (Ec2 - Ec1)")
 READOUT_INFO_SWING_GAIN_NUMBERS = "A = ({eb_second} - {eb_first}) / ({ec_second} - {ec_first_after}) = {gain}"
-LOAD_LINE_TAG_RESISTOR = "Rp = {ra}"
+LOAD_LINE_TAG_RESISTOR = "Ra = {ra}"
+LOAD_LINE_TAG_RK = "Ra = {ra}\nRk = {rk}"
 LOAD_LINE_TAG_CURRENT = "Ip = {current}"
 LIMIT_TAG_POWER = "{watts} max"
 LIMIT_TAG_VOLTAGE = "{volts} max"
@@ -529,5 +550,7 @@ FILE_TANGENT_OBJECT = "load_line: grid_tangents[{index}] must be an object"
 FILE_TANGENT_FINITE = "load_line grid_tangents[{index}]: must be finite numbers: {items}"
 FILE_TANGENT_OFF = "load_line: a grid voltage tangent is not on the load line"
 FILE_TANGENT_ORDER = "load_line: grid_tangents: {order}"
+FILE_RK_RESISTOR_ONLY = "load_line: rk_kohm only belongs to a resistor load line"
+FILE_RK_POSITIVE = "load_line: rk_kohm must be a number above zero"
 FILE_LOAD_LINE_OFF_GRAPH = "load_line: the load line is completely off the graph"
 

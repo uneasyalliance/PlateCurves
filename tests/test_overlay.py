@@ -327,9 +327,11 @@ line.label = LabelDisplay(shown=False)
 assert STR.LOAD_LINE_TAG_CURRENT.format(current=STR.milliamps(20)) not in texts_drawn(doc)
 line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
 doc = Document(axes=hid, load_line=line)
-assert "Rp = 2 k\u03a9" in texts_drawn(doc)
+assert "Ra = 2 k\u03a9" in texts_drawn(doc)
 line.label = LabelDisplay(shown=False)
-assert "Rp = 2 k\u03a9" not in texts_drawn(doc)
+assert "Ra = 2 k\u03a9" not in texts_drawn(doc)
+doc = Document(axes=hid, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0, rk_kohm=0.5))
+assert "Ra = 2 k\u03a9\nRk = 500 \u03a9" in texts_drawn(doc), list(texts_drawn(doc))  # a second line for Rk
 
 # the axis titles: moved and with a background; the tick values have neither
 base = texts_drawn(Document(axes=level))
@@ -360,7 +362,7 @@ doc = Document(axes=level, limits=limits(power=5.0, voltage=100.0, current=20.0)
 positions = texts_drawn(doc)
 by_text = {
     tag_w(5): limit_label("power"), tag_v(100): limit_label("voltage"), tag_ma(20): limit_label("current"),
-    "Rp = 2 k\u03a9": LOAD_LINE_LABEL, STR.AXIS_X_UNITS: X_TITLE_LABEL,
+    "Ra = 2 k\u03a9": LOAD_LINE_LABEL, STR.AXIS_X_UNITS: X_TITLE_LABEL,
     STR.AXIS_Y_UNITS: Y_TITLE_LABEL}
 assert set(by_text) <= set(positions), set(by_text) - set(positions)
 for drawn_text, ref in by_text.items():

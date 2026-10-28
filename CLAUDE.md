@@ -114,7 +114,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   angles, slopes in data units, the `Gauge` that is drawn), `graph_data` (`graph_data_groups`: the groups of the data readout in the
   side panel; `readout_info`: the explanations behind the info icons), `tube_calc` (the small-signal values), `operating_params` (plate voltage from Rk, Ib or Ec), `labels` (`LabelRef`: which label, and reading / changing its display data), `limit_geometry` (where the
   limits are; which one is under the pointer), `display` (`Visibility`, `Placement`, `Background`, `ElementDisplay`,
-  `LabelDisplay`), `load_line_model` (`LoadLine`: the DC load line and its calculations, all in terms of the plate
+  `LabelDisplay`), `load_line_model` (`LoadLine`, with an optional cathode resistor `rk_kohm`; `operating_V()` is the operating point's plate voltage, chosen or, with Rk, calculated by `operating_params`, which is why `grid_rules` and `operating_params` import `LoadLine` only for type checking: the DC load line and its calculations, all in terms of the plate
   voltage along the line; `GridTangent`: `grid_V`, `plate_V`, `slope_mA_per_V`), `document` (`Document`,
   `file_sha256`), `file_validation` (`validate_document`), `geometry` (ticks, `clip_segment`,
   `point_segment_distance`, `segment_fraction`, `popup_position`, `blend_view`, `anchored_center`,
@@ -122,7 +122,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
 - Wording: the package `STR` (`general`, `domain`, `help`; imports no Qt).
 - Type aliases: `aliases`.
 - Qt helpers: `style` (colors, `cosmetic_pen`, the `Z_*` stacking order of scene items), `shortcuts` (`SC_*`),
-  `help_text` (`HelpRow`, `HelpHeading`: the help popups' rows), `dialogs` (`ask_numbers`, `ask_optional_numbers`, `ask_one_of`, and their shared pieces `new_popup`, `add_footer`, `number_in`, `accepted_number`; `ask_anyway`, `place_popup`, `show_help_table`), `info_icon` (`InfoIcon`, `InfoPopup`: the readout's info icons), `graph_view` (`GraphView`,
+  `help_text` (`HelpRow`, `HelpHeading`: the help popups' rows), `dialogs` (`NumberField(label, text, optional)`: an empty optional box counts as 0; `ask_numbers` (with an optional `note`), `ask_optional_numbers`, `ask_one_of`, and their shared pieces `new_popup`, `add_footer`, `number_in`, `accepted_number`; `ask_anyway`, `place_popup`, `show_help_table`), `info_icon` (`InfoIcon`, `InfoPopup`: the readout's info icons), `graph_view` (`GraphView`,
   input handling, zoom limits), `view_animation` (`ViewAnimator`: the automatic zoom / pan), `recent`
   (`RecentFiles`), `files` (reading/writing images, templates, graphs, with message boxes parented on `parent`).
 - Parts of the window: `overlay` (`OverlayRenderer`: axes, electrical limits, load line drawing),

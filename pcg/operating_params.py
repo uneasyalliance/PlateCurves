@@ -13,10 +13,12 @@ refused everywhere, and the ranges of the parameters start there."""
 from __future__ import annotations
 
 from enum import Enum
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 from .grid_rules import MIN_TANGENTS
-from .load_line_model import GridTangent, LoadLine
+
+if TYPE_CHECKING:  # (load_line_model imports this module)
+    from .load_line_model import GridTangent, LoadLine
 
 EDGE_TOLERANCE = 1e-9  # a position this close (in volts) outside a segment still counts as in it
 ZERO_GRID_MARGIN_V = 0.1  # how far past the zero volt grid place an operating point has to be (plate volts)
@@ -176,3 +178,9 @@ def plate_V_for(line: LoadLine, parameter: Parameter, value: float) -> float | N
     ordered = _ordered(line)
     plate_V = min(max(plate_V, ordered[0].plate_V), ordered[-1].plate_V)
     return None if refused(line, plate_V) else plate_V
+
+
+def bias_plate_V(line: LoadLine) -> float | None:
+    """The plate voltage of a line with a cathode resistor where -Ec = Rk * Ib (its operating point), or None when
+    the grid tangents don't allow it (too few, or none that run past the solution)."""
+    return plate_V_for(line, Parameter.CATHODE_RESISTOR, line.rk_kohm)

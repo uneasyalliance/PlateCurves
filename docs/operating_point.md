@@ -9,6 +9,27 @@
   `LoadLine` holds the calculations (`data_ends`, `visible_part`, `volts_at_fraction`, `volts_at_ma`, `current_at`,
   `spans`, and the texts `text` / `readout_rows` / `values` for a plate voltage); later features (cathode resistor, gm,
   power) should build on `LoadLine`.
+- **A cathode resistor (`LoadLine.rk_kohm`, resistor lines only, 0 = none).** There is only ever one Rk, so a resistor
+  line is in one of two states, chosen by which Load Line > Draw DC Load Line command draws it: "Resistor Loaded" (no
+  Rk) or "Resistor Loaded (specify cathode resistor)" (the popup asks for Ra, B+ and a required Rk; only this one has
+  the Rk box):
+  - *No Rk*: the line runs from (0 V, B+/Ra) to (B+, 0) and the operating point is chosen as described here. The Rk
+    shown (Small-Signal Values) is the calculated -Ec / Ib. The line is then a small approximation (the drop across
+    Rk is not in it).
+  - *With Rk*: the line runs from (0 V, B+/(Ra + Rk)) to (B+, 0) (`dc_kohm()` = Ra + Rk is what the geometry uses). The
+    operating point is **calculated, not chosen, and not stored**: `LoadLine.operating_V()` is the plate voltage
+    where -Ec = Rk * Ib between the grid tangents (`operating_params.bias_plate_V`, the same solver as the popup's Rk
+    box), None until at least 2 tangents span it (and the grid voltage is below zero). Everything that reads the
+    operating point uses `operating_V()`; only the chosen-point code uses `operating_point_plate_V`. Select
+    operating point, Set by parameters, Remove, the right-click "Set operating point" and dragging the dot are
+    unavailable for such a line (`LoadLineTool.operating_chosen()`), the idle hint is `HINT_LOAD_LINE_RK`, and the
+    readout shows Rk once, in the Load Line group (the calculated Rk row is left out of Small-Signal Values).
+    Stages with fixed bias and an unbypassed Rk are not covered: draw them with "Resistor Loaded".
+  - The grid tangents are crossings of one specific line, so a changed line cannot keep them. Lines are never edited:
+    drawing again replaces the line, and if the old one has an operating point or grid tangents the user is asked
+    first (`LoadLineTool._replace_allowed`, `ask_anyway` with Replace / Keep line; asked after the values popup's OK).
+  - File: `rk_kohm` is an optional number above zero in a resistor `load_line` (not allowed on a constant current line);
+    no `operating_point_plate_V` is written for such a line, and one read is ignored.
 - With grid voltage tangents, the operating point should be between two of them (`grid_rules.operating_misplaced`, see
   `docs/grid_tangents.md`): placing it elsewhere is allowed but shows an OK notice, and the side panel hint becomes the
   requirement text while it is not between.

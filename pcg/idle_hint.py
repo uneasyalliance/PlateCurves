@@ -21,4 +21,7 @@ def idle_hint(doc: Document, image_open: bool) -> str:
     if rules.operating_misplaced(doc.load_line):
         return STR.GRID_REQUIREMENT  # (the operating point is not between two grid voltage tangents)
 
+    if doc.load_line.has_cathode_resistor():
+        return STR.HINT_LOAD_LINE_RK  # (the operating point is calculated from the tangents)
+
     return STR.HINT_LOAD_LINE

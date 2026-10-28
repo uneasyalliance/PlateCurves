@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from . import STR, grid_rules, operating_params
 from .aliases import Point, Segment
-from .dialogs import NumberField, OneOfField, ask_numbers, ask_one_of, show_notice
+from .dialogs import NumberField, OneOfField, ask_anyway, ask_numbers, ask_one_of, show_notice
 from .geometry import point_segment_distance, segment_fraction
 from .load_line_model import LoadLine
 from .operating_params import Span
@@ -50,6 +50,12 @@ class LoadLineTool:
 
     def _line(self) -> LoadLine | None:
         return self.host.doc.load_line
+
+    def operating_chosen(self) -> bool:
+        """True if there is a line whose operating point the user chooses (a line with a cathode resistor has a
+        calculated one)."""
+        line = self._line()
+        return line is not None and not line.has_cathode_resistor()
 
     def reset(self) -> None:
         """Drop a operating point being chosen (called before the scene is cleared and when the mode is left)."""
@@ -121,17 +127,17 @@ class LoadLineTool:
     def near_operating_point(self, here: Point) -> bool:
         """True if the viewport position `here` is within OPERATING_HIT_PIXELS of the operating point's dot."""
         line, axes = self._line(), self.host.doc.axes
-        if line is None or line.operating_point_plate_V is None or axes is None:
+        plate_V = None if line is None else line.operating_V()
+        if line is None or plate_V is None or axes is None:
             return False
 
-        plate_V = line.operating_point_plate_V
         dot = self.host.view.viewport_point(*axes.to_image(volts=plate_V, ma=line.current_at(plate_V)))
         return abs(here[0] - dot[0]) <= OPERATING_HIT_PIXELS and abs(here[1] - dot[1]) <= OPERATING_HIT_PIXELS
 
     def operating_tooltip(self, here: Point) -> str | None:
         """The readout shown while the pointer is on the operating point's dot (None elsewhere)."""
         line, axes = self._line(), self.host.doc.axes
-        plate_V = line.operating_point_plate_V if line is not None else None
+        plate_V = line.operating_V() if line is not None else None
         if line is None or plate_V is None or axes is None or not self.near_operating_point(here):
             return None
 
@@ -139,8 +145,8 @@ class LoadLineTool:
 
     def start_pick(self) -> None:
         """Select operating point: the pointer becomes a cross-hair and the next click chooses the point."""
-        if self._viewport_part() is None:
-            return  # no load line, or none of it is in the plot
+        if self._viewport_part() is None or not self.operating_chosen():
+            return  # no load line, none of it is in the plot, or its operating point is calculated
 
         self.picking = True
         self.highlighted = False
@@ -202,7 +208,7 @@ class LoadLineTool:
         """Make the point of the load line at plate voltage `plate_V` the operating point, replacing any earlier
         one."""
         line, axes = self._line(), self.host.doc.axes
-        if line is None or axes is None:
+        if line is None or axes is None or not self.operating_chosen():
             return
 
         line.operating_point_plate_V = plate_V
@@ -215,7 +221,7 @@ class LoadLineTool:
         load line has that value. The value has to be one the line has between its outermost grid tangents, with a
         negative grid voltage. The boxes show the ranges and the operating point's present values."""
         line = self._line()
-        if line is not None and operating_params.available(line):
+        if line is not None and self.operating_chosen() and operating_params.available(line):
             self._ask_operating(line)
 
     def _ask_operating(self, line: LoadLine) -> None:
@@ -367,6 +373,20 @@ class LoadLineTool:
                 make_line=lambda v: LoadLine.resistor(ra_kohm=v[0], b_plus_v=v[1]),
                 message=lambda v: STR.LOAD_LINE_RESISTOR_DRAWN.format(ra=STR.kilohms(v[0]), b_plus=STR.volts(v[1])))
 
+    def draw_resistor_cathode(self) -> None:
+        """A resistor line with a cathode resistor: its operating point is calculated from the grid tangents."""
+        self._ask_and_set(
+                title=STR.LOAD_LINE_RK_TITLE,
+                fields=[NumberField(label=STR.LOAD_LINE_RESISTOR_RA.format(unit=STR.UNIT_KILOHM), text=""),
+                        NumberField(label=STR.LOAD_LINE_RESISTOR_B_PLUS.format(unit=STR.UNIT_VOLT), text=""),
+                        NumberField(label=STR.LOAD_LINE_RESISTOR_RK.format(unit=STR.UNIT_KILOHM), text="")],
+                make_line=lambda v: LoadLine.resistor(ra_kohm=v[0], b_plus_v=v[1], rk_kohm=v[2]),
+                message=lambda v: STR.LOAD_LINE_RESISTOR_RK_DRAWN.format(
+                        ra=STR.kilohms(v[0]),
+                        rk=STR.kilohms(v[2]),
+                        b_plus=STR.volts(v[1])),
+                note=STR.LOAD_LINE_RK_NOTE)
+
     def draw_constant_current(self) -> None:
         self._ask_and_set(
                 title=STR.LOAD_LINE_CONSTANT_TITLE,
@@ -379,18 +399,39 @@ class LoadLineTool:
             title: str,
             fields: list[NumberField],
             make_line: Callable[[list[float]], LoadLine],
-            message: Callable[[list[float]], str]) -> None:
+            message: Callable[[list[float]], str],
+            note: str | None = None) -> None:
         """Shared by both drawing commands: ask for the values, store the
-        line built by make_line(values), and report message(values). A new line has no operating point."""
+        line built by make_line(values), and report message(values). A new line has no operating point. If it
+        replaces a line that has an operating point or grid tangents, the user is asked first."""
         vals = ask_numbers(
                 parent=self.host,
                 title=title,
                 fields=fields,
                 positive=True,
-                check=lambda values: self._off_graph_problem(make_line(values)))
-        if vals is None:
+                check=lambda values: self._off_graph_problem(make_line(values)),
+                note=note)
+        if vals is None or not self._replace_allowed():
             return
 
         self.reset()
         self.host.doc.load_line = make_line(vals)
         self.host.commit(message=message(vals))
+
+    def _replace_allowed(self) -> bool:
+        """True if there is no line to replace, nothing on it would be lost, or the user agrees to lose it."""
+        line = self._line()
+        lost = []
+        if line is not None and line.operating_point_plate_V is not None:
+            lost.append(STR.LOAD_LINE_REPLACE_OPERATING)
+        if line is not None and line.grid_tangents:
+            lost.append(STR.LOAD_LINE_REPLACE_TANGENTS)
+        if not lost:
+            return True
+
+        return ask_anyway(
+                parent=self.host,
+                title=STR.LOAD_LINE_REPLACE_TITLE,
+                message=STR.LOAD_LINE_REPLACE_MESSAGE.format(what=STR.LOAD_LINE_REPLACE_AND.join(lost)),
+                anyway=STR.LOAD_LINE_REPLACE,
+                keep=STR.LOAD_LINE_KEEP)

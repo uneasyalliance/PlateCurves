@@ -319,9 +319,10 @@ def off_the_graph(values):
 
 
 drive("5")
-assert dialogs.ask_numbers(parent=win, title="t", fields=[("V:", "")], positive=True, check=off_the_graph) == [5.0]
+one_box = [dialogs.NumberField("V:", "")]
+assert dialogs.ask_numbers(parent=win, title="t", fields=one_box, positive=True, check=off_the_graph) == [5.0]
 drive("50")
-assert dialogs.ask_numbers(parent=win, title="t", fields=[("V:", "")], positive=True, check=off_the_graph) is None
+assert dialogs.ask_numbers(parent=win, title="t", fields=one_box, positive=True, check=off_the_graph) is None
 assert seen == [(True, []), (False, ["That value is off the graph."])], seen
 print("number popup warning: ok")
 
@@ -402,9 +403,21 @@ def drive_boxes(texts):
 
 
 drive_boxes(["12.5", "", " 250 "])  # the limits popup: an empty box is no value
-fields = [("A:", ""), ("B:", "7"), ("C:", "")]
+fields = [dialogs.NumberField("A:", ""),
+          dialogs.NumberField("B:", "7"),
+          dialogs.NumberField("C:", "")]
 assert dialogs.ask_optional_numbers(parent=win, title="t", note="n", fields=fields) == [12.5, None, 250.0]
 print("optional numbers popup: ok")
+
+# a number popup with an optional box: empty it counts as 0; the required boxes still need numbers
+drive_boxes(["2", "300", ""])
+three = [dialogs.NumberField("Ra:", ""),
+         dialogs.NumberField("B+:", ""),
+         dialogs.NumberField("Rk:", "", optional=True)]
+assert dialogs.ask_numbers(parent=win, title="t", fields=three, positive=True) == [2.0, 300.0, 0.0]
+drive_boxes(["2", "300", "0.5"])
+assert dialogs.ask_numbers(parent=win, title="t", fields=three, positive=True, note="n") == [2.0, 300.0, 0.5]
+print("optional box in a number popup: ok")
 
 # the crosshair cursor used while picking is 127 pixels across
 cursor = win.view._crosshair_cursor().pixmap()
@@ -440,6 +453,9 @@ print("open template: ok")
 answers[:] = [[2.0, 300.0]]
 win2.draw_resistor_load_line()
 assert win2.doc.load_line == LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0) and win2.doc.modified
+draw_items = [a.text() for a in win2.menus._load_line_menu.actions()]
+draw_order = [STR.MENU_DRAW_RESISTOR, STR.MENU_DRAW_RESISTOR_RK, STR.MENU_DRAW_CONSTANT_CURRENT]
+assert draw_items == draw_order, draw_items  # in this order
 graph_path = os.path.join(tmp, "g.pcg")
 save_to[:] = [graph_path]
 win2.save_as()

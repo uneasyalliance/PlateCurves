@@ -511,6 +511,9 @@ class MainWindow(QMainWindow):
     def draw_resistor_load_line(self) -> None:
         self.mode.draw_resistor_load_line()
 
+    def draw_resistor_cathode_load_line(self) -> None:
+        self.mode.draw_resistor_cathode_load_line()
+
     def draw_constant_current_load_line(self) -> None:
         self.mode.draw_constant_current_load_line()
 

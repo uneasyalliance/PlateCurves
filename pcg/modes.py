@@ -203,6 +203,9 @@ class EmptyMode:
     def draw_resistor_load_line(self) -> None:
         pass
 
+    def draw_resistor_cathode_load_line(self) -> None:
+        pass
+
     def draw_constant_current_load_line(self) -> None:
         pass
 
@@ -287,6 +290,7 @@ class GraphMode(EmptyMode):
         shown = line is not None and line.is_visible(d.axes)
         commands = can.load_line_commands
         tangents = line is not None and bool(line.grid_tangents)
+        chosen = self.load_lines.operating_chosen()  # (the operating point of a line with Rk is calculated)
         return MenuState(
                 menus=(
                         "file",
@@ -296,8 +300,8 @@ class GraphMode(EmptyMode):
                         "help"),
                 can_draw=can.draw_load_line,
                 clear_load_line=commands,
-                select_operating_point=commands and shown,
-                set_operating_by_parameters=commands and shown and operating_params.available(line),
+                select_operating_point=commands and shown and chosen,
+                set_operating_by_parameters=commands and shown and chosen and operating_params.available(line),
                 remove_operating_point=commands and line is not None and line.operating_point_plate_V is not None,
                 grid_labels=commands and tangents,
                 grid_labels_checked=commands and tangents and line is not None and line.grid_labels_shown,
@@ -620,6 +624,10 @@ class GraphMode(EmptyMode):
         if self.allowed_operations().draw_load_line:
             self.load_lines.draw_resistor()
 
+    def draw_resistor_cathode_load_line(self) -> None:
+        if self.allowed_operations().draw_load_line:
+            self.load_lines.draw_resistor_cathode()
+
     def draw_constant_current_load_line(self) -> None:
         if self.allowed_operations().draw_load_line:
             self.load_lines.draw_constant_current()
@@ -659,7 +667,7 @@ class GraphMode(EmptyMode):
 
     def can_drag_operating(self, viewport_pt: Point) -> bool:
         return (self.allowed_operations().context_menu and not self.load_lines.picking
-                and self.load_lines.near_operating_point(viewport_pt))
+                and self.load_lines.operating_chosen() and self.load_lines.near_operating_point(viewport_pt))
 
     def drag_operating_to(self, viewport_pt: Point) -> None:
         self.load_lines.drag_to(viewport_pt)
@@ -706,7 +714,7 @@ class GraphMode(EmptyMode):
         """On a grid tangent: its commands (and the operating point's, if it is there too)."""
         grid = self.grid_tool
         entries: list[MenuEntry | None] = []
-        if self.load_lines.near_operating_point(here):
+        if self.load_lines.operating_chosen() and self.load_lines.near_operating_point(here):
             entries += [MenuEntry(STR.MENU_OPERATING_REMOVE, self.remove_operating_point), None]
         entries += [
                 MenuEntry(STR.MENU_GRID_MOVE, lambda: grid.start_move(tick)),
@@ -721,9 +729,10 @@ class GraphMode(EmptyMode):
         if not tool.near(here):
             return None
 
-        entries: list[MenuEntry | None] = [
-                MenuEntry(STR.MENU_OPERATING_SET, lambda: tool.set_operating_here(here))]
-        if tool.near_operating_point(here):
+        entries: list[MenuEntry | None] = []
+        if tool.operating_chosen():
+            entries.append(MenuEntry(STR.MENU_OPERATING_SET, lambda: tool.set_operating_here(here)))
+        if tool.operating_chosen() and tool.near_operating_point(here):
             entries.append(
                     MenuEntry(
                             STR.MENU_OPERATING_EDIT,

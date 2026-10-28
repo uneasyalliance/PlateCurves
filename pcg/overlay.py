@@ -39,6 +39,7 @@ from .geometry import tick_values
 from .gauge_geometry import Gauge
 from .grid_geometry import label_style, tangent_direction, tangent_length
 from .labels import LOAD_LINE_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL, LabelRef, limit_label
+from .load_line_model import LoadLine
 from .style import (
         AXIS_COLOR,
         AXIS_WIDTH,
@@ -94,6 +95,14 @@ class TickGeometry(NamedTuple):
     """Where a tick and its number label go."""
     line: Line
     label_at: Point
+
+
+def resistor_tag(line: LoadLine) -> str:
+    """The text beside a resistor load line: Ra, and on a second line Rk if the line has a cathode resistor."""
+    if line.has_cathode_resistor():
+        return STR.LOAD_LINE_TAG_RK.format(ra=STR.kilohms(line.ra_kohm), rk=STR.kilohms(line.rk_kohm))
+
+    return STR.LOAD_LINE_TAG_RESISTOR.format(ra=STR.kilohms(line.ra_kohm))
 
 
 class OverlayRenderer:
@@ -203,7 +212,7 @@ class OverlayRenderer:
             self._draw_load_line()
             labels = grid_labels_forced or doc.load_line.grid_labels_shown
             self._draw_grid_tangents(labels=labels, gauge=gauge)
-            plate_V = operating_preview if operating_preview is not None else doc.load_line.operating_point_plate_V
+            plate_V = operating_preview if operating_preview is not None else doc.load_line.operating_V()
             if plate_V is not None:
                 self._draw_interpolated_tangent(plate_V=plate_V, labels=labels)
                 self._draw_operating_point(plate_V)
@@ -426,7 +435,7 @@ class OverlayRenderer:
         if not ll.is_constant_current():
             # just above and to the right of the midpoint of the visible part of the line
             self._overlay_label(
-                    text=STR.LOAD_LINE_TAG_RESISTOR.format(ra=STR.kilohms(ll.ra_kohm)),
+                    text=resistor_tag(ll),
                     color=LOAD_LINE_COLOR,
                     position=lambda br: ((q1[0] + q2[0]) / 2 + pad, (q1[1] + q2[1]) / 2 - pad - br.height()),
                     placement=ll.label.placement,

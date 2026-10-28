@@ -7,10 +7,12 @@ voltage); `skip` is the index of a point to leave out (the one being moved)."""
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 from . import STR
-from .load_line_model import GridTangent, LoadLine
+
+if TYPE_CHECKING:  # (load_line_model imports operating_params, which imports this module)
+    from .load_line_model import GridTangent, LoadLine
 
 MIN_TANGENTS = 2  # fewest grid voltage tangents that calculations can use (to interpolate between two)
 SAME_PLACE_TOLERANCE = 1e-9  # plate voltages this close (relative to the larger of them and 1 V) are the same place
@@ -120,5 +122,5 @@ def operating_between(points: Sequence[GridTangent], plate_V: float) -> bool:
 def operating_misplaced(line: LoadLine) -> bool:
     """True if the line has grid voltage tangents and an operating point, but the operating point is not between two
     of the tangents (what any calculation based on the tangents needs)."""
-    plate_V = line.operating_point_plate_V
+    plate_V = line.operating_V()
     return bool(line.grid_tangents) and plate_V is not None and not operating_between(line.grid_tangents, plate_V)

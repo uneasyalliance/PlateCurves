@@ -30,6 +30,7 @@ class NumberField(NamedTuple):
     """One text box of a number popup."""
     label: str
     text: str  # what the box starts with ("" for an empty box)
+    optional: bool = False  # an empty box is allowed and counts as 0 (a positive number is still required if typed)
 
 
 class OneOfField(NamedTuple):
@@ -171,7 +172,8 @@ def ask_numbers(
         positive: bool = False,  # every number must be above zero
         near: QPoint | None = None,  # screen position the popup keeps clear of
         clearance: int = 0,  # pixels to keep away from `near`
-        check: Callable[[list[float]], str | None] | None = None) -> list[float] | None:  # numbers -> warning or None
+        check: Callable[[list[float]], str | None] | None = None,  # numbers -> warning or None
+        note: str | None = None) -> list[float] | None:  # a line above the boxes
     """Modal popup with one ordinary text box per (label, default_text) pair.
 
     Returns a list of floats (one per field), or None if the user cancels.
@@ -189,7 +191,8 @@ def ask_numbers(
             positive=positive,
             near=near,
             clearance=clearance,
-            check=check)
+            check=check,
+            note=note)
     return None if answer is None else answer.numbers
 
 
@@ -201,19 +204,24 @@ def ask_numbers_or_extra(
         near: QPoint | None = None,
         clearance: int = 0,
         check: Callable[[list[float]], str | None] | None = None,
-        extra_button: str | None = None) -> NumbersAnswer | None:
+        extra_button: str | None = None,
+        note: str | None = None) -> NumbersAnswer | None:
     """Like ask_numbers, with a second accepting button called `extra_button` (if given) beside OK. It is
     refused and enabled exactly like OK. Returns a NumbersAnswer, or None if the user
     cancels."""
 
     def typed_numbers() -> list[float] | None:
-        """The numbers now in the boxes, or None if any box is not a number."""
-        values = [number_in(edit) for edit in edits]
+        """The numbers now in the boxes (0 for an empty optional box), or None if any box is not a number."""
+        values = [0.0 if field.optional and not edit.text().strip() else number_in(edit)
+                  for field, edit in zip(fields, edits)]
         return None if None in values else [v for v in values if v is not None]
 
     def current_warning() -> str | None:
         values = typed_numbers()
-        if check is None or values is None or (positive and min(values) <= 0):
+        if check is None or values is None:
+            return None
+
+        if positive and any(v <= 0 for v, field in zip(values, fields) if not field.optional):
             return None
 
         return check(values)
@@ -227,8 +235,12 @@ def ask_numbers_or_extra(
 
     def on_accept() -> None:
         values = []
-        for (label, _), edit in zip(fields, edits):
-            v = accepted_number(dlg=dlg, title=title, label=label, edit=edit, positive=positive)
+        for field, edit in zip(fields, edits):
+            if field.optional and not edit.text().strip():
+                values.append(0.0)
+                continue
+
+            v = accepted_number(dlg=dlg, title=title, label=field.label, edit=edit, positive=positive)
             if v is None:
                 return
 
@@ -245,12 +257,12 @@ def ask_numbers_or_extra(
         if not result:
             used_extra[0] = False  # (the numbers were refused: the popup stays)
 
-    dlg, form = new_popup(parent=parent, title=title)
+    dlg, form = new_popup(parent=parent, title=title, note=note)
     edits = []
-    for label, default in fields:
-        edit = number_edit(default)
+    for field in fields:
+        edit = number_edit(field.text)
         edit.setMinimumWidth(180)
-        form.addRow(label, edit)
+        form.addRow(field.label, edit)
         edits.append(edit)
     buttons, warning = add_footer(dlg=dlg, form=form, with_warning=check is not None)
     ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
@@ -377,12 +389,12 @@ def ask_optional_numbers(
 
     def on_accept() -> None:
         values: list[float | None] = []
-        for (label, _), edit in zip(fields, edits):
+        for field, edit in zip(fields, edits):
             if not edit.text().strip():
                 values.append(None)
                 continue
 
-            v = accepted_number(dlg=dlg, title=title, label=label, edit=edit, positive=True)
+            v = accepted_number(dlg=dlg, title=title, label=field.label, edit=edit, positive=True)
             if v is None:
                 return
 
@@ -392,10 +404,10 @@ def ask_optional_numbers(
 
     dlg, form = new_popup(parent=parent, title=title, note=note)
     edits = []
-    for label, default in fields:
-        edit = number_edit(default)
+    for field in fields:
+        edit = number_edit(field.text)
         edit.setMinimumWidth(180)
-        form.addRow(label, edit)
+        form.addRow(field.label, edit)
         edits.append(edit)
     buttons, _ = add_footer(dlg=dlg, form=form, with_warning=False)
     result: list[float | None] = []

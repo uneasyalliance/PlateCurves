@@ -232,6 +232,7 @@ llt.ask_numbers = lambda **k: [5.0]
 h.mode.draw_constant_current_load_line()  # (refused: choosing the operating point is under way)
 assert h.mode.load_lines.picking and h.doc.load_line == res
 h.mode.load_lines.reset()
+llt.ask_anyway = lambda **k: True  # (replacing a line that holds an operating point asks first)
 h.mode.draw_constant_current_load_line()
 assert h.doc.load_line == LoadLine.constant_current(current_ma=5.0)
 h = operating_host(off_plot := LoadLine.constant_current(current_ma=500.0))  # none of it in the plot
@@ -294,4 +295,108 @@ n = len(h.status)
 tool.finish_drag()  # not moved: nothing is committed
 assert len(h.status) == n and line.operating_point_plate_V == 170.0
 print("operating point: grid voltage below zero, dragging: ok")
+
+# ---------------------------------------------------------------- a cathode resistor
+# the geometry: the line runs from (0 V, B+/(Ra + Rk)) to (B+, 0 mA)
+rk_line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0, rk_kohm=0.5)
+assert rk_line.has_cathode_resistor() and rk_line.dc_kohm() == 2.5
+assert rk_line.data_ends(cal) == ((0.0, 120.0), (300.0, 0.0)), rk_line.data_ends(cal)
+assert rk_line.current_at(100.0) == 80.0 and rk_line.volts_at_ma(80.0) == 100.0
+assert not LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0).has_cathode_resistor()
+assert LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0).current_at(100.0) == 100.0, "no Rk: as before"
+
+# the dialog's third value (Rk; 0 for an empty box) and the message
+h = make_host()
+tool = llt.LoadLineTool(h)
+asked = []
+llt.ask_numbers = lambda **k: asked.append(k) or [2.0, 300.0, 0.1]
+tool.draw_resistor_cathode()
+assert h.doc.load_line == LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0, rk_kohm=0.1)
+assert h.status[-1] == STR.LOAD_LINE_RESISTOR_RK_DRAWN.format(
+        ra=STR.kilohms(2), rk=STR.kilohms(0.1), b_plus=STR.volts(300))
+fields = asked[-1]["fields"]
+assert len(fields) == 3 and not any(f.optional for f in fields), "Rk is required here"
+assert asked[-1]["title"] == STR.LOAD_LINE_RK_TITLE and asked[-1]["note"] == STR.LOAD_LINE_RK_NOTE
+asked.clear()
+llt.ask_numbers = lambda **k: asked.append(k) or [2.0, 300.0]
+tool.draw_resistor()  # the plain resistor line asks for Ra and B+ only, and never has Rk
+assert len(asked[-1]["fields"]) == 2 and asked[-1].get("note") is None
+assert asked[-1]["title"] == STR.LOAD_LINE_RESISTOR_TITLE
+assert h.doc.load_line == LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0) and not h.doc.load_line.has_cathode_resistor()
+llt.ask_numbers = lambda **k: asked.append(k) or [5.0]
+tool.draw_constant_current()  # (a constant current line asks for no Rk)
+assert len(asked[-1]["fields"]) == 1 and asked[-1].get("note") is None
+
+# the operating point of a line with Rk is calculated, not chosen: no chosen-point commands
+line = h.doc.load_line
+tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1),
+            GridTangent(grid_V=-6.0, plate_V=260.0, slope_mA_per_V=0.1)]
+llt.ask_numbers = lambda **k: [2.0, 300.0, 0.1]
+h = make_host()
+tool = llt.LoadLineTool(h)
+tool.draw_resistor_cathode()
+line = h.doc.load_line
+assert line.operating_V() is None, "no tangents: no point yet"
+line.grid_tangents = list(tangents)
+bias = line.operating_V()
+# -Ec = Rk * Ib with Ec = -2 - 0.025 (Eb - 100) and Ib = (300 - Eb) / (Ra + Rk)
+expected = (0.1 / 2.1 * 300 + 0.5) / (0.025 + 0.1 / 2.1)
+assert bias is not None and abs(bias - expected) < 1e-6, bias
+grid = -2.0 + (bias - 100.0) * (-4.0 / 160.0)
+assert abs(-grid - line.rk_kohm * line.current_at(bias)) < 1e-9
+state = h.mode.menu_state()
+assert not state.select_operating_point and not state.set_operating_by_parameters and not state.remove_operating_point
+h.mode.select_operating_point()
+assert not h.mode.load_lines.picking, "nothing to pick"
+asked.clear()
+llt.ask_one_of = lambda **k: asked.append(k)
+h.mode.set_operating_point_by_parameters()
+assert not asked, "no popup"
+tool.set_operating_point(150.0)
+assert line.operating_point_plate_V is None and line.operating_V() == bias, "a chosen point is refused"
+assert h.mode.can_drag_operating((0.0, 0.0)) is False
+assert STR.MENU_OPERATING_SET not in [e.text for e in h.mode.context_menu_entries(h.view.viewport_point(
+        *cal.to_image(volts=200.0, ma=line.current_at(200.0))))]
+assert h.mode.operating_preview() is None
+line.grid_tangents[0] = GridTangent(grid_V=-3.0, plate_V=100.0, slope_mA_per_V=0.1)
+assert line.operating_V() != bias, "the point follows the tangents"
+
+# the same line without Rk keeps the chosen point
+plain = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
+plain.operating_point_plate_V = 150.0
+assert plain.operating_V() == 150.0
+
+# drawing over a line that holds an operating point or tangents asks first; over an empty one it does not
+questions = []
+
+
+def answer(yes):
+    return lambda parent, title, message, anyway, keep: (questions.append((title, message, anyway, keep)) or yes)
+
+
+h = make_host(load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0))
+tool = llt.LoadLineTool(h)
+llt.ask_anyway = answer(False)
+llt.ask_numbers = lambda **k: [1.0, 200.0]
+tool.draw_resistor()
+assert questions == [] and h.doc.load_line.ra_kohm == 1.0, "nothing on the line: no question"
+h.doc.load_line.operating_point_plate_V = 100.0
+tool.draw_resistor()
+assert [q[1] for q in questions] == [STR.LOAD_LINE_REPLACE_MESSAGE.format(what=STR.LOAD_LINE_REPLACE_OPERATING)]
+assert questions[0][2:] == (STR.LOAD_LINE_REPLACE, STR.LOAD_LINE_KEEP)
+assert h.doc.load_line.operating_point_plate_V == 100.0, "Keep line: nothing changes"
+h.doc.load_line.grid_tangents = list(tangents)
+questions.clear()
+llt.ask_anyway = answer(True)
+tool.draw_resistor()
+what = STR.LOAD_LINE_REPLACE_AND.join([STR.LOAD_LINE_REPLACE_OPERATING, STR.LOAD_LINE_REPLACE_TANGENTS])
+assert [q[1] for q in questions] == [STR.LOAD_LINE_REPLACE_MESSAGE.format(what=what)]
+assert h.doc.load_line.operating_point_plate_V is None and h.doc.load_line.grid_tangents == [], "replaced"
+h.doc.load_line.grid_tangents = list(tangents)
+questions.clear()
+llt.ask_anyway = answer(False)
+llt.ask_numbers = lambda **k: None  # cancelled in the values popup: no question at all
+tool.draw_resistor()
+assert questions == [] and h.doc.load_line.grid_tangents == tangents
+print("cathode resistor: ok")
 print("ALL OK")

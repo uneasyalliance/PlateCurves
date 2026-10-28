@@ -396,6 +396,7 @@ def with_tools(**kw):
     h.show_status_message = lambda text: None
     h.clear_prompt = lambda: None
     h.mode.load_lines.draw_resistor = lambda: line_tool_calls.append("draw_resistor")
+    h.mode.load_lines.draw_resistor_cathode = lambda: line_tool_calls.append("draw_cathode")
     h.mode.load_lines.draw_constant_current = lambda: line_tool_calls.append("draw_constant")
     h.mode.grid_tool.start_marking = lambda: line_tool_calls.append("mark")
     h.mode.load_lines.start_pick = lambda: line_tool_calls.append("pick")
@@ -406,11 +407,14 @@ line_tool_calls.clear()
 calls.clear()
 h = with_tools()
 h.mode.draw_resistor_load_line()  # axes are defined: the drawing starts, with no question about a template
+h.mode.draw_resistor_cathode_load_line()
 h.mode.draw_constant_current_load_line()
-assert line_tool_calls == ["draw_resistor", "draw_constant"] and calls == [] and h.mode.mode_id == S.GRAPH
+assert line_tool_calls == ["draw_resistor", "draw_cathode", "draw_constant"]
+assert calls == [] and h.mode.mode_id == S.GRAPH
 line_tool_calls.clear()
 h = with_tools(axes=None)
 h.mode.draw_resistor_load_line()  # no axes: nothing is drawn
+h.mode.draw_resistor_cathode_load_line()
 h.mode.draw_constant_current_load_line()
 assert line_tool_calls == []
 # while anything is under way, nothing else starts
@@ -422,6 +426,7 @@ for busy_name, set_busy in (("axes", lambda h: setattr(h.mode.axis_tool, "pickin
     h = with_tools(load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0))
     set_busy(h)
     h.mode.draw_resistor_load_line()
+    h.mode.draw_resistor_cathode_load_line()
     h.mode.draw_constant_current_load_line()
     h.mode.select_operating_point()
     h.mode.mark_grid_tangents()
@@ -450,7 +455,12 @@ def edit(reply, mode_id=S.GRAPH, anyway=True, **kw):
     h = make_host(mode_id, **kw)
     shown, asked = [], []
     replies = reply if reply and isinstance(reply[0], list) else [reply]
-    modes.ask_optional_numbers = lambda **k: shown.append(k) or (replies.pop(0) if replies else None)
+
+    def ask(**k):
+        shown.append(dict(k, fields=[(f.label, f.text) for f in k["fields"]]))
+        return replies.pop(0) if replies else None
+
+    modes.ask_optional_numbers = ask
     modes.ask_anyway = lambda **k: asked.append(k) or anyway
     h.mode.edit_limits()
     return h, shown, asked
@@ -498,8 +508,8 @@ assert asked[0]["message"] == STR.LIMIT_OFF_GRAPH_MESSAGE.format(items="\n".join
         description="Max plate current line",
         problem=STR.LIMIT_OFF_GRAPH.format(low=STR.milliamps(0), high=STR.milliamps(100)))])), asked[0]["message"]
 h, shown, asked = edit([off, [None, 300.0, 60.0]], anyway=False)  # Back: the popup again, with what was typed
-assert len(shown) == 2 and shown[1]["fields"] == [(POWER.field_label, ""), (VOLTAGE.field_label, "401"),
-                                                   (CURRENT.field_label, "500")]
+assert len(shown) == 2 and shown[1]["fields"] == [
+        (POWER.field_label, ""), (VOLTAGE.field_label, "401"), (CURRENT.field_label, "500")]
 assert (VOLTAGE.value(h.doc), CURRENT.value(h.doc)) == (300.0, 60.0) and len(asked) == 1, "then fine"
 h, shown, asked = edit([off, None], anyway=False)  # Back, then cancelled: nothing is set
 assert VOLTAGE.value(h.doc) is None and CURRENT.value(h.doc) is None and h.committed == []

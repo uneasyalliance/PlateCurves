@@ -44,13 +44,17 @@ def _load_line_rows(doc: Document) -> Rows:
     if line.is_constant_current():
         return [(STR.READOUT_CONSTANT_CURRENT, STR.scaled(line.current_ma, STR.UNIT_MILLIAMP))]
 
-    return [(STR.READOUT_Ra, STR.scaled(line.ra_kohm, STR.UNIT_KILOHM)),
-            (STR.READOUT_B_PLUS, STR.scaled(line.b_plus_v, STR.UNIT_VOLT))]
+    rows = [(STR.READOUT_Ra, STR.scaled(line.ra_kohm, STR.UNIT_KILOHM))]
+    if line.has_cathode_resistor():
+        rows.append((STR.READOUT_Rk, STR.scaled(line.rk_kohm, STR.UNIT_KILOHM)))
+
+    rows.append((STR.READOUT_B_PLUS, STR.scaled(line.b_plus_v, STR.UNIT_VOLT)))
+    return rows
 
 
 def _operating_plate_V(line: LoadLine, operating_preview: float | None) -> float | None:
     """The plate voltage of the operating point as the readout shows it: the preview while one is being chosen."""
-    return operating_preview if operating_preview is not None else line.operating_point_plate_V
+    return operating_preview if operating_preview is not None else line.operating_V()
 
 
 def _operating_rows(doc: Document, operating_preview: float | None) -> Rows:
@@ -73,11 +77,13 @@ def _kilohms(value: float) -> str:
     return STR.scaled(value, STR.UNIT_KILOHM)
 
 
-def small_signal_rows(values: SmallSignal) -> Rows:
-    """The rows of the small-signal values (the gains as the factor and in decibels on one line)."""
+def small_signal_rows(values: SmallSignal, with_rk: bool = True) -> Rows:
+    """The rows of the small-signal values (the gains as the factor and in decibels on one line). The calculated Rk
+    row is left out (`with_rk` False) for a line that has its own Rk: there is only one Rk."""
+    rk_rows = [(STR.READOUT_Rk, _optional(values.cathode_resistance_kohm, _kilohms))] if with_rk else []
     return [(STR.READOUT_INTERPOLATED, STR.curves_between(values.grid_V_first, values.grid_V_second)),
             (STR.READOUT_Ec, STR.scaled(values.grid_bias_V, STR.UNIT_VOLT)),
-            (STR.READOUT_Rk, _optional(values.cathode_resistance_kohm, _kilohms)),
+            *rk_rows,
             (STR.READOUT_rp, _optional(values.plate_resistance_kohm, _kilohms)),
             (STR.READOUT_gm, _optional(
                     values.transconductance_mA_per_V,
@@ -95,7 +101,7 @@ def _small_signal_rows(doc: Document, operating_preview: float | None) -> Rows:
 
     plate_V = _operating_plate_V(line, operating_preview)
     values = None if plate_V is None else small_signal(line=line, plate_V=plate_V)
-    return [] if values is None else small_signal_rows(values)
+    return [] if values is None else small_signal_rows(values, with_rk=not line.has_cathode_resistor())
 
 
 def graph_data_groups(doc: Document, operating_preview: float | None = None) -> Groups:
@@ -119,6 +125,15 @@ def _explained(text: str, numbers: str | None) -> str:
 def _plate_current_info(line: LoadLine, plate_V: float) -> str:
     if line.is_constant_current():
         return STR.READOUT_INFO_Ib_CONSTANT
+
+    if line.has_cathode_resistor():
+        rk_numbers = STR.READOUT_INFO_Ib_RK_NUMBERS.format(
+                b_plus=STR.given(line.b_plus_v, STR.UNIT_VOLT),
+                eb=STR.given(plate_V, STR.UNIT_VOLT),
+                ra=STR.given(line.ra_kohm, STR.UNIT_KILOHM),
+                rk=STR.given(line.rk_kohm, STR.UNIT_KILOHM),
+                ib=STR.both_units(line.current_at(plate_V), STR.UNIT_MILLIAMP))
+        return _explained(STR.READOUT_INFO_Ib_RK, rk_numbers)
 
     numbers = STR.READOUT_INFO_Ib_NUMBERS.format(
             b_plus=STR.given(line.b_plus_v, STR.UNIT_VOLT),
@@ -207,7 +222,11 @@ def _load_line_info(line: LoadLine) -> Info:
     if line.is_constant_current():
         return {STR.READOUT_CONSTANT_CURRENT: STR.READOUT_INFO_CONSTANT_CURRENT}
 
-    return {STR.READOUT_Ra: STR.READOUT_INFO_Ra, STR.READOUT_B_PLUS: STR.READOUT_INFO_B_PLUS}
+    info = {STR.READOUT_Ra: STR.READOUT_INFO_Ra, STR.READOUT_B_PLUS: STR.READOUT_INFO_B_PLUS}
+    if line.has_cathode_resistor():
+        info[STR.READOUT_Rk] = STR.READOUT_INFO_Rk_LINE
+
+    return info
 
 
 def readout_info(doc: Document, operating_preview: float | None = None) -> Info:
@@ -228,6 +247,10 @@ def readout_info(doc: Document, operating_preview: float | None = None) -> Info:
     info[STR.READOUT_Ib] = _plate_current_info(line, plate_V)
     values = small_signal(line=line, plate_V=plate_V)
     if values is not None:
-        info.update(_small_signal_info(values))
+        calculated = _small_signal_info(values)
+        if line.has_cathode_resistor():
+            calculated.pop(STR.READOUT_Rk, None)  # (the line's own Rk is explained in the Load Line group)
+
+        info.update(calculated)
 
     return info

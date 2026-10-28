@@ -62,9 +62,10 @@ def add_entries(parent: QWidget, menu: QMenu, entries: Iterable[MenuEntry | None
 class AppMenus:
     """Builds the menu bar of `window` and keeps it right for the mode. The window must have
     these methods: open_file(kind=), open_recent(path), clear_recent(), save, save_as, save_as_template, close_file,
-    close, draw_resistor_load_line, draw_constant_current_load_line, clear_load_line, select_operating_point,
-    set_operating_point_by_parameters, remove_operating_point, toggle_grid_labels, remove_grid_tangents,
-    mark_grid_tangents, finish_marking_grid, cancel_marking_grid, zoom_in, zoom_out,
+    close, draw_resistor_load_line, draw_resistor_cathode_load_line, draw_constant_current_load_line,
+    clear_load_line, select_operating_point, set_operating_point_by_parameters, remove_operating_point,
+    toggle_grid_labels, remove_grid_tangents, mark_grid_tangents, finish_marking_grid, cancel_marking_grid, zoom_in,
+    zoom_out,
     fit_to_window, show_about, show_mouse_help, show_keyboard_help (the Graph menu's items call
     whatever its entries say).
     Which menus and items are on or enabled is decided by the modes (modes.MenuState), not here."""
@@ -118,6 +119,10 @@ class AppMenus:
         self._load_line_top_menu = load_menu = mb.addMenu(STR.MENU_LOAD_LINE)
         self._load_line_menu = load_menu.addMenu(STR.MENU_DRAW_LOAD_LINE)
         self._add(menu=self._load_line_menu, text=STR.MENU_DRAW_RESISTOR, slot=w.draw_resistor_load_line)
+        self._add(
+                menu=self._load_line_menu,
+                text=STR.MENU_DRAW_RESISTOR_RK,
+                slot=w.draw_resistor_cathode_load_line)
         self._add(
                 menu=self._load_line_menu,
                 text=STR.MENU_DRAW_CONSTANT_CURRENT,

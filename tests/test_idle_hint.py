@@ -33,4 +33,8 @@ gridded.grid_tangents = tangents[:1]
 check(idle_hint(Document(axes=cal, load_line=gridded), image_open=True) == STR.GRID_REQUIREMENT, "only one tangent")
 check(len({STR.HINT_NO_FILE, STR.HINT_NO_AXES, STR.HINT_AXES, STR.HINT_LOAD_LINE}) == 4, "four different hints")
 
+rk_line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0, rk_kohm=0.05)
+check(idle_hint(Document(axes=cal, load_line=rk_line), image_open=True) == STR.HINT_LOAD_LINE_RK, "Rk: calculated")
+check(STR.HINT_LOAD_LINE_RK != STR.HINT_LOAD_LINE, "its own hint")
+
 check.finish()

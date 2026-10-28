@@ -54,4 +54,31 @@ check(graph_data_groups(doc, operating_preview=150.0)
 check(graph_data_groups(doc) == [all_limits, resistor], "and goes away")
 check(graph_data_groups(Document(load_line=resistor_line)) == [resistor], "no axes: the operating point can't be read")
 
+# a line with a cathode resistor: Rk in the Load Line group, and no calculated Rk row (there is only one Rk)
+from pcg.graph_data import readout_info
+from pcg.load_line_model import GridTangent
+
+grid_points = [GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.2),
+               GridTangent(grid_V=-2.0, plate_V=250.0, slope_mA_per_V=0.2)]
+with_rk = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0, rk_kohm=0.05)
+check(graph_data_groups(Document(axes=cal, load_line=with_rk)) == [(STR.READOUT_HEADING_LOAD_LINE, [
+        (STR.READOUT_Ra, STR.kilohms(2)), (STR.READOUT_Rk, STR.kilohms(0.05)), (STR.READOUT_B_PLUS, STR.volts(300))])],
+      "Rk after Ra; no tangents, no operating point")
+with_rk.grid_tangents = list(grid_points)
+rk_doc = Document(axes=cal, load_line=with_rk)
+rk_groups = dict(graph_data_groups(rk_doc))
+check(STR.READOUT_HEADING_OPERATING in rk_groups, "the operating point is calculated from the tangents")
+check(STR.READOUT_Rk not in [name for name, _ in rk_groups[STR.READOUT_HEADING_SMALL_SIGNAL]],
+      "no second Rk in the small-signal group")
+check([name for name, _ in rk_groups[STR.READOUT_HEADING_LOAD_LINE]].count(STR.READOUT_Rk) == 1, "Rk once")
+rk_info = readout_info(rk_doc)
+check(rk_info[STR.READOUT_Rk] == STR.READOUT_INFO_Rk_LINE and "(Ra + Rk)" in rk_info[STR.READOUT_Ib], "info")
+plain_line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
+plain_line.grid_tangents = list(grid_points)
+plain_line.operating_point_plate_V = 150.0
+plain_groups = dict(graph_data_groups(Document(axes=cal, load_line=plain_line)))
+check(STR.READOUT_Rk in [name for name, _ in plain_groups[STR.READOUT_HEADING_SMALL_SIGNAL]],
+      "without Rk on the line, the calculated Rk is shown")
+check(STR.READOUT_Rk not in [name for name, _ in plain_groups[STR.READOUT_HEADING_LOAD_LINE]], "and not in the line")
+
 check.finish()
