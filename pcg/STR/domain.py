@@ -378,6 +378,9 @@ GRID_WARN_NOT_TURNED = "The line has not been turned to be tangent to the curve.
 GRID_WARN_NEITHER = "The line has been neither moved nor turned to be tangent to the curve. Accept it anyway?"
 GRID_ACCEPT_ANYWAY = "Accept anyway"
 GRID_KEEP_ADJUSTING = "Keep adjusting"
+GRID_VOLTAGE_DOUBT = "The curves around this point suggest a grid voltage of about {expected}; you entered {entered}."
+GRID_VOLTAGE_KEEP = "Keep it"
+GRID_VOLTAGE_CHANGE = "Change voltage"
 
 # ---- Grid voltage tangents: the allowed grid voltages and the order of the points
 GRID_RANGE_BETWEEN = "Must be between {above} and {below}."

@@ -80,4 +80,17 @@ check(tm.predict_crossing(line, steps[1], steps[2], -400.0, steps[2].plate_V, 30
 check(tm.predict_crossing(flat, flat.grid_tangents[0], flat.grid_tangents[1], -4.0, 200.0, 300.0) is None,
       "no fit: none")
 
+# the grid voltage the model expects at a point (the neighbours' steps do not matter: only positions)
+for g in (-1.0, -2.0, -3.0, -4.0, -5.0):  # (between, and past the last two)
+    here = tm.expected_grid_V(line, [steps[1], steps[2]], crossing(g))
+    check(here is not None and abs(here.grid_V - g) < 1e-3 and abs(here.step_V - 1.0) < 1e-9, f"Ec at {g}: {here}")
+before = tm.expected_grid_V(line, [steps[1], steps[2]], crossing(-1.0) - 5.0)  # (before the first)
+check(before is not None and before.grid_V > -1.0, f"before the first: {before}")
+check(tm.expected_grid_V(line, [steps[0]], crossing(-2.0)) is None, "one tangent: none")
+# the same positions with other grid steps between the tangents give the same answer for a given point
+sparse = [steps[0], steps[2]]  # -1 and -3: a missing curve between them is no problem
+here = tm.expected_grid_V(line, sparse, crossing(-2.0))
+check(here is not None and abs(here.grid_V + 2.0) < 1e-3 and abs(here.step_V - 2.0) < 1e-9, f"sparse ones: {here}")
+check(tm.expected_grid_V(flat, flat.grid_tangents, crossing(-4.0)) is None, "no fit: none")
+
 check.finish()

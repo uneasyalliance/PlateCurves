@@ -198,3 +198,41 @@ def predict_crossing(
     plate_V = (low + high) / 2
     slope = model.slope_mA_per_V(grid_V=grid_V, plate_V=plate_V)
     return None if slope is None or slope <= 0 else PredictedCrossing(plate_V=plate_V, slope_mA_per_V=slope)
+
+
+@dataclass(frozen=True)
+class ExpectedGrid:
+    """The grid voltage the model expects for the curve through a point of the load line, and the grid step between
+    the two tangents it was fitted to (the scale to judge a difference by)."""
+
+    grid_V: float
+    step_V: float
+
+
+def expected_grid_V(line: LoadLine, points: list[GridTangent], plate_V: float) -> ExpectedGrid | None:
+    """The grid voltage of the curve through the point of the load line at `plate_V`, by the model fitted to the two
+    tangents among `points` nearest to it: the ones on either side if there are, else the two nearest on one side.
+    The model does not use the grid steps between the tangents, only the positions, so a chart with closer curves in
+    one region is no problem. None with fewer than two tangents, or if the model does not fit."""
+    ordered = sorted(points, key=lambda point: point.plate_V)
+    if len(ordered) < 2:
+        return None
+
+    pair = bracketing(ordered, plate_V)
+    if pair is not None:
+        first, second = pair.first, pair.second
+    elif plate_V > ordered[-1].plate_V:
+        first, second = ordered[-2], ordered[-1]
+    else:
+        first, second = ordered[0], ordered[1]
+
+    model = fit(
+            first=first,
+            second=second,
+            current_first=line.current_at(first.plate_V),
+            current_second=line.current_at(second.plate_V))
+    if model is None:
+        return None
+
+    grid_V = model.grid_V_for(plate_V=plate_V, current_mA=line.current_at(plate_V))
+    return None if grid_V is None else ExpectedGrid(grid_V=grid_V, step_V=abs(first.grid_V - second.grid_V))

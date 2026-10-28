@@ -81,5 +81,6 @@ with a longer prefilled number keeps it; typing around it is blocked until it is
   does not reproduce either tangent's slope exactly (4% off at the 0 V end there). So it is for rough uses only:
   `predict_crossing` (where the model puts the next curve on the load line) was tried for the first guess of the next
   gauge in a marking sequence and replaced by a plain shrinking gap (docs/grid_tangents.md); it is not used now.
-  Planned: a hint for a forgotten tangent. Tests:
+  `expected_grid_V` (the grid voltage the model expects for a point) is used to question a typed grid voltage that
+  does not fit the curves around (docs/grid_tangents.md). Tests:
   `tests/test_triode_model.py` (exact curves with mu 20, X = EXPONENT).
