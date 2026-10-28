@@ -107,7 +107,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
 - The angle left by the previous crossing is carried over only as the starting position (the first starts at right
   angles to the load line); the next crossing is again unmoved and unturned. In a marking session the next pin starts a rough guess to
   the right (`_next_center`): `FIRST_GUESS` = 5% along the visible line for the first, `FIRST_GAP` = 7.5% of the line
-  right of the first for the second, then `GAP_GROWTH` = 1.15 times the last gap, never nearer than `MIN_GAP_PIXELS`,
+  right of the first for the second, then `GAP_SHRINK` = 0.9 times the last gap (plate curves bunch up toward the right; the triode model's guess for the crossing of the next curve, `triode_model.predict_crossing`, was tried here and left out for now), never nearer than `MIN_GAP_PIXELS`,
   never beyond the right end. Add starts at the right-clicked place; Move starts at the stored tangent.
 - `gauge_geometry` (Qt-free): the angle `theta` is the picture angle in (-90, 90]; `slope_of / theta_of` convert with
   the axis calibration (tilted and unequally scaled axes), and the gauge is kept within `GAUGE_LIMIT` = 89 degrees of

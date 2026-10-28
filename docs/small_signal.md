@@ -79,5 +79,7 @@ with a longer prefilled number keeps it; typing around it is blocked until it is
   linear interpolation is already within about 0.5% in slope and under 1% of the grid step in Ec on exact curves, is
   exact at the placed tangents, and agreed with the model to 0.002 V on an ECC83 chart, whereas a fit to both tangents
   does not reproduce either tangent's slope exactly (4% off at the 0 V end there). So it is for rough uses only:
-  planned are the first guess for the next gauge in a marking sequence and a hint for a forgotten tangent. Tests:
+  `predict_crossing` (where the model puts the next curve on the load line) was tried for the first guess of the next
+  gauge in a marking sequence and replaced by a plain shrinking gap (docs/grid_tangents.md); it is not used now.
+  Planned: a hint for a forgotten tangent. Tests:
   `tests/test_triode_model.py` (exact curves with mu 20, X = EXPONENT).

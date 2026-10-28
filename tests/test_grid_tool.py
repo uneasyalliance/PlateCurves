@@ -669,8 +669,8 @@ click(h, 150.0)
 want = 150.0 + max(gt.FIRST_GAP * (high - low), least)
 check(abs(tool.center - want) < 1e-6, f"the second starts a little farther: {tool.center} {want}")
 click(h, 200.0)
-want = 200.0 + max(50.0 * gt.GAP_GROWTH, least)
-check(abs(tool.center - want) < 1e-6, f"then each gap is a bit bigger: {tool.center} {want}")
+want = 200.0 + max(50.0 * gt.GAP_SHRINK, least)
+check(abs(tool.center - want) < 1e-6, f"then each gap is a bit smaller (the curves bunch up): {tool.center} {want}")
 check(tool.adjust_warning() == STR.GRID_WARN_NEITHER, "a new pin has been neither moved nor turned")
 tool.rotate(0.5)
 check(tool.adjust_warning() == STR.GRID_WARN_NOT_MOVED, "turned, not moved")
@@ -900,5 +900,18 @@ h.log.clear()
 h.panels[0].on_done()
 check(tool.state is gt.GridState.MARKING and len(grid(h)) == 2 and slid(h),
       "Continue adding: marking goes on, the view slides to the next place")
+
+# ---- the guess for each later pin: GAP_SHRINK times the last gap (plate curves bunch up toward the right)
+h = make(points=[])
+tool = h.mode.grid_tool
+h.mode.mark_grid_tangents()
+for grid_V, volts in {-1.0: 100.0, -2.0: 150.0}.items():
+    slide_to(h, volts)
+    tool._theta, tool._adjusted = 0.0, True
+    answers[:] = [(grid_V, False)]
+    tool.accept()
+check(len(grid(h)) == 2, "two tangents placed")
+check(abs(tool.center - (150.0 + 50.0 * gt.GAP_SHRINK)) < 1e-6 and gt.GAP_SHRINK < 1.0, f"the guess {tool.center}")
+tool.cancel()
 
 check.finish()

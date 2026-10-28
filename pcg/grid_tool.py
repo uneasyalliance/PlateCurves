@@ -58,7 +58,7 @@ SLIDE = "slide"  # the kinds of `step`
 TURN = "rotate"
 FIRST_GUESS = 0.05  # the first pin of a marking session starts this far along the visible load line (fraction) ...
 FIRST_GAP = 0.075  # ... the second this much (fraction of the visible line) to the right of the first ...
-GAP_GROWTH = 1.15  # ... and each later one this many times the last gap to the right of the last
+GAP_SHRINK = 0.9  # ... and each later one this many times the last gap to the right of the last (curves bunch up)
 MIN_GAP_PIXELS = GRID_MIN_SPACING + 2.0  # but never nearer than this to the last (screen pixels)
 
 
@@ -509,8 +509,9 @@ class GridTool:
 
     def _next_center(self) -> float | None:
         """Where the pin of the next grid tangent of a marking session starts: FIRST_GUESS along the visible load line
-        for the first; for later ones to the right of the last, FIRST_GAP of the line (one point so far) or GAP_GROWTH
-        times the last gap (two or more), at least MIN_GAP_PIXELS away, and not beyond the right end."""
+        for the first; for later ones to the right of the last, FIRST_GAP of the line (one point so far) or GAP_SHRINK
+        times the last gap (two or more: plate curves bunch up toward the right), at least MIN_GAP_PIXELS away, and
+        not beyond the right end."""
         axes, line = self.host.doc.axes, self.host.doc.load_line
         if axes is None or line is None:
             return self.center
@@ -526,7 +527,7 @@ class GridTool:
 
         last = points[-1].plate_V
         if len(points) >= 2:
-            gap = (last - points[-2].plate_V) * GAP_GROWTH
+            gap = (last - points[-2].plate_V) * GAP_SHRINK
         else:
             gap = (high - low) * FIRST_GAP
 

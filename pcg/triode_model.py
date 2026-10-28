@@ -43,6 +43,11 @@ class TubeModel:
     def argument(self, grid_V: float, plate_V: float) -> float:
         return grid_V + plate_V / self.mu
 
+    def current_mA(self, grid_V: float, plate_V: float) -> float:
+        """The plate current of the curve of this grid voltage at this plate voltage."""
+        s = self.argument(grid_V, plate_V)
+        return self.k * s**EXPONENT if s > 0 else 0.0
+
     def grid_V_for(self, plate_V: float, current_mA: float) -> float | None:
         """The grid voltage of the curve through this plate voltage and current, or None if there is none."""
         if current_mA <= 0 or self.k <= 0:
@@ -145,3 +150,51 @@ def model_tangent(line: LoadLine, plate_V: float) -> ModelTangent | None:
 
     slope = model.slope_mA_per_V(grid_V=grid_V, plate_V=plate_V)
     return None if slope is None else ModelTangent(grid_V=grid_V, slope_mA_per_V=slope)
+
+
+def _gap(model: TubeModel, line: LoadLine, grid_V: float, plate_V: float) -> float:
+    """How far the model's current of this grid voltage is above the load line's at this plate voltage."""
+    return model.current_mA(grid_V, plate_V) - line.current_at(plate_V)
+
+
+@dataclass(frozen=True)
+class PredictedCrossing:
+    """Where the model says the curve of a grid voltage crosses the load line, and its slope there."""
+
+    plate_V: float
+    slope_mA_per_V: float
+
+
+def predict_crossing(
+        line: LoadLine,
+        first: GridTangent,
+        second: GridTangent,
+        grid_V: float,
+        plate_V_from: float,
+        plate_V_to: float) -> PredictedCrossing | None:
+    """Where the curve of `grid_V` crosses the load line between the plate voltages `plate_V_from` and `plate_V_to`,
+    by the model fitted to the tangents `first` and `second` (the model is run on past them: this is for a guess).
+    None if the model does not fit or the curve does not cross the line there (the model's current is below the
+    line's at the first and above it at the last, as it is for a curve of a lower grid voltage to the right)."""
+    model = fit(
+            first=first,
+            second=second,
+            current_first=line.current_at(first.plate_V),
+            current_second=line.current_at(second.plate_V))
+    if model is None:
+        return None
+
+    low, high = plate_V_from, plate_V_to
+    if not low < high or not _gap(model, line, grid_V, low) < 0 < _gap(model, line, grid_V, high):
+        return None
+
+    for _ in range(_REFINES):
+        middle = (low + high) / 2
+        if _gap(model, line, grid_V, middle) < 0:
+            low = middle
+        else:
+            high = middle
+
+    plate_V = (low + high) / 2
+    slope = model.slope_mA_per_V(grid_V=grid_V, plate_V=plate_V)
+    return None if slope is None or slope <= 0 else PredictedCrossing(plate_V=plate_V, slope_mA_per_V=slope)

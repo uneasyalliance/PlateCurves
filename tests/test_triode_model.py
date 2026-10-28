@@ -66,4 +66,18 @@ check(tm.model_tangent(LoadLine.resistor(ra_kohm=10.0, b_plus_v=300.0), p) is No
 # the model's pieces
 check(model is not None and model.grid_V_for(100.0, 0.0) is None and model.slope_mA_per_V(-50.0, 100.0) is None,
       "no current, no curve")
+# predicting the crossing of the next curve from the last two tangents (run on past them)
+steps = [GridTangent(grid_V=g, plate_V=crossing(g), slope_mA_per_V=slope(g, crossing(g))) for g in (-1.0, -2.0, -3.0)]
+for g in (-4.0, -5.0):
+    found = tm.predict_crossing(line, steps[1], steps[2], g, steps[2].plate_V, 300.0)
+    want = crossing(g)
+    check(found is not None and abs(found.plate_V - want) < 1e-3 and abs(found.slope_mA_per_V - slope(g, want)) < 1e-6,
+          f"the crossing of Ec = {g}: {found} (want {want})")
+check(tm.predict_crossing(line, steps[1], steps[2], -4.0, 300.0, 300.0) is None, "an empty range: none")
+check(tm.predict_crossing(line, steps[1], steps[2], -4.0, steps[2].plate_V, steps[2].plate_V + 0.01) is None,
+      "no crossing in the range: none")
+check(tm.predict_crossing(line, steps[1], steps[2], -400.0, steps[2].plate_V, 300.0) is None, "a curve at cutoff: none")
+check(tm.predict_crossing(flat, flat.grid_tangents[0], flat.grid_tangents[1], -4.0, 200.0, 300.0) is None,
+      "no fit: none")
+
 check.finish()
