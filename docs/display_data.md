@@ -11,8 +11,12 @@
 - `LabelDisplay(shown, placement)` is for a label of something that is always shown: `LoadLine.label` (the Ra / Rk or Ip
   text, belongs to the load line). (The operating point's values are not a label: they are the data readout of the side
   panel, see `docs/side_panel.md`.)
-- Axes: `AxisCalibration.visible` (axes with ticks and tick values are one unit) and the two title placements
-  `x_title`, `y_title`. `Document.axes_hidden()` says axes exist but are hidden.
+- Axes: three separate settings, `AxisCalibration.visible` (the two axis lines with their tick marks),
+  `numbers_visible` (the tick numbers) and `titles_visible` (both axis titles together, always), and the two title
+  placements `x_title`, `y_title`. `Document.axes_hidden()` says axes exist but all three are hidden. Pointing at an
+  axis point forces all three into view (`axes_forced`). What is not shown still counts in the layout (the titles do
+  not move when the numbers are hidden). The axis titles are drawn in `TEXT_LABEL_COLOR` (near black, as the free
+  labels), the lines and numbers in `AXIS_COLOR`.
 - Saved forms: `Placement` = `{dx, dy, background}`; `ElementDisplay` = `{visibility, label: Placement}`; `LabelDisplay`
   = `{shown, dx, dy, background}`. Anything left out takes the default; wrong types are validation errors.
 - Drawing (`OverlayRenderer._overlay_label(text, color, position, placement)`): the label goes where `position` (the

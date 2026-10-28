@@ -182,9 +182,10 @@ def _axes_problems(axes: object) -> list[str]:
             axes,
             fields=AXIS_FIELDS,
             numeric=AXIS_FIELDS,
-            optional=("visible", "x_title", "y_title"))
-    if "visible" in axes and not isinstance(axes["visible"], bool):
-        problems.append(STR.FILE_NOT_TRUE_FALSE.format(label="axes: visible"))
+            optional=("visible", "numbers_visible", "titles_visible", "x_title", "y_title"))
+    for key in ("visible", "numbers_visible", "titles_visible"):
+        if key in axes and not isinstance(axes[key], bool):
+            problems.append(STR.FILE_NOT_TRUE_FALSE.format(label=STR.FILE_AXES_FIELD.format(key=key)))
     problems += _placement_problems("axes x_title", axes.get("x_title"))
     problems += _placement_problems("axes y_title", axes.get("y_title"))
     return problems

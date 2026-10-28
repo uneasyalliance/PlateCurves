@@ -107,7 +107,7 @@ check(not h.doc.free_labels and not h.committed, "a cancelled popup adds nothing
 typed[:] = ["Plate\nvoltage"]
 entries[-1].slot()
 check(h.doc.free_labels == [FreeLabel(text="Plate\nvoltage", x=200.0, y=100.0)] and
-      h.committed == [STR.LABEL_MSG_ADDED], f"added at the click: {h.doc.free_labels}")
+      h.committed == [None], f"added at the click: {h.doc.free_labels}")
 check(asked[-1] == (STR.LABEL_NAME_FREE, STR.LABEL_TEXT_PROMPT, ""), "the popup")
 
 h.label_under = free_label(0)
@@ -119,15 +119,15 @@ entries[0].slot()
 check(h.doc.free_labels[0].text == "Plate\nvoltage" and asked[-1][2] == "Plate\nvoltage", "edit: cancelled")
 typed[:] = ["Plate\nvoltage"]
 entries[0].slot()
-check(h.committed == [STR.LABEL_MSG_ADDED], "edit: the same text is no change")
+check(h.committed == [None], "edit: the same text is no change")
 typed[:] = ["Anode volts"]
 entries[0].slot()
-check(h.doc.free_labels[0].text == "Anode volts" and h.committed[-1] == STR.LABEL_MSG_EDITED, "edit: changed")
+check(h.doc.free_labels[0].text == "Anode volts" and h.committed[-1] is None, "edit: changed")
 check(h.doc.free_labels[0].x == 200.0 and h.doc.free_labels[0].placement == Placement(), "and it stays where it is")
 entries[2].items[0].slot()
 check(h.doc.free_labels[0].placement.background is Background.OPAQUE, "the background menu")
 entries[1].slot()
-check(h.doc.free_labels == [] and h.committed[-1] == STR.LABEL_MSG_DELETED, "deleted")
+check(h.doc.free_labels == [] and h.committed[-1] is None, "deleted")
 entries[1].slot()
 check(h.doc.free_labels == [], "deleting what is gone does nothing")
 

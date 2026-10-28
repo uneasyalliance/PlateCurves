@@ -97,6 +97,8 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   box, menu, label, status line or popup); it also lists every other literal, so a
   new one fails unless it is added on purpose to its list of exceptions (the file's own keys, shortcuts,
   file formats, style sheets, settings names; Enum member values are skipped).
+- Status messages only for file operations and changes to the graph's data; display changes (show / hide, label text,
+  place, background, font) call `host.commit()` with no message.
 - A constant used by one module is defined in that module (e.g. `NEAR_LINE_PIXELS` in `load_line_tool`,
   `ZOOM_MAX` in `graph_view`, `AUTO_ZOOM` in `axis_tool`); `constants.py` keeps only shared ones
   (`VERSION`, `WINDOW_FRAME_HEIGHT`; the axis unit names "Plate Volts" / "Plate milliamps" are wording, in `STR`); `MARKER_SIZE` and `PICK_CURSOR_SIZE` are in `style.py`.

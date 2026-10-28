@@ -44,7 +44,6 @@ from .load_line_model import LoadLine
 from .operating_params import possible_span
 from .style import (
         AXIS_COLOR,
-        FREE_LABEL_COLOR,
         AXIS_WIDTH,
         OPERATING_BAND_COLOR,
         OPERATING_BAND_HALO_COLOR,
@@ -86,6 +85,7 @@ from .style import (
         Z_LIMIT,
         Z_LINE,
         Z_LOAD_LINE_GLOW,
+        TEXT_LABEL_COLOR,
         Z_TEXT,
         cosmetic_pen,
         dashed_pen,
@@ -237,14 +237,19 @@ class OverlayRenderer:
         for index, text_label in enumerate(doc.free_labels):
             self._overlay_label(
                     text=text_label.text,
-                    color=FREE_LABEL_COLOR,
+                    color=TEXT_LABEL_COLOR,
                     position=partial(_fixed_place, (text_label.x, text_label.y)),
                     placement=text_label.placement,
                     ref=free_label(index))
-        if doc.axes.visible or axes_forced:
-            self._draw_axes()
+        axes = doc.axes
+        if axes_forced:
+            self._draw_axes(lines=True, numbers=True, titles=True)
+        elif axes.visible or axes.numbers_visible or axes.titles_visible:
+            self._draw_axes(lines=axes.visible, numbers=axes.numbers_visible, titles=axes.titles_visible)
 
-    def _draw_axes(self) -> None:
+    def _draw_axes(self, lines: bool, numbers: bool, titles: bool) -> None:
+        """The axis lines with their tick marks (`lines`), the tick numbers (`numbers`) and the two axis titles
+        (`titles`). What is left out still counts in the layout, so that the rest does not move."""
 
         def x_geometry(v: float, br: QRectF) -> TickGeometry:
             """Tick line and label position for data value `v`; `br` is the label's bounding rectangle."""
@@ -273,18 +278,19 @@ class OverlayRenderer:
         (ux, uy), (vx, vy) = a.directions()
         ex, ey = a.x_end()
         fx, fy = a.y_end()
-        self._overlay_line(
-                x1=a.ox,
-                y1=a.oy,
-                x2=ex,
-                y2=ey,
-                pen=pen)
-        self._overlay_line(
-                x1=a.ox,
-                y1=a.oy,
-                x2=fx,
-                y2=fy,
-                pen=pen)
+        if lines:
+            self._overlay_line(
+                    x1=a.ox,
+                    y1=a.oy,
+                    x2=ex,
+                    y2=ey,
+                    pen=pen)
+            self._overlay_line(
+                    x1=a.ox,
+                    y1=a.oy,
+                    x2=fx,
+                    y2=fy,
+                    pen=pen)
 
         fpx = self._font_px()
         tick = fpx * 0.45
@@ -300,16 +306,23 @@ class OverlayRenderer:
                 values=tick_values(a=a.x0, b=a.x1),
                 geometry=x_geometry,
                 extent=lambda br: br.height(),
-                pen=pen)
+                pen=pen,
+                lines=lines,
+                numbers=numbers)
         y_label_w = self._draw_ticks(
                 values=tick_values(a=a.y0, b=a.y1),
                 geometry=y_geometry,
                 extent=lambda br: br.width(),
-                pen=pen)
+                pen=pen,
+                lines=lines,
+                numbers=numbers)
+
+        if not titles:
+            return
 
         # Axis titles: X centered beyond the X tick labels, Y beyond the Y tick labels, each turned
         # to run along its axis.
-        t = self._overlay_text(text=STR.AXIS_X_UNITS)
+        t = self._overlay_text(text=STR.AXIS_X_UNITS, color=TEXT_LABEL_COLOR)
         br = t.boundingRect()
         gap = tick + pad + x_label_h + pad + br.height() / 2
         tx, ty = (a.ox + ex) / 2 + gap * xo, (a.oy + ey) / 2 + gap * yo
@@ -320,7 +333,7 @@ class OverlayRenderer:
         self._add_background(item=t, background=a.x_title.background)
         self._labels.append(DrawnLabel(ref=X_TITLE_LABEL, item=t, default=default))
 
-        t = self._overlay_text(text=STR.AXIS_Y_UNITS)
+        t = self._overlay_text(text=STR.AXIS_Y_UNITS, color=TEXT_LABEL_COLOR)
         br = t.boundingRect()
         gap = tick + pad + y_label_w + pad + br.height() / 2
         cx, cy = (a.ox + fx) / 2 - gap * ux, (a.oy + fy) / 2 - gap * uy
@@ -404,17 +417,21 @@ class OverlayRenderer:
             values: list[float],
             geometry: Callable[[float, QRectF], TickGeometry],
             extent: Callable[[QRectF], float],
-            pen: QPen) -> float:
-        """Draw a tick and its number label for each value. geometry(v, label_rect) gives the
-        tick line (x1, y1, x2, y2) and the label position (x, y). Returns the largest
-        extent(label_rect) among the labels."""
+            pen: QPen,
+            lines: bool = True,
+            numbers: bool = True) -> float:
+        """Draw a tick (with `lines`) and its number label (with `numbers`) for each value. geometry(v, label_rect)
+        gives the tick line (x1, y1, x2, y2) and the label position (x, y). Returns the largest extent(label_rect)
+        among the labels, also those not drawn (the layout of the titles does not depend on what is shown)."""
         biggest = 0.0
         for v in values:
             t = self._overlay_text(text=f"{v:.10g}")
             br = t.boundingRect()
             tick = geometry(v, br)
-            self._overlay_line(*tick.line, pen)
+            if lines:
+                self._overlay_line(*tick.line, pen)
             t.setPos(*tick.label_at)
+            t.setVisible(numbers)
             biggest = max(biggest, extent(br))
         return biggest
 

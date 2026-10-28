@@ -189,6 +189,12 @@ class EmptyMode:
     def toggle_axes_visible(self) -> None:
         pass
 
+    def toggle_axis_numbers(self) -> None:
+        pass
+
+    def toggle_axis_titles(self) -> None:
+        pass
+
     def edit_limits(self) -> None:
         pass
 
@@ -361,12 +367,15 @@ class GraphMode(EmptyMode):
         return self.load_lines.operating_tooltip(here) or self._voltage_current_tooltip_text(scene_pt)
 
     def _axes_entries(self) -> list[MenuEntry]:
-        """The Graph menu item for the axes: Define until they are defined, then a checkable Show."""
+        """The Graph menu items for the axes: Define until they are defined, then a checkable Show for the lines, the
+        numbers and the labels (the titles)."""
         d = self.host.doc
         if d.axes is None:
             return [MenuEntry(STR.AXES_DEFINE, self.start_define_axes)]
 
-        return [MenuEntry(STR.AXES_SHOW, self.toggle_axes_visible, checked=d.axes.visible)]
+        return [MenuEntry(STR.AXES_SHOW, self.toggle_axes_visible, checked=d.axes.visible),
+                MenuEntry(STR.AXES_SHOW_NUMBERS, self.toggle_axis_numbers, checked=d.axes.numbers_visible),
+                MenuEntry(STR.AXES_SHOW_LABELS, self.toggle_axis_titles, checked=d.axes.titles_visible)]
 
     def graph_menu_entries(self) -> list[MenuEntry | None]:
         """The Graph menu: the axes item, then "Electrical limits..." with a checkable Show item for each limit (grayed
@@ -482,14 +491,16 @@ class GraphMode(EmptyMode):
         return [*self.graph_menu_entries(), None, MenuEntry(STR.LABEL_ADD, lambda: self.add_label(at))]
 
     def label_menu_entries(self, ref: LabelRef) -> list[MenuEntry | None]:
-        """The menu of a label: edit its text or delete it (a label of the user's own), hide it (not the axis titles,
-        which follow the axes, nor the user's own labels) and choose its background."""
+        """The menu of a label: edit its text or delete it (a label of the user's own), hide it (not the user's own
+        labels; the axis titles are hidden together as "Hide axis labels") and choose its background."""
         entries: list[MenuEntry | None] = []
         if labels.is_free(ref):
             entries.append(MenuEntry(STR.LABEL_EDIT_TEXT, lambda: self.edit_label_text(ref)))
             entries.append(MenuEntry(STR.LABEL_DELETE, lambda: self.delete_label(ref)))
         if labels.can_hide(ref):
             entries.append(MenuEntry(STR.LABEL_HIDE, lambda: self.set_label_shown(ref=ref, shown=False)))
+        if labels.is_axis_title(ref):
+            entries.append(MenuEntry(STR.AXES_HIDE_LABELS, self.toggle_axis_titles))  # (both titles together)
         current = labels.background(doc=self.host.doc, ref=ref)
         entries.append(
                 MenuEntry(
@@ -519,13 +530,31 @@ class GraphMode(EmptyMode):
                 MenuEntry(limit.remove_text, lambda: self.remove_limit(limit))]
 
     def toggle_axes_visible(self) -> None:
-        """Show or hide the axes (and their ticks and labels)."""
-        host = self.host
-        if host.doc.axes is None:
+        """Show or hide the two axis lines (with their tick marks)."""
+        axes = self.host.doc.axes
+        if axes is None:
             return
 
-        host.doc.axes.visible = not host.doc.axes.visible
-        host.commit(message=STR.AXES_MSG_SHOWN if host.doc.axes.visible else STR.AXES_MSG_HIDDEN)
+        axes.visible = not axes.visible
+        self.host.commit()
+
+    def toggle_axis_numbers(self) -> None:
+        """Show or hide the tick numbers."""
+        axes = self.host.doc.axes
+        if axes is None:
+            return
+
+        axes.numbers_visible = not axes.numbers_visible
+        self.host.commit()
+
+    def toggle_axis_titles(self) -> None:
+        """Show or hide both axis titles together."""
+        axes = self.host.doc.axes
+        if axes is None:
+            return
+
+        axes.titles_visible = not axes.titles_visible
+        self.host.commit()
 
     def edit_limits(self) -> None:
         """Ask for the three electrical limits in one popup (an empty box is no limit) and apply what changed: a new or
@@ -591,8 +620,7 @@ class GraphMode(EmptyMode):
             return
 
         limit.toggle_visible(host.doc)
-        done = STR.LIMIT_MSG_SHOWN if limit.visible(host.doc) else STR.LIMIT_MSG_HIDDEN
-        host.commit(message=done.format(description=limit.description))
+        host.commit()
 
     def set_label_shown(self, ref: LabelRef, shown: bool) -> None:
         """Show or hide one label (not an axis title)."""
@@ -601,8 +629,7 @@ class GraphMode(EmptyMode):
             return
 
         labels.set_shown(doc=host.doc, ref=ref, shown=shown)
-        done = STR.LABEL_MSG_SHOWN if shown else STR.LABEL_MSG_HIDDEN
-        host.commit(message=done.format(label=labels.name(ref)))
+        host.commit()
 
     def add_label(self, at: Point) -> None:
         """Add a label of the user's own, starting at this place on the image (the text is asked for)."""
@@ -615,7 +642,7 @@ class GraphMode(EmptyMode):
             return
 
         host.doc.free_labels.append(FreeLabel(text=text, x=at[0], y=at[1]))
-        host.commit(message=STR.LABEL_MSG_ADDED)
+        host.commit()
 
     def edit_label_text(self, ref: LabelRef) -> None:
         """Change the text of one of the user's own labels."""
@@ -630,7 +657,7 @@ class GraphMode(EmptyMode):
             return
 
         host.doc.free_labels[index] = current.with_text(text)
-        host.commit(message=STR.LABEL_MSG_EDITED)
+        host.commit()
 
     def delete_label(self, ref: LabelRef) -> None:
         """Delete one of the user's own labels."""
@@ -640,7 +667,7 @@ class GraphMode(EmptyMode):
             return
 
         del host.doc.free_labels[index]
-        host.commit(message=STR.LABEL_MSG_DELETED)
+        host.commit()
 
     def toggle_label_shown(self, ref: LabelRef) -> None:
         self.set_label_shown(ref=ref, shown=not labels.is_shown(doc=self.host.doc, ref=ref))
@@ -652,8 +679,7 @@ class GraphMode(EmptyMode):
             return
 
         labels.set_background(doc=host.doc, ref=ref, new=background)
-        name = STR.background_name(value=background.value, capital=False)
-        host.commit(message=STR.LABEL_MSG_BACKGROUND.format(label=labels.name(ref), background=name))
+        host.commit()
 
     def set_all_label_backgrounds(self, background: Background) -> None:
         """Give every label the same background."""
@@ -661,11 +687,8 @@ class GraphMode(EmptyMode):
         if host.doc.axes is None:
             return
 
-        name = STR.background_name(value=background.value, capital=False)
         if host.doc.set_label_backgrounds(background):
-            host.commit(message=STR.LABELS_MSG_BACKGROUNDS_SET.format(background=name))
-        else:
-            host.show_status_message(STR.LABELS_MSG_BACKGROUNDS_ALREADY.format(background=name))
+            host.commit()
 
     def draw_resistor_load_line(self) -> None:
         if self.allowed_operations().draw_load_line:

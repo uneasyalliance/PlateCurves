@@ -61,7 +61,8 @@ at.ask_numbers = fake_ask
 
 def reset(axes=None, visible=True):
     tool.cancel(message=None)
-    host.doc = Document(axes=None if axes is None else replace(axes, visible=visible))
+    host.doc = Document(
+        axes=None if axes is None else replace(axes, visible=visible, numbers_visible=visible, titles_visible=visible))
     log.clear()
     asked.clear()
     MSGS.clear()
@@ -217,7 +218,8 @@ print("edit points: ok")
 
 
 # ================================================================ choosing a new position
-hidden_level = replace(level, visible=False)  # (these tests start with the axes hidden)
+# (these tests start with the axes hidden)
+hidden_level = replace(level, visible=False, numbers_visible=False, titles_visible=False)
 
 
 def start(which, axes=level, visible=False):
@@ -324,7 +326,7 @@ assert asked[0][:2] == (STR.AXIS_ORIGIN_TITLE, [("Plate Volts:", "1.0"), ("Plate
 assert (host.doc.axes.ox, host.doc.axes.oy) == (60, 390)
 answer = None
 pick("origin", (60, 390), axes=nonzero)
-assert host.doc.axes == replace(nonzero, visible=False) and not committed()
+assert host.doc.axes == replace(nonzero, visible=False, numbers_visible=False, titles_visible=False) and not committed()
 answer = [level.x1]
 pick("origin", (50, 400))  # the same place: no change
 assert host.doc.axes == hidden_level and ("status", STR.NO_CHANGE) in log
@@ -343,7 +345,8 @@ tool.items.drop = lambda m: dropped.append(m)
 
 
 def hover(x, y, visible=True, axes=level):
-    host.doc.axes = None if axes is None else replace(axes, visible=visible)
+    host.doc.axes = None if axes is None else replace(
+        axes, visible=visible, numbers_visible=visible, titles_visible=visible)
     tool.update_near(PF(x, y))
 
 

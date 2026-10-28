@@ -6,7 +6,8 @@
   point set by parameters needs at least two grid tangents). `Document.modified` drives the "(modified)" title suffix.
 - Menus are really added to / removed from the menu bar per mode (hiding top-level menus is unreliable;
   `AppMenus._refresh_menubar`, the rules are the mode's `menu_state()`): File always; Graph when a graph is open (its
-  items are rebuilt from the mode's `graph_menu_entries()` on every update: ONE axes item, a checkable "Show axes"
+  items are rebuilt from the mode's `graph_menu_entries()` on every update: the axes items, three checkable ones: "Show axes" (the lines
+  and tick marks), "Show axis numbers" and "Show axis labels" (the two titles together)
   ("Define axes" instead while there are no axes), then "Electrical limits..." (one item for all three; grayed out
   without axes) and, for each electrical limit, a checkable "Show max X ..." that is grayed out until the limit is
   defined);
@@ -59,7 +60,7 @@
   and "Delete DC load line", see `docs/grid_tangents.md` for the tick items) > a limit curve / line
   (`limit_geometry.nearest_limit`, `NEAR_LIMIT_PIXELS`) > the general menu (exactly the Graph menu: the same
   `graph_menu_entries()` list, same grayed-out and checked items, built by `menus.add_entries`). No menu while picking or during a grid tangent session. Axis
-  lines have no menu of their own (the general menu has Show axes). Entries are `modes.MenuEntry` tuples (text, slot,
+  lines have no menu of their own (the general menu has the three Show axes items). Entries are `modes.MenuEntry` tuples (text, slot,
   enabled, checked, items).
   - The general menu (right-click away from everything, once axes exist) ends with a separator and "Add label here..."
     (`GraphMode.add_label`): a multi-line text popup (`dialogs.ask_text`; empty or cancelled adds nothing) and a
@@ -67,8 +68,9 @@
     attached to anything: its place is image pixels, it has the usual placement (drag, background) and is never
     hidden. Its menu: "Edit label text..." (`edit_label_text`), "Delete label" (`delete_label`, no question) and
     "Label background"; `LabelKind.FREE` with the index as key (`labels.free_label`, `free_index`). Drawn near black
-    (`FREE_LABEL_COLOR`) in the overlay text size; included in "Change all labels background".
-  - Label menu: "Hide label" (not for the axis titles, which are shown with the axes) and the submenu "Label
+    (`TEXT_LABEL_COLOR`, which the axis titles use too) in the usual label size; included in "Change all labels background".
+  - Label menu: "Hide label" (not for the axis titles: their menu has "Hide axis labels" instead, which hides both
+    titles together, `toggle_axis_titles`; "Show axis labels" in the general menu brings them back) and the submenu "Label
     background" (Opaque / Translucent / Transparent, current one checked). Commands `set_label_shown`,
     `toggle_label_shown`, `set_label_background`; `labels.py` reads and changes any label's display data by
     `LabelRef` (`LabelKind` LIMIT / LOAD_LINE / X_TITLE / Y_TITLE) so the modes need no per-kind code.
@@ -76,7 +78,7 @@
     "Remove operating point" (on the dot), checkable "Show load line label", "Delete DC load line".
   - Graph > "Change all labels background" is a submenu (Opaque / Translucent / Transparent; `slot` is None for such a
     `MenuEntry`, `add_entries` makes the submenu); it is in the general menu too and present when axes exist.
-    `Document.set_label_backgrounds` changes every placement; no change = a status message, no edit.
+    `Document.set_label_backgrounds` changes every placement; no change = no edit.
   - The bring-back items (for a hidden limit label or the load line label) are the only way to show a hidden label again.
 - While the pointer is within the load line distance the load line gets a soft glow: 8 stacked translucent lines of the
   same blue under it, 10 down to 3 screen pixels wide, reaching `LOAD_LINE_GLOW_REACH` (2 line widths) beyond each edge

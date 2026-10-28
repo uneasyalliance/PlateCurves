@@ -28,7 +28,10 @@
   (the user's own labels, written only when there are any: a list of `{text, x, y}` with the optional placement keys
   `dx, dy, background`; `text` non-empty, `x` and `y` finite numbers on the image; `FreeLabel`).
 - `axes` is an object with exactly the `AXIS_FIELDS` (`ox, oy, angle, x_len, y_len, x0, y0, x1, y1`) and the optional
-  `visible` (true / false), `x_title` and `y_title` (placements).
+  `visible` (the axis lines and tick marks), `numbers_visible` (the tick numbers) and `titles_visible` (the axis titles),
+  each true / false (default true), `x_title` and `y_title` (placements). A file without `numbers_visible` and
+  `titles_visible` and with `visible` false is read as all three hidden (before the three settings, `visible` hid
+  everything).
 - Unrecognized fields are ignored, **except** anything image-like (embedded image data) is
   invalid. The image is loaded only from the stored path and checked against its SHA-256.
 - Problems are reported in detail (missing data, wrong types, wrong file kind, load line without

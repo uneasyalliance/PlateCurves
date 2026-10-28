@@ -44,6 +44,9 @@
   to place the operating point"), which goes to the instructions section; `clear_prompt()`. A prompt is cleared by the
   tool that showed it when it ends or is cancelled (`AxisTool.cancel`, `LoadLineTool.reset`), by `MainWindow.commit` and
   when the mode changes (`set_mode`). A status message never clears a prompt.
+  Status messages are for file operations and changes to the graph's data (axes, limits, load line, operating point,
+  grid tangents). Display changes (showing or hiding something, label text, place, background or font) give none:
+  they call `commit()` without a message.
 - The side panel never takes the keyboard: its scroll areas have `NoFocus`; the view keeps it.
 
 - The instructions section shows the active tool's prompt; with none, and only when the activity is IDLE, it shows the hint for what to do next (`idle_hint`, `SidePanel.set_hint`). See `docs/modes_and_menus.md`. When grid voltage tangents and an operating point exist but it is not between two tangents, the hint is the requirement (`STR.GRID_REQUIREMENT`) instead.

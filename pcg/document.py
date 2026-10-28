@@ -37,8 +37,9 @@ class Document:
     file_paths: dict = field(default_factory=dict)
 
     def axes_hidden(self) -> bool:
-        """True if axes are defined but hidden (the right-click menu shows them again)."""
-        return self.axes is not None and not self.axes.visible
+        """True if axes are defined but nothing of them is shown (lines, numbers and titles all hidden)."""
+        axes = self.axes
+        return axes is not None and not (axes.visible or axes.numbers_visible or axes.titles_visible)
 
     def _label_displays(self) -> tuple[object, ...]:
         """Everything about how the labels with a background are shown (to compare before and after a change)."""

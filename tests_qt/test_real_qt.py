@@ -221,7 +221,8 @@ assert menus_seen[-1] == [f"Edit {name}", f"Select new {name}"], menus_seen  # o
 win._show_context_menu(far_pos)  # outside the circle: the general menu, identical to the Graph menu
 assert menu_states[-1] == general_states(win), (menu_states[-1], general_states(win))
 assert menus_seen[-1] == [
-        STR.AXES_SHOW, STR.LIMITS_EDIT, limit_text("show", "power"), limit_text("show", "voltage"),
+        STR.AXES_SHOW, STR.AXES_SHOW_NUMBERS, STR.AXES_SHOW_LABELS, STR.LIMITS_EDIT,
+        limit_text("show", "power"), limit_text("show", "voltage"),
         limit_text("show", "current"), STR.LABELS_ALL_BACKGROUNDS, STR.LABEL_ADD], menus_seen
 print("hover circle and context menu: ok")
 

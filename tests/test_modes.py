@@ -27,7 +27,8 @@ calls = []
 
 def make_host(mode_id=S.GRAPH, axes=cal, axes_visible=True, **doc_kw):
     h = types.SimpleNamespace(
-        doc=Document(axes=None if axes is None else replace(axes, visible=axes_visible), **doc_kw),
+        doc=Document(axes=None if axes is None else replace(
+            axes, visible=axes_visible, numbers_visible=axes_visible, titles_visible=axes_visible), **doc_kw),
         calls=calls, committed=[], scene=None,
         view=types.SimpleNamespace(
             set_picking=lambda on, small_cursor=False: None, viewport_point=lambda x, y: (x, y),
@@ -112,10 +113,12 @@ assert make_host(S.EMPTY).mode.graph_menu_entries() == []
 shows_gone = [(limit_text("show", key), False, True) for key in ("power", "voltage", "current")]
 assert graph(S.GRAPH, axes=None) == [(STR.AXES_DEFINE, True, None), None, (STR.LIMITS_EDIT, False, None), *shows_gone]
 assert graph(S.GRAPH) == [
-    (STR.AXES_SHOW, True, True), None, (STR.LIMITS_EDIT, True, None), *shows_gone, None,
+    (STR.AXES_SHOW, True, True), (STR.AXES_SHOW_NUMBERS, True, True), (STR.AXES_SHOW_LABELS, True, True), None,
+    (STR.LIMITS_EDIT, True, None), *shows_gone, None,
     (STR.LABELS_ALL_BACKGROUNDS, True, None)]
 assert graph(S.GRAPH, limits=limits(power=2.0, hidden=("power",)), axes_visible=False) == [
-    (STR.AXES_SHOW, True, False), None, (STR.LIMITS_EDIT, True, None),
+    (STR.AXES_SHOW, True, False), (STR.AXES_SHOW_NUMBERS, True, False), (STR.AXES_SHOW_LABELS, True, False),
+    None, (STR.LIMITS_EDIT, True, None),
     (limit_text("show", "power"), True, False), *shows_gone[1:], None, (STR.LABELS_ALL_BACKGROUNDS, True, None)]
 print("menu states: ok")
 
@@ -130,14 +133,14 @@ sub_entries = [e for e in h.mode.graph_menu_entries() if e and e.items][0].items
 sub_entries[0].slot()
 assert POWER.defined(h.doc).display.label.background.value == "opaque"
 assert h.doc.axes.x_title.background.value == "opaque"
-assert h.committed == [STR.LABELS_MSG_BACKGROUNDS_SET.format(background="opaque")], h.committed
+assert h.committed == [None], h.committed  # (no status message)
 sub_entries[0].slot()  # nothing to change: no edit
 assert len(h.committed) == 1
 h = make_host(S.GRAPH)
 h.shown = []
 h.show_status_message = h.shown.append
 h.mode.set_all_label_backgrounds(modes.Background.TRANSPARENT)  # (they are transparent already)
-assert h.shown == [STR.LABELS_MSG_BACKGROUNDS_ALREADY.format(background="transparent")] and h.committed == []
+assert h.shown == [] and h.committed == []
 h = make_host(S.GRAPH, axes=None)
 h.mode.set_all_label_backgrounds(modes.Background.OPAQUE)  # no axes: no labels
 assert h.committed == []
@@ -304,28 +307,34 @@ assert background.slot is None and [(e.text, e.checked) for e in background.item
     (STR.BACKGROUND_OPAQUE, False), (STR.BACKGROUND_TRANSLUCENT, False), (STR.BACKGROUND_TRANSPARENT, True)]
 background.items[0].slot()
 assert POWER.defined(h.doc).display.label.background is Background.OPAQUE
-assert h.committed == [STR.LABEL_MSG_BACKGROUND.format(
-    label="Max plate dissipation curve label", background="opaque")], \
-    h.committed
+assert h.committed == [None], h.committed
 background.items[0].slot()  # already: nothing changes
 assert len(h.committed) == 1
 assert [(e.text, e.checked) for e in h.mode.context_menu_entries(FAR)[1].items][0] == (STR.BACKGROUND_OPAQUE, True)
 entries[0].slot()
 assert POWER.visibility(h.doc) is Visibility.LABEL_HIDDEN and POWER.visible(h.doc)  # the curve stays
-assert h.committed[-1] == "Max plate dissipation curve label hidden."
+assert h.committed[-1] is None
 h.mode.set_label_shown(ref=limit_label("power"), shown=False)  # already hidden: nothing
 assert len(h.committed) == 2
-h.label_under = X_TITLE_LABEL  # an axis title: background only (it is shown with the axes)
-assert texts(h.mode.context_menu_entries(FAR)) == [STR.LABEL_BACKGROUND]
-h.mode.context_menu_entries(FAR)[0].items[1].slot()
+h.label_under = X_TITLE_LABEL  # an axis title: hide both titles, or the background
+assert texts(h.mode.context_menu_entries(FAR)) == [STR.AXES_HIDE_LABELS, STR.LABEL_BACKGROUND]
+h.mode.context_menu_entries(FAR)[1].items[1].slot()
 assert h.doc.axes.x_title.background is Background.TRANSLUCENT
-assert h.committed[-1] == STR.LABEL_MSG_BACKGROUND.format(label=STR.LABEL_NAME_X_TITLE, background="translucent")
+assert h.committed[-1] is None
 h.mode.set_label_shown(ref=X_TITLE_LABEL, shown=False)
-assert len(h.committed) == 3  # (it can't be hidden)
+assert len(h.committed) == 3  # (one title can't be hidden alone)
+h.mode.context_menu_entries(FAR)[0].slot()  # both titles together
+assert h.doc.axes.titles_visible is False and len(h.committed) == 4
+h.mode.toggle_axis_titles()
+assert h.doc.axes.titles_visible is True and len(h.committed) == 5
+h.mode.toggle_axis_numbers()
+assert h.doc.axes.numbers_visible is False and h.doc.axes.visible and h.doc.axes.titles_visible
+h.mode.toggle_axis_numbers()
+assert h.doc.axes.numbers_visible is True
 h = labeled()  # a label wins over an axis point too
 h.label_under = X_TITLE_LABEL
 h.mode.axis_tool.axis_point_near = lambda pos: "x"
-assert texts(h.mode.context_menu_entries(FAR)) == [STR.LABEL_BACKGROUND]
+assert texts(h.mode.context_menu_entries(FAR)) == [STR.AXES_HIDE_LABELS, STR.LABEL_BACKGROUND]
 h = labeled(S.GRAPH)
 h.label_under = X_TITLE_LABEL
 h.mode.axis_tool.picking = True
@@ -341,15 +350,15 @@ h = labeled(load_line=line)
 show_label = h.mode.context_menu_entries((on_line[0], on_line[1] + 3))[3]
 assert (show_label.text, show_label.checked) == (STR.MENU_LOAD_LINE_LABEL, True)
 show_label.slot()
-assert h.doc.load_line.label.shown is False and h.committed == ["Load line label hidden."]
+assert h.doc.load_line.label.shown is False and h.committed == [None]
 assert h.mode.context_menu_entries((on_line[0], on_line[1] + 3))[3].checked is False
 h.mode.context_menu_entries((on_line[0], on_line[1] + 3))[3].slot()
-assert h.doc.load_line.label.shown is True and h.committed[-1] == "Load line label shown."
+assert h.doc.load_line.label.shown is True and h.committed[-1] is None
 h.label_under = LOAD_LINE_LABEL
 h.mode.context_menu_entries(FAR)[0].slot()
 assert h.doc.load_line.label.shown is False
 h.mode.context_menu_entries(FAR)[1].items[2].slot()  # (transparent already: nothing)
-assert h.committed[-1] == "Load line label hidden." and len(h.committed) == 3
+assert h.committed[-1] is None and len(h.committed) == 3
 
 # limit curves and lines: the pointer on one gets its menu, after the labels, axis points and the load line
 volts_line = cal.to_image(volts=200, ma=0)  # the max voltage line is vertical here
@@ -360,18 +369,19 @@ assert texts(entries) == [limit_text("hide", "voltage"), limit_text("show_label"
         limit_text("remove", "voltage")]
 assert entries[1].checked is True
 far_menu = h.mode.context_menu_entries((volts_line[0] + 12, 20.0))  # too far from the line: the general menu
-assert [e.text if e else None for e in far_menu][:2] == [STR.AXES_SHOW, None]
+assert [e.text if e else None for e in far_menu][:4] == [
+    STR.AXES_SHOW, STR.AXES_SHOW_NUMBERS, STR.AXES_SHOW_LABELS, None]
 on_current = (30.0, cal.to_image(volts=0, ma=50)[1] - 2)
 assert texts(h.mode.context_menu_entries(on_current)) == [
     limit_text("hide", "current"), limit_text("show_label", "current"), limit_text("remove", "current")]
 entries[1].slot()  # hide the label only
 assert VOLTAGE.visibility(h.doc) is Visibility.LABEL_HIDDEN and VOLTAGE.visible(h.doc)
-assert h.committed == ["Max plate voltage line label hidden."], h.committed
+assert h.committed == [None], h.committed
 assert h.mode.context_menu_entries(on_voltage)[1].checked is False
 h.mode.context_menu_entries(on_voltage)[1].slot()
 assert VOLTAGE.visibility(h.doc) is Visibility.SHOWN
 h.mode.context_menu_entries(on_voltage)[0].slot()  # hide the line (and with it the label)
-assert VOLTAGE.visibility(h.doc) is Visibility.HIDDEN and h.committed[-1] == "Max plate voltage line hidden."
+assert VOLTAGE.visibility(h.doc) is Visibility.HIDDEN and h.committed[-1] is None
 assert texts(h.mode.context_menu_entries(on_voltage))[0] == STR.AXES_SHOW  # a hidden line isn't there to click
 h.mode.toggle_limit_visible(VOLTAGE)  # shown again with its label
 assert VOLTAGE.visibility(h.doc) is Visibility.SHOWN
@@ -526,9 +536,9 @@ assert asked == [] and VOLTAGE.value(h.doc) == 100.0 and h.committed == [
 
 h = make_host(S.GRAPH, limits=limits(power=2.0, voltage=100.0))
 h.mode.toggle_limit_visible(POWER)
-assert not POWER.visible(h.doc) and h.committed[-1] == "Max plate dissipation curve hidden."
+assert not POWER.visible(h.doc) and h.committed[-1] is None
 h.mode.toggle_limit_visible(POWER)
-assert POWER.visible(h.doc) and h.committed[-1] == "Max plate dissipation curve shown."
+assert POWER.visible(h.doc) and h.committed[-1] is None
 h.mode.toggle_limit_visible(CURRENT)  # not defined: nothing
 assert CURRENT.visible(h.doc) and len(h.committed) == 2
 VOLTAGE.toggle_visible(h.doc)

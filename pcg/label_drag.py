@@ -21,7 +21,7 @@ from PySide6.QtCore import QRectF, Qt, QTimer
 from PySide6.QtGui import QPen
 from PySide6.QtWidgets import QApplication, QGraphicsRectItem, QGraphicsSimpleTextItem
 
-from . import STR, labels
+from . import labels
 from .aliases import Point, Rect
 from .labels import LabelRef
 from .style import MARKER_COLOR, Z_MARKER, cosmetic_pen
@@ -220,7 +220,7 @@ class LabelDrag:
                 doc=host.doc,
                 ref=ref,
                 new=replace(current, dx=offset[0], dy=offset[1]))
-        host.commit(message=STR.LABEL_MSG_MOVED.format(label=labels.name(ref)))
+        host.commit()
 
     def _end(self) -> None:
         """Back to idle: stop the timer, drop the outline, restore the pointer."""

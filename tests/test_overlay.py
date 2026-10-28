@@ -110,7 +110,7 @@ def drawn(method, doc, *args):
 
 for label, cal in [("level", level), ("tilted", tilted), ("rotated", rotated), ("mirrored", mirrored)]:
     doc = Document(axes=cal)
-    log = drawn(r._draw_axes, doc)
+    log = drawn(r._draw_axes, doc, True, True, True)
     lines = [e[1] for e in log if e[0] == "line"]
     texts = [i for i in r._items if isinstance(i, Text)]
     ex, ey = cal.x_end()
@@ -130,11 +130,64 @@ for label, cal in [("level", level), ("tilted", tilted), ("rotated", rotated), (
 print("drawing: ok")
 
 # on a level scan the ticks are where the old axis-aligned code put them
-lines = [e[1] for e in drawn(r._draw_axes, Document(axes=level)) if e[0] == "line"]
+lines = [e[1] for e in drawn(r._draw_axes, Document(axes=level), True, True, True) if e[0] == "line"]
 assert (150.0, 400.0, 150.0, 404.5) in lines, lines  # X tick at 100 V, pointing down
 # Y ticks go left
 assert any(abs(l[0] - 50.0) < 1e-9 and abs(l[2] - 45.5) < 1e-9 and abs(l[1] - l[3]) < 1e-9 for l in lines), lines
 print("ticks on a level scan: ok")
+
+
+# the lines (with the tick marks), the numbers and the titles are drawn separately; the layout does not change
+def axis_parts(lines, numbers, titles):
+    log = drawn(r._draw_axes, Document(axes=level), lines, numbers, titles)
+    texts = [i for i in r._items if isinstance(i, Text)]
+    return [e for e in log if e[0] == "line"], texts
+
+
+all_lines, all_texts = axis_parts(True, True, True)
+title_texts = {STR.AXIS_X_UNITS, STR.AXIS_Y_UNITS}
+numbers_at = {t.text: t.pos for t in all_texts if t.text not in title_texts}
+titles_at = {t.text: t.pos for t in all_texts if t.text in title_texts}
+assert all_lines and numbers_at and set(titles_at) == title_texts
+
+no_lines, texts = axis_parts(False, True, True)
+assert no_lines == [] and {t.text: t.pos for t in texts if t.text not in title_texts} == numbers_at
+assert all(t.visible for t in texts) and {t.text: t.pos for t in texts if t.text in title_texts} == titles_at
+
+lines_only, texts = axis_parts(True, False, False)
+assert lines_only == all_lines and not any(t.text in title_texts for t in texts)
+assert texts and not any(t.visible for t in texts), "the numbers are not shown"
+
+_, texts = axis_parts(True, False, True)
+assert {t.text: t.pos for t in texts if t.text in title_texts} == titles_at, "the titles stay where they were"
+assert [t.visible for t in texts if t.text in title_texts] == [True, True]
+assert not any(t.visible for t in texts if t.text not in title_texts)
+
+_, texts = axis_parts(True, True, False)
+assert not any(t.text in title_texts for t in texts) and all(t.visible for t in texts)
+
+# redraw: which of the three is drawn, and what forces them; the titles are near black like the free labels
+colors = {}
+real_text = r._overlay_text
+r._overlay_text = lambda text, color=ov.AXIS_COLOR: (colors.__setitem__(text, color), real_text(text, color))[1]
+drew = []
+r._draw_axes = lambda lines, numbers, titles: drew.append((lines, numbers, titles))
+for flags, forced, expected in [
+        ((True, True, True), False, (True, True, True)),
+        ((False, True, False), False, (False, True, False)),
+        ((False, False, True), False, (False, False, True)),
+        ((False, False, False), False, None),
+        ((False, False, False), True, (True, True, True))]:
+    drew.clear()
+    r.redraw(doc=Document(axes=replace(level, visible=flags[0], numbers_visible=flags[1], titles_visible=flags[2])),
+             image=r.image, axes_forced=forced)
+    assert drew == ([] if expected is None else [expected]), (flags, forced, drew)
+del r._draw_axes
+drawn(r._draw_axes, Document(axes=level), True, True, True)
+assert colors[STR.AXIS_X_UNITS] is ov.TEXT_LABEL_COLOR and colors[STR.AXIS_Y_UNITS] is ov.TEXT_LABEL_COLOR, colors
+assert colors["100"] is ov.AXIS_COLOR if "100" in colors else True
+del r._overlay_text
+print("axis lines, numbers and titles separately: ok")
 
 # the power curve label sits at the last visible point
 labels = []

@@ -7,7 +7,6 @@ from pcg.display import Background, Placement
 from pcg.document import Document
 from pcg.labels import LOAD_LINE_LABEL, LabelRef
 from pcg.load_line_model import LoadLine
-from pcg import STR
 
 
 class Rect:
@@ -170,7 +169,7 @@ assert host.scene.items[0].rect.l == 128.0  # 2 left of the label
 drag.on_release((135.0, 75.0))
 assert not host.scene.items and not host.view.moving and not drag.active
 assert offset(host) == (30.0, 20.0)  # from the unmoved position (100, 50)
-assert host.commits == [STR.LABEL_MSG_MOVED.format(label=STR.LABEL_NAME_LOAD_LINE)], host.commits
+assert host.commits == [None], host.commits  # (no status message)
 
 # The background is kept
 labels.set_placement(doc=host.doc, ref=LOAD_LINE_LABEL, new=Placement(dx=30.0, dy=20.0, background=Background.OPAQUE))

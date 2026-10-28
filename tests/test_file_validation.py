@@ -29,7 +29,8 @@ assert [k.shortcut for k in OPEN_KINDS] == ["Ctrl+I", "Ctrl+L", "Ctrl+O"]
 mini = lambda f: {"format": f, "version": "0.1", "image_path": "/x.png", "image_sha256": "ab"}
 doc = Document(image_path="/x.png", image_sha256="ab", axes=tilted)
 data = doc.to_dict(T)
-assert list(data["axes"]) == list(AXIS_FIELDS) + ["visible", "x_title", "y_title"] and validate_document(data, T) == []
+assert list(data["axes"]) == list(AXIS_FIELDS) + [
+    "visible", "numbers_visible", "titles_visible", "x_title", "y_title"] and validate_document(data, T) == []
 assert Document.from_dict(data, T, "/a/b.pcg_tmpl").axes == tilted
 old = dict(mini(T.format), axes=dict(ox=10, oy=70, x0=0, y0=0, x1_px=90, x1=400, y1_px=5, y1=100))
 problems = validate_document(old, T)  # files from before the tilt-aware axes are invalid, not repaired
@@ -76,8 +77,23 @@ assert ends == ((0.0, 125.0), (250.0, 0.0)), ends
 ends = LoadLine.constant_current(current_ma=5.0).data_ends(level)
 assert ends == ((0.0, 5.0), (300.0, 5.0)), ends
 
+# a file from before the three settings: "visible": false hid the numbers and titles too
+old_axes = dict(data["axes"])
+for key in ("numbers_visible", "titles_visible"):
+    del old_axes[key]
+older = Document.from_dict(dict(data, axes=dict(old_axes, visible=False)), kind, "/a/b" + kind.ext).axes
+assert (older.visible, older.numbers_visible, older.titles_visible) == (False, False, False)
+older = Document.from_dict(dict(data, axes=dict(old_axes, visible=True)), kind, "/a/b" + kind.ext).axes
+assert (older.visible, older.numbers_visible, older.titles_visible) == (True, True, True)
+partly = dict(old_axes, visible=False, numbers_visible=True)
+newer = Document.from_dict(dict(data, axes=partly), kind, "/a/b" + kind.ext).axes
+assert (newer.visible, newer.numbers_visible, newer.titles_visible) == (False, True, True)
+for key in ("numbers_visible", "titles_visible"):
+    bad_axes = dict(data, axes=dict(data["axes"], **{key: 1}))
+    assert any(STR.FILE_AXES_FIELD.format(key=key) in p for p in validate_document(bad_axes, kind)), key
 assert not Document().axes_hidden() and not Document(axes=level).axes_hidden()
-assert Document(axes=replace(level, visible=False)).axes_hidden()
+assert not Document(axes=replace(level, visible=False)).axes_hidden()  # (the numbers and titles are still shown)
+assert Document(axes=replace(level, visible=False, numbers_visible=False, titles_visible=False)).axes_hidden()
 
 # one background for every label
 every = Document(axes=level, limits=limits(power=2.0, current=5.0, hidden=("current",)),

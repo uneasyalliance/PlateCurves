@@ -40,7 +40,9 @@ class AxisCalibration:
     x0, y0      data values (volts, mA) at the origin
     x1          volts at the X reference point
     y1          mA at the Y reference point
-    visible     False = the axes (with their ticks and labels) are hidden
+    visible     False = the two axis lines (with their tick marks) are hidden
+    numbers_visible  False = the tick numbers are hidden
+    titles_visible   False = both axis titles are hidden
     x_title     where the X axis title (the units label) has been moved to, and its background
     y_title     the same for the Y axis title
     """
@@ -55,12 +57,16 @@ class AxisCalibration:
     x1: float
     y1: float
     visible: bool = True
+    numbers_visible: bool = True
+    titles_visible: bool = True
     x_title: Placement = Placement()
     y_title: Placement = Placement()
 
     def to_dict(self) -> JsonDict:
         data: JsonDict = {k: getattr(self, k) for k in AXIS_FIELDS}
         data["visible"] = self.visible
+        data["numbers_visible"] = self.numbers_visible
+        data["titles_visible"] = self.titles_visible
         data["x_title"] = self.x_title.to_dict()
         data["y_title"] = self.y_title.to_dict()
         return data
@@ -68,6 +74,8 @@ class AxisCalibration:
     @classmethod
     def from_dict(cls, data: JsonDict) -> AxisCalibration:
         """From the saved form (the data must already have passed validate_document())."""
+        # (a file from before the three settings: "visible": false hid the numbers and titles too)
+        older_hidden = data.get("visible", True) is False and "numbers_visible" not in data
         return cls(
                 ox=float(data["ox"]),
                 oy=float(data["oy"]),
@@ -79,6 +87,8 @@ class AxisCalibration:
                 x1=float(data["x1"]),
                 y1=float(data["y1"]),
                 visible=data.get("visible", True),
+                numbers_visible=data.get("numbers_visible", not older_hidden),
+                titles_visible=data.get("titles_visible", not older_hidden),
                 x_title=Placement.from_dict(data.get("x_title")),
                 y_title=Placement.from_dict(data.get("y_title")))
 

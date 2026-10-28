@@ -260,7 +260,8 @@ for name in ("save", "save_as", "save_template", "close", "draw_off", "clear_loa
 
 def present(mode_id, axes=None, can_save=True, axes_visible=True, **doc_kw):
     """Show the menus the mode of this mode asks for."""
-    doc = Document(axes=replace(cal, visible=axes_visible) if axes else None, **doc_kw)
+    shown = dict(visible=axes_visible, numbers_visible=axes_visible, titles_visible=axes_visible)
+    doc = Document(axes=replace(cal, **shown) if axes else None, **doc_kw)
     host = types.SimpleNamespace(doc=doc, image=object(), view=None, scene=None)
     mode = mode_for(mode_id, host)
     m.update(menu_state=mode.menu_state(), graph_entries=mode.graph_menu_entries(), can_save=can_save, can_save_as=True)
@@ -283,13 +284,14 @@ assert m._load_line_menu.act.enabled is False and m._load_line_menu.act.visible 
 assert m._draw_off_act.visible is True
 present(ModeId.GRAPH, axes=True, limits=limits(power=2.0, hidden=("power",)))
 assert graph_texts() == [
-    STR.AXES_SHOW, "--", STR.LIMITS_EDIT, limit_text("show", "power"), limit_text("show", "voltage"),
+    STR.AXES_SHOW, STR.AXES_SHOW_NUMBERS, STR.AXES_SHOW_LABELS, "--", STR.LIMITS_EDIT,
+    limit_text("show", "power"), limit_text("show", "voltage"),
     limit_text("show", "current"), "--", STR.LABELS_ALL_BACKGROUNDS]
-power_show = m._graph_menu.entries[3]
+power_show = m._graph_menu.entries[5]
 assert (power_show.enabled, power_show.checked) == (True, False)  # defined, but hidden
-voltage_show = m._graph_menu.entries[4]
+voltage_show = m._graph_menu.entries[6]
 assert (voltage_show.enabled, voltage_show.checked) == (False, True)  # not defined: grayed out
-assert m._graph_menu.entries[2].enabled is True  # Electrical limits...
+assert m._graph_menu.entries[4].enabled is True  # Electrical limits...
 assert m._load_line_menu.act.enabled and m._load_line_menu.act.visible and m._draw_off_act.visible is False
 assert m._clear_load_line_act.enabled is False  # there is no load line to clear
 present(ModeId.GRAPH, axes=True, axes_visible=False)
@@ -316,7 +318,7 @@ gridded.grid_labels_shown = False
 present(ModeId.GRAPH, axes=True, load_line=gridded)
 assert m._grid_labels_act.checked is False
 assert STR.AXES_DEFINE not in graph_texts() and graph_texts()[0] == STR.AXES_SHOW  # axes can't be defined here
-assert m._graph_menu.entries[2].enabled is True  # the limits can be defined here too
+assert m._graph_menu.entries[4].enabled is True  # the limits can be defined here too
 present(ModeId.GRAPH, axes=True)
 assert m._clear_load_line_act.enabled is False
 assert not any(a.enabled for a in operating_acts)

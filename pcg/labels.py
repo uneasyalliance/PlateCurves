@@ -56,8 +56,12 @@ def name(ref: LabelRef) -> str:
             LabelKind.FREE: STR.LABEL_NAME_FREE}[ref.kind]
 
 
+def is_axis_title(ref: LabelRef) -> bool:
+    return ref.kind in (LabelKind.X_TITLE, LabelKind.Y_TITLE)
+
+
 def can_hide(ref: LabelRef) -> bool:
-    """False for the axis titles (they are shown with the axes) and the free labels (they are deleted instead)."""
+    """False for the axis titles (hidden together by the axes setting) and the free labels (deleted instead)."""
     return ref.kind not in (LabelKind.X_TITLE, LabelKind.Y_TITLE, LabelKind.FREE)
 
 
@@ -85,7 +89,7 @@ def is_shown(doc: Document, ref: LabelRef) -> bool:
     if ref.kind is LabelKind.FREE:
         return free_index(doc, ref) is not None
 
-    return doc.axes is not None and doc.axes.visible
+    return doc.axes is not None and doc.axes.titles_visible
 
 
 def set_shown(doc: Document, ref: LabelRef, shown: bool) -> None:
