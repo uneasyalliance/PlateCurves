@@ -242,7 +242,7 @@ vboxes = {node.text: box for box, node in page.boxes}
 assert page.ok_button.isVisible() and page.cancel_button.isVisible()
 all_box = page.boxes[0][0]
 assert all_box.isTristate() and all_box.checkState() == Qt.CheckState.Checked
-limit_vboxes = [box for box, node in page.boxes if getattr(node, "text", "") == STR.VIS_LABEL]
+limit_vboxes = [box for box, node in page.boxes if getattr(node, "text", "") == STR.LABEL_NAME_FREE]
 assert limit_vboxes and not limit_vboxes[0].isEnabled(), "an undefined limit's label is grayed out"
 axes_box, lines_box, numbers_box = (vboxes[STR.AXES_MENU], vboxes[STR.AXES_LINES], vboxes[STR.AXES_NUMBERS])
 assert lines_box.focusPolicy() != Qt.FocusPolicy.NoFocus, "the vboxes can take the keyboard"

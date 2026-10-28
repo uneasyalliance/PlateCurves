@@ -80,7 +80,8 @@ def _limit_leaves(limit: ElectricalLimit, doc: Document) -> tuple[Leaf, Leaf]:
     defined = limit.defined(doc) is not None
     line = Key(Part.LIMIT_LINE, limit.key)
     return (Leaf(key=line, text=limit.description, settable=defined),
-            Leaf(key=Key(Part.LIMIT_LABEL, limit.key), text=STR.VIS_LABEL, settable=defined, needs=(line,), indent=1))
+            Leaf(key=Key(Part.LIMIT_LABEL, limit.key), text=STR.LABEL_NAME_FREE, settable=defined,
+                 needs=(line,), indent=1))
 
 
 def build_tree(doc: Document) -> Group:
@@ -88,6 +89,7 @@ def build_tree(doc: Document) -> Group:
     line = doc.load_line
     there = line is not None
     tangents = line is not None and bool(line.grid_tangents)
+    operating = line is not None and line.operating_V() is not None  # (the operating point is defined)
     return Group(STR.VIS_ALL, (
             Group(STR.AXES_MENU, (
                     Leaf(key=KEY_AXIS_LINES, text=STR.AXES_LINES),
@@ -96,13 +98,14 @@ def build_tree(doc: Document) -> Group:
             Group(STR.VIS_LIMITS, tuple(leaf for limit in ELECTRICAL_LIMITS for leaf in _limit_leaves(limit, doc))),
             Group(STR.VIS_LOAD_LINE, (
                     Leaf(key=KEY_LOAD_LINE, text=STR.VIS_LINE, settable=there),
-                    Leaf(key=KEY_LOAD_LABEL, text=STR.VIS_LABEL, settable=there, needs=(KEY_LOAD_LINE,), indent=1),
-                    Leaf(key=KEY_LOAD_OPERATING, text=STR.VIS_OPERATING, settable=there))),
+                    Leaf(key=KEY_LOAD_LABEL, text=STR.LABEL_NAME_FREE, settable=there,
+                         needs=(KEY_LOAD_LINE,), indent=1),
+                    Leaf(key=KEY_LOAD_OPERATING, text=STR.VIS_OPERATING, settable=operating))),
             Group(STR.VIS_GRID, (
                     Leaf(key=KEY_GRID_TANGENTS, text=STR.VIS_TANGENTS, settable=tangents),
-                    Leaf(key=KEY_GRID_INTERPOLATED, text=STR.VIS_INTERPOLATED, settable=tangents),
                     Leaf(key=KEY_GRID_LABELS, text=STR.VIS_GRID_LABELS, settable=tangents,
-                         needs=(KEY_GRID_TANGENTS, KEY_GRID_INTERPOLATED), indent=1)))))
+                         needs=(KEY_GRID_TANGENTS,), indent=1),
+                    Leaf(key=KEY_GRID_INTERPOLATED, text=STR.VIS_INTERPOLATED, settable=tangents and operating)))))
 
 
 class Row(NamedTuple):

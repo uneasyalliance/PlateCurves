@@ -675,7 +675,7 @@ assert parts() == (0, 1, 3, ["-1", "-3", "-2"], False), parts()  # no line, no l
 line.line_shown, line.operating_point_shown = True, False
 assert parts() == (1, 0, 3, ["-1", "-3", "-2"], True), parts()
 line.operating_point_shown, line.grid_tangents_shown = True, False
-assert parts() == (1, 1, 1, ["-2"], True), parts()  # only the interpolated tangent and its label
+assert parts() == (1, 1, 1, [], True), parts()  # only the interpolated tangent, its label goes with the tangents
 line.grid_tangents_shown, line.interpolated_shown = True, False
 assert parts() == (1, 1, 2, ["-1", "-3"], True), parts()
 line.grid_tangents_shown = False

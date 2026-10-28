@@ -32,6 +32,7 @@ def tangents_line():
     line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
     line.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.5),
                           GridTangent(grid_V=-3.0, plate_V=200.0, slope_mA_per_V=0.1)]
+    line.operating_point_plate_V = 150.0
     return line
 
 
@@ -97,16 +98,23 @@ check(not back.displayed(KEY_LOAD_LINE) and back.displayed(KEY_AXIS_LINES), "and
 model = VisibilityModel(Document(axes=replace(cal), load_line=tangents_line()))
 model.set_leaf(KEY_LOAD_LINE, False)
 check(not model.displayed(KEY_LOAD_LABEL) and model.displayed(KEY_LOAD_OPERATING), "no line: no label; the dot stays")
-model.set_leaf(KEY_GRID_TANGENTS, False)
-check(model.enabled(KEY_GRID_LABELS), "the interpolated tangent still has a label")
 model.set_leaf(KEY_GRID_INTERPOLATED, False)
-check(not model.enabled(KEY_GRID_LABELS) and not model.displayed(KEY_GRID_LABELS), "neither: no labels")
+check(model.enabled(KEY_GRID_LABELS), "the labels need only the tangents")
+model.set_leaf(KEY_GRID_TANGENTS, False)
+check(not model.enabled(KEY_GRID_LABELS) and not model.displayed(KEY_GRID_LABELS), "no tangents: no labels")
 model.set_leaf(KEY_GRID_TANGENTS, True)
 check(model.displayed(KEY_GRID_LABELS), "tangents back: the labels' own setting returns")
 # a load line without tangents: the grid items are not there, and apply leaves their flags alone
 bare = Document(axes=replace(cal), load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0))
 model = VisibilityModel(bare)
 check(not model.enabled(KEY_GRID_TANGENTS) and model.enabled(KEY_LOAD_LINE), "no tangents: their items are grayed out")
+check(not model.enabled(KEY_LOAD_OPERATING) and not model.enabled(KEY_GRID_INTERPOLATED),
+      "no operating point: its items are grayed out")
+withop = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
+withop.operating_point_plate_V = 100.0
+model = VisibilityModel(Document(axes=replace(cal), load_line=withop))
+check(model.enabled(KEY_LOAD_OPERATING) and not model.enabled(KEY_GRID_INTERPOLATED),
+      "an operating point but no tangents: the dot can be set, the tangent can't")
 model.set_group(model.tree, False)
 model.apply(bare)
 check(bare.load_line.grid_tangents_shown and not bare.load_line.line_shown, "their flags are left alone")
@@ -134,10 +142,10 @@ lines = [(r.node.text, r.depth) for r in rows(VisibilityModel(doc).tree)]
 check(lines[:5] == [(STR.VIS_ALL, 0), (STR.AXES_MENU, 1), (STR.AXES_LINES, 2), (STR.AXES_NUMBERS, 2),
                     (STR.AXES_LABELS, 2)], f"axes: three at one level: {lines[:5]}")
 limit_rows = lines[6:12]
-check(limit_rows[0] == (POWER.description, 2) and limit_rows[1] == (STR.VIS_LABEL, 3)
-      and limit_rows[2][1] == 2 and limit_rows[3] == (STR.VIS_LABEL, 3), f"limit, its label below: {limit_rows}")
-check(lines[-8:] == [(STR.VIS_LOAD_LINE, 1), (STR.VIS_LINE, 2), (STR.VIS_LABEL, 3), (STR.VIS_OPERATING, 2),
-                     (STR.VIS_GRID, 1), (STR.VIS_TANGENTS, 2), (STR.VIS_INTERPOLATED, 2), (STR.VIS_GRID_LABELS, 3)],
+check(limit_rows[0] == (POWER.description, 2) and limit_rows[1] == (STR.LABEL_NAME_FREE, 3)
+      and limit_rows[2][1] == 2 and limit_rows[3] == (STR.LABEL_NAME_FREE, 3), f"limit, its label below: {limit_rows}")
+check(lines[-8:] == [(STR.VIS_LOAD_LINE, 1), (STR.VIS_LINE, 2), (STR.LABEL_NAME_FREE, 3), (STR.VIS_OPERATING, 2),
+                     (STR.VIS_GRID, 1), (STR.VIS_TANGENTS, 2), (STR.VIS_GRID_LABELS, 3), (STR.VIS_INTERPOLATED, 2)],
       f"load line and grid: {lines[-8:]}")
 
 # ---- the session in the graph mode (a fake panel stands in for the Qt one)

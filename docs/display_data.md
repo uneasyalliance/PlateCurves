@@ -47,9 +47,11 @@ background menus work as for the other labels. They cannot be hidden, only delet
   below. Rows (`rows(tree)`): All (depth 0); the groups Axes, Electrical limits, DC load line, Grid voltage tangents
   (1); the boxes (2), a label one level deeper (3) because it hangs on the item above it:
   - Axes: lines, numbers, labels, independent.
-  - Electrical limits: each limit is one item (its line or curve), with "Its label" below it.
-  - DC load line: Line with "Its label" below it; Operating point beside Line (no label).
-  - Grid voltage tangents: Tangents and Interpolated tangent, and one shared "Grid voltage labels (both)" below them.
+  - Electrical limits: each limit is one item (its line or curve), with "Label" below it.
+  - DC load line: Line with "Label" below it; Operating point beside Line (no label). Grayed out until the operating point is defined.
+  - Grid voltage tangents: Tangents with "Grid voltage labels" below them (they need only the tangents), then "Operating point tangent
+    (interpolated)" (grayed out until the operating point is defined). The interpolated tangent's label follows the
+    Grid voltage labels box and the tangents (renderer: labels need `grid_tangents_shown`).
   A group's box is checked, empty or partly checked (`Check`, `QCheckBox.setTristate`); a click on a group sets
   everything in it (a partly checked one becomes checked), also the items grayed out for now. Everything is visible by
   default.
