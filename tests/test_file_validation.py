@@ -24,7 +24,7 @@ tilted = AC(ox=50, oy=400, angle=3.8, x_len=300.67, y_len=337.9, x0=0, y0=0, x1=
 T, G = TEMPLATE_FILE, GRAPH_FILE
 assert [kind_for_path(p).key for p in ("a.PCG_TMPL", "x/b.pcg", "c.jpg", "d.png", "e")] == [
     "template", "graph", "image", "image", "image"]
-assert [k.shortcut for k in OPEN_KINDS] == ["Ctrl+I", "Ctrl+L", "Ctrl+O"]
+assert [k.shortcut for k in OPEN_KINDS] == ["Ctrl+I", "Ctrl+T", "Ctrl+O"]
 
 mini = lambda f: {"format": f, "version": "0.1", "image_path": "/x.png", "image_sha256": "ab"}
 doc = Document(image_path="/x.png", image_sha256="ab", axes=tilted)
@@ -56,6 +56,13 @@ for kind in (T, G):  # round trip, and the ways a file can be wrong
             bad = dict(data, axes=dict(data["axes"], **{title: junk}))
             problems = validate_document(bad, kind)
             assert len(problems) == 1 and title in problems[0] and word in problems[0], (title, junk, problems)
+    for good, junk in ((True, "yes"), (False, 1)):  # a border is true or false
+        bad = dict(data, axes=dict(data["axes"], y_title={"border": junk}))
+        problems = validate_document(bad, kind)
+        assert len(problems) == 1 and "border" in problems[0], problems
+        ok = dict(data, axes=dict(data["axes"], y_title={"border": good}))
+        assert validate_document(ok, kind) == []
+        assert Document.from_dict(ok, kind, "/a/b" + kind.ext).axes.y_title.border is good
     other = G if kind is T else T
     assert any("expected" in p for p in validate_document(data, other))
     assert validate_document([], kind) == [STR.FILE_NOT_JSON_OBJECT]

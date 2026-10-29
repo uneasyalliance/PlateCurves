@@ -346,11 +346,11 @@ def menu(mode_id, axes, pw=False, at=(200, 200), axes_visible=True, power_visibl
 
 
 level = AC(ox=50, oy=400, angle=0, x_len=300, y_len=350, x0=0, y0=0, x1=300, y1=50)
-GENERAL = [STR.VISIBILITY_MENU, "--", STR.LIMITS_EDIT, "--", STR.LABELS_ALL_BACKGROUNDS]
+GENERAL = [STR.VISIBILITY_MENU, STR.LIMITS_EDIT, STR.LABELS_ALL_BACKGROUNDS]
 # (without axes there is nothing to label)
-assert menu(S.GRAPH, None)[0] == STR.AXES_DEFINE and len(menu(S.GRAPH, None)) == len(GENERAL) - 2
-assert menu(S.GRAPH, level) == [*GENERAL, "--", STR.LABEL_ADD]
-assert menu(S.GRAPH, level, pw=True)[:3] == [STR.VISIBILITY_MENU, "--", STR.LIMITS_EDIT]
+assert menu(S.GRAPH, None)[0] == STR.AXES_DEFINE and len(menu(S.GRAPH, None)) == len(GENERAL) - 1
+assert menu(S.GRAPH, level) == [*GENERAL, STR.LABEL_ADD]
+assert menu(S.GRAPH, level, pw=True)[:2] == [STR.VISIBILITY_MENU, STR.LIMITS_EDIT]
 assert menu(S.GRAPH, level, axes_visible=False, power_visible=False,
         pw=True)[0] == STR.VISIBILITY_MENU
 # on an axis point: only the commands for that point
@@ -360,7 +360,7 @@ assert menu(S.GRAPH, level, at=(340, 420), axes_visible=False) == [
     STR.AXIS_EDIT.format(name=STR.AXIS_POINT_X), STR.AXIS_SELECT_NEW.format(name=STR.AXIS_POINT_X)]
 assert menu(S.GRAPH, level, at=(45, 60)) == [STR.AXIS_EDIT.format(name=STR.AXIS_POINT_Y),
         STR.AXIS_SELECT_NEW.format(name=STR.AXIS_POINT_Y)]
-assert menu(S.GRAPH, level, at=(100, 395)) == [*GENERAL, "--", STR.LABEL_ADD]  # beyond the circle's radius
+assert menu(S.GRAPH, level, at=(100, 395)) == [*GENERAL, STR.LABEL_ADD]  # beyond the circle's radius
 assert menu(S.EMPTY, level) is None
 assert menu(S.GRAPH, level, picking=True) is None  # not while picking
 for at in ((200, 200), (60, 395)):  # nothing ever offers to remove the axes

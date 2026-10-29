@@ -27,6 +27,13 @@ label = LabelDisplay(shown=False, placement=moved)
 assert label.to_dict() == {"shown": False, "dx": 12.5, "dy": -4.0, "background": "translucent"}
 assert LabelDisplay.from_dict(json.loads(json.dumps(label.to_dict()))) == label
 
+# the border: off by default, written only when on
+assert Placement().border is False and "border" not in Placement().to_dict()
+bordered = Placement(dx=1.0, border=True)
+assert bordered.to_dict()["border"] is True
+assert Placement.from_dict(json.loads(json.dumps(bordered.to_dict()))) == bordered
+assert bordered.with_background(Background.OPAQUE).border is True
+
 # anything that is left out is the default
 assert Placement.from_dict(None) == Placement() and Placement.from_dict({}) == Placement()
 assert Placement.from_dict({"dy": 3}) == Placement(dy=3.0)

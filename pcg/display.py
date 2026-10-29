@@ -43,14 +43,18 @@ class Placement:
     dx: float = 0.0
     dy: float = 0.0
     background: Background = DEFAULT_BACKGROUND
+    border: bool = False  # a thin black border around the label
 
     def with_background(self, background: Background) -> Placement:
         return replace(self, background=background)
 
     def to_dict(self) -> JsonDict:
-        return {"dx": self.dx,
-                "dy": self.dy,
-                "background": self.background.value}
+        data: JsonDict = {"dx": self.dx,
+                          "dy": self.dy,
+                          "background": self.background.value}
+        if self.border:  # (written only when on, so files without borders are unchanged)
+            data["border"] = True
+        return data
 
     @classmethod
     def from_dict(cls, data: JsonDict | None) -> Placement:
@@ -62,7 +66,8 @@ class Placement:
         return cls(
                 dx=float(data.get("dx", 0.0)),
                 dy=float(data.get("dy", 0.0)),
-                background=Background(data.get("background", DEFAULT_BACKGROUND.value)))
+                background=Background(data.get("background", DEFAULT_BACKGROUND.value)),
+                border=bool(data.get("border", False)))
 
 
 @dataclass(frozen=True)

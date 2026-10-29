@@ -382,6 +382,10 @@ for background, count in ((Background.OPAQUE, 1), (Background.TRANSLUCENT, 1), (
     moved.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(label=Placement(background=background)))
     texts_drawn(moved)
     assert len(backgrounds) == count, background
+# a border is a rectangle too, even behind a transparent label; the pen is as wide as the text is tall / 15
+moved.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(label=Placement(border=True)))
+texts_drawn(moved)
+assert len(backgrounds) == 1, "a transparent label with a border has a rectangle"
 # the label hidden or the element hidden: the line (if shown) but no label
 for visibility, line_drawn, label_drawn in ((Visibility.SHOWN, True, True), (Visibility.LABEL_HIDDEN, True, False),
                                             (Visibility.HIDDEN, False, False)):

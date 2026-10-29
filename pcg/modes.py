@@ -382,12 +382,7 @@ class GraphMode(EmptyMode):
         groups.append(limit_entries)
         if d.axes is not None:
             groups.append([self._label_backgrounds_entry()])
-        entries: list[MenuEntry | None] = []
-        for group in groups:
-            if entries:
-                entries.append(None)
-            entries += group
-        return entries
+        return [entry for group in groups for entry in group]
 
     def _background_entry(self, background: Background) -> MenuEntry:
         return MenuEntry(
@@ -478,7 +473,7 @@ class GraphMode(EmptyMode):
             return self.graph_menu_entries()
 
         at = host.view.scene_point_of_global(global_pos)
-        return [*self.graph_menu_entries(), None, MenuEntry(STR.LABEL_ADD, lambda: self.add_label(at))]
+        return [*self.graph_menu_entries(), MenuEntry(STR.LABEL_ADD, lambda: self.add_label(at))]
 
     def label_menu_entries(self, ref: LabelRef) -> list[MenuEntry | None]:
         """The menu of a label: edit its text or delete it (a label of the user's own), hide it (not the user's own
@@ -497,6 +492,11 @@ class GraphMode(EmptyMode):
                         STR.LABEL_BACKGROUND,
                         None,
                         items=self._label_background_entries(ref=ref, current=current)))
+        entries.append(
+                MenuEntry(
+                        STR.LABEL_BORDER,
+                        lambda: self.toggle_label_border(ref),
+                        checked=labels.border(doc=self.host.doc, ref=ref)))
         return entries
 
     def _label_background_entries(self, ref: LabelRef, current: Background) -> tuple[MenuEntry, ...]:
@@ -658,6 +658,12 @@ class GraphMode(EmptyMode):
             return
 
         labels.set_background(doc=host.doc, ref=ref, new=background)
+        host.commit()
+
+    def toggle_label_border(self, ref: LabelRef) -> None:
+        """Turn the border of one label on or off."""
+        host = self.host
+        labels.set_border(doc=host.doc, ref=ref, new=not labels.border(doc=host.doc, ref=ref))
         host.commit()
 
     def set_all_label_backgrounds(self, background: Background) -> None:

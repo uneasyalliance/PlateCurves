@@ -26,7 +26,7 @@
   `{kind, current_ma}`, plus optional `label`, an optional `operating_point_plate_V` (a number), and optional
   `grid_tangents` (a list of `{grid_V, plate_V, slope_mA_per_V}`, all required) with `grid_labels_shown`); the optional true / false `line_shown`, `operating_point_shown`, `grid_tangents_shown` and `interpolated_shown` (written only when false); `labels`
   (the user's own labels, written only when there are any: a list of `{text, x, y}` with the optional placement keys
-  `dx, dy, background`; `text` non-empty, `x` and `y` finite numbers on the image; `FreeLabel`).
+  `dx, dy, background` and an optional `border` (true or false, written only when true); `text` non-empty, `x` and `y` finite numbers on the image; `FreeLabel`).
 - `axes` is an object with exactly the `AXIS_FIELDS` (`ox, oy, angle, x_len, y_len, x0, y0, x1, y1`) and the optional
   `visible` (the axis lines and tick marks), `numbers_visible` (the tick numbers) and `titles_visible` (the axis titles),
   each true / false (default true), `x_title` and `y_title` (placements). A file without `numbers_visible` and

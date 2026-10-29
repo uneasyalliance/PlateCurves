@@ -110,10 +110,9 @@ def graph(mode_id, **kw):
 
 
 assert make_host(S.EMPTY).mode.graph_menu_entries() == []
-assert graph(S.GRAPH, axes=None) == [(STR.AXES_DEFINE, True, None), None, (STR.LIMITS_EDIT, False, None)]
+assert graph(S.GRAPH, axes=None) == [(STR.AXES_DEFINE, True, None), (STR.LIMITS_EDIT, False, None)]
 assert graph(S.GRAPH) == [
-    (STR.VISIBILITY_MENU, True, None), None, (STR.LIMITS_EDIT, True, None), None,
-    (STR.LABELS_ALL_BACKGROUNDS, True, None)]
+    (STR.VISIBILITY_MENU, True, None), (STR.LIMITS_EDIT, True, None), (STR.LABELS_ALL_BACKGROUNDS, True, None)]
 print("menu states: ok")
 
 # Graph > Change all labels background: a submenu with the three backgrounds
@@ -214,9 +213,9 @@ for kw in ({}, {"limits": limits(power=1.0, current=5.0, hidden=("current",)), "
            {"axes": None}):  # the general menu is exactly the Graph menu: same items, same state
     h = make_host(**kw)
     general = [e and (e.text, e.enabled, e.checked) for e in h.mode.context_menu_entries(FAR)]
-    if h.doc.axes is not None:  # (with axes: and "Add label here..." after a separator)
-        assert general[-2] is None and general[-1][0] == STR.LABEL_ADD, kw
-        general = general[:-2]
+    if h.doc.axes is not None:  # (with axes: and "Add label here..." after them)
+        assert general[-1][0] == STR.LABEL_ADD, kw
+        general = general[:-1]
     assert general == [e and (e.text, e.enabled, e.checked) for e in h.mode.graph_menu_entries()], kw
 assert texts(make_host(S.GRAPH, axes=None).mode.context_menu_entries(FAR))[0] == STR.AXES_DEFINE
 GENERAL = texts(make_host(S.GRAPH).mode.graph_menu_entries())
@@ -254,14 +253,14 @@ h = make_host(S.GRAPH, load_line=line)
 ON_LINE_MENU = [
     STR.MENU_OPERATING_SET, STR.MENU_GRID_MARK, STR.MENU_GRID_ADD, STR.MENU_LOAD_LINE_LABEL, STR.MENU_DELETE_LOAD_LINE]
 assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 3))) == ON_LINE_MENU
-assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 30))) == [*GENERAL, "--", STR.LABEL_ADD]
+assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 30))) == [*GENERAL, STR.LABEL_ADD]
 assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] - 5))) == ON_LINE_MENU
 assert len(h.mode.context_menu_entries((cal.ox - 20, on_line[1]))) > 1  # beyond the end of the drawn line
 entries = h.mode.context_menu_entries((on_line[0], on_line[1] + 3))
 entries[-1][1]()
 assert h.doc.load_line is None and h.committed == [STR.LOAD_LINE_MSG_DELETED]
 no_line = texts(make_host(S.GRAPH).mode.context_menu_entries((on_line[0], on_line[1])))
-assert no_line == [*GENERAL, "--", STR.LABEL_ADD]  # no line
+assert no_line == [*GENERAL, STR.LABEL_ADD]  # no line
 
 # the load line is brighter while the pointer is on it (the same distance as for its right-click menu)
 h = make_host(S.GRAPH, load_line=line)
@@ -295,7 +294,7 @@ def labeled(mode_id=S.GRAPH, **kw):
 h = labeled(limits=limits(power=2.0))
 h.label_under = limit_label("power")
 entries = h.mode.context_menu_entries(FAR)  # the label wins over everything else under the pointer
-assert texts(entries) == [STR.LABEL_HIDE, STR.LABEL_BACKGROUND]
+assert texts(entries) == [STR.LABEL_HIDE, STR.LABEL_BACKGROUND, STR.LABEL_BORDER]
 background = entries[1]
 assert background.slot is None and [(e.text, e.checked) for e in background.items] == [
     (STR.BACKGROUND_OPAQUE, False), (STR.BACKGROUND_TRANSLUCENT, False), (STR.BACKGROUND_TRANSPARENT, True)]
@@ -311,7 +310,7 @@ assert h.committed[-1] is None
 h.mode.set_label_shown(ref=limit_label("power"), shown=False)  # already hidden: nothing
 assert len(h.committed) == 2
 h.label_under = X_TITLE_LABEL  # an axis title: hide both titles, or the background
-assert texts(h.mode.context_menu_entries(FAR)) == [STR.AXES_HIDE_LABELS, STR.LABEL_BACKGROUND]
+assert texts(h.mode.context_menu_entries(FAR)) == [STR.AXES_HIDE_LABELS, STR.LABEL_BACKGROUND, STR.LABEL_BORDER]
 h.mode.context_menu_entries(FAR)[1].items[1].slot()
 assert h.doc.axes.x_title.background is Background.TRANSLUCENT
 assert h.committed[-1] is None
@@ -324,7 +323,7 @@ assert h.doc.axes.titles_visible is True and len(h.committed) == 5
 h = labeled()  # a label wins over an axis point too
 h.label_under = X_TITLE_LABEL
 h.mode.axis_tool.axis_point_near = lambda pos: "x"
-assert texts(h.mode.context_menu_entries(FAR)) == [STR.AXES_HIDE_LABELS, STR.LABEL_BACKGROUND]
+assert texts(h.mode.context_menu_entries(FAR)) == [STR.AXES_HIDE_LABELS, STR.LABEL_BACKGROUND, STR.LABEL_BORDER]
 h = labeled(S.GRAPH)
 h.label_under = X_TITLE_LABEL
 h.mode.axis_tool.picking = True
@@ -333,6 +332,18 @@ assert not h.mode.can_edit_labels()  # nor can a label be dragged then
 h.mode.axis_tool.picking = False
 assert h.mode.can_edit_labels()
 assert not make_host(S.EMPTY).mode.can_edit_labels()
+
+# Border: a checkable item, off to begin with; each change is one edit
+h = labeled(limits=limits(power=2.0))
+h.label_under = limit_label("power")
+border = h.mode.context_menu_entries(FAR)[2]  # Border: a checkable item, off to begin with
+assert (border.text, border.checked, border.items) == (STR.LABEL_BORDER, False, ())
+border.slot()
+assert POWER.defined(h.doc).display.label.border is True and h.committed == [None]
+assert h.mode.context_menu_entries(FAR)[2].checked is True
+h.mode.context_menu_entries(FAR)[2].slot()
+assert POWER.defined(h.doc).display.label.border is False
+assert len(h.committed) == 2
 
 # the load line's label: shown / hidden with the load line's menu (and back); the label's own menu hides it
 line = LoadLine.constant_current(current_ma=50.0)
@@ -359,7 +370,7 @@ assert texts(entries) == [limit_text("hide", "voltage"), limit_text("show_label"
         limit_text("remove", "voltage")]
 assert entries[1].checked is True
 far_menu = h.mode.context_menu_entries((volts_line[0] + 12, 20.0))  # too far from the line: the general menu
-assert [e.text if e else None for e in far_menu][:2] == [STR.VISIBILITY_MENU, None]
+assert [e.text if e else None for e in far_menu][:2] == [STR.VISIBILITY_MENU, STR.LIMITS_EDIT]
 on_current = (30.0, cal.to_image(volts=0, ma=50)[1] - 2)
 assert texts(h.mode.context_menu_entries(on_current)) == [
     limit_text("hide", "current"), limit_text("show_label", "current"), limit_text("remove", "current")]

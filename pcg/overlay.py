@@ -33,7 +33,7 @@ from PySide6.QtWidgets import (
 from . import STR
 from .aliases import Line, Point
 from .axis_calibration import AxisCalibration
-from .display import Background, ElementDisplay, Placement
+from .display import ElementDisplay, Placement
 from .document import Document
 from .electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE
 from .geometry import tick_values
@@ -60,6 +60,9 @@ from .style import (
         GAUGE_WIDTH,
         LABEL_BACKGROUND_COLORS,
         LABEL_BACKGROUND_PAD,
+        LABEL_BORDER_COLOR,
+        LABEL_BORDER_FRACTION,
+        LABEL_BORDER_LEAST,
         LIMIT_COLOR,
         EVEN_DASH,
         GRID_HALO_COLOR,
@@ -334,7 +337,7 @@ class OverlayRenderer:
         t.setRotation(-a.angle)
         default = (tx - br.center().x(), ty - br.center().y())
         t.setPos(default[0] + a.x_title.dx, default[1] + a.x_title.dy)
-        self._add_background(item=t, background=a.x_title.background)
+        self._add_background(item=t, placement=a.x_title)
         self._labels.append(DrawnLabel(ref=X_TITLE_LABEL, item=t, default=default))
 
         t = self._overlay_text(text=STR.AXIS_Y_UNITS, color=TEXT_LABEL_COLOR)
@@ -345,7 +348,7 @@ class OverlayRenderer:
         t.setRotation(-(90 + a.angle))
         default = (cx - br.center().x(), cy - br.center().y())
         t.setPos(default[0] + a.y_title.dx, default[1] + a.y_title.dy)
-        self._add_background(item=t, background=a.y_title.background)
+        self._add_background(item=t, placement=a.y_title)
         self._labels.append(DrawnLabel(ref=Y_TITLE_LABEL, item=t, default=default))
 
     def _add_clipped(
@@ -382,17 +385,22 @@ class OverlayRenderer:
                     make_child=make_child,
                     pen=dashed_pen(color=color, width=width, dash=dash))
 
-    def _add_background(self, item: QGraphicsSimpleTextItem, background: Background) -> None:
-        """Put the background behind a label's text (none for a transparent one): a rectangle a little larger
-        than the text, a child of the text so that it moves and turns with it."""
-        color = LABEL_BACKGROUND_COLORS.get(background)
-        if color is None:
+    def _add_background(self, item: QGraphicsSimpleTextItem, placement: Placement) -> None:
+        """Put the background (none for a transparent one) and the border, if the label has one, behind a label's
+        text: a rectangle a little larger than the text, a child of the text so that it moves and turns with it. The
+        border is as wide as the text is tall times LABEL_BORDER_FRACTION (image pixels, so it zooms like the text)."""
+        color = LABEL_BACKGROUND_COLORS.get(placement.background)
+        if color is None and not placement.border:
             return
 
-        pad = self._font_px() * LABEL_BACKGROUND_PAD
+        font_px = self._font_px()
+        pad = font_px * LABEL_BACKGROUND_PAD
         rect = QGraphicsRectItem(item.boundingRect().adjusted(-pad, -pad, pad, pad), item)
-        rect.setPen(QPen(Qt.PenStyle.NoPen))
-        rect.setBrush(QBrush(color))
+        if placement.border:
+            rect.setPen(QPen(LABEL_BORDER_COLOR, max(LABEL_BORDER_LEAST, font_px * LABEL_BORDER_FRACTION)))
+        else:
+            rect.setPen(QPen(Qt.PenStyle.NoPen))
+        rect.setBrush(QBrush(color) if color is not None else QBrush(Qt.BrushStyle.NoBrush))
         rect.setFlag(QGraphicsItem.GraphicsItemFlag.ItemStacksBehindParent, True)
 
     def _overlay_label(
@@ -411,7 +419,7 @@ class OverlayRenderer:
         w, h = self._image_size()
         x, y = default[0] + placement.dx, default[1] + placement.dy
         t.setPos(max(0.0, min(x, w - br.width())), max(0.0, min(y, h - br.height())))
-        self._add_background(item=t, background=placement.background)
+        self._add_background(item=t, placement=placement)
         if ref is not None:
             self._labels.append(DrawnLabel(ref=ref, item=t, default=default))
         return t

@@ -276,14 +276,13 @@ assert present(ModeId.EMPTY) == ["file", "help"] and m._graph_menu.entries == []
 assert present(ModeId.GRAPH) == ["file", "graph", "view", "help"]  # the Load Line menu needs axes
 assert present(ModeId.GRAPH, axes=True) == ["file", "graph", "load_line", "view", "help"]
 present(ModeId.GRAPH)  # no axes yet: only "Define axes"; the limits are grayed out
-assert graph_texts() == [STR.AXES_DEFINE, "--", STR.LIMITS_EDIT]
+assert graph_texts() == [STR.AXES_DEFINE, STR.LIMITS_EDIT]
 assert [e.enabled for e in m._graph_menu.entries if e] == [True, False]
 assert m._load_line_menu.act.enabled is False and m._load_line_menu.act.visible is False
 assert m._draw_off_act.visible is True
 present(ModeId.GRAPH, axes=True, limits=limits(power=2.0, hidden=("power",)))
-assert graph_texts() == [
-    STR.VISIBILITY_MENU, "--", STR.LIMITS_EDIT, "--", STR.LABELS_ALL_BACKGROUNDS]
-assert m._graph_menu.entries[2].enabled is True  # Electrical limits...
+assert graph_texts() == [STR.VISIBILITY_MENU, STR.LIMITS_EDIT, STR.LABELS_ALL_BACKGROUNDS]
+assert m._graph_menu.entries[1].enabled is True  # Electrical limits...
 assert m._load_line_menu.act.enabled and m._load_line_menu.act.visible and m._draw_off_act.visible is False
 assert m._clear_load_line_act.enabled is False  # there is no load line to clear
 present(ModeId.GRAPH, axes=True, load_line=LoadLine.constant_current(current_ma=1.0))
@@ -304,7 +303,7 @@ del gridded.grid_tangents[1]
 present(ModeId.GRAPH, axes=True, load_line=gridded)
 assert m._remove_grid_act.enabled is True
 assert STR.AXES_DEFINE not in graph_texts() and graph_texts()[0] == STR.VISIBILITY_MENU  # axes can't be defined here
-assert m._graph_menu.entries[2].enabled is True  # the limits can be defined here too
+assert m._graph_menu.entries[1].enabled is True  # the limits can be defined here too
 present(ModeId.GRAPH, axes=True)
 assert m._clear_load_line_act.enabled is False
 assert not any(a.enabled for a in operating_acts)

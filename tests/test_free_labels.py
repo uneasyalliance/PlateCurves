@@ -100,7 +100,7 @@ def make(labels_=()):
 
 h = make()
 entries = h.mode.context_menu_entries((200.0, 100.0))
-check(entries[-1].text == STR.LABEL_ADD and entries[-2] is None, "the general menu offers Add label here")
+check(entries[-1].text == STR.LABEL_ADD and entries[-2] is not None, "the general menu offers Add label here")
 typed[:] = [None]
 entries[-1].slot()
 check(not h.doc.free_labels and not h.committed, "a cancelled popup adds nothing")
@@ -112,8 +112,9 @@ check(asked[-1] == (STR.LABEL_NAME_FREE, STR.LABEL_TEXT_PROMPT, ""), "the popup"
 
 h.label_under = free_label(0)
 entries = h.mode.context_menu_entries((200.0, 100.0))
-check([e.text if e else None for e in entries] == [STR.LABEL_EDIT_TEXT, STR.LABEL_DELETE, STR.LABEL_BACKGROUND],
-      f"the label's menu: edit, delete, background (no Hide): {[e and e.text for e in entries]}")
+check([e.text if e else None for e in entries] == [STR.LABEL_EDIT_TEXT, STR.LABEL_DELETE, STR.LABEL_BACKGROUND,
+                                              STR.LABEL_BORDER],
+      f"the label's menu: edit, delete, background, border (no Hide): {[e and e.text for e in entries]}")
 typed[:] = [None]
 entries[0].slot()
 check(h.doc.free_labels[0].text == "Plate\nvoltage" and asked[-1][2] == "Plate\nvoltage", "edit: cancelled")

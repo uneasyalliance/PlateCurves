@@ -21,7 +21,7 @@ LOAD_LINE_OPTIONAL = (
         "grid_labels_shown",
         *SHOWN_KEYS)
 GRID_TANGENT_FIELDS = ("grid_V", "plate_V", "slope_mA_per_V")
-PLACEMENT_FIELDS = ("dx", "dy", "background")
+PLACEMENT_FIELDS = ("dx", "dy", "background", "border")
 
 
 def _is_number(v: object) -> bool:
@@ -115,6 +115,8 @@ def _placement_problems(label: str, placement: object, optional: Sequence[str] =
     background = placement.get("background")
     if "background" in placement and background not in [b.value for b in Background]:
         problems.append(STR.FILE_UNKNOWN_BACKGROUND.format(label=label, value=background))
+    if "border" in placement and not isinstance(placement["border"], bool):
+        problems.append(STR.FILE_NOT_TRUE_FALSE.format(label=f"{label}: border"))
     return problems
 
 

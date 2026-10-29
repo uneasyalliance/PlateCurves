@@ -69,9 +69,9 @@ WHOLE_FILES = {"style.py", "shortcuts.py"}  # colors and key codes
 EXCEPTIONS = {
     "dialogs.py": {"color: #b00020;"},
     "file_validation.py": {
-        "axes x_title", "axes y_title", "load_line label", " label", ": shown", "load_line grid_tangents[",
+        "axes x_title", "axes y_title", "load_line label", " label", ": shown", ": border", "load_line grid_tangents[",
         "axes: visible", "load_line: grid_labels_shown"},  # the file's own keys, named in a problem
-    "filekinds.py": {"Ctrl+I", "Ctrl+L", "Ctrl+O", ".pcg_tmpl", "plate-graph-template", ".pcg", "plate-curve-graph"},
+    "filekinds.py": {"Ctrl+I", "Ctrl+T", "Ctrl+O", ".pcg_tmpl", "plate-graph-template", ".pcg", "plate-curve-graph"},
     "files.py": {"utf-8"},
     "geometry.py": {"[+-]?\\d*\\.?\\d*", "\\D"},  # (patterns for the digits of a typed number)
     "overlay.py": {".10g"},

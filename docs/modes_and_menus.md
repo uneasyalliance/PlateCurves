@@ -61,7 +61,7 @@
   `graph_menu_entries()` list, same grayed-out and checked items, built by `menus.add_entries`). No menu while picking or during a grid tangent session. Axis
   lines have no menu of their own (the general menu has "Visibility..."). Entries are `modes.MenuEntry` tuples (text, slot,
   enabled, checked, items).
-  - The general menu (right-click away from everything, once axes exist) ends with a separator and "Add label here..."
+  - The general menu (right-click away from everything, once axes exist) ends with "Add label here..." (the menus have no separator lines)
     (`GraphMode.add_label`): a multi-line text popup (`dialogs.ask_text`; empty or cancelled adds nothing) and a
     label of the user's own (`free_label.FreeLabel`, `Document.free_labels`) at the click. Such a label is not
     attached to anything: its place is image pixels, it has the usual placement (drag, background) and is never
@@ -70,8 +70,9 @@
     (`TEXT_LABEL_COLOR`, which the axis titles use too) in the usual label size; included in "Change all labels background".
   - Label menu: "Hide label" (not for the axis titles: their menu has "Hide axis labels" instead, which hides both
     titles together, `toggle_axis_titles`; the visibility panel brings them back) and the submenu "Label
-    background" (Opaque / Translucent / Transparent, current one checked). Commands `set_label_shown`,
-    `toggle_label_shown`, `set_label_background`; `labels.py` reads and changes any label's display data by
+    background" (Opaque / Translucent / Transparent, current one checked) and the checkable "Border" (off by default; a
+    thin black border around the label, `toggle_label_border`, `labels.border` / `set_border`). Commands
+    `set_label_shown`, `toggle_label_shown`, `set_label_background`; `labels.py` reads and changes any label's display data by
     `LabelRef` (`LabelKind` LIMIT / LOAD_LINE / X_TITLE / Y_TITLE) so the modes need no per-kind code.
   - Limit menu: "Hide <limit>", checkable "Show <limit> label", "Remove <limit>". Load line menu: "Set operating point", "Edit operating point..." and "Remove operating point" (on the dot),
     "Remove operating point" (on the dot), checkable "Show load line label", "Delete DC load line".

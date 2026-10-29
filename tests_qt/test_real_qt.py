@@ -107,8 +107,8 @@ def graph_states(win):
 
 
 def general_states(win):
-    """The general right-click menu: the Graph menu's items, a separator and "Add label here..." (axes defined)."""
-    return graph_states(win) + [None, (STR.LABEL_ADD, True, None)]
+    """The general right-click menu: the Graph menu's items and "Add label here..." (axes defined)."""
+    return graph_states(win) + [(STR.LABEL_ADD, True, None)]
 
 
 def top_menus(win):
@@ -325,7 +325,7 @@ tag_150 = STR.LIMIT_TAG_VOLTAGE.format(volts=STR.volts(150))
 voltage_label = next(i for i in win.scene.items() if isinstance(i, QGraphicsSimpleTextItem) and i.text() == tag_150)
 center = voltage_label.sceneBoundingRect().center()
 win._show_context_menu(global_of(win, center.x(), center.y()))
-assert menus_seen[-1] == [STR.LABEL_HIDE, STR.LABEL_BACKGROUND], menus_seen[-1]
+assert menus_seen[-1] == [STR.LABEL_HIDE, STR.LABEL_BACKGROUND, STR.LABEL_BORDER], menus_seen[-1]
 entries = win.mode.context_menu_entries(global_of(win, center.x(), center.y()))
 entries[1].items[0].slot()  # Label background > Opaque
 assert VOLTAGE.defined(win.doc).display.label.background is Background.OPAQUE and backgrounds(win) >= 1

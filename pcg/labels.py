@@ -146,5 +146,13 @@ def background(doc: Document, ref: LabelRef) -> Background:
     return placement(doc, ref).background
 
 
+def border(doc: Document, ref: LabelRef) -> bool:
+    return placement(doc, ref).border
+
+
+def set_border(doc: Document, ref: LabelRef, new: bool) -> None:
+    set_placement(doc=doc, ref=ref, new=replace(placement(doc=doc, ref=ref), border=new))
+
+
 def set_background(doc: Document, ref: LabelRef, new: Background) -> None:
     set_placement(doc=doc, ref=ref, new=replace(placement(doc=doc, ref=ref), background=new))
