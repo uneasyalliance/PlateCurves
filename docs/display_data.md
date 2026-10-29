@@ -49,9 +49,9 @@ background menus work as for the other labels. They cannot be hidden, only delet
   - Axes: lines, numbers, labels, independent.
   - Electrical limits: each limit is one item (its line or curve), with "Label" below it.
   - DC load line: Line with "Label" below it; Operating point beside Line (no label). Grayed out until the operating point is defined.
-  - Grid voltage tangents: Tangents with "Grid voltage labels" below them (they need only the tangents), then "Operating point tangent
-    (interpolated)" (grayed out until the operating point is defined). The interpolated tangent's label follows the
-    Grid voltage labels box and the tangents (renderer: labels need `grid_tangents_shown`).
+  - Grid voltage tangents: Tangents, "Operating point tangent (interpolated)" (grayed out until the operating point is
+    defined), then "Grid voltage labels" last at the same level: it covers both kinds of tangent and is available
+    while either is shown.
   A group's box is checked, empty or partly checked (`Check`, `QCheckBox.setTristate`); a click on a group sets
   everything in it (a partly checked one becomes checked), also the items grayed out for now. Everything is visible by
   default.

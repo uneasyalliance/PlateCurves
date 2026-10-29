@@ -98,10 +98,10 @@ check(not back.displayed(KEY_LOAD_LINE) and back.displayed(KEY_AXIS_LINES), "and
 model = VisibilityModel(Document(axes=replace(cal), load_line=tangents_line()))
 model.set_leaf(KEY_LOAD_LINE, False)
 check(not model.displayed(KEY_LOAD_LABEL) and model.displayed(KEY_LOAD_OPERATING), "no line: no label; the dot stays")
-model.set_leaf(KEY_GRID_INTERPOLATED, False)
-check(model.enabled(KEY_GRID_LABELS), "the labels need only the tangents")
 model.set_leaf(KEY_GRID_TANGENTS, False)
-check(not model.enabled(KEY_GRID_LABELS) and not model.displayed(KEY_GRID_LABELS), "no tangents: no labels")
+check(model.enabled(KEY_GRID_LABELS), "the interpolated tangent still has a label")
+model.set_leaf(KEY_GRID_INTERPOLATED, False)
+check(not model.enabled(KEY_GRID_LABELS) and not model.displayed(KEY_GRID_LABELS), "neither: no labels")
 model.set_leaf(KEY_GRID_TANGENTS, True)
 check(model.displayed(KEY_GRID_LABELS), "tangents back: the labels' own setting returns")
 # a load line without tangents: the grid items are not there, and apply leaves their flags alone
@@ -113,6 +113,7 @@ check(not model.enabled(KEY_LOAD_OPERATING) and not model.enabled(KEY_GRID_INTER
 withop = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
 withop.operating_point_plate_V = 100.0
 model = VisibilityModel(Document(axes=replace(cal), load_line=withop))
+check(not model.enabled(KEY_GRID_LABELS), "no tangents: no grid labels either")
 check(model.enabled(KEY_LOAD_OPERATING) and not model.enabled(KEY_GRID_INTERPOLATED),
       "an operating point but no tangents: the dot can be set, the tangent can't")
 model.set_group(model.tree, False)
@@ -145,7 +146,7 @@ limit_rows = lines[6:12]
 check(limit_rows[0] == (POWER.description, 2) and limit_rows[1] == (STR.LABEL_NAME_FREE, 3)
       and limit_rows[2][1] == 2 and limit_rows[3] == (STR.LABEL_NAME_FREE, 3), f"limit, its label below: {limit_rows}")
 check(lines[-8:] == [(STR.VIS_LOAD_LINE, 1), (STR.VIS_LINE, 2), (STR.LABEL_NAME_FREE, 3), (STR.VIS_OPERATING, 2),
-                     (STR.VIS_GRID, 1), (STR.VIS_TANGENTS, 2), (STR.VIS_GRID_LABELS, 3), (STR.VIS_INTERPOLATED, 2)],
+                     (STR.VIS_GRID, 1), (STR.VIS_TANGENTS, 2), (STR.VIS_INTERPOLATED, 2), (STR.VIS_GRID_LABELS, 2)],
       f"load line and grid: {lines[-8:]}")
 
 # ---- the session in the graph mode (a fake panel stands in for the Qt one)

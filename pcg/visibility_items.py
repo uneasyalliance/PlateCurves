@@ -103,9 +103,9 @@ def build_tree(doc: Document) -> Group:
                     Leaf(key=KEY_LOAD_OPERATING, text=STR.VIS_OPERATING, settable=operating))),
             Group(STR.VIS_GRID, (
                     Leaf(key=KEY_GRID_TANGENTS, text=STR.VIS_TANGENTS, settable=tangents),
+                    Leaf(key=KEY_GRID_INTERPOLATED, text=STR.VIS_INTERPOLATED, settable=tangents and operating),
                     Leaf(key=KEY_GRID_LABELS, text=STR.VIS_GRID_LABELS, settable=tangents,
-                         needs=(KEY_GRID_TANGENTS,), indent=1),
-                    Leaf(key=KEY_GRID_INTERPOLATED, text=STR.VIS_INTERPOLATED, settable=tangents and operating)))))
+                         needs=(KEY_GRID_TANGENTS, KEY_GRID_INTERPOLATED))))))
 
 
 class Row(NamedTuple):
@@ -168,7 +168,8 @@ class VisibilityModel:
     def enabled(self, key: Key) -> bool:
         """True if the checkbox can be changed: the item is there, and so is what it belongs to."""
         leaf = self._leaves[key]
-        return leaf.settable and (not leaf.needs or any(self.states[need] for need in leaf.needs))
+        return leaf.settable and (not leaf.needs or any(
+                self._leaves[need].settable and self.states[need] for need in leaf.needs))
 
     def displayed(self, key: Key) -> bool:
         """The box as shown: checked, unless the item is off or what it belongs to is (its own setting is kept)."""

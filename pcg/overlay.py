@@ -235,8 +235,7 @@ class OverlayRenderer:
             plate_V = operating_preview if operating_preview is not None else line.operating_V()
             if plate_V is not None:
                 if load_line_forced or line.interpolated_shown:
-                    self._draw_interpolated_tangent(
-                            plate_V=plate_V, labels=labels and (load_line_forced or line.grid_tangents_shown))
+                    self._draw_interpolated_tangent(plate_V=plate_V, labels=labels)
                 if load_line_forced or line.operating_point_shown:
                     self._draw_operating_point(plate_V)
         for index, text_label in enumerate(doc.free_labels):
