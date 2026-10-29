@@ -11,7 +11,7 @@ from .constants import VERSION
 from .data_paths import resolve, stored_form
 from .display import Background
 from .electrical_limits import ELECTRICAL_LIMITS, DefinedLimit
-from .filekinds import IMAGE_FILE, TEMPLATE_FILE, FileKind
+from .filekinds import IMAGE_FILE, FileKind
 from .free_label import FreeLabel
 from .load_line_model import LoadLine
 
@@ -30,7 +30,6 @@ class Document:
     load_line: LoadLine | None = None
     # text the user put on the graph, not attached to anything
     free_labels: list[FreeLabel] = field(default_factory=list)
-    base_template: str | None = None  # template file the graph is based on (stored in the files)
     title_name: str = ""  # name of the file loaded last (shown in the window title)
     modified: bool = False  # True if the file has unsaved changes
     # Where each kind of file was last opened from / saved to (FileKind.key -> path); used as
@@ -74,8 +73,6 @@ class Document:
         for limit in ELECTRICAL_LIMITS:
             defined = limit.defined(self)
             data[limit.file_key] = limit.to_dict(defined) if defined else None
-        template = self.base_template  # the template this graph is based on
-        data["template_path"] = None if template is None else stored_form(template, TEMPLATE_FILE.key)
         data["load_line"] = self.load_line.to_dict() if self.load_line else None
         if self.free_labels:
             data["labels"] = [label.to_dict() for label in self.free_labels]
@@ -100,14 +97,6 @@ class Document:
 
         free_labels = [FreeLabel.from_dict(item) for item in data.get("labels") or []]
 
-        base_template: str | None
-        if kind.is_template:
-            base_template = os.path.abspath(path)  # graphs made from the template are based on it
-        else:
-            base_template = data.get("template_path", default.base_template)
-            if base_template is not None:
-                base_template = resolve(base_template, TEMPLATE_FILE.key)
-
         return cls(
                 image_path=resolve(data["image_path"], IMAGE_FILE.key),
                 image_sha256=data["image_sha256"],
@@ -115,7 +104,6 @@ class Document:
                 limits=limits,
                 load_line=load_line,
                 free_labels=free_labels,
-                base_template=base_template,
                 title_name=os.path.basename(path),
                 file_paths={kind.key: path})
 

@@ -43,7 +43,6 @@ for kind in (T, G):  # round trip, and the ways a file can be wrong
     d.load_line = LoadLine.constant_current(current_ma=3.0)
     data = json.loads(json.dumps(d.to_dict(kind)))
     assert validate_document(data, kind) == [], kind.key
-    data["template_path"] = None
     r = Document.from_dict(data, kind, "/a/b" + kind.ext)
     assert r.axes == hidden_axes and r.axes.visible is False and r.axes.y_title == Placement()
     assert (POWER.visible(r), POWER.value(r)) == (False, 2.0)

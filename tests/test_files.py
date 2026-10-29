@@ -115,7 +115,7 @@ doc, img = result
 assert doc.axes == cal and POWER.value(doc) == 3.0 and doc.image_sha256 == file_sha256(png)
 assert doc.title_name == "x.pcg_tmpl"
 template_file = os.path.join(tmp, "x.pcg_tmpl")
-assert doc.base_template == template_file and doc.file_paths == {"template": template_file}
+assert doc.file_paths == {"template": template_file}
 assert load(TEMPLATE_FILE, text="not json{") is None
 assert "not valid JSON" in last_msg()[1] and last_msg()[0] == STR.OPEN_FAILED_TITLE
 assert load(TEMPLATE_FILE, {"format": "plate-template"}) is None and "The file is invalid" in last_msg()[1]
@@ -136,7 +136,7 @@ assert upper is not None and upper[0].image_sha256 == file_sha256(png)
 graph = Document(image_path=png, image_sha256=file_sha256(png), axes=cal,
                  load_line=LoadLine.constant_current(current_ma=4.0))
 g, _ = load(GRAPH_FILE, graph.to_dict(GRAPH_FILE))
-assert g.load_line == LoadLine.constant_current(current_ma=4.0) and g.base_template is None
+assert g.load_line == LoadLine.constant_current(current_ma=4.0)
 MSGS.clear()
 try:
     raise RuntimeError("boom")

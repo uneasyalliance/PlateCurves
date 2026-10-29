@@ -46,24 +46,21 @@ check(dp.make_folder("graph") == graphs, "making it again is fine")
 # ---- the file: the document keeps full paths, the file the short form, both read back the same
 cal = AC(ox=10, oy=70, angle=0, x_len=80, y_len=65, x0=0, y0=0, x1=400, y1=100)
 png = os.path.join(images, "g.png")
-template = os.path.join(templates, "t.pcg_tmpl")
-doc = Document(image_path=png, image_sha256="ab", axes=cal, base_template=template)
+doc = Document(image_path=png, image_sha256="ab", axes=cal)
 data = json.loads(json.dumps(doc.to_dict(GRAPH_FILE)))
-check(data["image_path"] == "g.png" and data["template_path"] == "t.pcg_tmpl", "bare names in the file")
+check(data["image_path"] == "g.png" and "template_path" not in data, "a bare name in the file")
 check(validate_document(data, GRAPH_FILE) == [], "valid")
 back = Document.from_dict(data, GRAPH_FILE, os.path.join(graphs, "a.pcg"))
-check(back.image_path == png and back.base_template == template, "full paths again in the program")
+check(back.image_path == png, "the full path again in the program")
 doc.image_path = outside
-doc.base_template = None
 data = json.loads(json.dumps(doc.to_dict(GRAPH_FILE)))
-check(data["image_path"] == outside and data["template_path"] is None, "outside the folders: full path; no template")
+check(data["image_path"] == outside, "outside the folders: the full path")
 old = dict(data, image_path="/old/absolute.png")
 check(Document.from_dict(old, GRAPH_FILE, "a.pcg").image_path == "/old/absolute.png", "old files still load")
 rel = dict(data, image_path="scans/g.png")
 check(Document.from_dict(rel, GRAPH_FILE, "a.pcg").image_path == os.path.join(app, "scans", "g.png"),
       "a relative path in a file")
 as_template = Document.from_dict(dict(data, image_path="g.png"), TEMPLATE_FILE, os.path.join(templates, "t.pcg_tmpl"))
-check(as_template.image_path == png and as_template.base_template == os.path.join(templates, "t.pcg_tmpl"),
-      "a template is the template of the graphs made from it")
+check(as_template.image_path == png, "a template file resolves its image the same way")
 
 check.finish()

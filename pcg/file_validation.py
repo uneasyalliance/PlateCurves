@@ -89,9 +89,6 @@ def _basic_problems(data: JsonDict, kind: FileKind) -> list[str]:
         problems.append(STR.FILE_IMAGE_SHA)
     for limit in ELECTRICAL_LIMITS:
         problems += _limit_problems(limit, data.get(limit.file_key))
-    template_path = data.get("template_path")
-    if template_path is not None and not isinstance(template_path, str):
-        problems.append(STR.FILE_TEMPLATE_PATH)
     return problems
 
 

@@ -473,7 +473,6 @@ class MainWindow(QMainWindow):
             return
 
         self.doc.file_paths[TEMPLATE_FILE.key] = path
-        self.doc.base_template = os.path.abspath(path)  # later .pcg files are based on it
         self.recent.add(path)
         self.statusBar().showMessage(STR.SAVED_TEMPLATE.format(path=path))
 

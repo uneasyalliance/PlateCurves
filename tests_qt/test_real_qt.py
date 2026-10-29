@@ -480,7 +480,7 @@ save_to[:] = [template_path]
 title_before, modified_before = win.windowTitle(), win.doc.modified
 win.save_as_template()
 assert os.path.isfile(template_path) and win.doc.modified == modified_before and win.windowTitle() == title_before
-assert win.doc.base_template == template_path and win.statusBar().currentMessage() == STR.SAVED_TEMPLATE.format(
+assert win.statusBar().currentMessage() == STR.SAVED_TEMPLATE.format(
     path=template_path)
 assert win.menus._save_template_act.isEnabled()
 print("save template: ok")

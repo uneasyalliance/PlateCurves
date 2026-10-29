@@ -4,10 +4,11 @@ The default folders are `data/images`, `data/templates` and `data/graphs` in the
 plate_curve_grapher.py (`APP_DIR`: where the program is, not the shell's current directory, which changes with
 where it was started from).
 
-Inside a saved file, an image or template that sits directly in its default folder is stored as the bare file name;
-anything else as a full path. When a file is read, a stored value is resolved like this: a full path is used as it is,
-a bare name is looked up in the default folder of its kind, and a relative path with a folder part (`scans/a.png`) is
-taken from `APP_DIR`. The program itself always works with full paths; only the file holds the short form."""
+Inside a saved file, the image that sits directly in its default folder is stored as the bare file name; anything
+else as a full path. When a file is read, a stored value is resolved like this: a full path is used as it is,
+a bare name is looked up in the default folder of its kind (images), and a relative path with a folder part
+(`scans/a.png`) is taken from `APP_DIR`. The program itself always works with full paths; only the file holds
+the short form."""
 from __future__ import annotations
 
 import os

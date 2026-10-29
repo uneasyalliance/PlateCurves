@@ -150,7 +150,7 @@ w.save()  # (a graph without a load line is saved too)
 data = json.load(open(dialog["path"]))
 assert data["format"] == GRAPH_FILE.format and data["image_path"] == "/x" and data["load_line"] is None
 assert (w.doc.title_name, w.doc.modified, w.doc.file_paths["graph"]) == ("g1.pcg", False, dialog["path"])
-assert w.f.recent[-1] == dialog["path"] and w.doc.base_template is None
+assert w.f.recent[-1] == dialog["path"]
 assert w.f.status[-1] == "Saved: " + dialog["path"]
 w.doc.modified = True
 n = len(dialog["asked"])
@@ -176,7 +176,7 @@ w4 = make_window(S.GRAPH, modified=True)
 dialog["path"] = os.path.join(tmp, "nope.pcg")
 w4.save()
 w4.save_as_template()
-assert w4.doc.modified and w4.doc.file_paths == {} and w4.f.recent == [] and w4.doc.base_template is None
+assert w4.doc.modified and w4.doc.file_paths == {} and w4.f.recent == []
 mw.write_document = real_write_document
 
 # Save as Template: everything the graph has goes into the template; the graph itself stays as it was
@@ -192,13 +192,13 @@ data = json.load(open(dialog["path"]))
 assert data["format"] == TEMPLATE_FILE.format and data["load_line"] == line.to_dict() and data["axes"] is not None
 assert data["load_line"]["operating_point_plate_V"] == 200.0 and data["max_power"] is not None
 assert w3.doc.modified and w3.doc.title_name == "g.png" and GRAPH_FILE.key not in w3.doc.file_paths
-assert w3.doc.file_paths["template"] == dialog["path"] and w3.doc.base_template == dialog["path"]
+assert w3.doc.file_paths["template"] == dialog["path"]
 assert w3.f.recent[-1] == dialog["path"] and w3.f.status[-1] == STR.SAVED_TEMPLATE.format(path=dialog["path"])
 w3.save_as_template()  # offers the name it has
 assert dialog["asked"][-1] == ("template", dialog["path"])
-dialog["path"] = os.path.join(tmp, "g3.pcg")  # a graph saved afterwards is based on the template
+dialog["path"] = os.path.join(tmp, "g3.pcg")  # a graph saved afterwards
 w3.save()
-assert json.load(open(dialog["path"]))["template_path"] == os.path.join(tmp, "t1.pcg_tmpl")
+assert "template_path" not in json.load(open(dialog["path"]))
 assert w3.doc.file_paths["graph"] == dialog["path"] and not w3.doc.modified
 # Save and Save As never write a template: Save after Save as Template asks for a .pcg name
 w5 = make_window(S.GRAPH, modified=True, image_path="/x", image_sha256="a", title_name="g.png")
