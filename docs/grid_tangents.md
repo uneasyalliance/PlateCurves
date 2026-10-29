@@ -104,18 +104,10 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   "Accept anyway" stores the current angle (at right angles to the load line if it was never turned). (3) Otherwise it
   is stored. Done with an adjusted gauge runs these same steps (see above). All popup texts are in `STR` (`GRID_*`,
   `GRID_WARN_*`).
-- Grid voltage check (`GridTool._ask` -> `_doubt`, marking and adding): after a grid voltage is typed, the triode model
-  (`triode_model.expected_grid_V`, fitted to the two tangents nearest to the point: the ones on either side, else the two
-  nearest on one side; needs two tangents) says what the curve through that point should be. If the typed voltage is
-  more than `GRID_DOUBT` = 40% of the grid step between those two tangents away (never less than `GRID_DOUBT_LEAST`
-  = 0.05 V), a question (`STR.GRID_VOLTAGE_DOUBT`; buttons "Keep it" / "Change voltage", the popup comes back with the
-  typed text) is asked. It catches a wrong label, typically a skipped curve with the suggested voltage accepted. It
-  uses positions, not the steps, so charts with closer curves in a region need nothing special, and a curve skipped
-  on purpose with its true voltage typed is no error. Moving never asks (the voltage is kept).
 - The angle left by the previous crossing is carried over only as the starting position (the first starts at right
   angles to the load line); the next crossing is again unmoved and unturned. In a marking session the next pin starts a rough guess to
   the right (`_next_center`): `FIRST_GUESS` = 5% along the visible line for the first, `FIRST_GAP` = 7.5% of the line
-  right of the first for the second, then `GAP_SHRINK` = 0.9 times the last gap (plate curves bunch up toward the right; the triode model's guess for the crossing of the next curve, `triode_model.predict_crossing`, was tried here and left out for now), never nearer than `MIN_GAP_PIXELS`,
+  right of the first for the second, then `GAP_SHRINK` = 0.9 times the last gap (plate curves bunch up toward the right), never nearer than `MIN_GAP_PIXELS`,
   never beyond the right end. Add starts at the right-clicked place; Move starts at the stored tangent.
 - `gauge_geometry` (Qt-free): the angle `theta` is the picture angle in (-90, 90]; `slope_of / theta_of` convert with
   the axis calibration (tilted and unequally scaled axes), and the gauge is kept within `GAUGE_LIMIT` = 89 degrees of

@@ -44,7 +44,6 @@ from .grid_panel import ADD, MARK, MOVE, GridPanel
 from .load_line_model import GridTangent, LoadLine
 from .load_line_tool import LoadLineTool
 from .grid_geometry import tangent_direction, tangent_length
-from .triode_model import expected_grid_V
 from .style import GRID_HIT_PIXELS, GRID_MIN_SPACING, GRID_POPUP_CLEARANCE
 
 if TYPE_CHECKING:
@@ -60,8 +59,6 @@ TURN = "rotate"
 FIRST_GUESS = 0.05  # the first pin of a marking session starts this far along the visible load line (fraction) ...
 FIRST_GAP = 0.075  # ... the second this much (fraction of the visible line) to the right of the first ...
 GAP_SHRINK = 0.9  # ... and each later one this many times the last gap to the right of the last (curves bunch up)
-GRID_DOUBT = 0.4  # a typed grid voltage this fraction of the grid step away from the model's is questioned
-GRID_DOUBT_LEAST = 0.05  # volts: but never for less than this
 MIN_GAP_PIXELS = GRID_MIN_SPACING + 2.0  # but never nearer than this to the last (screen pixels)
 
 
@@ -566,7 +563,7 @@ class GridTool:
             default = self._taken_back
         else:
             default = "" if suggested is None else f"{suggested:g}"
-        answer = self._ask(
+        answer = self._ask_voltage(
                 plate_V=plate_V,
                 points=points,
                 default=default,
@@ -591,48 +588,6 @@ class GridTool:
             self.finish()
             if self.state is GridState.MARKING:  # (not finished: the question was answered "Continue adding")
                 self._show_center()
-
-    def _ask(
-            self,
-            plate_V: float,
-            points: list[GridTangent],
-            default: str,
-            extra_button: str | None) -> GridAnswer | None:
-        """The popup for the grid voltage of the point at plate voltage `plate_V`, followed by the question whether
-        to keep a voltage that does not fit the curves around (`_doubt`); "Change voltage" asks again, with the voltage
-        typed as the text. Returns (grid voltage, True if the extra button was used), or None if cancelled."""
-        while True:
-            answer = self._ask_voltage(plate_V=plate_V, points=points, default=default, extra_button=extra_button)
-            if answer is None:
-                return None
-
-            doubt = self._doubt(plate_V=plate_V, points=points, grid_V=answer.grid_V)
-            if doubt is None:
-                return answer
-
-            keep = ask_anyway(
-                    parent=self.host,
-                    title=STR.GRID_POPUP_TITLE,
-                    message=doubt,
-                    anyway=STR.GRID_VOLTAGE_KEEP,
-                    keep=STR.GRID_VOLTAGE_CHANGE)
-            self.host.view.focus_view()
-            if keep:
-                return answer
-
-            default = f"{answer.grid_V:g}"
-
-    def _doubt(self, plate_V: float, points: list[GridTangent], grid_V: float) -> str | None:
-        """Why the grid voltage typed for the point at `plate_V` looks wrong (None if it does not): the model fitted to
-        the nearest tangents (`triode_model.expected_grid_V`) puts the curve through that point at another voltage,
-        farther away than GRID_DOUBT of the grid step between those tangents."""
-        expected = expected_grid_V(line=self._line(), points=points, plate_V=plate_V)
-        if expected is None or abs(grid_V - expected.grid_V) <= max(GRID_DOUBT * expected.step_V, GRID_DOUBT_LEAST):
-            return None
-
-        return STR.GRID_VOLTAGE_DOUBT.format(
-                expected=STR.scaled(expected.grid_V, STR.UNIT_VOLT),
-                entered=STR.scaled(grid_V, STR.UNIT_VOLT))
 
     def _ask_voltage(
             self,
@@ -879,7 +834,7 @@ class GridTool:
         plate_V, slope = self.center, self._slope()
         assert plate_V is not None and slope is not None
         points = self._points()
-        answer = self._ask(
+        answer = self._ask_voltage(
                 plate_V=plate_V,
                 points=points,
                 default="",
