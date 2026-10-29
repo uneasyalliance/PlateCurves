@@ -543,9 +543,6 @@ class MainWindow(QMainWindow):
     def remove_operating_point(self) -> None:
         self.mode.remove_operating_point()
 
-    def toggle_grid_labels(self) -> None:
-        self.mode.toggle_grid_labels()
-
     def remove_grid_tangents(self) -> None:
         self.mode.remove_grid_tangents()
 
@@ -557,9 +554,6 @@ class MainWindow(QMainWindow):
 
     def cancel_marking_grid(self) -> None:
         self.mode.cancel_marking_grid()
-
-    def toggle_axes_visible(self) -> None:
-        self.mode.toggle_axes_visible()
 
     def _show_context_menu(self, global_pos: QPoint) -> None:
         """Right-click menu, available anywhere on the image; the mode says what is in it."""

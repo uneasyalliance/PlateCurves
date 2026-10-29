@@ -79,10 +79,6 @@ class ElectricalLimit:
         return STR.LIMIT_REMOVE.format(name=self.name)
 
     @property
-    def show_text(self) -> str:
-        return STR.LIMIT_SHOW.format(name=self.name, noun=self.noun)
-
-    @property
     def hide_text(self) -> str:
         return STR.LIMIT_HIDE.format(name=self.name, noun=self.noun)
 

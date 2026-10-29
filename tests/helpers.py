@@ -54,10 +54,10 @@ class Checks:
 
 
 def limit_text(command, key):
-    """The wording of a limit menu command ("remove", "show", "hide", "show_label") for the limit
+    """The wording of a limit menu command ("remove", "hide", "show_label") for the limit
     `key` ("power", "voltage", "current"), built from the `STR` templates."""
     name = {"power": STR.LIMIT_POWER_NAME, "voltage": STR.LIMIT_VOLTAGE_NAME, "current": STR.LIMIT_CURRENT_NAME}[key]
     noun = STR.LIMIT_NOUN_CURVE if key == "power" else STR.LIMIT_NOUN_LINE
-    template = {"remove": STR.LIMIT_REMOVE, "show": STR.LIMIT_SHOW,
+    template = {"remove": STR.LIMIT_REMOVE,
                 "hide": STR.LIMIT_HIDE, "show_label": STR.LIMIT_SHOW_LABEL}[command]
     return template.format(name=name, noun=noun)

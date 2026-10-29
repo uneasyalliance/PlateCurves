@@ -202,8 +202,8 @@ def opened():
 
 h = make(Document(axes=replace(cal), limits=limits(voltage=200.0)))
 entries = h.mode.graph_menu_entries()
-check([e.text for e in entries if e][:2] == [STR.AXES_MENU, STR.VISIBILITY_MENU], "the Graph menu item")
-check(entries[1].slot is not None and not entries[1].items, "a plain item that opens the panel")
+check([e.text for e in entries if e][0] == STR.VISIBILITY_MENU, "the Graph menu item")
+check(entries[0].slot is not None and not entries[0].items, "a plain item that opens the panel")
 check(h.mode.activity() is Activity.IDLE, "idle before")
 
 h, p = opened()

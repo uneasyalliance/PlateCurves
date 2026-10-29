@@ -8,7 +8,7 @@ from dataclasses import replace
 
 from qt_stubs import MSGS, FakeImage, QFileDialog, QMessageBox
 
-from helpers import limits, limit_text
+from helpers import limits
 
 from pcg import STR
 import pcg.files as files
@@ -253,7 +253,7 @@ m._load_line_menu = Menu("draw")
 m._open_acts = [Act(), Act()]
 m._recent_menu = Menu("recent")
 for name in ("save", "save_as", "save_template", "close", "draw_off", "clear_load_line", "select_operating",
-             "operating_by_parameters", "remove_operating", "grid_labels", "remove_grid", "mark_grid",
+             "operating_by_parameters", "remove_operating", "remove_grid", "mark_grid",
              "done_grid", "cancel_grid"):
     setattr(m, f"_{name}_act", Act())
 
@@ -276,35 +276,23 @@ assert present(ModeId.EMPTY) == ["file", "help"] and m._graph_menu.entries == []
 assert present(ModeId.GRAPH) == ["file", "graph", "view", "help"]  # the Load Line menu needs axes
 assert present(ModeId.GRAPH, axes=True) == ["file", "graph", "load_line", "view", "help"]
 present(ModeId.GRAPH)  # no axes yet: only "Define axes"; the limits are grayed out
-assert graph_texts() == [
-    STR.AXES_DEFINE, "--", STR.LIMITS_EDIT, limit_text("show", "power"), limit_text("show", "voltage"),
-    limit_text("show", "current")]
-assert [e.enabled for e in m._graph_menu.entries if e] == [True] + [False] * 4
+assert graph_texts() == [STR.AXES_DEFINE, "--", STR.LIMITS_EDIT]
+assert [e.enabled for e in m._graph_menu.entries if e] == [True, False]
 assert m._load_line_menu.act.enabled is False and m._load_line_menu.act.visible is False
 assert m._draw_off_act.visible is True
 present(ModeId.GRAPH, axes=True, limits=limits(power=2.0, hidden=("power",)))
 assert graph_texts() == [
-    STR.AXES_MENU, STR.VISIBILITY_MENU, "--", STR.LIMITS_EDIT,
-    limit_text("show", "power"), limit_text("show", "voltage"),
-    limit_text("show", "current"), "--", STR.LABELS_ALL_BACKGROUNDS]
-power_show = m._graph_menu.entries[4]
-assert (power_show.enabled, power_show.checked) == (True, False)  # defined, but hidden
-voltage_show = m._graph_menu.entries[5]
-assert (voltage_show.enabled, voltage_show.checked) == (False, True)  # not defined: grayed out
-assert m._graph_menu.entries[3].enabled is True  # Electrical limits...
+    STR.VISIBILITY_MENU, "--", STR.LIMITS_EDIT, "--", STR.LABELS_ALL_BACKGROUNDS]
+assert m._graph_menu.entries[2].enabled is True  # Electrical limits...
 assert m._load_line_menu.act.enabled and m._load_line_menu.act.visible and m._draw_off_act.visible is False
 assert m._clear_load_line_act.enabled is False  # there is no load line to clear
-present(ModeId.GRAPH, axes=True, axes_visible=False)
-axes_items = m._graph_menu.entries[0].items  # the lines, the numbers and the labels
-assert graph_texts()[0] == STR.AXES_MENU and [e.checked for e in axes_items] == [False, False, False]
-assert [e.text for e in axes_items] == [STR.AXES_LINES, STR.AXES_NUMBERS, STR.AXES_LABELS]
 present(ModeId.GRAPH, axes=True, load_line=LoadLine.constant_current(current_ma=1.0))
 assert m._clear_load_line_act.enabled is True
 operating_acts = (m._select_operating_act, m._operating_by_parameters_act, m._remove_operating_act)
 assert tuple(a.enabled for a in operating_acts) == (True, False, False)
 present(ModeId.GRAPH, axes=True, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0))
 assert tuple(a.enabled for a in operating_acts) == (True, False, False)  # (by parameters needs 2 grid tangents)
-assert (m._grid_labels_act.visible, m._remove_grid_act.enabled) == (False, False)  # no grid tangents
+assert m._remove_grid_act.enabled is False  # no grid tangents
 gridded = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
 gridded.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.25)]
 present(ModeId.GRAPH, axes=True, load_line=gridded)
@@ -314,13 +302,9 @@ present(ModeId.GRAPH, axes=True, load_line=gridded)
 assert m._operating_by_parameters_act.enabled is True
 del gridded.grid_tangents[1]
 present(ModeId.GRAPH, axes=True, load_line=gridded)
-# (the labels are shown by default)
-assert (m._grid_labels_act.visible, m._grid_labels_act.checked, m._remove_grid_act.enabled) == (True, True, True)
-gridded.grid_labels_shown = False
-present(ModeId.GRAPH, axes=True, load_line=gridded)
-assert m._grid_labels_act.checked is False
-assert STR.AXES_DEFINE not in graph_texts() and graph_texts()[0] == STR.AXES_MENU  # axes can't be defined here
-assert m._graph_menu.entries[3].enabled is True  # the limits can be defined here too
+assert m._remove_grid_act.enabled is True
+assert STR.AXES_DEFINE not in graph_texts() and graph_texts()[0] == STR.VISIBILITY_MENU  # axes can't be defined here
+assert m._graph_menu.entries[2].enabled is True  # the limits can be defined here too
 present(ModeId.GRAPH, axes=True)
 assert m._clear_load_line_act.enabled is False
 assert not any(a.enabled for a in operating_acts)

@@ -172,27 +172,21 @@ check(has(problems_after(lambda l: l["grid_tangents"][1].update(grid_V=1.0)), "g
 check(has(problems_after(lambda l: l["grid_tangents"].reverse()), "plate voltages must increase"), "reversed")
 check(has(problems_after(lambda l: l["grid_tangents"].append(dict(l["grid_tangents"][2]))), "increase"), "same place")
 
-# ---- the commands: show or hide the labels, remove the points
+# ---- the commands: remove the points
 status = []
 host = types.SimpleNamespace(
     doc=Document(axes=cal, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)),
     commit=lambda message=None: status.append(message))
 tool = LoadLineTool(host)
-tool.toggle_grid_labels()
 tool.remove_grid_tangents()
 check(status == [] and host.doc.load_line.grid_labels_shown is True, "nothing to do without points")
 host.doc.load_line.grid_tangents = list(points)
-tool.toggle_grid_labels()
-check(host.doc.load_line.grid_labels_shown is False and status[-1] is None, "hidden")
-tool.toggle_grid_labels()
-check(host.doc.load_line.grid_labels_shown is True and status[-1] is None, "shown")
-tool.toggle_grid_labels()
+host.doc.load_line.grid_labels_shown = False
 tool.remove_grid_tangents()
 check(host.doc.load_line.grid_tangents == [] and host.doc.load_line.grid_labels_shown is True, "removed: default again")
 check(status[-1] == STR.GRID_MSG_REMOVED, "removed message")
 host.doc.load_line = None
-tool.toggle_grid_labels()
 tool.remove_grid_tangents()  # no load line: nothing happens
-check(len(status) == 4, "no load line, no commands")
+check(len(status) == 1, "no load line, no commands")
 
 check.finish()

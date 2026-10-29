@@ -6,7 +6,7 @@ import tempfile
 import types
 from dataclasses import replace
 
-from helpers import limits, limit_text
+from helpers import limits
 from qt_stubs import MSGS, FakeImage, PF, QFileDialog, QMessageBox
 
 import pcg.main_window as mw
@@ -294,8 +294,6 @@ assert POWER.value(w.doc) == 12.5 and w.f.status[-1] == STR.LIMIT_MSG_SET.format
         description="Max plate dissipation curve", value=STR.watts(12.5))
 w.toggle_limit_visible(POWER)
 assert not POWER.visible(w.doc) and w.f.status[-1] != "Max plate dissipation curve hidden."
-w.toggle_axes_visible()
-assert not w.doc.axes.visible and w.doc.axes.numbers_visible
 w.remove_limit(POWER)
 assert POWER.value(w.doc) is None and POWER.visible(w.doc)
 w = make_window(S.GRAPH)  # the same commands with a load line present
@@ -348,17 +346,13 @@ def menu(mode_id, axes, pw=False, at=(200, 200), axes_visible=True, power_visibl
 
 
 level = AC(ox=50, oy=400, angle=0, x_len=300, y_len=350, x0=0, y0=0, x1=300, y1=50)
-GENERAL = [
-    STR.AXES_MENU, STR.VISIBILITY_MENU, "--", STR.LIMITS_EDIT,
-    limit_text("show", "power"), limit_text("show", "voltage"),
-    limit_text("show", "current"), "--", STR.LABELS_ALL_BACKGROUNDS]
+GENERAL = [STR.VISIBILITY_MENU, "--", STR.LIMITS_EDIT, "--", STR.LABELS_ALL_BACKGROUNDS]
 # (without axes there is nothing to label)
-assert menu(S.GRAPH, None)[0] == STR.AXES_DEFINE and len(menu(S.GRAPH, None)) == len(GENERAL) - 3
+assert menu(S.GRAPH, None)[0] == STR.AXES_DEFINE and len(menu(S.GRAPH, None)) == len(GENERAL) - 2
 assert menu(S.GRAPH, level) == [*GENERAL, "--", STR.LABEL_ADD]
-assert menu(S.GRAPH, level, pw=True)[:5] == [
-    STR.AXES_MENU, STR.VISIBILITY_MENU, "--", STR.LIMITS_EDIT, limit_text("show", "power")]
+assert menu(S.GRAPH, level, pw=True)[:3] == [STR.VISIBILITY_MENU, "--", STR.LIMITS_EDIT]
 assert menu(S.GRAPH, level, axes_visible=False, power_visible=False,
-        pw=True)[0] == STR.AXES_MENU
+        pw=True)[0] == STR.VISIBILITY_MENU
 # on an axis point: only the commands for that point
 assert menu(S.GRAPH, level, at=(60, 395)) == [STR.AXIS_EDIT.format(name=STR.AXIS_POINT_ORIGIN),
         STR.AXIS_SELECT_NEW.format(name=STR.AXIS_POINT_ORIGIN)]

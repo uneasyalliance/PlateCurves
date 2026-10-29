@@ -332,15 +332,6 @@ class LoadLineTool:
         self.host.commit(message=STR.OPERATING_MSG_REMOVED)
 
     # ---- the grid tangents
-    def toggle_grid_labels(self) -> None:
-        """Show or hide the grid tangent labels next to the ticks."""
-        line = self._line()
-        if line is None or not line.grid_tangents:
-            return
-
-        line.grid_labels_shown = not line.grid_labels_shown
-        self.host.commit()
-
     def remove_grid_tangents(self) -> None:
         """Remove every grid tangent."""
         line = self._line()

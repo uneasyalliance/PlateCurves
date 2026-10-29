@@ -63,8 +63,6 @@ class MenuState:
     select_operating_point: bool = False  # Load Line > Select operating point
     set_operating_by_parameters: bool = False  # Load Line > Set operating point by parameters (2+ grid tangents)
     remove_operating_point: bool = False
-    grid_labels: bool = False  # Load Line > Show grid tangent labels is there (the line has grid tangents)
-    grid_labels_checked: bool = False  # ... and checked
     remove_grid_tangents: bool = False  # Load Line > Remove grid tangents
     mark_grid: bool = False  # Load Line > Mark grid tangents... is there (a load line exists, nothing is being marked)
     done_grid: bool = False  # Done marking is enabled (there are enough points) ...
@@ -187,12 +185,6 @@ class EmptyMode:
     def start_define_axes(self) -> None:
         pass
 
-    def toggle_axes_visible(self) -> None:
-        pass
-
-    def toggle_axis_numbers(self) -> None:
-        pass
-
     def edit_visibility(self) -> None:
         pass
 
@@ -230,9 +222,6 @@ class EmptyMode:
         pass
 
     def remove_operating_point(self) -> None:
-        pass
-
-    def toggle_grid_labels(self) -> None:
         pass
 
     def remove_grid_tangents(self) -> None:
@@ -319,8 +308,6 @@ class GraphMode(EmptyMode):
                 select_operating_point=commands and shown and chosen,
                 set_operating_by_parameters=commands and shown and chosen and operating_params.available(line),
                 remove_operating_point=commands and line is not None and line.operating_point_plate_V is not None,
-                grid_labels=commands and tangents,
-                grid_labels_checked=commands and tangents and line is not None and line.grid_labels_shown,
                 remove_grid_tangents=commands and tangents,
                 mark_grid=commands,
                 marking_grid=self.grid_tool.state is GridState.MARKING,
@@ -379,32 +366,19 @@ class GraphMode(EmptyMode):
         return self.load_lines.operating_tooltip(here) or self._voltage_current_tooltip_text(scene_pt)
 
     def _axes_entries(self) -> list[MenuEntry]:
-        """The Graph menu item for the axes: Define until they are defined, then the submenu "Axes" with a checkable
-        item each for the lines, the numbers and the labels (the titles)."""
+        """The Graph menu item for the axes: Define until they are defined, then "Visibility..."."""
         d = self.host.doc
         if d.axes is None:
             return [MenuEntry(STR.AXES_DEFINE, self.start_define_axes)]
 
-        return [MenuEntry(
-                STR.AXES_MENU,
-                None,
-                items=(MenuEntry(STR.AXES_LINES, self.toggle_axes_visible, checked=d.axes.visible),
-                       MenuEntry(STR.AXES_NUMBERS, self.toggle_axis_numbers, checked=d.axes.numbers_visible),
-                       MenuEntry(STR.AXES_LABELS, self.toggle_axis_titles, checked=d.axes.titles_visible))),
-                MenuEntry(STR.VISIBILITY_MENU, self.edit_visibility)]
+        return [MenuEntry(STR.VISIBILITY_MENU, self.edit_visibility)]
 
     def graph_menu_entries(self) -> list[MenuEntry | None]:
-        """The Graph menu: the axes item, then "Electrical limits..." with a checkable Show item for each limit (grayed
-        out until it is defined), then the label backgrounds, in groups separated by lines."""
+        """The Graph menu: the axes item ("Visibility..."), then "Electrical limits...", then the label backgrounds, in
+        groups separated by lines."""
         d = self.host.doc
         groups = [group for group in (self._axes_entries(),) if group]
         limit_entries = [MenuEntry(STR.LIMITS_EDIT, self.edit_limits, enabled=d.axes is not None)]
-        for limit in ELECTRICAL_LIMITS:
-            limit_entries.append(MenuEntry(
-                    limit.show_text,
-                    lambda limit=limit: self.toggle_limit_visible(limit),
-                    enabled=limit.value(d) is not None,
-                    checked=limit.visible(d)))
         groups.append(limit_entries)
         if d.axes is not None:
             groups.append([self._label_backgrounds_entry()])
@@ -544,24 +518,6 @@ class GraphMode(EmptyMode):
                         lambda: self.toggle_label_shown(ref),
                         checked=labels.is_shown(doc=self.host.doc, ref=ref)),
                 MenuEntry(limit.remove_text, lambda: self.remove_limit(limit))]
-
-    def toggle_axes_visible(self) -> None:
-        """Show or hide the two axis lines (with their tick marks)."""
-        axes = self.host.doc.axes
-        if axes is None:
-            return
-
-        axes.visible = not axes.visible
-        self.host.commit()
-
-    def toggle_axis_numbers(self) -> None:
-        """Show or hide the tick numbers."""
-        axes = self.host.doc.axes
-        if axes is None:
-            return
-
-        axes.numbers_visible = not axes.numbers_visible
-        self.host.commit()
 
     def edit_visibility(self) -> None:
         """Open the visibility panel (see visibility_tool.py): show or hide groups and items of the overlay, live."""
@@ -847,11 +803,6 @@ class GraphMode(EmptyMode):
             entries.append(MenuEntry(STR.MENU_GRID_ADD, lambda: grid.start_add(here)))
         else:
             entries.append(MenuEntry(STR.MENU_GRID_ADD, lambda: grid.start_add(here)))
-            entries.append(
-                    MenuEntry(
-                            STR.MENU_GRID_LABELS,
-                            self.toggle_grid_labels,
-                            checked=line.grid_labels_shown))
 
         entries.append(
                 MenuEntry(
@@ -889,9 +840,6 @@ class GraphMode(EmptyMode):
 
     def remove_operating_point(self) -> None:
         self.load_lines.remove_operating_point()
-
-    def toggle_grid_labels(self) -> None:
-        self.load_lines.toggle_grid_labels()
 
     def remove_grid_tangents(self) -> None:
         self.load_lines.remove_grid_tangents()

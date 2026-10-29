@@ -110,20 +110,10 @@ def graph(mode_id, **kw):
 
 
 assert make_host(S.EMPTY).mode.graph_menu_entries() == []
-shows_gone = [(limit_text("show", key), False, True) for key in ("power", "voltage", "current")]
-assert graph(S.GRAPH, axes=None) == [(STR.AXES_DEFINE, True, None), None, (STR.LIMITS_EDIT, False, None), *shows_gone]
+assert graph(S.GRAPH, axes=None) == [(STR.AXES_DEFINE, True, None), None, (STR.LIMITS_EDIT, False, None)]
 assert graph(S.GRAPH) == [
-    (STR.AXES_MENU, True, None), (STR.VISIBILITY_MENU, True, None), None,
-    (STR.LIMITS_EDIT, True, None), *shows_gone, None,
+    (STR.VISIBILITY_MENU, True, None), None, (STR.LIMITS_EDIT, True, None), None,
     (STR.LABELS_ALL_BACKGROUNDS, True, None)]
-assert graph(S.GRAPH, limits=limits(power=2.0, hidden=("power",)), axes_visible=False) == [
-    (STR.AXES_MENU, True, None), (STR.VISIBILITY_MENU, True, None), None, (STR.LIMITS_EDIT, True, None),
-    (limit_text("show", "power"), True, False), *shows_gone[1:], None, (STR.LABELS_ALL_BACKGROUNDS, True, None)]
-axes_menu = make_host(S.GRAPH).mode.graph_menu_entries()[0]  # the submenu: lines, numbers, labels (all checked)
-assert axes_menu.slot is None and [(e.text, e.enabled, e.checked) for e in axes_menu.items] == [
-    (STR.AXES_LINES, True, True), (STR.AXES_NUMBERS, True, True), (STR.AXES_LABELS, True, True)]
-hidden_menu = make_host(S.GRAPH, axes_visible=False).mode.graph_menu_entries()[0]
-assert [e.checked for e in hidden_menu.items] == [False, False, False]
 print("menu states: ok")
 
 # Graph > Change all labels background: a submenu with the three backgrounds
@@ -331,10 +321,6 @@ h.mode.context_menu_entries(FAR)[0].slot()  # both titles together
 assert h.doc.axes.titles_visible is False and len(h.committed) == 4
 h.mode.toggle_axis_titles()
 assert h.doc.axes.titles_visible is True and len(h.committed) == 5
-h.mode.toggle_axis_numbers()
-assert h.doc.axes.numbers_visible is False and h.doc.axes.visible and h.doc.axes.titles_visible
-h.mode.toggle_axis_numbers()
-assert h.doc.axes.numbers_visible is True
 h = labeled()  # a label wins over an axis point too
 h.label_under = X_TITLE_LABEL
 h.mode.axis_tool.axis_point_near = lambda pos: "x"
@@ -373,7 +359,7 @@ assert texts(entries) == [limit_text("hide", "voltage"), limit_text("show_label"
         limit_text("remove", "voltage")]
 assert entries[1].checked is True
 far_menu = h.mode.context_menu_entries((volts_line[0] + 12, 20.0))  # too far from the line: the general menu
-assert [e.text if e else None for e in far_menu][:3] == [STR.AXES_MENU, STR.VISIBILITY_MENU, None]
+assert [e.text if e else None for e in far_menu][:2] == [STR.VISIBILITY_MENU, None]
 on_current = (30.0, cal.to_image(volts=0, ma=50)[1] - 2)
 assert texts(h.mode.context_menu_entries(on_current)) == [
     limit_text("hide", "current"), limit_text("show_label", "current"), limit_text("remove", "current")]
@@ -385,7 +371,7 @@ h.mode.context_menu_entries(on_voltage)[1].slot()
 assert VOLTAGE.visibility(h.doc) is Visibility.SHOWN
 h.mode.context_menu_entries(on_voltage)[0].slot()  # hide the line (and with it the label)
 assert VOLTAGE.visibility(h.doc) is Visibility.HIDDEN and h.committed[-1] is None
-assert texts(h.mode.context_menu_entries(on_voltage))[0] == STR.AXES_MENU  # a hidden line isn't there to click
+assert texts(h.mode.context_menu_entries(on_voltage))[0] == STR.VISIBILITY_MENU  # a hidden line isn't there to click
 h.mode.toggle_limit_visible(VOLTAGE)  # shown again with its label
 assert VOLTAGE.visibility(h.doc) is Visibility.SHOWN
 h.mode.context_menu_entries(on_current)[2].slot()
@@ -549,8 +535,6 @@ h.mode.remove_limit(VOLTAGE)
 assert VOLTAGE.value(h.doc) is None and VOLTAGE.visible(h.doc) and h.committed[-1] == "Max plate voltage line removed."
 h.mode.remove_limit(CURRENT)  # not defined: nothing
 assert len(h.committed) == 3
-h.mode.toggle_axes_visible()
-assert not h.doc.axes.visible
 h = make_host(S.GRAPH)  # (axes that are already defined are not defined again)
 calls.clear()
 h.mode.start_define_axes()
