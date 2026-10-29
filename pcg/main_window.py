@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 
 from . import STR
 from .constants import VERSION, WINDOW_FRAME_HEIGHT
+from .data_paths import existing_folder
 from .dialogs import show_help_table
 from .document import Document
 from .electrical_limits import ElectricalLimit
@@ -380,7 +381,7 @@ class MainWindow(QMainWindow):
             path, _ = QFileDialog.getOpenFileName(
                     self,
                     kind.open_title,
-                    "",
+                    existing_folder(kind.key),
                     kind.open_filter)
         if not path:
             return

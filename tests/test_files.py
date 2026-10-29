@@ -24,6 +24,9 @@ from pcg.mode_id import ModeId
 
 Btn = QMessageBox.StandardButton
 tmp = tempfile.mkdtemp()
+import pcg.data_paths as data_paths  # noqa: E402
+
+data_paths.APP_DIR = tmp  # (the default folders are made under the temporary folder, not in the project)
 cal = AC(ox=10, oy=70, angle=2.5, x_len=80, y_len=65, x0=0, y0=0, x1=400, y1=100)
 png = os.path.join(tmp, "g.png")
 open(png, "wb").write(b"fakeimage")
@@ -84,6 +87,7 @@ assert asked == [(STR.KIND_TEMPLATE_SAVE, "d.pcg_tmpl", STR.KIND_TEMPLATE_FILTER
 QFileDialog.result = os.path.join(tmp, "new")  # the extension is added; a new name needs no question
 asked.clear()
 assert files.ask_save_path(parent=None, kind=GRAPH_FILE, default="") == os.path.join(tmp, "new.pcg") and len(asked) == 1
+assert asked[0][1] == data_paths.data_folder("graph") and os.path.isdir(asked[0][1]), "starts in data/graphs, made"
 QFileDialog.result = os.path.join(tmp, "a")  # a.pcg_tmpl exists: asked before replacing
 for answer, expected in ((Btn.No, None), (Btn.Yes, os.path.join(tmp, "a.pcg_tmpl"))):
     QMessageBox.answer = answer

@@ -108,7 +108,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
 
 ## Structure (top to bottom)
 `plate_curve_grapher.py` -> `pcg.app.main()`. Modules in `pcg/`:
-- Qt-free (tested without PySide6): `constants`, `mode_id` (ModeId enum: EMPTY, GRAPH), `idle_hint` (the hint for what to do next), `activity` (`Activity`, `AllowedOperations`, `allowed_operations`: what may be done now), `filekinds` (FileKind table,
+- Qt-free (tested without PySide6): `constants`, `mode_id` (ModeId enum: EMPTY, GRAPH), `idle_hint` (the hint for what to do next), `activity` (`Activity`, `AllowedOperations`, `allowed_operations`: what may be done now), `data_paths` (the default data folders and the short form of paths in files), `filekinds` (FileKind table,
   `kind_for_path`), `axis_calibration` (`axis_directions`, `AxisCalibration` with `with_origin_at` /
   `with_x_end_at` / `with_y_end_at`, `nearest_axis_point`, `axes_acceptable`), `electrical_limits` (the
   `ELECTRICAL_LIMITS` table: max power, voltage, current), `free_label` (the user's own labels), `visibility_items` (the visibility panel's tree, rows and states, Qt-free), `visibility_panel` (its checkboxes in the side panel) and `visibility_tool` (the session: live apply, OK / Cancel), `label_drag` (press-and-hold label moving), `operating_drag` (press-and-hold dragging of the operating point's dot), `grid_rules`

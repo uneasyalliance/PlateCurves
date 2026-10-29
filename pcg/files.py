@@ -14,7 +14,8 @@ from PySide6.QtWidgets import QFileDialog, QMessageBox, QWidget
 from .aliases import JsonDict
 from .document import Document, file_sha256
 from .file_validation import validate_document
-from .filekinds import FileKind
+from .data_paths import make_folder, resolve
+from .filekinds import IMAGE_FILE, FileKind
 
 from . import STR
 
@@ -65,7 +66,7 @@ def _load_referenced_image(parent: QWidget, data: JsonDict) -> ReferencedImage |
     check it against the stored checksum.
     Returns a ReferencedImage, or None if the image is missing or the checksum differs
     (the user has been told). Raises OSError / ValueError for unreadable files."""
-    stored = str(data["image_path"])
+    stored = resolve(str(data["image_path"]), IMAGE_FILE.key)
     expected = str(data["image_sha256"])
     if not os.path.isfile(stored):
         QMessageBox.warning(parent, STR.IMAGE_NOT_FOUND_TITLE, STR.IMAGE_NOT_FOUND.format(path=stored))
@@ -176,6 +177,8 @@ def ask_save_path(parent: QWidget, kind: FileKind, default: str) -> str | None:
     """Ask for the name to save a file of this kind under (`default` is offered first), warning
     before replacing an existing file. Returns the path (with the extension added if it was left
     off), or None if cancelled."""
+    if not default:
+        default = make_folder(kind.key)  # (the first save makes the default folder)
     path, _ = QFileDialog.getSaveFileName(
             parent,
             kind.save_title,

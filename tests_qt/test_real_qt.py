@@ -48,6 +48,9 @@ from pcg.mode_id import ModeId  # noqa: E402
 app = QApplication.instance() or QApplication(sys.argv)
 QTimer.singleShot(60_000, lambda: (print("TIMEOUT: the test hung"), os._exit(2)))
 tmp = tempfile.mkdtemp()
+import pcg.data_paths as data_paths  # noqa: E402
+
+data_paths.APP_DIR = tmp  # (default folders go under the temporary folder, not the project)
 
 # ---- nothing may wait for the user
 boxes = []

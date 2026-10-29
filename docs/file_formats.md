@@ -12,11 +12,19 @@
 - File > Save / Save As write a `.pcg`; File > Save as Template... (`MainWindow.save_as_template`) asks for a
   `.pcg_tmpl` name and writes the whole document as a template without changing the document: it stays the graph it
   was (same title, same modified flag), and its `base_template` becomes the template. A graph needs no load line to be
-  saved. Templates and graphs stay in the folder the user chooses (a sub-directory of Documents may become the default
-  later).
+  saved. Templates and graphs may be saved in any folder the user chooses (the dialog starts in the default folders below).
 - Axes are required: `validate_document` rejects a file with no / null `axes` ("the file has no axis definitions"),
   and a graph without axes can't be saved (Save, Save As and Save as Template are grayed out). `GraphMode` itself works
   without axes (a freshly imported image has none).
+- Default folders (`pcg/data_paths.py`, Qt-free): `data/images`, `data/templates` and `data/graphs` in the folder that
+  holds `plate_curve_grapher.py` (`APP_DIR`; not the shell's current directory). `image_path` and `template_path` are
+  written as the bare file name when the file is directly in its default folder, else as a full path. Reading: a full
+  path is used as it is, a bare name is looked up in the default folder of its kind, and a relative path with a folder
+  part (`scans/a.png`) is taken from `APP_DIR` (the program never writes one; it allows hand-edited files). In the
+  program, `Document.image_path` and `base_template` are always full paths: `Document.to_dict` shortens
+  (`stored_form`) and `from_dict` / `files._load_referenced_image` resolve (`resolve`). Old files with full paths load
+  unchanged. The Open dialogs start in the default folder of the kind if it exists; a Save dialog with no file name
+  yet starts in it, and makes it first. The recent files list keeps full paths.
 - Files are written as standard indented JSON (`json.dump(..., indent=2)` plus a final newline), not in the project's
   own code layout style; the reader ignores whitespace.
 - Required: `format`, `version`, `image_path`, `image_sha256`, `axes`. Everything else defaults to the

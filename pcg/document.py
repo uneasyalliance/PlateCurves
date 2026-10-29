@@ -8,9 +8,10 @@ from dataclasses import dataclass, field, replace
 from .aliases import JsonDict
 from .axis_calibration import AxisCalibration
 from .constants import VERSION
+from .data_paths import resolve, stored_form
 from .display import Background
 from .electrical_limits import ELECTRICAL_LIMITS, DefinedLimit
-from .filekinds import FileKind
+from .filekinds import IMAGE_FILE, TEMPLATE_FILE, FileKind
 from .free_label import FreeLabel
 from .load_line_model import LoadLine
 
@@ -67,13 +68,14 @@ class Document:
         data: JsonDict = {
                 "format": kind.format,
                 "version": VERSION,
-                "image_path": self.image_path,
+                "image_path": stored_form(self.image_path, IMAGE_FILE.key),
                 "image_sha256": self.image_sha256,
                 "axes": self.axes.to_dict() if self.axes else None}
         for limit in ELECTRICAL_LIMITS:
             defined = limit.defined(self)
             data[limit.file_key] = limit.to_dict(defined) if defined else None
-        data["template_path"] = self.base_template  # the template this graph is based on
+        template = self.base_template  # the template this graph is based on
+        data["template_path"] = None if template is None else stored_form(template, TEMPLATE_FILE.key)
         data["load_line"] = self.load_line.to_dict() if self.load_line else None
         if self.free_labels:
             data["labels"] = [label.to_dict() for label in self.free_labels]
@@ -103,9 +105,11 @@ class Document:
             base_template = os.path.abspath(path)  # graphs made from the template are based on it
         else:
             base_template = data.get("template_path", default.base_template)
+            if base_template is not None:
+                base_template = resolve(base_template, TEMPLATE_FILE.key)
 
         return cls(
-                image_path=data["image_path"],
+                image_path=resolve(data["image_path"], IMAGE_FILE.key),
                 image_sha256=data["image_sha256"],
                 axes=axes,
                 limits=limits,
