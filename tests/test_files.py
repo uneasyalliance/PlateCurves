@@ -27,7 +27,7 @@ tmp = tempfile.mkdtemp()
 import pcg.data_paths as data_paths  # noqa: E402
 
 data_paths.APP_DIR = tmp  # (the default folders are made under the temporary folder, not in the project)
-cal = AC(ox=10, oy=70, angle=2.5, x_len=80, y_len=65, x0=0, y0=0, x1=400, y1=100)
+cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=2.5, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
 png = os.path.join(tmp, "g.png")
 open(png, "wb").write(b"fakeimage")
 
@@ -134,9 +134,9 @@ assert last_msg()[0] == STR.CHECKSUM_FAILURE_TITLE and file_sha256(png) in last_
 upper = load(TEMPLATE_FILE, dict(good, image_sha256=file_sha256(png).upper()))
 assert upper is not None and upper[0].image_sha256 == file_sha256(png)
 graph = Document(image_path=png, image_sha256=file_sha256(png), axes=cal,
-                 load_line=LoadLine.constant_current(current_ma=4.0))
+                 load_line=LoadLine.constant_current(current_mA=4.0))
 g, _ = load(GRAPH_FILE, graph.to_dict(GRAPH_FILE))
-assert g.load_line == LoadLine.constant_current(current_ma=4.0)
+assert g.load_line == LoadLine.constant_current(current_mA=4.0)
 MSGS.clear()
 try:
     raise RuntimeError("boom")
@@ -264,7 +264,7 @@ for name in ("save", "save_as", "save_template", "close", "draw_off", "clear_loa
 
 def present(mode_id, axes=None, can_save=True, axes_visible=True, **doc_kw):
     """Show the menus the mode of this mode asks for."""
-    shown = dict(visible=axes_visible, numbers_visible=axes_visible, titles_visible=axes_visible)
+    shown = dict(lines_visible=axes_visible, numbers_visible=axes_visible, titles_visible=axes_visible)
     doc = Document(axes=replace(cal, **shown) if axes else None, **doc_kw)
     host = types.SimpleNamespace(doc=doc, image=object(), view=None, scene=None)
     mode = mode_for(mode_id, host)
@@ -289,14 +289,14 @@ assert graph_texts() == [STR.VISIBILITY_MENU, STR.LIMITS_EDIT, STR.LABELS_ALL_BA
 assert m._graph_menu.entries[1].enabled is True  # Electrical limits...
 assert m._load_line_menu.act.enabled and m._load_line_menu.act.visible and m._draw_off_act.visible is False
 assert m._clear_load_line_act.enabled is False  # there is no load line to clear
-present(ModeId.GRAPH, axes=True, load_line=LoadLine.constant_current(current_ma=1.0))
+present(ModeId.GRAPH, axes=True, load_line=LoadLine.constant_current(current_mA=1.0))
 assert m._clear_load_line_act.enabled is True
 operating_acts = (m._select_operating_act, m._operating_by_parameters_act, m._remove_operating_act)
 assert tuple(a.enabled for a in operating_acts) == (True, False, False)
-present(ModeId.GRAPH, axes=True, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0))
+present(ModeId.GRAPH, axes=True, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0))
 assert tuple(a.enabled for a in operating_acts) == (True, False, False)  # (by parameters needs 2 grid tangents)
 assert m._remove_grid_act.enabled is False  # no grid tangents
-gridded = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
+gridded = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
 gridded.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.25)]
 present(ModeId.GRAPH, axes=True, load_line=gridded)
 assert m._operating_by_parameters_act.enabled is False  # one tangent
@@ -312,7 +312,7 @@ present(ModeId.GRAPH, axes=True)
 assert m._clear_load_line_act.enabled is False
 assert not any(a.enabled for a in operating_acts)
 # grid tangents being marked: only Quit is left in the File menu, the Graph menu is off, Done is shown
-present(ModeId.GRAPH, axes=True, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0))
+present(ModeId.GRAPH, axes=True, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0))
 assert (m._mark_grid_act.visible, m._done_grid_act.visible) == (True, False)
 assert all(act.enabled for act in m._open_acts) and m._recent_menu.act.enabled and m._graph_menu.act.enabled
 m.update(
@@ -345,7 +345,7 @@ m.update(
     can_save=False,
     can_save_as=False)
 assert m._done_grid_act.visible is False and m._cancel_grid_act.visible is False
-present(ModeId.GRAPH, axes=True, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0))
+present(ModeId.GRAPH, axes=True, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0))
 assert all(act.enabled for act in m._open_acts) and m._graph_menu.act.enabled is True  # back to normal
 present(ModeId.GRAPH, axes=True)
 assert m._mark_grid_act.visible is False  # no load line: no Mark item

@@ -9,7 +9,7 @@ from pcg.tube_calc import small_signal
 check = Checks()
 Rk, Ib, Ec = Parameter.CATHODE_RESISTOR, Parameter.PLATE_CURRENT, Parameter.GRID_VOLTAGE
 
-line = LoadLine.resistor(ra_kohm=20.0, b_plus_v=300.0)  # Ib = (300 - Eb) / 20
+line = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)  # Ib = (300 - Eb) / 20
 check(not available(line) and value_range(line, Ec) is None, "no tangents")
 line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=126.0, slope_mA_per_V=0.1)]
 check(not available(line), "one tangent")
@@ -43,7 +43,7 @@ check(volts is not None and 154.0 <= volts <= 200.0 and math.isclose(
     small_signal(line, volts).cathode_resistance_kohm, 0.8), volts)
 
 # a constant current line: no plate current to set; Rk and Ec work
-level = LoadLine.constant_current(current_ma=5.0)
+level = LoadLine.constant_current(current_mA=5.0)
 level.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1),
                        GridTangent(grid_V=-6.0, plate_V=260.0, slope_mA_per_V=0.1)]
 check(value_range(level, Ib) is None and plate_V_for(level, Ib, 5.0) is None, "no current box")
@@ -52,7 +52,7 @@ check(plate_V_for(level, Ec, -4.0) == 180.0 and math.isclose(plate_V_for(level, 
 # a grid voltage that is not negative is refused: the tangents run up to 0 V
 from pcg.operating_params import first_allowed_V, nearest_allowed, refused, zero_grid_V  # noqa: E402
 
-zero = LoadLine.resistor(ra_kohm=20.0, b_plus_v=300.0)
+zero = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
 zero.grid_tangents = [GridTangent(grid_V=1.0, plate_V=100.0, slope_mA_per_V=0.1),
                       GridTangent(grid_V=-3.0, plate_V=180.0, slope_mA_per_V=0.1)]
 # (Ec = 1 - 4 (Eb - 100) / 80 = 0 at 120 V)
@@ -66,7 +66,7 @@ check(math.isclose(plate_V_for(zero, Ec, -1.0), 140.0), "Ec -1 V")
 check(value_range(zero, Rk)[0] > 0 and plate_V_for(zero, Rk, 0.0) is None, "Rk over zero")
 check(plate_V_for(zero, Ib, 9.0) is None and plate_V_for(zero, Ib, 8.5) is not None, "Ib below 9 mA is far enough")
 check(zero_grid_V(line) is None and not refused(line, 10.0), "tangents that don't reach 0 V refuse nothing")
-allpos = LoadLine.resistor(ra_kohm=20.0, b_plus_v=300.0)
+allpos = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
 allpos.grid_tangents = [GridTangent(grid_V=2.0, plate_V=100.0, slope_mA_per_V=0.1),
                         GridTangent(grid_V=1.0, plate_V=180.0, slope_mA_per_V=0.1)]
 check(not available(allpos) and zero_grid_V(allpos) is None, "no negative grid voltage at all")
@@ -74,7 +74,7 @@ check(not available(allpos) and zero_grid_V(allpos) is None, "no negative grid v
 # the span an operating point with a cathode resistor must be in while it can't be calculated
 # (Ra 2 k, Rk 0.1 k, B+ 300 V:
 # Ib = (300 - Eb) / 2.1 mA)
-rk_line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0, rk_kohm=0.1)
+rk_line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0, rk_kohm=0.1)
 span = possible_span(rk_line)
 check(span is not None and span.low == 0.0 and span.high == 300.0, "no tangents: the whole line")
 rk_line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1)]  # r = 2 / 95.2 mA: below Rk
@@ -103,13 +103,13 @@ check(span is not None and span.low == 100.0 and span.high == 300.0, span)
 rk_line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=300.0, slope_mA_per_V=0.1)]  # no plate current: unusable
 span = possible_span(rk_line)
 check(span is not None and span.low == 0.0 and span.high == 300.0, "a tangent at B+ says nothing: the whole line")
-plain = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
+plain = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
 plain.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1)]
-constant = LoadLine.constant_current(current_ma=5.0)
+constant = LoadLine.constant_current(current_mA=5.0)
 check(possible_span(plain) is None and possible_span(constant) is None, "no Rk, no span")
 
 # Rk too small: the tangents run up to 0 V and the solution would have a grid voltage too near it
-zero_line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0, rk_kohm=1e-6)  # (1 milliohm)
+zero_line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0, rk_kohm=1e-6)  # (1 milliohm)
 zero_line.grid_tangents = [GridTangent(grid_V=0.5, plate_V=80.0, slope_mA_per_V=0.1),
                            GridTangent(grid_V=-2.0, plate_V=200.0, slope_mA_per_V=0.1)]
 check(zero_line.operating_V() is None and rk_too_small(zero_line) and possible_span(zero_line) is None,

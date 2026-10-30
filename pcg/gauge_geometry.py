@@ -65,7 +65,7 @@ def clamp(axes: AxisCalibration, theta: float) -> float:
 
 def _scales(axes: AxisCalibration) -> Point:
     """Screen pixels per volt and per milliamp along the two axes (signed)."""
-    return axes.x_len / (axes.x1 - axes.x0), axes.y_len / (axes.y1 - axes.y0)
+    return axes.x_len_px / (axes.x1_V - axes.x0_V), axes.y_len_px / (axes.y1_mA - axes.y0_mA)
 
 
 def slope_of(axes: AxisCalibration, theta: float) -> float:

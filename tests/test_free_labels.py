@@ -21,15 +21,16 @@ from pcg.mode_id import ModeId
 from pcg.modes import mode_for
 
 check = Checks()
-cal = AC(ox=50, oy=400, angle=0, x_len=300, y_len=350, x0=0, y0=0, x1=300, y1=50)
+cal = AC(origin_x_px=50, origin_y_px=400, angle_deg=0, x_len_px=300, y_len_px=350, x0_V=0, y0_mA=0, x1_V=300, y1_mA=50)
 
 # ---- the data and the file
-moved = Placement(dx=3.0, dy=-4.0, background=Background.OPAQUE)
-one = FreeLabel(text="Class A\nstage", x=120.5, y=80.0, placement=moved)
+moved = Placement(dx_px=3.0, dy_px=-4.0, background=Background.OPAQUE)
+one = FreeLabel(text="Class A\nstage", x_px=120.5, y_px=80.0, placement=moved)
 check(FreeLabel.from_dict(one.to_dict()) == one, "a label survives its saved form")
-check(one.with_text("x").text == "x" and one.with_background(Background.TRANSLUCENT).placement.dx == 3.0, "changes")
+check(one.with_text("x").text == "x" and one.with_background(Background.TRANSLUCENT).placement.dx_px == 3.0, "changes")
 
-doc = Document(image_path="/x.png", image_sha256="ab", axes=cal, free_labels=[one, FreeLabel(text="B", x=1.0, y=2.0)])
+doc = Document(image_path="/x.png", image_sha256="ab", axes=cal, free_labels=[one, FreeLabel(text="B", x_px=1.0,
+        y_px=2.0)])
 for kind in (GRAPH_FILE, TEMPLATE_FILE):
     data = json.loads(json.dumps(doc.to_dict(kind)))
     check(validate_document(data, kind) == [] and len(data["labels"]) == 2, f"{kind.key}: written, valid")
@@ -51,12 +52,13 @@ check(problems(labels=None) == [], "null is no labels")
 check(problems(labels=[]) == [], "an empty list")
 check(problems(labels="x") == [STR.FILE_LABELS_LIST], "not a list")
 check(problems(labels=[5]) == [STR.FILE_LABEL_OBJECT.format(index=0)], "not an object")
-check(problems(labels=[{"text": "", "x": 1, "y": 2}]) == [STR.FILE_LABEL_TEXT.format(index=0)], "empty text")
-check(problems(labels=[{"text": 3, "x": 1, "y": 2}]) == [STR.FILE_LABEL_TEXT.format(index=0)], "text that is not text")
-check(problems(labels=[{"text": "a", "x": 1}]) == [STR.FILE_LABEL_POSITION.format(index=0)], "no y")
-check(problems(labels=[{"text": "a", "x": 1, "y": float("inf")}]) == [STR.FILE_LABEL_POSITION.format(index=0)], "inf")
-check(len(problems(labels=[{"text": "a", "x": 1, "y": 2, "background": "pink"}])) == 1, "unknown background")
-check(len(problems(labels=[{"text": "a", "x": 1, "y": 2, "dx": "no"}])) >= 1, "dx not a number")
+check(problems(labels=[{"text": "", "x_px": 1, "y_px": 2}]) == [STR.FILE_LABEL_TEXT.format(index=0)], "empty text")
+check(problems(labels=[{"text": 3, "x_px": 1, "y_px": 2}]) == [STR.FILE_LABEL_TEXT.format(index=0)], "text not text")
+check(problems(labels=[{"text": "a", "x_px": 1}]) == [STR.FILE_LABEL_POSITION.format(index=0)], "no y")
+check(problems(labels=[{"text": "a", "x_px": 1, "y_px": float("inf")}]) == [STR.FILE_LABEL_POSITION.format(index=0)],
+      "inf")
+check(len(problems(labels=[{"text": "a", "x_px": 1, "y_px": 2, "background": "pink"}])) == 1, "unknown background")
+check(len(problems(labels=[{"text": "a", "x_px": 1, "y_px": 2, "dx_px": "no"}])) >= 1, "dx not a number")
 
 # ---- the label references
 ref = free_label(1)
@@ -66,10 +68,10 @@ check(labels.is_shown(doc, ref) and not labels.is_shown(doc, free_label(5)), "sh
 check(labels.free_index(doc, ref) == 1 and labels.free_index(doc, free_label(2)) is None, "its index")
 check(labels.placement(doc, free_label(0)) == one.placement, "its placement")
 labels.set_background(doc, free_label(1), Background.OPAQUE)
-check(doc.free_labels[1].placement.background is Background.OPAQUE and doc.free_labels[1].x == 1.0, "background set")
-labels.set_placement(doc, free_label(1), Placement(dx=9.0, dy=1.0))
-check(doc.free_labels[1].placement.dx == 9.0, "placement set (a drag)")
-labels.set_placement(doc, free_label(9), Placement(dx=9.0))  # (nothing there)
+check(doc.free_labels[1].placement.background is Background.OPAQUE and doc.free_labels[1].x_px == 1.0, "background set")
+labels.set_placement(doc, free_label(1), Placement(dx_px=9.0, dy_px=1.0))
+check(doc.free_labels[1].placement.dx_px == 9.0, "placement set (a drag)")
+labels.set_placement(doc, free_label(9), Placement(dx_px=9.0))  # (nothing there)
 check(len(doc.free_labels) == 2, "no change")
 
 # every label gets the same background, the free ones too
@@ -85,7 +87,7 @@ modes.ask_text = lambda parent, title, prompt, text="": asked.append((title, pro
 
 def make(labels_=()):
     h = types.SimpleNamespace(
-        doc=Document(axes=replace(cal, visible=True), free_labels=list(labels_)), committed=[], scene=None,
+        doc=Document(axes=replace(cal, lines_visible=True), free_labels=list(labels_)), committed=[], scene=None,
         view=types.SimpleNamespace(
             set_picking=lambda on, small_cursor=False: None, viewport_point=lambda x, y: (x, y),
             focus_view=lambda: None, viewport_point_of_global=lambda pos: pos, scene_point_of_global=lambda pos: pos))
@@ -106,7 +108,7 @@ entries[-1].slot()
 check(not h.doc.free_labels and not h.committed, "a cancelled popup adds nothing")
 typed[:] = ["Plate\nvoltage"]
 entries[-1].slot()
-check(h.doc.free_labels == [FreeLabel(text="Plate\nvoltage", x=200.0, y=100.0)] and
+check(h.doc.free_labels == [FreeLabel(text="Plate\nvoltage", x_px=200.0, y_px=100.0)] and
       h.committed == [None], f"added at the click: {h.doc.free_labels}")
 check(asked[-1] == (STR.LABEL_NAME_FREE, STR.LABEL_TEXT_PROMPT, ""), "the popup")
 
@@ -124,7 +126,7 @@ check(h.committed == [None], "edit: the same text is no change")
 typed[:] = ["Anode volts"]
 entries[0].slot()
 check(h.doc.free_labels[0].text == "Anode volts" and h.committed[-1] is None, "edit: changed")
-check(h.doc.free_labels[0].x == 200.0 and h.doc.free_labels[0].placement == Placement(), "and it stays where it is")
+check(h.doc.free_labels[0].x_px == 200.0 and h.doc.free_labels[0].placement == Placement(), "and it stays where it is")
 entries[2].items[0].slot()
 check(h.doc.free_labels[0].placement.background is Background.OPAQUE, "the background menu")
 entries[1].slot()

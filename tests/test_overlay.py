@@ -90,10 +90,14 @@ for name, obj in dict(
     setattr(ov, name, obj)
 
 backgrounds = []  # the background rectangles made (rect, parent)
-level = AC(ox=50, oy=400, angle=0, x_len=300, y_len=350, x0=0, y0=0, x1=300, y1=50)
-tilted = AC(ox=50, oy=400, angle=3.8, x_len=300.67, y_len=337.9, x0=0, y0=0, x1=300, y1=100)
-rotated = AC(ox=200, oy=100, angle=-171.5, x_len=250, y_len=-180, x0=10, y0=-5, x1=-40, y1=25)
-mirrored = AC(ox=50, oy=40, angle=2.0, x_len=300, y_len=-350, x0=0, y0=0, x1=300, y1=50)
+level = AC(origin_x_px=50, origin_y_px=400, angle_deg=0, x_len_px=300, y_len_px=350, x0_V=0, y0_mA=0, x1_V=300,
+        y1_mA=50)
+tilted = AC(origin_x_px=50, origin_y_px=400, angle_deg=3.8, x_len_px=300.67, y_len_px=337.9, x0_V=0, y0_mA=0,
+        x1_V=300, y1_mA=100)
+rotated = AC(origin_x_px=200, origin_y_px=100, angle_deg=-171.5, x_len_px=250, y_len_px=-180, x0_V=10, y0_mA=-5,
+        x1_V=-40, y1_mA=25)
+mirrored = AC(origin_x_px=50, origin_y_px=40, angle_deg=2.0, x_len_px=300, y_len_px=-350, x0_V=0, y0_mA=0, x1_V=300,
+        y1_mA=50)
 
 scene = FakeScene()
 r = ov.OverlayRenderer(scene)
@@ -115,16 +119,16 @@ for label, cal in [("level", level), ("tilted", tilted), ("rotated", rotated), (
     texts = [i for i in r._items if isinstance(i, Text)]
     ex, ey = cal.x_end()
     fx, fy = cal.y_end()
-    assert (round(cal.ox, 2), round(cal.oy, 2), round(ex, 2), round(ey, 2)) in lines, label
-    assert (round(cal.ox, 2), round(cal.oy, 2), round(fx, 2), round(fy, 2)) in lines, label
+    assert (round(cal.origin_x_px, 2), round(cal.origin_y_px, 2), round(ex, 2), round(ey, 2)) in lines, label
+    assert (round(cal.origin_x_px, 2), round(cal.origin_y_px, 2), round(fx, 2), round(fy, 2)) in lines, label
     titles = {t.text: t for t in texts}
     assert STR.AXIS_X_UNITS in titles and STR.AXIS_Y_UNITS in titles, label
     x_title = titles[STR.AXIS_X_UNITS]
-    assert close(x_title.rot, -cal.angle), (label, x_title.rot)  # both titles follow the tilt
-    assert close(titles[STR.AXIS_Y_UNITS].rot, -(90 + cal.angle)), (label, titles[STR.AXIS_Y_UNITS].rot)
+    assert close(x_title.rot, -cal.angle_deg), (label, x_title.rot)  # both titles follow the tilt
+    assert close(titles[STR.AXIS_Y_UNITS].rot, -(90 + cal.angle_deg)), (label, titles[STR.AXIS_Y_UNITS].rot)
     doc.limits = limits(power=5.0)
     assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_power_curve, doc, 5.0)), label
-    for ll in (LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0), LoadLine.constant_current(current_ma=5.0)):
+    for ll in (LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0), LoadLine.constant_current(current_mA=5.0)):
         doc.load_line = ll
         assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_load_line, doc)), (label, ll)
 print("drawing: ok")
@@ -179,7 +183,8 @@ for flags, forced, expected in [
         ((False, False, False), False, None),
         ((False, False, False), True, (True, True, True))]:
     drew.clear()
-    r.redraw(doc=Document(axes=replace(level, visible=flags[0], numbers_visible=flags[1], titles_visible=flags[2])),
+    r.redraw(doc=Document(axes=replace(level, lines_visible=flags[0], numbers_visible=flags[1],
+            titles_visible=flags[2])),
              image=r.image, axes_forced=forced)
     assert drew == ([] if expected is None else [expected]), (flags, forced, drew)
 del r._draw_axes
@@ -224,7 +229,7 @@ real_pen = ov.cosmetic_pen
 ov.cosmetic_pen = lambda color, width: pens.append((color, width)) or real_pen(color=color, width=width)
 real_flat = ov.flat_pen
 ov.flat_pen = lambda color, width: pens.append((color, width)) or real_flat(color=color, width=width)
-doc = Document(axes=level, load_line=LoadLine.constant_current(current_ma=5.0))
+doc = Document(axes=level, load_line=LoadLine.constant_current(current_mA=5.0))
 r._load_line_highlighted = False
 drawn(r._draw_load_line, doc)
 assert pens == [(ov.LOAD_LINE_COLOR, 2)], pens  # only the line
@@ -244,7 +249,7 @@ pens.clear()
 r.redraw(doc=doc, image=r.image, axes_forced=False)
 assert r._load_line_highlighted is False and not any(c is ov.LOAD_LINE_GLOW_COLOR for c, w in pens)
 # the band the operating point of a line with a cathode resistor must be in, under the line, only while it is unknown
-band_line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0, rk_kohm=0.1)
+band_line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0, rk_kohm=0.1)
 band_doc = Document(axes=level, load_line=band_line)
 halo = (ov.OPERATING_BAND_HALO_COLOR, ov.OPERATING_BAND_WIDTH + ov.OPERATING_BAND_HALO_EXTRA)
 band = (ov.OPERATING_BAND_COLOR, ov.OPERATING_BAND_WIDTH)
@@ -273,7 +278,7 @@ def dots(doc, preview=None):
     return [e for e in scene.log if e[:2] == ("item", "QGraphicsEllipseItem")]
 
 
-line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
+line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0)
 doc = Document(axes=level, load_line=line)
 assert dots(doc) == []  # no operating point, no dot
 assert len(dots(doc, 200.0)) == 1  # the preview
@@ -322,7 +327,7 @@ def count_axes(doc, forced):
     return sum(1 for e in scene.log if e[0] == "line")
 
 
-hid = replace(level, visible=False)
+hid = replace(level, lines_visible=False)
 assert count_axes(Document(), False) == 0  # no axes: nothing
 assert count_axes(Document(axes=level), False) > 2  # axes visible: axis lines and ticks
 assert count_axes(Document(axes=hid), False) == 0  # hidden
@@ -373,9 +378,9 @@ plain = texts_drawn(Document(axes=hid, limits=limits(voltage=100.0)))
 assert tag_v(100) in plain and backgrounds == []  # transparent: no background item
 x0, y0 = plain[tag_v(100)]
 moved = Document(axes=hid, limits=limits(voltage=100.0))
-moved.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(label=Placement(dx=7.0, dy=-4.0)))
+moved.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(label=Placement(dx_px=7.0, dy_px=-4.0)))
 assert texts_drawn(moved)[tag_v(100)] == (round(x0 + 7.0, 2), round(y0 - 4.0, 2))  # offset from where it would be
-moved.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(label=Placement(dx=-9999.0, dy=9999.0)))
+moved.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(label=Placement(dx_px=-9999.0, dy_px=9999.0)))
 x, y = texts_drawn(moved)[tag_v(100)]
 assert x == 0.0 and y == 450.0 - 10.0  # kept on the image (the fake text is 20 x 10)
 for background, count in ((Background.OPAQUE, 1), (Background.TRANSLUCENT, 1), (Background.TRANSPARENT, 0)):
@@ -400,26 +405,26 @@ for key, tag in (("power", tag_w(5)), ("current", tag_ma(20))):  # the other lim
     assert tag not in texts_drawn(both)
 
 # the load line's label: moved, with a background, or hidden
-line = LoadLine.constant_current(current_ma=20.0)
+line = LoadLine.constant_current(current_mA=20.0)
 doc = Document(axes=hid, load_line=line)
 x0, y0 = texts_drawn(doc)[STR.LOAD_LINE_TAG_CURRENT.format(current=STR.milliamps(20))]
-line.label = LabelDisplay(placement=Placement(dx=3.0, dy=5.0, background=Background.OPAQUE))
+line.label = LabelDisplay(placement=Placement(dx_px=3.0, dy_px=5.0, background=Background.OPAQUE))
 assert texts_drawn(doc)[STR.LOAD_LINE_TAG_CURRENT.format(current=STR.milliamps(20))] == (
         round(x0 + 3.0, 2), round(y0 + 5.0, 2)) and len(backgrounds) == 1
-line.label = LabelDisplay(shown=False)
+line.label = LabelDisplay(visible=False)
 assert STR.LOAD_LINE_TAG_CURRENT.format(current=STR.milliamps(20)) not in texts_drawn(doc)
-line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
+line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0)
 doc = Document(axes=hid, load_line=line)
 assert "Ra = 2 k\u03a9" in texts_drawn(doc)
-line.label = LabelDisplay(shown=False)
+line.label = LabelDisplay(visible=False)
 assert "Ra = 2 k\u03a9" not in texts_drawn(doc)
-doc = Document(axes=hid, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0, rk_kohm=0.5))
+doc = Document(axes=hid, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0, rk_kohm=0.5))
 assert "Ra = 2 k\u03a9\nRk = 500 \u03a9" in texts_drawn(doc), list(texts_drawn(doc))  # a second line for Rk
 
 # the axis titles: moved and with a background; the tick values have neither
 base = texts_drawn(Document(axes=level))
 assert backgrounds == []
-titled = Document(axes=replace(level, x_title=Placement(dx=6.0, dy=-2.0, background=Background.OPAQUE)))
+titled = Document(axes=replace(level, x_title=Placement(dx_px=6.0, dy_px=-2.0, background=Background.OPAQUE)))
 moved_titles = texts_drawn(titled)
 assert len(backgrounds) == 1
 x_base = base[STR.AXIS_X_UNITS]
@@ -429,7 +434,7 @@ assert {k: v for k, v in moved_titles.items() if k not in (STR.AXIS_X_UNITS, STR
     k: v for k, v in base.items() if k not in (STR.AXIS_X_UNITS, STR.AXIS_Y_UNITS)}
 
 # the operating point's values are in the side panel, not drawn as a label on the graph
-line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
+line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0)
 doc = Document(axes=hid, load_line=line)
 line.operating_point_plate_V = 200.0
 reading = STR.volts(200.0)
@@ -439,7 +444,7 @@ print("labels: ok")
 # finding the label under a scene position (for the right-click menu)
 from pcg.labels import LOAD_LINE_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL, limit_label  # noqa: E402
 
-line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
+line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0)
 line.operating_point_plate_V = 200.0
 doc = Document(axes=level, limits=limits(power=5.0, voltage=100.0, current=20.0), load_line=line)
 positions = texts_drawn(doc)
@@ -462,7 +467,7 @@ assert limit_label("power") not in [ref for ref, item, default in r._labels]
 r.forget()
 assert r._labels == [] and r.label_at(positions[tag_v(100)]) is None
 doc.limits["power"] = DefinedLimit(5.0, ElementDisplay(Visibility.SHOWN))
-doc.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(label=Placement(dx=7.0, dy=3.0)))  # moved
+doc.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(label=Placement(dx_px=7.0, dy_px=3.0)))  # moved
 positions = texts_drawn(doc)
 item, default = r.label_geometry(limit_label("voltage"))  # the unmoved place, to compute an offset from
 assert item.text == tag_v(100) and item.pos == positions[tag_v(100)]
@@ -480,8 +485,9 @@ print("label hit test: ok")
 from pcg.free_label import FreeLabel  # noqa: E402
 from pcg.labels import free_label  # noqa: E402
 
-doc = Document(axes=level, free_labels=[FreeLabel(text="Class A", x=150.0, y=60.0),
-                                         FreeLabel(text="B", x=200.0, y=90.0, placement=Placement(dx=7.0, dy=3.0))])
+doc = Document(axes=level, free_labels=[FreeLabel(text="Class A", x_px=150.0, y_px=60.0),
+                                         FreeLabel(text="B", x_px=200.0, y_px=90.0, placement=Placement(dx_px=7.0,
+                                                 dy_px=3.0))])
 positions = texts_drawn(doc)
 assert positions["Class A"] == (150.0, 60.0) and positions["B"] == (207.0, 93.0), positions
 assert r.label_at((155.0, 64.0)) == free_label(0) and r.label_at((210.0, 96.0)) == free_label(1)
@@ -511,18 +517,18 @@ def halos():
     return layers, outlines
 
 
-flat = LoadLine.constant_current(current_ma=5.0)
+flat = LoadLine.constant_current(current_mA=5.0)
 doc = Document(axes=level, load_line=flat)
 assert ticks_and_labels(doc) == ([], [])  # no grid tangents, nothing
 flat.grid_tangents = [
     GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.0),
     GridTangent(grid_V=-3.5, plate_V=200.0, slope_mA_per_V=0.0)]
-flat.grid_labels_shown = False
+flat.grid_labels_visible = False
 grid_ticks, texts = ticks_and_labels(doc)
 assert len(grid_ticks) == 2 and texts == []  # tangents always, labels only when asked for
 grid_ticks, texts = ticks_and_labels(doc, grid_labels_forced=True)
 assert len(grid_ticks) == 2 and [t.text for t in texts] == ["-1", "-3.5"]
-flat.grid_labels_shown = True
+flat.grid_labels_visible = True
 assert [t.text for t in ticks_and_labels(doc)[1]] == ["-1", "-3.5"]  # shown by the line's flag
 # a level tangent (slope 0): drawn level, the label level, starting past its right-hand (upper) end
 tick = ticks_and_labels(doc)[0][0]
@@ -539,7 +545,7 @@ flat.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.5
 tick = ticks_and_labels(doc)[0][0]
 assert tuple(round(v, 6) for v in tick.a) == tuple(round(v, 6) for v in (-half * ux, -half * uy, half * ux, half * uy))
 assert uy < 0 and ux > 0  # (a rising tangent: its upper end is to the right)
-flat.grid_labels_shown = False
+flat.grid_labels_visible = False
 
 # the operating dot is drawn while grid voltage tangents are marked (a gauge, labels forced)
 flat.operating_point_plate_V = 150.0
@@ -571,7 +577,7 @@ flat.grid_tangents = [
     GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.5),
     GridTangent(grid_V=-3.0, plate_V=200.0, slope_mA_per_V=0.1)]
 flat.operating_point_plate_V = 150.0
-flat.grid_labels_shown = False
+flat.grid_labels_visible = False
 grid_ticks, texts = ticks_and_labels(doc)
 slope = 0.3  # (halfway between the two tangents' slopes)
 ux, uy = tangent_direction(level, slope)
@@ -581,7 +587,7 @@ assert middle[0].pen == ("dashed pen", ov.LOAD_LINE_WIDTH, ov.EVEN_DASH), middle
 assert ov.EVEN_DASH[0] == ov.EVEN_DASH[1] and [t.pen[0] for t in grid_ticks if t is not middle[0]] == ["pen", "pen"]
 want = (-half * ux, -half * uy, half * ux, half * uy)
 assert tuple(round(v, 6) for v in middle[0].a) == tuple(round(v, 6) for v in want)
-flat.grid_labels_shown = True
+flat.grid_labels_visible = True
 texts = ticks_and_labels(doc)[1]
 assert [t.text for t in texts] == ["-1", "-3", "-2"], [t.text for t in texts]  # (the middle one's Ec = -2)
 flat.operating_point_plate_V = 250.0  # beyond the outer tangent: none (no extrapolation)
@@ -601,7 +607,7 @@ flat.grid_tangents = [
     GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.5),
     GridTangent(grid_V=-3.0, plate_V=200.0, slope_mA_per_V=0.1)]
 flat.operating_point_plate_V = 150.0
-flat.grid_labels_shown = False
+flat.grid_labels_visible = False
 grid_ticks, texts = ticks_and_labels(doc)
 layers, outlines = halos()
 assert len(layers) == len(grid_ticks) == 3 and outlines == [] and texts == []  # (no labels, no outlines)
@@ -609,7 +615,7 @@ for tick in grid_ticks:
     layer = [h for h in layers if h.pos == tick.pos and h.a == tick.a]
     assert len(layer) == 1 and layer[0].pen[1] == tick.pen[1] + ov.GRID_HALO_EXTRA, (layer, tick.pen)
     assert layer[0].pen[0] == tick.pen[0]  # (dashed if the tangent is)
-flat.grid_labels_shown = True
+flat.grid_labels_visible = True
 grid_ticks, texts = ticks_and_labels(doc)
 layers, outlines = halos()
 assert [t.text for t in outlines] == [t.text for t in texts] == ["-1", "-3", "-2"]
@@ -621,12 +627,12 @@ print("interpolated tangent: ok")
 # the load line label starts lifted off the line, clear of any grid tangent and label marked later; it never moves
 # by itself afterwards (a drag adds an offset)
 tag = "Ra = 2 k\u03a9"
-line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
+line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0)
 doc = Document(axes=level, load_line=line)
 home = texts_drawn(doc)[tag]
 line.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=200.0, slope_mA_per_V=0.5)]
 for shown in (True, False):
-    line.grid_labels_shown = shown
+    line.grid_labels_visible = shown
     assert texts_drawn(doc)[tag] == home, "tangents and their labels do not move it"
 line.grid_tangents = []
 # lifted straight off the line to its upper side, by half a tangent and a label height as when the image fits
@@ -645,7 +651,7 @@ for fit in (1.0, 0.5):
 # a smaller fit zoom (a bigger window ratio the other way) lifts it further: the label height is on the screen
 assert texts_drawn(doc, fit=0.5)[tag][1] < texts_drawn(doc, fit=1.0)[tag][1]
 # a drag is an offset from that place and nothing else moves it
-line.label = LabelDisplay(placement=Placement(dx=7.0, dy=3.0))
+line.label = LabelDisplay(placement=Placement(dx_px=7.0, dy_px=3.0))
 dragged = texts_drawn(doc)[tag]
 assert round(dragged[0] - home[0], 6) == 7.0 and round(dragged[1] - home[1], 6) == 3.0
 line.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=200.0, slope_mA_per_V=0.5)]
@@ -654,12 +660,12 @@ line.label = LabelDisplay()
 line.grid_tangents = []
 print("load line label lifted: ok")
 # what of the load line is drawn (the visibility dialog): a label only with the item it belongs to
-line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
+line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0)
 line.grid_tangents = [
     GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.5),
     GridTangent(grid_V=-3.0, plate_V=200.0, slope_mA_per_V=0.1)]
 line.operating_point_plate_V = 150.0
-doc = Document(axes=replace(level, visible=False, numbers_visible=False, titles_visible=False), load_line=line)
+doc = Document(axes=replace(level, lines_visible=False, numbers_visible=False, titles_visible=False), load_line=line)
 tag = "Ra = 2 k\u03a9"
 
 
@@ -674,18 +680,18 @@ def parts(**kw):
 
 
 assert parts() == (1, 1, 3, ["-1", "-3", "-2"], True), parts()
-line.line_shown = False
+line.line_visible = False
 assert parts() == (0, 1, 3, ["-1", "-3", "-2"], False), parts()  # no line, no label; the rest stays
-line.line_shown, line.operating_point_shown = True, False
+line.line_visible, line.operating_point_visible = True, False
 assert parts() == (1, 0, 3, ["-1", "-3", "-2"], True), parts()
-line.operating_point_shown, line.grid_tangents_shown = True, False
+line.operating_point_visible, line.grid_tangents_visible = True, False
 assert parts() == (1, 1, 1, ["-2"], True), parts()  # only the interpolated tangent and its label
-line.grid_tangents_shown, line.interpolated_shown = True, False
+line.grid_tangents_visible, line.interpolated_tangent_visible = True, False
 assert parts() == (1, 1, 2, ["-1", "-3"], True), parts()
-line.grid_tangents_shown = False
+line.grid_tangents_visible = False
 assert parts() == (1, 1, 0, [], True), parts()  # neither: no grid labels, though they are on
-assert line.grid_labels_shown
-line.line_shown = line.operating_point_shown = False
+assert line.grid_labels_visible
+line.line_visible = line.operating_point_visible = False
 assert parts() == (0, 0, 0, [], False), parts()  # everything hidden
 assert parts(load_line_forced=True) == (1, 1, 3, ["-1", "-3", "-2"], True), "a tool at work shows it all"
 print("load line parts: ok")

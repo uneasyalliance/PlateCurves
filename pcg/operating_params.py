@@ -204,7 +204,7 @@ def possible_span(line: LoadLine) -> Span | None:
     if not line.has_cathode_resistor() or bias_plate_V(line) is not None or rk_too_small(line):
         return None
 
-    low, high = 0.0, line.b_plus_v
+    low, high = 0.0, line.b_plus_V
     for tangent in line.grid_tangents:
         current = line.current_at(tangent.plate_V)
         if current <= 0:

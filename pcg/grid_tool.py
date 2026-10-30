@@ -182,7 +182,7 @@ class GridTool:
         if line is None or axes is None or image is None:
             return None
 
-        if not line.grid_tangents_shown and self.state is GridState.IDLE:
+        if not line.grid_tangents_visible and self.state is GridState.IDLE:
             return None  # hidden tangents are not there to point at (a session shows them)
 
         half = tangent_length(image.height()) / 2
@@ -211,7 +211,7 @@ class GridTool:
         if line is None or doc.axes is None or line.visible_part(doc.axes) is None or self.state is not GridState.IDLE:
             return
 
-        self._saved = SavedGrid(tangents=list(line.grid_tangents), labels_shown=line.grid_labels_shown)
+        self._saved = SavedGrid(tangents=list(line.grid_tangents), labels_shown=line.grid_labels_visible)
         line.grid_tangents = []
         self.state = GridState.MARKING
         self._reset_gauge()
@@ -717,7 +717,7 @@ class GridTool:
     def _restore(self) -> None:
         line = self.host.doc.load_line
         if self.state is GridState.MARKING and self._saved is not None and line is not None:
-            line.grid_tangents, line.grid_labels_shown = self._saved
+            line.grid_tangents, line.grid_labels_visible = self._saved
         self._saved = None
 
     def _end_session(self) -> None:
@@ -812,7 +812,7 @@ class GridTool:
 
         del line.grid_tangents[index]
         if not line.grid_tangents:
-            line.grid_labels_shown = True  # (back to the default)
+            line.grid_labels_visible = True  # (back to the default)
         self.host.commit(message=STR.GRID_MSG_REMOVED_ONE)
 
     def start_add(self, here: Point) -> None:

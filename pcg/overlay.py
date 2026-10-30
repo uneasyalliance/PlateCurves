@@ -231,28 +231,30 @@ class OverlayRenderer:
                 self._limit_drawers[limit.key](defined.value, defined.display, limit_label(limit.key))
         line = doc.load_line
         if line is not None:
-            labels = grid_labels_forced or line.grid_labels_shown
-            self._draw_load_line(line=load_line_forced or line.line_shown,
-                                 band=load_line_forced or line.operating_point_shown)
-            self._draw_grid_tangents(labels=labels, tangents=load_line_forced or line.grid_tangents_shown, gauge=gauge)
+            labels = grid_labels_forced or line.grid_labels_visible
+            self._draw_load_line(line=load_line_forced or line.line_visible,
+                                 band=load_line_forced or line.operating_point_visible)
+            self._draw_grid_tangents(labels=labels,
+                                     tangents=load_line_forced or line.grid_tangents_visible,
+                                     gauge=gauge)
             plate_V = operating_preview if operating_preview is not None else line.operating_V()
             if plate_V is not None:
-                if load_line_forced or line.interpolated_shown:
+                if load_line_forced or line.interpolated_tangent_visible:
                     self._draw_interpolated_tangent(plate_V=plate_V, labels=labels)
-                if load_line_forced or line.operating_point_shown:
+                if load_line_forced or line.operating_point_visible:
                     self._draw_operating_point(plate_V)
         for index, text_label in enumerate(doc.free_labels):
             self._overlay_label(
                     text=text_label.text,
                     color=TEXT_LABEL_COLOR,
-                    position=partial(_fixed_place, (text_label.x, text_label.y)),
+                    position=partial(_fixed_place, (text_label.x_px, text_label.y_px)),
                     placement=text_label.placement,
                     ref=free_label(index))
         axes = doc.axes
         if axes_forced:
             self._draw_axes(lines=True, numbers=True, titles=True)
-        elif axes.visible or axes.numbers_visible or axes.titles_visible:
-            self._draw_axes(lines=axes.visible, numbers=axes.numbers_visible, titles=axes.titles_visible)
+        elif axes.lines_visible or axes.numbers_visible or axes.titles_visible:
+            self._draw_axes(lines=axes.lines_visible, numbers=axes.numbers_visible, titles=axes.titles_visible)
 
     def _draw_axes(self, lines: bool, numbers: bool, titles: bool) -> None:
         """The axis lines with their tick marks (`lines`), the tick numbers (`numbers`) and the two axis titles
@@ -260,7 +262,7 @@ class OverlayRenderer:
 
         def x_geometry(v: float, br: QRectF) -> TickGeometry:
             """Tick line and label position for data value `v`; `br` is the label's bounding rectangle."""
-            x, y = a.to_image(volts=v, ma=a.y0)
+            x, y = a.to_image(volts=v, ma=a.y0_mA)
             lx, ly = x + (tick + pad) * xo, y + (tick + pad) * yo
             line = Line(
                     x1=x,
@@ -271,7 +273,7 @@ class OverlayRenderer:
 
         def y_geometry(v: float, br: QRectF) -> TickGeometry:
             """Tick line and label position for data value `v`; `br` is the label's bounding rectangle."""
-            x, y = a.to_image(volts=a.x0, ma=v)
+            x, y = a.to_image(volts=a.x0_V, ma=v)
             lx, ly = x - (tick + pad) * ux, y - (tick + pad) * uy
             line = Line(
                     x1=x,
@@ -287,14 +289,14 @@ class OverlayRenderer:
         fx, fy = a.y_end()
         if lines:
             self._overlay_line(
-                    x1=a.ox,
-                    y1=a.oy,
+                    x1=a.origin_x_px,
+                    y1=a.origin_y_px,
                     x2=ex,
                     y2=ey,
                     pen=pen)
             self._overlay_line(
-                    x1=a.ox,
-                    y1=a.oy,
+                    x1=a.origin_x_px,
+                    y1=a.origin_y_px,
                     x2=fx,
                     y2=fy,
                     pen=pen)
@@ -306,18 +308,18 @@ class OverlayRenderer:
         # X ticks stick out on the side of the X axis away from the plot (below it for a level
         # scan), labels centered beyond them; Y ticks stick out to the left, labels right-aligned
         # against them. Labels stay upright however the scan is tilted.
-        side = -1.0 if a.y_len > 0 else 1.0
+        side = -1.0 if a.y_len_px > 0 else 1.0
         xo, yo = side * vx, side * vy  # unit vector pointing away from the plot, from the X axis
 
         x_label_h = self._draw_ticks(
-                values=tick_values(a=a.x0, b=a.x1),
+                values=tick_values(a=a.x0_V, b=a.x1_V),
                 geometry=x_geometry,
                 extent=lambda br: br.height(),
                 pen=pen,
                 lines=lines,
                 numbers=numbers)
         y_label_w = self._draw_ticks(
-                values=tick_values(a=a.y0, b=a.y1),
+                values=tick_values(a=a.y0_mA, b=a.y1_mA),
                 geometry=y_geometry,
                 extent=lambda br: br.width(),
                 pen=pen,
@@ -332,22 +334,22 @@ class OverlayRenderer:
         t = self._overlay_text(text=STR.AXIS_X_UNITS, color=TEXT_LABEL_COLOR)
         br = t.boundingRect()
         gap = tick + pad + x_label_h + pad + br.height() / 2
-        tx, ty = (a.ox + ex) / 2 + gap * xo, (a.oy + ey) / 2 + gap * yo
+        tx, ty = (a.origin_x_px + ex) / 2 + gap * xo, (a.origin_y_px + ey) / 2 + gap * yo
         t.setTransformOriginPoint(br.center())  # turn about the middle of the text
-        t.setRotation(-a.angle)
+        t.setRotation(-a.angle_deg)
         default = (tx - br.center().x(), ty - br.center().y())
-        t.setPos(default[0] + a.x_title.dx, default[1] + a.x_title.dy)
+        t.setPos(default[0] + a.x_title.dx_px, default[1] + a.x_title.dy_px)
         self._add_background(item=t, placement=a.x_title)
         self._labels.append(DrawnLabel(ref=X_TITLE_LABEL, item=t, default=default))
 
         t = self._overlay_text(text=STR.AXIS_Y_UNITS, color=TEXT_LABEL_COLOR)
         br = t.boundingRect()
         gap = tick + pad + y_label_w + pad + br.height() / 2
-        cx, cy = (a.ox + fx) / 2 - gap * ux, (a.oy + fy) / 2 - gap * uy
+        cx, cy = (a.origin_x_px + fx) / 2 - gap * ux, (a.origin_y_px + fy) / 2 - gap * uy
         t.setTransformOriginPoint(br.center())  # turn about the middle of the text
-        t.setRotation(-(90 + a.angle))
+        t.setRotation(-(90 + a.angle_deg))
         default = (cx - br.center().x(), cy - br.center().y())
-        t.setPos(default[0] + a.y_title.dx, default[1] + a.y_title.dy)
+        t.setPos(default[0] + a.y_title.dx_px, default[1] + a.y_title.dy_px)
         self._add_background(item=t, placement=a.y_title)
         self._labels.append(DrawnLabel(ref=Y_TITLE_LABEL, item=t, default=default))
 
@@ -417,7 +419,7 @@ class OverlayRenderer:
         br = t.boundingRect()
         default = position(br)
         w, h = self._image_size()
-        x, y = default[0] + placement.dx, default[1] + placement.dy
+        x, y = default[0] + placement.dx_px, default[1] + placement.dy_px
         t.setPos(max(0.0, min(x, w - br.width())), max(0.0, min(y, h - br.height())))
         self._add_background(item=t, placement=placement)
         if ref is not None:
@@ -495,7 +497,7 @@ class OverlayRenderer:
         if part is None:
             return  # no part of the line is inside the plot rectangle
 
-        if not ll.label.shown:
+        if not ll.label.visible:
             return
 
         q1, q2 = sorted((a.to_image(*part[0]), a.to_image(*part[1])))  # (left to right)
@@ -517,7 +519,7 @@ class OverlayRenderer:
         else:
             # above the right-hand end of the line
             self._overlay_label(
-                    text=STR.LOAD_LINE_TAG_CURRENT.format(current=STR.milliamps(ll.current_ma)),
+                    text=STR.LOAD_LINE_TAG_CURRENT.format(current=STR.milliamps(ll.current_mA)),
                     color=LOAD_LINE_COLOR,
                     position=lambda br: (
                             q2[0] - br.width() - pad + lift[0],
@@ -722,8 +724,8 @@ class OverlayRenderer:
         # Sample along the X axis about every half image pixel. Near 0 V the curve runs off to
         # infinity; keep it within a limited distance of the plot.
         limit = 20.0 * max(w, h)
-        reach = limit * abs(a.y1 - a.y0) / abs(a.y_len)  # mA that is `limit` pixels along the Y axis
-        steps = max(2, math.ceil(a.x_len / 0.5))
+        reach = limit * abs(a.y1_mA - a.y0_mA) / abs(a.y_len_px)  # mA that is `limit` pixels along the Y axis
+        steps = max(2, math.ceil(a.x_len_px / 0.5))
         path = QPainterPath()
         started = False
         last_visible = None
@@ -731,7 +733,7 @@ class OverlayRenderer:
             v = x_lo + (x_hi - x_lo) * i / steps
             if v > 0:
                 ma = 1000.0 * watts / v
-                x, y = a.to_image(volts=v, ma=max(a.y0 - reach, min(a.y0 + reach, ma)))
+                x, y = a.to_image(volts=v, ma=max(a.y0_mA - reach, min(a.y0_mA + reach, ma)))
                 if not started:
                     path.moveTo(x, y)
                     started = True

@@ -31,172 +31,169 @@ class AxisCalibration:
     pixel of the image, x grows to the right and y grows downward (the pixel at column i, row j
     spans i..i+1, j..j+1). Nothing here depends on the zoom or the window.
 
-    ox, oy      origin point
-    angle       direction of the X axis from the origin, in degrees, counterclockwise as seen on
+    origin_x_px, origin_y_px  origin point
+    angle_deg   direction of the X axis from the origin, in degrees, counterclockwise as seen on
                 the screen (0 = to the right; a scan whose X axis climbs to the right is positive)
-    x_len       distance from the origin to the X reference point (greater than 0)
-    y_len       signed distance from the origin to the Y reference point, along the Y axis (the
+    x_len_px    distance from the origin to the X reference point (greater than 0)
+    y_len_px    signed distance from the origin to the Y reference point, along the Y axis (the
                 X axis turned 90 degrees counterclockwise); negative = on the other side
-    x0, y0      data values (volts, mA) at the origin
-    x1          volts at the X reference point
-    y1          mA at the Y reference point
-    visible     False = the two axis lines (with their tick marks) are hidden
+    x0_V, y0_mA data values (volts, mA) at the origin
+    x1_V        volts at the X reference point
+    y1_mA       mA at the Y reference point
+    lines_visible    False = the two axis lines (with their tick marks) are hidden
     numbers_visible  False = the tick numbers are hidden
     titles_visible   False = both axis titles are hidden
     x_title     where the X axis title (the units label) has been moved to, and its background
     y_title     the same for the Y axis title
     """
 
-    ox: float
-    oy: float
-    angle: float
-    x_len: float
-    y_len: float
-    x0: float
-    y0: float
-    x1: float
-    y1: float
-    visible: bool = True
+    origin_x_px: float
+    origin_y_px: float
+    angle_deg: float
+    x_len_px: float
+    y_len_px: float
+    x0_V: float
+    y0_mA: float
+    x1_V: float
+    y1_mA: float
+    lines_visible: bool = True
     numbers_visible: bool = True
     titles_visible: bool = True
     x_title: Placement = Placement()
     y_title: Placement = Placement()
 
     def to_dict(self) -> JsonDict:
-        data: JsonDict = {k: getattr(self, k) for k in AXIS_FIELDS}
-        data["visible"] = self.visible
-        data["numbers_visible"] = self.numbers_visible
-        data["titles_visible"] = self.titles_visible
+        """The saved form: the nine numbers, the three true / false settings when false, and the two titles'
+        placements. (The fields are named as the keys in the files.)"""
+        data: JsonDict = {name: getattr(self, name) for name in AXIS_FIELDS}
+        for name in AXIS_VISIBLE_FIELDS:  # (written only when hidden)
+            if not getattr(self, name):
+                data[name] = False
         data["x_title"] = self.x_title.to_dict()
         data["y_title"] = self.y_title.to_dict()
         return data
 
     @classmethod
+    def from_numbers(cls, numbers: dict[str, float]) -> AxisCalibration:
+        """From the nine numbers by name (the settings and titles are the defaults)."""
+        return cls(**{name: float(numbers[name]) for name in AXIS_FIELDS})  # type: ignore[arg-type]
+
+    @classmethod
     def from_dict(cls, data: JsonDict) -> AxisCalibration:
         """From the saved form (the data must already have passed validate_document())."""
-        # (a file from before the three settings: "visible": false hid the numbers and titles too)
-        older_hidden = data.get("visible", True) is False and "numbers_visible" not in data
         return cls(
-                ox=float(data["ox"]),
-                oy=float(data["oy"]),
-                angle=float(data["angle"]),
-                x_len=float(data["x_len"]),
-                y_len=float(data["y_len"]),
-                x0=float(data["x0"]),
-                y0=float(data["y0"]),
-                x1=float(data["x1"]),
-                y1=float(data["y1"]),
-                visible=data.get("visible", True),
-                numbers_visible=data.get("numbers_visible", not older_hidden),
-                titles_visible=data.get("titles_visible", not older_hidden),
+                **{name: float(data[name]) for name in AXIS_FIELDS},  # type: ignore[arg-type]
+                lines_visible=data.get("lines_visible", True),
+                numbers_visible=data.get("numbers_visible", True),
+                titles_visible=data.get("titles_visible", True),
                 x_title=Placement.from_dict(data.get("x_title")),
                 y_title=Placement.from_dict(data.get("y_title")))
 
     def validate(self) -> None:
         numbers = (
-                self.ox,
-                self.oy,
-                self.angle,
-                self.x_len,
-                self.y_len,
-                self.x0,
-                self.y0,
-                self.x1,
-                self.y1)
+                self.origin_x_px,
+                self.origin_y_px,
+                self.angle_deg,
+                self.x_len_px,
+                self.y_len_px,
+                self.x0_V,
+                self.y0_mA,
+                self.x1_V,
+                self.y1_mA)
         if not all(math.isfinite(n) for n in numbers):
             raise ValueError(STR.AXES_NOT_FINITE)
 
-        if self.x_len < 1e-6 or abs(self.y_len) < 1e-6 or self.x1 == self.x0 or self.y1 == self.y0:
+        if self.x_len_px < 1e-6 or abs(self.y_len_px) < 1e-6 or self.x1_V == self.x0_V or self.y1_mA == self.y0_mA:
             raise ValueError(STR.AXES_NOT_DISTINCT)
 
     def directions(self) -> Directions:
         """Unit vectors of the X axis and of the Y axis (see axis_directions)."""
-        return axis_directions(self.angle)
+        return axis_directions(self.angle_deg)
 
     def x_end(self) -> Point:
         """The X reference point, (x, y) in image pixels."""
         (ux, uy), _ = self.directions()
-        return self.ox + self.x_len * ux, self.oy + self.x_len * uy
+        return self.origin_x_px + self.x_len_px * ux, self.origin_y_px + self.x_len_px * uy
 
     def y_end(self) -> Point:
         """The Y reference point, (x, y) in image pixels."""
         _, (vx, vy) = self.directions()
-        return self.ox + self.y_len * vx, self.oy + self.y_len * vy
+        return self.origin_x_px + self.y_len_px * vx, self.origin_y_px + self.y_len_px * vy
 
     def axis_points(self) -> dict[str, Point]:
         """The three axis points by name ("origin", "x", "y"), each (x, y) in image pixels."""
-        return {"origin": (self.ox, self.oy),
+        return {"origin": (self.origin_x_px, self.origin_y_px),
                 "x": self.x_end(),
                 "y": self.y_end()}
 
     def corners(self) -> list[Point]:
         """The four corners of the plot rectangle (origin, X end, far corner, Y end), (x, y) each."""
         (ux, uy), (vx, vy) = self.directions()
-        fx = self.ox + self.x_len * ux + self.y_len * vx
-        fy = self.oy + self.x_len * uy + self.y_len * vy
-        return [(self.ox, self.oy),
+        fx = self.origin_x_px + self.x_len_px * ux + self.y_len_px * vx
+        fy = self.origin_y_px + self.x_len_px * uy + self.y_len_px * vy
+        return [(self.origin_x_px, self.origin_y_px),
                 self.x_end(),
                 (fx, fy),
                 self.y_end()]
 
     def data_range(self) -> DataRange:
         """(x_low, y_low, x_high, y_high): the data covered by the plot rectangle."""
-        x_lo, x_hi = sorted((self.x0, self.x1))
-        y_lo, y_hi = sorted((self.y0, self.y1))
+        x_lo, x_hi = sorted((self.x0_V, self.x1_V))
+        y_lo, y_hi = sorted((self.y0_mA, self.y1_mA))
         return DataRange(x_low=x_lo, y_low=y_lo, x_high=x_hi, y_high=y_hi)
 
     # data -> image pixels
     def to_image(self, volts: float, ma: float) -> Point:
         """Image position (x, y) of a data point."""
         (ux, uy), (vx, vy) = self.directions()
-        s = (volts - self.x0) / (self.x1 - self.x0) * self.x_len  # distance along the X axis
-        t = (ma - self.y0) / (self.y1 - self.y0) * self.y_len  # distance along the Y axis
-        return self.ox + s * ux + t * vx, self.oy + s * uy + t * vy
+        s = (volts - self.x0_V) / (self.x1_V - self.x0_V) * self.x_len_px  # distance along the X axis
+        t = (ma - self.y0_mA) / (self.y1_mA - self.y0_mA) * self.y_len_px  # distance along the Y axis
+        return self.origin_x_px + s * ux + t * vx, self.origin_y_px + s * uy + t * vy
 
     # image pixels -> data (use these for any later point/line/curve tools)
     def to_data(self, px: float, py: float) -> Point:
         """Data point (volts, mA) at an image position."""
         (ux, uy), (vx, vy) = self.directions()
-        dx, dy = px - self.ox, py - self.oy
+        dx, dy = px - self.origin_x_px, py - self.origin_y_px
         s = dx * ux + dy * uy
         t = dx * vx + dy * vy
-        return (self.x0 + s / self.x_len * (self.x1 - self.x0),
-                self.y0 + t / self.y_len * (self.y1 - self.y0))
+        return (self.x0_V + s / self.x_len_px * (self.x1_V - self.x0_V),
+                self.y0_mA + t / self.y_len_px * (self.y1_mA - self.y0_mA))
 
     def contains(self, px: float, py: float) -> bool:
         """True if the image position is inside the plot rectangle."""
         (ux, uy), (vx, vy) = self.directions()
-        dx, dy = px - self.ox, py - self.oy
+        dx, dy = px - self.origin_x_px, py - self.origin_y_px
         s = dx * ux + dy * uy
         t = dx * vx + dy * vy
-        return 0 <= s <= self.x_len and min(0.0, self.y_len) <= t <= max(0.0, self.y_len)
+        return 0 <= s <= self.x_len_px and min(0.0, self.y_len_px) <= t <= max(0.0, self.y_len_px)
 
     # Moving a point. Each returns a changed copy. (x, y) is the new image position of the point.
     def with_origin_at(self, x: float, y: float) -> AxisCalibration:
         """The whole rectangle moved so that the origin is at (x, y) (angle and lengths stay)."""
-        return replace(self, ox=x, oy=y)
+        return replace(self, origin_x_px=x, origin_y_px=y)
 
     def with_x_end_at(self, x: float, y: float) -> AxisCalibration:
         """The X reference point moved to (x, y): the angle and X length follow it, and the Y axis
         turns with the X axis, keeping its length."""
         return replace(
                 self,
-                angle=math.degrees(math.atan2(self.oy - y, x - self.ox)),
-                x_len=math.hypot(x - self.ox, y - self.oy))
+                angle_deg=math.degrees(math.atan2(self.origin_y_px - y, x - self.origin_x_px)),
+                x_len_px=math.hypot(x - self.origin_x_px, y - self.origin_y_px))
 
     def with_y_end_at(self, x: float, y: float) -> AxisCalibration:
         """The Y reference point moved to (x, y): the Y axis (and so the angle) and Y length follow
         it, and the X axis turns with the Y axis, keeping its length and its side."""
-        dx, dy = x - self.ox, y - self.oy
+        dx, dy = x - self.origin_x_px, y - self.origin_y_px
         length = math.hypot(dx, dy)
         if length < 1e-9:
             return self  # no direction; validate() or the caller's checks refuse the move
 
-        sign = 1.0 if self.y_len >= 0 else -1.0
+        sign = 1.0 if self.y_len_px >= 0 else -1.0
         vx, vy = sign * dx / length, sign * dy / length  # direction of the Y axis
         # v = (uy, -ux), so the X axis direction is u = (-vy, vx)
         ux, uy = -vy, vx
-        return replace(self, angle=math.degrees(math.atan2(-uy, ux)), y_len=sign * length)
+        return replace(self, angle_deg=math.degrees(math.atan2(-uy, ux)), y_len_px=sign * length)
 
 
 # The three axis points, as named in menus
@@ -233,23 +230,25 @@ def axes_acceptable(
     except ValueError:
         return False
 
-    for x, y in ((axes.ox, axes.oy), axes.x_end(), axes.y_end()):
+    for x, y in ((axes.origin_x_px, axes.origin_y_px), axes.x_end(), axes.y_end()):
         if not (0 <= x <= width and 0 <= y <= height):
             return False
 
-    if lengths and (axes.x_len < MIN_AXIS_FRACTION * width or abs(axes.y_len) < MIN_AXIS_FRACTION * height):
+    if lengths and (axes.x_len_px < MIN_AXIS_FRACTION * width or abs(axes.y_len_px) < MIN_AXIS_FRACTION * height):
         return False
 
     return True
 
 
+# The fields that are numbers (named with their units, as the keys in the saved files), and the true / false settings
 AXIS_FIELDS = (
-        "ox",
-        "oy",
-        "angle",
-        "x_len",
-        "y_len",
-        "x0",
-        "y0",
-        "x1",
-        "y1")
+        "origin_x_px",
+        "origin_y_px",
+        "angle_deg",
+        "x_len_px",
+        "y_len_px",
+        "x0_V",
+        "y0_mA",
+        "x1_V",
+        "y1_mA")
+AXIS_VISIBLE_FIELDS = ("lines_visible", "numbers_visible", "titles_visible")

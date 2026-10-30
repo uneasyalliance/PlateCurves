@@ -108,7 +108,7 @@ class LoadLineTool:
         of the load line that is drawn (the part inside the plot rectangle); a hidden line is not there to point at."""
         ends = self._viewport_part()
         line = self._line()
-        if ends is None or line is None or not line.line_shown:
+        if ends is None or line is None or not line.line_visible:
             return False
 
         return point_segment_distance(point=here, start=ends.start, end=ends.end) <= NEAR_LINE_PIXELS
@@ -129,7 +129,7 @@ class LoadLineTool:
         """True if the viewport position `here` is within OPERATING_HIT_PIXELS of the operating point's dot."""
         line, axes = self._line(), self.host.doc.axes
         plate_V = None if line is None else line.operating_V()
-        if line is None or plate_V is None or axes is None or not line.operating_point_shown:
+        if line is None or plate_V is None or axes is None or not line.operating_point_visible:
             return False
 
         dot = self.host.view.viewport_point(*axes.to_image(volts=plate_V, ma=line.current_at(plate_V)))
@@ -339,7 +339,7 @@ class LoadLineTool:
             return
 
         line.grid_tangents = []
-        line.grid_labels_shown = True  # (back to the default)
+        line.grid_labels_visible = True  # (back to the default)
         self.host.commit(message=STR.GRID_MSG_REMOVED)
 
     # ---- drawing the line
@@ -361,7 +361,7 @@ class LoadLineTool:
                 title=STR.LOAD_LINE_RESISTOR_TITLE,
                 fields=[NumberField(label=STR.LOAD_LINE_RESISTOR_B_PLUS.format(unit=STR.UNIT_VOLT), text=""),
                         NumberField(label=STR.LOAD_LINE_RESISTOR_RA.format(unit=STR.UNIT_KILOHM), text="")],
-                make_line=lambda v: LoadLine.resistor(ra_kohm=v[1], b_plus_v=v[0]),
+                make_line=lambda v: LoadLine.resistor(ra_kohm=v[1], b_plus_V=v[0]),
                 message=lambda v: STR.LOAD_LINE_RESISTOR_DRAWN.format(ra=STR.kilohms(v[1]), b_plus=STR.volts(v[0])))
 
     def draw_resistor_cathode(self) -> None:
@@ -371,7 +371,7 @@ class LoadLineTool:
                 fields=[NumberField(label=STR.LOAD_LINE_RESISTOR_B_PLUS.format(unit=STR.UNIT_VOLT), text=""),
                         NumberField(label=STR.LOAD_LINE_RESISTOR_RA.format(unit=STR.UNIT_KILOHM), text=""),
                         NumberField(label=STR.LOAD_LINE_RESISTOR_RK.format(unit=STR.UNIT_KILOHM), text="")],
-                make_line=lambda v: LoadLine.resistor(ra_kohm=v[1], b_plus_v=v[0], rk_kohm=v[2]),
+                make_line=lambda v: LoadLine.resistor(ra_kohm=v[1], b_plus_V=v[0], rk_kohm=v[2]),
                 message=lambda v: STR.LOAD_LINE_RESISTOR_RK_DRAWN.format(
                         ra=STR.kilohms(v[1]),
                         rk=STR.kilohms(v[2]),
@@ -382,7 +382,7 @@ class LoadLineTool:
         self._ask_and_set(
                 title=STR.LOAD_LINE_CONSTANT_TITLE,
                 fields=[NumberField(label=STR.LOAD_LINE_CONSTANT_CURRENT.format(unit=STR.UNIT_MILLIAMP), text="")],
-                make_line=lambda v: LoadLine.constant_current(current_ma=v[0]),
+                make_line=lambda v: LoadLine.constant_current(current_mA=v[0]),
                 message=lambda v: STR.LOAD_LINE_CONSTANT_DRAWN.format(current=STR.milliamps(v[0])))
 
     def _ask_and_set(

@@ -15,7 +15,7 @@
   marker color) is drawn along that line and a line across it, parallel to the X axis and also
   image-sized, follows the pointer at the snapped position (`DefineAxesTool._start_snap_guide`,
   `hover`); a click is projected onto the guide, the marker and popup go to the snapped
-  point, and `y_len` is the signed distance along it. Both lines are temp items (removed with the
+  point, and `y_len_px` is the signed distance along it. Both lines are temp items (removed with the
   markers).
 - Minimum axis length: `MIN_AXIS_FRACTION` = 20% of the image width (X) or height (Y). The cursor
   cannot be stopped, so over a too-short spot the picking cursor becomes the "not allowed" pointer

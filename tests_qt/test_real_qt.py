@@ -195,9 +195,9 @@ click_scene(win, 350, 400)  # X axis reference point
 click_scene(win, 50, 50)  # Y axis reference point
 a = win.doc.axes
 assert a is not None and not win.mode.axis_tool.picking, "the three clicks did not define axes"
-assert abs(a.ox - 50) < 3 and abs(a.oy - 400) < 3 and abs(a.angle) < 1.5, a
-assert abs(a.x_len - 300) < 4 and abs(abs(a.y_len) - 350) < 4, a
-assert (a.x0, a.y0, a.x1, a.y1) == (0.0, 0.0, 300.0, 50.0) and win.doc.modified
+assert abs(a.origin_x_px - 50) < 3 and abs(a.origin_y_px - 400) < 3 and abs(a.angle_deg) < 1.5, a
+assert abs(a.x_len_px - 300) < 4 and abs(abs(a.y_len_px) - 350) < 4, a
+assert (a.x0_V, a.y0_mA, a.x1_V, a.y1_mA) == (0.0, 0.0, 300.0, 50.0) and win.doc.modified
 items = graph_items(win)
 assert STR.AXES_DEFINE not in items and items[STR.VISIBILITY_MENU].isEnabled()
 assert items[STR.LIMITS_EDIT].isEnabled()  # (one item for all three limits)
@@ -206,7 +206,8 @@ print("define axes: ok")
 
 # ================================================================ hover circle and the right-click menu
 before = circles(win)
-origin_vp = win.view.viewport_point(a.ox, a.oy)  # on the screen, the blue circle has a radius of 24.5 pixels
+origin_vp = win.view.viewport_point(a.origin_x_px,
+        a.origin_y_px)  # on the screen, the blue circle has a radius of 24.5 pixels
 win.mode.axis_tool.update_near(win.view.mapToScene(round(origin_vp[0]) + 20, round(origin_vp[1])))
 assert win.mode.axis_tool.near_point == "origin" and circles(win) == before + 1
 win.mode.axis_tool.update_near(win.view.mapToScene(round(origin_vp[0]) + 30, round(origin_vp[1])))
@@ -215,9 +216,9 @@ win.mode.axis_tool.update_near(win.view.mapToScene(round(origin_vp[0]) + 10, rou
 assert win.mode.axis_tool.near_point == "origin" and circles(win) == before + 1
 win.mode.axis_tool.update_near(QPointF(200, 200))
 assert win.mode.axis_tool.near_point is None and circles(win) == before
-global_pos = win.view.viewport().mapToGlobal(win.view.mapFromScene(QPointF(a.ox, a.oy)))
+global_pos = win.view.viewport().mapToGlobal(win.view.mapFromScene(QPointF(a.origin_x_px, a.origin_y_px)))
 win._show_context_menu(global_pos)
-far_pos = win.view.viewport().mapToGlobal(win.view.mapFromScene(QPointF(a.ox, a.oy)) + QPoint(30, 0))
+far_pos = win.view.viewport().mapToGlobal(win.view.mapFromScene(QPointF(a.origin_x_px, a.origin_y_px)) + QPoint(30, 0))
 name = AXIS_POINT_NAMES["origin"]
 assert menus_seen[-1] == [f"Edit {name}", f"Select new {name}"], menus_seen  # only the point's commands
 win._show_context_menu(far_pos)  # outside the circle: the general menu, identical to the Graph menu
@@ -244,16 +245,16 @@ assert limit_vboxes and not limit_vboxes[0].isEnabled(), "an undefined limit's l
 axes_box, lines_box, numbers_box = (vboxes[STR.AXES_MENU], vboxes[STR.AXES_LINES], vboxes[STR.AXES_NUMBERS])
 assert lines_box.focusPolicy() != Qt.FocusPolicy.NoFocus, "the vboxes can take the keyboard"
 lines_box.click()
-assert win.doc.axes.visible is False, "a click is applied at once"
+assert win.doc.axes.lines_visible is False, "a click is applied at once"
 partly = Qt.CheckState.PartiallyChecked
 assert axes_box.checkState() == partly and all_box.checkState() == partly
 axes_box.click()  # a partly checked group becomes checked
-assert win.doc.axes.visible and numbers_box.isChecked() and axes_box.checkState() == Qt.CheckState.Checked
+assert win.doc.axes.lines_visible and numbers_box.isChecked() and axes_box.checkState() == Qt.CheckState.Checked
 lines_box.setFocus()
 QTest.keyClick(lines_box, Qt.Key.Key_Space)
-assert win.doc.axes.visible is False, "Space toggles the focused box"
+assert win.doc.axes.lines_visible is False, "Space toggles the focused box"
 QTest.keyClick(lines_box, Qt.Key.Key_Escape)  # Esc is Cancel wherever the keyboard is
-assert not vis_tool.active and win.doc.axes.visible and side.page() is None, "Esc: everything back"
+assert not vis_tool.active and win.doc.axes.lines_visible and side.page() is None, "Esc: everything back"
 assert all(section.isVisible() for section in side._sections), "the readout and instructions are back"
 assert win.menus._graph_menu.menuAction().isEnabled()
 win.mode.edit_visibility()
@@ -279,7 +280,7 @@ answers[:] = [[300.0]]  # the popup with the point's value (filled in) comes up;
 click_scene(win, 360, 380)
 assert not answers
 a2 = win.doc.axes
-assert not win.mode.axis_tool.picking and 3.0 < a2.angle < 4.6, a2
+assert not win.mode.axis_tool.picking and 3.0 < a2.angle_deg < 4.6, a2
 assert "moved" in win.statusBar().currentMessage()
 win.mode.axis_tool.select_new_axis_point("y")  # Esc cancels
 QTest.keyClick(win, Qt.Key.Key_Escape)
@@ -335,7 +336,7 @@ assert VOLTAGE.defined(win.doc).display.label.background is Background.OPAQUE an
 entries[0].slot()  # Hide label: the line stays
 assert STR.LIMIT_TAG_VOLTAGE.format(volts=STR.volts(150)) not in label_texts(win) and VOLTAGE.visible(win.doc)
 ax = win.doc.axes
-line_x, line_y = ax.to_image(volts=150.0, ma=(ax.y0 + ax.y1) / 2)
+line_x, line_y = ax.to_image(volts=150.0, ma=(ax.y0_mA + ax.y1_mA) / 2)
 on_line = global_of(win, line_x, line_y)
 win._show_context_menu(on_line)
 assert menus_seen[-1] == [
@@ -502,7 +503,7 @@ print("open template: ok")
 # ================================================================ load line, save, reopen
 answers[:] = [[300.0, 2.0]]  # B+, then Ra
 win2.draw_resistor_load_line()
-assert win2.doc.load_line == LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0) and win2.doc.modified
+assert win2.doc.load_line == LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0) and win2.doc.modified
 draw_items = [a.text() for a in win2.menus._load_line_menu.actions()]
 draw_order = [STR.MENU_DRAW_RESISTOR, STR.MENU_DRAW_RESISTOR_RK, STR.MENU_DRAW_CONSTANT_CURRENT]
 assert draw_items == draw_order, draw_items  # in this order
@@ -611,7 +612,7 @@ QTest.mouseMove(viewport, start - QPoint(60, 0))
 QTest.mouseRelease(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start - QPoint(60, 0))
 settle()
 assert not win3.label_drag.active and viewport.cursor().shape() == Qt.CursorShape.ArrowCursor
-assert load_line_tag(win3).pos().x() < before.x() and win3.doc.load_line.label.placement.dx < 0
+assert load_line_tag(win3).pos().x() < before.x() and win3.doc.load_line.label.placement.dx_px < 0
 assert win3.doc.modified
 
 # a quick click on it moves nothing; Esc while holding puts it back
@@ -643,11 +644,11 @@ def grid_ticks(win):
 
 
 assert len(grid_ticks(win3)) == 2 and "-1" in label_texts(win3) and "-3" in label_texts(win3)
-line.grid_labels_shown = False
+line.grid_labels_visible = False
 win3.redraw_overlays()
 settle()
 assert "-1" not in label_texts(win3) and len(grid_ticks(win3)) == 2
-line.grid_labels_shown = True
+line.grid_labels_visible = True
 win3.redraw_overlays()
 settle()
 assert "-1" in label_texts(win3)
@@ -797,7 +798,7 @@ accept_at(win3, *spot_xy[0])
 accept_at(win3, *spot_xy[1])
 settle()
 assert [p.grid_V for p in line.grid_tangents] == [-1.0, -3.0] and not panel.isVisible()
-assert line.grid_labels_shown is True and "-1" in label_texts(win3) and circles(win3) == 1
+assert line.grid_labels_visible is True and "-1" in label_texts(win3) and circles(win3) == 1
 assert win3.doc.modified and win3.menus._mark_grid_act.isVisible() and win3.menus._open_acts[0].isEnabled()
 grid_pos = global_of(win3, *spot_xy[0])
 win3._show_context_menu(grid_pos)
@@ -817,7 +818,7 @@ assert midway is not None
 accept_at(win3, *axes.to_image(volts=midway, ma=line.current_at(midway)))
 assert win3.mode.grid_tool.state is grid_tool.GridState.IDLE and not panel.isVisible()
 # (the click is on a whole pixel of the fitted view, so the new place is only near the one aimed at)
-assert abs(line.grid_tangents[0].plate_V - midway) < 0.02 * abs(axes.x1 - axes.x0)
+assert abs(line.grid_tangents[0].plate_V - midway) < 0.02 * abs(axes.x1_V - axes.x0_V)
 assert line.grid_tangents[0].plate_V != spots[0] and line.spans(line.grid_tangents[0].plate_V)
 win3.remove_grid_tangents()
 settle()
@@ -835,7 +836,7 @@ print("load line: ok")
 answers[:] = [[3.0]]
 win.draw_constant_current_load_line()  # drawing on a graph that was saved as a template: no question, same mode
 assert win.mode_id == ModeId.GRAPH and STR.TITLE_UNTITLED in win.windowTitle()
-assert win.doc.load_line == LoadLine.constant_current(current_ma=3.0) and hasattr(win.mode, "axis_tool")
+assert win.doc.load_line == LoadLine.constant_current(current_mA=3.0) and hasattr(win.mode, "axis_tool")
 assert top_menus(win) == GRAPH_MODE_MENUS, top_menus(win)
 save_to[:] = [template_path]
 win.save_as_template()  # the template now holds the load line too (nothing is left out)
@@ -887,7 +888,7 @@ try:
     _InputDialog.getMultiLineText = staticmethod(lambda parent, title, prompt, text="": ("Class A\nstage", True))
     win.mode.add_label((120.0, 90.0))
     settle()
-    assert [(item.x, item.y, item.text) for item in win.doc.free_labels] == [(120.0, 90.0, "Class A\nstage")]
+    assert [(item.x_px, item.y_px, item.text) for item in win.doc.free_labels] == [(120.0, 90.0, "Class A\nstage")]
     assert any(isinstance(i, _Text) and i.text() == "Class A\nstage" for i in win.scene.items())
     win.mode.delete_label(modes.labels.free_label(0))
     settle()

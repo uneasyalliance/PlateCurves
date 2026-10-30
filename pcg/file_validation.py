@@ -4,24 +4,27 @@ from collections.abc import Sequence
 
 from . import STR
 from .aliases import JsonDict
-from .axis_calibration import AXIS_FIELDS, AxisCalibration
+from .axis_calibration import AXIS_FIELDS, AXIS_VISIBLE_FIELDS, AxisCalibration
 from .display import Background, Visibility
 from .electrical_limits import ELECTRICAL_LIMITS, ElectricalLimit
 from .filekinds import SAVED_KINDS, FileKind
 from .grid_rules import order_problem
-from .load_line_model import SHOWN_KEYS, LoadLine
+from .load_line_model import VISIBLE_FIELDS, LoadLine
 
-LOAD_LINE_FIELDS = {"resistor": ("kind", "ra_kohm", "b_plus_v"), "current": ("kind", "current_ma")}
+LOAD_LINE_FIELDS = {"resistor": ("kind", "ra_kohm", "b_plus_V"), "current": ("kind", "current_mA")}
 # These keys of a load line are checked on their own
 LOAD_LINE_OPTIONAL = (
         "operating_point_plate_V",
         "rk_kohm",
         "label",
         "grid_tangents",
-        "grid_labels_shown",
-        *SHOWN_KEYS)
+        *VISIBLE_FIELDS)
 GRID_TANGENT_FIELDS = ("grid_V", "plate_V", "slope_mA_per_V")
-PLACEMENT_FIELDS = ("dx", "dy", "background", "border")
+PLACEMENT_FIELDS = (
+        "dx_px",
+        "dy_px",
+        "background",
+        "border")
 
 
 def _is_number(v: object) -> bool:
@@ -105,9 +108,9 @@ def _placement_problems(label: str, placement: object, optional: Sequence[str] =
             label,
             placement,
             fields=(),
-            numeric=("dx", "dy"),
+            numeric=("dx_px", "dy_px"),
             optional=PLACEMENT_FIELDS + tuple(optional))
-    if any(_is_number(placement.get(k)) and not math.isfinite(placement[k]) for k in ("dx", "dy")):
+    if any(_is_number(placement.get(k)) and not math.isfinite(placement[k]) for k in ("dx_px", "dy_px")):
         problems.append(STR.FILE_DX_DY.format(label=label))
     background = placement.get("background")
     if "background" in placement and background not in [b.value for b in Background]:
@@ -118,10 +121,10 @@ def _placement_problems(label: str, placement: object, optional: Sequence[str] =
 
 
 def _label_display_problems(label: str, display: object) -> list[str]:
-    """Problems with a label that is shown or hidden on its own: its placement and a true / false `shown`."""
-    problems = _placement_problems(label, display, optional=("shown",))
-    if isinstance(display, dict) and "shown" in display and not isinstance(display["shown"], bool):
-        problems.append(STR.FILE_NOT_TRUE_FALSE.format(label=f"{label}: shown"))
+    """Problems with a label that is shown or hidden on its own: its placement and a true / false `visible`."""
+    problems = _placement_problems(label, display, optional=("visible",))
+    if isinstance(display, dict) and "visible" in display and not isinstance(display["visible"], bool):
+        problems.append(STR.FILE_NOT_TRUE_FALSE.format(label=f"{label}: visible"))
     return problems
 
 
@@ -140,11 +143,11 @@ def _free_labels_problems(items: object) -> list[str]:
             problems.append(STR.FILE_LABEL_OBJECT.format(index=index))
             continue
 
-        problems += _placement_problems(name, item, optional=("text", "x", "y"))
+        problems += _placement_problems(name, item, optional=("text", "x_px", "y_px"))
         text = item.get("text")
         if not isinstance(text, str) or not text.strip():
             problems.append(STR.FILE_LABEL_TEXT.format(index=index))
-        if not (_is_finite_number(item.get("x")) and _is_finite_number(item.get("y"))):
+        if not (_is_finite_number(item.get("x_px")) and _is_finite_number(item.get("y_px"))):
             problems.append(STR.FILE_LABEL_POSITION.format(index=index))
     return problems
 
@@ -182,8 +185,8 @@ def _axes_problems(axes: object) -> list[str]:
             axes,
             fields=AXIS_FIELDS,
             numeric=AXIS_FIELDS,
-            optional=("visible", "numbers_visible", "titles_visible", "x_title", "y_title"))
-    for key in ("visible", "numbers_visible", "titles_visible"):
+            optional=(*AXIS_VISIBLE_FIELDS, "x_title", "y_title"))
+    for key in AXIS_VISIBLE_FIELDS:
         if key in axes and not isinstance(axes[key], bool):
             problems.append(STR.FILE_NOT_TRUE_FALSE.format(label=STR.FILE_AXES_FIELD.format(key=key)))
     problems += _placement_problems("axes x_title", axes.get("x_title"))
@@ -215,6 +218,8 @@ def _load_line_problems(load_line: object) -> list[str]:
     operating = load_line.get("operating_point_plate_V")
     if operating is not None and not _is_finite_number(operating):
         problems.append(STR.FILE_OPERATING_TYPE)
+    if operating is not None and _is_number(load_line.get("rk_kohm")):
+        problems.append(STR.FILE_OPERATING_WITH_RK)
     problems += _grid_tangents_problems(load_line)
     if not problems and operating is not None:
         if not LoadLine.from_dict(load_line).spans(float(operating)):
@@ -234,10 +239,10 @@ def _load_line_problems(load_line: object) -> list[str]:
 
 def _rk_problems(load_line: JsonDict, line_kind: str) -> list[str]:
     """What is wrong with the optional cathode resistor."""
-    if "rk_kohm" not in load_line:
+    rk = load_line.get("rk_kohm")
+    if rk is None:  # (absent or null: no cathode resistor)
         return []
 
-    rk = load_line["rk_kohm"]
     if line_kind != "resistor":
         return [STR.FILE_RK_RESISTOR_ONLY]
 
@@ -248,11 +253,9 @@ def _rk_problems(load_line: JsonDict, line_kind: str) -> list[str]:
 
 
 def _grid_tangents_problems(load_line: JsonDict) -> list[str]:
-    """What is wrong with the shapes of grid_tangents and grid_labels_shown (not with the values' relations)."""
+    """What is wrong with the shapes of grid_tangents and the true / false settings (not with the values' relations)."""
     problems = []
-    if "grid_labels_shown" in load_line and not isinstance(load_line["grid_labels_shown"], bool):
-        problems.append(STR.FILE_NOT_TRUE_FALSE.format(label="load_line: grid_labels_shown"))
-    for key in SHOWN_KEYS:
+    for key in VISIBLE_FIELDS:
         if key in load_line and not isinstance(load_line[key], bool):
             problems.append(STR.FILE_NOT_TRUE_FALSE.format(label=STR.FILE_LOAD_LINE_FIELD.format(key=key)))
     points = load_line.get("grid_tangents")

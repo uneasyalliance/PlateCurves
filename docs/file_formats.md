@@ -27,19 +27,33 @@
   yet starts in it, and makes it first. The recent files list keeps full paths.
 - Files are written as standard indented JSON (`json.dump(..., indent=2)` plus a final newline), not in the project's
   own code layout style; the reader ignores whitespace.
+- Naming: numbers carry their unit in the key (`_px` image pixels, `_deg`, `_V`, `_mA`, `_W`, `_kohm`); container keys
+  (`axes`, `max_power`, `load_line`, `label`, `labels`) are plain. A true / false setting is `visible` or `<thing>_visible`,
+  a setting with more than two values is `visibility`; no key is named `shown`. The Python fields of `AxisCalibration`,
+  `Placement`, `LabelDisplay`, `FreeLabel` and `LoadLine` have the same names as their keys (no translation table);
+  only the enum member `Visibility.SHOWN` has the value `"shown"`, and the limits table maps its `key` (`power`) to
+  its `file_key` (`max_power`) and `value_key`.
+- Writing: enums (`visibility`, `background`, `kind`), numbers (also `dx_px`, `dy_px`) and strings are always
+  written, lists only when they have items; `null` means no value set (not 0), `""` an empty string. True / false settings are written only when they
+  differ from the default: the `*_visible` ones only when `false`, `border` only when `true`.
+- No older formats are read: a file with other keys is reported as invalid.
 - Required: `format`, `version`, `image_path`, `image_sha256`, `axes`. Everything else defaults to the
   fresh `Document()` value when missing: `max_power`, `max_voltage`, `max_current` (null = not defined, else an object:
-  the value as `watts` / `plate_V` / `plate_mA`, plus optional `visibility` and `label`, see `docs/display_data.md`);
-  `load_line` (`{kind, ra_kohm, b_plus_v}` with an optional `rk_kohm`, or
-  `{kind, current_ma}`, plus optional `label`, an optional `operating_point_plate_V` (a number), and optional
-  `grid_tangents` (a list of `{grid_V, plate_V, slope_mA_per_V}`, all required) with `grid_labels_shown`); the optional true / false `line_shown`, `operating_point_shown`, `grid_tangents_shown` and `interpolated_shown` (written only when false); `labels`
-  (the user's own labels, written only when there are any: a list of `{text, x, y}` with the optional placement keys
-  `dx, dy, background` and an optional `border` (true or false, written only when true); `text` non-empty, `x` and `y` finite numbers on the image; `FreeLabel`).
-- `axes` is an object with exactly the `AXIS_FIELDS` (`ox, oy, angle, x_len, y_len, x0, y0, x1, y1`) and the optional
-  `visible` (the axis lines and tick marks), `numbers_visible` (the tick numbers) and `titles_visible` (the axis titles),
-  each true / false (default true), `x_title` and `y_title` (placements). A file without `numbers_visible` and
-  `titles_visible` and with `visible` false is read as all three hidden (before the three settings, `visible` hid
-  everything).
+  the value as `value_W` / `value_V` / `value_mA`, plus `visibility` (`shown`, `label_hidden` or `hidden`) and
+  `label`, see `docs/display_data.md`);
+  `load_line` (`{kind, ra_kohm, b_plus_V, rk_kohm}` where `rk_kohm` is null without a cathode resistor, or
+  `{kind, current_mA}`, plus `label`, `operating_point_plate_V` (a number, null when there is none; absent for a line with a
+  cathode resistor, whose point is calculated, and rejected there if present and not null), and `grid_tangents` (a list
+  of `{grid_V, plate_V, slope_mA_per_V}`, all required, left out when there are none)); the optional true / false `line_visible`,
+  `operating_point_visible`, `grid_tangents_visible`, `interpolated_tangent_visible` and `grid_labels_visible`
+  (written only when false); `labels`
+  (the user's own labels, left out when there are none: a list of `{text, x_px, y_px}` with the placement keys
+  `dx_px, dy_px, background` and an optional `border` (true, written only when true); `text` non-empty, `x_px` and
+  `y_px` finite numbers on the image; `FreeLabel`).
+- `axes` is an object with exactly the `AXIS_FIELDS` (`origin_x_px, origin_y_px, angle_deg, x_len_px, y_len_px, x0_V,
+  y0_mA, x1_V, y1_mA`; `AXIS_KEYS` maps the field names to them) and the optional true / false `lines_visible` (the axis
+  lines and tick marks), `numbers_visible` (the tick numbers) and `titles_visible` (the axis titles), each written only
+  when false, and the placements `x_title` and `y_title`.
 - Unrecognized fields are ignored, **except** anything image-like (embedded image data) is
   invalid. The image is loaded only from the stored path and checked against its SHA-256.
 - Problems are reported in detail (missing data, wrong types, wrong file kind, load line without

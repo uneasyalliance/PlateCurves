@@ -44,7 +44,7 @@ check(dp.existing_folder("graph") == graphs, "now it exists")
 check(dp.make_folder("graph") == graphs, "making it again is fine")
 
 # ---- the file: the document keeps full paths, the file the short form, both read back the same
-cal = AC(ox=10, oy=70, angle=0, x_len=80, y_len=65, x0=0, y0=0, x1=400, y1=100)
+cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
 png = os.path.join(images, "g.png")
 doc = Document(image_path=png, image_sha256="ab", axes=cal)
 data = json.loads(json.dumps(doc.to_dict(GRAPH_FILE)))

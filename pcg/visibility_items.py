@@ -139,7 +139,8 @@ def _read(doc: Document) -> dict[Key, bool]:
     states = {leaf.key: True for leaf in leaves(build_tree(doc))}
     axes = doc.axes
     if axes is not None:
-        states.update({KEY_AXIS_LINES: axes.visible, KEY_AXIS_NUMBERS: axes.numbers_visible,
+        states.update({KEY_AXIS_LINES: axes.lines_visible,
+                       KEY_AXIS_NUMBERS: axes.numbers_visible,
                        KEY_AXIS_LABELS: axes.titles_visible})
     for limit in ELECTRICAL_LIMITS:
         defined = limit.defined(doc)
@@ -148,9 +149,12 @@ def _read(doc: Document) -> dict[Key, bool]:
             states[Key(Part.LIMIT_LABEL, limit.key)] = defined.display.visibility is not Visibility.LABEL_HIDDEN
     line = doc.load_line
     if line is not None:
-        states.update({KEY_LOAD_LINE: line.line_shown, KEY_LOAD_LABEL: line.label.shown,
-                       KEY_LOAD_OPERATING: line.operating_point_shown, KEY_GRID_TANGENTS: line.grid_tangents_shown,
-                       KEY_GRID_INTERPOLATED: line.interpolated_shown, KEY_GRID_LABELS: line.grid_labels_shown})
+        states.update({KEY_LOAD_LINE: line.line_visible,
+                       KEY_LOAD_LABEL: line.label.visible,
+                       KEY_LOAD_OPERATING: line.operating_point_visible,
+                       KEY_GRID_TANGENTS: line.grid_tangents_visible,
+                       KEY_GRID_INTERPOLATED: line.interpolated_tangent_visible,
+                       KEY_GRID_LABELS: line.grid_labels_visible})
     return states
 
 
@@ -201,7 +205,7 @@ class VisibilityModel:
         s = self.states
         axes = doc.axes
         if axes is not None:
-            axes.visible = s[KEY_AXIS_LINES]
+            axes.lines_visible = s[KEY_AXIS_LINES]
             axes.numbers_visible = s[KEY_AXIS_NUMBERS]
             axes.titles_visible = s[KEY_AXIS_LABELS]
         for limit in ELECTRICAL_LIMITS:
@@ -218,10 +222,10 @@ class VisibilityModel:
             doc.limits[limit.key] = replace(defined, display=replace(defined.display, visibility=visibility))
         line = doc.load_line
         if line is not None:
-            line.line_shown = s[KEY_LOAD_LINE]
-            line.operating_point_shown = s[KEY_LOAD_OPERATING]
-            line.label = replace(line.label, shown=s[KEY_LOAD_LABEL])
+            line.line_visible = s[KEY_LOAD_LINE]
+            line.operating_point_visible = s[KEY_LOAD_OPERATING]
+            line.label = replace(line.label, visible=s[KEY_LOAD_LABEL])
             if line.grid_tangents:
-                line.grid_tangents_shown = s[KEY_GRID_TANGENTS]
-                line.interpolated_shown = s[KEY_GRID_INTERPOLATED]
-                line.grid_labels_shown = s[KEY_GRID_LABELS]
+                line.grid_tangents_visible = s[KEY_GRID_TANGENTS]
+                line.interpolated_tangent_visible = s[KEY_GRID_INTERPOLATED]
+                line.grid_labels_visible = s[KEY_GRID_LABELS]

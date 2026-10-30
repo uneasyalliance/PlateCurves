@@ -142,7 +142,7 @@ POWER = ElectricalLimit(
         unit=STR.UNIT_WATT,
         field_label=STR.LIMIT_POWER_FIELD,
         file_key="max_power",
-        value_key="watts",
+        value_key="value_W",
         off_graph=_power_off_graph)
 VOLTAGE = ElectricalLimit(
         key="voltage",
@@ -151,7 +151,7 @@ VOLTAGE = ElectricalLimit(
         unit=STR.UNIT_VOLT,
         field_label=STR.LIMIT_VOLTAGE_FIELD.format(unit=STR.UNIT_VOLT),
         file_key="max_voltage",
-        value_key="plate_V",
+        value_key="value_V",
         off_graph=_outside_range(
                 low=lambda a: a.data_range().x_low,
                 high=lambda a: a.data_range().x_high,
@@ -163,7 +163,7 @@ CURRENT = ElectricalLimit(
         unit=STR.UNIT_MILLIAMP,
         field_label=STR.LIMIT_CURRENT_FIELD.format(unit=STR.UNIT_MILLIAMP),
         file_key="max_current",
-        value_key="plate_mA",
+        value_key="value_mA",
         off_graph=_outside_range(
                 low=lambda a: a.data_range().y_low,
                 high=lambda a: a.data_range().y_high,

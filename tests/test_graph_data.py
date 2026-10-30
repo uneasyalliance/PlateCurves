@@ -8,7 +8,7 @@ from pcg.graph_data import graph_data_groups
 from pcg.load_line_model import LoadLine
 
 check = Checks()
-cal = AC(ox=10, oy=70, angle=0, x_len=80, y_len=65, x0=0, y0=0, x1=400, y1=100)
+cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
 power = ("Max plate dissipation", STR.watts(12.5))
 voltage = ("Max plate voltage", STR.volts(250))
 current = ("Max plate current", STR.milliamps(60))
@@ -30,9 +30,9 @@ check(graph_data_groups(Document(axes=cal, limits=limits(voltage=250.0, hidden=(
       == [(STR.READOUT_HEADING_LIMITS, [voltage])], "a hidden limit is still defined")
 
 # the load line after the limits; a constant current line has its own row
-resistor_line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
+resistor_line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
 check(graph_data_groups(Document(axes=cal, load_line=resistor_line)) == [resistor], "resistor line")
-check(graph_data_groups(Document(axes=cal, load_line=LoadLine.constant_current(current_ma=5.0)))
+check(graph_data_groups(Document(axes=cal, load_line=LoadLine.constant_current(current_mA=5.0)))
       == [(STR.READOUT_HEADING_LOAD_LINE, [(STR.READOUT_CONSTANT_CURRENT, STR.milliamps(5))])],
       "constant current line")
 check(graph_data_groups(Document(axes=cal, limits=limits(power=12.5), load_line=resistor_line))
@@ -60,7 +60,7 @@ from pcg.load_line_model import GridTangent
 
 grid_points = [GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.2),
                GridTangent(grid_V=-2.0, plate_V=250.0, slope_mA_per_V=0.2)]
-with_rk = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0, rk_kohm=0.05)
+with_rk = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0, rk_kohm=0.05)
 check(graph_data_groups(Document(axes=cal, load_line=with_rk)) == [(STR.READOUT_HEADING_LOAD_LINE, [
         (STR.READOUT_Ra, STR.kilohms(2)), (STR.READOUT_Rk, STR.kilohms(0.05)), (STR.READOUT_B_PLUS, STR.volts(300))])],
       "Rk after Ra; no tangents, no operating point")
@@ -73,7 +73,7 @@ check(STR.READOUT_Rk not in [name for name, _ in rk_groups[STR.READOUT_HEADING_S
 check([name for name, _ in rk_groups[STR.READOUT_HEADING_LOAD_LINE]].count(STR.READOUT_Rk) == 1, "Rk once")
 rk_info = readout_info(rk_doc)
 check(rk_info[STR.READOUT_Rk] == STR.READOUT_INFO_Rk_LINE and "(Ra + Rk)" in rk_info[STR.READOUT_Ib], "info")
-plain_line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
+plain_line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
 plain_line.grid_tangents = list(grid_points)
 plain_line.operating_point_plate_V = 150.0
 plain_groups = dict(graph_data_groups(Document(axes=cal, load_line=plain_line)))

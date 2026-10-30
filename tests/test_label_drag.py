@@ -104,7 +104,7 @@ class Timer:
 
 class Host:
     def __init__(self):
-        self.doc = Document(load_line=LoadLine.constant_current(current_ma=5.0))
+        self.doc = Document(load_line=LoadLine.constant_current(current_mA=5.0))
         self.item = Item(110.0, 60.0)  # moved by (10, 10) from its default (100, 50)
         self.image, self.scene, self.view, self.mode = Image(), Scene(), View(), Mode()
         self.overlay = Overlay(self.item)
@@ -127,7 +127,7 @@ def make():
 
 def offset(host):
     p = labels.placement(doc=host.doc, ref=LOAD_LINE_LABEL)
-    return p.dx, p.dy
+    return p.dx_px, p.dy_px
 
 
 # Press on nothing, or where editing is not allowed: ignored
@@ -172,13 +172,14 @@ assert offset(host) == (30.0, 20.0)  # from the unmoved position (100, 50)
 assert host.commits == [None], host.commits  # (no status message)
 
 # The background is kept
-labels.set_placement(doc=host.doc, ref=LOAD_LINE_LABEL, new=Placement(dx=30.0, dy=20.0, background=Background.OPAQUE))
+labels.set_placement(doc=host.doc, ref=LOAD_LINE_LABEL, new=Placement(dx_px=30.0, dy_px=20.0,
+        background=Background.OPAQUE))
 drag.on_press((135.0, 75.0), (5.0, 5.0))
 timer.fire()
 drag.on_move((125.0, 75.0), (0.0, 15.0))
 drag.on_release((125.0, 75.0))
 placement = labels.placement(doc=host.doc, ref=LOAD_LINE_LABEL)
-assert placement.background is Background.OPAQUE and (placement.dx, placement.dy) == (20.0, 20.0)
+assert placement.background is Background.OPAQUE and (placement.dx_px, placement.dy_px) == (20.0, 20.0)
 
 # The label is kept on the image
 host, drag, timer = make()

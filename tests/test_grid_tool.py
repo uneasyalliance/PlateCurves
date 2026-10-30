@@ -20,7 +20,8 @@ from pcg.mode_id import ModeId
 from pcg.modes import mode_for
 
 check = Checks()
-cal = AC(ox=10, oy=70, angle=0, x_len=80, y_len=65, x0=0, y0=0, x1=400, y1=100)  # 0.2 pixel per V, 0.65 per mA
+cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400,
+        y1_mA=100)  # 0.2 pixel per V, 0.65 per mA
 
 
 class Rect:
@@ -48,9 +49,9 @@ def at(volts):
 
 
 def make(points=(), labels_shown=True, operating=None):
-    line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
+    line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
     line.grid_tangents = [GridTangent(grid_V=g, plate_V=v, slope_mA_per_V=0.25) for g, v in points]
-    line.grid_labels_shown = labels_shown
+    line.grid_labels_visible = labels_shown
     line.operating_point_plate_V = operating
     h = types.SimpleNamespace(doc=Document(axes=cal, load_line=line), image=FakeImage(450, 450), status=[], log=[])
     h.image_item = Rect(0)
@@ -213,7 +214,7 @@ answers[:] = [(-5.0, True)]
 click(h, 280.0)
 check(grid(h)[-1] == (-5.0, 280.0) and tool.state is gt.GridState.IDLE and not tool.busy, "done by the popup")
 check(h.committed[-1] == STR.GRID_MSG_MARKED.format(count=4), h.committed)
-check(h.doc.load_line.grid_labels_shown is True, "the labels setting is left alone when marking ends")
+check(h.doc.load_line.grid_labels_visible is True, "the labels setting is left alone when marking ends")
 check(not h.panels[0].shown and "fit" not in h.log, "panel gone, the view left alone")
 check(("picking", False, False) in h.log, "pointer back")
 check(h.doc.modified and not h.mode.menu_state().busy, "modified, menus back")
@@ -358,9 +359,9 @@ check(grid(h) == [(0.0, 100.0), (-4.0, 200.0)] and h.committed[-1] == STR.GRID_M
 h.mode.grid_tool.remove_point(5)
 check(len(h.committed) == 1, "no such point")
 h.mode.grid_tool.remove_point(0)
-check(h.doc.load_line.grid_labels_shown is True, "labels flag stays while points remain")
+check(h.doc.load_line.grid_labels_visible is True, "labels flag stays while points remain")
 h.mode.grid_tool.remove_point(0)
-check(grid(h) == [] and h.doc.load_line.grid_labels_shown is True, "none left: back to the default (shown)")
+check(grid(h) == [] and h.doc.load_line.grid_labels_visible is True, "none left: back to the default (shown)")
 
 # ---- a new tangent: the view slides to put the first guess in the middle (at its zoom)
 h = make()
@@ -546,16 +547,16 @@ check(tool.nearest_point(at(104.0)) == 0 and tool.nearest_point(at(300.0)) is No
 line = h.doc.load_line
 lines = h.mode.load_lines
 check(lines.near(at(200.0)) and lines.near_operating_point(at(150.0)), "the line and the dot can be pointed at")
-line.line_shown = False
+line.line_visible = False
 check(not lines.near(at(200.0)) and lines.near_operating_point(at(150.0)), "a hidden line: not near")
-line.operating_point_shown = False
+line.operating_point_visible = False
 check(not lines.near_operating_point(at(150.0)), "a hidden dot: not near")
-line.grid_tangents_shown = False
+line.grid_tangents_visible = False
 check(tool.nearest_point(at(104.0)) is None, "hidden tangents: not hit")
 tool.state = gt.GridState.MARKING
 check(tool.nearest_point(at(104.0)) == 0, "while tangents are marked they show, and can be hit")
 tool.state = gt.GridState.IDLE
-line.line_shown = line.operating_point_shown = line.grid_tangents_shown = True
+line.line_visible = line.operating_point_visible = line.grid_tangents_visible = True
 h.doc.load_line = None
 check(tool.nearest_point(at(150.0)) is None, "no load line")
 

@@ -42,13 +42,13 @@ def _load_line_rows(doc: Document) -> Rows:
         return []
 
     if line.is_constant_current():
-        return [(STR.READOUT_CONSTANT_CURRENT, STR.scaled(line.current_ma, STR.UNIT_MILLIAMP))]
+        return [(STR.READOUT_CONSTANT_CURRENT, STR.scaled(line.current_mA, STR.UNIT_MILLIAMP))]
 
     rows = [(STR.READOUT_Ra, STR.scaled(line.ra_kohm, STR.UNIT_KILOHM))]
     if line.has_cathode_resistor():
         rows.append((STR.READOUT_Rk, STR.scaled(line.rk_kohm, STR.UNIT_KILOHM)))
 
-    rows.append((STR.READOUT_B_PLUS, STR.scaled(line.b_plus_v, STR.UNIT_VOLT)))
+    rows.append((STR.READOUT_B_PLUS, STR.scaled(line.b_plus_V, STR.UNIT_VOLT)))
     return rows
 
 
@@ -128,7 +128,7 @@ def _plate_current_info(line: LoadLine, plate_V: float) -> str:
 
     if line.has_cathode_resistor():
         rk_numbers = STR.READOUT_INFO_Ib_RK_NUMBERS.format(
-                b_plus=STR.given(line.b_plus_v, STR.UNIT_VOLT),
+                b_plus=STR.given(line.b_plus_V, STR.UNIT_VOLT),
                 eb=STR.given(plate_V, STR.UNIT_VOLT),
                 ra=STR.given(line.ra_kohm, STR.UNIT_KILOHM),
                 rk=STR.given(line.rk_kohm, STR.UNIT_KILOHM),
@@ -136,7 +136,7 @@ def _plate_current_info(line: LoadLine, plate_V: float) -> str:
         return _explained(STR.READOUT_INFO_Ib_RK, rk_numbers)
 
     numbers = STR.READOUT_INFO_Ib_NUMBERS.format(
-            b_plus=STR.given(line.b_plus_v, STR.UNIT_VOLT),
+            b_plus=STR.given(line.b_plus_V, STR.UNIT_VOLT),
             eb=STR.given(plate_V, STR.UNIT_VOLT),
             ra=STR.given(line.ra_kohm, STR.UNIT_KILOHM),
             ib=STR.both_units(line.current_at(plate_V), STR.UNIT_MILLIAMP))

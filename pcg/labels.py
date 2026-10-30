@@ -84,7 +84,7 @@ def is_shown(doc: Document, ref: LabelRef) -> bool:
         return defined is not None and defined.display.visibility.label_shown()
 
     if ref.kind is LabelKind.LOAD_LINE:
-        return doc.load_line is not None and doc.load_line.label.shown
+        return doc.load_line is not None and doc.load_line.label.visible
 
     if ref.kind is LabelKind.FREE:
         return free_index(doc, ref) is not None
@@ -101,7 +101,7 @@ def set_shown(doc: Document, ref: LabelRef, shown: bool) -> None:
             doc.limits[ref.key] = replace(defined, display=replace(defined.display, visibility=visibility))
     elif ref.kind is LabelKind.LOAD_LINE:
         if doc.load_line is not None:
-            doc.load_line.label = replace(doc.load_line.label, shown=shown)
+            doc.load_line.label = replace(doc.load_line.label, visible=shown)
 
 
 def placement(doc: Document, ref: LabelRef) -> Placement:

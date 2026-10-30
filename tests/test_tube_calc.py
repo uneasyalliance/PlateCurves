@@ -14,7 +14,7 @@ from pcg.load_line_model import GridTangent, LoadLine
 from pcg.tube_calc import bracketing, small_signal
 
 check = Checks()
-cal = AC(ox=10, oy=70, angle=0, x_len=80, y_len=65, x0=0, y0=0, x1=400, y1=100)
+cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
 
 
 def near(a, b, tolerance=1e-9):
@@ -22,7 +22,7 @@ def near(a, b, tolerance=1e-9):
 
 
 # Ra = 20 k, B+ = 300 V: the curves cross at 126.67 V (Ec = -2) and 153.33 V (Ec = -4)
-line = LoadLine.resistor(ra_kohm=20.0, b_plus_v=300.0)
+line = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
 line.grid_tangents = [
     GridTangent(grid_V=-2.0, plate_V=380 / 3, slope_mA_per_V=0.1),
     GridTangent(grid_V=-4.0, plate_V=460 / 3, slope_mA_per_V=0.1)]
@@ -37,13 +37,13 @@ check(near(values.small_signal_gain, -20 * 20 / 30), "small-signal gain = -mu Ra
 check(near(values.swing_gain, -20 * 20 / 30), "the crossings alone give the same gain")
 check(small_signal(line, 380 / 3) is not None and small_signal(line, 460 / 3) is not None, "on a tangent counts")
 check(small_signal(line, 120.0) is None and small_signal(line, 200.0) is None, "outside: nothing (no extrapolation)")
-check(small_signal(LoadLine.resistor(ra_kohm=20.0, b_plus_v=300.0), 140.0) is None, "no tangents")
-one = LoadLine.resistor(ra_kohm=20.0, b_plus_v=300.0)
+check(small_signal(LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0), 140.0) is None, "no tangents")
+one = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
 one.grid_tangents = line.grid_tangents[:1]
 check(small_signal(one, 126.0) is None, "one tangent is not enough")
 
 # a constant current line: no Ra, so rp is the output impedance and the gain is -mu
-flat = LoadLine.constant_current(current_ma=8.0)
+flat = LoadLine.constant_current(current_mA=8.0)
 flat.grid_tangents = [
     GridTangent(grid_V=-2.0, plate_V=120.0, slope_mA_per_V=0.1),
     GridTangent(grid_V=-4.0, plate_V=160.0, slope_mA_per_V=0.1)]
@@ -52,7 +52,7 @@ check(near(values.output_impedance_kohm, 10.0) and near(values.small_signal_gain
 check(near(values.swing_gain, -20.0) and near(values.grid_bias_V, -3.0), "and the crossings agree")
 
 # more than two tangents: only the pair around the operating point is used (the others may be anything)
-many = LoadLine.resistor(ra_kohm=20.0, b_plus_v=300.0)
+many = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
 many.grid_tangents = [
     GridTangent(grid_V=0.0, plate_V=100.0, slope_mA_per_V=0.5),
     *line.grid_tangents,
@@ -64,7 +64,7 @@ check(bracketing(many.grid_tangents, 99.0) is None and bracketing(many.grid_tang
 check(bracketing(many.grid_tangents, 250.0)[1].grid_V == -8.0, "the last tangent ends the last pair")
 
 # a slope that is not positive: no plate resistance, so nothing that needs it
-flat_curve = LoadLine.resistor(ra_kohm=20.0, b_plus_v=300.0)
+flat_curve = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
 flat_curve.grid_tangents = [
     GridTangent(grid_V=-2.0, plate_V=380 / 3, slope_mA_per_V=0.0),
     GridTangent(grid_V=-4.0, plate_V=460 / 3, slope_mA_per_V=0.0)]

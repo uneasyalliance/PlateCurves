@@ -34,8 +34,8 @@ check(STR.volts(200.0) == "200 V" and STR.milliamps(46.26) == "46.3 mA", "the he
 check(STR.both_units(0.375, KOHM) == "0.375 kΩ (375 Ω)" and STR.both_units(8, MA) == "8 mA", "both")
 
 # in the readout
-cal = AC(ox=10, oy=70, angle=0, x_len=80, y_len=65, x0=0, y0=0, x1=400, y1=100)
-line = LoadLine.resistor(ra_kohm=20.0, b_plus_v=300.0)
+cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
+line = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
 line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=126.0, slope_mA_per_V=0.1),
                       GridTangent(grid_V=-4.0, plate_V=154.0, slope_mA_per_V=0.1)]
 line.operating_point_plate_V = 140.0

@@ -3,11 +3,11 @@
   exactly at 90 degrees (no parallelogram/skew). Page curvature is not modeled.
 - `AxisCalibration` (Qt-free) stores, all in **image pixels** (scene coordinates: 1 unit = 1 pixel
   of the image as loaded, x right, y down, pixel i spans i..i+1; never screen pixels, never
-  dependent on zoom or window): origin `ox, oy`; `angle` (degrees, X axis direction,
+  dependent on zoom or window): origin `origin_x_px, origin_y_px`; `angle_deg` (degrees, X axis direction,
   counterclockwise as seen on screen, 0 = right, so a scan whose X axis climbs to the right is
-  positive); `x_len` (> 0, origin to X reference point); `y_len` (signed, origin to Y reference
+  positive); `x_len_px` (> 0, origin to X reference point); `y_len_px` (signed, origin to Y reference
   point along the Y axis = X axis turned 90 degrees counterclockwise; negative = other side);
-  and the data values `x0, y0` (at the origin), `x1` (at the X point), `y1` (at the Y point).
+  and the data values `x0_V, y0_mA` (at the origin), `x1_V` (at the X point), `y1_mA` (at the Y point).
 - All later calculations go through `to_image(volts, ma)` and `to_data(px, py)` (plus `corners`,
   `data_range`, `contains`). Load line and power curve are stored in data units and follow the
   calibration. Clipping to the plot is done with a polygon of the four corners, and in data units
@@ -37,12 +37,12 @@
   a marker at the new position; the move and the values are accepted or rejected **together** (Cancel or
   invalid values reject the whole move). No popup if the position did not change ("No change."), or when
   the point moved is the origin and it was defined as (0, 0). The view zooms back out to fit afterwards.
-  - X point: free click, it sets the tilt (`with_x_end_at`: angle and `x_len` follow, the Y axis turns
-    with it keeping `y_len`). While hovering, a guide shows where the Y point will be: a line through
+  - X point: free click, it sets the tilt (`with_x_end_at`: angle and `x_len_px` follow, the Y axis turns
+    with it keeping `y_len_px`). While hovering, a guide shows where the Y point will be: a line through
     the origin at right angles to the new X axis, and a line across it, parallel to the X axis, at the
     Y point's new position (`SelectNewTool.hover`, same look as the define-axes snap guide).
-  - Y point: mirror image (`with_y_end_at`: Y direction, so the angle, and `y_len` follow, the X axis
-    turns with it keeping `x_len` and its side); the guide shows where the X point will go.
+  - Y point: mirror image (`with_y_end_at`: Y direction, so the angle, and `y_len_px` follow, the X axis
+    turns with it keeping `x_len_px` and its side); the guide shows where the X point will go.
   - Origin: the whole rectangle moves (angle and lengths stay); no guide.
   - Over a spot that would put a point off the image, or make the X/Y axis shorter than
     `MIN_AXIS_FRACTION`, the cursor is the "not allowed" pointer and a click shows a message and does

@@ -17,8 +17,13 @@ MIN_VISIBLE_PIXELS = 3.0
 SPAN_TOLERANCE = 1e-9
 
 
-# The saved keys (and field names) of what of a load line is drawn; true when left out
-SHOWN_KEYS = ("line_shown", "operating_point_shown", "grid_tangents_shown", "interpolated_shown")
+# What of a load line is drawn (the fields are named as the keys in the saved files); written only when false
+VISIBLE_FIELDS = (
+        "line_visible",
+        "operating_point_visible",
+        "grid_tangents_visible",
+        "interpolated_tangent_visible",
+        "grid_labels_visible")
 
 
 @dataclass(frozen=True)
@@ -48,7 +53,7 @@ class GridTangent:
 class LoadLine:
     """A DC load line, with the operating point on it if one has been chosen. Make one with
     `LoadLine.resistor(...)` or `LoadLine.constant_current(...)`; `kind` says which values are used
-    ("resistor": ra_kohm, b_plus_v and optionally rk_kohm; "current": current_ma).
+    ("resistor": ra_kohm, b_plus_V and optionally rk_kohm; "current": current_mA).
 
     A resistor line with a cathode resistor (rk_kohm above zero) runs from (0 V, B+/(Ra + Rk)) to (B+ V, 0 mA) in
     plate-to-cathode volts. Its operating point is not chosen but calculated where the grid voltage is -Ib * Rk (see
@@ -60,31 +65,34 @@ class LoadLine:
 
     kind: str
     ra_kohm: float = 0.0
-    b_plus_v: float = 0.0
-    current_ma: float = 0.0
+    b_plus_V: float = 0.0
+    current_mA: float = 0.0
     rk_kohm: float = 0.0  # the cathode resistor of a resistor line (0: none)
     operating_point_plate_V: float | None = None
     label: LabelDisplay = LabelDisplay()  # the label with the line's Ra (and Rk) or Ip
     # Where the line crosses the grid voltage curves, with their tangents, by increasing plate voltage (so decreasing
     # grid voltage; see grid_rules.py). They are valid for this line only and go with it.
     grid_tangents: list[GridTangent] = field(default_factory=list)
-    grid_labels_shown: bool = True  # the grid voltages are written next to their tangents
+    grid_labels_visible: bool = True  # the grid voltages are written next to their tangents
     # What of it is drawn (the visibility dialog). A label is drawn only with the item it belongs to: the line's label
     # with the line, a tangent's grid voltage with that tangent (the interpolated one's with it).
-    line_shown: bool = True  # the line itself
-    operating_point_shown: bool = True  # the operating point's dot, and the band where it will be
-    grid_tangents_shown: bool = True  # the grid voltage tangents
-    interpolated_shown: bool = True  # the tangent interpolated through the operating point
+    line_visible: bool = True  # the line itself
+    operating_point_visible: bool = True  # the operating point's dot, and the band where it will be
+    grid_tangents_visible: bool = True  # the grid voltage tangents
+    interpolated_tangent_visible: bool = True  # the tangent interpolated through the operating point
 
     @classmethod
-    def resistor(cls, ra_kohm: float, b_plus_v: float, rk_kohm: float = 0.0) -> LoadLine:
+    def resistor(cls, ra_kohm: float, b_plus_V: float, rk_kohm: float = 0.0) -> LoadLine:
         """From (0 V, B+/(Ra + Rk) mA) to (B+ V, 0 mA)."""
-        return cls(kind="resistor", ra_kohm=ra_kohm, b_plus_v=b_plus_v, rk_kohm=rk_kohm)
+        return cls(kind="resistor",
+                   ra_kohm=ra_kohm,
+                   b_plus_V=b_plus_V,
+                   rk_kohm=rk_kohm)
 
     @classmethod
-    def constant_current(cls, current_ma: float) -> LoadLine:
+    def constant_current(cls, current_mA: float) -> LoadLine:
         """Horizontal across the whole plot."""
-        return cls(kind="current", current_ma=current_ma)
+        return cls(kind="current", current_mA=current_mA)
 
     def is_constant_current(self) -> bool:
         return self.kind == "current"
@@ -106,25 +114,24 @@ class LoadLine:
         return self.operating_point_plate_V
 
     def to_dict(self) -> JsonDict:
+        """The saved form. A resistor line has its cathode resistor (null if none), a constant current line its
+        current; the chosen operating point is null when there is none and absent with a cathode resistor (the point is
+        calculated); grid_tangents only when there are any; what is hidden is written as false."""
         data: JsonDict = {"kind": self.kind, "label": self.label.to_dict()}
         if self.is_constant_current():
-            data["current_ma"] = self.current_ma
+            data["current_mA"] = self.current_mA
         else:
             data["ra_kohm"] = self.ra_kohm
-            data["b_plus_v"] = self.b_plus_v
-            if self.has_cathode_resistor():
-                data["rk_kohm"] = self.rk_kohm
+            data["b_plus_V"] = self.b_plus_V
+            data["rk_kohm"] = self.rk_kohm if self.has_cathode_resistor() else None
 
-        if self.operating_point_plate_V is not None and not self.has_cathode_resistor():
+        if not self.has_cathode_resistor():  # (with one the point is calculated: nothing to save)
             data["operating_point_plate_V"] = self.operating_point_plate_V
-
         if self.grid_tangents:
             data["grid_tangents"] = [tangent.to_dict() for tangent in self.grid_tangents]
-            data["grid_labels_shown"] = self.grid_labels_shown
-
-        for key in SHOWN_KEYS:  # (written only when something is hidden)
-            if not getattr(self, key):
-                data[key] = False
+        for name in VISIBLE_FIELDS:
+            if not getattr(self, name):
+                data[name] = False
 
         return data
 
@@ -132,11 +139,11 @@ class LoadLine:
     def from_dict(cls, data: JsonDict) -> LoadLine:
         """From the saved form; the data must already have passed validate_document()."""
         if data["kind"] == "current":
-            line = cls.constant_current(current_ma=float(data["current_ma"]))
+            line = cls.constant_current(current_mA=float(data["current_mA"]))
         else:
             line = cls.resistor(
                     ra_kohm=float(data["ra_kohm"]),
-                    b_plus_v=float(data["b_plus_v"]),
+                    b_plus_V=float(data["b_plus_V"]),
                     rk_kohm=float(data.get("rk_kohm") or 0.0))
 
         line.label = LabelDisplay.from_dict(data.get("label"))
@@ -144,9 +151,8 @@ class LoadLine:
             line.operating_point_plate_V = float(data["operating_point_plate_V"])
 
         line.grid_tangents = [GridTangent.from_dict(tangent) for tangent in data.get("grid_tangents") or []]
-        line.grid_labels_shown = bool(data.get("grid_labels_shown", True))
-        for key in SHOWN_KEYS:
-            setattr(line, key, bool(data.get(key, True)))
+        for name in VISIBLE_FIELDS:
+            setattr(line, name, bool(data.get(name, True)))
 
         return line
 
@@ -154,10 +160,10 @@ class LoadLine:
         """Endpoints (volts, mA) of the line, before it is clipped to the plot: a resistor line runs
         from (0 V, B+/(Ra + Rk) mA) to (B+ V, 0 mA); a constant current line goes across the whole plot."""
         if not self.is_constant_current():
-            return Segment(start=(0.0, self.b_plus_v / self.dc_kohm()), end=(self.b_plus_v, 0.0))
+            return Segment(start=(0.0, self.b_plus_V / self.dc_kohm()), end=(self.b_plus_V, 0.0))
 
         x_lo, _, x_hi, _ = axes.data_range()
-        return Segment(start=(x_lo, self.current_ma), end=(x_hi, self.current_ma))
+        return Segment(start=(x_lo, self.current_mA), end=(x_hi, self.current_mA))
 
     def visible_part(self, axes: AxisCalibration) -> Segment | None:
         """The part of the line inside the plot rectangle as two (volts, mA) points, or None if none
@@ -207,15 +213,15 @@ class LoadLine:
     def current_at(self, plate_V: float) -> float:
         """The plate current (mA) of the line at this plate voltage."""
         if self.is_constant_current():
-            return self.current_ma
+            return self.current_mA
 
-        return (self.b_plus_v - plate_V) / self.dc_kohm()
+        return (self.b_plus_V - plate_V) / self.dc_kohm()
 
     def volts_at_ma(self, plate_mA: float) -> float:
         """The plate voltage of a resistor line at this current. (A constant current line has the same current
         everywhere.)"""
         assert not self.is_constant_current()
-        return self.b_plus_v - plate_mA * self.dc_kohm()
+        return self.b_plus_V - plate_mA * self.dc_kohm()
 
     def spans(self, plate_V: float) -> bool:
         """True if the line has a place at this plate voltage: a resistor line runs from 0 V to B+, a constant
@@ -226,7 +232,7 @@ class LoadLine:
         if self.is_constant_current():
             return True
 
-        return -SPAN_TOLERANCE <= plate_V <= self.b_plus_v + SPAN_TOLERANCE
+        return -SPAN_TOLERANCE <= plate_V <= self.b_plus_V + SPAN_TOLERANCE
 
     def text(self, plate_V: float) -> str:
         """The values at this plate voltage like "200 V,  46.2 mA"."""

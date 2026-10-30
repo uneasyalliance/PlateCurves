@@ -14,31 +14,31 @@ assert [v.value for v in Visibility] == ["shown", "label_hidden", "hidden"]
 assert [b.value for b in Background] == ["opaque", "translucent", "transparent"]
 
 # defaults: not moved, nothing behind the text, shown
-assert Placement() == Placement(dx=0.0, dy=0.0, background=Background.TRANSPARENT)
+assert Placement() == Placement(dx_px=0.0, dy_px=0.0, background=Background.TRANSPARENT)
 assert ElementDisplay() == ElementDisplay(Visibility.SHOWN, Placement()) and LabelDisplay() == LabelDisplay(True)
 
 # saved forms round-trip through JSON
-moved = Placement(dx=12.5, dy=-4.0, background=Background.TRANSLUCENT)
+moved = Placement(dx_px=12.5, dy_px=-4.0, background=Background.TRANSLUCENT)
 assert Placement.from_dict(json.loads(json.dumps(moved.to_dict()))) == moved
 element = ElementDisplay(Visibility.LABEL_HIDDEN, moved)
 assert element.to_dict() == {"visibility": "label_hidden", "label": moved.to_dict()}
 assert ElementDisplay.from_dict(json.loads(json.dumps(element.to_dict()))) == element
-label = LabelDisplay(shown=False, placement=moved)
-assert label.to_dict() == {"shown": False, "dx": 12.5, "dy": -4.0, "background": "translucent"}
+label = LabelDisplay(visible=False, placement=moved)
+assert label.to_dict() == {"visible": False, "dx_px": 12.5, "dy_px": -4.0, "background": "translucent"}
 assert LabelDisplay.from_dict(json.loads(json.dumps(label.to_dict()))) == label
 
 # the border: off by default, written only when on
 assert Placement().border is False and "border" not in Placement().to_dict()
-bordered = Placement(dx=1.0, border=True)
+bordered = Placement(dx_px=1.0, border=True)
 assert bordered.to_dict()["border"] is True
 assert Placement.from_dict(json.loads(json.dumps(bordered.to_dict()))) == bordered
 assert bordered.with_background(Background.OPAQUE).border is True
 
 # anything that is left out is the default
 assert Placement.from_dict(None) == Placement() and Placement.from_dict({}) == Placement()
-assert Placement.from_dict({"dy": 3}) == Placement(dy=3.0)
+assert Placement.from_dict({"dy_px": 3}) == Placement(dy_px=3.0)
 assert ElementDisplay.from_dict({}) == ElementDisplay() and LabelDisplay.from_dict(None) == LabelDisplay()
-assert LabelDisplay.from_dict({"dx": 2}) == LabelDisplay(placement=Placement(dx=2.0))
+assert LabelDisplay.from_dict({"dx_px": 2}) == LabelDisplay(placement=Placement(dx_px=2.0))
 
 assert "PySide6" not in sys.modules, "a logic module imported Qt"
 print("ALL OK")

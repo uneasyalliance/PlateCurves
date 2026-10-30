@@ -22,7 +22,7 @@ from pcg.mode_id import ModeId
 
 S = ModeId
 Btn = QMessageBox.StandardButton
-cal = AC(ox=10, oy=70, angle=0, x_len=80, y_len=65, x0=0, y0=0, x1=400, y1=100)
+cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
 tmp = tempfile.mkdtemp()
 
 
@@ -180,7 +180,7 @@ assert w4.doc.modified and w4.doc.file_paths == {} and w4.f.recent == []
 mw.write_document = real_write_document
 
 # Save as Template: everything the graph has goes into the template; the graph itself stays as it was
-line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
+line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
 line.operating_point_plate_V = 200.0
 w3 = make_window(S.GRAPH, modified=True, image_path="/x", image_sha256="a", title_name="g.png", load_line=line,
                  limits=limits(power=2.0))
@@ -261,7 +261,7 @@ assert w.f.hints[-1] == STR.HINT_NO_AXES
 w.doc.axes = cal
 w.redraw_overlays()
 assert w.f.hints[-1] == STR.HINT_AXES
-w.doc.load_line = LoadLine.constant_current(current_ma=3.0)
+w.doc.load_line = LoadLine.constant_current(current_mA=3.0)
 w.redraw_overlays()
 assert w.f.hints[-1] == STR.HINT_LOAD_LINE
 w.mode.grid_tool.state = w.mode.grid_tool.state.__class__.MARKING  # the grid tangent panel carries the instructions
@@ -333,7 +333,8 @@ def menu(mode_id, axes, pw=False, at=(200, 200), axes_visible=True, power_visibl
     w = make_window(mode_id, axes)
     w.doc.limits = limits(power=1.0 if pw else None, hidden=() if power_visible else ("power",))
     if axes is not None:
-        w.doc.axes = replace(axes, visible=axes_visible, numbers_visible=axes_visible, titles_visible=axes_visible)
+        w.doc.axes = replace(axes, lines_visible=axes_visible, numbers_visible=axes_visible,
+                titles_visible=axes_visible)
     w.f.axis_tool.picking = picking
     near = None
     if axes is not None:
@@ -345,7 +346,8 @@ def menu(mode_id, axes, pw=False, at=(200, 200), axes_visible=True, power_visibl
     return Menu.last.items if Menu.last else None
 
 
-level = AC(ox=50, oy=400, angle=0, x_len=300, y_len=350, x0=0, y0=0, x1=300, y1=50)
+level = AC(origin_x_px=50, origin_y_px=400, angle_deg=0, x_len_px=300, y_len_px=350, x0_V=0, y0_mA=0, x1_V=300,
+        y1_mA=50)
 GENERAL = [STR.VISIBILITY_MENU, STR.LIMITS_EDIT, STR.LABELS_ALL_BACKGROUNDS]
 # (without axes there is nothing to label)
 assert menu(S.GRAPH, None)[0] == STR.AXES_DEFINE and len(menu(S.GRAPH, None)) == len(GENERAL) - 1
@@ -396,7 +398,7 @@ assert make_window(S.GRAPH, axes=None).mode._voltage_current_tooltip_text(PF(50,
 print("pointer: ok")
 
 # ================================================================ the side panel: data readout and instructions
-line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
+line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
 w = make_window(S.GRAPH, cal, load_line=line)
 w.redraw_overlays()
 load_line_group = (STR.READOUT_HEADING_LOAD_LINE,

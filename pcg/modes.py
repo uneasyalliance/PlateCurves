@@ -620,7 +620,7 @@ class GraphMode(EmptyMode):
         if text is None:
             return
 
-        host.doc.free_labels.append(FreeLabel(text=text, x=at[0], y=at[1]))
+        host.doc.free_labels.append(FreeLabel(text=text, x_px=at[0], y_px=at[1]))
         host.commit()
 
     def edit_label_text(self, ref: LabelRef) -> None:

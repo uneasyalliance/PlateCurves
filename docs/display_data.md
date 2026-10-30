@@ -1,7 +1,7 @@
 # Display data (`pcg/display.py`, Qt-free)
 - How things are shown is stored with the thing it belongs to, never in separate flags on the document, so invalid
   combinations (a label shown without its element) cannot be represented.
-- `Placement(dx, dy, background, border)`: a label's offset (image pixels) from where it would go by default, so a moved label
+- `Placement(dx_px, dy_px, background, border)`: a label's offset (image pixels) from where it would go by default, so a moved label
   follows its element when the element changes; (0, 0) = not moved. `Background` is opaque / translucent / transparent
   (default transparent).
 - `Visibility` (SHOWN / LABEL_HIDDEN / HIDDEN) is the three states of an element with a label: both shown, element
@@ -17,8 +17,10 @@
   axis point forces all three into view (`axes_forced`). What is not shown still counts in the layout (the titles do
   not move when the numbers are hidden). The axis titles are drawn in `TEXT_LABEL_COLOR` (near black, as the free
   labels), the lines and numbers in `AXIS_COLOR`.
-- Saved forms: `Placement` = `{dx, dy, background}` plus `border: true` only when the label has a border; `ElementDisplay` = `{visibility, label: Placement}`; `LabelDisplay`
-  = `{shown, dx, dy, background}`. Anything left out takes the default; wrong types are validation errors.
+- Saved forms (keys: see `docs/file_formats.md`): `Placement` = `{dx_px, dy_px, background}` plus `border: true` only when the
+  label has a border; `ElementDisplay` = `{visibility, label: Placement}` (`visibility` is `shown`, `label_hidden` or
+  `hidden`); `LabelDisplay` = the `Placement` keys plus `visible: false` only when hidden. Anything left out takes the
+  default; wrong types are validation errors.
 - Drawing (`OverlayRenderer._overlay_label(text, color, position, placement)`): the label goes where `position` (the
   default place) says plus the placement's offset, clamped to the image; a non-transparent background is a rectangle
   (`LABEL_BACKGROUND_COLORS`, `LABEL_BACKGROUND_PAD`) that is a child of the text item, stacked behind it, so it moves
@@ -73,10 +75,9 @@ background menus work as for the other labels. They cannot be hidden, only delet
   unchecked, and the label's own setting is kept (so the line coming back brings the label back as it was). Only the axis
   numbers and titles are on their own. A limit has no separate setting for a hidden element's label (`Visibility`), so
   a hidden limit's label is shown again with it.
-- Where the settings live (nothing new for the axes and limits): `AxisCalibration.visible` / `numbers_visible` /
-  `titles_visible`; the limits' `Visibility`; `LoadLine.label.shown`, `grid_labels_shown`, and the four flags
-  `line_shown`, `operating_point_shown`, `grid_tangents_shown`, `interpolated_shown` (`SHOWN_KEYS`; written to the file
-  only when false). The renderer draws a label only with its item (the Ra / Rk tag with the line, the grid voltages with
+- Where the settings live (nothing new for the axes and limits): `AxisCalibration.lines_visible` / `numbers_visible` /
+  `titles_visible`; the limits' `Visibility`; `LoadLine.label.visible`, and the five flags `line_visible`, `operating_point_visible`, `grid_tangents_visible`,
+  `interpolated_tangent_visible`, `grid_labels_visible` (`VISIBLE_FIELDS`; named as in the file, written only when false). The renderer draws a label only with its item (the Ra / Rk tag with the line, the grid voltages with
   their tangents, the interpolated Ec with the interpolated tangent) and draws everything of the load line while a tool
   works on it (`redraw(load_line_forced=...)`: choosing the operating point, a grid session). Hidden things are not
   hit: `LoadLineTool.near`, `near_operating_point` and `GridTool.nearest_point` (idle) ignore them.

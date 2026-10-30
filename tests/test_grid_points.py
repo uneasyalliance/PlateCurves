@@ -20,7 +20,7 @@ from pcg.load_line_model import GridTangent, LoadLine
 from pcg.load_line_tool import LoadLineTool
 
 check = Checks()
-cal = AC(ox=10, oy=70, angle=0, x_len=80, y_len=65, x0=0, y0=0, x1=400, y1=100)
+cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
 
 
 def point(grid_V, plate_V):
@@ -66,7 +66,7 @@ check(not rules.can_finish(0) and rules.can_finish(1) and rules.can_finish(2), "
 check(rules.operating_between(points, 50.0) and rules.operating_between(points, 150.0), "on a point counts")
 check(rules.operating_between(points, 100.0) and not rules.operating_between(points, 49.9), "inside the range")
 check(not rules.operating_between(points, 150.1) and not rules.operating_between(points[:1], 50.0), "outside / one")
-misplaced = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
+misplaced = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
 check(not rules.operating_misplaced(misplaced), "no tangents, no operating point")
 misplaced.operating_point_plate_V = 10.0
 check(not rules.operating_misplaced(misplaced), "an operating point alone is fine")
@@ -85,7 +85,8 @@ check(rules.order_problem([points[0], replace(points[1], plate_V=50.0)]) is not 
 
 # ---- geometry: which end of a tangent is up, and how the label is turned
 # (an axes frame with equal scales and no tilt: 1 mA per V on the screen is 45 degrees, y pointing down)
-square = AC(ox=0, oy=100, angle=0, x_len=100, y_len=100, x0=0, y0=0, x1=100, y1=100)
+square = AC(origin_x_px=0, origin_y_px=100, angle_deg=0, x_len_px=100, y_len_px=100, x0_V=0, y0_mA=0, x1_V=100,
+        y1_mA=100)
 for slope, outward, tilt, ends in (
         (0.0, (1.0, 0.0), 0.0, False),  # level: its right-hand end, level text
         (1.0, (math.sqrt(0.5), -math.sqrt(0.5)), 45.0, False),  # rising to the right: up and right
@@ -100,20 +101,20 @@ for slope, outward, tilt, ends in (
 check(geometry.tangent_length(1000.0) == 80.0 and geometry.tangent_length(450) == 36.0, "8% of the image height")
 
 # ---- data: saved and read back
-line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
-check("grid_tangents" not in line.to_dict() and "grid_labels_shown" not in line.to_dict(), "no points, nothing")
+line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
+check("grid_tangents" not in line.to_dict() and "grid_labels_visible" not in line.to_dict(), "no points, nothing")
 line.grid_tangents = list(points)
-line.grid_labels_shown = True
+line.grid_labels_visible = False
 saved = line.to_dict()
 check(saved["grid_tangents"][1] == {"grid_V": -2.0, "plate_V": 100.0, "slope_mA_per_V": 0.25}, "saved form")
-check(saved["grid_labels_shown"] is True, "saved flag")
+check(saved["grid_labels_visible"] is False, "saved flag")
 again = LoadLine.from_dict(saved)
-check(again.grid_tangents == points and again.grid_labels_shown is True, "read back")
-del saved["grid_labels_shown"]
-check(LoadLine.from_dict(saved).grid_labels_shown is True, "flag defaults to shown")
-saved["grid_labels_shown"] = False
-check(LoadLine.from_dict(saved).grid_labels_shown is False, "a saved 'hidden' is respected")
-check(LoadLine.resistor(ra_kohm=1.0, b_plus_v=2.0).grid_tangents == [], "a new line has none")
+check(again.grid_tangents == points and again.grid_labels_visible is False, "read back")
+del saved["grid_labels_visible"]
+check(LoadLine.from_dict(saved).grid_labels_visible is True, "flag defaults to shown")
+saved["grid_labels_visible"] = False
+check(LoadLine.from_dict(saved).grid_labels_visible is False, "a saved 'hidden' is respected")
+check(LoadLine.resistor(ra_kohm=1.0, b_plus_V=2.0).grid_tangents == [], "a new line has none")
 check(LoadLine.resistor(1.0, 2.0).grid_tangents is not LoadLine.resistor(1.0, 2.0).grid_tangents, "own list")
 
 # ---- the tangent slope: always there, saved with the point
@@ -122,7 +123,7 @@ sloped = replace(points[1], slope_mA_per_V=0.35)
 check(sloped.to_dict()["slope_mA_per_V"] == 0.35, "slope saved")
 check(GridTangent.from_dict(sloped.to_dict()) == sloped, "slope round trip")
 check(sloped != points[1] and GridTangent(-2.0, 100.0, 0.25) == points[1], "the slope is part of the value")
-line_with_slope = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
+line_with_slope = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
 line_with_slope.grid_tangents = [points[0], sloped, points[2]]
 check(LoadLine.from_dict(line_with_slope.to_dict()).grid_tangents == [points[0], sloped, points[2]], "line round trip")
 
@@ -152,8 +153,8 @@ check(has(problems_after(lambda l: l["grid_tangents"][0].pop("grid_V")), STR.FIL
         "missing field")
 check(has(problems_after(lambda l: l["grid_tangents"][0].update(extra=1)), "unexpected data: extra"), "extra field")
 check(has(problems_after(lambda l: l["grid_tangents"][1].update(grid_V="x")), "must be numbers: grid_V"), "bad number")
-check(has(problems_after(lambda l: l.update(grid_labels_shown=1)),
-        STR.FILE_NOT_TRUE_FALSE.format(label="grid_labels_shown")), "flag")
+check(has(problems_after(lambda l: l.update(grid_labels_visible=1)),
+        STR.FILE_NOT_TRUE_FALSE.format(label=STR.FILE_LOAD_LINE_FIELD.format(key="grid_labels_visible"))), "flag")
 
 
 def slope_problems(value):
@@ -175,15 +176,16 @@ check(has(problems_after(lambda l: l["grid_tangents"].append(dict(l["grid_tangen
 # ---- the commands: remove the points
 status = []
 host = types.SimpleNamespace(
-    doc=Document(axes=cal, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)),
+    doc=Document(axes=cal, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)),
     commit=lambda message=None: status.append(message))
 tool = LoadLineTool(host)
 tool.remove_grid_tangents()
-check(status == [] and host.doc.load_line.grid_labels_shown is True, "nothing to do without points")
+check(status == [] and host.doc.load_line.grid_labels_visible is True, "nothing to do without points")
 host.doc.load_line.grid_tangents = list(points)
-host.doc.load_line.grid_labels_shown = False
+host.doc.load_line.grid_labels_visible = False
 tool.remove_grid_tangents()
-check(host.doc.load_line.grid_tangents == [] and host.doc.load_line.grid_labels_shown is True, "removed: default again")
+check(host.doc.load_line.grid_tangents == [] and host.doc.load_line.grid_labels_visible is True,
+        "removed: default again")
 check(status[-1] == STR.GRID_MSG_REMOVED, "removed message")
 host.doc.load_line = None
 tool.remove_grid_tangents()  # no load line: nothing happens

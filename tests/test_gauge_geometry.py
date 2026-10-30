@@ -9,9 +9,12 @@ from pcg.axis_calibration import AxisCalibration as AC
 
 check = Checks()
 CALIBRATIONS = {
-    "level": AC(ox=10, oy=70, angle=0, x_len=80, y_len=65, x0=0, y0=0, x1=400, y1=100),
-    "tilted": AC(ox=30, oy=90, angle=7, x_len=300, y_len=-200, x0=0, y0=0, x1=300, y1=60),
-    "other scale": AC(ox=5, oy=400, angle=-3, x_len=500, y_len=-300, x0=50, y0=10, x1=450, y1=110)}
+    "level": AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400,
+            y1_mA=100),
+    "tilted": AC(origin_x_px=30, origin_y_px=90, angle_deg=7, x_len_px=300, y_len_px=-200, x0_V=0, y0_mA=0, x1_V=300,
+            y1_mA=60),
+    "other scale": AC(origin_x_px=5, origin_y_px=400, angle_deg=-3, x_len_px=500, y_len_px=-300, x0_V=50, y0_mA=10,
+            x1_V=450, y1_mA=110)}
 
 
 def picture_angle(axes, slope):

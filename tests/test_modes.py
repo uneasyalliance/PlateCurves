@@ -21,14 +21,14 @@ from pcg.grid_tool import GridState
 
 S = ModeId
 Btn = QMessageBox.StandardButton
-cal = AC(ox=10, oy=70, angle=0, x_len=80, y_len=65, x0=0, y0=0, x1=400, y1=100)
+cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
 calls = []
 
 
 def make_host(mode_id=S.GRAPH, axes=cal, axes_visible=True, **doc_kw):
     h = types.SimpleNamespace(
         doc=Document(axes=None if axes is None else replace(
-            axes, visible=axes_visible, numbers_visible=axes_visible, titles_visible=axes_visible), **doc_kw),
+            axes, lines_visible=axes_visible, numbers_visible=axes_visible, titles_visible=axes_visible), **doc_kw),
         calls=calls, committed=[], scene=None,
         view=types.SimpleNamespace(
             set_picking=lambda on, small_cursor=False: None, viewport_point=lambda x, y: (x, y),
@@ -89,9 +89,9 @@ assert make_host(S.EMPTY).mode.menu_state() == MenuState(menus=("file", "help"))
 assert make_host(S.GRAPH, axes=None).mode.menu_state() == MenuState(menus=NO_LOAD_LINE, close=True)
 assert make_host(S.GRAPH).mode.menu_state() == MenuState(menus=ALL, can_draw=True, close=True)
 assert make_host(S.GRAPH).mode.menu_state() == MenuState(menus=ALL, can_draw=True, close=True)
-assert make_host(S.GRAPH, load_line=LoadLine.constant_current(current_ma=1.0)).mode.menu_state() == MenuState(
+assert make_host(S.GRAPH, load_line=LoadLine.constant_current(current_mA=1.0)).mode.menu_state() == MenuState(
     menus=ALL, can_draw=True, clear_load_line=True, select_operating_point=True, mark_grid=True, close=True)
-res = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
+res = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
 assert make_host(S.GRAPH, load_line=res).mode.menu_state() == MenuState(
     menus=ALL, can_draw=True, clear_load_line=True, select_operating_point=True,
     mark_grid=True, close=True)
@@ -99,7 +99,7 @@ res.operating_point_plate_V = res.volts_at_ma(plate_mA=40.0)
 assert make_host(S.GRAPH, load_line=res).mode.menu_state() == MenuState(
     menus=ALL, can_draw=True, clear_load_line=True, select_operating_point=True,
     remove_operating_point=True, mark_grid=True, close=True)
-off_plot = LoadLine.constant_current(current_ma=500.0)  # no part of it in the plot: nothing to put a point on
+off_plot = LoadLine.constant_current(current_mA=500.0)  # no part of it in the plot: nothing to put a point on
 assert make_host(S.GRAPH, load_line=off_plot).mode.menu_state() == MenuState(
     menus=ALL, can_draw=True, clear_load_line=True, mark_grid=True, close=True)
 
@@ -171,7 +171,7 @@ h.mode.axis_tool.picking = True
 assert h.mode.handle_escape() is True and calls == ["escape"]  # an axis point being picked
 h.mode.axis_tool.handle_escape = lambda: False
 assert h.mode.handle_escape() is False and make_host(S.EMPTY).mode.handle_escape() is False
-h = make_host(load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0))
+h = make_host(load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0))
 h.show_status_message = lambda text: None
 h.clear_prompt = lambda: None
 h.update_menus = lambda: None
@@ -192,7 +192,7 @@ h.mode.axis_tool.picking = True
 calls.clear()
 assert h.mode.hover(PF(50, 40)) is None and calls == ["near", "pick_hover"]  # picking: no readout
 calls.clear()
-h = make_host(S.GRAPH, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0))
+h = make_host(S.GRAPH, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0))
 assert h.mode.hover(PF(50, 40)) == STR.POINT_READING.format(volts=STR.volts(200.0),
         ma=STR.milliamps(46.2)) and calls == ["near"]  # (the readout is also there with a load line)
 assert make_host(S.EMPTY).mode.hover(PF(50, 40)) is None
@@ -230,7 +230,7 @@ assert h.mode.context_menu_entries(FAR) == []
 # with grid voltage tangents the axis points can't be changed: the entries stay, and say why
 notices = []
 modes.show_notice = lambda **kw: notices.append(kw)
-gridded = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
+gridded = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
 gridded.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.25)]
 h = make_host(load_line=gridded)
 picked = []
@@ -247,7 +247,7 @@ assert notices[0]["title"] == STR.AXES_LOCKED_TITLE and notices[0]["message"] ==
 h.mode.start_define_axes()
 assert picked == [] and h.mode.axis_tool.picking is False
 # on the load line: set the operating point there, delete the line
-line = LoadLine.constant_current(current_ma=50.0)
+line = LoadLine.constant_current(current_mA=50.0)
 on_line = cal.to_image(volts=200, ma=50)
 h = make_host(S.GRAPH, load_line=line)
 ON_LINE_MENU = [
@@ -255,7 +255,7 @@ ON_LINE_MENU = [
 assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 3))) == ON_LINE_MENU
 assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 30))) == [*GENERAL, STR.LABEL_ADD]
 assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] - 5))) == ON_LINE_MENU
-assert len(h.mode.context_menu_entries((cal.ox - 20, on_line[1]))) > 1  # beyond the end of the drawn line
+assert len(h.mode.context_menu_entries((cal.origin_x_px - 20, on_line[1]))) > 1  # beyond the end of the drawn line
 entries = h.mode.context_menu_entries((on_line[0], on_line[1] + 3))
 entries[-1][1]()
 assert h.doc.load_line is None and h.committed == [STR.LOAD_LINE_MSG_DELETED]
@@ -346,18 +346,18 @@ assert POWER.defined(h.doc).display.label.border is False
 assert len(h.committed) == 2
 
 # the load line's label: shown / hidden with the load line's menu (and back); the label's own menu hides it
-line = LoadLine.constant_current(current_ma=50.0)
+line = LoadLine.constant_current(current_mA=50.0)
 h = labeled(load_line=line)
 show_label = h.mode.context_menu_entries((on_line[0], on_line[1] + 3))[3]
 assert (show_label.text, show_label.checked) == (STR.MENU_LOAD_LINE_LABEL, True)
 show_label.slot()
-assert h.doc.load_line.label.shown is False and h.committed == [None]
+assert h.doc.load_line.label.visible is False and h.committed == [None]
 assert h.mode.context_menu_entries((on_line[0], on_line[1] + 3))[3].checked is False
 h.mode.context_menu_entries((on_line[0], on_line[1] + 3))[3].slot()
-assert h.doc.load_line.label.shown is True and h.committed[-1] is None
+assert h.doc.load_line.label.visible is True and h.committed[-1] is None
 h.label_under = LOAD_LINE_LABEL
 h.mode.context_menu_entries(FAR)[0].slot()
-assert h.doc.load_line.label.shown is False
+assert h.doc.load_line.label.visible is False
 h.mode.context_menu_entries(FAR)[1].items[2].slot()  # (transparent already: nothing)
 assert h.committed[-1] is None and len(h.committed) == 3
 
@@ -388,7 +388,7 @@ assert VOLTAGE.visibility(h.doc) is Visibility.SHOWN
 h.mode.context_menu_entries(on_current)[2].slot()
 assert CURRENT.value(h.doc) is None and h.committed[-1] == "Max plate current line removed."
 # the load line wins over a limit line under the same pointer
-h = labeled(load_line=LoadLine.constant_current(current_ma=50.0), limits=limits(voltage=200.0))
+h = labeled(load_line=LoadLine.constant_current(current_mA=50.0), limits=limits(voltage=200.0))
 assert texts(h.mode.context_menu_entries((volts_line[0], on_line[1] + 1))) == ON_LINE_MENU
 h = labeled(S.GRAPH, limits=limits(voltage=200.0))
 assert texts(h.mode.context_menu_entries(on_voltage))[0] == limit_text("hide", "voltage")
@@ -438,7 +438,7 @@ for busy_name, set_busy in (("axes", lambda h: setattr(h.mode.axis_tool, "pickin
                             ("grid", lambda h: setattr(h.mode.grid_tool, "state", GridState.MARKING))):
     line_tool_calls.clear()
     calls.clear()
-    h = with_tools(load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0))
+    h = with_tools(load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0))
     set_busy(h)
     h.mode.draw_resistor_load_line()
     h.mode.draw_resistor_cathode_load_line()
@@ -451,7 +451,7 @@ for busy_name, set_busy in (("axes", lambda h: setattr(h.mode.axis_tool, "pickin
     assert h.mode.context_menu_entries(FAR) == [] and h.mode.menu_state().busy, busy_name
 # idle with a load line: the tools start
 line_tool_calls.clear()
-h = with_tools(load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0))
+h = with_tools(load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0))
 h.mode.select_operating_point()
 h.mode.mark_grid_tangents()
 assert line_tool_calls == ["pick", "mark"] and not h.mode.menu_state().busy

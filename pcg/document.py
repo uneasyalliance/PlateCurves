@@ -39,7 +39,7 @@ class Document:
     def axes_hidden(self) -> bool:
         """True if axes are defined but nothing of them is shown (lines, numbers and titles all hidden)."""
         axes = self.axes
-        return axes is not None and not (axes.visible or axes.numbers_visible or axes.titles_visible)
+        return axes is not None and not (axes.lines_visible or axes.numbers_visible or axes.titles_visible)
 
     def _label_displays(self) -> tuple[object, ...]:
         """Everything about how the labels with a background are shown (to compare before and after a change)."""

@@ -12,7 +12,8 @@ from pcg import STR
 from pcg.axis_calibration import AxisCalibration as AC, axis_directions
 from pcg.document import Document
 
-level = AC(ox=50, oy=400, angle=0, x_len=300, y_len=350, x0=0, y0=0, x1=300, y1=50)
+level = AC(origin_x_px=50, origin_y_px=400, angle_deg=0, x_len_px=300, y_len_px=350, x0_V=0, y0_mA=0, x1_V=300,
+        y1_mA=50)
 log = []
 
 # Names the tool draws with, replaced by fakes
@@ -33,7 +34,7 @@ host = types.SimpleNamespace(
     clear_prompt=lambda: log.append(("prompt", "")),
     update_menus=lambda: None,
     commit=lambda message=None: log.append(("commit", message)),
-    redraw_overlays=lambda: log.append(("redraw", host.doc.axes is None or host.doc.axes.visible)),
+    redraw_overlays=lambda: log.append(("redraw", host.doc.axes is None or host.doc.axes.lines_visible)),
     animate_to_fit=lambda: log.append("fit"))
 view = types.SimpleNamespace(
     set_picking=lambda on: log.append(("picking", on)),
@@ -62,7 +63,8 @@ at.ask_numbers = fake_ask
 def reset(axes=None, visible=True):
     tool.cancel(message=None)
     host.doc = Document(
-        axes=None if axes is None else replace(axes, visible=visible, numbers_visible=visible, titles_visible=visible))
+        axes=None if axes is None else replace(axes, lines_visible=visible, numbers_visible=visible,
+                titles_visible=visible))
     log.clear()
     asked.clear()
     MSGS.clear()
@@ -102,7 +104,7 @@ tool._active = tool.define
 tool.define.step = 0  # the origin popup asks for two values
 answer = [0.0, 0.0]
 tool.on_click(PF(50, 400))
-assert tool.define.pending == dict(ox=50.0, oy=400.0, x0=0.0, y0=0.0) and tool.define.step == 1
+assert tool.define.pending == dict(origin_x_px=50.0, origin_y_px=400.0, x0_V=0.0, y0_mA=0.0) and tool.define.step == 1
 assert asked[-1][0] == STR.AXIS_ORIGIN_TITLE and asked[-1][1] == [("Plate Volts:", "0.0"), ("Plate milliamps:", "0.0")]
 tool.define.snap_cross = None
 
@@ -116,18 +118,18 @@ assert log == [("blocked", True), ("blocked", False)], log
 asked.clear()
 _, msgs = click(1, 60, 400, 300.0)
 assert msgs == [(STR.AXES_DEFINE, STR.AXIS_TOO_SHORT)], msgs
-assert tool.define.step == 1 and "angle" not in tool.define.pending and not asked
+assert tool.define.step == 1 and "angle_deg" not in tool.define.pending and not asked
 _, msgs = click(1, 350, 380, 0.0)  # same value as the origin's
 assert msgs == [(STR.AXES_DEFINE, STR.AXIS_SAME_VALUE)], msgs
 lg, msgs = click(1, 350, 380, 300.0)
 assert not msgs and tool.define.step == 2, (lg, msgs)
 p = tool.define.pending
-assert close(p["angle"], math.degrees(math.atan2(20, 300))) and close(p["x_len"], math.hypot(300, 20)), p
-assert p["x1"] == 300.0, p
+assert close(p["angle_deg"], math.degrees(math.atan2(20, 300))) and close(p["x_len_px"], math.hypot(300, 20)), p
+assert p["x1_V"] == 300.0, p
 assert tool.define.snap_cross is not None and tool.define.snap_cross.visible is False
 
 # the guide goes through the origin at right angles to the X axis, across the whole image
-_, (vx, vy) = axis_directions(p["angle"])
+_, (vx, vy) = axis_directions(p["angle_deg"])
 guides = [i for i in tool.items.items if getattr(i, "line", None) is not None and i is not tool.define.snap_cross]
 assert len(guides) == 1
 gx1, gy1, gx2, gy2 = guides[0].line
@@ -139,7 +141,7 @@ log.clear()
 tool.on_pick_hover(PF(90, 100))
 assert tool.define.snap_cross.visible and log == [("blocked", False)], log
 cx1, cy1, cx2, cy2 = tool.define.snap_cross.line
-(ux, uy), _ = axis_directions(p["angle"])
+(ux, uy), _ = axis_directions(p["angle_deg"])
 assert close((cx2 - cx1) * vx + (cy2 - cy1) * vy, 0.0, tol=1e-6)
 d = (90 - 50) * vx + (100 - 400) * vy
 sx, sy = 50 + d * vx, 400 + d * vy  # the snapped point lies on the cross line
@@ -153,20 +155,21 @@ assert msgs == [(STR.AXES_DEFINE, STR.AXIS_TOO_SHORT)] and tool.define.step == 2
 lg, msgs = click(2, 90, 100, 100.0)  # a good click far off the guide snaps onto it
 assert not msgs and ("commit", STR.AXES_MSG_DEFINED) in lg and "fit" in lg, (lg, msgs)
 cal = host.doc.axes
-assert close(cal.y_len, d) and cal.visible and not tool.picking and tool.define.pending == {}
+assert close(cal.y_len_px, d) and cal.lines_visible and not tool.picking and tool.define.pending == {}
 fx, fy = cal.y_end()
 assert close(fx, sx) and close(fy, sy)
 (ux, uy), _ = cal.directions()
-assert close((fx - cal.ox) * ux + (fy - cal.oy) * uy, 0.0, tol=1e-6)  # exactly at right angles
+assert close((fx - cal.origin_x_px) * ux + (fy - cal.origin_y_px) * uy, 0.0, tol=1e-6)  # exactly at right angles
 vv = cal.to_data(px=fx, py=fy)
 assert close(vv[0], 0.0, tol=1e-6) and close(vv[1], 100.0)
 
 # clicking on the other side of the X axis gives a negative Y length
 host.doc = Document()
-tool.define.pending = dict(ox=50.0, oy=100.0, x0=0.0, y0=0.0, angle=0.0, x_len=300.0, x1=300.0)
+tool.define.pending = dict(origin_x_px=50.0, origin_y_px=100.0, x0_V=0.0, y0_mA=0.0, angle_deg=0.0, x_len_px=300.0,
+        x1_V=300.0)
 tool.define.snap_cross = None
 click(2, 70, 300, 50.0)
-assert host.doc.axes.y_len < 0 and close(host.doc.axes.y_len, -200.0), host.doc.axes
+assert host.doc.axes.y_len_px < 0 and close(host.doc.axes.y_len_px, -200.0), host.doc.axes
 
 # defining is only for a template without axes
 reset(axes=level)
@@ -195,13 +198,13 @@ lg = edit("origin", [10.0, 5.0])
 assert asked[0][:2] == (STR.AXIS_ORIGIN_TITLE, [("Plate Volts:", "0.0"), ("Plate milliamps:", "0.0")]), asked
 assert asked[0][2:] == ("near", 49), asked
 assert markers == [("marker", 50, 400), "dropped"], markers
-assert (host.doc.axes.x0, host.doc.axes.y0) == (10.0, 5.0) and ("commit",
+assert (host.doc.axes.x0_V, host.doc.axes.y0_mA) == (10.0, 5.0) and ("commit",
         STR.AXIS_MSG_VALUES_CHANGED.format(name=STR.AXIS_ORIGIN_TITLE)) in lg
 lg = edit("x", [250.0])
-assert asked[0][:2] == (STR.AXIS_POINT_X, [("Plate Volts:", "300.0")]) and host.doc.axes.x1 == 250.0
+assert asked[0][:2] == (STR.AXIS_POINT_X, [("Plate Volts:", "300.0")]) and host.doc.axes.x1_V == 250.0
 assert markers[0] == ("marker", 350, 400)
 lg = edit("y", [80.0])
-assert asked[0][:2] == (STR.AXIS_POINT_Y, [("Plate milliamps:", "50.0")]) and host.doc.axes.y1 == 80.0
+assert asked[0][:2] == (STR.AXIS_POINT_Y, [("Plate milliamps:", "50.0")]) and host.doc.axes.y1_mA == 80.0
 assert markers[0] == ("marker", 50, 50)
 lg = edit("x", [300.0])  # the same value: no change, not marked modified
 assert host.doc.axes == level and lg == [("status", STR.NO_CHANGE)], lg
@@ -212,14 +215,15 @@ same_value_msg = (STR.AXES_EDIT, STR.AXIS_REFERENCE_SAME_VALUE)
 assert host.doc.axes == level and lg == [] and MSGS == [same_value_msg], (lg, MSGS)
 lg = edit("origin", [300.0, 0.0])  # the origin's volts would equal the X point's
 assert host.doc.axes == level and len(MSGS) == 1
-lg = edit("origin", [0.0, 0.0], axes=AC(ox=50, oy=400, angle=1.5, x_len=300, y_len=350, x0=0.1, y0=-2.5, x1=300, y1=50))
+lg = edit("origin", [0.0, 0.0], axes=AC(origin_x_px=50, origin_y_px=400, angle_deg=1.5, x_len_px=300, y_len_px=350,
+        x0_V=0.1, y0_mA=-2.5, x1_V=300, y1_mA=50))
 assert asked[0][1] == [("Plate Volts:", "0.1"), ("Plate milliamps:", "-2.5")], asked  # the exact stored numbers
 print("edit points: ok")
 
 
 # ================================================================ choosing a new position
 # (these tests start with the axes hidden)
-hidden_level = replace(level, visible=False, numbers_visible=False, titles_visible=False)
+hidden_level = replace(level, lines_visible=False, numbers_visible=False, titles_visible=False)
 
 
 def start(which, axes=level, visible=False):
@@ -285,21 +289,22 @@ for which, pos, expect in (("x", (60, 400), True), ("x", (500, 400), True), ("x"
     assert log[-1] == ("blocked", expect), (which, pos, log[-1])
 
 # a click: the value popup (filled in) comes up; accepting it keeps the move, and the view zooms back out
-answer = [level.x1]  # OK with the values as they are
+answer = [level.x1_V]  # OK with the values as they are
 pick("x", (345, 380))
 assert close(host.doc.axes.x_end()[0], 345) and close(host.doc.axes.x_end()[1], 380)
-assert host.doc.axes.y_len == level.y_len
+assert host.doc.axes.y_len_px == level.y_len_px
 assert committed() == [("commit", "X axis reference point moved.  " + at.SELECT_NEW_WARNINGS["x"])] and "fit" in log
-assert not tool.picking and host.doc.axes.visible is False
+assert not tool.picking and host.doc.axes.lines_visible is False
 assert len(asked) == 1 and asked[0][:2] == (STR.AXIS_POINT_X, [("Plate Volts:", "300.0")]), asked
 assert markers == [("marker", 345, 380), "dropped"], markers  # the marker is at the new position
 pick("origin", (60, 390))  # the origin was (0, 0): no popup
-assert (host.doc.axes.ox, host.doc.axes.oy) == (60, 390) and committed()[0][1].startswith("Origin moved.")
+assert (host.doc.axes.origin_x_px, host.doc.axes.origin_y_px) == (60,
+        390) and committed()[0][1].startswith("Origin moved.")
 assert asked == [] and "fit" in log
-answer = [level.y1]
+answer = [level.y1_mA]
 pick("y", (40, 60))
 assert close(host.doc.axes.y_end()[0], 40) and close(host.doc.axes.y_end()[1], 60)
-assert host.doc.axes.x_len == level.x_len
+assert host.doc.axes.x_len_px == level.x_len_px
 assert committed()[0][1].startswith("Y axis reference point moved.")
 for which, pos in (("x", (500, 400)), ("x", (60, 400)), ("origin", (-5, 400)), ("y", (50, 399))):
     pick(which, pos)  # refused: nothing changes, and it is still picking
@@ -307,27 +312,28 @@ for which, pos in (("x", (500, 400)), ("x", (60, 400)), ("origin", (-5, 400)), (
 # the move and the values are accepted or rejected together
 answer = [400.0]
 pick("x", (345, 380))
-assert close(host.doc.axes.x_end()[0], 345) and host.doc.axes.x1 == 400.0
+assert close(host.doc.axes.x_end()[0], 345) and host.doc.axes.x1_V == 400.0
 assert committed()[0][1] == "X axis reference point moved and its values changed.  " + at.SELECT_NEW_WARNINGS["x"]
 answer = None  # cancelled
 pick("x", (345, 380))
 assert host.doc.axes == hidden_level and not committed() and not tool.picking and "fit" in log
 assert ("status", STR.AXIS_MSG_NOT_MOVED.format(name=STR.AXIS_POINT_X)) in log
 assert markers == [("marker", 345, 380), "dropped"], markers
-answer = [level.x0]  # a value equal to the origin's: refused with a warning
+answer = [level.x0_V]  # a value equal to the origin's: refused with a warning
 MSGS.clear()
 pick("x", (345, 380))
 assert host.doc.axes == hidden_level and not committed() and MSGS
 assert ("status", STR.AXIS_MSG_NOT_MOVED.format(name=STR.AXIS_POINT_X)) in log
-nonzero = replace(level, x0=1.0, y0=2.0)
+nonzero = replace(level, x0_V=1.0, y0_mA=2.0)
 answer = [1.0, 2.0]  # an origin that was not (0, 0) does get the popup, with its values
 pick("origin", (60, 390), axes=nonzero)
 assert asked[0][:2] == (STR.AXIS_ORIGIN_TITLE, [("Plate Volts:", "1.0"), ("Plate milliamps:", "2.0")]), asked
-assert (host.doc.axes.ox, host.doc.axes.oy) == (60, 390)
+assert (host.doc.axes.origin_x_px, host.doc.axes.origin_y_px) == (60, 390)
 answer = None
 pick("origin", (60, 390), axes=nonzero)
-assert host.doc.axes == replace(nonzero, visible=False, numbers_visible=False, titles_visible=False) and not committed()
-answer = [level.x1]
+assert host.doc.axes == replace(nonzero, lines_visible=False, numbers_visible=False,
+        titles_visible=False) and not committed()
+answer = [level.x1_V]
 pick("origin", (50, 400))  # the same place: no change
 assert host.doc.axes == hidden_level and ("status", STR.NO_CHANGE) in log
 assert not committed() and not tool.picking
@@ -346,7 +352,7 @@ tool.items.drop = lambda m: dropped.append(m)
 
 def hover(x, y, visible=True, axes=level):
     host.doc.axes = None if axes is None else replace(
-        axes, visible=visible, numbers_visible=visible, titles_visible=visible)
+        axes, lines_visible=visible, numbers_visible=visible, titles_visible=visible)
     tool.update_near(PF(x, y))
 
 

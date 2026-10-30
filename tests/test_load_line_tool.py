@@ -14,7 +14,7 @@ from pcg.modes import mode_for
 from pcg.mode_id import ModeId
 
 S = ModeId
-cal = AC(ox=10, oy=70, angle=0, x_len=80, y_len=65, x0=0, y0=0, x1=400, y1=100)
+cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
 
 
 def make_host(mode_id=S.GRAPH, axes=cal, **doc_kw):
@@ -56,11 +56,11 @@ h = make_host()
 tool = llt.LoadLineTool(h)
 llt.ask_numbers = lambda **k: [300.0, 2.0]
 tool.draw_resistor()
-assert h.doc.load_line == LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0) and h.doc.modified
+assert h.doc.load_line == LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0) and h.doc.modified
 assert h.status[-1] == STR.LOAD_LINE_RESISTOR_DRAWN.format(ra=STR.kilohms(2), b_plus=STR.volts(300))
 llt.ask_numbers = lambda **k: [5.0]
 tool.draw_constant_current()
-assert h.doc.load_line == LoadLine.constant_current(current_ma=5.0)
+assert h.doc.load_line == LoadLine.constant_current(current_mA=5.0)
 assert h.status[-1] == STR.LOAD_LINE_CONSTANT_DRAWN.format(current=STR.milliamps(5))
 tool.clear()
 assert h.doc.load_line is None and h.status[-1] == STR.LOAD_LINE_MSG_DELETED
@@ -83,10 +83,10 @@ print("load line tool: ok")
 h = make_host(S.GRAPH)  # drawing needs only axes
 llt.ask_numbers = lambda **k: [300.0, 2.0]
 h.mode.draw_resistor_load_line()
-assert h.mode.mode_id == S.GRAPH and h.doc.load_line == LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
+assert h.mode.mode_id == S.GRAPH and h.doc.load_line == LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
 llt.ask_numbers = lambda **k: [5.0]
 h.mode.draw_constant_current_load_line()
-assert h.doc.load_line == LoadLine.constant_current(current_ma=5.0)
+assert h.doc.load_line == LoadLine.constant_current(current_mA=5.0)
 h.mode.clear_load_line()
 assert h.doc.load_line is None and h.status[-1] == STR.LOAD_LINE_MSG_DELETED
 n = len(h.status)
@@ -120,7 +120,7 @@ def pointer(h, x, y):
     return h.mode.hover(PF(x, y))
 
 
-res = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
+res = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
 h = operating_host(res)
 mode, tool = h.mode, h.mode.load_lines
 mode.select_operating_point()  # the cross-hair pointer, a prompt, and the next click is a pick
@@ -207,7 +207,7 @@ assert follow(2, -3.0) == ["0.0375", "80", "-3"]  # Ec -3 V is at 140 V: Ib 80 m
 assert follow(1, 70.0) == ["0.05", "70", "-3.5"], follow(1, 70.0)
 assert follow(2, -9.0) == ["0.0667", "60", "-4"]  # a value out of range: the starting texts
 h.doc.load_line.grid_tangents.clear()
-h2 = operating_host(LoadLine.constant_current(current_ma=5.0))
+h2 = operating_host(LoadLine.constant_current(current_mA=5.0))
 h2.doc.load_line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1),
                                   GridTangent(grid_V=-6.0, plate_V=260.0, slope_mA_per_V=0.1)]
 asked.clear()
@@ -236,8 +236,8 @@ assert h.mode.load_lines.picking and h.doc.load_line == res
 h.mode.load_lines.reset()
 llt.ask_anyway = lambda **k: True  # (replacing a line that holds an operating point asks first)
 h.mode.draw_constant_current_load_line()
-assert h.doc.load_line == LoadLine.constant_current(current_ma=5.0)
-h = operating_host(off_plot := LoadLine.constant_current(current_ma=500.0))  # none of it in the plot
+assert h.doc.load_line == LoadLine.constant_current(current_mA=5.0)
+h = operating_host(off_plot := LoadLine.constant_current(current_mA=500.0))  # none of it in the plot
 h.mode.select_operating_point()
 assert not h.mode.load_lines.picking
 h = operating_host(res)
@@ -249,7 +249,7 @@ print("operating point: ok")
 # placing the operating point where it is not between two grid voltage tangents: a notice (the point is placed)
 notices = []
 llt.show_notice = lambda **k: notices.append(k)
-line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
+line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
 h = operating_host(line)
 h.mode.load_lines.set_operating_point(150.0)
 assert notices == [] and line.operating_point_plate_V == 150.0  # no tangents: nothing to be between
@@ -265,7 +265,7 @@ print("operating point between tangents: ok")
 # the grid voltage of the operating point has to be negative: grid tangents running up to 0 V make the plate voltages
 # up to the 0 V place refused (a notice for a click, the dot stops there when dragged)
 notices.clear()
-line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
+line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
 line.grid_tangents = [GridTangent(grid_V=0.0, plate_V=120.0, slope_mA_per_V=0.2),
                       GridTangent(grid_V=-2.0, plate_V=200.0, slope_mA_per_V=0.2)]
 h = operating_host(line)
@@ -300,12 +300,12 @@ print("operating point: grid voltage below zero, dragging: ok")
 
 # ---------------------------------------------------------------- a cathode resistor
 # the geometry: the line runs from (0 V, B+/(Ra + Rk)) to (B+, 0 mA)
-rk_line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0, rk_kohm=0.5)
+rk_line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0, rk_kohm=0.5)
 assert rk_line.has_cathode_resistor() and rk_line.dc_kohm() == 2.5
 assert rk_line.data_ends(cal) == ((0.0, 120.0), (300.0, 0.0)), rk_line.data_ends(cal)
 assert rk_line.current_at(100.0) == 80.0 and rk_line.volts_at_ma(80.0) == 100.0
-assert not LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0).has_cathode_resistor()
-assert LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0).current_at(100.0) == 100.0, "no Rk: as before"
+assert not LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0).has_cathode_resistor()
+assert LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0).current_at(100.0) == 100.0, "no Rk: as before"
 
 # the dialog's third value (Rk; 0 for an empty box) and the message
 h = make_host()
@@ -313,7 +313,7 @@ tool = llt.LoadLineTool(h)
 asked = []
 llt.ask_numbers = lambda **k: asked.append(k) or [300.0, 2.0, 0.1]
 tool.draw_resistor_cathode()
-assert h.doc.load_line == LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0, rk_kohm=0.1)
+assert h.doc.load_line == LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0, rk_kohm=0.1)
 assert h.status[-1] == STR.LOAD_LINE_RESISTOR_RK_DRAWN.format(
         ra=STR.kilohms(2), rk=STR.kilohms(0.1), b_plus=STR.volts(300))
 fields = asked[-1]["fields"]
@@ -328,7 +328,7 @@ tool.draw_resistor()  # the plain resistor line asks for Ra and B+ only, and nev
 assert len(asked[-1]["fields"]) == 2 and asked[-1].get("note") is None
 assert asked[-1]["fields"][0].label == STR.LOAD_LINE_RESISTOR_B_PLUS.format(unit=STR.UNIT_VOLT), "B+ first"
 assert asked[-1]["title"] == STR.LOAD_LINE_RESISTOR_TITLE
-assert h.doc.load_line == LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0) and not h.doc.load_line.has_cathode_resistor()
+assert h.doc.load_line == LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0) and not h.doc.load_line.has_cathode_resistor()
 llt.ask_numbers = lambda **k: asked.append(k) or [5.0]
 tool.draw_constant_current()  # (a constant current line asks for no Rk)
 assert len(asked[-1]["fields"]) == 1 and asked[-1].get("note") is None
@@ -368,7 +368,7 @@ line.grid_tangents[0] = GridTangent(grid_V=-3.0, plate_V=100.0, slope_mA_per_V=0
 assert line.operating_V() != bias, "the point follows the tangents"
 
 # the same line without Rk keeps the chosen point
-plain = LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0)
+plain = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
 plain.operating_point_plate_V = 150.0
 assert plain.operating_V() == 150.0
 
@@ -380,7 +380,7 @@ def answer(yes):
     return lambda parent, title, message, anyway, keep: (questions.append((title, message, anyway, keep)) or yes)
 
 
-h = make_host(load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=300.0))
+h = make_host(load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0))
 tool = llt.LoadLineTool(h)
 llt.ask_anyway = answer(False)
 llt.ask_numbers = lambda **k: [200.0, 1.0]

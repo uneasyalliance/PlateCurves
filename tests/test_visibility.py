@@ -24,12 +24,12 @@ from pcg.visibility_items import (
     KEY_LOAD_LABEL, KEY_LOAD_LINE, KEY_LOAD_OPERATING, Check, Key, Part, VisibilityModel, leaves, rows)
 
 check = Checks()
-cal = AC(ox=50, oy=400, angle=0, x_len=300, y_len=350, x0=0, y0=0, x1=300, y1=50)
+cal = AC(origin_x_px=50, origin_y_px=400, angle_deg=0, x_len_px=300, y_len_px=350, x0_V=0, y0_mA=0, x1_V=300, y1_mA=50)
 power_line, power_label = Key(Part.LIMIT_LINE, "power"), Key(Part.LIMIT_LABEL, "power")
 
 
 def tangents_line():
-    line = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
+    line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0)
     line.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.5),
                           GridTangent(grid_V=-3.0, plate_V=200.0, slope_mA_per_V=0.1)]
     line.operating_point_plate_V = 150.0
@@ -86,11 +86,13 @@ check(model.check(model.tree) is Check.PARTIAL and model.check(model.tree.childr
       "one item on: All and its group are partly checked")
 model.apply(doc)
 axes = doc.axes
-check((axes.visible, axes.numbers_visible, axes.titles_visible) == (True, False, False), "axes written")
+check((axes.lines_visible, axes.numbers_visible, axes.titles_visible) == (True, False, False), "axes written")
 check(all(not limit.visible(doc) for limit in (POWER, VOLTAGE, CURRENT)), "limits written")
 line = doc.load_line
-check((line.line_shown, line.operating_point_shown, line.grid_tangents_shown, line.interpolated_shown) == (
-    False, False, False, False) and line.label.shown is False and line.grid_labels_shown is False, "load line written")
+check((line.line_visible, line.operating_point_visible, line.grid_tangents_visible,
+        line.interpolated_tangent_visible) == (
+    False, False, False, False) and line.label.visible is False and line.grid_labels_visible is False,
+      "load line written")
 back = VisibilityModel(doc)
 check(not back.displayed(KEY_LOAD_LINE) and back.displayed(KEY_AXIS_LINES), "and read back")
 
@@ -105,12 +107,12 @@ check(not model.enabled(KEY_GRID_LABELS) and not model.displayed(KEY_GRID_LABELS
 model.set_leaf(KEY_GRID_TANGENTS, True)
 check(model.displayed(KEY_GRID_LABELS), "tangents back: the labels' own setting returns")
 # a load line without tangents: the grid items are not there, and apply leaves their flags alone
-bare = Document(axes=replace(cal), load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0))
+bare = Document(axes=replace(cal), load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0))
 model = VisibilityModel(bare)
 check(not model.enabled(KEY_GRID_TANGENTS) and model.enabled(KEY_LOAD_LINE), "no tangents: their items are grayed out")
 check(not model.enabled(KEY_LOAD_OPERATING) and not model.enabled(KEY_GRID_INTERPOLATED),
       "no operating point: its items are grayed out")
-withop = LoadLine.resistor(ra_kohm=2.0, b_plus_v=250.0)
+withop = LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0)
 withop.operating_point_plate_V = 100.0
 model = VisibilityModel(Document(axes=replace(cal), load_line=withop))
 check(not model.enabled(KEY_GRID_LABELS), "no tangents: no grid labels either")
@@ -118,23 +120,26 @@ check(model.enabled(KEY_LOAD_OPERATING) and not model.enabled(KEY_GRID_INTERPOLA
       "an operating point but no tangents: the dot can be set, the tangent can't")
 model.set_group(model.tree, False)
 model.apply(bare)
-check(bare.load_line.grid_tangents_shown and not bare.load_line.line_shown, "their flags are left alone")
+check(bare.load_line.grid_tangents_visible and not bare.load_line.line_visible, "their flags are left alone")
 
 # ---- the file: written only when something is hidden, read back, checked
 line = tangents_line()
 d = Document(image_path="/x.png", image_sha256="ab", axes=replace(cal), load_line=line)
 check(all(key not in d.to_dict(GRAPH_FILE)["load_line"] for key in (
-    "line_shown", "operating_point_shown", "grid_tangents_shown", "interpolated_shown")), "default: nothing written")
-line.line_shown, line.interpolated_shown = False, False
+    "line_visible", "operating_point_visible", "grid_tangents_visible", "interpolated_tangent_visible")),
+      "default: nothing written")
+line.line_visible, line.interpolated_tangent_visible = False, False
 data = json.loads(json.dumps(d.to_dict(GRAPH_FILE)))
-check(data["load_line"]["line_shown"] is False and data["load_line"]["interpolated_shown"] is False
-      and "operating_point_shown" not in data["load_line"], "only what is hidden is written")
+check(data["load_line"]["line_visible"] is False and data["load_line"]["interpolated_tangent_visible"] is False
+      and "operating_point_visible" not in data["load_line"], "only what is hidden is written")
 check(validate_document(data, GRAPH_FILE) == [], "valid")
 again = Document.from_dict(data, GRAPH_FILE, "/tmp/a.pcg").load_line
-check((again.line_shown, again.interpolated_shown, again.operating_point_shown, again.grid_tangents_shown) == (
+check((again.line_visible, again.interpolated_tangent_visible, again.operating_point_visible,
+        again.grid_tangents_visible) == (
     False, False, True, True), "read back")
-data["load_line"]["grid_tangents_shown"] = "no"
-check(any(STR.FILE_LOAD_LINE_FIELD.format(key="grid_tangents_shown") in p for p in validate_document(data, GRAPH_FILE)),
+data["load_line"]["grid_tangents_visible"] = "no"
+field = STR.FILE_LOAD_LINE_FIELD.format(key="grid_tangents_visible")
+check(any(field in p for p in validate_document(data, GRAPH_FILE)),
       "not true or false: a problem")
 
 # ---- the rows of the panel: dependents are below what they depend on, indented
@@ -230,9 +235,9 @@ check(p.dismissed and h.focused == 1 and h.mode.activity() is Activity.IDLE, "cl
 
 h, p = opened()
 p.click(KEY_AXIS_LINES, False)
-check(not h.doc.axes.visible, "shown while open")
+check(not h.doc.axes.lines_visible, "shown while open")
 p.on_cancel()
-check(h.committed == [] and h.doc.axes.visible and h.redraws >= 2, "Cancel: no edit, put back, redrawn")
+check(h.committed == [] and h.doc.axes.lines_visible and h.redraws >= 2, "Cancel: no edit, put back, redrawn")
 check(p.dismissed and h.mode.activity() is Activity.IDLE, "closed")
 
 h, p = opened()
@@ -248,7 +253,7 @@ h, p = opened()
 p.click(KEY_AXIS_LINES, False)
 p.click(KEY_AXIS_LINES, True)
 p.on_ok()
-check(h.committed == [] and h.doc.axes.visible, "OK with nothing different in the end: no edit")
+check(h.committed == [] and h.doc.axes.lines_visible, "OK with nothing different in the end: no edit")
 
 h, p = opened()
 p.on_ok()
@@ -257,7 +262,7 @@ check(h.committed == [], "OK without a change: no edit")
 h, p = opened()
 p.click(KEY_AXIS_LINES, False)
 h.mode.visibility.reset()
-check(h.doc.axes.visible and p.dismissed and h.mode.activity() is Activity.IDLE, "leaving the graph is Cancel")
+check(h.doc.axes.lines_visible and p.dismissed and h.mode.activity() is Activity.IDLE, "leaving the graph is Cancel")
 h.mode.visibility.reset()
 
 h = make(Document())

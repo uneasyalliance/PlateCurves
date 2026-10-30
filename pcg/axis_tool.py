@@ -152,9 +152,9 @@ class DefineAxesTool:
         if step == 0:
             x, y = "low", "high"
         elif step == 1:
-            x, y = "high", self.pending["oy"]
+            x, y = "high", self.pending["origin_y_px"]
         else:
-            x, y = self.pending["ox"], "low"
+            x, y = self.pending["origin_x_px"], "low"
 
         self.owner.view.animate_to(
                 x=x,
@@ -167,13 +167,13 @@ class DefineAxesTool:
         along its axis (signed for the Y axis). The X point is used as clicked. The Y point is
         snapped onto the line through the origin at right angles to the X axis."""
         p = self.pending
-        dx, dy = pt.x() - p["ox"], pt.y() - p["oy"]
+        dx, dy = pt.x() - p["origin_x_px"], pt.y() - p["origin_y_px"]
         if step == 1:
             return SnappedPoint(point=pt, length=math.hypot(dx, dy))
 
-        _, (vx, vy) = axis_directions(p["angle"])
+        _, (vx, vy) = axis_directions(p["angle_deg"])
         d = dx * vx + dy * vy
-        return SnappedPoint(point=QPointF(p["ox"] + d * vx, p["oy"] + d * vy), length=d)
+        return SnappedPoint(point=QPointF(p["origin_x_px"] + d * vx, p["origin_y_px"] + d * vy), length=d)
 
     def _min_axis_length(self, step: int) -> float:
         """Shortest allowed axis for step 1 (X, against the image width) or 2 (Y, height)."""
@@ -185,10 +185,10 @@ class DefineAxesTool:
         """For the Y point: draw the line it snaps to (through the origin, at right angles to the
         X axis, as long as the image) and a line across it that follows the pointer."""
         p = self.pending
-        _, (vx, vy) = axis_directions(p["angle"])
+        _, (vx, vy) = axis_directions(p["angle_deg"])
         guide = self.owner.image_line(
-                x=p["ox"],
-                y=p["oy"],
+                x=p["origin_x_px"],
+                y=p["origin_y_px"],
                 dx=vx,
                 dy=vy)
         if guide is not None:
@@ -205,7 +205,7 @@ class DefineAxesTool:
         pt, length = self._snap_axis_point(step=step, pt=scene_pt)
         self.owner.view.set_blocked(abs(length) < self._min_axis_length(step))
         if step == 2 and self.snap_cross is not None:
-            (ux, uy), _ = axis_directions(self.pending["angle"])
+            (ux, uy), _ = axis_directions(self.pending["angle_deg"])
             line = self.owner.image_line(
                     x=pt.x(),
                     y=pt.y(),
@@ -243,10 +243,10 @@ class DefineAxesTool:
                 return
 
             p.update(
-                    ox=pt.x(),
-                    oy=pt.y(),
-                    x0=vals[0],
-                    y0=vals[1])
+                    origin_x_px=pt.x(),
+                    origin_y_px=pt.y(),
+                    x0_V=vals[0],
+                    y0_mA=vals[1])
         else:  # steps 1 and 2: the X and Y axis reference points
             title, units = AXIS_POINT_STEPS[step - 1]
             vals = ask_numbers(
@@ -259,7 +259,7 @@ class DefineAxesTool:
                 owner.items.drop(marker)  # stay on this step; click again
                 return
 
-            if vals[0] == p["x0" if step == 1 else "y0"]:
+            if vals[0] == p["x0_V" if step == 1 else "y0_mA"]:
                 QMessageBox.warning(
                         host,
                         STR.AXES_DEFINE,
@@ -269,10 +269,10 @@ class DefineAxesTool:
 
             if step == 1:
                 # The X axis sets the tilt of the whole rectangle
-                angle = math.degrees(math.atan2(p["oy"] - pt.y(), pt.x() - p["ox"]))
-                p.update(angle=angle, x_len=length, x1=vals[0])
+                angle = math.degrees(math.atan2(p["origin_y_px"] - pt.y(), pt.x() - p["origin_x_px"]))
+                p.update(angle_deg=angle, x_len_px=length, x1_V=vals[0])
             else:
-                p.update(y_len=length, y1=vals[0])
+                p.update(y_len_px=length, y1_mA=vals[0])
 
         if step < 2:
             self.step = step + 1
@@ -284,7 +284,7 @@ class DefineAxesTool:
 
         # All three points collected
         try:
-            cal = AxisCalibration.from_dict(p)
+            cal = AxisCalibration.from_numbers(p)
             cal.validate()
         except (TypeError, ValueError) as exc:
             owner.cancel(message=None)
@@ -374,7 +374,7 @@ class SelectNewTool:
 
         # the other point and the direction of the axis being moved, after the move
         (ux, uy), (vx, vy) = candidate.directions()
-        ox, oy = candidate.ox, candidate.oy
+        ox, oy = candidate.origin_x_px, candidate.origin_y_px
         if self.which == "x":
             other, along, across = candidate.y_end(), (vx, vy), (ux, uy)
         else:
@@ -412,7 +412,7 @@ class SelectNewTool:
             host.show_status_message(STR.NO_CHANGE)
         else:
             accepted: AxisCalibration | None = candidate
-            if not (which == "origin" and original.x0 == 0 and original.y0 == 0):
+            if not (which == "origin" and original.x0_V == 0 and original.y0_mA == 0):
                 accepted = owner.ask_point_values(axes=candidate, which=which, at=pt)
 
             if accepted is None:
@@ -580,14 +580,14 @@ class AxisTool:
         near, clearance = self.popup_anchor(at)
         if which == "origin":
             title = STR.AXIS_ORIGIN_TITLE
-            fields = [NumberField(label=f"{STR.AXIS_X_UNITS}:", text=repr(float(axes.x0))),
-                      NumberField(label=f"{STR.AXIS_Y_UNITS}:", text=repr(float(axes.y0)))]
+            fields = [NumberField(label=f"{STR.AXIS_X_UNITS}:", text=repr(float(axes.x0_V))),
+                      NumberField(label=f"{STR.AXIS_Y_UNITS}:", text=repr(float(axes.y0_mA)))]
         elif which == "x":
             title, units = AXIS_POINT_STEPS[0]
-            fields = [NumberField(label=f"{units}:", text=repr(float(axes.x1)))]
+            fields = [NumberField(label=f"{units}:", text=repr(float(axes.x1_V)))]
         else:
             title, units = AXIS_POINT_STEPS[1]
-            fields = [NumberField(label=f"{units}:", text=repr(float(axes.y1)))]
+            fields = [NumberField(label=f"{units}:", text=repr(float(axes.y1_mA)))]
 
         vals = ask_numbers(
                 parent=self.host,
@@ -600,11 +600,11 @@ class AxisTool:
             return None
 
         if which == "origin":
-            new = replace(axes, x0=vals[0], y0=vals[1])
+            new = replace(axes, x0_V=vals[0], y0_mA=vals[1])
         elif which == "x":
-            new = replace(axes, x1=vals[0])
+            new = replace(axes, x1_V=vals[0])
         else:
-            new = replace(axes, y1=vals[0])
+            new = replace(axes, y1_mA=vals[0])
 
         try:
             new.validate()

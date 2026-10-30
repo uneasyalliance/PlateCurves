@@ -41,7 +41,7 @@ for limit in ELECTRICAL_LIMITS:
     limit.toggle_visible(doc)  # nothing to hide
     assert limit.key not in doc.limits
 # the three visibility states: hiding hides the label too, showing brings both back; a moved label stays put
-moved = Placement(dx=5.0, dy=-3.0, background=Background.OPAQUE)
+moved = Placement(dx_px=5.0, dy_px=-3.0, background=Background.OPAQUE)
 doc.limits["power"] = DefinedLimit(value=2.0, display=ElementDisplay(Visibility.LABEL_HIDDEN, moved))
 assert POWER.visible(doc) and POWER.visibility(doc) is Visibility.LABEL_HIDDEN
 POWER.toggle_visible(doc)
@@ -54,23 +54,27 @@ assert doc.limits["power"] == DefinedLimit(value=3.0, display=ElementDisplay(Vis
 print("table: ok")
 
 # ---------------------------------------------------------------- completely off the graph?
-a = AC(ox=10, oy=70, angle=0, x_len=80, y_len=65, x0=0, y0=0, x1=400, y1=100)
+a = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
 assert VOLTAGE.problem(a, 0.0) is None and VOLTAGE.problem(a, 400.0) is None and VOLTAGE.problem(a, 200.0) is None
 assert "off the graph" in VOLTAGE.problem(a, 400.5)
 assert f"{STR.volts(0)} to {STR.volts(400)}" in VOLTAGE.problem(a, -1.0)
 assert CURRENT.problem(a, 100.0) is None and f"{STR.milliamps(0)} to {STR.milliamps(100)}" in CURRENT.problem(a, 100.5)
 assert POWER.problem(a, 40.0) is None and POWER.problem(a, 0.5) is None  # 40 W just touches the top right corner
 assert STR.LIMIT_POWER_OFF_GRAPH == POWER.problem(a, 40.5)
-assert VOLTAGE.problem(AC(ox=10, oy=70, angle=0, x_len=80, y_len=65, x0=100, y0=0, x1=400, y1=100), 50.0)
-reversed_axes = AC(ox=10, oy=70, angle=0, x_len=80, y_len=65, x0=400, y0=100, x1=0, y1=0)  # the range is the same
+assert VOLTAGE.problem(AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=100, y0_mA=0,
+        x1_V=400, y1_mA=100), 50.0)
+reversed_axes = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=400, y0_mA=100, x1_V=0,
+        y1_mA=0)  # the range is the same
 assert VOLTAGE.problem(reversed_axes, 200.0) is None and CURRENT.problem(reversed_axes, 50.0) is None
 # the curve falls as the voltage rises, so with a plot that starts above 0 V and above 0 mA it can pass below it
-raised = AC(ox=10, oy=70, angle=0, x_len=80, y_len=65, x0=100, y0=20, x1=400, y1=100)
+raised = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=100, y0_mA=20, x1_V=400,
+        y1_mA=100)
 assert POWER.problem(raised, 1.0)  # 10 mA at 100 V, below the bottom edge (20 mA)
 assert POWER.problem(raised, 2.0) is None  # 20 mA at 100 V, on the bottom edge
 assert POWER.problem(raised, 40.0) is None  # passes through the plot
 assert POWER.problem(raised, 41.0)  # 102.5 mA even at 400 V: above the top
-negative = AC(ox=10, oy=70, angle=0, x_len=80, y_len=65, x0=-100, y0=0, x1=-10, y1=100)
+negative = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=-100, y0_mA=0, x1_V=-10,
+        y1_mA=100)
 assert POWER.problem(negative, 5.0)  # no positive voltage on the plot
 print("off the graph: ok")
 
@@ -81,11 +85,11 @@ d = Document(
 d.limits["voltage"] = DefinedLimit(value=250.0, display=ElementDisplay(Visibility.LABEL_HIDDEN, moved))
 for kind in (TEMPLATE_FILE, GRAPH_FILE):
     data = d.to_dict(kind)
-    assert data["max_power"] == {"watts": 2.0, "visibility": "hidden",
-                                 "label": {"dx": 0.0, "dy": 0.0, "background": "transparent"}}
-    assert data["max_voltage"] == {"plate_V": 250.0, "visibility": "label_hidden",
-                                   "label": {"dx": 5.0, "dy": -3.0, "background": "opaque"}}
-    assert data["max_current"]["plate_mA"] == 60.0 and data["max_current"]["visibility"] == "hidden"
+    assert data["max_power"] == {"value_W": 2.0, "visibility": "hidden",
+                                 "label": {"dx_px": 0.0, "dy_px": 0.0, "background": "transparent"}}
+    assert data["max_voltage"] == {"value_V": 250.0, "visibility": "label_hidden",
+                                   "label": {"dx_px": 5.0, "dy_px": -3.0, "background": "opaque"}}
+    assert data["max_current"]["value_mA"] == 60.0 and data["max_current"]["visibility"] == "hidden"
     assert validate_document(data, kind) == []
     back = Document.from_dict(data, kind, "/x/file")
     for limit in ELECTRICAL_LIMITS:
@@ -95,18 +99,18 @@ old = {k: v for k, v in d.to_dict(TEMPLATE_FILE).items() if "voltage" not in k a
 assert validate_document(old, TEMPLATE_FILE) == []  # a limit that is left out is not defined
 back = Document.from_dict(old, TEMPLATE_FILE, "/x/t.pcg_tmpl")
 assert list(back.limits) == ["power"] and back.limits["power"].value == 2.0
-bare = dict(d.to_dict(TEMPLATE_FILE), max_power={"watts": 2.0})  # display data may be left out: the defaults apply
+bare = dict(d.to_dict(TEMPLATE_FILE), max_power={"value_W": 2.0})  # display data may be left out: the defaults apply
 assert validate_document(bare, TEMPLATE_FILE) == []
 assert Document.from_dict(bare, TEMPLATE_FILE, "/x/t.pcg_tmpl").limits["power"] == DefinedLimit(value=2.0)
 for key, bad, word in (
-        ("max_voltage", "5", "object"), ("max_voltage", {"plate_V": "5"}, "numbers"), ("max_current", {}, "missing"),
-        ("max_current", {"plate_mA": 5, "extra": 1}, "unexpected"),
-        ("max_power", {"watts": 5, "visibility": "gone"}, "visibility"),
-        ("max_power", {"watts": 5, "visibility": True}, "visibility"),
-        ("max_power", {"watts": 5, "label": {"dx": "1"}}, "numbers"),
-        ("max_power", {"watts": 5, "label": {"background": "red"}}, "background"),
-        ("max_power", {"watts": 5, "label": {"dx": float("inf")}}, "finite"),
-        ("max_power", {"watts": 5, "label": 3}, "object")):
+        ("max_voltage", "5", "object"), ("max_voltage", {"value_V": "5"}, "numbers"), ("max_current", {}, "missing"),
+        ("max_current", {"value_mA": 5, "extra": 1}, "unexpected"),
+        ("max_power", {"value_W": 5, "visibility": "gone"}, "visibility"),
+        ("max_power", {"value_W": 5, "visibility": True}, "visibility"),
+        ("max_power", {"value_W": 5, "label": {"dx_px": "1"}}, "numbers"),
+        ("max_power", {"value_W": 5, "label": {"background": "red"}}, "background"),
+        ("max_power", {"value_W": 5, "label": {"dx_px": float("inf")}}, "finite"),
+        ("max_power", {"value_W": 5, "label": 3}, "object")):
     data = d.to_dict(TEMPLATE_FILE)
     data[key] = bad
     problems = validate_document(data, TEMPLATE_FILE)

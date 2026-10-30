@@ -10,8 +10,8 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
 ## Data and rules
 - `LoadLine.grid_tangents: list[GridTangent]` (`grid_V`, `plate_V`, `slope_mA_per_V`: all three required and finite;
   the slope of the plate curve at that point of the load line, in data units; the current is computed from the line,
-  never stored) ordered by increasing plate voltage, and `grid_labels_shown` (default True; a saved value is respected, an absent one means True). Saved in `load_line` as
-  `grid_tangents` / `grid_labels_shown` only when there are points. They are valid for that line only, so they go with
+  never stored) ordered by increasing plate voltage, and `grid_labels_visible` (default True; a saved value is respected, an absent one means True). Saved in `load_line` as
+  `grid_tangents` only when there are points and `grid_labels_visible` only when false. They are valid for that line only, so they go with
   it (no warning). Validation: every point on the line (`spans`), plate voltages strictly increase, grid voltages
   strictly decrease (`grid_rules.order_problem`); the minimum screen spacing is not checked when reading a file.
 - Rule (`grid_rules`, Qt-free): going right along a load line the grid voltage falls, so grid voltages strictly decrease

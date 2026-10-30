@@ -40,8 +40,8 @@ class Placement:
     """Where a label is relative to its default position (image pixels; 0, 0 = not moved), and what
     is behind its text. Being an offset, a moved label follows its element when the element changes."""
 
-    dx: float = 0.0
-    dy: float = 0.0
+    dx_px: float = 0.0
+    dy_px: float = 0.0
     background: Background = DEFAULT_BACKGROUND
     border: bool = False  # a thin black border around the label
 
@@ -49,8 +49,8 @@ class Placement:
         return replace(self, background=background)
 
     def to_dict(self) -> JsonDict:
-        data: JsonDict = {"dx": self.dx,
-                          "dy": self.dy,
+        data: JsonDict = {"dx_px": self.dx_px,
+                          "dy_px": self.dy_px,
                           "background": self.background.value}
         if self.border:  # (written only when on, so files without borders are unchanged)
             data["border"] = True
@@ -64,8 +64,8 @@ class Placement:
             return cls()
 
         return cls(
-                dx=float(data.get("dx", 0.0)),
-                dy=float(data.get("dy", 0.0)),
+                dx_px=float(data.get("dx_px", 0.0)),
+                dy_px=float(data.get("dy_px", 0.0)),
                 background=Background(data.get("background", DEFAULT_BACKGROUND.value)),
                 border=bool(data.get("border", False)))
 
@@ -95,18 +95,21 @@ class LabelDisplay:
     """How a label that belongs to something that is always shown (the load line, the operating point) is
     shown: whether it is, and its placement."""
 
-    shown: bool = True
+    visible: bool = True
     placement: Placement = Placement()
 
     def with_background(self, background: Background) -> LabelDisplay:
         return replace(self, placement=self.placement.with_background(background))
 
     def to_dict(self) -> JsonDict:
-        return {"shown": self.shown, **self.placement.to_dict()}
+        data: JsonDict = self.placement.to_dict()
+        if not self.visible:  # (written only when hidden)
+            data["visible"] = False
+        return data
 
     @classmethod
     def from_dict(cls, data: JsonDict | None) -> LabelDisplay:
         if data is None:
             return cls()
 
-        return cls(shown=data.get("shown", True), placement=Placement.from_dict(data))
+        return cls(visible=data.get("visible", True), placement=Placement.from_dict(data))

@@ -14,8 +14,8 @@ from .display import Background, Placement
 @dataclass(frozen=True)
 class FreeLabel:
     text: str
-    x: float
-    y: float
+    x_px: float
+    y_px: float
     placement: Placement = Placement()
 
     def with_text(self, text: str) -> FreeLabel:
@@ -25,9 +25,16 @@ class FreeLabel:
         return replace(self, placement=self.placement.with_background(background))
 
     def to_dict(self) -> JsonDict:
-        return {"text": self.text, "x": self.x, "y": self.y, **self.placement.to_dict()}
+        return {"text": self.text,
+                "x_px": self.x_px,
+                "y_px": self.y_px,
+                **self.placement.to_dict()}
 
     @classmethod
     def from_dict(cls, data: JsonDict) -> FreeLabel:
         """From the saved form (the data must already have passed validate_document())."""
-        return cls(text=data["text"], x=float(data["x"]), y=float(data["y"]), placement=Placement.from_dict(data))
+        return cls(
+                text=data["text"],
+                x_px=float(data["x_px"]),
+                y_px=float(data["y_px"]),
+                placement=Placement.from_dict(data))

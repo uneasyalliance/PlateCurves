@@ -219,7 +219,7 @@ class LabelDrag:
         labels.set_placement(
                 doc=host.doc,
                 ref=ref,
-                new=replace(current, dx=offset[0], dy=offset[1]))
+                new=replace(current, dx_px=offset[0], dy_px=offset[1]))
         host.commit()
 
     def _end(self) -> None:
