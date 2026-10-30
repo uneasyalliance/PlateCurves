@@ -27,6 +27,8 @@ class Part(Enum):
     LOAD_LINE = auto()
     LOAD_LABEL = auto()
     LOAD_OPERATING = auto()
+    AC_LINE = auto()
+    AC_LABEL = auto()
     GRID_TANGENTS = auto()
     GRID_INTERPOLATED = auto()
     GRID_LABELS = auto()
@@ -45,6 +47,8 @@ KEY_AXIS_LABELS = Key(Part.AXIS_LABELS)
 KEY_LOAD_LINE = Key(Part.LOAD_LINE)
 KEY_LOAD_LABEL = Key(Part.LOAD_LABEL)
 KEY_LOAD_OPERATING = Key(Part.LOAD_OPERATING)
+KEY_AC_LINE = Key(Part.AC_LINE)
+KEY_AC_LABEL = Key(Part.AC_LABEL)
 KEY_GRID_TANGENTS = Key(Part.GRID_TANGENTS)
 KEY_GRID_INTERPOLATED = Key(Part.GRID_INTERPOLATED)
 KEY_GRID_LABELS = Key(Part.GRID_LABELS)
@@ -94,6 +98,7 @@ def build_tree(doc: Document) -> Group:
     there = line is not None
     tangents = line is not None and bool(line.grid_tangents)
     operating = line is not None and line.operating_V() is not None  # (the operating point is defined)
+    ac = operating and line is not None and line.ac_load is not None  # (and the AC load line goes through it)
     return Group(STR.VIS_ALL, (
             Group(STR.AXES_MENU, (
                     Leaf(key=KEY_AXIS_LINES, text=STR.AXES_LINES),
@@ -108,7 +113,14 @@ def build_tree(doc: Document) -> Group:
                             settable=there,
                             needs=(KEY_LOAD_LINE,),
                             indent=1),
-                    Leaf(key=KEY_LOAD_OPERATING, text=STR.VIS_OPERATING, settable=operating))),
+                    Leaf(key=KEY_LOAD_OPERATING, text=STR.VIS_OPERATING, settable=operating),
+                    Leaf(key=KEY_AC_LINE, text=STR.VIS_AC_LOAD, settable=ac),
+                    Leaf(
+                            key=KEY_AC_LABEL,
+                            text=STR.LABEL_NAME_FREE,
+                            settable=ac,
+                            needs=(KEY_AC_LINE,),
+                            indent=1))),
             Group(STR.VIS_GRID, (
                     Leaf(key=KEY_GRID_TANGENTS, text=STR.VIS_TANGENTS, settable=tangents),
                     Leaf(key=KEY_GRID_INTERPOLATED, text=STR.VIS_INTERPOLATED, settable=tangents and operating),
@@ -166,6 +178,10 @@ def _read(doc: Document) -> dict[Key, bool]:
                        KEY_GRID_TANGENTS: line.grid_tangents_visible,
                        KEY_GRID_INTERPOLATED: line.interpolated_tangent_visible,
                        KEY_GRID_LABELS: line.grid_labels_visible})
+        if line.ac_load is not None:
+            visibility = line.ac_load.display.visibility
+            states[KEY_AC_LINE] = visibility.element_shown()
+            states[KEY_AC_LABEL] = visibility is not Visibility.LABEL_HIDDEN
     return states
 
 
@@ -236,6 +252,14 @@ class VisibilityModel:
             line.line_visible = s[KEY_LOAD_LINE]
             line.operating_point_visible = s[KEY_LOAD_OPERATING]
             line.label = replace(line.label, visible=s[KEY_LOAD_LABEL])
+            if line.ac_load is not None:
+                if not s[KEY_AC_LINE]:
+                    visibility = Visibility.HIDDEN
+                elif s[KEY_AC_LABEL]:
+                    visibility = Visibility.SHOWN
+                else:
+                    visibility = Visibility.LABEL_HIDDEN
+                line.ac_load = replace(line.ac_load, display=replace(line.ac_load.display, visibility=visibility))
             if line.grid_tangents:
                 line.grid_tangents_visible = s[KEY_GRID_TANGENTS]
                 line.interpolated_tangent_visible = s[KEY_GRID_INTERPOLATED]

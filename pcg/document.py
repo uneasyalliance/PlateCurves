@@ -46,7 +46,8 @@ class Document:
         axes = self.axes
         titles = None if axes is None else (axes.x_title, axes.y_title)
         line_label = None if self.load_line is None else self.load_line.label
-        return titles, dict(self.limits), line_label, list(self.free_labels)
+        ac = None if self.load_line is None else self.load_line.ac_load
+        return titles, dict(self.limits), line_label, ac, list(self.free_labels)
 
     def set_label_backgrounds(self, background: Background) -> bool:
         """Give every label the same background (the axis tick values have none). Returns True if any label changed."""
@@ -58,6 +59,9 @@ class Document:
             self.limits[key] = replace(defined, display=defined.display.with_background(background))
         if self.load_line is not None:
             self.load_line.label = self.load_line.label.with_background(background)
+            ac = self.load_line.ac_load
+            if ac is not None:
+                self.load_line.ac_load = replace(ac, display=ac.display.with_background(background))
         self.free_labels = [label.with_background(background) for label in self.free_labels]
         return self._label_displays() != before
 

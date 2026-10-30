@@ -1,0 +1,87 @@
+"""The AC load line: the load the stage drives through its coupling capacitor, and the numbers that follow from it.
+No Qt.
+
+For a capacitor-coupled stage the plate sees, for signals, the plate load resistor Ra in parallel with the load RL
+(the next stage's grid leak, say), plus the cathode resistor Rk if it is not bypassed by a capacitor:
+  Rac = Ra || RL (+ Rk)
+The AC load line passes through the operating point with the slope -1 / Rac. With a constant current load line there is
+no Ra and the plate load is RL alone. Where the line is and its swing follow from the operating point (and are not
+stored): `swing()`. The geometry on the graph is `LoadLine.ac_visible_part()`."""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from typing import NamedTuple
+
+from .aliases import JsonDict
+from .display import ElementDisplay
+
+
+@dataclass(frozen=True)
+class AcLoad:
+    """The AC load of a load line (it exists only with an operating point) and how its line and label are shown."""
+
+    rl_kohm: float  # the load in parallel with Ra, through the coupling capacitor
+    rk_bypassed: bool = True  # the cathode resistor (if there is one) is bypassed by a capacitor
+    display: ElementDisplay = ElementDisplay()
+
+    def to_dict(self) -> JsonDict:
+        data: JsonDict = {"rl_kohm": self.rl_kohm}
+        if not self.rk_bypassed:  # (written only when not the default)
+            data["rk_bypassed"] = False
+
+        return {**data, **self.display.to_dict()}
+
+    @classmethod
+    def from_dict(cls, data: JsonDict) -> AcLoad:
+        """From the saved form (the data must already have passed validate_document())."""
+        return cls(
+                rl_kohm=float(data["rl_kohm"]),
+                rk_bypassed=bool(data.get("rk_bypassed", True)),
+                display=ElementDisplay.from_dict(data))
+
+
+class AcSwing(NamedTuple):
+    """What the AC load line says about the swing, from the operating point and Rac alone: where it ends on the axes,
+    and how far the plate can swing each way before the current is cut off or the plate voltage reaches 0 V. The knee
+    of the curves and grid current are not known here, so these are upper bounds."""
+    rac_kohm: float
+    slope_mA_per_V: float  # -1 / Rac
+    cutoff_V: float  # the plate voltage where the line reaches 0 mA: Eb + Ib * Rac
+    current_at_zero_V_mA: float  # the plate current where it reaches 0 V: Ib + Eb / Rac
+    peak_V: float  # the largest symmetric plate swing before cutoff or 0 V: the smaller of Eb and Ib * Rac
+    peak_mA: float  # the plate current swing that goes with it
+    power_mW: float  # the signal power into Rac at that swing: peak^2 / (2 Rac)
+
+
+def parallel(a: float, b: float) -> float:
+    return a * b / (a + b)
+
+
+def plate_load_kohm(ra_kohm: float | None, rl_kohm: float) -> float:
+    """Ra in parallel with RL (`ra_kohm` None: a constant current load line, which only has RL)."""
+    return rl_kohm if ra_kohm is None else parallel(ra_kohm, rl_kohm)
+
+
+def rac_kohm(ra_kohm: float | None, rk_kohm: float, ac: AcLoad) -> float:
+    """The AC resistance of the plate circuit: Ra || RL, plus Rk if it has one that is not bypassed."""
+    return plate_load_kohm(ra_kohm, ac.rl_kohm) + (0.0 if ac.rk_bypassed else rk_kohm)
+
+
+def swing(plate_V: float, plate_mA: float, rac: float) -> AcSwing | None:
+    """The swing numbers for the operating point (Eb, Ib) and Rac; None unless all three are above zero."""
+    if not (math.isfinite(plate_V) and math.isfinite(plate_mA) and math.isfinite(rac)):
+        return None
+
+    if plate_V <= 0 or plate_mA <= 0 or rac <= 0:
+        return None
+
+    peak = min(plate_V, plate_mA * rac)
+    return AcSwing(
+            rac_kohm=rac,
+            slope_mA_per_V=-1.0 / rac,
+            cutoff_V=plate_V + plate_mA * rac,
+            current_at_zero_V_mA=plate_mA + plate_V / rac,
+            peak_V=peak,
+            peak_mA=peak / rac,
+            power_mW=peak * peak / (2.0 * rac))

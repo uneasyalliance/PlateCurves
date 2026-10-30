@@ -7,6 +7,8 @@ from .display import Background
 AXIS_COLOR = QColor(200, 30, 30)
 LIMIT_COLOR = QColor(185, 135, 75)  # light brown: the electrical limit lines and curve, dashed, and their text
 LIMIT_WIDTH = 1.5  # screen pixels
+AC_LOAD_COLOR = QColor(20, 160, 80)  # emerald green: the AC load line (solid) and its label
+AC_LOAD_WIDTH = 2  # screen pixels: as wide as the DC load line (LOAD_LINE_WIDTH)
 LIMIT_HALO_COLOR = QColor(255, 255, 255, 170)  # the pale band under the dashes, so they show on black curves too
 LIMIT_HALO_EXTRA = 2.0  # screen pixels: how much wider the halo is than the line
 GRID_HALO_COLOR = QColor(255, 255, 255, 170)  # the pale layer under the grid tangents and their labels

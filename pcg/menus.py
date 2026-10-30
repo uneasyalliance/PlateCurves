@@ -147,6 +147,9 @@ class AppMenus:
                 text=STR.MENU_OPERATING_REMOVE,
                 slot=w.remove_operating_point)
         load_menu.addSeparator()
+        self._ac_load_act = self._add(menu=load_menu, text=STR.MENU_AC_LOAD, slot=w.set_ac_load_line)
+        self._remove_ac_load_act = self._add(menu=load_menu, text=STR.MENU_AC_LOAD_REMOVE, slot=w.remove_ac_load_line)
+        load_menu.addSeparator()
         self._mark_grid_act = self._add(menu=load_menu, text=STR.MENU_GRID_MARK, slot=w.mark_grid_tangents)
         self._done_grid_act = self._add(menu=load_menu, text=STR.MENU_GRID_DONE, slot=w.finish_marking_grid)
         self._cancel_grid_act = self._add(menu=load_menu, text=STR.MENU_GRID_CANCEL, slot=w.cancel_marking_grid)
@@ -234,6 +237,8 @@ class AppMenus:
         self._select_operating_act.setEnabled(menu_state.select_operating_point)
         self._operating_by_parameters_act.setEnabled(menu_state.set_operating_by_parameters)
         self._remove_operating_act.setEnabled(menu_state.remove_operating_point)
+        self._ac_load_act.setEnabled(menu_state.set_ac_load)
+        self._remove_ac_load_act.setEnabled(menu_state.remove_ac_load)
         self._mark_grid_act.setVisible(menu_state.mark_grid)
         self._done_grid_act.setVisible(menu_state.marking_grid)
         self._done_grid_act.setEnabled(menu_state.done_grid)

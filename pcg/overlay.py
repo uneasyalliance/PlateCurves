@@ -39,7 +39,7 @@ from .electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE
 from .geometry import tick_values
 from .gauge_geometry import Gauge
 from .grid_geometry import label_style, tangent_direction, tangent_length
-from .labels import LOAD_LINE_LABEL, free_label, X_TITLE_LABEL, Y_TITLE_LABEL, LabelRef, limit_label
+from .labels import AC_LOAD_LABEL, LOAD_LINE_LABEL, free_label, X_TITLE_LABEL, Y_TITLE_LABEL, LabelRef, limit_label
 from .load_line_model import LoadLine
 from .operating_params import possible_span
 from .style import (
@@ -63,6 +63,8 @@ from .style import (
         LABEL_BORDER_COLOR,
         LABEL_BORDER_FRACTION,
         LABEL_BORDER_LEAST,
+        AC_LOAD_COLOR,
+        AC_LOAD_WIDTH,
         LIMIT_COLOR,
         EVEN_DASH,
         GRID_HALO_COLOR,
@@ -243,6 +245,8 @@ class OverlayRenderer:
                     self._draw_interpolated_tangent(plate_V=plate_V, labels=labels)
                 if load_line_forced or line.operating_point_visible:
                     self._draw_operating_point(plate_V)
+                if line.ac_load is not None and (load_line_forced or line.ac_load.display.visibility.element_shown()):
+                    self._draw_ac_load_line(plate_V)
         for index, text_label in enumerate(doc.free_labels):
             self._overlay_label(
                     text=text_label.text,
@@ -534,6 +538,40 @@ class OverlayRenderer:
                             q2[1] - pad - br.height() + lift[1]),
                     placement=ll.label.placement,
                     ref=LOAD_LINE_LABEL)
+
+    def _draw_ac_load_line(self, plate_V: float) -> None:
+        """The AC load line through the operating point (at `plate_V`), dashed over a pale halo and clipped to the plot
+        rectangle, and its label (with the line's visibility) above its right-hand end."""
+        a = self._axes()
+        ll = self.doc.load_line
+        assert ll is not None and ll.ac_load is not None
+        part = ll.ac_visible_part(axes=a, plate_V=plate_V)
+        if part is None:
+            return
+
+        p1 = QPointF(*a.to_image(*part[0]))
+        p2 = QPointF(*a.to_image(*part[1]))
+        halo_width = AC_LOAD_WIDTH + LIMIT_HALO_EXTRA
+        for color, width, z in (
+                (LIMIT_HALO_COLOR, halo_width, Z_LINE - 0.01),
+                (AC_LOAD_COLOR, AC_LOAD_WIDTH, Z_LINE)):
+            self._add_clipped(
+                    clip=self._plot_clip_polygon(),
+                    z=z,
+                    make_child=lambda parent: QGraphicsLineItem(QLineF(p1, p2), parent),
+                    pen=cosmetic_pen(color=color, width=width))
+        rac = ll.ac_rac_kohm()
+        if rac is None or not ll.ac_load.display.visibility.label_shown():
+            return
+
+        q2 = max((p1.x(), p1.y()), (p2.x(), p2.y()))  # (the right-hand end)
+        pad = self._font_px() * 0.3
+        self._overlay_label(
+                text=STR.AC_LOAD_TAG.format(rac=STR.kilohms(rac)),
+                color=AC_LOAD_COLOR,
+                position=lambda br: (q2[0] - br.width() - pad, q2[1] - pad - br.height()),
+                placement=ll.ac_load.display.label,
+                ref=AC_LOAD_LABEL)
 
     def _label_lift(self, d: Point) -> Point:
         """How far the load line label's default place is moved off the line (line direction `d`, rightward): straight

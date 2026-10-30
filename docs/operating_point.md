@@ -86,3 +86,19 @@
   gets a white ring, `OPERATING_DOT_RING_*`). The rows `Eb` | `... V` and `Ib` | `... mA` (Ib has an info icon) are the "Operating Point" table of the data readout of the side panel (see
   `docs/side_panel.md`), always present; the same text with the preview while picking. Hovering within `OPERATING_HIT_PIXELS` of the dot
   shows the tooltip `Operating point: ...`.
+
+## The AC load line (`pcg/ac_load.py`, Qt-free; `LoadLine.ac_load`)
+- Capacitor-coupled stages only (no transformer coupling). It needs an operating point (the chosen one, or the
+  calculated one of a line with a cathode resistor) and goes through it with the slope -1/Rac; no position is stored.
+  Set with "Set AC Load Line" (the load RL in kilohms; for a line with Rk a second button says Rk is not bypassed),
+  removed with "Remove AC Load Line" and together with the operating point (replacing the DC line also removes it,
+  after asking).
+- Rac = Ra || RL (Ra alone is replaced by RL for a constant current line), plus Rk when it is not bypassed (`rac_kohm`).
+- Stored: `rl_kohm`, `rk_bypassed` (default true) and `display: ElementDisplay` (one item, the line with its label below;
+  `shown`, `label_hidden`, `hidden`). Drawn by `OverlayRenderer._draw_ac_load_line` as a solid emerald green line 2 px wide (`style.AC_LOAD_*`) over a pale halo, clipped by
+  `LoadLine.ac_visible_part`. The label is `labels.AC_LOAD_LABEL`; the visibility panel has the rows "AC load line" and
+  its label (`KEY_AC_LINE`, `KEY_AC_LABEL`).
+- Readout group "AC Load Line" (`graph_data._ac_rows`): RL, "AC load" (Rac, in the formulas: the combined load the
+  signal sees; the name follows the tube manuals' "a-c load"), Ib at Eb = 0, the largest undistorted swing (peak = the
+  smaller of Eb and Ib x Rac) and, when the small-signal values exist, "Loaded gain" (`tube_calc.loaded_gain`). The line's
+  slope, Eb at cutoff and the swing power are still in `AcSwing` but not shown. No distortion figures.

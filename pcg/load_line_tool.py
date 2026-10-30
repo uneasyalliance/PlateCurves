@@ -17,7 +17,9 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from . import STR, grid_rules, operating_params
 from .aliases import Point, Segment
-from .dialogs import NumberField, OneOfField, ask_anyway, ask_numbers, ask_one_of, show_notice
+from .ac_load import AcLoad
+from .dialogs import NumberField, OneOfField, ask_anyway, ask_numbers, ask_numbers_or_extra, ask_one_of, show_notice
+from .display import ElementDisplay
 from .geometry import point_segment_distance, segment_fraction
 from .load_line_model import LoadLine
 from .operating_params import Span
@@ -328,8 +330,46 @@ class LoadLineTool:
         if line is None or line.operating_point_plate_V is None:
             return
 
+        had_ac = line.ac_load is not None
         line.operating_point_plate_V = None
-        self.host.commit(message=STR.OPERATING_MSG_REMOVED)
+        line.ac_load = None  # (the AC load line goes through the operating point)
+        self.host.commit(message=STR.OPERATING_MSG_REMOVED_WITH_AC if had_ac else STR.OPERATING_MSG_REMOVED)
+
+    # ---- the AC load line
+    def ask_ac_load(self) -> None:
+        """Ask for the load RL (and, for a line with a cathode resistor, whether Rk is bypassed) and set the AC load
+        line through the operating point. Without an operating point there is nothing to go through."""
+        line = self._line()
+        if line is None or line.operating_V() is None:
+            return
+
+        old = line.ac_load
+        has_rk = line.has_cathode_resistor()
+        answer = ask_numbers_or_extra(
+                parent=self.host,
+                title=STR.AC_LOAD_TITLE,
+                fields=[NumberField(
+                        label=STR.AC_LOAD_RL.format(unit=STR.UNIT_KILOHM),
+                        text="" if old is None else STR.significant(old.rl_kohm))],
+                positive=True,
+                extra_button=STR.AC_LOAD_UNBYPASSED if has_rk else None,
+                note=STR.AC_LOAD_NOTE_RK if has_rk else STR.AC_LOAD_NOTE)
+        if answer is None:
+            return
+
+        display = ElementDisplay() if old is None else old.display
+        line.ac_load = AcLoad(rl_kohm=answer.numbers[0], rk_bypassed=not answer.used_extra, display=display)
+        rac = line.ac_rac_kohm()
+        assert rac is not None
+        self.host.commit(message=STR.AC_LOAD_MSG_SET.format(rac=STR.kilohms(rac)))
+
+    def remove_ac_load(self) -> None:
+        line = self._line()
+        if line is None or line.ac_load is None:
+            return
+
+        line.ac_load = None
+        self.host.commit(message=STR.AC_LOAD_MSG_REMOVED)
 
     # ---- the grid tangents
     def remove_grid_tangents(self) -> None:
@@ -417,6 +457,8 @@ class LoadLineTool:
             lost.append(STR.LOAD_LINE_REPLACE_OPERATING)
         if line is not None and line.grid_tangents:
             lost.append(STR.LOAD_LINE_REPLACE_TANGENTS)
+        if line is not None and line.ac_load is not None:
+            lost.append(STR.LOAD_LINE_REPLACE_AC)
         if not lost:
             return True
 

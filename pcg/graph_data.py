@@ -11,8 +11,9 @@ from typing import NamedTuple
 from . import STR
 from .document import Document
 from .electrical_limits import ELECTRICAL_LIMITS
+from .ac_load import AcSwing, plate_load_kohm
 from .load_line_model import LoadLine
-from .tube_calc import SmallSignal, small_signal
+from .tube_calc import SmallSignal, loaded_gain, small_signal
 
 Rows = list[tuple[str, str]]
 
@@ -104,6 +105,44 @@ def _small_signal_rows(doc: Document, operating_preview: float | None) -> Rows:
     return [] if values is None else small_signal_rows(values, with_rk=not line.has_cathode_resistor())
 
 
+def _ac_swing(line: LoadLine, operating_preview: float | None) -> AcSwing | None:
+    plate_V = _operating_plate_V(line, operating_preview)
+    return None if plate_V is None else line.ac_swing(plate_V=plate_V)
+
+
+def _ac_gain(line: LoadLine, plate_V: float | None) -> float | None:
+    values = None if plate_V is None else small_signal(line=line, plate_V=plate_V)
+    return None if values is None else loaded_gain(values=values, line=line)
+
+
+def _ac_rows(doc: Document, operating_preview: float | None) -> Rows:
+    """The AC load line's rows: the load, Rac, where the line ends, the swing bounds, and (when the small-signal values
+    can be calculated) the gain with the load. Nothing without an AC load line through an operating point."""
+    line = doc.load_line
+    if line is None or line.ac_load is None:
+        return []
+
+    values = _ac_swing(line, operating_preview)
+    if values is None:
+        return []
+
+    rows = [(STR.READOUT_AC_RL, _kilohms(line.ac_load.rl_kohm))]
+    if line.has_cathode_resistor():
+        rows.append((STR.READOUT_AC_RK, STR.READOUT_YES if line.ac_load.rk_bypassed else STR.READOUT_NO))
+
+    rows += [
+            (STR.READOUT_AC_RAC, _kilohms(values.rac_kohm)),
+            (STR.READOUT_AC_ZERO_V, STR.scaled(values.current_at_zero_V_mA, STR.UNIT_MILLIAMP)),
+            (STR.READOUT_AC_PEAK, STR.READOUT_AC_PEAK_VALUE.format(
+                    volts=STR.volts(values.peak_V),
+                    ma=STR.milliamps(values.peak_mA)))]
+    gain = _ac_gain(line, _operating_plate_V(line, operating_preview))
+    if gain is not None:
+        rows.append((STR.READOUT_AC_GAIN, STR.gain(gain)))
+
+    return rows
+
+
 def graph_data_groups(doc: Document, operating_preview: float | None = None) -> Groups:
     """The groups of the readout, in display order; empty if there is nothing to show.
     `operating_preview` is the plate voltage where the operating point would go if the pointer clicked now (shown
@@ -112,7 +151,8 @@ def graph_data_groups(doc: Document, operating_preview: float | None = None) -> 
             Group(heading=STR.READOUT_HEADING_LIMITS, rows=_limit_rows(doc)),
             Group(heading=STR.READOUT_HEADING_LOAD_LINE, rows=_load_line_rows(doc)),
             Group(heading=STR.READOUT_HEADING_OPERATING, rows=_operating_rows(doc, operating_preview)),
-            Group(heading=STR.READOUT_HEADING_SMALL_SIGNAL, rows=_small_signal_rows(doc, operating_preview))]
+            Group(heading=STR.READOUT_HEADING_SMALL_SIGNAL, rows=_small_signal_rows(doc, operating_preview)),
+            Group(heading=STR.READOUT_HEADING_AC_LOAD, rows=_ac_rows(doc, operating_preview))]
     return [group for group in groups if group.rows]
 
 
@@ -212,6 +252,73 @@ def _small_signal_info(values: SmallSignal) -> Info:
             STR.READOUT_SWING_GAIN: _explained(STR.READOUT_INFO_SWING_GAIN, swing_numbers)}
 
 
+def _ac_info(line: LoadLine, plate_V: float) -> Info:
+    """The explanations of the AC load line's rows (empty without an AC load line through the operating point)."""
+    ac = line.ac_load
+    values = line.ac_swing(plate_V=plate_V)
+    if ac is None or values is None:
+        return {}
+
+    sig = STR.significant
+    ra = None if line.is_constant_current() else line.ra_kohm
+    unbypassed = line.has_cathode_resistor() and not ac.rk_bypassed
+    formula = STR.READOUT_AC_RL if ra is None else STR.AC_FORMULA_PARALLEL
+    numbers = STR.AC_NUMBERS_LOAD.format(rl=sig(ac.rl_kohm)) if ra is None else STR.AC_NUMBERS_PARALLEL.format(
+            ra=sig(ra),
+            rl=sig(ac.rl_kohm))
+    if unbypassed:
+        formula += STR.AC_FORMULA_PLUS_RK
+        numbers += STR.AC_NUMBERS_PLUS_RK.format(rk=sig(line.rk_kohm))
+    rac = values.rac_kohm
+    current = line.current_at(plate_V)
+    info = {
+            STR.READOUT_AC_RL: STR.READOUT_INFO_AC_RL,
+            STR.READOUT_AC_RAC: _explained(
+                    STR.READOUT_INFO_AC_RAC.format(formula=formula),
+                    STR.READOUT_INFO_AC_RAC_NUMBERS.format(
+                            numbers=numbers,
+                            rac=STR.both_units(rac, STR.UNIT_KILOHM))),
+            STR.READOUT_AC_ZERO_V: _explained(
+                    STR.READOUT_INFO_AC_ZERO_V,
+                    STR.READOUT_INFO_AC_ZERO_V_NUMBERS.format(
+                            ib=sig(current),
+                            eb=sig(plate_V),
+                            rac=sig(rac),
+                            current=STR.both_units(values.current_at_zero_V_mA, STR.UNIT_MILLIAMP))),
+            STR.READOUT_AC_PEAK: _explained(
+                    STR.READOUT_INFO_AC_PEAK,
+                    STR.READOUT_INFO_AC_PEAK_NUMBERS.format(
+                            eb=sig(plate_V),
+                            ib=sig(current),
+                            rac=sig(rac),
+                            peak=sig(values.peak_V),
+                            peak_ma=sig(values.peak_mA)))}
+    if line.has_cathode_resistor():
+        info[STR.READOUT_AC_RK] = STR.READOUT_INFO_AC_RK
+
+    small = small_signal(line=line, plate_V=plate_V)
+    gain = _ac_gain(line, plate_V)
+    if small is not None and gain is not None:
+        plate_load = plate_load_kohm(ra_kohm=small.ra_kohm, rl_kohm=ac.rl_kohm)
+        if unbypassed:
+            gain_numbers = STR.READOUT_INFO_AC_GAIN_UNBYPASSED_NUMBERS.format(
+                    mu=sig(small.amplification_factor or 0.0),
+                    r=sig(plate_load),
+                    rp=sig(small.plate_resistance_kohm or 0.0),
+                    rk=sig(line.rk_kohm),
+                    gain=STR.gain(gain))
+            info[STR.READOUT_AC_GAIN] = _explained(STR.READOUT_INFO_AC_GAIN_UNBYPASSED, gain_numbers)
+        else:
+            gain_numbers = STR.READOUT_INFO_AC_GAIN_NUMBERS.format(
+                    gm=sig(small.transconductance_mA_per_V or 0.0),
+                    rp=sig(small.plate_resistance_kohm or 0.0),
+                    r=sig(plate_load),
+                    gain=STR.gain(gain))
+            info[STR.READOUT_AC_GAIN] = _explained(STR.READOUT_INFO_AC_GAIN, gain_numbers)
+
+    return info
+
+
 def _limit_info(doc: Document) -> Info:
     return {limit.name.capitalize(): STR.READOUT_INFO_LIMIT.format(name=limit.name, noun=limit.noun)
             for limit in ELECTRICAL_LIMITS
@@ -253,4 +360,5 @@ def readout_info(doc: Document, operating_preview: float | None = None) -> Info:
 
         info.update(calculated)
 
+    info.update(_ac_info(line, plate_V))
     return info

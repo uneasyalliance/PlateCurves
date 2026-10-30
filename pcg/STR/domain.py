@@ -58,6 +58,8 @@ MENU_OPERATING_EDIT = "Edit operating point..."
 MENU_OPERATING_SET = "Set operating point"
 MENU_OPERATING_BY_PARAMETERS = "Set operating point by parameters..."
 MENU_OPERATING_REMOVE = "Remove operating point"
+MENU_AC_LOAD = "AC load line..."
+MENU_AC_LOAD_REMOVE = "Remove AC load line"
 
 # ---- Load Line menu and right-click menu: grid voltage tangents
 MENU_GRID_MARK = "Mark grid voltage tangents..."
@@ -357,6 +359,7 @@ LOAD_LINE_REPLACE_TITLE = "Replace DC Load Line"
 LOAD_LINE_REPLACE_MESSAGE = "Replace the DC load line? This removes {what}."
 LOAD_LINE_REPLACE_OPERATING = "its operating point"
 LOAD_LINE_REPLACE_TANGENTS = "its grid voltage tangents"
+LOAD_LINE_REPLACE_AC = "its AC load line"
 LOAD_LINE_REPLACE = "Replace"
 LOAD_LINE_KEEP = "Keep line"
 LOAD_LINE_CONSTANT_TITLE = "Constant Current DC Load Line"
@@ -371,6 +374,18 @@ OPERATING_PICK_PROMPT = "Click to place the operating point on the load line. Es
 OPERATING_TOOLTIP = "Operating point: {reading}"
 OPERATING_MSG_SET = "Operating point set: {reading}."
 OPERATING_MSG_REMOVED = "Operating point removed."
+OPERATING_MSG_REMOVED_WITH_AC = "Operating point and AC load line removed."
+# The AC load line (the load through the coupling capacitor)
+AC_LOAD_TITLE = "Set AC Load Line"
+AC_LOAD_RL = "Load RL ({unit}):"
+AC_LOAD_NOTE = "The load in parallel with Ra through the coupling capacitor, such as the next stage's grid leak."
+AC_LOAD_NOTE_RK = AC_LOAD_NOTE + "\nOK: Rk is bypassed by a capacitor."
+AC_LOAD_UNBYPASSED = "Rk not bypassed"
+AC_LOAD_MSG_SET = "AC load line set: Rac = {rac}."
+AC_LOAD_MSG_REMOVED = "AC load line removed."
+AC_LOAD_TAG = "Rac = {rac}"
+LABEL_NAME_AC_LOAD = "AC load line label"
+VIS_AC_LOAD = "AC load line"
 OPERATING_MSG_NOT_CHANGED = "Operating point not changed."
 OPERATING_PARAMS_TITLE = "Set Operating Point"
 OPERATING_PARAMS_NOTE = "Change one of the boxes; the others follow (the grid voltage has to be below zero)."
@@ -472,8 +487,54 @@ READOUT_Zout = "Zout"
 READOUT_SMALL_SIGNAL_GAIN = "Small-signal gain"
 READOUT_SWING_GAIN = "Swing gain"
 READOUT_UNAVAILABLE = "\u2014"
+READOUT_HEADING_AC_LOAD = "AC Load Line"
+READOUT_AC_RL = "RL"
+READOUT_AC_RK = "Rk bypassed"
+READOUT_AC_RAC = "AC load"
+READOUT_AC_ZERO_V = "Ib at Eb = 0"
+READOUT_AC_PEAK = "Peak swing"
+READOUT_AC_GAIN = "Loaded gain"
+READOUT_YES = "yes"
+READOUT_NO = "no"
+READOUT_AC_PEAK_VALUE = "\u00b1{volts} (\u00b1{ma})"
 # The explanations behind the info icons of the readout: what the value is, then its formula (after the line break);
 # the "numbers" version is the formula with the graph's values filled in (shown when they can all be calculated)
+READOUT_INFO_AC_RL = (
+        "The load in parallel with Ra through the coupling capacitor, as entered when the AC load line was set.")
+READOUT_INFO_AC_RK = (
+        "Whether the cathode resistor is bypassed by a capacitor, as entered. If it is not, it adds to Rac (and, in "
+        "the gain, to the feedback).")
+READOUT_INFO_AC_RAC = (
+        "The AC resistance of the plate circuit (Rac in the formulas): the load the signal current sees. The AC load line goes through the "
+        "operating point with the slope -1 / Rac.\n"
+        "Rac = {formula}")
+READOUT_INFO_AC_RAC_NUMBERS = "Rac = {numbers} = {rac}"
+AC_FORMULA_PARALLEL = "Ra \u00d7 RL / (Ra + RL)"
+AC_FORMULA_PLUS_RK = " + Rk"
+AC_NUMBERS_PARALLEL = "{ra} \u00d7 {rl} / ({ra} + {rl})"
+AC_NUMBERS_LOAD = "{rl}"
+AC_NUMBERS_PLUS_RK = " + {rk}"
+READOUT_INFO_AC_ZERO_V = (
+        "The plate current where the AC load line reaches zero plate voltage: the bottom of the swing.\n"
+        "Ib(Eb = 0) = Ib + Eb / Rac")
+READOUT_INFO_AC_ZERO_V_NUMBERS = "Ib(Eb = 0) = {ib} + {eb} / {rac} = {current}"
+READOUT_INFO_AC_PEAK = (
+        "The largest symmetric swing of the plate voltage before the current is cut off or the plate voltage reaches "
+        "zero, and the plate current swing that goes with it. An upper bound: the knee of the curves and grid "
+        "current limit the swing sooner.\n"
+        "peak = min(Eb, Ib \u00d7 Rac), and peak / Rac in current")
+READOUT_INFO_AC_PEAK_NUMBERS = "peak = min({eb}, {ib} \u00d7 {rac}) = {peak}, {peak} / {rac} = {peak_ma}"
+READOUT_INFO_AC_GAIN = (
+        "The small-signal gain with the AC load: the plate sees R = Ra in parallel with RL, in place of Ra alone. "
+        "Only available when the unloaded gain is.\n"
+        "A = -gm \u00d7 (rp in parallel with R)")
+READOUT_INFO_AC_GAIN_UNBYPASSED = (
+        "The small-signal gain with the AC load and an Rk that is not bypassed: the plate sees R = Ra in parallel "
+        "with RL, and Rk feeds back. Only available when the unloaded gain is.\n"
+        "A = -\u03bc \u00d7 R / (rp + R + (\u03bc + 1) \u00d7 Rk)")
+READOUT_INFO_AC_GAIN_NUMBERS = "A = -{gm} \u00d7 ({rp} in parallel with {r}) = {gain}"
+READOUT_INFO_AC_GAIN_UNBYPASSED_NUMBERS = (
+        "A = -{mu} \u00d7 {r} / ({rp} + {r} + ({mu} + 1) \u00d7 {rk}) = {gain}")
 READOUT_INFO_LIMIT = "The {name} you entered. It is marked on the graph as a {noun}."
 READOUT_INFO_Ra = "The load resistor, as entered when the load line was drawn. It sets the slope of the load line."
 READOUT_INFO_Rk_LINE = (
@@ -582,6 +643,10 @@ FILE_LOAD_LINE_KIND = "load_line: unknown kind {kind!r} (expected 'resistor' or 
 FILE_RA_POSITIVE = "load_line: ra_kohm must be greater than zero"
 FILE_OPERATING_TYPE = "load_line: operating_point_plate_V must be a number or null"
 FILE_OPERATING_WITH_RK = "load_line: operating_point_plate_V does not belong with a cathode resistor (it is calculated)"
+FILE_AC_LOAD_LINE = "load_line ac_load_line"
+FILE_AC_LOAD_FIELD = "load_line ac_load_line: {key}"
+FILE_AC_RL_POSITIVE = "load_line ac_load_line: rl_kohm must be a number above zero"
+FILE_AC_NEEDS_OPERATING = "load_line ac_load_line: needs an operating point"
 FILE_OPERATING_OFF = "load_line: the operating point is not on the load line"
 FILE_TANGENTS_LIST = "load_line: grid_tangents must be a list"
 FILE_TANGENT_OBJECT = "load_line: grid_tangents[{index}] must be an object"

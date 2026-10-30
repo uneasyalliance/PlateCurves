@@ -18,6 +18,7 @@ LOAD_LINE_OPTIONAL = (
         "rk_kohm",
         "label",
         "grid_tangents",
+        "ac_load_line",
         *VISIBLE_FIELDS)
 GRID_TANGENT_FIELDS = ("grid_V", "plate_V", "slope_mA_per_V")
 PLACEMENT_FIELDS = (
@@ -167,10 +168,43 @@ def _limit_problems(limit: ElectricalLimit, defined: object) -> list[str]:
             fields=(limit.value_key,),
             numeric=(limit.value_key,),
             optional=("visibility", "label"))
-    visibility = defined.get("visibility")
-    if "visibility" in defined and visibility not in [v.value for v in Visibility]:
+    return problems + _element_display_problems(label, defined)
+
+
+def _element_display_problems(label: str, data: JsonDict) -> list[str]:
+    """Problems with the `visibility` and `label` of an element that has them (a limit, the AC load line)."""
+    problems = []
+    visibility = data.get("visibility")
+    if "visibility" in data and visibility not in [v.value for v in Visibility]:
         problems.append(STR.FILE_UNKNOWN_VISIBILITY.format(label=label, value=visibility))
-    return problems + _placement_problems(f"{label} label", defined.get("label"))
+    return problems + _placement_problems(f"{label} label", data.get("label"))
+
+
+def _ac_load_problems(load_line: JsonDict) -> list[str]:
+    """What is wrong with the optional AC load line: its load, the cathode bypass, how it is shown, and that it has an
+    operating point to go through (a line with a cathode resistor calculates its own)."""
+    ac = load_line.get("ac_load_line")
+    if ac is None:
+        return []
+
+    label = STR.FILE_AC_LOAD_LINE
+    if not isinstance(ac, dict):
+        return [STR.FILE_NOT_OBJECT_OR_NULL.format(label=label)]
+
+    problems = _field_problems(
+            label,
+            ac,
+            fields=("rl_kohm",),
+            numeric=("rl_kohm",),
+            optional=("rk_bypassed", "visibility", "label"))
+    if _is_number(ac.get("rl_kohm")) and not (math.isfinite(ac["rl_kohm"]) and ac["rl_kohm"] > 0):
+        problems.append(STR.FILE_AC_RL_POSITIVE)
+    if "rk_bypassed" in ac and not isinstance(ac["rk_bypassed"], bool):
+        problems.append(STR.FILE_NOT_TRUE_FALSE.format(label=STR.FILE_AC_LOAD_FIELD.format(key="rk_bypassed")))
+    problems += _element_display_problems(label, ac)
+    if load_line.get("operating_point_plate_V") is None and not _is_number(load_line.get("rk_kohm")):
+        problems.append(STR.FILE_AC_NEEDS_OPERATING)
+    return problems
 
 
 def _axes_problems(axes: object) -> list[str]:
@@ -221,6 +255,7 @@ def _load_line_problems(load_line: object) -> list[str]:
     if operating is not None and _is_number(load_line.get("rk_kohm")):
         problems.append(STR.FILE_OPERATING_WITH_RK)
     problems += _grid_tangents_problems(load_line)
+    problems += _ac_load_problems(load_line)
     if not problems and operating is not None:
         if not LoadLine.from_dict(load_line).spans(float(operating)):
             problems.append(STR.FILE_OPERATING_OFF)

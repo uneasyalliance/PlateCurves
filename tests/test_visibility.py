@@ -79,7 +79,8 @@ check(model.check(limits_group) is Check.PARTIAL, "partly checked")
 model.set_group(limits_group, True)
 check(model.check(limits_group) is Check.ON and model.displayed(power_label), "checked: all of them")
 model.set_group(model.tree, False)
-check(model.check(model.tree) is Check.OFF and not any(model.displayed(leaf.key) for leaf in leaves(model.tree)),
+check(model.check(model.tree) is Check.OFF
+      and not any(model.displayed(leaf.key) for leaf in leaves(model.tree) if leaf.settable),
       "All unchecked: everything is hidden")
 model.set_leaf(KEY_AXIS_LINES, True)
 check(model.check(model.tree) is Check.PARTIAL and model.check(model.tree.children[0]) is Check.PARTIAL,
@@ -150,9 +151,10 @@ check(lines[:5] == [(STR.VIS_ALL, 0), (STR.AXES_MENU, 1), (STR.AXES_LINES, 2), (
 limit_rows = lines[6:12]
 check(limit_rows[0] == (POWER.description, 2) and limit_rows[1] == (STR.LABEL_NAME_FREE, 3)
       and limit_rows[2][1] == 2 and limit_rows[3] == (STR.LABEL_NAME_FREE, 3), f"limit, its label below: {limit_rows}")
-check(lines[-8:] == [(STR.VIS_LOAD_LINE, 1), (STR.VIS_LINE, 2), (STR.LABEL_NAME_FREE, 3), (STR.VIS_OPERATING, 2),
-                     (STR.VIS_GRID, 1), (STR.VIS_TANGENTS, 2), (STR.VIS_INTERPOLATED, 2), (STR.VIS_GRID_LABELS, 2)],
-      f"load line and grid: {lines[-8:]}")
+check(lines[-10:] == [(STR.VIS_LOAD_LINE, 1), (STR.VIS_LINE, 2), (STR.LABEL_NAME_FREE, 3), (STR.VIS_OPERATING, 2),
+                      (STR.VIS_AC_LOAD, 2), (STR.LABEL_NAME_FREE, 3), (STR.VIS_GRID, 1), (STR.VIS_TANGENTS, 2),
+                      (STR.VIS_INTERPOLATED, 2), (STR.VIS_GRID_LABELS, 2)],
+      f"load line and grid: {lines[-10:]}")
 
 # ---- the session in the graph mode (a fake panel stands in for the Qt one)
 panels = []  # the fake panels made

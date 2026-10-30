@@ -5,6 +5,7 @@ import math
 from dataclasses import dataclass, field
 
 from . import STR
+from .ac_load import AcLoad, AcSwing, rac_kohm, swing
 from .aliases import JsonDict, Segment
 from .axis_calibration import AxisCalibration
 from .display import LabelDisplay
@@ -80,6 +81,8 @@ class LoadLine:
     operating_point_visible: bool = True  # the operating point's dot, and the band where it will be
     grid_tangents_visible: bool = True  # the grid voltage tangents
     interpolated_tangent_visible: bool = True  # the tangent interpolated through the operating point
+    # The AC load (None: no AC load line). It goes through the operating point, so it is removed with it.
+    ac_load: AcLoad | None = None
 
     @classmethod
     def resistor(cls, ra_kohm: float, b_plus_V: float, rk_kohm: float = 0.0) -> LoadLine:
@@ -129,6 +132,7 @@ class LoadLine:
             data["operating_point_plate_V"] = self.operating_point_plate_V
         if self.grid_tangents:
             data["grid_tangents"] = [tangent.to_dict() for tangent in self.grid_tangents]
+        data["ac_load_line"] = None if self.ac_load is None else self.ac_load.to_dict()
         for name in VISIBLE_FIELDS:
             if not getattr(self, name):
                 data[name] = False
@@ -154,7 +158,65 @@ class LoadLine:
         for name in VISIBLE_FIELDS:
             setattr(line, name, bool(data.get(name, True)))
 
+        ac = data.get("ac_load_line")
+        line.ac_load = None if ac is None else AcLoad.from_dict(ac)
         return line
+
+    # ---- the AC load line (through the operating point, see ac_load.py)
+    def ac_rac_kohm(self) -> float | None:
+        """The AC resistance of the plate circuit (None if there is no AC load)."""
+        if self.ac_load is None:
+            return None
+
+        return rac_kohm(
+                ra_kohm=None if self.is_constant_current() else self.ra_kohm,
+                rk_kohm=self.rk_kohm,
+                ac=self.ac_load)
+
+    def ac_data_ends(self, axes: AxisCalibration, plate_V: float | None = None) -> Segment | None:
+        """Endpoints (volts, mA) of the AC load line across the whole plot, before it is clipped (None unless there is
+        an AC load and an operating point; `plate_V` is a plate voltage to use instead of the operating point's)."""
+        rac = self.ac_rac_kohm()
+        plate_V = self.operating_V() if plate_V is None else plate_V
+        if rac is None or plate_V is None:
+            return None
+
+        x_lo, _, x_hi, _ = axes.data_range()
+        ma = self.current_at(plate_V)
+        return Segment(
+                start=(x_lo, ma - (x_lo - plate_V) / rac),
+                end=(x_hi, ma - (x_hi - plate_V) / rac))
+
+    def ac_visible_part(self, axes: AxisCalibration, plate_V: float | None = None) -> Segment | None:
+        """The part of the AC load line inside the plot rectangle as two (volts, mA) points (None if none of it)."""
+        ends = self.ac_data_ends(axes=axes, plate_V=plate_V)
+        if ends is None:
+            return None
+
+        (v1, i1), (v2, i2) = ends
+        x_lo, y_lo, x_hi, y_hi = axes.data_range()
+        seg = clip_segment(
+                x1=v1,
+                y1=i1,
+                x2=v2,
+                y2=i2,
+                left=x_lo,
+                top=y_lo,
+                right=x_hi,
+                bottom=y_hi)
+        if seg is None:
+            return None
+
+        return Segment(start=(seg.x1, seg.y1), end=(seg.x2, seg.y2))
+
+    def ac_swing(self, plate_V: float | None = None) -> AcSwing | None:
+        """The swing numbers of the AC load line at the operating point (None if there is no AC load or point)."""
+        rac = self.ac_rac_kohm()
+        plate_V = self.operating_V() if plate_V is None else plate_V
+        if rac is None or plate_V is None:
+            return None
+
+        return swing(plate_V=plate_V, plate_mA=self.current_at(plate_V), rac=rac)
 
     def data_ends(self, axes: AxisCalibration) -> Segment:
         """Endpoints (volts, mA) of the line, before it is clipped to the plot: a resistor line runs

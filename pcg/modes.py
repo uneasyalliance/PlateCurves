@@ -63,6 +63,8 @@ class MenuState:
     select_operating_point: bool = False  # Load Line > Select operating point
     set_operating_by_parameters: bool = False  # Load Line > Set operating point by parameters (2+ grid tangents)
     remove_operating_point: bool = False
+    set_ac_load: bool = False  # Load Line > AC load line... (there is an operating point to go through)
+    remove_ac_load: bool = False
     remove_grid_tangents: bool = False  # Load Line > Remove grid tangents
     mark_grid: bool = False  # Load Line > Mark grid tangents... is there (a load line exists, nothing is being marked)
     done_grid: bool = False  # Done marking is enabled (there are enough points) ...
@@ -224,6 +226,12 @@ class EmptyMode:
     def remove_operating_point(self) -> None:
         pass
 
+    def set_ac_load_line(self) -> None:
+        pass
+
+    def remove_ac_load_line(self) -> None:
+        pass
+
     def remove_grid_tangents(self) -> None:
         pass
 
@@ -308,6 +316,8 @@ class GraphMode(EmptyMode):
                 select_operating_point=commands and shown and chosen,
                 set_operating_by_parameters=commands and shown and chosen and operating_params.available(line),
                 remove_operating_point=commands and line is not None and line.operating_point_plate_V is not None,
+                set_ac_load=commands and line is not None and line.operating_V() is not None,
+                remove_ac_load=commands and line is not None and line.ac_load is not None,
                 remove_grid_tangents=commands and tangents,
                 mark_grid=commands,
                 marking_grid=self.grid_tool.state is GridState.MARKING,
@@ -850,6 +860,14 @@ class GraphMode(EmptyMode):
 
     def remove_operating_point(self) -> None:
         self.load_lines.remove_operating_point()
+
+    def set_ac_load_line(self) -> None:
+        if self.allowed_operations().load_line_commands:
+            self.load_lines.ask_ac_load()
+
+    def remove_ac_load_line(self) -> None:
+        if self.allowed_operations().load_line_commands:
+            self.load_lines.remove_ac_load()
 
     def remove_grid_tangents(self) -> None:
         self.load_lines.remove_grid_tangents()

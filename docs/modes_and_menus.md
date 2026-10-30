@@ -4,6 +4,8 @@
   `grid_tool`) and what can be done follows from what the document has (axes -> limits and a load line; a load line ->
   grid tangents and an operating point; grid tangents and the operating point can come in either order, and an operating
   point set by parameters needs at least two grid tangents). `Document.modified` drives the "(modified)" title suffix.
+  The AC load line (menu items "Set AC Load Line" / "Remove AC Load Line", `MenuState.set_ac_load` / `remove_ac_load`) is
+  available once an operating point exists (see `docs/operating_point.md`).
 - Menus are really added to / removed from the menu bar per mode (hiding top-level menus is unreliable;
   `AppMenus._refresh_menubar`, the rules are the mode's `menu_state()`): File always; Graph when a graph is open (its
   items are rebuilt from the mode's `graph_menu_entries()` on every update: "Visibility..." (`GraphMode.edit_visibility`, the visibility panel in `docs/display_data.md`; "Define axes"

@@ -98,7 +98,7 @@ assert make_host(S.GRAPH, load_line=res).mode.menu_state() == MenuState(
 res.operating_point_plate_V = res.volts_at_ma(plate_mA=40.0)
 assert make_host(S.GRAPH, load_line=res).mode.menu_state() == MenuState(
     menus=ALL, can_draw=True, clear_load_line=True, select_operating_point=True,
-    remove_operating_point=True, mark_grid=True, close=True)
+    remove_operating_point=True, set_ac_load=True, mark_grid=True, close=True)
 off_plot = LoadLine.constant_current(current_mA=500.0)  # no part of it in the plot: nothing to put a point on
 assert make_host(S.GRAPH, load_line=off_plot).mode.menu_state() == MenuState(
     menus=ALL, can_draw=True, clear_load_line=True, mark_grid=True, close=True)

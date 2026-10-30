@@ -43,7 +43,8 @@
   `label`, see `docs/display_data.md`);
   `load_line` (`{kind, ra_kohm, b_plus_V, rk_kohm}` where `rk_kohm` is null without a cathode resistor, or
   `{kind, current_mA}`, plus `label`, `operating_point_plate_V` (a number, null when there is none; absent for a line with a
-  cathode resistor, whose point is calculated, and rejected there if present and not null), and `grid_tangents` (a list
+  cathode resistor, whose point is calculated, and rejected there if present and not null), `ac_load_line` (null when there is none, else `{rl_kohm, rk_bypassed (written only when false), visibility, label}`; it needs an
+  operating point unless the line has a cathode resistor), and `grid_tangents` (a list
   of `{grid_V, plate_V, slope_mA_per_V}`, all required, left out when there are none)); the optional true / false `line_visible`,
   `operating_point_visible`, `grid_tangents_visible`, `interpolated_tangent_visible` and `grid_labels_visible`
   (written only when false); `labels`

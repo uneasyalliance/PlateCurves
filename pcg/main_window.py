@@ -543,6 +543,12 @@ class MainWindow(QMainWindow):
     def remove_operating_point(self) -> None:
         self.mode.remove_operating_point()
 
+    def set_ac_load_line(self) -> None:
+        self.mode.set_ac_load_line()
+
+    def remove_ac_load_line(self) -> None:
+        self.mode.remove_ac_load_line()
+
     def remove_grid_tangents(self) -> None:
         self.mode.remove_grid_tangents()
 

@@ -10,7 +10,8 @@ from enum import Enum, auto
 from typing import TYPE_CHECKING
 
 from . import STR
-from .display import Background, Placement, Visibility
+from .ac_load import AcLoad
+from .display import Background, ElementDisplay, Placement, Visibility
 from .electrical_limits import ELECTRICAL_LIMITS
 
 if TYPE_CHECKING:
@@ -20,6 +21,7 @@ if TYPE_CHECKING:
 class LabelKind(Enum):
     LIMIT = auto()
     LOAD_LINE = auto()
+    AC_LOAD_LINE = auto()
     X_TITLE = auto()
     Y_TITLE = auto()
     FREE = auto()
@@ -40,6 +42,7 @@ def free_label(index: int) -> LabelRef:
 
 
 LOAD_LINE_LABEL = LabelRef(kind=LabelKind.LOAD_LINE)
+AC_LOAD_LABEL = LabelRef(kind=LabelKind.AC_LOAD_LINE)
 X_TITLE_LABEL = LabelRef(kind=LabelKind.X_TITLE)
 Y_TITLE_LABEL = LabelRef(kind=LabelKind.Y_TITLE)
 
@@ -51,6 +54,7 @@ def name(ref: LabelRef) -> str:
         return STR.LIMIT_LABEL.format(description=limit.description)
 
     return {LabelKind.LOAD_LINE: STR.LABEL_NAME_LOAD_LINE,
+            LabelKind.AC_LOAD_LINE: STR.LABEL_NAME_AC_LOAD,
             LabelKind.X_TITLE: STR.LABEL_NAME_X_TITLE,
             LabelKind.Y_TITLE: STR.LABEL_NAME_Y_TITLE,
             LabelKind.FREE: STR.LABEL_NAME_FREE}[ref.kind]
@@ -86,6 +90,10 @@ def is_shown(doc: Document, ref: LabelRef) -> bool:
     if ref.kind is LabelKind.LOAD_LINE:
         return doc.load_line is not None and doc.load_line.label.visible
 
+    if ref.kind is LabelKind.AC_LOAD_LINE:
+        ac = _ac_load(doc)
+        return ac is not None and ac.display.visibility.label_shown()
+
     if ref.kind is LabelKind.FREE:
         return free_index(doc, ref) is not None
 
@@ -102,6 +110,21 @@ def set_shown(doc: Document, ref: LabelRef, shown: bool) -> None:
     elif ref.kind is LabelKind.LOAD_LINE:
         if doc.load_line is not None:
             doc.load_line.label = replace(doc.load_line.label, visible=shown)
+    elif ref.kind is LabelKind.AC_LOAD_LINE:
+        ac = _ac_load(doc)
+        if ac is not None and ac.display.visibility.element_shown():
+            visibility = Visibility.SHOWN if shown else Visibility.LABEL_HIDDEN
+            _set_ac_display(doc, replace(ac.display, visibility=visibility))
+
+
+def _ac_load(doc: Document) -> AcLoad | None:
+    return None if doc.load_line is None else doc.load_line.ac_load
+
+
+def _set_ac_display(doc: Document, display: ElementDisplay) -> None:
+    ac = _ac_load(doc)
+    if ac is not None and doc.load_line is not None:
+        doc.load_line.ac_load = replace(ac, display=display)
 
 
 def placement(doc: Document, ref: LabelRef) -> Placement:
@@ -111,6 +134,10 @@ def placement(doc: Document, ref: LabelRef) -> Placement:
 
     if ref.kind is LabelKind.LOAD_LINE:
         return Placement() if doc.load_line is None else doc.load_line.label.placement
+
+    if ref.kind is LabelKind.AC_LOAD_LINE:
+        ac = _ac_load(doc)
+        return Placement() if ac is None else ac.display.label
 
     if ref.kind is LabelKind.FREE:
         index = free_index(doc, ref)
@@ -131,6 +158,10 @@ def set_placement(doc: Document, ref: LabelRef, new: Placement) -> None:
     elif ref.kind is LabelKind.LOAD_LINE:
         if doc.load_line is not None:
             doc.load_line.label = replace(doc.load_line.label, placement=new)
+    elif ref.kind is LabelKind.AC_LOAD_LINE:
+        ac = _ac_load(doc)
+        if ac is not None:
+            _set_ac_display(doc, replace(ac.display, label=new))
     elif ref.kind is LabelKind.FREE:
         index = free_index(doc, ref)
         if index is not None:

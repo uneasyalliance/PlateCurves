@@ -257,7 +257,7 @@ m._load_line_menu = Menu("draw")
 m._open_acts = [Act(), Act()]
 m._recent_menu = Menu("recent")
 for name in ("save", "save_as", "save_template", "close", "draw_off", "clear_load_line", "select_operating",
-             "operating_by_parameters", "remove_operating", "remove_grid", "mark_grid",
+             "operating_by_parameters", "remove_operating", "ac_load", "remove_ac_load", "remove_grid", "mark_grid",
              "done_grid", "cancel_grid"):
     setattr(m, f"_{name}_act", Act())
 

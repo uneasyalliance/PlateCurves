@@ -27,6 +27,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import NamedTuple
 
+from .ac_load import plate_load_kohm
 from .grid_rules import operating_between
 from .load_line_model import GridTangent, LoadLine
 
@@ -74,6 +75,22 @@ def bracketing(points: list[GridTangent], plate_V: float) -> TangentPair | None:
 
 def _parallel(a: float, b: float) -> float:
     return a * b / (a + b)
+
+
+def loaded_gain(values: SmallSignal, line: LoadLine) -> float | None:
+    """The small-signal gain with the line's AC load (None without one, or where the values can't be calculated). With
+    R = Ra || RL (RL alone for a constant current line) the plate sees R, and a bypassed (or no) cathode resistor
+    leaves A = -gm (rp || R). An Rk that is not bypassed degenerates it: A = -mu R / (rp + R + (mu + 1) Rk)."""
+    ac = line.ac_load
+    rp, gm, mu = values.plate_resistance_kohm, values.transconductance_mA_per_V, values.amplification_factor
+    if ac is None or rp is None or gm is None or mu is None:
+        return None
+
+    plate_load = plate_load_kohm(ra_kohm=values.ra_kohm, rl_kohm=ac.rl_kohm)
+    if line.has_cathode_resistor() and not ac.rk_bypassed:
+        return -mu * plate_load / (rp + plate_load + (mu + 1.0) * line.rk_kohm)
+
+    return -gm * _parallel(rp, plate_load)
 
 
 def small_signal(line: LoadLine, plate_V: float) -> SmallSignal | None:
