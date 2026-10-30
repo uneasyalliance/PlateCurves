@@ -140,7 +140,11 @@ class AxisCalibration:
         """(x_low, y_low, x_high, y_high): the data covered by the plot rectangle."""
         x_lo, x_hi = sorted((self.x0_V, self.x1_V))
         y_lo, y_hi = sorted((self.y0_mA, self.y1_mA))
-        return DataRange(x_low=x_lo, y_low=y_lo, x_high=x_hi, y_high=y_hi)
+        return DataRange(
+                x_low=x_lo,
+                y_low=y_lo,
+                x_high=x_hi,
+                y_high=y_hi)
 
     # data -> image pixels
     def to_image(self, volts: float, ma: float) -> Point:

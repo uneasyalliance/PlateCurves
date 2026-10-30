@@ -29,8 +29,10 @@ if TYPE_CHECKING:
 
 INDENT = 18  # pixels for each level of indentation
 MARGIN = 8
-CHECK_STATES = {Check.ON: Qt.CheckState.Checked, Check.OFF: Qt.CheckState.Unchecked,
-                Check.PARTIAL: Qt.CheckState.PartiallyChecked}
+CHECK_STATES = {
+        Check.ON: Qt.CheckState.Checked,
+        Check.OFF: Qt.CheckState.Unchecked,
+        Check.PARTIAL: Qt.CheckState.PartiallyChecked}
 
 
 class VisibilityPanel(QFrame):
@@ -59,13 +61,21 @@ class VisibilityPanel(QFrame):
         outer.addWidget(title)
         body = QWidget()
         column = QVBoxLayout(body)
-        column.setContentsMargins(MARGIN, MARGIN, MARGIN, MARGIN)
+        column.setContentsMargins(
+                MARGIN,
+                MARGIN,
+                MARGIN,
+                MARGIN)
         for row in rows(model.tree):
             box = QCheckBox(row.node.text)
             if isinstance(row.node, Group):
                 box.setTristate(True)
             line = QHBoxLayout()
-            line.setContentsMargins(INDENT * row.depth, 0, 0, 0)
+            line.setContentsMargins(
+                    INDENT * row.depth,
+                    0,
+                    0,
+                    0)
             line.addWidget(box)
             line.addStretch(1)
             column.addLayout(line)

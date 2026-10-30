@@ -93,12 +93,31 @@ UNIT_MICROAMP_PER_V = "\u00b5A/V"
 UNIT_AMP_PER_V = "A/V"
 # For each unit a value may be given in: (steps of 1000 from that unit, the unit there), smallest first
 _LADDERS = {
-        UNIT_VOLT: ((-2, UNIT_MICROVOLT), (-1, UNIT_MILLIVOLT), (0, UNIT_VOLT), (1, UNIT_KILOVOLT)),
-        UNIT_MILLIAMP: ((-2, UNIT_NANOAMP), (-1, UNIT_MICROAMP), (0, UNIT_MILLIAMP), (1, UNIT_AMP)),
-        UNIT_WATT: ((-2, UNIT_MICROWATT), (-1, UNIT_MILLIWATT), (0, UNIT_WATT), (1, UNIT_KILOWATT)),
-        UNIT_KILOHM: ((-2, UNIT_MILLIOHM), (-1, UNIT_OHM), (0, UNIT_KILOHM), (1, UNIT_MEGOHM)),
+        UNIT_VOLT: (
+                (-2, UNIT_MICROVOLT),
+                (-1, UNIT_MILLIVOLT),
+                (0, UNIT_VOLT),
+                (1, UNIT_KILOVOLT)),
+        UNIT_MILLIAMP: (
+                (-2, UNIT_NANOAMP),
+                (-1, UNIT_MICROAMP),
+                (0, UNIT_MILLIAMP),
+                (1, UNIT_AMP)),
+        UNIT_WATT: (
+                (-2, UNIT_MICROWATT),
+                (-1, UNIT_MILLIWATT),
+                (0, UNIT_WATT),
+                (1, UNIT_KILOWATT)),
+        UNIT_KILOHM: (
+                (-2, UNIT_MILLIOHM),
+                (-1, UNIT_OHM),
+                (0, UNIT_KILOHM),
+                (1, UNIT_MEGOHM)),
         UNIT_mA_PER_V: (
-                (-2, UNIT_NANOAMP_PER_V), (-1, UNIT_MICROAMP_PER_V), (0, UNIT_mA_PER_V), (1, UNIT_AMP_PER_V))}
+                (-2, UNIT_NANOAMP_PER_V),
+                (-1, UNIT_MICROAMP_PER_V),
+                (0, UNIT_mA_PER_V),
+                (1, UNIT_AMP_PER_V))}
 READOUT_BOTH_UNITS = "{given} ({scaled})"
 
 

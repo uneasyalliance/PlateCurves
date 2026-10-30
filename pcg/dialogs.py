@@ -127,7 +127,12 @@ def number_in(edit: QLineEdit) -> float | None:
     return value if math.isfinite(value) else None
 
 
-def accepted_number(dlg: QDialog, title: str, label: str, edit: QLineEdit, positive: bool) -> float | None:
+def accepted_number(
+        dlg: QDialog,
+        title: str,
+        label: str,
+        edit: QLineEdit,
+        positive: bool) -> float | None:
     """The number in a box for an OK press; if it is not a number (or not above zero when `positive`), a notice
     says so, the box gets the focus, and None is returned."""
     name = label.rstrip(":")
@@ -241,7 +246,12 @@ def ask_numbers_or_extra(
                 values.append(0.0)
                 continue
 
-            v = accepted_number(dlg=dlg, title=title, label=field.label, edit=edit, positive=positive)
+            v = accepted_number(
+                    dlg=dlg,
+                    title=title,
+                    label=field.label,
+                    edit=edit,
+                    positive=positive)
             if v is None:
                 return
 
@@ -363,7 +373,10 @@ def ask_one_of(
         edits.append(edit)
     buttons, warning = add_footer(dlg=dlg, form=form, with_warning=True)
     ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
-    state: dict[str, int | bool | None] = {"changed": None, "last": None, "updating": False}
+    state: dict[str, int | bool | None] = {
+            "changed": None,
+            "last": None,
+            "updating": False}
 
     for number, edit in enumerate(edits):
         edit.textChanged.connect(lambda text, n=number: edited(n, text))
@@ -395,7 +408,12 @@ def ask_optional_numbers(
                 values.append(None)
                 continue
 
-            v = accepted_number(dlg=dlg, title=title, label=field.label, edit=edit, positive=True)
+            v = accepted_number(
+                    dlg=dlg,
+                    title=title,
+                    label=field.label,
+                    edit=edit,
+                    positive=True)
             if v is None:
                 return
 
@@ -421,9 +439,17 @@ def ask_optional_numbers(
     return None
 
 
-def ask_text(parent: QWidget, title: str, prompt: str, text: str = "") -> str | None:
+def ask_text(
+        parent: QWidget,
+        title: str,
+        prompt: str,
+        text: str = "") -> str | None:
     """A popup for text of several lines. Returns it (not empty or only spaces), or None if cancelled or empty."""
-    answer, accepted = QInputDialog.getMultiLineText(parent, title, prompt, text)
+    answer, accepted = QInputDialog.getMultiLineText(
+            parent,
+            title,
+            prompt,
+            text)
     return answer if accepted and answer.strip() else None
 
 

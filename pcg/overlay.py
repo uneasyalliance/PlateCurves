@@ -379,8 +379,16 @@ class OverlayRenderer:
         halo_dash = (LIMIT_DASH[0] * LIMIT_WIDTH / halo_width, LIMIT_DASH[1] * LIMIT_WIDTH / halo_width)  # (the same
         # lengths in pixels: the dash lengths are in line widths)
         for color, width, dash, z in (
-                (LIMIT_HALO_COLOR, halo_width, halo_dash, Z_LIMIT - 0.01),
-                (LIMIT_COLOR, LIMIT_WIDTH, LIMIT_DASH, Z_LIMIT)):
+                (
+                        LIMIT_HALO_COLOR,
+                        halo_width,
+                        halo_dash,
+                        Z_LIMIT - 0.01),
+                (
+                        LIMIT_COLOR,
+                        LIMIT_WIDTH,
+                        LIMIT_DASH,
+                        Z_LIMIT)):
             self._add_clipped(
                     clip=self._plot_clip_polygon(),
                     z=z,

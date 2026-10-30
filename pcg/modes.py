@@ -631,7 +631,11 @@ class GraphMode(EmptyMode):
             return
 
         current = host.doc.free_labels[index]
-        text = ask_text(parent=host, title=STR.LABEL_NAME_FREE, prompt=STR.LABEL_TEXT_PROMPT, text=current.text)
+        text = ask_text(
+                parent=host,
+                title=STR.LABEL_NAME_FREE,
+                prompt=STR.LABEL_TEXT_PROMPT,
+                text=current.text)
         if text is None or text == current.text:
             return
 

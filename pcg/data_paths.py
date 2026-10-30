@@ -15,7 +15,10 @@ import os
 
 APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = "data"
-FOLDERS = {"image": "images", "template": "templates", "graph": "graphs"}  # by FileKind.key
+FOLDERS = {
+        "image": "images",
+        "template": "templates",
+        "graph": "graphs"}  # by FileKind.key
 
 
 def data_folder(kind_key: str) -> str:

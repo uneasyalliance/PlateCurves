@@ -28,7 +28,11 @@ class InfoPopup(QFrame):
         self.setPalette(palette)
         self.setAutoFillBackground(True)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(POPUP_MARGIN, POPUP_MARGIN, POPUP_MARGIN, POPUP_MARGIN)
+        layout.setContentsMargins(
+                POPUP_MARGIN,
+                POPUP_MARGIN,
+                POPUP_MARGIN,
+                POPUP_MARGIN)
         heading = QLabel(name)
         bold = QFont(heading.font())
         bold.setBold(True)
@@ -76,7 +80,11 @@ class InfoIcon(QWidget):
         pen.setWidthF(ICON_LINE_WIDTH)
         painter.setPen(pen)
         inset = ICON_LINE_WIDTH
-        rect = QRectF(inset, inset, self.width() - 2 * inset, self.height() - 2 * inset)
+        rect = QRectF(
+                inset,
+                inset,
+                self.width() - 2 * inset,
+                self.height() - 2 * inset)
         painter.drawEllipse(rect)
         font = QFont(self.font())
         font.setBold(True)

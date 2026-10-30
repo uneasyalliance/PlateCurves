@@ -59,7 +59,11 @@ class VisibilityTool:
         host = self.host
         self._original = VisibilityModel(host.doc)
         self._model = VisibilityModel(host.doc)
-        self._panel = self._make_panel(self._model, self._changed, self.accept, self.cancel)
+        self._panel = self._make_panel(
+                self._model,
+                self._changed,
+                self.accept,
+                self.cancel)
         host.update_menus()
         host.redraw_overlays()  # (the readout and the hints give way to the panel)
 
