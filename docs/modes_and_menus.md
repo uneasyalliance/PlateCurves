@@ -15,7 +15,8 @@
   item to gray out reliably. "Delete DC load line" (Load Line menu and the load line's right-click menu) is one
   command.
 - Importing an image first asks for the type of graph (`dialogs.ask_choice`: "Triode Plate Curves" or "Pentode Plate Curves", with the image shown scaled down above the choices, nothing
-  preselected); cancelling or Esc imports nothing. The choice is `Document.graph_type`, saved in every file.
+  preselected, and for the pentode a "Screen Grid Voltage" box that appears and must hold a positive number);
+  cancelling or Esc imports nothing. The choice is `Document.graph_type`, saved in every file.
 - File menu: Import graph image, Load graph template, Open graph, Open Recent, Save, Save As, Save as Template, Close,
   Quit. Save and Save As write `.pcg`; Save as Template writes `.pcg_tmpl` (see `docs/file_formats.md`). They are
   enabled when the graph has axes and no grid tangent session runs. Opening a template starts an untitled graph;

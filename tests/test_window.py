@@ -13,7 +13,9 @@ import pcg.main_window as mw
 from pcg import STR
 from pcg.axis_calibration import AxisCalibration as AC
 from pcg.load_line_model import LoadLine
+from pcg.dialogs import ChoiceAnswer
 from pcg.document import Document
+from pcg.graph_data import Group
 from pcg.graph_type import GraphType
 from pcg.filekinds import GRAPH_FILE, IMAGE_FILE, TEMPLATE_FILE
 import pcg.modes as modes
@@ -52,11 +54,10 @@ def make_window(mode_id=S.GRAPH, axes=cal, **doc_kw):
         update_near=lambda pt: None)
     w.overlay = types.SimpleNamespace(
         forget=lambda: f.calls.append("forget"), redraw=lambda **k: f.redraws.append(k), label_at=lambda pt: None)
-    f.readouts, f.prompts, f.hints, f.readout_titles = [], [], [], []
-    # (what the side panel was asked to show: readout; prompt; hint; readout title)
+    f.readouts, f.prompts, f.hints = [], [], []
+    # (what the side panel was asked to show: readout; prompt; hint)
     w.side_panel = types.SimpleNamespace(
-        set_readout=lambda groups, info: f.readouts.append(groups), set_readout_title=f.readout_titles.append,
-        show_prompt=f.prompts.append,
+        set_readout=lambda groups, info: f.readouts.append(groups), show_prompt=f.prompts.append,
         clear_prompt=lambda: f.prompts.append(""), set_hint=f.hints.append)
     w.scene = types.SimpleNamespace(clear=lambda: None, setSceneRect=lambda r: None)
     w.view = types.SimpleNamespace(
@@ -101,11 +102,13 @@ for mode_id, axes, modified, can_as, can in [
 img = os.path.join(tmp, "g.png")
 open(img, "wb").write(b"fakeimage")
 asked_type = []
-mw.ask_choice = lambda **k: asked_type.append(k) or 1  # (the graph type popup: the second choice)
+mw.ask_choice = lambda **k: asked_type.append(k) or ChoiceAnswer(option=1, number=250.0)  # (pentode, 250 V)
 w = make_window(S.EMPTY, axes=None)
 w._maybe_save = lambda: True
 w.open_file(IMAGE_FILE, img)
-assert w.doc.graph_type is GraphType.PENTODE and asked_type[-1]["options"] == [t.title for t in GraphType]
+assert w.doc.graph_type is GraphType.PENTODE and w.doc.screen_grid_V == 250.0
+assert asked_type[-1]["number"].option == 1 and asked_type[-1]["number"].label == STR.SCREEN_GRID_PROMPT
+assert asked_type[-1]["options"] == [t.title for t in GraphType]
 assert asked_type[-1]["title"] == STR.GRAPH_TYPE_DIALOG_TITLE and asked_type[-1]["picture"] is not None
 assert w.mode_id == S.GRAPH and w.doc.title_name == "g.png" and w.doc.image_path == img
 assert len(w.doc.image_sha256) == 64 and not w.doc.modified and w.doc.axes is None
@@ -116,7 +119,11 @@ w._maybe_save = lambda: saved_offers.append(1) or True
 mw.ask_choice = lambda **k: None
 w.open_file(IMAGE_FILE, img)
 assert w.mode_id == S.EMPTY and w.doc.image_path == "" and w.f.recent == [] and saved_offers == []
-mw.ask_choice = lambda **k: 1
+mw.ask_choice = lambda **k: ChoiceAnswer(option=0, number=None)
+w = make_window(S.EMPTY, axes=None)  # a triode: no screen grid voltage
+w._maybe_save = lambda: True
+w.open_file(IMAGE_FILE, img)
+assert w.doc.graph_type is GraphType.TRIODE and w.doc.screen_grid_V is None
 w = make_window(S.EMPTY, axes=None)  # an unreadable file: told so, nothing changes
 MSGS.clear()
 w.open_file(IMAGE_FILE, os.path.join(tmp, "missing.png"))
@@ -268,11 +275,14 @@ print("close: ok")
 # ================================================================ the hint for what to do next
 w = make_window(S.EMPTY, axes=None)
 w._update_side_panel()
-assert w.f.hints[-1] == STR.HINT_NO_FILE and w.f.readout_titles[-1] == ""  # (no graph type yet: no title line)
-w.doc.graph_type = GraphType.PENTODE
+assert w.f.hints[-1] == STR.HINT_NO_FILE and w.f.readouts[-1] == []  # (no graph type yet: no type group)
+w.doc.graph_type = GraphType.TRIODE
 w._update_side_panel()
-assert w.f.readout_titles[-1] == "Pentode Plate Curves"
-w.doc.graph_type = None
+assert w.f.readouts[-1] == [Group(heading="Triode Plate Curves", rows=[])]  # (the heading alone)
+w.doc.graph_type, w.doc.screen_grid_V = GraphType.PENTODE, 250.0
+w._update_side_panel()
+assert w.f.readouts[-1] == [Group(heading="Pentode Plate Curves", rows=[(STR.READOUT_Ec2, "250 V")])]
+w.doc.graph_type = w.doc.screen_grid_V = None
 w = make_window(S.GRAPH, axes=None)
 w.redraw_overlays()
 assert w.f.hints[-1] == STR.HINT_NO_AXES

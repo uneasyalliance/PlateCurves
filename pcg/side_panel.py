@@ -76,23 +76,12 @@ class SidePanel(QWidget):
         outer.setSpacing(4)
 
         readout_body = QWidget()
-        title_stack = QVBoxLayout(readout_body)  # the title line, then the groups
-        title_stack.setContentsMargins(
+        readout_layout = QVBoxLayout(readout_body)
+        readout_layout.setContentsMargins(
                 READOUT_SIDE_MARGIN,
                 SECTION_MARGIN,
                 READOUT_SIDE_MARGIN,
                 SECTION_MARGIN)
-        self._title = QLabel()
-        self._title.setObjectName("heading")
-        title_font = QFont(self._title.font())
-        title_font.setBold(True)
-        self._title.setFont(title_font)
-        self._title.hide()
-        title_stack.addWidget(self._title)
-        groups_holder = QWidget()
-        readout_layout = QVBoxLayout(groups_holder)
-        readout_layout.setContentsMargins(0, 0, 0, 0)
-        title_stack.addWidget(groups_holder, 1)
         self._readout_layout = readout_layout
         self._groups: Groups = []
         self._info: Info = {}
@@ -143,14 +132,6 @@ class SidePanel(QWidget):
         return self._page
 
     # ------------------------------------------------- the data readout
-    def set_readout_title(self, text: str) -> None:
-        """The bold line above the readout's groups ("" for none: it is hidden)."""
-        self._title.setText(text)
-        self._title.setVisible(bool(text))
-
-    def readout_title(self) -> str:
-        return self._title.text()
-
     def set_readout(self, groups: Groups, info: Info) -> None:
         """Show these groups (heading, rows of (name, value)) in the readout; an empty list shows nothing. A row
         whose name is in `info` gets an info icon that shows that explanation. Nothing is done if the content is the

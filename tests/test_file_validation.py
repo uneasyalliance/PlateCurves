@@ -219,6 +219,30 @@ assert LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0).is_visible(level)
 assert not LoadLine.resistor(ra_kohm=2.0, b_plus_V=1000.0).is_visible(level)  # all above the plot
 assert not LoadLine.resistor(ra_kohm=2.0, b_plus_V=400.0).is_visible(level)  # touches only the corner (300 V, 50 mA)
 assert not LoadLine.resistor(ra_kohm=1.0, b_plus_V=0.2).is_visible(level)  # a sliver at the origin
+typed = mini(T.format)
+
+
+# the screen grid voltage: a pentode needs a positive number; a triode has none (null is read as none)
+def screen_problems(d):
+    return [p for p in validate_document(d, T) if "screen_grid_V" in p]
+
+
+pentode_file = dict(typed, graph_type="pentode_plate_curves")
+assert screen_problems(dict(pentode_file, screen_grid_V=250.0)) == []
+for bad_screen in (None, 0, -5.0, "250", True, float("nan")):
+    assert len(screen_problems(dict(pentode_file, screen_grid_V=bad_screen))) == 1, bad_screen
+
+assert len(screen_problems(pentode_file)) == 1  # (missing)
+assert screen_problems(typed) == [] and screen_problems(dict(typed, screen_grid_V=None)) == []
+assert len(screen_problems(dict(typed, screen_grid_V=250.0))) == 1  # (a triode with one)
+triode_saved = Document(image_path="/x.png", image_sha256="ab", graph_type=GraphType.TRIODE).to_dict(G)
+assert "screen_grid_V" not in triode_saved
+pentode_saved = Document(
+    image_path="/x.png", image_sha256="ab", graph_type=GraphType.PENTODE, screen_grid_V=250.0).to_dict(G)
+assert pentode_saved["screen_grid_V"] == 250.0 and screen_problems(pentode_saved) == []
+assert Document.from_dict(pentode_saved, G, "/a/b.pcg").screen_grid_V == 250.0
+assert Document.from_dict(dict(triode_saved, screen_grid_V=None), G, "/a/b.pcg").screen_grid_V is None
+
 # the graph type: required, and one of the two kinds
 typed = mini(T.format)
 

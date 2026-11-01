@@ -17,6 +17,9 @@ tangent 1, and t = (Eb - plate_V0) / (plate_V1 - plate_V0):
   output impedance Zout = rp in parallel with Ra (rp alone for a constant current load line)
   small-signal gain A = -gm Zout (= -mu Ra / (rp + Ra)); no load but the load line's own ("unloaded"); negative: the
                         stage inverts
+  For a PENTODE graph (`GraphType.PENTODE`) rp, mu and Zout are not calculated (None: not reliable) and the unloaded
+  small-signal gain is the usual approximation A = -gm Ra (None for a constant current load line); the loaded gain
+  is -gm R, or -gm R / (1 + gm Rk) with an Rk that is not bypassed, where R = Ra in parallel with RL.
   swing gain       = (plate_V1 - plate_V0) / (grid_V1 - grid_V0), read off the two crossings alone, which should be
                         close to A (a check on the tangents).
 
@@ -28,6 +31,7 @@ from dataclasses import dataclass
 from typing import NamedTuple
 
 from .ac_load import plate_load_kohm
+from .graph_type import GraphType
 from .grid_rules import operating_between
 from .load_line_model import GridTangent, LoadLine
 
@@ -55,6 +59,7 @@ class SmallSignal:
     output_impedance_kohm: float | None
     small_signal_gain: float | None
     swing_gain: float | None
+    graph_type: GraphType = GraphType.TRIODE  # (a pentode has no rp, mu or Zout)
 
 
 class TangentPair(NamedTuple):
@@ -83,17 +88,26 @@ def loaded_gain(values: SmallSignal, line: LoadLine) -> float | None:
     leaves A = -gm (rp || R). An Rk that is not bypassed degenerates it: A = -mu R / (rp + R + (mu + 1) Rk)."""
     ac = line.ac_load
     rp, gm, mu = values.plate_resistance_kohm, values.transconductance_mA_per_V, values.amplification_factor
-    if ac is None or rp is None or gm is None or mu is None:
+    if ac is None or gm is None:
         return None
 
     plate_load = plate_load_kohm(ra_kohm=values.ra_kohm, rl_kohm=ac.rl_kohm)
+    if values.graph_type is GraphType.PENTODE:  # (the plate resistance is taken as very large)
+        if line.has_cathode_resistor() and not ac.rk_bypassed:
+            return -gm * plate_load / (1.0 + gm * line.rk_kohm)
+
+        return -gm * plate_load
+
+    if rp is None or mu is None:
+        return None
+
     if line.has_cathode_resistor() and not ac.rk_bypassed:
         return -mu * plate_load / (rp + plate_load + (mu + 1.0) * line.rk_kohm)
 
     return -gm * _parallel(rp, plate_load)
 
 
-def small_signal(line: LoadLine, plate_V: float) -> SmallSignal | None:
+def small_signal(line: LoadLine, plate_V: float, graph_type: GraphType = GraphType.TRIODE) -> SmallSignal | None:
     """The small-signal values at the operating point at this plate voltage, or None if it is not between two grid
     voltage tangents of the line."""
     if not operating_between(line.grid_tangents, plate_V):
@@ -112,7 +126,8 @@ def small_signal(line: LoadLine, plate_V: float) -> SmallSignal | None:
     current_second = line.current_at(second.plate_V) + second.slope_mA_per_V * (plate_V - second.plate_V)
     gm = (current_first - current_second) / grid_step if grid_step else None
     from_curves = (second.plate_V - first.plate_V) / (second.grid_V - first.grid_V) if grid_step else None
-    rp = 1.0 / slope if slope > 0 else None
+    pentode = graph_type is GraphType.PENTODE
+    rp = 1.0 / slope if slope > 0 and not pentode else None
     mu = gm * rp if gm is not None and rp is not None else None
     if rp is None:
         zout = None
@@ -124,6 +139,8 @@ def small_signal(line: LoadLine, plate_V: float) -> SmallSignal | None:
     current = line.current_at(plate_V)
     rk = -grid_bias / current if grid_bias < 0 < current else None
     gain = -gm * zout if gm is not None and zout is not None else None
+    if pentode:
+        gain = None if gm is None or line.is_constant_current() else -gm * line.ra_kohm
     return SmallSignal(
             plate_V=plate_V,
             grid_V_first=first.grid_V,
@@ -143,4 +160,5 @@ def small_signal(line: LoadLine, plate_V: float) -> SmallSignal | None:
             amplification_factor=mu,
             output_impedance_kohm=zout,
             small_signal_gain=gain,
-            swing_gain=from_curves)
+            swing_gain=from_curves,
+            graph_type=graph_type)

@@ -108,6 +108,18 @@ model.set_leaf(KEY_GRID_INTERPOLATED, False)
 check(not model.enabled(KEY_GRID_LABELS) and not model.displayed(KEY_GRID_LABELS), "neither: no labels")
 model.set_leaf(KEY_GRID_TANGENTS, True)
 check(model.displayed(KEY_GRID_LABELS), "tangents back: the labels' own setting returns")
+# a pentode graph has no interpolated tangent: no item for it, and the labels need the tangents alone
+pentode_doc = Document(axes=replace(cal), load_line=tangents_line(), graph_type=GraphType.PENTODE)
+pentode_model = VisibilityModel(pentode_doc)
+check(KEY_GRID_INTERPOLATED not in [leaf.key for leaf in leaves(pentode_model.tree)], "pentode: no such item")
+check(pentode_model.enabled(KEY_GRID_TANGENTS), "pentode: the tangents are there")
+pentode_model.apply(pentode_doc)
+check(pentode_doc.load_line.interpolated_tangent_visible, "pentode: its stored flag is left alone")
+pentode_model.set_leaf(KEY_GRID_TANGENTS, False)
+check(not pentode_model.enabled(KEY_GRID_LABELS), "pentode: no tangents, no labels")
+triode_model = VisibilityModel(Document(axes=replace(cal), load_line=tangents_line(), graph_type=GraphType.TRIODE))
+check(triode_model.enabled(KEY_GRID_INTERPOLATED), "triode: the item is there")
+
 # a load line without tangents: the grid items are not there, and apply leaves their flags alone
 bare = Document(axes=replace(cal), load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0))
 model = VisibilityModel(bare)

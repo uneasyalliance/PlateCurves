@@ -10,6 +10,7 @@ from typing import NamedTuple
 
 from . import STR
 from .document import Document
+from .graph_type import GraphType
 from .electrical_limits import ELECTRICAL_LIMITS
 from .ac_load import AcSwing, plate_load_kohm
 from .load_line_model import LoadLine
@@ -26,6 +27,14 @@ class Group(NamedTuple):
 
 Groups = list[Group]
 Info = dict[str, str]  # the explanation of a calculated row, by the row's name
+
+
+def _graph_type_rows(doc: Document) -> Rows:
+    """The rows under the graph type's heading: a pentode's screen grid voltage (a triode has none)."""
+    if doc.graph_type is None or not doc.graph_type.has_screen_grid or doc.screen_grid_V is None:
+        return []
+
+    return [(STR.READOUT_Ec2, STR.scaled(doc.screen_grid_V, STR.UNIT_VOLT))]
 
 
 def _limit_rows(doc: Document) -> Rows:
@@ -82,15 +91,19 @@ def small_signal_rows(values: SmallSignal, with_rk: bool = True) -> Rows:
     """The rows of the small-signal values (the gains as the factor and in decibels on one line). The calculated Rk
     row is left out (`with_rk` False) for a line that has its own Rk: there is only one Rk."""
     rk_rows = [(STR.READOUT_Rk, _optional(values.cathode_resistance_kohm, _kilohms))] if with_rk else []
+    triode = values.graph_type is GraphType.TRIODE  # (a pentode has no rp, mu or Zout rows: not reliable)
+    rp_rows = [(STR.READOUT_rp, _optional(values.plate_resistance_kohm, _kilohms))] if triode else []
+    mu_rows = [(STR.READOUT_mu, _optional(values.amplification_factor, STR.significant))] if triode else []
+    zout_rows = [(STR.READOUT_Zout, _optional(values.output_impedance_kohm, _kilohms))] if triode else []
     return [(STR.READOUT_INTERPOLATED, STR.curves_between(values.grid_V_first, values.grid_V_second)),
             (STR.READOUT_Ec, STR.scaled(values.grid_bias_V, STR.UNIT_VOLT)),
             *rk_rows,
-            (STR.READOUT_rp, _optional(values.plate_resistance_kohm, _kilohms)),
+            *rp_rows,
             (STR.READOUT_gm, _optional(
                     values.transconductance_mA_per_V,
                     lambda v: STR.scaled(v, STR.UNIT_mA_PER_V))),
-            (STR.READOUT_mu, _optional(values.amplification_factor, STR.significant)),
-            (STR.READOUT_Zout, _optional(values.output_impedance_kohm, _kilohms)),
+            *mu_rows,
+            *zout_rows,
             (STR.READOUT_SMALL_SIGNAL_GAIN, _optional(values.small_signal_gain, STR.gain)),
             (STR.READOUT_SWING_GAIN, _optional(values.swing_gain, STR.gain))]
 
@@ -101,7 +114,7 @@ def _small_signal_rows(doc: Document, operating_preview: float | None) -> Rows:
         return []
 
     plate_V = _operating_plate_V(line, operating_preview)
-    values = None if plate_V is None else small_signal(line=line, plate_V=plate_V)
+    values = None if plate_V is None else small_signal(line=line, plate_V=plate_V, graph_type=_graph_type(doc))
     return [] if values is None else small_signal_rows(values, with_rk=not line.has_cathode_resistor())
 
 
@@ -110,8 +123,13 @@ def _ac_swing(line: LoadLine, operating_preview: float | None) -> AcSwing | None
     return None if plate_V is None else line.ac_swing(plate_V=plate_V)
 
 
-def _ac_gain(line: LoadLine, plate_V: float | None) -> float | None:
-    values = None if plate_V is None else small_signal(line=line, plate_V=plate_V)
+def _graph_type(doc: Document) -> GraphType:
+    """The document's graph type (a triode where none is chosen yet: only a document that was never imported)."""
+    return doc.graph_type or GraphType.TRIODE
+
+
+def _ac_gain(line: LoadLine, plate_V: float | None, graph_type: GraphType) -> float | None:
+    values = None if plate_V is None else small_signal(line=line, plate_V=plate_V, graph_type=graph_type)
     return None if values is None else loaded_gain(values=values, line=line)
 
 
@@ -136,7 +154,7 @@ def _ac_rows(doc: Document, operating_preview: float | None) -> Rows:
             (STR.READOUT_AC_PEAK, STR.READOUT_AC_PEAK_VALUE.format(
                     volts=STR.volts(values.peak_V),
                     ma=STR.milliamps(values.peak_mA)))]
-    gain = _ac_gain(line, _operating_plate_V(line, operating_preview))
+    gain = _ac_gain(line, _operating_plate_V(line, operating_preview), _graph_type(doc))
     if gain is not None:
         rows.append((STR.READOUT_AC_GAIN, STR.gain(gain)))
 
@@ -153,7 +171,11 @@ def graph_data_groups(doc: Document, operating_preview: float | None = None) -> 
             Group(heading=STR.READOUT_HEADING_OPERATING, rows=_operating_rows(doc, operating_preview)),
             Group(heading=STR.READOUT_HEADING_SMALL_SIGNAL, rows=_small_signal_rows(doc, operating_preview)),
             Group(heading=STR.READOUT_HEADING_AC_LOAD, rows=_ac_rows(doc, operating_preview))]
-    return [group for group in groups if group.rows]
+    shown = [group for group in groups if group.rows]
+    if doc.graph_type is None:
+        return shown
+
+    return [Group(heading=doc.graph_type.title, rows=_graph_type_rows(doc)), *shown]  # (first, even with no rows)
 
 
 def _explained(text: str, numbers: str | None) -> str:
@@ -225,8 +247,15 @@ def _small_signal_info(values: SmallSignal) -> Info:
                 ra=sig(values.ra_kohm),
                 zout=STR.both_units(zout, STR.UNIT_KILOHM))
 
+    pentode = values.graph_type is GraphType.PENTODE
     gain_numbers = None
-    if gain is not None and gm is not None and zout is not None:
+    if pentode:
+        if gain is not None and gm is not None and values.ra_kohm is not None:
+            gain_numbers = STR.READOUT_INFO_SMALL_SIGNAL_GAIN_PENTODE_NUMBERS.format(
+                    gm_after=after(gm),
+                    ra=sig(values.ra_kohm),
+                    gain=STR.gain(gain))
+    elif gain is not None and gm is not None and zout is not None:
         gain_numbers = STR.READOUT_INFO_SMALL_SIGNAL_GAIN_NUMBERS.format(
                 gm_after=after(gm),
                 zout=sig(zout),
@@ -239,7 +268,7 @@ def _small_signal_info(values: SmallSignal) -> Info:
             ec_first_after=after(values.grid_V_first),
             gain=STR.gain(swing))
     constant = values.ra_kohm is None
-    return {STR.READOUT_INTERPOLATED: STR.READOUT_INFO_INTERPOLATED,
+    info = {STR.READOUT_INTERPOLATED: STR.READOUT_INFO_INTERPOLATED,
             STR.READOUT_Ec: _explained(STR.READOUT_INFO_Ec, ec_numbers),
             STR.READOUT_Rk: _explained(STR.READOUT_INFO_Rk, rk_numbers),
             STR.READOUT_rp: _explained(STR.READOUT_INFO_rp, rp_numbers),
@@ -248,11 +277,18 @@ def _small_signal_info(values: SmallSignal) -> Info:
             STR.READOUT_Zout: _explained(
                     STR.READOUT_INFO_Zout_CONSTANT if constant else STR.READOUT_INFO_Zout,
                     zout_numbers),
-            STR.READOUT_SMALL_SIGNAL_GAIN: _explained(STR.READOUT_INFO_SMALL_SIGNAL_GAIN, gain_numbers),
+            STR.READOUT_SMALL_SIGNAL_GAIN: _explained(
+                    STR.READOUT_INFO_SMALL_SIGNAL_GAIN_PENTODE if pentode else STR.READOUT_INFO_SMALL_SIGNAL_GAIN,
+                    gain_numbers),
             STR.READOUT_SWING_GAIN: _explained(STR.READOUT_INFO_SWING_GAIN, swing_numbers)}
+    if pentode:
+        for name in (STR.READOUT_rp, STR.READOUT_mu, STR.READOUT_Zout):
+            del info[name]  # (not calculated for a pentode, so no rows)
+
+    return info
 
 
-def _ac_info(line: LoadLine, plate_V: float) -> Info:
+def _ac_info(line: LoadLine, plate_V: float, graph_type: GraphType) -> Info:
     """The explanations of the AC load line's rows (empty without an AC load line through the operating point)."""
     ac = line.ac_load
     values = line.ac_swing(plate_V=plate_V)
@@ -296,11 +332,25 @@ def _ac_info(line: LoadLine, plate_V: float) -> Info:
     if line.has_cathode_resistor():
         info[STR.READOUT_AC_RK] = STR.READOUT_INFO_AC_RK
 
-    small = small_signal(line=line, plate_V=plate_V)
-    gain = _ac_gain(line, plate_V)
+    small = small_signal(line=line, plate_V=plate_V, graph_type=graph_type)
+    gain = _ac_gain(line, plate_V, graph_type)
     if small is not None and gain is not None:
         plate_load = plate_load_kohm(ra_kohm=small.ra_kohm, rl_kohm=ac.rl_kohm)
-        if unbypassed:
+        pentode_numbers = STR.READOUT_INFO_AC_GAIN_PENTODE_NUMBERS.format(
+                gm=sig(small.transconductance_mA_per_V or 0.0),
+                r=sig(plate_load),
+                gain=STR.gain(gain))
+        if graph_type is GraphType.PENTODE and unbypassed:
+            info[STR.READOUT_AC_GAIN] = _explained(
+                    STR.READOUT_INFO_AC_GAIN_PENTODE_UNBYPASSED,
+                    STR.READOUT_INFO_AC_GAIN_PENTODE_UNBYPASSED_NUMBERS.format(
+                            gm=sig(small.transconductance_mA_per_V or 0.0),
+                            r=sig(plate_load),
+                            rk=sig(line.rk_kohm),
+                            gain=STR.gain(gain)))
+        elif graph_type is GraphType.PENTODE:
+            info[STR.READOUT_AC_GAIN] = _explained(STR.READOUT_INFO_AC_GAIN_PENTODE, pentode_numbers)
+        elif unbypassed:
             gain_numbers = STR.READOUT_INFO_AC_GAIN_UNBYPASSED_NUMBERS.format(
                     mu=sig(small.amplification_factor or 0.0),
                     r=sig(plate_load),
@@ -341,6 +391,9 @@ def readout_info(doc: Document, operating_preview: float | None = None) -> Info:
     where it comes from; a calculated one says what it is, its formula, and the formula with this graph's numbers in
     it. It follows the same rows (and operating point) as `graph_data_groups`."""
     info = _limit_info(doc)
+    if _graph_type_rows(doc):
+        info[STR.READOUT_Ec2] = STR.READOUT_INFO_Ec2
+
     line = doc.load_line
     if line is None:
         return info
@@ -352,7 +405,7 @@ def readout_info(doc: Document, operating_preview: float | None = None) -> Info:
 
     info[STR.READOUT_Eb] = STR.READOUT_INFO_Eb
     info[STR.READOUT_Ib] = _plate_current_info(line, plate_V)
-    values = small_signal(line=line, plate_V=plate_V)
+    values = small_signal(line=line, plate_V=plate_V, graph_type=_graph_type(doc))
     if values is not None:
         calculated = _small_signal_info(values)
         if line.has_cathode_resistor():
@@ -360,5 +413,5 @@ def readout_info(doc: Document, operating_preview: float | None = None) -> Info:
 
         info.update(calculated)
 
-    info.update(_ac_info(line, plate_V))
+    info.update(_ac_info(line, plate_V, _graph_type(doc)))
     return info

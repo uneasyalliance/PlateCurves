@@ -38,7 +38,9 @@
   differ from the default: the `*_visible` ones only when `false`, `border` only when `true`.
 - No older formats are read: a file with other keys is reported as invalid.
 - Required: `format`, `version`, `image_path`, `image_sha256`, `graph_type` (`triode_plate_curves` or
-  `pentode_plate_curves`, chosen when the image is imported; `pcg/graph_type.py`), `axes`. Everything else defaults to the
+  `pentode_plate_curves`, chosen when the image is imported; `pcg/graph_type.py`), `axes`. A pentode graph also has
+  `screen_grid_V` (a positive number, required); a triode graph has no such key (null is read as none; a number is an
+  error). Everything else defaults to the
   fresh `Document()` value when missing: `max_power`, `max_voltage`, `max_current` (null = not defined, else an object:
   the value as `value_W` / `value_V` / `value_mA`, plus `visibility` (`shown`, `label_hidden` or `hidden`) and
   `label`, see `docs/display_data.md`);

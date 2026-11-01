@@ -91,9 +91,10 @@ save_to = []
 main_window.ask_save_path = lambda parent, kind, default: save_to.pop(0)
 
 
-def open_image(win, path, choice=0):
-    """Import an image, answering the graph type popup: the radio button `choice` (None: cancel with the Esc key).
-    The popup starts with nothing chosen and OK refused."""
+def open_image(win, path, choice=0, screen="250"):
+    """Import an image, answering the graph type popup: the radio button `choice` (None: cancel with the Esc key), and
+    for the pentode (the second) the screen grid voltage `screen`. The popup starts with nothing chosen and OK refused;
+    the voltage box is there only for the pentode, which needs a positive number in it."""
     seen = []
 
     def act():
@@ -108,7 +109,18 @@ def open_image(win, path, choice=0):
             dlg.reject()
             return
 
+        box = dlg.findChild(QLineEdit)
+        assert not box.isVisibleTo(dlg)
+        radios[1].click()
+        assert box.isVisibleTo(dlg) and not ok.isEnabled()  # (the pentode needs its voltage)
+        radios[0].click()
+        assert not box.isVisibleTo(dlg) and ok.isEnabled()
         radios[choice].click()
+        if choice == 1:
+            for refused in ("0", ""):
+                box.setText(refused)
+                assert not ok.isEnabled(), refused
+            box.setText(screen)
         seen.append(ok.isEnabled())
         ok.click()
 
@@ -209,10 +221,10 @@ print("start-up: ok")
 open_image(win, image_path, choice=None)  # cancelling the type popup: nothing is imported
 settle()
 assert win.mode_id == ModeId.EMPTY and getattr(win, "image_item", None) is None and win.doc.graph_type is None
-assert open_image(win, image_path, choice=1)[1] is True  # OK is allowed once a type is chosen
+assert open_image(win, image_path, choice=0)[1] is True  # OK is allowed once a type is chosen
 settle()
-assert win.doc.graph_type is GraphType.PENTODE
-assert win.side_panel.readout_title() == "Pentode Plate Curves" and win.side_panel._title.isVisible()
+assert win.doc.graph_type is GraphType.TRIODE
+assert win.side_panel.readout_groups()[0] == ("Triode Plate Curves", [])  # (the heading alone)
 assert win.mode_id == ModeId.GRAPH and win.image_item is not None
 assert top_menus(win) == NO_AXES_MENUS, top_menus(win)
 items = graph_items(win)  # no axes yet: only "Define axes" is usable, and only one axes item is shown
@@ -942,6 +954,15 @@ finally:
     _InputDialog.getMultiLineText = _real_multiline
 print("free label: ok")
 
+win5 = main_window.MainWindow()  # a pentode graph: the screen grid voltage under its type
+win5.show()
+open_image(win5, image_path, choice=1, screen="250")
+settle()
+assert win5.doc.graph_type is GraphType.PENTODE and win5.doc.screen_grid_V == 250.0
+assert win5.side_panel.readout_groups()[0] == ("Pentode Plate Curves", [(STR.READOUT_Ec2, "250 V")])
+assert STR.READOUT_Ec2 in win5.side_panel.readout_info_icons()
+win5.close()
+
 win4 = main_window.MainWindow()
 win4.show()
 open_image(win4, image_path)
@@ -956,7 +977,7 @@ win4.close_file()
 settle()
 assert win4.mode_id == ModeId.EMPTY and top_menus(win4) == {"File", "Help"}, top_menus(win4)
 assert win4.side_panel.hint() == STR.HINT_NO_FILE
-assert win4.side_panel.readout_title() == "" and not win4.side_panel._title.isVisible()  # (no file: no title)
+assert win4.side_panel.readout_groups() == []  # (no file: nothing)
 print("close: ok")
 
 # menu zoom keeps a scene point still on the screen

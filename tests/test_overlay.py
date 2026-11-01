@@ -12,6 +12,7 @@ import pcg.overlay as ov
 from pcg.axis_calibration import AxisCalibration as AC
 from pcg import STR
 from pcg.document import Document
+from pcg.graph_type import GraphType
 from pcg.load_line_model import GridTangent, LoadLine
 
 
@@ -590,6 +591,10 @@ assert tuple(round(v, 6) for v in middle[0].a) == tuple(round(v, 6) for v in wan
 flat.grid_labels_visible = True
 texts = ticks_and_labels(doc)[1]
 assert [t.text for t in texts] == ["-1", "-3", "-2"], [t.text for t in texts]  # (the middle one's Ec = -2)
+doc.graph_type = GraphType.PENTODE  # a pentode's graph has no interpolated tangent (no rp): only the two tangents
+grid_ticks, texts = ticks_and_labels(doc)
+assert len(grid_ticks) == 2 and [t.text for t in texts] == ["-1", "-3"], ([t.text for t in texts])
+doc.graph_type = GraphType.TRIODE
 flat.operating_point_plate_V = 250.0  # beyond the outer tangent: none (no extrapolation)
 assert len(ticks_and_labels(doc)[0]) == 2
 flat.operating_point_plate_V = None

@@ -94,9 +94,27 @@ def _basic_problems(data: JsonDict, kind: FileKind) -> list[str]:
         problems.append(STR.FILE_IMAGE_SHA)
     if "graph_type" in data and data["graph_type"] not in [g.value for g in GraphType]:
         problems.append(STR.FILE_GRAPH_TYPE.format(allowed=", ".join(g.value for g in GraphType)))
+    problems += _screen_grid_problems(data)
     for limit in ELECTRICAL_LIMITS:
         problems += _limit_problems(limit, data.get(limit.file_key))
     return problems
+
+
+def _screen_grid_problems(data: JsonDict) -> list[str]:
+    """A pentode graph needs a positive screen grid voltage; a triode graph has none (null is read as none)."""
+    kind = next((g for g in GraphType if g.value == data.get("graph_type")), None)
+    if kind is None:  # (reported already)
+        return []
+
+    screen = data.get("screen_grid_V")
+    if kind.has_screen_grid:
+        if not (isinstance(screen, (int, float)) and _is_finite_number(screen) and screen > 0):
+            return [STR.FILE_SCREEN_GRID_NEEDED.format(kind=kind.title)]
+
+    elif screen is not None:
+        return [STR.FILE_SCREEN_GRID_NOT_ALLOWED.format(kind=kind.title)]
+
+    return []
 
 
 def _placement_problems(label: str, placement: object, optional: Sequence[str] = ()) -> list[str]:

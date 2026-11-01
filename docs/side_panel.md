@@ -7,8 +7,9 @@
   gets narrower).
 - Two sections of equal height (equal stretch, each a scroll area so that neither asks for more room), no labels, each
   on the same pale cream background (`BACKGROUND`):
-  - **Data readout** (top): its first line is the graph type ("Triode Plate Curves" / "Pentode Plate Curves", bold, from
-    `Document.graph_type`; `SidePanel.set_readout_title`, hidden without a type). `SidePanel.set_readout(groups, info)`. `MainWindow.redraw_overlays` sets it every time from
+  - **Data readout** (top): its first group is the graph type ("Triode Plate Curves" / "Pentode Plate Curves", from
+    `Document.graph_type`; `graph_data._graph_type_rows`; the heading alone for a triode, and for a pentode the row
+    "Ec2", the screen grid voltage, with an info icon; no group without a type). `SidePanel.set_readout(groups, info)`. `MainWindow.redraw_overlays` sets it every time from
     `graph_data.graph_data_groups(doc, operating_preview)` (a list of `(heading, rows)`, rows are `(name, value)`;
     units are in the value, e.g. "12.5 W"), so it follows edits, file opening and closing, and the preview while the
     operating point is being chosen. Always shown; there is no show / hide setting. Each group is a bold heading

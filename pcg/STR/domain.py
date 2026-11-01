@@ -535,6 +535,16 @@ READOUT_INFO_AC_GAIN_UNBYPASSED = (
 READOUT_INFO_AC_GAIN_NUMBERS = "A = -{gm} \u00d7 ({rp} in parallel with {r}) = {gain}"
 READOUT_INFO_AC_GAIN_UNBYPASSED_NUMBERS = (
         "A = -{mu} \u00d7 {r} / ({rp} + {r} + ({mu} + 1) \u00d7 {rk}) = {gain}")
+READOUT_INFO_AC_GAIN_PENTODE = (
+        "The small-signal gain with the AC load, for a pentode the usual approximation (the plate resistance taken as "
+        "very large): the plate sees R = Ra in parallel with RL.\n"
+        "A = -gm \u00d7 R")
+READOUT_INFO_AC_GAIN_PENTODE_NUMBERS = "A = -{gm} \u00d7 {r} = {gain}"
+READOUT_INFO_AC_GAIN_PENTODE_UNBYPASSED = (
+        "The small-signal gain with the AC load, for a pentode the usual approximation (the plate resistance taken as "
+        "very large), and an Rk that is not bypassed: the plate sees R = Ra in parallel with RL, and Rk feeds back.\n"
+        "A = -gm \u00d7 R / (1 + gm \u00d7 Rk)")
+READOUT_INFO_AC_GAIN_PENTODE_UNBYPASSED_NUMBERS = "A = -{gm} \u00d7 {r} / (1 + {gm} \u00d7 {rk}) = {gain}"
 READOUT_INFO_LIMIT = "The {name} you entered. It is marked on the graph as a {noun}."
 READOUT_INFO_Ra = "The load resistor, as entered when the load line was drawn. It sets the slope of the load line."
 READOUT_INFO_Rk_LINE = (
@@ -600,6 +610,12 @@ READOUT_INFO_SMALL_SIGNAL_GAIN = (
         "output but the load line's own resistor. The minus sign means the stage inverts.\n"
         "A = -gm \u00d7 Zout (= -\u03bc \u00d7 Ra / (rp + Ra))")
 READOUT_INFO_SMALL_SIGNAL_GAIN_NUMBERS = "A = -{gm_after} \u00d7 {zout} = {gain}"
+READOUT_INFO_SMALL_SIGNAL_GAIN_PENTODE = (
+        "The voltage gain for small signals around the operating point, unloaded: nothing is connected to the "
+        "output but the load line's own resistor. For a pentode the usual approximation, which takes the plate "
+        "resistance as very large. The minus sign means the stage inverts.\n"
+        "A = -gm \u00d7 Ra")
+READOUT_INFO_SMALL_SIGNAL_GAIN_PENTODE_NUMBERS = "A = -{gm_after} \u00d7 {ra} = {gain}"
 READOUT_INFO_SWING_GAIN = (
         "The voltage gain over the swing between the two curves, read from where the load line crosses each of them "
         "(the tangents' slopes are not used). It should be close to the small-signal gain; a large difference means "
@@ -665,3 +681,8 @@ GRAPH_TYPE_DIALOG_NOTE = "What kind of graph does this image show?"
 GRAPH_TYPE_TITLES = {
         "triode_plate_curves": "Triode Plate Curves",
         "pentode_plate_curves": "Pentode Plate Curves"}
+FILE_SCREEN_GRID_NEEDED = "screen_grid_V must be a positive number for {kind}"
+FILE_SCREEN_GRID_NOT_ALLOWED = "screen_grid_V is not allowed for {kind}"
+SCREEN_GRID_PROMPT = "Screen Grid Voltage"
+READOUT_Ec2 = "Ec2"
+READOUT_INFO_Ec2 = "The screen grid voltage, as entered when the graph image was imported."

@@ -14,6 +14,7 @@ from . import STR
 from .document import Document
 from .electrical_limits import ELECTRICAL_LIMITS, ElectricalLimit
 from .display import Visibility
+from .graph_type import GraphType
 
 
 class Part(Enum):
@@ -98,6 +99,11 @@ def build_tree(doc: Document) -> Group:
     there = line is not None
     tangents = line is not None and bool(line.grid_tangents)
     operating = line is not None and line.operating_V() is not None  # (the operating point is defined)
+    # (the interpolated tangent gives rp, which a pentode graph does not have: no item for it)
+    pentode = doc.graph_type is GraphType.PENTODE
+    interpolated = [] if pentode else [
+            Leaf(key=KEY_GRID_INTERPOLATED, text=STR.VIS_INTERPOLATED, settable=tangents and operating)]
+    labels_need = (KEY_GRID_TANGENTS,) if pentode else (KEY_GRID_TANGENTS, KEY_GRID_INTERPOLATED)
     ac = operating and line is not None and line.ac_load is not None  # (and the AC load line goes through it)
     return Group(STR.VIS_ALL, (
             Group(STR.AXES_MENU, (
@@ -123,12 +129,12 @@ def build_tree(doc: Document) -> Group:
                             indent=1))),
             Group(STR.VIS_GRID, (
                     Leaf(key=KEY_GRID_TANGENTS, text=STR.VIS_TANGENTS, settable=tangents),
-                    Leaf(key=KEY_GRID_INTERPOLATED, text=STR.VIS_INTERPOLATED, settable=tangents and operating),
+                    *interpolated,
                     Leaf(
                             key=KEY_GRID_LABELS,
                             text=STR.VIS_GRID_LABELS,
                             settable=tangents,
-                            needs=(KEY_GRID_TANGENTS, KEY_GRID_INTERPOLATED))))))
+                            needs=labels_need)))))
 
 
 class Row(NamedTuple):

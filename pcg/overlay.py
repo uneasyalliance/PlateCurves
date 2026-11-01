@@ -35,6 +35,7 @@ from .aliases import Line, Point
 from .axis_calibration import AxisCalibration
 from .display import ElementDisplay, Placement
 from .document import Document
+from .graph_type import GraphType
 from .electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE
 from .geometry import tick_values
 from .gauge_geometry import Gauge
@@ -620,9 +621,12 @@ class OverlayRenderer:
         """The tangent of the plate curve through the operating point, as interpolated between the two grid voltage
         tangents the point is between (the slope that gives rp): dashed, in the tangents' color and of their length,
         and with `labels` its grid voltage Ec written beyond its upper end like theirs. Nothing is drawn if the
-        operating point is not between two tangents or the curve does not rise."""
+        operating point is not between two tangents or the curve does not rise, or the graph is a pentode's."""
         ll = self.doc.load_line
         assert ll is not None and self.image is not None
+        if self.doc.graph_type is GraphType.PENTODE:  # (its slope gives rp, which is not calculated for a pentode)
+            return
+
         values = small_signal(line=ll, plate_V=plate_V)
         if values is None or values.slope_mA_per_V <= 0:
             return

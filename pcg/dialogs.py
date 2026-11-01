@@ -54,6 +54,19 @@ class OneOfAnswer(NamedTuple):
     value: float
 
 
+class ChoiceNumber(NamedTuple):
+    """The number box of ask_choice: it is there only while the option `option` is chosen."""
+    option: int
+    label: str
+    hint: str  # written beside the box (the unit)
+
+
+class ChoiceAnswer(NamedTuple):
+    """What ask_choice returns."""
+    option: int  # the option chosen
+    number: float | None  # what was typed in the number box (None if the chosen option has none)
+
+
 class NumbersAnswer(NamedTuple):
     """What ask_numbers_or_extra returns."""
     numbers: list[float]
@@ -464,10 +477,27 @@ def ask_choice(
         title: str,
         note: str,
         options: list[str],
-        picture: QImage | None = None) -> int | None:
+        picture: QImage | None = None,
+        number: ChoiceNumber | None = None) -> ChoiceAnswer | None:
     """Modal popup with one radio button per option and none chosen at the start: OK stays refused until one is.
-    `picture`, if given, is shown (scaled down to fit) under the note. Returns the index of the chosen option, or None
-    if the user cancels (the Esc key too)."""
+    `picture`, if given, is shown (scaled down to fit) under the note. `number`, if given, is a box for a positive
+    number under the buttons, there only while its option is chosen (OK is refused until it holds a number).
+    Returns the option chosen and the number, or None if the user cancels (the Esc key too)."""
+
+    def typed() -> float | None:
+        value = number_in(edit)
+        return value if value is not None and value > 0 else None
+
+    def refresh(*_ignored: object) -> None:
+        wanted = number is not None and group.checkedId() == number.option
+        if wanted != number_row.isVisibleTo(dlg):
+            number_row.setVisible(wanted)
+            if wanted:
+                edit.setFocus()
+            dlg.adjustSize()
+
+        ok_button.setEnabled(group.checkedId() >= 0 and (not wanted or typed() is not None))
+
     dlg, form = new_popup(parent=parent, title=title, note=note)
     if picture is not None:
         shown = QLabel()
@@ -486,14 +516,32 @@ def ask_choice(
         form.addRow(button)
         buttons_by_index.append(button)
 
+    edit = number_edit()
+    number_row = QWidget()
+    if number is not None:
+        row = QHBoxLayout(number_row)
+        row.setContentsMargins(0, 0, 0, 0)
+        hint = QLabel(number.hint)
+        hint.setStyleSheet(HINT_STYLE)
+        edit.setMinimumWidth(100)
+        row.addWidget(QLabel(number.label))
+        row.addWidget(edit)
+        row.addWidget(hint)
+        row.addStretch(1)
+        form.addRow(number_row)
+
+    number_row.hide()
     footer = add_footer(dlg=dlg, form=form, with_warning=False)
     ok_button = footer.buttons.button(QDialogButtonBox.StandardButton.Ok)
+
     ok_button.setEnabled(False)
-    group.idClicked.connect(lambda _index: ok_button.setEnabled(True))
-    footer.buttons.accepted.connect(dlg.accept)
+    group.idClicked.connect(refresh)
+    edit.textChanged.connect(refresh)
+    footer.buttons.accepted.connect(lambda: dlg.accept() if ok_button.isEnabled() else None)
     buttons_by_index[0].setFocus()
     if dlg.exec() == QDialog.DialogCode.Accepted and group.checkedId() >= 0:
-        return group.checkedId()
+        wanted = number is not None and group.checkedId() == number.option
+        return ChoiceAnswer(option=group.checkedId(), number=typed() if wanted else None)
 
     return None
 

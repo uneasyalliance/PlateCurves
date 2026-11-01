@@ -25,6 +25,7 @@ class Document:
     image_path: str = ""  # graphics file behind the displayed image
     image_sha256: str = ""  # checksum of that file; saved files store both
     graph_type: GraphType | None = None  # chosen when the image is imported (None only before that)
+    screen_grid_V: float | None = None  # entered with a pentode graph at import; None for a triode
     axes: AxisCalibration | None = None
     # The defined limits by ElectricalLimit.key ("power", "voltage", "current"); one that is absent is not defined
     limits: dict[str, DefinedLimit] = field(default_factory=dict)
@@ -77,6 +78,8 @@ class Document:
                 "image_sha256": self.image_sha256,
                 "graph_type": None if self.graph_type is None else self.graph_type.value,
                 "axes": self.axes.to_dict() if self.axes else None}
+        if self.screen_grid_V is not None:  # (a triode has none: the key is not there)
+            data["screen_grid_V"] = self.screen_grid_V
         for limit in ELECTRICAL_LIMITS:
             defined = limit.defined(self)
             data[limit.file_key] = limit.to_dict(defined) if defined else None
@@ -108,6 +111,7 @@ class Document:
                 image_path=resolve(data["image_path"], IMAGE_FILE.key),
                 image_sha256=data["image_sha256"],
                 graph_type=GraphType(data["graph_type"]),
+                screen_grid_V=data.get("screen_grid_V"),
                 axes=axes,
                 limits=limits,
                 load_line=load_line,

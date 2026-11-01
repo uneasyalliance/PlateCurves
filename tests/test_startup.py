@@ -9,6 +9,7 @@ from qt_stubs import FakeImage
 
 import pcg.main_window as mw
 from pcg import STR
+from pcg.dialogs import ChoiceAnswer
 from pcg.filekinds import IMAGE_FILE
 from pcg.graph_type import GraphType
 from pcg.mode_id import ModeId
@@ -34,7 +35,7 @@ w.view = type("V", (), {"resetTransform": lambda s: None, "fit_item": lambda s, 
 w.overlay.scene = w.scene
 mw.QRectF = lambda *a: a
 
-mw.ask_choice = lambda **k: 0  # (the graph type popup: the first choice)
+mw.ask_choice = lambda **k: ChoiceAnswer(option=0, number=None)  # (the graph type popup: the first choice)
 w.open_file(IMAGE_FILE, img)  # the real loader, tool, renderer and recent list together
 assert w.mode_id == ModeId.GRAPH and w.doc.title_name == "g.png" and w.recent.paths == [img]
 assert STR.MSG_IMAGE_IMPORTED in shown and w.doc.graph_type is GraphType.TRIODE

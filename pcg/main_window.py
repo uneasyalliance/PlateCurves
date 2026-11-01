@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
 from . import STR
 from .constants import VERSION, WINDOW_FRAME_HEIGHT
 from .data_paths import existing_folder
-from .dialogs import ask_choice, show_help_table
+from .dialogs import ChoiceNumber, ask_choice, show_help_table
 from .document import Document
 from .electrical_limits import ElectricalLimit
 from .filekinds import (
@@ -130,8 +130,6 @@ class MainWindow(QMainWindow):
     def _update_side_panel(self) -> None:
         """The data readout, and the hint for what to do next (shown when no tool is running)."""
         preview = self.mode.operating_preview()
-        graph_type = self.doc.graph_type
-        self.side_panel.set_readout_title("" if graph_type is None else graph_type.title)
         self.side_panel.set_readout(
                 groups=graph_data_groups(doc=self.doc, operating_preview=preview),
                 info=readout_info(doc=self.doc, operating_preview=preview))
@@ -406,14 +404,19 @@ class MainWindow(QMainWindow):
                 title=STR.GRAPH_TYPE_DIALOG_TITLE,
                 note=STR.GRAPH_TYPE_DIALOG_NOTE,
                 options=[kind.title for kind in kinds],
-                picture=img)
+                picture=img,
+                number=ChoiceNumber(
+                        option=next(i for i, kind in enumerate(kinds) if kind.has_screen_grid),
+                        label=STR.SCREEN_GRID_PROMPT,
+                        hint=STR.UNIT_VOLT))
         if chosen is None:
             return
 
         if not self._maybe_save():  # offer to save the file being replaced
             return
 
-        doc.graph_type = kinds[chosen]
+        doc.graph_type = kinds[chosen.option]
+        doc.screen_grid_V = chosen.number
         self.doc = doc
         self._set_image(img)
         self.set_mode(ModeId.GRAPH)
