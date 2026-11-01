@@ -52,9 +52,11 @@ def make_window(mode_id=S.GRAPH, axes=cal, **doc_kw):
         update_near=lambda pt: None)
     w.overlay = types.SimpleNamespace(
         forget=lambda: f.calls.append("forget"), redraw=lambda **k: f.redraws.append(k), label_at=lambda pt: None)
-    f.readouts, f.prompts, f.hints = [], [], []  # what the side panel was asked to show (readout; prompt; hint)
+    f.readouts, f.prompts, f.hints, f.readout_titles = [], [], [], []
+    # (what the side panel was asked to show: readout; prompt; hint; readout title)
     w.side_panel = types.SimpleNamespace(
-        set_readout=lambda groups, info: f.readouts.append(groups), show_prompt=f.prompts.append,
+        set_readout=lambda groups, info: f.readouts.append(groups), set_readout_title=f.readout_titles.append,
+        show_prompt=f.prompts.append,
         clear_prompt=lambda: f.prompts.append(""), set_hint=f.hints.append)
     w.scene = types.SimpleNamespace(clear=lambda: None, setSceneRect=lambda r: None)
     w.view = types.SimpleNamespace(
@@ -266,7 +268,11 @@ print("close: ok")
 # ================================================================ the hint for what to do next
 w = make_window(S.EMPTY, axes=None)
 w._update_side_panel()
-assert w.f.hints[-1] == STR.HINT_NO_FILE
+assert w.f.hints[-1] == STR.HINT_NO_FILE and w.f.readout_titles[-1] == ""  # (no graph type yet: no title line)
+w.doc.graph_type = GraphType.PENTODE
+w._update_side_panel()
+assert w.f.readout_titles[-1] == "Pentode Plate Curves"
+w.doc.graph_type = None
 w = make_window(S.GRAPH, axes=None)
 w.redraw_overlays()
 assert w.f.hints[-1] == STR.HINT_NO_AXES

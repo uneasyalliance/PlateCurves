@@ -130,6 +130,8 @@ class MainWindow(QMainWindow):
     def _update_side_panel(self) -> None:
         """The data readout, and the hint for what to do next (shown when no tool is running)."""
         preview = self.mode.operating_preview()
+        graph_type = self.doc.graph_type
+        self.side_panel.set_readout_title("" if graph_type is None else graph_type.title)
         self.side_panel.set_readout(
                 groups=graph_data_groups(doc=self.doc, operating_preview=preview),
                 info=readout_info(doc=self.doc, operating_preview=preview))

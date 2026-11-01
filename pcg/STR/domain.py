@@ -663,5 +663,5 @@ FILE_GRAPH_TYPE = "graph_type must be one of: {allowed}"
 GRAPH_TYPE_DIALOG_TITLE = "Type of Graph"
 GRAPH_TYPE_DIALOG_NOTE = "What kind of graph does this image show?"
 GRAPH_TYPE_TITLES = {
-        "triode_plate_curves": "Triode plate curves",
-        "pentode_plate_curves": "Pentode plate curves"}
+        "triode_plate_curves": "Triode Plate Curves",
+        "pentode_plate_curves": "Pentode Plate Curves"}

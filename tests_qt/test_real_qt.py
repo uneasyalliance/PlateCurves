@@ -212,6 +212,7 @@ assert win.mode_id == ModeId.EMPTY and getattr(win, "image_item", None) is None 
 assert open_image(win, image_path, choice=1)[1] is True  # OK is allowed once a type is chosen
 settle()
 assert win.doc.graph_type is GraphType.PENTODE
+assert win.side_panel.readout_title() == "Pentode Plate Curves" and win.side_panel._title.isVisible()
 assert win.mode_id == ModeId.GRAPH and win.image_item is not None
 assert top_menus(win) == NO_AXES_MENUS, top_menus(win)
 items = graph_items(win)  # no axes yet: only "Define axes" is usable, and only one axes item is shown
@@ -955,6 +956,7 @@ win4.close_file()
 settle()
 assert win4.mode_id == ModeId.EMPTY and top_menus(win4) == {"File", "Help"}, top_menus(win4)
 assert win4.side_panel.hint() == STR.HINT_NO_FILE
+assert win4.side_panel.readout_title() == "" and not win4.side_panel._title.isVisible()  # (no file: no title)
 print("close: ok")
 
 # menu zoom keeps a scene point still on the screen
