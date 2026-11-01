@@ -9,6 +9,7 @@ from qt_stubs import FakeImage  # noqa: F401  (installs the fake PySide6)
 from helpers import Checks
 
 import pcg.modes as modes
+from pcg.graph_type import GraphType
 from pcg import STR, labels
 from pcg.axis_calibration import AxisCalibration as AC
 from pcg.display import Background, Placement
@@ -29,14 +30,15 @@ one = FreeLabel(text="Class A\nstage", x_px=120.5, y_px=80.0, placement=moved)
 check(FreeLabel.from_dict(one.to_dict()) == one, "a label survives its saved form")
 check(one.with_text("x").text == "x" and one.with_background(Background.TRANSLUCENT).placement.dx_px == 3.0, "changes")
 
-doc = Document(image_path="/x.png", image_sha256="ab", axes=cal, free_labels=[one, FreeLabel(text="B", x_px=1.0,
+doc = Document(image_path="/x.png", image_sha256="ab", graph_type=GraphType.TRIODE,
+    axes=cal, free_labels=[one, FreeLabel(text="B", x_px=1.0,
         y_px=2.0)])
 for kind in (GRAPH_FILE, TEMPLATE_FILE):
     data = json.loads(json.dumps(doc.to_dict(kind)))
     check(validate_document(data, kind) == [] and len(data["labels"]) == 2, f"{kind.key}: written, valid")
     again = Document.from_dict(data, kind, "/tmp/a.pcg")
     check(again.free_labels == doc.free_labels, f"{kind.key}: read back")
-bare = Document(image_path="/x.png", image_sha256="ab", axes=cal)
+bare = Document(image_path="/x.png", image_sha256="ab", graph_type=GraphType.TRIODE, axes=cal)
 check("labels" not in bare.to_dict(GRAPH_FILE), "none: not written")
 
 good = json.loads(json.dumps(doc.to_dict(GRAPH_FILE)))

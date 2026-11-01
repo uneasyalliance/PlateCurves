@@ -505,8 +505,8 @@ READOUT_INFO_AC_RK = (
         "Whether the cathode resistor is bypassed by a capacitor, as entered. If it is not, it adds to Rac (and, in "
         "the gain, to the feedback).")
 READOUT_INFO_AC_RAC = (
-        "The AC resistance of the plate circuit (Rac in the formulas): the load the signal current sees. The AC load line goes through the "
-        "operating point with the slope -1 / Rac.\n"
+        "The AC resistance of the plate circuit (Rac in the formulas): the load the signal current sees. The AC load "
+        "line goes through the operating point with the slope -1 / Rac.\n"
         "Rac = {formula}")
 READOUT_INFO_AC_RAC_NUMBERS = "Rac = {numbers} = {rac}"
 AC_FORMULA_PARALLEL = "Ra \u00d7 RL / (Ra + RL)"
@@ -657,3 +657,11 @@ FILE_RK_RESISTOR_ONLY = "load_line: rk_kohm only belongs to a resistor load line
 FILE_RK_POSITIVE = "load_line: rk_kohm must be a number above zero"
 FILE_LOAD_LINE_OFF_GRAPH = "load_line: the load line is completely off the graph"
 
+
+FILE_GRAPH_TYPE = "graph_type must be one of: {allowed}"
+
+GRAPH_TYPE_DIALOG_TITLE = "Type of Graph"
+GRAPH_TYPE_DIALOG_NOTE = "What kind of graph does this image show?"
+GRAPH_TYPE_TITLES = {
+        "triode_plate_curves": "Triode plate curves",
+        "pentode_plate_curves": "Pentode plate curves"}

@@ -23,7 +23,8 @@ from PySide6.QtGui import QColor, QImage, QWheelEvent  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import (  # noqa: E402
     QApplication, QDialogButtonBox, QGraphicsEllipseItem, QGraphicsRectItem, QGraphicsSimpleTextItem, QLabel,
-    QLineEdit, QMenu, QMessageBox, QPushButton)
+    QLineEdit, QMenu, QMessageBox, QPushButton,
+    QRadioButton)
 
 from helpers import limit_text  # noqa: E402
 import pcg.axis_tool as axis_tool  # noqa: E402
@@ -44,6 +45,7 @@ from pcg.load_line_model import GridTangent  # noqa: E402
 from pcg.style import Z_GRID_TICK  # noqa: E402
 from pcg.filekinds import GRAPH_FILE, IMAGE_FILE, TEMPLATE_FILE  # noqa: E402
 from pcg.mode_id import ModeId  # noqa: E402
+from pcg.graph_type import GraphType  # noqa: E402
 
 app = QApplication.instance() or QApplication(sys.argv)
 QTimer.singleShot(60_000, lambda: (print("TIMEOUT: the test hung"), os._exit(2)))
@@ -87,6 +89,30 @@ load_line_tool.ask_numbers = lambda **k: answers.pop(0)
 modes.ask_optional_numbers = lambda **k: answers.pop(0)
 save_to = []
 main_window.ask_save_path = lambda parent, kind, default: save_to.pop(0)
+
+
+def open_image(win, path, choice=0):
+    """Import an image, answering the graph type popup: the radio button `choice` (None: cancel with the Esc key).
+    The popup starts with nothing chosen and OK refused."""
+    seen = []
+
+    def act():
+        dlg = QApplication.activeModalWidget()
+        radios = dlg.findChildren(QRadioButton)
+        ok = dlg.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Ok)
+        seen.append(([r.text() for r in radios], [r.isChecked() for r in radios], ok.isEnabled()))
+        if choice is None:
+            dlg.reject()
+            return
+
+        radios[choice].click()
+        seen.append(ok.isEnabled())
+        ok.click()
+
+    QTimer.singleShot(0, act)
+    win.open_file(IMAGE_FILE, path)
+    assert seen[0] == (list(STR.GRAPH_TYPE_TITLES.values()), [False, False], False), seen
+    return seen
 
 
 def settle():
@@ -177,8 +203,12 @@ settle()
 assert win.mode_id == ModeId.EMPTY and top_menus(win) == {"File", "Help"}, top_menus(win)
 print("start-up: ok")
 
-win.open_file(IMAGE_FILE, image_path)
+open_image(win, image_path, choice=None)  # cancelling the type popup: nothing is imported
 settle()
+assert win.mode_id == ModeId.EMPTY and getattr(win, "image_item", None) is None and win.doc.graph_type is None
+assert open_image(win, image_path, choice=1)[1] is True  # OK is allowed once a type is chosen
+settle()
+assert win.doc.graph_type is GraphType.PENTODE
 assert win.mode_id == ModeId.GRAPH and win.image_item is not None
 assert top_menus(win) == NO_AXES_MENUS, top_menus(win)
 items = graph_items(win)  # no axes yet: only "Define axes" is usable, and only one axes item is shown
@@ -910,7 +940,7 @@ print("free label: ok")
 
 win4 = main_window.MainWindow()
 win4.show()
-win4.open_file(IMAGE_FILE, image_path)
+open_image(win4, image_path)
 settle()
 assert top_menus(win4) == NO_AXES_MENUS
 assert win4.side_panel.hint() == STR.HINT_NO_AXES and win4.side_panel._hint.isVisible()  # what to do next
@@ -928,7 +958,7 @@ print("close: ok")
 from PySide6.QtCore import QPointF as _QPointF
 
 win4.show()
-win4.open_file(IMAGE_FILE, image_path)  # (the window was emptied above)
+open_image(win4, image_path)  # (the window was emptied above)
 settle()
 picture = win4.image_item.sceneBoundingRect()
 spot = (picture.left() + picture.width() * 0.3, picture.top() + picture.height() * 0.3)

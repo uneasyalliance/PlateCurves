@@ -12,6 +12,7 @@ from .data_paths import resolve, stored_form
 from .display import Background
 from .electrical_limits import ELECTRICAL_LIMITS, DefinedLimit
 from .filekinds import IMAGE_FILE, FileKind
+from .graph_type import GraphType
 from .free_label import FreeLabel
 from .load_line_model import LoadLine
 
@@ -23,6 +24,7 @@ class Document:
 
     image_path: str = ""  # graphics file behind the displayed image
     image_sha256: str = ""  # checksum of that file; saved files store both
+    graph_type: GraphType | None = None  # chosen when the image is imported (None only before that)
     axes: AxisCalibration | None = None
     # The defined limits by ElectricalLimit.key ("power", "voltage", "current"); one that is absent is not defined
     limits: dict[str, DefinedLimit] = field(default_factory=dict)
@@ -73,6 +75,7 @@ class Document:
                 "version": VERSION,
                 "image_path": stored_form(self.image_path, IMAGE_FILE.key),
                 "image_sha256": self.image_sha256,
+                "graph_type": None if self.graph_type is None else self.graph_type.value,
                 "axes": self.axes.to_dict() if self.axes else None}
         for limit in ELECTRICAL_LIMITS:
             defined = limit.defined(self)
@@ -104,6 +107,7 @@ class Document:
         return cls(
                 image_path=resolve(data["image_path"], IMAGE_FILE.key),
                 image_sha256=data["image_sha256"],
+                graph_type=GraphType(data["graph_type"]),
                 axes=axes,
                 limits=limits,
                 load_line=load_line,

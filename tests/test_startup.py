@@ -10,6 +10,7 @@ from qt_stubs import FakeImage
 import pcg.main_window as mw
 from pcg import STR
 from pcg.filekinds import IMAGE_FILE
+from pcg.graph_type import GraphType
 from pcg.mode_id import ModeId
 
 mw.MainWindow._set_default_window = lambda self: None  # needs a real screen
@@ -33,9 +34,10 @@ w.view = type("V", (), {"resetTransform": lambda s: None, "fit_item": lambda s, 
 w.overlay.scene = w.scene
 mw.QRectF = lambda *a: a
 
+mw.ask_choice = lambda **k: 0  # (the graph type popup: the first choice)
 w.open_file(IMAGE_FILE, img)  # the real loader, tool, renderer and recent list together
 assert w.mode_id == ModeId.GRAPH and w.doc.title_name == "g.png" and w.recent.paths == [img]
-assert STR.MSG_IMAGE_IMPORTED in shown
+assert STR.MSG_IMAGE_IMPORTED in shown and w.doc.graph_type is GraphType.TRIODE
 w.image = FakeImage(450, 450)
 w.redraw_overlays()  # nothing to draw without axes
 w.mode.axis_tool.cancel(message=STR.AXES_MSG_CANCELLED)

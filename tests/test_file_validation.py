@@ -8,6 +8,7 @@ from dataclasses import replace
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from helpers import limits  # noqa: E402
+from pcg.graph_type import GraphType
 from pcg import STR  # noqa: E402
 from pcg.axis_calibration import AXIS_FIELDS, AxisCalibration as AC  # noqa: E402
 from pcg.display import Background, LabelDisplay, Placement  # noqa: E402
@@ -28,8 +29,9 @@ assert [kind_for_path(p).key for p in ("a.PCG_TMPL", "x/b.pcg", "c.jpg", "d.png"
     "template", "graph", "image", "image", "image"]
 assert [k.shortcut for k in OPEN_KINDS] == ["Ctrl+I", "Ctrl+T", "Ctrl+O"]
 
-mini = lambda f: {"format": f, "version": "0.1", "image_path": "/x.png", "image_sha256": "ab"}
-doc = Document(image_path="/x.png", image_sha256="ab", axes=tilted)
+mini = lambda f: {"format": f, "version": "0.1", "image_path": "/x.png", "image_sha256": "ab",
+    "graph_type": "triode_plate_curves"}
+doc = Document(image_path="/x.png", image_sha256="ab", graph_type=GraphType.TRIODE, axes=tilted)
 data = doc.to_dict(T)
 assert list(data["axes"]) == list(AXIS_FIELDS) + [
     "x_title", "y_title"] and validate_document(data, T) == []
@@ -42,7 +44,8 @@ assert any("unexpected data" in p and "x1_px" in p for p in problems), problems
 for kind in (T, G):  # round trip, and the ways a file can be wrong
     hidden_axes = replace(level, lines_visible=False, x_title=Placement(dx_px=4.0, dy_px=2.0,
             background=Background.OPAQUE))
-    d = Document(image_path="/x.png", image_sha256="ab", axes=hidden_axes, limits=limits(power=2.0, hidden=("power",)))
+    d = Document(image_path="/x.png", image_sha256="ab", graph_type=GraphType.TRIODE,
+        axes=hidden_axes, limits=limits(power=2.0, hidden=("power",)))
     d.load_line = LoadLine.constant_current(current_mA=3.0)
     data = json.loads(json.dumps(d.to_dict(kind)))
     assert validate_document(data, kind) == [], kind.key
@@ -119,7 +122,7 @@ res.operating_point_plate_V = 150.0
 assert res.to_dict()["operating_point_plate_V"] == 150.0
 assert LoadLine.from_dict(json.loads(json.dumps(res.to_dict()))) == res
 assert LoadLine.constant_current(current_mA=5.0).to_dict()["operating_point_plate_V"] is None
-graph = Document(image_path="/x.png", image_sha256="ab", axes=level, load_line=res)
+graph = Document(image_path="/x.png", image_sha256="ab", graph_type=GraphType.TRIODE, axes=level, load_line=res)
 saved = json.loads(json.dumps(graph.to_dict(G)))
 assert validate_document(saved, G) == []
 assert Document.from_dict(saved, G, "/a/b.pcg").load_line == res
@@ -163,7 +166,7 @@ res.label = LabelDisplay(visible=False, placement=Placement(dx_px=-8.0, dy_px=3.
 assert res.to_dict()["label"] == {"visible": False, "dx_px": -8.0, "dy_px": 3.5, "background": "translucent"}
 assert LoadLine.from_dict(json.loads(json.dumps(res.to_dict()))) == res
 styled = json.loads(json.dumps(Document(
-    image_path="/x.png", image_sha256="ab", axes=level, load_line=res).to_dict(G)))
+    image_path="/x.png", image_sha256="ab", graph_type=GraphType.TRIODE, axes=level, load_line=res).to_dict(G)))
 assert "data_label" not in styled  # (the data readout is in the side panel, not a label)
 assert validate_document(styled, G) == []
 back = Document.from_dict(styled, G, "/a/b.pcg")
@@ -216,6 +219,24 @@ assert LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0).is_visible(level)
 assert not LoadLine.resistor(ra_kohm=2.0, b_plus_V=1000.0).is_visible(level)  # all above the plot
 assert not LoadLine.resistor(ra_kohm=2.0, b_plus_V=400.0).is_visible(level)  # touches only the corner (300 V, 50 mA)
 assert not LoadLine.resistor(ra_kohm=1.0, b_plus_V=0.2).is_visible(level)  # a sliver at the origin
+# the graph type: required, and one of the two kinds
+typed = mini(T.format)
+
+
+def type_problems(d):
+    return [p for p in validate_document(d, T) if "graph_type" in p]
+
+
+assert type_problems(typed) == []
+for bad_type in (None, "", "tetrode_plate_curves", 3):
+    assert type_problems(dict(typed, graph_type=bad_type)) != [], bad_type
+
+assert type_problems({k: v for k, v in typed.items() if k != "graph_type"}) != []
+for kind_of in GraphType:
+    saved = Document(image_path="/x.png", image_sha256="ab", graph_type=kind_of).to_dict(G)
+    assert saved["graph_type"] == kind_of.value and not [p for p in validate_document(saved, G) if "graph_type" in p]
+    assert Document.from_dict(saved, G, "/a/b.pcg").graph_type is kind_of
+assert Document().to_dict(G)["graph_type"] is None  # (nothing chosen: not a valid file)
 print("document and files: ok")
 
 assert "PySide6" not in sys.modules, "a logic module imported Qt"

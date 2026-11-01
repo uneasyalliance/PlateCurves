@@ -6,6 +6,7 @@ from . import STR
 from .aliases import JsonDict
 from .axis_calibration import AXIS_FIELDS, AXIS_VISIBLE_FIELDS, AxisCalibration
 from .display import Background, Visibility
+from .graph_type import GraphType
 from .electrical_limits import ELECTRICAL_LIMITS, ElectricalLimit
 from .filekinds import SAVED_KINDS, FileKind
 from .grid_rules import order_problem
@@ -91,6 +92,8 @@ def _basic_problems(data: JsonDict, kind: FileKind) -> list[str]:
         problems.append(STR.FILE_IMAGE_PATH)
     if "image_sha256" in data and not isinstance(data["image_sha256"], str):
         problems.append(STR.FILE_IMAGE_SHA)
+    if "graph_type" in data and data["graph_type"] not in [g.value for g in GraphType]:
+        problems.append(STR.FILE_GRAPH_TYPE.format(allowed=", ".join(g.value for g in GraphType)))
     for limit in ELECTRICAL_LIMITS:
         problems += _limit_problems(limit, data.get(limit.file_key))
     return problems

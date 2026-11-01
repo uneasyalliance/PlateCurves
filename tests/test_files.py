@@ -10,6 +10,7 @@ from qt_stubs import MSGS, FakeImage, QFileDialog, QMessageBox
 
 from helpers import limits
 
+from pcg.graph_type import GraphType
 from pcg import STR
 import pcg.files as files
 import pcg.menus as menus
@@ -69,7 +70,8 @@ assert last_msg()[0] == STR.IMPORT_FAILED_TITLE
 print("images: ok")
 
 # ================================================================ writing and the save dialog
-d = Document(image_path=png, image_sha256=file_sha256(png), axes=cal, limits=limits(power=3.0))
+d = Document(image_path=png, image_sha256=file_sha256(png), graph_type=GraphType.TRIODE,
+    axes=cal, limits=limits(power=3.0))
 out = os.path.join(tmp, "a.pcg_tmpl")
 assert files.write_document(parent=None, doc=d, kind=TEMPLATE_FILE, path=out) is True
 assert json.load(open(out)) == d.to_dict(TEMPLATE_FILE)
@@ -133,7 +135,7 @@ assert last_msg()[0] == STR.CHECKSUM_FAILURE_TITLE and file_sha256(png) in last_
 # the case of the checksum doesn't matter
 upper = load(TEMPLATE_FILE, dict(good, image_sha256=file_sha256(png).upper()))
 assert upper is not None and upper[0].image_sha256 == file_sha256(png)
-graph = Document(image_path=png, image_sha256=file_sha256(png), axes=cal,
+graph = Document(image_path=png, image_sha256=file_sha256(png), graph_type=GraphType.TRIODE, axes=cal,
                  load_line=LoadLine.constant_current(current_mA=4.0))
 g, _ = load(GRAPH_FILE, graph.to_dict(GRAPH_FILE))
 assert g.load_line == LoadLine.constant_current(current_mA=4.0)

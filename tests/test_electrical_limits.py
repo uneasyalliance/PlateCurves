@@ -6,6 +6,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from helpers import limits, limit_text  # noqa: E402
+from pcg.graph_type import GraphType
 from pcg import STR  # noqa: E402
 from pcg.axis_calibration import AxisCalibration as AC  # noqa: E402
 from pcg.display import Background, ElementDisplay, Placement, Visibility  # noqa: E402
@@ -80,7 +81,8 @@ print("off the graph: ok")
 
 # ---------------------------------------------------------------- files
 d = Document(
-    image_path="g.png", image_sha256="x", axes=a, limits=limits(power=2.0, voltage=250.0, current=60.0,
+    image_path="g.png", image_sha256="x", graph_type=GraphType.TRIODE,
+        axes=a, limits=limits(power=2.0, voltage=250.0, current=60.0,
                                                                 hidden=("power", "current")))
 d.limits["voltage"] = DefinedLimit(value=250.0, display=ElementDisplay(Visibility.LABEL_HIDDEN, moved))
 for kind in (TEMPLATE_FILE, GRAPH_FILE):

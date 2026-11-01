@@ -11,6 +11,7 @@ from helpers import Checks
 
 import pcg.grid_geometry as geometry
 import pcg.grid_rules as rules
+from pcg.graph_type import GraphType
 from pcg import STR
 from pcg.axis_calibration import AxisCalibration as AC
 from pcg.document import Document
@@ -128,14 +129,15 @@ line_with_slope.grid_tangents = [points[0], sloped, points[2]]
 check(LoadLine.from_dict(line_with_slope.to_dict()).grid_tangents == [points[0], sloped, points[2]], "line round trip")
 
 # ---- the file: validation
-doc = Document(image_path="/x.png", image_sha256="ab", axes=cal, load_line=line)
+doc = Document(image_path="/x.png", image_sha256="ab", graph_type=GraphType.TRIODE, axes=cal, load_line=line)
 data = doc.to_dict(GRAPH_FILE)
 check(validate_document(data, GRAPH_FILE) == [], f"valid: {validate_document(data, GRAPH_FILE)}")
 check(Document.from_dict(data, GRAPH_FILE, "/a/b.pcg").load_line.grid_tangents == points, "document round trip")
 
 
 def problems_after(change):
-    copy = Document(image_path="/x.png", image_sha256="ab", axes=cal, load_line=LoadLine.from_dict(line.to_dict()))
+    copy = Document(image_path="/x.png", image_sha256="ab", graph_type=GraphType.TRIODE,
+        axes=cal, load_line=LoadLine.from_dict(line.to_dict()))
     changed = copy.to_dict(GRAPH_FILE)
     change(changed["load_line"])
     return validate_document(changed, GRAPH_FILE)

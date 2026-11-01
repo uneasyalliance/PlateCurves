@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
 from . import STR
 from .constants import VERSION, WINDOW_FRAME_HEIGHT
 from .data_paths import existing_folder
-from .dialogs import show_help_table
+from .dialogs import ask_choice, show_help_table
 from .document import Document
 from .electrical_limits import ElectricalLimit
 from .filekinds import (
@@ -44,6 +44,7 @@ from .files import (
         write_document)
 from .geometry import default_window_size
 from .graph_data import graph_data_groups, readout_info
+from .graph_type import GraphType
 from .graph_view import GraphView
 from .help_text import keyboard_help_rows, mouse_help_rows
 from .aliases import Point
@@ -397,9 +398,19 @@ class MainWindow(QMainWindow):
             return
 
         doc, img = loaded
+        kinds = list(GraphType)
+        chosen = ask_choice(  # (the type has to be chosen: cancelling leaves everything as it was)
+                parent=self,
+                title=STR.GRAPH_TYPE_DIALOG_TITLE,
+                note=STR.GRAPH_TYPE_DIALOG_NOTE,
+                options=[kind.title for kind in kinds])
+        if chosen is None:
+            return
+
         if not self._maybe_save():  # offer to save the file being replaced
             return
 
+        doc.graph_type = kinds[chosen]
         self.doc = doc
         self._set_image(img)
         self.set_mode(ModeId.GRAPH)

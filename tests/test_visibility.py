@@ -8,6 +8,7 @@ from qt_stubs import FakeImage  # noqa: F401  (installs the fake PySide6)
 
 from helpers import Checks, limits
 
+from pcg.graph_type import GraphType
 from pcg import STR
 from pcg.axis_calibration import AxisCalibration as AC
 from pcg.display import Visibility
@@ -125,7 +126,7 @@ check(bare.load_line.grid_tangents_visible and not bare.load_line.line_visible, 
 
 # ---- the file: written only when something is hidden, read back, checked
 line = tangents_line()
-d = Document(image_path="/x.png", image_sha256="ab", axes=replace(cal), load_line=line)
+d = Document(image_path="/x.png", image_sha256="ab", graph_type=GraphType.TRIODE, axes=replace(cal), load_line=line)
 check(all(key not in d.to_dict(GRAPH_FILE)["load_line"] for key in (
     "line_visible", "operating_point_visible", "grid_tangents_visible", "interpolated_tangent_visible")),
       "default: nothing written")

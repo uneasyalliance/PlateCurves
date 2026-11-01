@@ -8,6 +8,7 @@ from helpers import Checks
 from qt_stubs import FakeImage
 
 import pcg.load_line_tool as llt
+from pcg.graph_type import GraphType
 from pcg import STR
 from pcg.ac_load import AcLoad, plate_load_kohm, rac_kohm, swing
 from pcg.axis_calibration import AxisCalibration as AC
@@ -103,7 +104,7 @@ styled.ac_load = AcLoad(
     rk_bypassed=False,
     display=ElementDisplay(Visibility.LABEL_HIDDEN, Placement(dx_px=4.0, dy_px=-2.0, background=Background.OPAQUE)))
 check(LoadLine.from_dict(json.loads(json.dumps(styled.to_dict()))) == styled, "round trip")
-doc = Document(image_path="/x.png", image_sha256="ab", axes=cal, load_line=styled)
+doc = Document(image_path="/x.png", image_sha256="ab", graph_type=GraphType.TRIODE, axes=cal, load_line=styled)
 data = json.loads(json.dumps(doc.to_dict(GRAPH_FILE)))
 check(validate_document(data, GRAPH_FILE) == [], "a valid file")
 check(Document.from_dict(data, GRAPH_FILE, "/a/b.pcg").load_line == styled, "the document round trip")
@@ -129,7 +130,7 @@ check(len(problems(ac={"visibility": "shown"})) >= 1, "RL is required")
 bad = json.loads(json.dumps(data))
 bad["load_line"]["operating_point_plate_V"] = None
 check(validate_document(bad, GRAPH_FILE) == [STR.FILE_AC_NEEDS_OPERATING], "needs an operating point")
-rk_data = json.loads(json.dumps(Document(image_path="/x.png", image_sha256="ab", axes=cal,
+rk_data = json.loads(json.dumps(Document(image_path="/x.png", image_sha256="ab", graph_type=GraphType.TRIODE, axes=cal,
                                          load_line=ac_line(rk=1.0)).to_dict(GRAPH_FILE)))
 check(validate_document(rk_data, GRAPH_FILE) == [], "a line with Rk calculates its own point: allowed")
 

@@ -14,6 +14,7 @@ from pcg import STR
 from pcg.axis_calibration import AxisCalibration as AC
 from pcg.load_line_model import LoadLine
 from pcg.document import Document
+from pcg.graph_type import GraphType
 from pcg.filekinds import GRAPH_FILE, IMAGE_FILE, TEMPLATE_FILE
 import pcg.modes as modes
 from pcg.electrical_limits import CURRENT, POWER, VOLTAGE
@@ -97,12 +98,23 @@ for mode_id, axes, modified, can_as, can in [
 # ================================================================ opening an image
 img = os.path.join(tmp, "g.png")
 open(img, "wb").write(b"fakeimage")
+asked_type = []
+mw.ask_choice = lambda **k: asked_type.append(k) or 1  # (the graph type popup: the second choice)
 w = make_window(S.EMPTY, axes=None)
 w._maybe_save = lambda: True
 w.open_file(IMAGE_FILE, img)
+assert w.doc.graph_type is GraphType.PENTODE and asked_type[-1]["options"] == [t.title for t in GraphType]
+assert asked_type[-1]["title"] == STR.GRAPH_TYPE_DIALOG_TITLE
 assert w.mode_id == S.GRAPH and w.doc.title_name == "g.png" and w.doc.image_path == img
 assert len(w.doc.image_sha256) == 64 and not w.doc.modified and w.doc.axes is None
 assert w.f.recent == [img] and ("set_image", "g.png") in w.f.calls and w.f.status[-1].startswith("Image imported")
+w = make_window(S.EMPTY, axes=None)  # cancelling the graph type popup: the image is not imported
+saved_offers = []
+w._maybe_save = lambda: saved_offers.append(1) or True
+mw.ask_choice = lambda **k: None
+w.open_file(IMAGE_FILE, img)
+assert w.mode_id == S.EMPTY and w.doc.image_path == "" and w.f.recent == [] and saved_offers == []
+mw.ask_choice = lambda **k: 1
 w = make_window(S.EMPTY, axes=None)  # an unreadable file: told so, nothing changes
 MSGS.clear()
 w.open_file(IMAGE_FILE, os.path.join(tmp, "missing.png"))

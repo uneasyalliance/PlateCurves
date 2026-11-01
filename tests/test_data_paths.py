@@ -6,6 +6,7 @@ import tempfile
 from helpers import Checks
 
 import pcg.data_paths as dp  # noqa: E402
+from pcg.graph_type import GraphType
 from pcg.axis_calibration import AxisCalibration as AC
 from pcg.document import Document
 from pcg.file_validation import validate_document
@@ -46,7 +47,7 @@ check(dp.make_folder("graph") == graphs, "making it again is fine")
 # ---- the file: the document keeps full paths, the file the short form, both read back the same
 cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
 png = os.path.join(images, "g.png")
-doc = Document(image_path=png, image_sha256="ab", axes=cal)
+doc = Document(image_path=png, image_sha256="ab", graph_type=GraphType.TRIODE, axes=cal)
 data = json.loads(json.dumps(doc.to_dict(GRAPH_FILE)))
 check(data["image_path"] == "g.png" and "template_path" not in data, "a bare name in the file")
 check(validate_document(data, GRAPH_FILE) == [], "valid")

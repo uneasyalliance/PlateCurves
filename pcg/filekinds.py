@@ -9,7 +9,8 @@ REQUIRED_KEYS = (
         "format",
         "version",
         "image_path",
-        "image_sha256")
+        "image_sha256",
+        "graph_type")
 
 
 @dataclass(frozen=True)

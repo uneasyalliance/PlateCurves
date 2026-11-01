@@ -7,6 +7,7 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QValidator
 from PySide6.QtWidgets import (
         QApplication,
+        QButtonGroup,
         QDialog,
         QDialogButtonBox,
         QFormLayout,
@@ -16,6 +17,7 @@ from PySide6.QtWidgets import (
         QLabel,
         QLineEdit,
         QMessageBox,
+        QRadioButton,
         QVBoxLayout,
         QWidget)
 
@@ -451,6 +453,34 @@ def ask_text(
             prompt,
             text)
     return answer if accepted and answer.strip() else None
+
+
+def ask_choice(
+        parent: QWidget,
+        title: str,
+        note: str,
+        options: list[str]) -> int | None:
+    """Modal popup with one radio button per option and none chosen at the start: OK stays refused until one is.
+    Returns the index of the chosen option, or None if the user cancels (the Esc key too)."""
+    dlg, form = new_popup(parent=parent, title=title, note=note)
+    group = QButtonGroup(dlg)
+    buttons_by_index = []
+    for index, text in enumerate(options):
+        button = QRadioButton(text)
+        group.addButton(button, index)
+        form.addRow(button)
+        buttons_by_index.append(button)
+
+    footer = add_footer(dlg=dlg, form=form, with_warning=False)
+    ok_button = footer.buttons.button(QDialogButtonBox.StandardButton.Ok)
+    ok_button.setEnabled(False)
+    group.idClicked.connect(lambda _index: ok_button.setEnabled(True))
+    footer.buttons.accepted.connect(dlg.accept)
+    buttons_by_index[0].setFocus()
+    if dlg.exec() == QDialog.DialogCode.Accepted and group.checkedId() >= 0:
+        return group.checkedId()
+
+    return None
 
 
 def show_notice(parent: QWidget, title: str, message: str) -> None:
