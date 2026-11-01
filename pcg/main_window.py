@@ -403,7 +403,8 @@ class MainWindow(QMainWindow):
                 parent=self,
                 title=STR.GRAPH_TYPE_DIALOG_TITLE,
                 note=STR.GRAPH_TYPE_DIALOG_NOTE,
-                options=[kind.title for kind in kinds])
+                options=[kind.title for kind in kinds],
+                picture=img)
         if chosen is None:
             return
 

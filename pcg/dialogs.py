@@ -4,7 +4,7 @@ from collections.abc import Callable, Sequence
 from typing import NamedTuple
 
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QValidator
+from PySide6.QtGui import QImage, QPixmap, QValidator
 from PySide6.QtWidgets import (
         QApplication,
         QButtonGroup,
@@ -27,6 +27,10 @@ from .constants import WINDOW_FRAME_HEIGHT
 from .geometry import popup_position, typed_number_allowed
 from .help_text import HelpHeading, HelpRow
 from .style import HINT_STYLE
+
+
+CHOICE_PICTURE_WIDTH = 640  # screen pixels: the most the picture in ask_choice takes
+CHOICE_PICTURE_HEIGHT = 420
 
 
 class NumberField(NamedTuple):
@@ -459,10 +463,21 @@ def ask_choice(
         parent: QWidget,
         title: str,
         note: str,
-        options: list[str]) -> int | None:
+        options: list[str],
+        picture: QImage | None = None) -> int | None:
     """Modal popup with one radio button per option and none chosen at the start: OK stays refused until one is.
-    Returns the index of the chosen option, or None if the user cancels (the Esc key too)."""
+    `picture`, if given, is shown (scaled down to fit) under the note. Returns the index of the chosen option, or None
+    if the user cancels (the Esc key too)."""
     dlg, form = new_popup(parent=parent, title=title, note=note)
+    if picture is not None:
+        shown = QLabel()
+        shown.setPixmap(QPixmap.fromImage(picture).scaled(
+                CHOICE_PICTURE_WIDTH,
+                CHOICE_PICTURE_HEIGHT,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation))
+        form.addRow(shown)
+
     group = QButtonGroup(dlg)
     buttons_by_index = []
     for index, text in enumerate(options):

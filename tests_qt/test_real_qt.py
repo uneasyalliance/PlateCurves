@@ -101,6 +101,9 @@ def open_image(win, path, choice=0):
         radios = dlg.findChildren(QRadioButton)
         ok = dlg.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Ok)
         seen.append(([r.text() for r in radios], [r.isChecked() for r in radios], ok.isEnabled()))
+        pictures = [l for l in dlg.findChildren(QLabel) if l.pixmap() is not None and not l.pixmap().isNull()]
+        assert len(pictures) == 1 and pictures[0].pixmap().width() <= dialogs.CHOICE_PICTURE_WIDTH  # the image
+        assert pictures[0].pixmap().height() <= dialogs.CHOICE_PICTURE_HEIGHT
         if choice is None:
             dlg.reject()
             return

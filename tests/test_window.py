@@ -104,7 +104,7 @@ w = make_window(S.EMPTY, axes=None)
 w._maybe_save = lambda: True
 w.open_file(IMAGE_FILE, img)
 assert w.doc.graph_type is GraphType.PENTODE and asked_type[-1]["options"] == [t.title for t in GraphType]
-assert asked_type[-1]["title"] == STR.GRAPH_TYPE_DIALOG_TITLE
+assert asked_type[-1]["title"] == STR.GRAPH_TYPE_DIALOG_TITLE and asked_type[-1]["picture"] is not None
 assert w.mode_id == S.GRAPH and w.doc.title_name == "g.png" and w.doc.image_path == img
 assert len(w.doc.image_sha256) == 64 and not w.doc.modified and w.doc.axes is None
 assert w.f.recent == [img] and ("set_image", "g.png") in w.f.calls and w.f.status[-1].startswith("Image imported")

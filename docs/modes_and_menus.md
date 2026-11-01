@@ -14,7 +14,7 @@
   Load Line once the axes are defined; View when a file is open; Help always. Submenus use a disabled stand-in
   item to gray out reliably. "Delete DC load line" (Load Line menu and the load line's right-click menu) is one
   command.
-- Importing an image first asks for the type of graph (`dialogs.ask_choice`: "Triode plate curves" or "Pentode plate curves", nothing
+- Importing an image first asks for the type of graph (`dialogs.ask_choice`: "Triode plate curves" or "Pentode plate curves", with the image shown scaled down above the choices, nothing
   preselected); cancelling or Esc imports nothing. The choice is `Document.graph_type`, saved in every file.
 - File menu: Import graph image, Load graph template, Open graph, Open Recent, Save, Save As, Save as Template, Close,
   Quit. Save and Save As write `.pcg`; Save as Template writes `.pcg_tmpl` (see `docs/file_formats.md`). They are
