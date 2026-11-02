@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
         QVBoxLayout,
         QWidget)
 
-from .. import STR
+from .. import strings as STR
 from ..core.aliases import Rect
 from ..core.constants import WINDOW_FRAME_HEIGHT
 from ..core.geometry import popup_position, typed_number_allowed

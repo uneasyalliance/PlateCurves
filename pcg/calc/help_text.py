@@ -2,7 +2,7 @@
 from collections.abc import Callable, Iterable
 from typing import NamedTuple
 
-from .. import STR
+from .. import strings as STR
 from ..core.filekinds import OPEN_KINDS
 from ..core.shortcuts import SC_CLOSE, SC_FIT, SC_QUIT, SC_SAVE, SC_SAVE_AS, SC_ZOOM_IN, SC_ZOOM_OUT, Shortcut
 

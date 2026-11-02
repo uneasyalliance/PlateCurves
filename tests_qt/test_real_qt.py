@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (  # noqa: E402
 
 from helpers import limit_text  # noqa: E402
 import pcg.ui.tools.axis_tool as axis_tool  # noqa: E402
-from pcg import STR  # noqa: E402
+from pcg import strings as STR  # noqa: E402
 import pcg.ui.dialogs as dialogs  # noqa: E402
 import pcg.ui.tools.grid_tool as grid_tool  # noqa: E402
 import pcg.ui.tools.label_drag as label_drag  # noqa: E402

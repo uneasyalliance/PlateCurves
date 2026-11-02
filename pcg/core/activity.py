@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum, auto
 
-from .. import STR
+from .. import strings as STR
 from .document import Document
 
 

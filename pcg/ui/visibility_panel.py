@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
         QVBoxLayout,
         QWidget)
 
-from .. import STR
+from .. import strings as STR
 from ..calc.visibility_items import Check, Group, Leaf, VisibilityModel, rows
 
 if TYPE_CHECKING:

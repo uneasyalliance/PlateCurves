@@ -4,7 +4,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from pcg import STR  # noqa: E402
+from pcg import strings as STR  # noqa: E402
 from pcg.core.display import ElementDisplay, Visibility  # noqa: E402
 from pcg.core.electrical_limits import DefinedLimit  # noqa: E402
 

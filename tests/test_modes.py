@@ -8,7 +8,7 @@ from qt_stubs import FakeImage, PF, QMessageBox
 from helpers import limits, limit_text
 
 import pcg.ui.tools.modes as modes
-from pcg import STR
+from pcg import strings as STR
 from pcg.core.axis_calibration import AXIS_POINT_NAMES, AxisCalibration as AC
 from pcg.core.display import Background, Visibility
 from pcg.core.document import Document

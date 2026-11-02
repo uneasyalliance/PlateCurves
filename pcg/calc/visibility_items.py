@@ -10,7 +10,7 @@ from dataclasses import dataclass, replace
 from enum import Enum, auto
 from typing import NamedTuple
 
-from .. import STR
+from .. import strings as STR
 from ..core.document import Document
 from ..core.electrical_limits import ELECTRICAL_LIMITS, ElectricalLimit
 from ..core.display import Visibility

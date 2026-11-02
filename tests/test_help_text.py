@@ -4,7 +4,7 @@ from qt_stubs import PF  # noqa: F401  (installs the fake PySide6)
 
 from helpers import Checks
 
-from pcg import STR
+from pcg import strings as STR
 from pcg.calc.help_text import HelpHeading, HelpRow, keyboard_help_rows, mouse_help_rows
 
 check = Checks()

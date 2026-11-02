@@ -6,7 +6,7 @@ the slope 0.1 mA/V, and gm = 2 mA/V. The load lines cross the Ec = -2 and Ec = -
 import math
 
 from helpers import Checks
-from pcg import STR
+from pcg import strings as STR
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.document import Document
 from pcg.calc.graph_data import graph_data_groups, readout_info

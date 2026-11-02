@@ -4,7 +4,7 @@ import sys
 from dataclasses import replace
 
 from helpers import limits
-from pcg import STR
+from pcg import strings as STR
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.display import Background, ElementDisplay, LabelDisplay, Placement, Visibility
 from pcg.core.document import Document

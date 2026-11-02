@@ -8,7 +8,7 @@ import tempfile
 from qt_stubs import FakeImage
 
 import pcg.ui.main_window as mw
-from pcg import STR
+from pcg import strings as STR
 from pcg.ui.dialogs import ChoiceAnswer
 from pcg.core.filekinds import IMAGE_FILE
 from pcg.core.graph_type import GraphType

@@ -35,7 +35,7 @@ from typing import TYPE_CHECKING, NamedTuple, Protocol
 
 from ...calc import gauge_geometry as gauge_math
 from ...core import grid_rules as rules
-from ... import STR
+from ... import strings as STR
 from ...core.aliases import Point
 from ..dialogs import NumberField, ask_anyway, ask_numbers_or_extra, show_notice
 from ...core.geometry import point_segment_distance

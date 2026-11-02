@@ -26,7 +26,7 @@ from ...core.display import Background
 from ...core.filekinds import GRAPH_FILE
 from ...core.free_label import FreeLabel
 from ...core.electrical_limits import ELECTRICAL_LIMITS, ElectricalLimit
-from ... import STR
+from ... import strings as STR
 from ...core import labels, operating_params
 from ...core.aliases import Point
 from ...calc.gauge_geometry import Gauge

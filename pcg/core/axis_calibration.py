@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, replace
 
-from .. import STR
+from .. import strings as STR
 from .aliases import DataRange, Directions, JsonDict, Point
 from .display import Placement
 

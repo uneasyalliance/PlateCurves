@@ -10,7 +10,7 @@ from helpers import limits
 from qt_stubs import MSGS, FakeImage, PF, QFileDialog, QMessageBox
 
 import pcg.ui.main_window as mw
-from pcg import STR
+from pcg import strings as STR
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.load_line_model import LoadLine
 from pcg.ui.dialogs import ChoiceAnswer

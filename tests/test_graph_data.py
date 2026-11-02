@@ -1,7 +1,7 @@
 """Tests of the data of the side panel's readout (pcg/calc/graph_data.py): the groups, their rows, their order, and when
 there is nothing to show. No Qt."""
 from helpers import Checks, limits
-from pcg import STR
+from pcg import strings as STR
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.document import Document
 from pcg.calc.graph_data import graph_data_groups

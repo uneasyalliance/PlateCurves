@@ -1,7 +1,7 @@
 """File kinds: everything that differs between the kinds of file the program opens / saves."""
 from dataclasses import dataclass
 
-from .. import STR
+from .. import strings as STR
 
 # Fields every saved file must contain. All the other fields a file can hold have a default
 # (the value in a fresh Document), which is used when the file leaves them out.

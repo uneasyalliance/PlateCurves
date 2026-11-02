@@ -11,7 +11,7 @@ from qt_stubs import MSGS, FakeImage, QFileDialog, QMessageBox
 from helpers import limits
 
 from pcg.core.graph_type import GraphType
-from pcg import STR
+from pcg import strings as STR
 import pcg.ui.files as files
 import pcg.ui.menus as menus
 import pcg.ui.recent as recent

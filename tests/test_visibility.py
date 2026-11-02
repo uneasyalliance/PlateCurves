@@ -9,7 +9,7 @@ from qt_stubs import FakeImage  # noqa: F401  (installs the fake PySide6)
 from helpers import Checks, limits
 
 from pcg.core.graph_type import GraphType
-from pcg import STR
+from pcg import strings as STR
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.display import Visibility
 from pcg.core.document import Document

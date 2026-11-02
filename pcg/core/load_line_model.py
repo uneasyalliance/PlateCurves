@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
-from .. import STR
+from .. import strings as STR
 from .ac_load import AcLoad, AcSwing, rac_kohm, swing
 from .aliases import JsonDict, Segment
 from .axis_calibration import AxisCalibration

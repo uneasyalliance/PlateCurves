@@ -7,7 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
-from .. import STR
+from .. import strings as STR
 from .aliases import JsonDict
 from .axis_calibration import AxisCalibration
 from .display import ElementDisplay, Visibility

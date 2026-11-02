@@ -1,6 +1,6 @@
 """The units a value is shown in (STR.scaled and friends): 1 to 1000 of the best unit. No Qt."""
 from helpers import Checks
-from pcg import STR
+from pcg import strings as STR
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.document import Document
 from pcg.calc.graph_data import graph_data_groups, readout_info

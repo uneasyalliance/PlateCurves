@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import NamedTuple
 
-from .. import STR
+from .. import strings as STR
 from ..core.document import Document
 from ..core.graph_type import GraphType
 from ..core.electrical_limits import ELECTRICAL_LIMITS

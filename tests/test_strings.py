@@ -1,4 +1,4 @@
-"""Tests of the wording package (pcg/STR): the names are unique across its modules, every name is used somewhere in
+"""Tests of the wording package (pcg/strings): the names are unique across its modules, every name is used somewhere in
 pcg/, every template's fields are plain names and it formats with just those, and the functions that assemble
 wording (plurals, capitals) give the right texts. No Qt."""
 import inspect
@@ -8,8 +8,8 @@ import string
 import sys
 
 from helpers import Checks
-from pcg import STR
-from pcg.STR import domain, general, help as help_text
+from pcg import strings as STR
+from pcg.strings import domain, general, help as help_text
 
 check = Checks()
 modules = {"general": general, "domain": domain, "help": help_text}
@@ -85,7 +85,7 @@ for name in seen:
 root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pcg")
 sources = []
 for folder, _, files in os.walk(root):
-    if os.path.basename(folder) == "STR" or "__pycache__" in folder:
+    if os.path.basename(folder) == "strings" or "__pycache__" in folder:
         continue
     for file in files:
         if file.endswith(".py"):
@@ -94,7 +94,7 @@ for folder, _, files in os.walk(root):
 used = "\n".join(sources)
 package = ""
 for module in modules:
-    with open(os.path.join(root, "STR", module + ".py"), encoding="utf-8") as f:
+    with open(os.path.join(root, "strings", module + ".py"), encoding="utf-8") as f:
         package += f.read()
 for name in seen:
     inside = len(re.findall(r"\b" + name + r"\b", package)) > 1  # (a function of the package builds on it)
@@ -110,6 +110,6 @@ for value, capital, lower in (("opaque", "Opaque", "opaque"), ("translucent", "T
     check(STR.background_name(value=value, capital=True) == capital, f"{value} with a capital")
     check(STR.background_name(value=value, capital=False) == lower, f"{value} without a capital")
 
-check("PySide6" not in sys.modules, "pcg.STR imports no Qt")
+check("PySide6" not in sys.modules, "pcg.strings imports no Qt")
 
 check.finish()

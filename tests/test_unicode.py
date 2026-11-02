@@ -1,6 +1,6 @@
 """No unicode characters in the code: neither written as themselves nor as an escape (\\u00d7). They are named
-constants (U_...) in the "Unicode characters" sections at the start of pcg/STR/general.py and pcg/STR/domain.py, and
-everything else uses those names. No Qt."""
+constants (U_...) in the "Unicode characters" sections at the start of pcg/strings/general.py and
+pcg/strings/domain.py, and everything else uses those names. No Qt."""
 import os
 import re
 

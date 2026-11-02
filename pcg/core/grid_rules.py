@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, NamedTuple
 
-from .. import STR
+from .. import strings as STR
 
 if TYPE_CHECKING:  # (load_line_model imports operating_params, which imports this module)
     from .load_line_model import GridTangent, LoadLine

@@ -1,7 +1,7 @@
 """Tests of the hint for what to do next (pcg/calc/idle_hint.py): it follows what the document has, not a stage.
 No Qt."""
 from helpers import Checks, limits
-from pcg import STR
+from pcg import strings as STR
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.document import Document
 from pcg.calc.idle_hint import idle_hint

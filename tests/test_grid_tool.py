@@ -8,7 +8,7 @@ from qt_stubs import PF, FakeImage  # noqa: F401  (installs the fake PySide6)
 
 from helpers import Checks
 
-from pcg import STR
+from pcg import strings as STR
 from pcg.calc.grid_geometry import tangent_direction, tangent_length
 import pcg.calc.gauge_geometry as gg
 import pcg.ui.tools.grid_tool as gt

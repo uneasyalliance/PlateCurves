@@ -6,7 +6,7 @@ from qt_stubs import FakeImage, PF
 
 import pcg.ui.tools.load_line_tool as llt
 from pcg.ui.dialogs import OneOfAnswer
-from pcg import STR
+from pcg import strings as STR
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.document import Document
 from pcg.core.load_line_model import GridTangent, LoadLine

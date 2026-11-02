@@ -5,7 +5,7 @@ from dataclasses import replace
 
 from helpers import Checks
 
-from pcg import STR
+from pcg import strings as STR
 from pcg.core.ac_load import AcLoad
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.document import Document

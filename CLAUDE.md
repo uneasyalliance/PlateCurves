@@ -83,10 +83,10 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   above the call (or a named constant, as `Z_*` in `style.py`). Never split a call just to attach comments.
 - Shortcut strings live in `SC_*` constants; Help text is built from them.
 - **No unicode characters in `pcg/`**, written as themselves or as an escape (`\u00d7`): each is a named constant `U_...`
-  (`U_TIMES`, `U_MU`, `U_ARROW_LEFT`, ...) in the "Unicode characters" section at the start of `pcg/STR/general.py` (any
-  character) or `pcg/STR/domain.py` (the electronics ones), used from `STR` like any wording (`tests/test_unicode.py`
+  (`U_TIMES`, `U_MU`, `U_ARROW_LEFT`, ...) in the "Unicode characters" section at the start of `pcg/strings/general.py` (any
+  character) or `pcg/strings/domain.py` (the electronics ones), used from `STR` like any wording (`tests/test_unicode.py`
   checks this).
-- **No hard-coded user-facing text in `pcg/`**: it lives in `pcg/STR/` and is used as `from pcg import STR`, then
+- **No hard-coded user-facing text in `pcg/`**: it lives in `pcg/strings/` and is used as `from pcg import strings as STR`, then
   `STR.NAME` (or `STR.function(...)`). `STR` is the one capitalized module name, on purpose: it can't be shadowed by a
   local or parameter called `text`, and it stands out as the lookup of constants. `general.py` = wording with no term of the application's subject ("template" and
   "graph" count as general: they mean the kind of document); `domain.py` = any phrase with a domain term in it;
@@ -108,10 +108,10 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   (`VERSION`, `WINDOW_FRAME_HEIGHT`; the axis unit names "Plate Volts" / "Plate milliamps" are wording, in `STR`); `MARKER_SIZE` and `PICK_CURSOR_SIZE` are in `style.py`.
 - Units are V and mA. Unit symbols (`UNIT_VOLT`, `UNIT_MILLIAMP`, `UNIT_WATT`, `UNIT_OHM`, `UNIT_KILOHM`) and the
   helpers that write a number with its unit (`STR.volts(200)`, `milliamps`, `watts`, `kilohms`, `quantity`) are in
-  `pcg/STR/domain.py`; no other text or code writes a unit (`tests/test_strings.py` and the scan test check this).
+  `pcg/strings/domain.py`; no other text or code writes a unit (`tests/test_strings.py` and the scan test check this).
 
 ## Structure (top to bottom)
-`plate_curve_grapher.py` -> `pcg.ui.app.main()`. The code is in four packages under `pcg/` (and the wording in `pcg/STR/`):
+`plate_curve_grapher.py` -> `pcg.ui.app.main()`. The code is in four packages under `pcg/` (and the wording in `pcg/strings/`):
 - `pcg/core/`: the data and its rules (document, axes, load line, limits, labels, file kinds and validation, shortcuts as
   plain data, ...). No Qt; imports only `core`.
 - `pcg/calc/`: the calculations and the data of the readout, the geometry of the drawn things, the help rows, the

@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from helpers import limits  # noqa: E402
 from pcg.core.graph_type import GraphType
-from pcg import STR  # noqa: E402
+from pcg import strings as STR  # noqa: E402
 from pcg.core.axis_calibration import AXIS_FIELDS, AxisCalibration as AC  # noqa: E402
 from pcg.core.display import Background, LabelDisplay, Placement  # noqa: E402
 from pcg.core.document import Document  # noqa: E402

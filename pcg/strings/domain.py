@@ -8,9 +8,9 @@ from decimal import Decimal as _Decimal
 from math import floor as _floor
 from math import log10 as _log10
 
-from pcg.STR.general import U_EM_DASH as _U_EM_DASH
-from pcg.STR.general import U_PLUS_MINUS as _U_PLUS_MINUS
-from pcg.STR.general import U_TIMES as _U_TIMES
+from pcg.strings.general import U_EM_DASH as _U_EM_DASH
+from pcg.strings.general import U_PLUS_MINUS as _U_PLUS_MINUS
+from pcg.strings.general import U_TIMES as _U_TIMES
 
 # ---- Unicode characters (named here, not written in the wording; the general ones are in general.py, imported above)
 U_MU = "\u03bc"  # Greek small letter mu: the amplification factor

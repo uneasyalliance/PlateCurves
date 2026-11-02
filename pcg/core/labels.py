@@ -9,7 +9,7 @@ from dataclasses import dataclass, replace
 from enum import Enum, auto
 from typing import TYPE_CHECKING
 
-from .. import STR
+from .. import strings as STR
 from .ac_load import AcLoad
 from .display import Background, ElementDisplay, Placement, Visibility
 from .electrical_limits import ELECTRICAL_LIMITS

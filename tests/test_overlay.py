@@ -10,7 +10,7 @@ from helpers import limits
 
 import pcg.ui.overlay as ov
 from pcg.core.axis_calibration import AxisCalibration as AC
-from pcg import STR
+from pcg import strings as STR
 from pcg.core.document import Document
 from pcg.core.graph_type import GraphType
 from pcg.core.load_line_model import GridTangent, LoadLine

@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import QMenu, QWidget
 
-from .. import STR
+from .. import strings as STR
 from ..core.filekinds import OPEN_KINDS
 from .tools.modes import MenuEntry, MenuState
 from ..core.shortcuts import (

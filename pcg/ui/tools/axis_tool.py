@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
         QGraphicsScene,
         QMessageBox)
 
-from ... import STR
+from ... import strings as STR
 from ...core.aliases import Anchor, Point
 from ...core.axis_calibration import (
         AXIS_POINT_NAMES,

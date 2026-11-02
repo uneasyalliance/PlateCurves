@@ -8,7 +8,7 @@ from dataclasses import replace
 from qt_stubs import MSGS, FakeItem, FakeScene, FakeImage, PF, close  # noqa: F401
 
 import pcg.ui.tools.axis_tool as at
-from pcg import STR
+from pcg import strings as STR
 from pcg.core.axis_calibration import AxisCalibration as AC, axis_directions
 from pcg.core.document import Document
 

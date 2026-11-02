@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
         QGraphicsScene,
         QGraphicsSimpleTextItem)
 
-from .. import STR
+from .. import strings as STR
 from ..core.aliases import Line, Point
 from ..core.axis_calibration import AxisCalibration
 from ..core.display import ElementDisplay, Placement

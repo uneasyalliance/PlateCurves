@@ -15,7 +15,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING, NamedTuple
 
-from ... import STR
+from ... import strings as STR
 from ...core import grid_rules, operating_params
 from ...core.aliases import Point, Segment
 from ...core.ac_load import AcLoad

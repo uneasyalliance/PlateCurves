@@ -58,7 +58,7 @@ for package, allowed in ALLOWED.items():
             continue
 
         found, qt = imported_packages(os.path.join(folder, name))
-        others = found - allowed - {"STR"}
+        others = found - allowed - {"strings"}
         check(not others, f"pcg/{package}/{name} imports from {sorted(others)}, but may only use {sorted(allowed)}")
         check(not qt, f"pcg/{package}/{name} imports PySide6")
 

@@ -10,7 +10,7 @@ from helpers import Checks
 
 import pcg.ui.tools.modes as modes
 from pcg.core.graph_type import GraphType
-from pcg import STR
+from pcg import strings as STR
 from pcg.core import labels
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.display import Background, Placement

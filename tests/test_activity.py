@@ -3,7 +3,7 @@
 from dataclasses import replace
 
 from helpers import Checks
-from pcg import STR
+from pcg import strings as STR
 from pcg.core.activity import Activity, AllowedOperations, allowed_operations
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.document import Document

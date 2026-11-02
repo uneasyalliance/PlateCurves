@@ -2,7 +2,7 @@
 already has. No Qt."""
 from __future__ import annotations
 
-from .. import STR
+from .. import strings as STR
 from ..core import grid_rules as rules
 from ..core.document import Document
 from ..core.operating_params import rk_too_small

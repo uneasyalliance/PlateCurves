@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
         QVBoxLayout,
         QWidget)
 
-from .. import STR
+from .. import strings as STR
 
 if TYPE_CHECKING:
     from .graph_view import GraphView

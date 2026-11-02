@@ -17,7 +17,7 @@ from ..core.file_validation import validate_document
 from ..core.data_paths import make_folder, resolve
 from ..core.filekinds import IMAGE_FILE, FileKind
 
-from .. import STR
+from .. import strings as STR
 
 
 def read_image_file(path: str) -> QImage:

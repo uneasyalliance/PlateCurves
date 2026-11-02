@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
         QMenu,
         QMessageBox)
 
-from .. import STR
+from .. import strings as STR
 from ..core.constants import VERSION, WINDOW_FRAME_HEIGHT
 from ..core.data_paths import existing_folder
 from .dialogs import ChoiceNumber, ask_choice, show_help_table

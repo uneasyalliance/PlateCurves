@@ -1,7 +1,7 @@
 """The kind of graph an imported image shows. Chosen when the image is imported; saved in the files. No Qt."""
 from enum import Enum
 
-from .. import STR
+from .. import strings as STR
 
 
 class GraphType(Enum):

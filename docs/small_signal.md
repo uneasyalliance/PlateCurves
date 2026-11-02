@@ -50,7 +50,7 @@ Info icons: every row has one (see `docs/side_panel.md`); `graph_data.readout_in
 (`STR.READOUT_INFO_*`: meaning and formula, then the formula with the numbers in it; `STR.operand` brackets a negative
 number that follows an operator, so the templates have a field for each use, e.g. `ec_first` and `ec_first_after`).
 
-Units (`STR.scaled`, `STR.volts` / `milliamps` / `watts` / `kilohms`, `_LADDERS` in `STR/domain.py`): ONE rule for every
+Units (`STR.scaled`, `STR.volts` / `milliamps` / `watts` / `kilohms`, `_LADDERS` in `strings/domain.py`): ONE rule for every
 electrical quantity shown anywhere (readout, tags on the graph, status messages, tooltips, the pointer's V / I readout,
 popup hints and warnings): 3 significant figures, in the unit where the number is from 1 to 1000. Volts µV / mV / V / kV,
 currents nA / µA / mA / A, resistances mΩ / Ω / kΩ / MΩ, watts µW / mW / W / kW, mA/V as nA/V / µA/V / mA/V / A/V (a number

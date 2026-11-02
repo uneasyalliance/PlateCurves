@@ -2,7 +2,7 @@
 import math
 from collections.abc import Sequence
 
-from .. import STR
+from .. import strings as STR
 from .aliases import JsonDict
 from .axis_calibration import AXIS_FIELDS, AXIS_VISIBLE_FIELDS, AxisCalibration
 from .display import Background, Visibility

@@ -9,7 +9,7 @@ from qt_stubs import FakeImage
 
 import pcg.ui.tools.load_line_tool as llt
 from pcg.core.graph_type import GraphType
-from pcg import STR
+from pcg import strings as STR
 from pcg.core.ac_load import AcLoad, plate_load_kohm, rac_kohm, swing
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.ui.dialogs import NumbersAnswer

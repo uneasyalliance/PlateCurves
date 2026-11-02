@@ -1,5 +1,5 @@
 """Looks for wording left in the code: a string literal (or f-string) passed straight to something the user sees
-(a message box, a menu, a label, the status line, a popup title). It all belongs in pcg/STR. No Qt."""
+(a message box, a menu, a label, the status line, a popup title). It all belongs in pcg/strings. No Qt."""
 import ast
 import os
 
@@ -49,7 +49,7 @@ def python_files():
     """The file names (as the exceptions name them) and paths of all the code under pcg, but for the wording (STR)."""
     found = []
     for folder, folders, names in os.walk(root):
-        folders[:] = [d for d in folders if d not in ("STR", "__pycache__")]
+        folders[:] = [d for d in folders if d not in ("strings", "__pycache__")]
         found += [(n, os.path.join(folder, n)) for n in names if n.endswith(".py")]
     return sorted(found)
 
@@ -123,6 +123,6 @@ for file, path in python_files():
         if value in EXCEPTIONS.get(file, ()) or value.startswith(EXCEPTION_PREFIXES.get(file, ("\0",))):
             continue
 
-        check(False, f"{path}:{node.lineno}: a literal that is not in pcg/STR or the exceptions: {value!r}")
+        check(False, f"{path}:{node.lineno}: a literal that is not in pcg/strings or the exceptions: {value!r}")
 
 check.finish()
