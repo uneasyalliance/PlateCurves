@@ -264,7 +264,7 @@ class GraphMode(EmptyMode):
         self.axis_tool.cancel(message=None)  # a point being picked, the circle near a point
         self.load_lines.reset()  # a operating point being chosen
         self.grid_tool.reset()  # grid tangents being marked
-        self.visibility.reset()  # the visibility panel (counts as Cancel)
+        self.visibility.reset()  # the visibility popup (counts as Cancel)
 
     def activity(self) -> Activity:
         """What is underway, from the tools (they own their own states)."""
@@ -531,7 +531,7 @@ class GraphMode(EmptyMode):
                 MenuEntry(limit.remove_text, lambda: self.remove_limit(limit))]
 
     def edit_visibility(self) -> None:
-        """Open the visibility panel (see visibility_tool.py): show or hide groups and items of the overlay, live."""
+        """Open the visibility popup (see visibility_tool.py): show or hide groups and items of the overlay, live."""
         if self.host.doc.axes is None or not self.allowed_operations().context_menu:
             return
 

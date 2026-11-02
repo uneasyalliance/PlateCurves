@@ -70,7 +70,7 @@ Pentode graphs (`Document.graph_type`, chosen at import; `small_signal(..., grap
 calculated, because they are not reliable, so their rows and explanations are left out. The unloaded "Small-signal
 gain" is the usual approximation A = -gm x Ra (no figure for a constant current line), the loaded gain is -gm x R, or
 -gm x R / (1 + gm x Rk) with an Rk that is not bypassed. gm, Ec, Rk and the swing gain are as for a triode. The
-interpolated tangent (its slope gives rp) is not drawn on a pentode graph, and the visibility panel has no
+interpolated tangent (its slope gives rp) is not drawn on a pentode graph, and the visibility popup has no
 item for it (the grid labels then need the grid tangents alone).
 
 Loaded gain (`tube_calc.loaded_gain`, shown in the "AC Load Line" group once an AC load line exists): the same formula

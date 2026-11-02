@@ -1,20 +1,22 @@
-"""The visibility panel: it takes the place of the side panel's readout and instructions while the visibility is
-edited (see visibility_tool.py). Plain checkboxes, indented by what they belong to (a label is below its line), in a
-scroll area, with OK and Cancel pinned below. A group's box is checked, empty or partly checked; a click on it sets
-everything in the group (a partly checked group becomes checked). The panel may take the keyboard (Tab moves between
+"""The visibility popup: a small window over the side panel (not modal: the graph can still be zoomed and panned,
+and shows every change at once) while the visibility is edited (see visibility_tool.py). Plain checkboxes, indented by
+what they belong to (a label is below its line), in a scroll area, with OK and Cancel pinned below. Closing it with the
+window's close button is Cancel. A group's box is checked, empty or partly checked; a click on it sets
+everything in the group (a partly checked group becomes checked). The popup may take the keyboard (Tab moves between
 the boxes, Space toggles one); Esc is Cancel and Enter is OK wherever the keyboard is."""
 from __future__ import annotations
 
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QFont, QKeyEvent
+from PySide6.QtCore import QPoint, QRect, Qt
+from PySide6.QtGui import QCloseEvent, QKeyEvent
 from PySide6.QtWidgets import (
+        QApplication,
         QCheckBox,
+        QDialog,
         QFrame,
         QHBoxLayout,
-        QLabel,
         QPushButton,
         QScrollArea,
         QVBoxLayout,
@@ -24,29 +26,33 @@ from .. import strings as STR
 from ..presentation.visibility_items import Check, Group, Leaf, VisibilityModel, rows
 
 if TYPE_CHECKING:
-    from .graph_view import GraphView
-    from .side_panel import SidePanel
+    from .main_window import MainWindow
 
 INDENT = 18  # pixels for each level of indentation
 MARGIN = 8
+BUTTONS_TOP_MARGIN = 4  # pixels above OK and Cancel (the only gap: the layout spacing is 0)
+BUTTON_SPACING = 8  # pixels between OK and Cancel
+LIST_BOTTOM_MARGIN = 2  # pixels below the last row, inside the scroll area
+ROW_SPACING = 2  # pixels between the rows of boxes (the layout default is several)
+SCREEN_HEIGHT_SHARE = 0.8  # the popup is at most this much of the screen's height (the boxes scroll beyond that)
 CHECK_STATES = {
         Check.ON: Qt.CheckState.Checked,
         Check.OFF: Qt.CheckState.Unchecked,
         Check.PARTIAL: Qt.CheckState.PartiallyChecked}
 
 
-class VisibilityPanel(QFrame):
+class VisibilityPopup(QDialog):
     def __init__(
             self,
-            side: SidePanel,
-            view: GraphView,
+            window: MainWindow,
             model: VisibilityModel,
             on_change: Callable[[], None],
             on_ok: Callable[[], None],
             on_cancel: Callable[[], None]) -> None:
-        super().__init__(side)
-        self._side = side
-        self._view = view
+        super().__init__(window)
+        self.setWindowTitle(STR.VISIBILITY_TITLE)
+        self._window = window
+        self._closing = False
         self.model = model
         self._on_change = on_change
         self._on_ok = on_ok
@@ -54,18 +60,15 @@ class VisibilityPanel(QFrame):
         self.boxes: list[tuple[QCheckBox, Leaf | Group]] = []
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
-        title = QLabel(STR.VISIBILITY_TITLE)
-        bold = QFont(title.font())
-        bold.setBold(True)
-        title.setFont(bold)
-        outer.addWidget(title)
+        outer.setSpacing(0)  # (the gap above the buttons is their own top margin)
         body = QWidget()
         column = QVBoxLayout(body)
         column.setContentsMargins(
                 MARGIN,
                 MARGIN,
                 MARGIN,
-                MARGIN)
+                LIST_BOTTOM_MARGIN)
+        column.setSpacing(ROW_SPACING)
         for row in rows(model.tree):
             box = QCheckBox(row.node.text)
             if isinstance(row.node, Group):
@@ -88,8 +91,20 @@ class VisibilityPanel(QFrame):
         area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         area.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         area.setWidget(body)
+        screen = QApplication.screenAt(window.pos()) or QApplication.primaryScreen()
+        available = screen.availableGeometry()
+        height = min(body.sizeHint().height() + 2, int(available.height() * SCREEN_HEIGHT_SHARE))
+        area.setMinimumHeight(height)  # (all the rows are visible unless the screen is too small)
+        area.setMinimumWidth(
+                body.sizeHint().width() + 2 * area.frameWidth() + area.verticalScrollBar().sizeHint().width())
         outer.addWidget(area, 1)
         buttons = QHBoxLayout()
+        buttons.setContentsMargins(
+                MARGIN,
+                BUTTONS_TOP_MARGIN,
+                MARGIN,
+                MARGIN)
+        buttons.setSpacing(BUTTON_SPACING)
         buttons.addStretch(1)
         self.ok_button = QPushButton(STR.BTN_OK)
         self.ok_button.setObjectName("ok")
@@ -101,10 +116,21 @@ class VisibilityPanel(QFrame):
             buttons.addWidget(button)
         outer.addLayout(buttons)
         self._refresh()
-        side.set_page(self)
+        self.adjustSize()
+        self._place(available)
+        self.show()
+        self.raise_()
         first = next((box for box, node in self.boxes if isinstance(node, Leaf) and box.isEnabled()), None)
         if first is not None:
             first.setFocus()
+
+    def _place(self, available: QRect) -> None:
+        """Over the side panel: its left edge at the side panel's left edge and its top at the side panel's top (kept
+        on the screen). The graph stays uncovered."""
+        corner = self._window.side_panel.mapToGlobal(QPoint(0, 0))
+        x = max(available.left(), min(corner.x(), available.right() - self.width()))
+        y = max(available.top(), min(corner.y(), available.bottom() - self.height()))
+        self.move(x, y)
 
     def _refresh(self) -> None:
         """Show the model's states in the boxes."""
@@ -137,9 +163,21 @@ class VisibilityPanel(QFrame):
         else:
             super().keyPressEvent(event)
 
+    def reject(self) -> None:
+        self._on_cancel()
+
+    def closeEvent(self, event: QCloseEvent) -> None:
+        """The window's close button is Cancel (the tool then dismisses the popup)."""
+        if self._closing:
+            event.accept()
+        else:
+            event.ignore()
+            self._on_cancel()
+
     def dismiss(self) -> None:
-        """Take the panel away: the readout and the instructions come back."""
-        self._side.set_page(None)
+        """Take the popup away."""
+        self._closing = True
+        self.close()
         self.deleteLater()
 
 

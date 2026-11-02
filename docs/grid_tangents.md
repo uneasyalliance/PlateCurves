@@ -130,7 +130,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   marked later, wherever. It does not depend on the tangents, and nothing moves it afterwards; the user's drag
   offset is added to this default. The label's height is a size on the screen, so it is taken as when the whole image
   fits the view (`fit_scale`, passed to `redraw` by `MainWindow._fit_scale`).
-  Showing and hiding the labels is done in the visibility panel ("Grid voltage labels"); the menus have only
+  Showing and hiding the labels is done in the visibility popup ("Grid voltage labels"); the menus have only
   "Remove grid tangents".
 
 ## Code

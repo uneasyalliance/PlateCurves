@@ -206,11 +206,11 @@ def make(doc_):
     h.commit = lambda message=None: h.committed.append(message)
     h.mode = mode_for(ModeId.GRAPH, h)
 
-    def make_panel(model, on_change, on_ok, on_cancel):
+    def make_popup(model, on_change, on_ok, on_cancel):
         panels.append(FakePanel(model, on_change, on_ok, on_cancel))
         return panels[-1]
 
-    h.mode.visibility._make_panel = make_panel
+    h.mode.visibility._make_popup = make_popup
     return h
 
 

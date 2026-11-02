@@ -1,5 +1,4 @@
-"""The panel to the right of the graph: a data readout (top) and instructions (bottom), two sections of equal height
-(while the visibility is edited, one page replaces both).
+"""The panel to the right of the graph: a data readout (top) and instructions (bottom), two sections of equal height.
 
 The readout shows the values worth reading off the graph in groups: a bold heading above a table (name, value, and an
 info icon beside each calculated value) for each group, or nothing. The
@@ -113,23 +112,6 @@ class SidePanel(QWidget):
         self._sections = [_section("readout", readout_body), _section("instructions", self._instructions_body)]
         for section in self._sections:
             outer.addWidget(section, 1)  # (equal stretch: equal heights)
-        self._page: QWidget | None = None
-
-    def set_page(self, page: QWidget | None) -> None:
-        """Replace the readout and the instructions by a page that fills the panel (the visibility panel), or, with
-        None, bring them back."""
-        if self._page is not None:
-            self._outer.removeWidget(self._page)
-            self._page.hide()
-        self._page = page
-        for section in self._sections:
-            section.setVisible(page is None)
-        if page is not None:
-            self._outer.addWidget(page, 1)
-            page.show()
-
-    def page(self) -> QWidget | None:
-        return self._page
 
     # ------------------------------------------------- the data readout
     def set_readout(self, groups: Groups, info: Info) -> None:

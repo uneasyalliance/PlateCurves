@@ -302,10 +302,12 @@ print("hover circle and context menu: ok")
 # ================================================================ the visibility panel (real checkvboxes)
 side = win.side_panel
 win.mode.edit_visibility()
-page = side.page()
 vis_tool = win.mode.visibility
-assert page is not None and page.isVisible() and vis_tool.active, "the panel is shown"
-assert not side._sections[0].isVisible() and not side._sections[1].isVisible(), "readout and instructions give way"
+page = vis_tool._popup
+assert page is not None and page.isVisible() and vis_tool.active, "the popup is shown"
+assert page.parent() is win and not page.isModal(), "a popup of the window that does not block it"
+assert all(section.isVisible() for section in side._sections), "the readout stays"
+assert page.windowTitle() == STR.VISIBILITY_TITLE and all(box.isVisible() for box, _node in page.boxes), "all rows"
 assert not win.menus._graph_menu.menuAction().isEnabled() and not win.menus._open_acts[0].isEnabled(), "busy menus"
 assert win.mode.context_menu_entries((0, 0)) == [], "no right-click menus while it is open"
 vboxes = {node.text: box for box, node in page.boxes}
@@ -326,22 +328,27 @@ lines_box.setFocus()
 QTest.keyClick(lines_box, Qt.Key.Key_Space)
 assert win.doc.axes.lines_visible is False, "Space toggles the focused box"
 QTest.keyClick(lines_box, Qt.Key.Key_Escape)  # Esc is Cancel wherever the keyboard is
-assert not vis_tool.active and win.doc.axes.lines_visible and side.page() is None, "Esc: everything back"
-assert all(section.isVisible() for section in side._sections), "the readout and instructions are back"
+assert not vis_tool.active and win.doc.axes.lines_visible, "Esc: everything back"
+assert not page.isVisible(), "the popup is gone"
 assert win.menus._graph_menu.menuAction().isEnabled()
 win.mode.edit_visibility()
-page = side.page()
+page = vis_tool._popup
 vboxes = {node.text: box for box, node in page.boxes}
 vboxes[STR.AXES_NUMBERS].click()
 page.ok_button.click()
-assert not win.doc.axes.numbers_visible and win.doc.modified and side.page() is None, "OK keeps it"
+assert not win.doc.axes.numbers_visible and win.doc.modified and not vis_tool.active, "OK keeps it"
 win.doc.axes.numbers_visible = True
 win.redraw_overlays()
 win.mode.edit_visibility()
-page = side.page()
+page = vis_tool._popup
 {node.text: box for box, node in page.boxes}[STR.AXES_NUMBERS].click()
 win.mode.reset()  # leaving the graph counts as Cancel
-assert win.doc.axes.numbers_visible and side.page() is None
+assert win.doc.axes.numbers_visible and not vis_tool.active
+win.mode.edit_visibility()  # the popup's close button is Cancel
+{node.text: box for box, node in vis_tool._popup.boxes}[STR.AXES_NUMBERS].click()
+vis_tool._popup.close()
+settle()
+assert not vis_tool.active and win.doc.axes.numbers_visible
 print("visibility panel: ok")
 
 # ================================================================ Select new (X point), with a real click

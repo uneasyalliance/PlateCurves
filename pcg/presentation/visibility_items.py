@@ -1,4 +1,4 @@
-"""The visibility panel's tree of overlay items, with their states: groups of checkboxes (a group's box is checked,
+"""The visibility popup's tree of overlay items, with their states: groups of checkboxes (a group's box is checked,
 empty or partly checked), read from the document and written back to it. No Qt.
 
 A label is drawn only with the item it belongs to (a leaf's `needs`): while that item is unchecked the label's row is

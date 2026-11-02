@@ -1,17 +1,17 @@
-"""The visibility session: the panel that replaces the side panel's readout and instructions while it is open (see
-visibility_panel.py), the model it edits (visibility_items.py) and how it ends.
+"""The visibility session: the popup beside the main window while it is open (see
+visibility_popup.py), the model it edits (visibility_items.py) and how it ends.
 
 The session is live: every click is applied to the document and the graph is redrawn. OK keeps the changes as one
 edit (`commit()`, no message: it is a display change). Cancel, Esc, leaving the graph or closing the window, or ending
 with nothing different, puts every setting back exactly. The host needs `doc`, `commit(message=)`,
-`redraw_overlays()`, `update_menus()`, `side_panel` (where the panel goes) and `view` (to give the keyboard back)."""
+`redraw_overlays()`, `update_menus()` and `view` (to give the keyboard back); the popup's parent is the host window."""
 from __future__ import annotations
 
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Protocol
 
 from ...presentation.visibility_items import VisibilityModel
-from ..visibility_panel import VisibilityPanel
+from ..visibility_popup import VisibilityPopup
 
 if TYPE_CHECKING:
     from ..main_window import MainWindow
@@ -25,23 +25,22 @@ class VisibilityTool:
     def __init__(
             self,
             host: MainWindow,
-            make_panel: Callable[[VisibilityModel, Callable[[], None], Callable[[], None], Callable[[], None]], Page]
+            make_popup: Callable[[VisibilityModel, Callable[[], None], Callable[[], None], Callable[[], None]], Page]
             | None = None) -> None:
         self.host = host
-        self._make_panel = make_panel or self._qt_panel
-        self._panel: Page | None = None
+        self._make_popup = make_popup or self._qt_popup
+        self._popup: Page | None = None
         self._model: VisibilityModel | None = None
         self._original: VisibilityModel | None = None
 
-    def _qt_panel(
+    def _qt_popup(
             self,
             model: VisibilityModel,
             on_change: Callable[[], None],
             on_ok: Callable[[], None],
             on_cancel: Callable[[], None]) -> Page:
-        return VisibilityPanel(
-                side=self.host.side_panel,
-                view=self.host.view,
+        return VisibilityPopup(
+                window=self.host,
                 model=model,
                 on_change=on_change,
                 on_ok=on_ok,
@@ -49,23 +48,23 @@ class VisibilityTool:
 
     @property
     def active(self) -> bool:
-        return self._panel is not None
+        return self._popup is not None
 
     def start(self) -> None:
-        """Open the panel on the document's settings."""
+        """Open the popup on the document's settings."""
         if self.active:
             return
 
         host = self.host
         self._original = VisibilityModel(host.doc)
         self._model = VisibilityModel(host.doc)
-        self._panel = self._make_panel(
+        self._popup = self._make_popup(
                 self._model,
                 self._changed,
                 self.accept,
                 self.cancel)
         host.update_menus()
-        host.redraw_overlays()  # (the readout and the hints give way to the panel)
+        host.redraw_overlays()
 
     def _changed(self) -> None:
         """A box was clicked: the graph shows it at once."""
@@ -96,7 +95,7 @@ class VisibilityTool:
         return True
 
     def reset(self) -> None:
-        """Leaving the graph or closing the window while the panel is open counts as Cancel (nothing is redrawn)."""
+        """Leaving the graph or closing the window while the popup is open counts as Cancel (nothing is redrawn)."""
         if not self.active:
             return
 
@@ -105,10 +104,10 @@ class VisibilityTool:
         self._close()
 
     def _close(self) -> None:
-        panel = self._panel
-        self._panel = self._model = self._original = None
-        if panel is not None:
-            panel.dismiss()
+        popup = self._popup
+        self._popup = self._model = self._original = None
+        if popup is not None:
+            popup.dismiss()
 
     def _finish(self, keep: bool) -> None:
         model, original = self._model, self._original

@@ -22,7 +22,7 @@ class Activity(Enum):
     PICKING_AXES = auto()  # defining the axes, or choosing a new place for an axis point
     CHOOSING_OPERATING_POINT = auto()
     GRID_SESSION = auto()  # marking, moving or adding grid voltage tangents
-    EDITING_VISIBILITY = auto()  # the visibility panel is open
+    EDITING_VISIBILITY = auto()  # the visibility popup is open
 
 
 @dataclass(frozen=True)

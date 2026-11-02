@@ -44,11 +44,12 @@ and a background). They are in `Document.free_labels`, saved as the optional `la
 drawn by `OverlayRenderer.redraw` with `LabelRef(LabelKind.FREE, key=str(index))` so that hit-testing, dragging and the
 background menus work as for the other labels. They cannot be hidden, only deleted.
 
-## The visibility panel (`pcg/presentation/visibility_items.py`, `visibility_panel.py`, `visibility_tool.py`)
-- Graph > "Visibility..." (also in the general right-click menu, which is the Graph menu) replaces the whole side panel
-  (readout and instructions: `SidePanel.set_page`) by the visibility panel until it is closed. It is plain checkboxes
-  in a scroll area (no tree widget, so no collapse arrows), indented by what they belong to, with OK and Cancel pinned
-  below. Rows (`rows(tree)`): All (depth 0); the groups Axes, Electrical limits, DC load line, Grid voltage tangents
+## The visibility popup (`pcg/presentation/visibility_items.py`, `visibility_popup.py`, `visibility_tool.py`)
+- Graph > "Visibility..." (also in the general right-click menu, which is the Graph menu) opens the visibility popup: a
+  small non-modal popup (`VisibilityPopup`, an ordinary `QDialog` with the normal title bar, like the other popups) placed over the side panel (its left edge at the side panel's
+  left edge, its top at the side panel's top; the graph stays uncovered), sized to show every row (at most 80% of the screen's height; the
+  boxes scroll beyond that). The side panel keeps its readout. It is plain checkboxes in a scroll area (no tree widget,
+  so no collapse arrows), indented by what they belong to (rows `ROW_SPACING` = 2 px apart), with OK and Cancel pinned below (8 px margins; above them `BUTTONS_TOP_MARGIN` = 4 px, and the list has `LIST_BOTTOM_MARGIN` = 2 px below its last row; the popup's own layout spacing is 0; OK and Cancel are `BUTTON_SPACING` = 8 px apart). Its close button is Cancel. Rows (`rows(tree)`): All (depth 0); the groups Axes, Electrical limits, DC load line, Grid voltage tangents
   (1); the boxes (2), a label one level deeper (3) because it hangs on the item above it:
   - Axes: lines, numbers, labels, independent.
   - Electrical limits: each limit is one item (its line or curve), with "Label" below it.
@@ -61,10 +62,10 @@ background menus work as for the other labels. They cannot be hidden, only delet
   default.
 - It is live: every click calls `VisibilityTool._changed` (`VisibilityModel.apply` and a redraw). OK (or Enter) keeps it
   as one edit (`host.commit()`, no status message); Cancel, Esc, leaving the graph or closing the window (`reset`), or
-  no difference in the end, puts everything back (applying the model read before the panel opened) and makes no edit.
-  Closing brings the readout back and gives the keyboard to the graph view (`view.focus_view()`).
-- The panel may take the keyboard (the first enabled box gets it on opening; Tab moves between boxes, Space toggles);
-  its buttons do not take focus. The panel handles Esc / Enter itself; with the keyboard in the view, `GraphMode`
+  no difference in the end, puts everything back (applying the model read before the popup opened) and makes no edit.
+  Closing gives the keyboard to the graph view (`view.focus_view()`).
+- The popup may take the keyboard (the first enabled box gets it on opening; Tab moves between boxes, Space toggles);
+  its buttons do not take focus. The popup handles Esc / Enter itself; with the keyboard in the view, `GraphMode`
   does (`handle_escape` / `handle_enter`).
 - `Activity.EDITING_VISIBILITY` while it is open: the menus are limited to View, Help and Quit (so "Visibility..." is
   grayed), right-click menus and label dragging are off, file open / close is blocked, clicks and hover do nothing;

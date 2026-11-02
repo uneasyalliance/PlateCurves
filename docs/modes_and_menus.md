@@ -8,9 +8,9 @@
   available once an operating point exists (see `docs/operating_point.md`).
 - Menus are really added to / removed from the menu bar per mode (hiding top-level menus is unreliable;
   `AppMenus._refresh_menubar`, the rules are the mode's `menu_state()`): File always; Graph when a graph is open (its
-  items are rebuilt from the mode's `graph_menu_entries()` on every update: "Visibility..." (`GraphMode.edit_visibility`, the visibility panel in `docs/display_data.md`; "Define axes"
+  items are rebuilt from the mode's `graph_menu_entries()` on every update: "Visibility..." (`GraphMode.edit_visibility`, the visibility popup in `docs/display_data.md`; "Define axes"
   instead while there are no axes), then "Electrical limits..." (one item for all three; grayed out without axes),
-  then "Change all labels background"; showing and hiding is done in the visibility panel);
+  then "Change all labels background"; showing and hiding is done in the visibility popup);
   Load Line once the axes are defined; View when a file is open; Help always. Submenus use a disabled stand-in
   item to gray out reliably. "Delete DC load line" (Load Line menu and the load line's right-click menu) is one
   command.
@@ -83,7 +83,7 @@
     "Label background"; `LabelKind.FREE` with the index as key (`labels.free_label`, `free_index`). Drawn near black
     (`TEXT_LABEL_COLOR`, which the axis titles use too) in the usual label size; included in "Change all labels background".
   - Label menu: "Hide label" (not for the axis titles: their menu has "Hide axis labels" instead, which hides both
-    titles together, `toggle_axis_titles`; the visibility panel brings them back) and the submenu "Label
+    titles together, `toggle_axis_titles`; the visibility popup brings them back) and the submenu "Label
     background" (Opaque / Translucent / Transparent, current one checked) and the checkable "Border" (off by default; a
     thin black border around the label, `toggle_label_border`, `labels.border` / `set_border`). Commands
     `set_label_shown`, `toggle_label_shown`, `set_label_background`; `labels.py` reads and changes any label's display data by
