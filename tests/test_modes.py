@@ -1,4 +1,4 @@
-"""Tests of the modes (pcg/modes.py) with a fake host window: what each mode allows, the menus, the
+"""Tests of the modes (pcg/ui/tools/modes.py) with a fake host window: what each mode allows, the menus, the
 right-click menu entries, the pointer, Esc, and the commands."""
 import types
 from dataclasses import replace
@@ -7,17 +7,17 @@ from qt_stubs import FakeImage, PF, QMessageBox
 
 from helpers import limits, limit_text
 
-import pcg.modes as modes
+import pcg.ui.tools.modes as modes
 from pcg import STR
-from pcg.axis_calibration import AXIS_POINT_NAMES, AxisCalibration as AC
-from pcg.display import Background, Visibility
-from pcg.document import Document
-from pcg.electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE
-from pcg.labels import LOAD_LINE_LABEL, X_TITLE_LABEL, limit_label
-from pcg.load_line_model import GridTangent, LoadLine
-from pcg.modes import MenuState, mode_for
-from pcg.mode_id import ModeId
-from pcg.grid_tool import GridState
+from pcg.core.axis_calibration import AXIS_POINT_NAMES, AxisCalibration as AC
+from pcg.core.display import Background, Visibility
+from pcg.core.document import Document
+from pcg.core.electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE
+from pcg.core.labels import LOAD_LINE_LABEL, X_TITLE_LABEL, limit_label
+from pcg.core.load_line_model import GridTangent, LoadLine
+from pcg.ui.tools.modes import MenuState, mode_for
+from pcg.core.mode_id import ModeId
+from pcg.ui.tools.grid_tool import GridState
 
 S = ModeId
 Btn = QMessageBox.StandardButton

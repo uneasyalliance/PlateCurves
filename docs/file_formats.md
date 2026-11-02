@@ -16,7 +16,7 @@
 - Axes are required: `validate_document` rejects a file with no / null `axes` ("the file has no axis definitions"),
   and a graph without axes can't be saved (Save, Save As and Save as Template are grayed out). `GraphMode` itself works
   without axes (a freshly imported image has none).
-- Default folders (`pcg/data_paths.py`, Qt-free): `data/images`, `data/templates` and `data/graphs` in the folder that
+- Default folders (`pcg/core/data_paths.py`, Qt-free): `data/images`, `data/templates` and `data/graphs` in the folder that
   holds `plate_curve_grapher.py` (`APP_DIR`; not the shell's current directory). `image_path` is
   written as the bare file name when the file is directly in its default folder, else as a full path. Reading: a full
   path is used as it is, a bare name is looked up in the default folder of its kind, and a relative path with a folder
@@ -38,7 +38,7 @@
   differ from the default: the `*_visible` ones only when `false`, `border` only when `true`.
 - No older formats are read: a file with other keys is reported as invalid.
 - Required: `format`, `version`, `image_path`, `image_sha256`, `graph_type` (`triode_plate_curves` or
-  `pentode_plate_curves`, chosen when the image is imported; `pcg/graph_type.py`), `axes`. A pentode graph also has
+  `pentode_plate_curves`, chosen when the image is imported; `pcg/core/graph_type.py`), `axes`. A pentode graph also has
   `screen_grid_V` (a positive number, required); a triode graph has no such key (null is read as none; a number is an
   error). Everything else defaults to the
   fresh `Document()` value when missing: `max_power`, `max_voltage`, `max_current` (null = not defined, else an object:

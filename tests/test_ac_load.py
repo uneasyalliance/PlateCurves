@@ -1,5 +1,5 @@
-"""Tests of the AC load line: the numbers (pcg/ac_load.py), its geometry and loaded gain, the file form and checks, the
-commands (set, remove, removed with the operating point), the label, the visibility rows and the readout. No Qt."""
+"""Tests of the AC load line: the numbers (pcg/core/ac_load.py), its geometry and loaded gain, the file form and checks,
+the commands (set, remove, removed with the operating point), the label, the visibility rows and the readout. No Qt."""
 import json
 import types
 from dataclasses import replace
@@ -7,24 +7,24 @@ from dataclasses import replace
 from helpers import Checks
 from qt_stubs import FakeImage
 
-import pcg.load_line_tool as llt
-from pcg.graph_type import GraphType
+import pcg.ui.tools.load_line_tool as llt
+from pcg.core.graph_type import GraphType
 from pcg import STR
-from pcg.ac_load import AcLoad, plate_load_kohm, rac_kohm, swing
-from pcg.axis_calibration import AxisCalibration as AC
-from pcg.dialogs import NumbersAnswer
-from pcg.display import Background, ElementDisplay, Placement, Visibility
-from pcg.document import Document
-from pcg.file_validation import validate_document
-from pcg.filekinds import GRAPH_FILE
-from pcg.graph_data import graph_data_groups, readout_info
-from pcg.labels import AC_LOAD_LABEL, LOAD_LINE_LABEL, background, is_shown, name, placement, set_background
-from pcg.labels import set_placement, set_shown
-from pcg.load_line_model import GridTangent, LoadLine
-from pcg.mode_id import ModeId
-from pcg.modes import mode_for
-from pcg.tube_calc import loaded_gain, small_signal
-from pcg.visibility_items import KEY_AC_LABEL, KEY_AC_LINE, VisibilityModel, rows
+from pcg.core.ac_load import AcLoad, plate_load_kohm, rac_kohm, swing
+from pcg.core.axis_calibration import AxisCalibration as AC
+from pcg.ui.dialogs import NumbersAnswer
+from pcg.core.display import Background, ElementDisplay, Placement, Visibility
+from pcg.core.document import Document
+from pcg.core.file_validation import validate_document
+from pcg.core.filekinds import GRAPH_FILE
+from pcg.calc.graph_data import graph_data_groups, readout_info
+from pcg.core.labels import AC_LOAD_LABEL, LOAD_LINE_LABEL, background, is_shown, name, placement, set_background
+from pcg.core.labels import set_placement, set_shown
+from pcg.core.load_line_model import GridTangent, LoadLine
+from pcg.core.mode_id import ModeId
+from pcg.ui.tools.modes import mode_for
+from pcg.calc.tube_calc import loaded_gain, small_signal
+from pcg.calc.visibility_items import KEY_AC_LABEL, KEY_AC_LINE, VisibilityModel, rows
 
 check = Checks()
 cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)

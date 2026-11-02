@@ -1,4 +1,4 @@
-"""Tests of the small-signal values (pcg/tube_calc.py), their wording (STR.gain and friends) and their rows in the
+"""Tests of the small-signal values (pcg/calc/tube_calc.py), their wording (STR.gain and friends) and their rows in the
 readout. No Qt.
 
 The curves are an ideal triode with mu = 20 and rp = 10 kilohms: Ib = (Eb + 20 Ec) / 10 milliamps, so every curve has
@@ -7,11 +7,11 @@ import math
 
 from helpers import Checks
 from pcg import STR
-from pcg.axis_calibration import AxisCalibration as AC
-from pcg.document import Document
-from pcg.graph_data import graph_data_groups, readout_info
-from pcg.load_line_model import GridTangent, LoadLine
-from pcg.tube_calc import bracketing, small_signal
+from pcg.core.axis_calibration import AxisCalibration as AC
+from pcg.core.document import Document
+from pcg.calc.graph_data import graph_data_groups, readout_info
+from pcg.core.load_line_model import GridTangent, LoadLine
+from pcg.calc.tube_calc import bracketing, small_signal
 
 check = Checks()
 cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
@@ -184,7 +184,7 @@ check(set(readout_info(Document(axes=cal, load_line=line))) == {STR.READOUT_Ra, 
 check(set(readout_info(Document(load_line=line), operating_preview=140.0)) == {STR.READOUT_Ra, STR.READOUT_B_PLUS},
       "no axes: the same")
 check(readout_info(Document(axes=cal)) == {}, "no load line: none")
-from pcg.electrical_limits import DefinedLimit
+from pcg.core.electrical_limits import DefinedLimit
 limited = Document(axes=cal, limits={"power": DefinedLimit(value=12.5), "current": DefinedLimit(value=60.0)})
 check(readout_info(limited) == {
     "Max plate dissipation": STR.READOUT_INFO_LIMIT.format(name="max plate dissipation", noun="curve"),

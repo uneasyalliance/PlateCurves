@@ -1,4 +1,4 @@
-"""Tests of marking, moving, adding and removing grid tangents (pcg/grid_tool.py) through the Load Line
+"""Tests of marking, moving, adding and removing grid tangents (pcg/ui/tools/grid_tool.py) through the Load Line
 mode, with a fake host, view, popup and panel. The screen is the image, unzoomed (1 pixel = 1 image pixel)."""
 import math
 import types
@@ -9,15 +9,15 @@ from qt_stubs import PF, FakeImage  # noqa: F401  (installs the fake PySide6)
 from helpers import Checks
 
 from pcg import STR
-from pcg.grid_geometry import tangent_direction, tangent_length
-import pcg.gauge_geometry as gg
-import pcg.grid_tool as gt
-from pcg.dialogs import NumbersAnswer
-from pcg.axis_calibration import AxisCalibration as AC
-from pcg.document import Document
-from pcg.load_line_model import GridTangent, LoadLine
-from pcg.mode_id import ModeId
-from pcg.modes import mode_for
+from pcg.calc.grid_geometry import tangent_direction, tangent_length
+import pcg.calc.gauge_geometry as gg
+import pcg.ui.tools.grid_tool as gt
+from pcg.ui.dialogs import NumbersAnswer
+from pcg.core.axis_calibration import AxisCalibration as AC
+from pcg.core.document import Document
+from pcg.core.load_line_model import GridTangent, LoadLine
+from pcg.core.mode_id import ModeId
+from pcg.ui.tools.modes import mode_for
 
 check = Checks()
 cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400,

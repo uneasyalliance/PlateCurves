@@ -7,12 +7,12 @@ import tempfile
 
 from qt_stubs import FakeImage
 
-import pcg.main_window as mw
+import pcg.ui.main_window as mw
 from pcg import STR
-from pcg.dialogs import ChoiceAnswer
-from pcg.filekinds import IMAGE_FILE
-from pcg.graph_type import GraphType
-from pcg.mode_id import ModeId
+from pcg.ui.dialogs import ChoiceAnswer
+from pcg.core.filekinds import IMAGE_FILE
+from pcg.core.graph_type import GraphType
+from pcg.core.mode_id import ModeId
 
 mw.MainWindow._set_default_window = lambda self: None  # needs a real screen
 w = mw.MainWindow()

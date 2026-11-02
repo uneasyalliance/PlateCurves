@@ -1,5 +1,5 @@
 # Operating point (needs a load line)
-- `Document.load_line` is a `LoadLine` (`pcg/load_line_model.py`, Qt-free); its optional `operating_point_plate_V` is
+- `Document.load_line` is a `LoadLine` (`pcg/core/load_line_model.py`, Qt-free); its optional `operating_point_plate_V` is
   the plate voltage of the operating point (a plain number, None = no point; the user sees "Operating point").
   Principle: no redundant data, so the plate voltage alone places a point on the line and the current is computed
   (`LoadLine.current_at(plate_V)`); there is no point type with a (V, mA) pair. One per load line, so deleting the line
@@ -63,7 +63,7 @@
     or clearing it, brings the others back (a cleared box stays empty so that something new can be typed). OK is
     enabled only for a changed box with a valid value. Each box shows the range the grid tangents allow, in gray (e.g.
     "-4 V to -2.5 mV"); a value outside the range shows a red warning and OK is refused.
-    The Plate current box is always grayed on a constant current line. `pcg/operating_params.py` (Qt-free) finds the
+    The Plate current box is always grayed on a constant current line. `pcg/core/operating_params.py` (Qt-free) finds the
     plate voltage: Ib from `volts_at_ma`; Ec by inverting the piecewise-linear interpolation between adjacent
     tangents; Rk = -Ec / Ib by solving it per tangent segment (Rk rises steadily along the line, so there is one
     answer). Only the part between the outermost tangents is covered (their own values included); nothing is
@@ -87,7 +87,7 @@
   `docs/side_panel.md`), always present; the same text with the preview while picking. Hovering within `OPERATING_HIT_PIXELS` of the dot
   shows the tooltip `Operating point: ...`.
 
-## The AC load line (`pcg/ac_load.py`, Qt-free; `LoadLine.ac_load`)
+## The AC load line (`pcg/core/ac_load.py`, Qt-free; `LoadLine.ac_load`)
 - Capacitor-coupled stages only (no transformer coupling). It needs an operating point (the chosen one, or the
   calculated one of a line with a cathode resistor) and goes through it with the slope -1/Rac; no position is stored.
   Set with "Set AC Load Line" (the load RL in kilohms; for a line with Rk a second button says Rk is not bypassed),

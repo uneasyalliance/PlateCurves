@@ -73,7 +73,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
     the nested functions use are declared after them (they are looked up when the function
     is called). `tests/test_nested_first.py` checks this on `pcg/`.
 - **Type hints** on every function in `pcg/` (parameters and return, `-> None` included; `mypy.ini` enforces it), in the
-  `X | None` style (not `Optional`; ruff `UP007` / `UP045` enforce it). Shared shapes are in `pcg/aliases.py`: the aliases `Point`, `Anchor`, `JsonDict` and the `NamedTuple`s `Rect`, `Line`, `Segment`, `Directions`, `DataRange`. A group of values that travels together (a popup's answer, a loaded file, a table row's labels) is a `NamedTuple` defined next to the code that makes it, not a bare tuple. Qt-facing modules
+  `X | None` style (not `Optional`; ruff `UP007` / `UP045` enforce it). Shared shapes are in `pcg/core/aliases.py`: the aliases `Point`, `Anchor`, `JsonDict` and the `NamedTuple`s `Rect`, `Line`, `Segment`, `Directions`, `DataRange`. A group of values that travels together (a popup's answer, a loaded file, a table row's labels) is a `NamedTuple` defined next to the code that makes it, not a bare tuple. Qt-facing modules
   use `from __future__ import annotations` and import `MainWindow` / `GraphView` only under `TYPE_CHECKING`. An
   attribute that starts as `None` is declared (`self.step: int | None = None`); where code relies on a value being
   set, use a local `assert x is not None` rather than a cast.
@@ -107,7 +107,16 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   `pcg/STR/domain.py`; no other text or code writes a unit (`tests/test_strings.py` and the scan test check this).
 
 ## Structure (top to bottom)
-`plate_curve_grapher.py` -> `pcg.app.main()`. Modules in `pcg/`:
+`plate_curve_grapher.py` -> `pcg.ui.app.main()`. The code is in four packages under `pcg/` (and the wording in `pcg/STR/`):
+- `pcg/core/`: the data and its rules (document, axes, load line, limits, labels, file kinds and validation, shortcuts as
+  plain data, ...). No Qt; imports only `core`.
+- `pcg/calc/`: the calculations and the data of the readout, the geometry of the drawn things, the help rows, the
+  visibility model. No Qt; imports `core` and `calc` only.
+- `pcg/ui/`: everything that uses Qt (windows, menus, popups, overlay, side panel, files with images).
+- `pcg/ui/tools/`: the modes and the tools that act on the graph (axis, grid tangents, load line, visibility, label and
+  operating point drags). They use `ui` and `ui` uses them.
+`tests/test_layers.py` enforces the direction (`core` -> nothing, `calc` -> `core`, nothing in `core` or `calc` loads
+Qt, and no module sits directly in `pcg/`). New modules go in one of these. Modules in `pcg/`:
 - Qt-free (tested without PySide6): `constants`, `mode_id` (ModeId enum: EMPTY, GRAPH), `idle_hint` (the hint for what to do next), `activity` (`Activity`, `AllowedOperations`, `allowed_operations`: what may be done now), `data_paths` (the default data folders and the short form of paths in files), `filekinds` (FileKind table,
   `kind_for_path`), `axis_calibration` (`axis_directions`, `AxisCalibration` with `with_origin_at` /
   `with_x_end_at` / `with_y_end_at`, `nearest_axis_point`, `axes_acceptable`), `electrical_limits` (the

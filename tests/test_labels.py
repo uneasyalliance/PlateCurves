@@ -1,19 +1,19 @@
-"""Tests of the label references (pcg/labels.py) and of finding the limit curve or line under a pointer
-(pcg/limit_geometry.py). No Qt."""
+"""Tests of the label references (pcg/core/labels.py) and of finding the limit curve or line under a pointer
+(pcg/calc/limit_geometry.py). No Qt."""
 import sys
 from dataclasses import replace
 
 from helpers import limits
 from pcg import STR
-from pcg.axis_calibration import AxisCalibration as AC
-from pcg.display import Background, ElementDisplay, LabelDisplay, Placement, Visibility
-from pcg.document import Document
-from pcg.electrical_limits import CURRENT, POWER, VOLTAGE, DefinedLimit
-from pcg.labels import (
+from pcg.core.axis_calibration import AxisCalibration as AC
+from pcg.core.display import Background, ElementDisplay, LabelDisplay, Placement, Visibility
+from pcg.core.document import Document
+from pcg.core.electrical_limits import CURRENT, POWER, VOLTAGE, DefinedLimit
+from pcg.core.labels import (
     LOAD_LINE_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL, LabelKind, LabelRef, can_hide, is_shown, limit_label,
     name, placement, set_background, set_placement, set_shown)
-from pcg.limit_geometry import limit_segments, nearest_limit
-from pcg.load_line_model import LoadLine
+from pcg.calc.limit_geometry import limit_segments, nearest_limit
+from pcg.core.load_line_model import LoadLine
 
 cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
 

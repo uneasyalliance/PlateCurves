@@ -1,4 +1,4 @@
-"""Tests of the electrical limits (pcg/electrical_limits.py): the table, the off-the-graph check, and how
+"""Tests of the electrical limits (pcg/core/electrical_limits.py): the table, the off-the-graph check, and how
 the limits are saved, loaded and validated. No Qt."""
 import os
 import sys
@@ -6,14 +6,14 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from helpers import limits, limit_text  # noqa: E402
-from pcg.graph_type import GraphType
+from pcg.core.graph_type import GraphType
 from pcg import STR  # noqa: E402
-from pcg.axis_calibration import AxisCalibration as AC  # noqa: E402
-from pcg.display import Background, ElementDisplay, Placement, Visibility  # noqa: E402
-from pcg.document import Document  # noqa: E402
-from pcg.electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE, DefinedLimit  # noqa: E402
-from pcg.file_validation import validate_document  # noqa: E402
-from pcg.filekinds import GRAPH_FILE, TEMPLATE_FILE  # noqa: E402
+from pcg.core.axis_calibration import AxisCalibration as AC  # noqa: E402
+from pcg.core.display import Background, ElementDisplay, Placement, Visibility  # noqa: E402
+from pcg.core.document import Document  # noqa: E402
+from pcg.core.electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE, DefinedLimit  # noqa: E402
+from pcg.core.file_validation import validate_document  # noqa: E402
+from pcg.core.filekinds import GRAPH_FILE, TEMPLATE_FILE  # noqa: E402
 
 assert "PySide6" not in sys.modules
 

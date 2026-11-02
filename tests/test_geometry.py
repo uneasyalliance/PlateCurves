@@ -5,7 +5,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from pcg import geometry  # noqa: E402
+from pcg.core import geometry  # noqa: E402
 
 
 def close(a, b, tol=1e-9):
@@ -44,7 +44,7 @@ assert close(d(point=(0, 10), start=(0, 0), end=(10, 10)), 10 / 2 ** 0.5)  # a s
 print("geometry: ok")
 
 # typed numbers: at most 3 significant figures
-from pcg.geometry import significant_digits, typed_number_allowed  # noqa: E402
+from pcg.core.geometry import significant_digits, typed_number_allowed  # noqa: E402
 
 assert [significant_digits(t) for t in ("0.0123", "12.3", "123", "1230", "100.5", "-0.50", "0", "1200.0")] == \
     [3, 3, 3, 3, 4, 1, 0, 2]

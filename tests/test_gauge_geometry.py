@@ -4,8 +4,8 @@ import math
 
 from helpers import Checks
 
-import pcg.gauge_geometry as gg
-from pcg.axis_calibration import AxisCalibration as AC
+import pcg.calc.gauge_geometry as gg
+from pcg.core.axis_calibration import AxisCalibration as AC
 
 check = Checks()
 CALIBRATIONS = {

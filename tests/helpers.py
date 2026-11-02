@@ -5,8 +5,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from pcg import STR  # noqa: E402
-from pcg.display import ElementDisplay, Visibility  # noqa: E402
-from pcg.electrical_limits import DefinedLimit  # noqa: E402
+from pcg.core.display import ElementDisplay, Visibility  # noqa: E402
+from pcg.core.electrical_limits import DefinedLimit  # noqa: E402
 
 
 def limits(power=None, voltage=None, current=None, hidden=()):

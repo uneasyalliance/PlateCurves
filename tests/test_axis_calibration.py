@@ -7,7 +7,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from pcg.axis_calibration import (  # noqa: E402
+from pcg.core.axis_calibration import (  # noqa: E402
     AxisCalibration as AC,
     axes_acceptable,
     axis_directions,

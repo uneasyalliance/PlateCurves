@@ -21,7 +21,7 @@
     rows changed. The groups and tables use `QSizePolicy.Ignored` horizontally, so the panel's width rules and a long
     value can't push the right-aligned numbers and icons sideways. The readout has the same margin on both sides (`READOUT_SIDE_MARGIN`, 32 px; the
     panel is not widened for it): the longest row ("Small-signal gain" with its value and icon) needs the room.
-    **Info icons** (`pcg/info_icon.py`): every value has a small circled "i" (`InfoIcon`, painted by hand, not a glyph,
+    **Info icons** (`pcg/ui/info_icon.py`): every value has a small circled "i" (`InfoIcon`, painted by hand, not a glyph,
     light gray, `ICON_COLOR`, its own definition) in the third column. Clicking opens an `InfoPopup` (a Qt popup
     window, so a click elsewhere closes it): the row's name in bold and the explanation. A value the user entered or
     picked (the limits, Ra, B+, Constant current, Eb) says where it comes from; a calculated one (Ib and the Small-Signal

@@ -1,17 +1,17 @@
-"""Tests of the DC load line commands: the tool itself (pcg/load_line_tool.py) with a fake host, and
+"""Tests of the DC load line commands: the tool itself (pcg/ui/tools/load_line_tool.py) with a fake host, and
 drawing through the graph mode."""
 import types
 
 from qt_stubs import FakeImage, PF
 
-import pcg.load_line_tool as llt
-from pcg.dialogs import OneOfAnswer
+import pcg.ui.tools.load_line_tool as llt
+from pcg.ui.dialogs import OneOfAnswer
 from pcg import STR
-from pcg.axis_calibration import AxisCalibration as AC
-from pcg.document import Document
-from pcg.load_line_model import GridTangent, LoadLine
-from pcg.modes import mode_for
-from pcg.mode_id import ModeId
+from pcg.core.axis_calibration import AxisCalibration as AC
+from pcg.core.document import Document
+from pcg.core.load_line_model import GridTangent, LoadLine
+from pcg.ui.tools.modes import mode_for
+from pcg.core.mode_id import ModeId
 
 S = ModeId
 cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)

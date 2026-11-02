@@ -1,4 +1,4 @@
-# Display data (`pcg/display.py`, Qt-free)
+# Display data (`pcg/core/display.py`, Qt-free)
 - How things are shown is stored with the thing it belongs to, never in separate flags on the document, so invalid
   combinations (a label shown without its element) cannot be represented.
 - `Placement(dx_px, dy_px, background, border)`: a label's offset (image pixels) from where it would go by default, so a moved label
@@ -37,14 +37,14 @@
   `mode.can_edit_labels()` (image shown, not picking), not while the view animates or Space-panning. The right-click
   menu is ignored while a drag is active. `GraphView` forwards the left button events through `view.label_drag` (and, before it, `view.operating_drag`: the operating point's dot, see `docs/operating_point.md`).
 
-## The user's own labels (`pcg/free_label.py`)
+## The user's own labels (`pcg/core/free_label.py`)
 `FreeLabel(text, x, y, placement)`: text of several lines the user added with "Add label here..." (right-click, see
 `docs/modes_and_menus.md`), at the image position (x, y) of its top-left corner, with the usual `Placement` (a drag offset
 and a background). They are in `Document.free_labels`, saved as the optional `labels` list (`docs/file_formats.md`),
 drawn by `OverlayRenderer.redraw` with `LabelRef(LabelKind.FREE, key=str(index))` so that hit-testing, dragging and the
 background menus work as for the other labels. They cannot be hidden, only deleted.
 
-## The visibility panel (`pcg/visibility_items.py`, `visibility_panel.py`, `visibility_tool.py`)
+## The visibility panel (`pcg/calc/visibility_items.py`, `visibility_panel.py`, `visibility_tool.py`)
 - Graph > "Visibility..." (also in the general right-click menu, which is the Graph menu) replaces the whole side panel
   (readout and instructions: `SidePanel.set_page`) by the visibility panel until it is closed. It is plain checkboxes
   in a scroll area (no tree widget, so no collapse arrows), indented by what they belong to, with OK and Cancel pinned

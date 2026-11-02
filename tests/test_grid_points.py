@@ -9,16 +9,16 @@ from qt_stubs import FakeImage  # noqa: F401  (installs the fake PySide6 for the
 
 from helpers import Checks
 
-import pcg.grid_geometry as geometry
-import pcg.grid_rules as rules
-from pcg.graph_type import GraphType
+import pcg.calc.grid_geometry as geometry
+import pcg.core.grid_rules as rules
+from pcg.core.graph_type import GraphType
 from pcg import STR
-from pcg.axis_calibration import AxisCalibration as AC
-from pcg.document import Document
-from pcg.file_validation import validate_document
-from pcg.filekinds import GRAPH_FILE
-from pcg.load_line_model import GridTangent, LoadLine
-from pcg.load_line_tool import LoadLineTool
+from pcg.core.axis_calibration import AxisCalibration as AC
+from pcg.core.document import Document
+from pcg.core.file_validation import validate_document
+from pcg.core.filekinds import GRAPH_FILE
+from pcg.core.load_line_model import GridTangent, LoadLine
+from pcg.ui.tools.load_line_tool import LoadLineTool
 
 check = Checks()
 cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)

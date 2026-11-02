@@ -1,4 +1,4 @@
-"""Tests of the axis tool (pcg/axis_tool.py) with a fake window, view and scene: defining the
+"""Tests of the axis tool (pcg/ui/tools/axis_tool.py) with a fake window, view and scene: defining the
 axes by clicking (snap guide, minimum length), editing the values of a point, choosing a new
 position for a point, and the circle shown near a point."""
 import math
@@ -7,10 +7,10 @@ from dataclasses import replace
 
 from qt_stubs import MSGS, FakeItem, FakeScene, FakeImage, PF, close  # noqa: F401
 
-import pcg.axis_tool as at
+import pcg.ui.tools.axis_tool as at
 from pcg import STR
-from pcg.axis_calibration import AxisCalibration as AC, axis_directions
-from pcg.document import Document
+from pcg.core.axis_calibration import AxisCalibration as AC, axis_directions
+from pcg.core.document import Document
 
 level = AC(origin_x_px=50, origin_y_px=400, angle_deg=0, x_len_px=300, y_len_px=350, x0_V=0, y0_mA=0, x1_V=300,
         y1_mA=50)

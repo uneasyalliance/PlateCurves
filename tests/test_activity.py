@@ -1,13 +1,13 @@
-"""Table test of what may be done (pcg/activity.py): the document's facts and what is underway give
+"""Table test of what may be done (pcg/core/activity.py): the document's facts and what is underway give
 `AllowedOperations`. No Qt."""
 from dataclasses import replace
 
 from helpers import Checks
 from pcg import STR
-from pcg.activity import Activity, AllowedOperations, allowed_operations
-from pcg.axis_calibration import AxisCalibration as AC
-from pcg.document import Document
-from pcg.load_line_model import GridTangent, LoadLine
+from pcg.core.activity import Activity, AllowedOperations, allowed_operations
+from pcg.core.axis_calibration import AxisCalibration as AC
+from pcg.core.document import Document
+from pcg.core.load_line_model import GridTangent, LoadLine
 
 check = Checks()
 cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)

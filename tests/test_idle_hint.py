@@ -1,10 +1,11 @@
-"""Tests of the hint for what to do next (pcg/idle_hint.py): it follows what the document has, not a stage. No Qt."""
+"""Tests of the hint for what to do next (pcg/calc/idle_hint.py): it follows what the document has, not a stage.
+No Qt."""
 from helpers import Checks, limits
 from pcg import STR
-from pcg.axis_calibration import AxisCalibration as AC
-from pcg.document import Document
-from pcg.idle_hint import idle_hint
-from pcg.load_line_model import GridTangent, LoadLine
+from pcg.core.axis_calibration import AxisCalibration as AC
+from pcg.core.document import Document
+from pcg.calc.idle_hint import idle_hint
+from pcg.core.load_line_model import GridTangent, LoadLine
 
 check = Checks()
 cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)

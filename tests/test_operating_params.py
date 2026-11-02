@@ -2,9 +2,9 @@
 import math
 
 from helpers import Checks
-from pcg.load_line_model import GridTangent, LoadLine
-from pcg.operating_params import Parameter, available, plate_V_for, possible_span, rk_too_small, value_range
-from pcg.tube_calc import small_signal
+from pcg.core.load_line_model import GridTangent, LoadLine
+from pcg.core.operating_params import Parameter, available, plate_V_for, possible_span, rk_too_small, value_range
+from pcg.calc.tube_calc import small_signal
 
 check = Checks()
 Rk, Ib, Ec = Parameter.CATHODE_RESISTOR, Parameter.PLATE_CURRENT, Parameter.GRID_VOLTAGE
@@ -50,7 +50,7 @@ check(value_range(level, Ib) is None and plate_V_for(level, Ib, 5.0) is None, "n
 check(plate_V_for(level, Ec, -4.0) == 180.0 and math.isclose(plate_V_for(level, Rk, 0.8), 180.0), "level line")
 
 # a grid voltage that is not negative is refused: the tangents run up to 0 V
-from pcg.operating_params import first_allowed_V, nearest_allowed, refused, zero_grid_V  # noqa: E402
+from pcg.core.operating_params import first_allowed_V, nearest_allowed, refused, zero_grid_V  # noqa: E402
 
 zero = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
 zero.grid_tangents = [GridTangent(grid_V=1.0, plate_V=100.0, slope_mA_per_V=0.1),

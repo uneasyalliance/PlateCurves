@@ -6,13 +6,13 @@ from dataclasses import replace
 from helpers import Checks
 
 from pcg import STR
-from pcg.ac_load import AcLoad
-from pcg.axis_calibration import AxisCalibration as AC
-from pcg.document import Document
-from pcg.graph_data import graph_data_groups, readout_info
-from pcg.graph_type import GraphType
-from pcg.load_line_model import GridTangent, LoadLine
-from pcg.tube_calc import loaded_gain, small_signal
+from pcg.core.ac_load import AcLoad
+from pcg.core.axis_calibration import AxisCalibration as AC
+from pcg.core.document import Document
+from pcg.calc.graph_data import graph_data_groups, readout_info
+from pcg.core.graph_type import GraphType
+from pcg.core.load_line_model import GridTangent, LoadLine
+from pcg.calc.tube_calc import loaded_gain, small_signal
 
 check = Checks()
 cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)

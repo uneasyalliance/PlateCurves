@@ -1,4 +1,4 @@
-"""Tests of MainWindow's own logic (pcg/main_window.py) with the Qt parts faked: modes, saving and
+"""Tests of MainWindow's own logic (pcg/ui/main_window.py) with the Qt parts faked: modes, saving and
 opening, the window title, the load line commands, the right-click menu and the pointer readout."""
 import json
 import os
@@ -9,19 +9,19 @@ from dataclasses import replace
 from helpers import limits
 from qt_stubs import MSGS, FakeImage, PF, QFileDialog, QMessageBox
 
-import pcg.main_window as mw
+import pcg.ui.main_window as mw
 from pcg import STR
-from pcg.axis_calibration import AxisCalibration as AC
-from pcg.load_line_model import LoadLine
-from pcg.dialogs import ChoiceAnswer
-from pcg.document import Document
-from pcg.graph_data import Group
-from pcg.graph_type import GraphType
-from pcg.filekinds import GRAPH_FILE, IMAGE_FILE, TEMPLATE_FILE
-import pcg.modes as modes
-from pcg.electrical_limits import CURRENT, POWER, VOLTAGE
-from pcg.modes import mode_for
-from pcg.mode_id import ModeId
+from pcg.core.axis_calibration import AxisCalibration as AC
+from pcg.core.load_line_model import LoadLine
+from pcg.ui.dialogs import ChoiceAnswer
+from pcg.core.document import Document
+from pcg.calc.graph_data import Group
+from pcg.core.graph_type import GraphType
+from pcg.core.filekinds import GRAPH_FILE, IMAGE_FILE, TEMPLATE_FILE
+import pcg.ui.tools.modes as modes
+from pcg.core.electrical_limits import CURRENT, POWER, VOLTAGE
+from pcg.ui.tools.modes import mode_for
+from pcg.core.mode_id import ModeId
 
 S = ModeId
 Btn = QMessageBox.StandardButton
@@ -366,7 +366,7 @@ def menu(mode_id, axes, pw=False, at=(200, 200), axes_visible=True, power_visibl
     w.f.axis_tool.picking = picking
     near = None
     if axes is not None:
-        from pcg.axis_calibration import nearest_axis_point
+        from pcg.core.axis_calibration import nearest_axis_point
         near = nearest_axis_point(points=axes.axis_points(), x=at[0], y=at[1], radius=24.5)
     w.f.axis_tool.axis_point_near = lambda pos: near
     Menu.last = None

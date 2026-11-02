@@ -18,7 +18,7 @@ Mouse and keyboard: see the Help menu (the text depends on the platform it is ru
 
 The program is the package in the pcg folder next to this file; this file only starts it.
 """
-from pcg.app import main
+from pcg.ui.app import main
 
 if __name__ == "__main__":
     main()

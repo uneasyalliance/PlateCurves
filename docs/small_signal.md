@@ -1,4 +1,4 @@
-# Small-signal values at the operating point (`pcg/tube_calc.py`, Qt-free)
+# Small-signal values at the operating point (`pcg/calc/tube_calc.py`, Qt-free)
 Shown in the readout as the group "Small-Signal Values" (after Operating Point) whenever the operating point is between
 two grid voltage tangents (`grid_rules.operating_between`; no extrapolation, user's decision). Following the choosing
 of the operating point, the values follow the preview too (`graph_data_groups(operating_preview=)`).
@@ -18,7 +18,7 @@ t = (Eb - plate_V0) / (plate_V1 - plate_V0):
 - Ec = grid_V0 + t (grid_V1 - grid_V0)
 - Rk = -Ec / Ib, Ib = the load line's current at Eb (the "cathode resistor" of self-bias); "—" unless Ec is below zero (operating points at or above 0 V grid are refused, but a loaded file may have one)
   and Ib above. Row "Rk" comes right after Ec. The operating point can also be set from a value of Rk, Ib or Ec
-  (`docs/operating_point.md`, `pcg/operating_params.py`).
+  (`docs/operating_point.md`, `pcg/core/operating_params.py`).
 - rp = 1 / (slope0 + t (slope1 - slope0)) in kilohms (the slopes are in mA/V); "—" if the slope is not positive
 - gm = (I0 - I1) / (grid_V0 - grid_V1), Ik = the plate current of curve k at Eb, from its tangent line:
   `load_line.current_at(plate_Vk) + slopek (Eb - plate_Vk)`

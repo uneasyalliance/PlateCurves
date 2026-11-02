@@ -1,10 +1,10 @@
 """The units a value is shown in (STR.scaled and friends): 1 to 1000 of the best unit. No Qt."""
 from helpers import Checks
 from pcg import STR
-from pcg.axis_calibration import AxisCalibration as AC
-from pcg.document import Document
-from pcg.graph_data import graph_data_groups, readout_info
-from pcg.load_line_model import GridTangent, LoadLine
+from pcg.core.axis_calibration import AxisCalibration as AC
+from pcg.core.document import Document
+from pcg.calc.graph_data import graph_data_groups, readout_info
+from pcg.core.load_line_model import GridTangent, LoadLine
 
 check = Checks()
 V, MA, KOHM, W, GM = STR.UNIT_VOLT, STR.UNIT_MILLIAMP, STR.UNIT_KILOHM, STR.UNIT_WATT, STR.UNIT_mA_PER_V

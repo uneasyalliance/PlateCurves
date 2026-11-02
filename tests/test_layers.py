@@ -1,0 +1,80 @@
+"""The direction of the imports between the packages of pcg: core (the data and its rules) imports nothing but itself,
+calc (the calculations and the readout's data) imports core and itself, ui (everything that uses Qt, and ui/tools, its
+tools and modes) may import all of them. Neither core nor calc touches Qt, directly or through another module. No Qt."""
+import ast
+import os
+import subprocess
+import sys
+
+from helpers import Checks
+
+check = Checks()
+root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pcg")
+ALLOWED = {"core": {"core"}, "calc": {"core", "calc"}}
+
+
+def package_of(path):
+    """('core',), ('ui', 'tools'), ... for a file under pcg; () for a file directly in pcg."""
+    folder = os.path.relpath(os.path.dirname(path), root)
+    return () if folder == "." else tuple(folder.split(os.sep))
+
+
+def imported_packages(path):
+    """The pcg packages (core, calc, ui) that a file imports from, and whether it imports PySide6."""
+    parts = package_of(path)
+    tree = ast.parse(open(path).read())
+    found, qt = set(), False
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            if node.level == 0:
+                name = node.module or ""
+                qt = qt or name.split(".")[0] == "PySide6"
+                if name.startswith("pcg."):
+                    found.add(name.split(".")[1])
+            else:
+                depth = len(parts) - (node.level - 1)  # how many names of the file's own package path are kept
+                base = list(parts[:depth]) + (node.module.split(".") if node.module else [])
+                if base:
+                    found.add(base[0])
+                elif node.module is None:
+                    found.update(a.name for a in node.names)
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                qt = qt or alias.name.split(".")[0] == "PySide6"
+                if alias.name.startswith("pcg."):
+                    found.add(alias.name.split(".")[1])
+    return found, qt
+
+
+# ---- every file has its place: only __init__ sits directly in pcg
+loose = [f for f in os.listdir(root) if f.endswith(".py") and f != "__init__.py"]
+check(not loose, f"files directly in pcg (put them in core, calc or ui): {loose}")
+
+# ---- the imports go the allowed way
+for package, allowed in ALLOWED.items():
+    folder = os.path.join(root, package)
+    for name in sorted(os.listdir(folder)):
+        if not name.endswith(".py"):
+            continue
+
+        found, qt = imported_packages(os.path.join(folder, name))
+        others = found - allowed - {"STR"}
+        check(not others, f"pcg/{package}/{name} imports from {sorted(others)}, but may only use {sorted(allowed)}")
+        check(not qt, f"pcg/{package}/{name} imports PySide6")
+
+# ---- and really: loading all of core and calc brings no Qt in
+modules = []
+for package in ALLOWED:
+    for name in sorted(os.listdir(os.path.join(root, package))):
+        if name.endswith(".py") and name != "__init__.py":
+            modules.append(f"pcg.{package}.{name[:-3]}")
+
+script = "import sys, importlib\nfor m in %r: importlib.import_module(m)\nprint('PySide6' in sys.modules)" % modules
+result = subprocess.run(
+    [sys.executable, "-c", script],
+    cwd=os.path.dirname(root), capture_output=True, text=True,
+    env={**os.environ, "PYTHONPATH": os.path.dirname(root)})
+loaded_qt = result.stdout.strip() != "False"
+check(result.returncode == 0 and not loaded_qt, f"core and calc load Qt: {result.stdout} {result.stderr}")
+
+check.finish()

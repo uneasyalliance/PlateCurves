@@ -1,5 +1,5 @@
-"""Tests of the file functions (pcg/files.py), the recent files list (pcg/recent.py) and the menu
-rules (pcg/menus.py), with real files in a temporary folder and fake Qt."""
+"""Tests of the file functions (pcg/ui/files.py), the recent files list (pcg/ui/recent.py) and the menu
+rules (pcg/ui/menus.py), with real files in a temporary folder and fake Qt."""
 import json
 import os
 import tempfile
@@ -10,22 +10,22 @@ from qt_stubs import MSGS, FakeImage, QFileDialog, QMessageBox
 
 from helpers import limits
 
-from pcg.graph_type import GraphType
+from pcg.core.graph_type import GraphType
 from pcg import STR
-import pcg.files as files
-import pcg.menus as menus
-import pcg.recent as recent
-from pcg.axis_calibration import AxisCalibration as AC
-from pcg.document import Document, file_sha256
-from pcg.electrical_limits import POWER
-from pcg.filekinds import GRAPH_FILE, TEMPLATE_FILE
-from pcg.load_line_model import GridTangent, LoadLine
-from pcg.modes import MenuEntry, MenuState, mode_for
-from pcg.mode_id import ModeId
+import pcg.ui.files as files
+import pcg.ui.menus as menus
+import pcg.ui.recent as recent
+from pcg.core.axis_calibration import AxisCalibration as AC
+from pcg.core.document import Document, file_sha256
+from pcg.core.electrical_limits import POWER
+from pcg.core.filekinds import GRAPH_FILE, TEMPLATE_FILE
+from pcg.core.load_line_model import GridTangent, LoadLine
+from pcg.ui.tools.modes import MenuEntry, MenuState, mode_for
+from pcg.core.mode_id import ModeId
 
 Btn = QMessageBox.StandardButton
 tmp = tempfile.mkdtemp()
-import pcg.data_paths as data_paths  # noqa: E402
+import pcg.core.data_paths as data_paths  # noqa: E402
 
 data_paths.APP_DIR = tmp  # (the default folders are made under the temporary folder, not in the project)
 cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=2.5, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)

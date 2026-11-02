@@ -1,4 +1,4 @@
-"""Tests of the display data (pcg/display.py): the three visibility states, placements and their saved form.
+"""Tests of the display data (pcg/core/display.py): the three visibility states, placements and their saved form.
 No Qt."""
 import json
 import os
@@ -6,7 +6,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from pcg.display import Background, ElementDisplay, LabelDisplay, Placement, Visibility  # noqa: E402
+from pcg.core.display import Background, ElementDisplay, LabelDisplay, Placement, Visibility  # noqa: E402
 
 # the three states of an element with a label (a label can't be shown without its element)
 assert [(v.element_shown(), v.label_shown()) for v in Visibility] == [(True, True), (True, False), (False, False)]

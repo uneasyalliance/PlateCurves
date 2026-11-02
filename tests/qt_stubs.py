@@ -3,7 +3,7 @@
 Import this module before anything from `pcg` that needs Qt. It puts fake PySide6 modules in
 sys.modules, whatever is installed, and adds the project folder to the import path. A fake Qt
 class accepts anything and does nothing; the tests replace the few names whose behavior they need
-(for example `pcg.axis_tool.ask_numbers`, or the item classes the code draws with).
+(for example `pcg.ui.tools.axis_tool.ask_numbers`, or the item classes the code draws with).
 
 The modules that need no Qt (constants, axis_calibration, document, file_validation, geometry) can be
 imported without this file; the Qt-free tests do that to check that they stay Qt-free.

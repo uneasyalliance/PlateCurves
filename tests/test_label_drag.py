@@ -1,12 +1,12 @@
-"""Tests of the press-and-hold label drag (pcg/label_drag.py) with a fake timer, window, view and scene."""
+"""Tests of the press-and-hold label drag (pcg/ui/tools/label_drag.py) with a fake timer, window, view and scene."""
 from qt_stubs import close  # noqa: F401  (installs the fake PySide6)
 
-import pcg.label_drag as ld
-from pcg import labels
-from pcg.display import Background, Placement
-from pcg.document import Document
-from pcg.labels import LOAD_LINE_LABEL, LabelRef
-from pcg.load_line_model import LoadLine
+import pcg.ui.tools.label_drag as ld
+from pcg.core import labels
+from pcg.core.display import Background, Placement
+from pcg.core.document import Document
+from pcg.core.labels import LOAD_LINE_LABEL, LabelRef
+from pcg.core.load_line_model import LoadLine
 
 
 class Rect:

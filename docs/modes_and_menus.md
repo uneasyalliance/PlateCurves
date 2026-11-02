@@ -23,7 +23,7 @@
   a changed freshly imported image is also "(Untitled)" (`GraphMode.document_modified`). Save writes silently once
   the file has a name; Save As warns before replacing an existing file. Closing or quitting with unsaved changes asks
   first (Save / Discard / Cancel); drawing a load line never asks anything.
-- Activity (`pcg/activity.py`, Qt-free): `Activity` is IDLE, PICKING_AXES, CHOOSING_OPERATING_POINT, GRID_SESSION or
+- Activity (`pcg/core/activity.py`, Qt-free): `Activity` is IDLE, PICKING_AXES, CHOOSING_OPERATING_POINT, GRID_SESSION or
   EDITING_VISIBILITY;
   `GraphMode.activity()` computes it from the tools (nothing is stored twice). `allowed_operations(doc, image_open,
   activity)` returns the frozen `AllowedOperations` (open_files, save, close, define_axes, edit_axis_points,

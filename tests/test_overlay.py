@@ -1,4 +1,4 @@
-"""Tests of the overlay renderer (pcg/overlay.py) with fake graphics items: what gets drawn for the
+"""Tests of the overlay renderer (pcg/ui/overlay.py) with fake graphics items: what gets drawn for the
 axes, the max power curve and the load line, on level, tilted, rotated and mirrored scans."""
 
 from qt_stubs import FakeItem, FakeImage, FakeScene, PF, close
@@ -8,12 +8,12 @@ from dataclasses import replace
 
 from helpers import limits
 
-import pcg.overlay as ov
-from pcg.axis_calibration import AxisCalibration as AC
+import pcg.ui.overlay as ov
+from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg import STR
-from pcg.document import Document
-from pcg.graph_type import GraphType
-from pcg.load_line_model import GridTangent, LoadLine
+from pcg.core.document import Document
+from pcg.core.graph_type import GraphType
+from pcg.core.load_line_model import GridTangent, LoadLine
 
 
 def tag_v(volts):
@@ -357,8 +357,8 @@ assert r._items == []
 print("redraw: ok")
 
 # ---------------------------------------------------------------- labels: offsets, backgrounds, visibility
-from pcg.display import Background, ElementDisplay, LabelDisplay, Placement, Visibility  # noqa: E402
-from pcg.electrical_limits import DefinedLimit  # noqa: E402
+from pcg.core.display import Background, ElementDisplay, LabelDisplay, Placement, Visibility  # noqa: E402
+from pcg.core.electrical_limits import DefinedLimit  # noqa: E402
 
 
 def texts_drawn(doc, preview=None, fit=1.0):
@@ -443,7 +443,7 @@ assert reading not in texts_drawn(doc) and not any(t.startswith("Vp") for t in t
 print("labels: ok")
 
 # finding the label under a scene position (for the right-click menu)
-from pcg.labels import LOAD_LINE_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL, limit_label  # noqa: E402
+from pcg.core.labels import LOAD_LINE_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL, limit_label  # noqa: E402
 
 line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0)
 line.operating_point_plate_V = 200.0
@@ -483,8 +483,8 @@ assert r.label_geometry(limit_label("voltage")) is None  # not drawn
 print("label hit test: ok")
 
 # the user's own labels: drawn where they were put (moved by their offset), found by the pointer
-from pcg.free_label import FreeLabel  # noqa: E402
-from pcg.labels import free_label  # noqa: E402
+from pcg.core.free_label import FreeLabel  # noqa: E402
+from pcg.core.labels import free_label  # noqa: E402
 
 doc = Document(axes=level, free_labels=[FreeLabel(text="Class A", x_px=150.0, y_px=60.0),
                                          FreeLabel(text="B", x_px=200.0, y_px=90.0, placement=Placement(dx_px=7.0,
@@ -497,8 +497,8 @@ assert default == (200.0, 90.0) and item.pos == (207.0, 93.0)
 print("free labels: ok")
 
 # grid voltage tangents and labels, and the operating dot (drawn while they are marked too)
-from pcg.gauge_geometry import Gauge
-from pcg.grid_geometry import tangent_direction, tangent_length
+from pcg.calc.gauge_geometry import Gauge
+from pcg.calc.grid_geometry import tangent_direction, tangent_length
 
 LENGTH = tangent_length(r.image.height())  # (8% of the image height, in image pixels)
 

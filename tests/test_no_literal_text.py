@@ -45,10 +45,17 @@ def literals(node: ast.AST) -> list[ast.AST]:
     return found
 
 
-for file in sorted(os.listdir(root)):
-    if not file.endswith(".py"):
-        continue
-    with open(os.path.join(root, file), encoding="utf-8") as f:
+def python_files():
+    """The file names (as the exceptions name them) and paths of all the code under pcg, but for the wording (STR)."""
+    found = []
+    for folder, folders, names in os.walk(root):
+        folders[:] = [d for d in folders if d not in ("STR", "__pycache__")]
+        found += [(n, os.path.join(folder, n)) for n in names if n.endswith(".py")]
+    return sorted(found)
+
+
+for file, path in python_files():
+    with open(path, encoding="utf-8") as f:
         tree = ast.parse(f.read())
     for node in ast.walk(tree):
         if not (isinstance(node, ast.Call) and call_name(node) in SINKS):
@@ -58,7 +65,7 @@ for file in sorted(os.listdir(root)):
             for lit in literals(ast.Tuple(elts=[holder], ctx=ast.Load())):
                 value = lit.value if isinstance(lit, ast.Constant) else "<f-string>"
                 if (file, value) not in ALLOWED:
-                    check(False, f"pcg/{file}:{lit.lineno}: wording in the code: {value!r}")
+                    check(False, f"{path}:{lit.lineno}: wording in the code: {value!r}")
 
 
 # ---------------------------------------------------------------- every other literal is a known exception
@@ -100,10 +107,10 @@ def docstring_ids(tree: ast.AST) -> set[int]:
     return ids
 
 
-for file in sorted(os.listdir(root)):
-    if not file.endswith(".py") or file in WHOLE_FILES:
+for file, path in python_files():
+    if file in WHOLE_FILES:
         continue
-    with open(os.path.join(root, file), encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         tree = ast.parse(f.read())
     skip = docstring_ids(tree)
     for node in ast.walk(tree):
@@ -116,6 +123,6 @@ for file in sorted(os.listdir(root)):
         if value in EXCEPTIONS.get(file, ()) or value.startswith(EXCEPTION_PREFIXES.get(file, ("\0",))):
             continue
 
-        check(False, f"pcg/{file}:{node.lineno}: a literal that is not in pcg/STR or the exceptions: {value!r}")
+        check(False, f"{path}:{node.lineno}: a literal that is not in pcg/STR or the exceptions: {value!r}")
 
 check.finish()

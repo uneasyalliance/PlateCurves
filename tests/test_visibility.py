@@ -1,5 +1,5 @@
-"""Tests of the visibility panel's model (pcg/visibility_items.py), the load line's visibility flags in the file, and
-the command in the graph mode."""
+"""Tests of the visibility panel's model (pcg/calc/visibility_items.py), the load line's visibility flags in the file,
+and the command in the graph mode."""
 import json
 import types
 from dataclasses import replace
@@ -8,19 +8,19 @@ from qt_stubs import FakeImage  # noqa: F401  (installs the fake PySide6)
 
 from helpers import Checks, limits
 
-from pcg.graph_type import GraphType
+from pcg.core.graph_type import GraphType
 from pcg import STR
-from pcg.axis_calibration import AxisCalibration as AC
-from pcg.display import Visibility
-from pcg.document import Document
-from pcg.electrical_limits import CURRENT, POWER, VOLTAGE
-from pcg.file_validation import validate_document
-from pcg.filekinds import GRAPH_FILE
-from pcg.load_line_model import GridTangent, LoadLine
-from pcg.mode_id import ModeId
-from pcg.modes import mode_for
-from pcg.activity import Activity
-from pcg.visibility_items import (
+from pcg.core.axis_calibration import AxisCalibration as AC
+from pcg.core.display import Visibility
+from pcg.core.document import Document
+from pcg.core.electrical_limits import CURRENT, POWER, VOLTAGE
+from pcg.core.file_validation import validate_document
+from pcg.core.filekinds import GRAPH_FILE
+from pcg.core.load_line_model import GridTangent, LoadLine
+from pcg.core.mode_id import ModeId
+from pcg.ui.tools.modes import mode_for
+from pcg.core.activity import Activity
+from pcg.calc.visibility_items import (
     KEY_AXIS_LABELS, KEY_AXIS_LINES, KEY_AXIS_NUMBERS, KEY_GRID_INTERPOLATED, KEY_GRID_LABELS, KEY_GRID_TANGENTS,
     KEY_LOAD_LABEL, KEY_LOAD_LINE, KEY_LOAD_OPERATING, Check, Key, Part, VisibilityModel, leaves, rows)
 

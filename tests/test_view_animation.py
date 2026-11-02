@@ -1,9 +1,9 @@
-"""Tests of the automatic zoom / pan (pcg/view_animation.py) with a fake view and a fake animation."""
+"""Tests of the automatic zoom / pan (pcg/ui/view_animation.py) with a fake view and a fake animation."""
 import types
 
 from qt_stubs import PF  # noqa: F401  (also installs the fake PySide6)
 
-import pcg.view_animation as va
+import pcg.ui.view_animation as va
 
 
 class FakeSignal:

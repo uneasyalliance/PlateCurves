@@ -1,18 +1,20 @@
-"""Tests of the default data folders and the short form of paths in saved files (pcg/data_paths.py). No Qt."""
+"""Tests of the default data folders and the short form of paths in saved files (pcg/core/data_paths.py). No Qt."""
 import json
 import os
 import tempfile
 
 from helpers import Checks
 
-import pcg.data_paths as dp  # noqa: E402
-from pcg.graph_type import GraphType
-from pcg.axis_calibration import AxisCalibration as AC
-from pcg.document import Document
-from pcg.file_validation import validate_document
-from pcg.filekinds import GRAPH_FILE, TEMPLATE_FILE
+import pcg.core.data_paths as dp  # noqa: E402
+from pcg.core.graph_type import GraphType
+from pcg.core.axis_calibration import AxisCalibration as AC
+from pcg.core.document import Document
+from pcg.core.file_validation import validate_document
+from pcg.core.filekinds import GRAPH_FILE, TEMPLATE_FILE
 
 check = Checks()
+program = os.path.join(dp.APP_DIR, "plate_curve_grapher.py")
+check(os.path.isfile(program), "APP_DIR is the folder of plate_curve_grapher.py")
 app = os.path.realpath(tempfile.mkdtemp())
 dp.APP_DIR = app  # (the project's own folder is left alone)
 images, templates, graphs = (os.path.join(app, "data", name) for name in ("images", "templates", "graphs"))

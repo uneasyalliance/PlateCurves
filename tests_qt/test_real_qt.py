@@ -27,30 +27,30 @@ from PySide6.QtWidgets import (  # noqa: E402
     QRadioButton)
 
 from helpers import limit_text  # noqa: E402
-import pcg.axis_tool as axis_tool  # noqa: E402
+import pcg.ui.tools.axis_tool as axis_tool  # noqa: E402
 from pcg import STR  # noqa: E402
-import pcg.dialogs as dialogs  # noqa: E402
-import pcg.grid_tool as grid_tool  # noqa: E402
-import pcg.label_drag as label_drag  # noqa: E402
-import pcg.load_line_tool as load_line_tool  # noqa: E402
-from pcg.load_line_model import LoadLine  # noqa: E402
-import pcg.main_window as main_window  # noqa: E402
-import pcg.modes as modes  # noqa: E402
-import pcg.recent as recent  # noqa: E402
-from pcg.activity import Activity  # noqa: E402
-from pcg.axis_calibration import AXIS_POINT_NAMES  # noqa: E402
-from pcg.electrical_limits import CURRENT, POWER, VOLTAGE  # noqa: E402
-from pcg.display import Background  # noqa: E402
-from pcg.load_line_model import GridTangent  # noqa: E402
-from pcg.style import Z_GRID_TICK  # noqa: E402
-from pcg.filekinds import GRAPH_FILE, IMAGE_FILE, TEMPLATE_FILE  # noqa: E402
-from pcg.mode_id import ModeId  # noqa: E402
-from pcg.graph_type import GraphType  # noqa: E402
+import pcg.ui.dialogs as dialogs  # noqa: E402
+import pcg.ui.tools.grid_tool as grid_tool  # noqa: E402
+import pcg.ui.tools.label_drag as label_drag  # noqa: E402
+import pcg.ui.tools.load_line_tool as load_line_tool  # noqa: E402
+from pcg.core.load_line_model import LoadLine  # noqa: E402
+import pcg.ui.main_window as main_window  # noqa: E402
+import pcg.ui.tools.modes as modes  # noqa: E402
+import pcg.ui.recent as recent  # noqa: E402
+from pcg.core.activity import Activity  # noqa: E402
+from pcg.core.axis_calibration import AXIS_POINT_NAMES  # noqa: E402
+from pcg.core.electrical_limits import CURRENT, POWER, VOLTAGE  # noqa: E402
+from pcg.core.display import Background  # noqa: E402
+from pcg.core.load_line_model import GridTangent  # noqa: E402
+from pcg.ui.style import Z_GRID_TICK  # noqa: E402
+from pcg.core.filekinds import GRAPH_FILE, IMAGE_FILE, TEMPLATE_FILE  # noqa: E402
+from pcg.core.mode_id import ModeId  # noqa: E402
+from pcg.core.graph_type import GraphType  # noqa: E402
 
 app = QApplication.instance() or QApplication(sys.argv)
 QTimer.singleShot(60_000, lambda: (print("TIMEOUT: the test hung"), os._exit(2)))
 tmp = tempfile.mkdtemp()
-import pcg.data_paths as data_paths  # noqa: E402
+import pcg.core.data_paths as data_paths  # noqa: E402
 
 data_paths.APP_DIR = tmp  # (default folders go under the temporary folder, not the project)
 
@@ -618,7 +618,7 @@ assert line2.operating_point_plate_V == operating
 win2.mode.load_lines.set_operating_point(220.0)
 assert line2.current_at(line2.operating_point_plate_V) == 40.0 and line2.operating_point_plate_V == 220.0
 # the AC load line: needs the operating point, goes through it, is removed with it, has a label and a readout group
-from pcg.ac_load import AcLoad  # noqa: E402
+from pcg.core.ac_load import AcLoad  # noqa: E402
 
 win2.mode.load_lines.remove_ac_load()
 assert line2.ac_load is None

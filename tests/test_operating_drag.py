@@ -1,7 +1,8 @@
-"""Tests of the press-and-hold drag of the operating point (pcg/operating_drag.py) with a fake timer and host."""
+"""Tests of the press-and-hold drag of the operating point (pcg/ui/tools/operating_drag.py) with a fake timer and
+host."""
 from qt_stubs import close  # noqa: F401  (installs the fake PySide6)
 
-import pcg.operating_drag as od
+import pcg.ui.tools.operating_drag as od
 from helpers import Checks
 
 

@@ -1,4 +1,4 @@
-"""Tests of the user's own labels (pcg/free_label.py): the data, the file format, the label references, the
+"""Tests of the user's own labels (pcg/core/free_label.py): the data, the file format, the label references, the
 commands in the graph mode, and how they are drawn."""
 import json
 import types
@@ -8,18 +8,19 @@ from qt_stubs import FakeImage  # noqa: F401  (installs the fake PySide6)
 
 from helpers import Checks
 
-import pcg.modes as modes
-from pcg.graph_type import GraphType
-from pcg import STR, labels
-from pcg.axis_calibration import AxisCalibration as AC
-from pcg.display import Background, Placement
-from pcg.document import Document
-from pcg.file_validation import validate_document
-from pcg.filekinds import GRAPH_FILE, TEMPLATE_FILE
-from pcg.free_label import FreeLabel
-from pcg.labels import free_label
-from pcg.mode_id import ModeId
-from pcg.modes import mode_for
+import pcg.ui.tools.modes as modes
+from pcg.core.graph_type import GraphType
+from pcg import STR
+from pcg.core import labels
+from pcg.core.axis_calibration import AxisCalibration as AC
+from pcg.core.display import Background, Placement
+from pcg.core.document import Document
+from pcg.core.file_validation import validate_document
+from pcg.core.filekinds import GRAPH_FILE, TEMPLATE_FILE
+from pcg.core.free_label import FreeLabel
+from pcg.core.labels import free_label
+from pcg.core.mode_id import ModeId
+from pcg.ui.tools.modes import mode_for
 
 check = Checks()
 cal = AC(origin_x_px=50, origin_y_px=400, angle_deg=0, x_len_px=300, y_len_px=350, x0_V=0, y0_mA=0, x1_V=300, y1_mA=50)
