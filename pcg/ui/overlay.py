@@ -57,6 +57,7 @@ from .style import (
         OPERATING_BAND_HALO_COLOR,
         OPERATING_BAND_HALO_EXTRA,
         OPERATING_BAND_WIDTH,
+        OPERATING_DOT_COLOR,
         OPERATING_DOT_DIAMETER,
         OPERATING_DOT_RING_COLOR,
         OPERATING_DOT_RING_WIDTH,
@@ -252,7 +253,7 @@ class OverlayRenderer:
                 if load_line_forced or line.interpolated_tangent_visible:
                     self._draw_interpolated_tangent(plate_V=plate_V, labels=labels)
                 if load_line_forced or line.operating_point_visible:
-                    self._draw_operating_point(plate_V)
+                    self._draw_operating_point(plate_V, marking=gauge is not None)
                 if line.ac_load is not None and (load_line_forced or line.ac_load.display.visibility.element_shown()):
                     self._draw_ac_load_line(plate_V)
         for index, text_label in enumerate(doc.free_labels):
@@ -747,10 +748,10 @@ class OverlayRenderer:
             self.scene.addItem(label)
             self._items.append(label)
 
-    def _draw_operating_point(self, plate_V: float) -> None:
-        """The operating point: a dot in the load line's color, slightly larger than the line is wide. It has the
-        same size on the screen at any zoom. While the load line is highlighted (its glow is the dot's color)
-        the dot has a white ring so that it still shows."""
+    def _draw_operating_point(self, plate_V: float, marking: bool = False) -> None:
+        """The operating point: an orange dot, the same size on the screen at any zoom. While grid
+        tangents are being marked (`marking`) it is the load line's blue instead. While the load line is
+        highlighted it has a white ring so that it still shows."""
         r = OPERATING_DOT_DIAMETER / 2  # screen pixels
         dot = QGraphicsEllipseItem(-r, -r, 2 * r, 2 * r)
         dot.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
@@ -762,7 +763,7 @@ class OverlayRenderer:
         else:
             dot.setPen(QPen(Qt.PenStyle.NoPen))
 
-        dot.setBrush(QBrush(LOAD_LINE_COLOR))
+        dot.setBrush(QBrush(LOAD_LINE_COLOR if marking else OPERATING_DOT_COLOR))
         dot.setZValue(Z_OPERATING_POINT)
         self.scene.addItem(dot)
         self._items.append(dot)

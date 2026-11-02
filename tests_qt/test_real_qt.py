@@ -611,7 +611,7 @@ assert win2.side_panel.prompt() == ""  # (the prompt went when the point was set
 assert win2.view.geometry().right() < win2.side_panel.geometry().left()  # the panel is right of the graph
 assert not any(i.text().startswith("Vp") for i in win2.scene.items() if isinstance(i, QGraphicsSimpleTextItem))
 readout = win2.mode.hover(QPointF(*a2.to_image(volts=operating, ma=line2.current_at(operating))))
-assert readout == "Operating point: " + line2.text(operating)
+assert readout.startswith("Operating point:\n" + line2.text(operating))
 win2.mode.hover(QPointF(*on_line))
 win2.set_operating_point_by_parameters()  # (no grid tangents: nothing happens)
 assert line2.operating_point_plate_V == operating

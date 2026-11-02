@@ -81,11 +81,12 @@
   operating point" there shows a notice (`OPERATING_GRID_NEGATIVE`) and, while choosing, goes on choosing; a drag
   stops at that limit; the popup's ranges and checks start there. A saved file whose point is already
   there loads as it is. Tangents that don't reach 0 V refuse nothing.
-- Drawing: a dot in the load line's color, `OPERATING_DOT_DIAMETER` (3 line widths) screen pixels, `Z_OPERATING_POINT`
-  (`OverlayRenderer._draw_operating_point`, `redraw(operating_preview=)`; while the load line is highlighted the dot
-  gets a white ring, `OPERATING_DOT_RING_*`). The rows `Eb` | `... V` and `Ib` | `... mA` (Ib has an info icon) are the "Operating Point" table of the data readout of the side panel (see
+- Drawing: an orange dot (`OPERATING_DOT_COLOR` = the gauge orange; a white ring `OPERATING_DOT_RING_*` while the load line is highlighted), `OPERATING_DOT_DIAMETER` (3 line widths) screen pixels, `Z_OPERATING_POINT`
+  (`OverlayRenderer._draw_operating_point`, `redraw(operating_preview=)`; while grid tangents are being marked the dot is the
+  load line's blue). The rows `Eb` | `... V` and `Ib` | `... mA` (Ib has an info icon) are the "Operating Point" table of the data readout of the side panel (see
   `docs/side_panel.md`), always present; the same text with the preview while picking. Hovering within `OPERATING_HIT_PIXELS` of the dot
-  shows the tooltip `Operating point: ...`.
+  shows the tooltip `Operating point:` / the reading `X V, Y mA` / `Grid: Ec V` (the grid line only when Ec is known:
+  interpolated between the tangents, or -Rk*Ib for a line with Rk).
 
 ## The AC load line (`pcg/core/ac_load.py`, Qt-free; `LoadLine.ac_load`)
 - Capacitor-coupled stages only (no transformer coupling). It needs an operating point (the chosen one, or the

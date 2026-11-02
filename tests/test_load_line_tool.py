@@ -154,9 +154,16 @@ assert h.doc.load_line.operating_point_plate_V == point
 
 # the readout while the pointer is on the dot; the dot is on the line, so the line is highlighted too
 dot = h.view.viewport_point(*cal.to_image(volts=point, ma=res.current_at(point)))
-readout = "Operating point: " + res.text(point)
+readout = "Operating point:\n" + res.text(point)
 assert pointer(h, dot[0] + 2, dot[1]) == readout
 assert pointer(h, dot[0] + 20, dot[1] + 20) != readout
+assert "Grid:" not in readout  # no grid tangents: the grid voltage is not known
+
+# with two grid tangents around the point, the third line gives the interpolated grid voltage
+h.doc.load_line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=point - 50, slope_mA_per_V=0.1),
+                                 GridTangent(grid_V=-6.0, plate_V=point + 50, slope_mA_per_V=0.1)]
+assert pointer(h, dot[0] + 2, dot[1]) == readout + "\nGrid: " + STR.volts(-4.0)
+h.doc.load_line.grid_tangents.clear()
 
 # right-click on the line: set the point there (replacing the old one); remove it only on the dot; deleting the line
 # takes it along

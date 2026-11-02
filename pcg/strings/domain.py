@@ -380,7 +380,8 @@ LOAD_LINE_MSG_DELETED = "DC load line deleted."
 
 # ---- Operating point
 OPERATING_PICK_PROMPT = "Click to place the operating point on the load line. Esc cancels."
-OPERATING_TOOLTIP = "Operating point: {reading}"
+OPERATING_TOOLTIP = "Operating point:\n{reading}"
+OPERATING_TOOLTIP_GRID = "\nGrid: {grid}"
 OPERATING_MSG_SET = "Operating point set: {reading}."
 OPERATING_MSG_REMOVED = "Operating point removed."
 OPERATING_MSG_REMOVED_WITH_AC = "Operating point and AC load line removed."

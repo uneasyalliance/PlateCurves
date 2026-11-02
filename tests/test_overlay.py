@@ -300,6 +300,9 @@ drawn(r._draw_operating_point, doc, operating)
 assert pens == []
 r._load_line_highlighted = True
 drawn(r._draw_operating_point, doc, operating)
+assert pens == [(ov.OPERATING_DOT_RING_COLOR, ov.OPERATING_DOT_RING_WIDTH)], pens  # orange dot, ringed
+pens.clear()
+drawn(r._draw_operating_point, doc, operating, True)  # while marking grid tangents: blue, ringed too
 assert pens == [(ov.OPERATING_DOT_RING_COLOR, ov.OPERATING_DOT_RING_WIDTH)], pens
 ov.cosmetic_pen = real_pen
 r._load_line_highlighted = False

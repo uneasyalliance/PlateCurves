@@ -145,7 +145,13 @@ class LoadLineTool:
         if line is None or plate_V is None or axes is None or not self.near_operating_point(here):
             return None
 
-        return STR.OPERATING_TOOLTIP.format(reading=line.text(plate_V=plate_V))
+        grid_V = operating_params.grid_bias_at(line, plate_V)
+        if grid_V is None and line.has_cathode_resistor():
+            grid_V = -line.rk_kohm * line.current_at(plate_V)
+        text = STR.OPERATING_TOOLTIP.format(reading=line.text(plate_V=plate_V))
+        if grid_V is not None:
+            text += STR.OPERATING_TOOLTIP_GRID.format(grid=STR.volts(grid_V))
+        return text
 
     def start_pick(self) -> None:
         """Select operating point: the pointer becomes a cross-hair and the next click chooses the point."""
