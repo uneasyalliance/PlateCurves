@@ -17,12 +17,19 @@
 - Importing an image first asks for the type of graph (`dialogs.ask_choice`: "Triode Plate Curves" or "Pentode Plate Curves", with the image shown scaled down above the choices, nothing
   preselected, and for the pentode a "Screen Grid Voltage" box that appears and must hold a positive number);
   cancelling or Esc imports nothing. The choice is `Document.graph_type`, saved in every file.
-- File menu: Import graph image, Load graph template, Open graph, Open Recent, Save, Save As, Save as Template, Close,
-  Quit. Save and Save As write `.pcg`; Save as Template writes `.pcg_tmpl` (see `docs/file_formats.md`). They are
+- File menu: New Window (Ctrl+N), Import graph image, Load graph template, Open graph, Open Recent, Save, Save As,
+  Save as Template, Close, Quit. Save and Save As write `.pcg`; Save as Template writes `.pcg_tmpl` (see `docs/file_formats.md`). They are
   enabled when the graph has axes and no grid tangent session runs. Opening a template starts an untitled graph;
   a changed freshly imported image is also "(Untitled)" (`GraphMode.document_modified`). Save writes silently once
   the file has a name; Save As warns before replacing an existing file. Closing or quitting with unsaved changes asks
   first (Save / Discard / Cancel); drawing a load line never asks anything.
+- Several windows: every window is a `MainWindow` with its own graph (`MainWindow.windows` lists them). Opening an image,
+  template or graph (also from Open Recent) fills the current window if it is empty and otherwise opens a new window
+  (`_graph_window`, moved `NEW_WINDOW_OFFSET` pixels right and down), so nothing is replaced and nothing is asked about
+  saving. A saved graph file that is already open in a window is not opened again: that window is brought forward,
+  and the window the attempt came from is closed if it is empty (`_window_with_file`; templates are always new graphs). New Window opens an empty window. Close empties one window;
+  closing a window asks about that window's changes only; Quit (`quit_all`) closes every window, each asking for its
+  own; the program ends with the last window. The recent-files list is shared.
 - Activity (`pcg/core/activity.py`, Qt-free): `Activity` is IDLE, PICKING_AXES, CHOOSING_OPERATING_POINT, GRID_SESSION or
   EDITING_VISIBILITY;
   `GraphMode.activity()` computes it from the tools (nothing is stored twice). `allowed_operations(doc, image_open,

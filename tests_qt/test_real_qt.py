@@ -218,6 +218,17 @@ settle()
 assert win.mode_id == ModeId.EMPTY and top_menus(win) == {"File", "Help"}, top_menus(win)
 print("start-up: ok")
 
+# several windows: New Window, and opening into a window that has a graph
+n_windows = len(main_window.MainWindow.windows)
+extra = win.new_window()
+settle()
+assert len(main_window.MainWindow.windows) == n_windows + 1 and extra.mode_id == ModeId.EMPTY
+assert extra.x() == win.x() + main_window.NEW_WINDOW_OFFSET
+extra.close()
+settle()
+assert len(main_window.MainWindow.windows) == n_windows and extra not in main_window.MainWindow.windows
+print("new window: ok")
+
 open_image(win, image_path, choice=None)  # cancelling the type popup: nothing is imported
 settle()
 assert win.mode_id == ModeId.EMPTY and getattr(win, "image_item", None) is None and win.doc.graph_type is None
@@ -645,9 +656,17 @@ win2.save()  # the operating point is saved with the load line
 
 win3 = main_window.MainWindow()
 win3.show()
+win3.open_file(GRAPH_FILE, graph_path)  # the file is open in win2: that window is used, the empty win3 closes
+settle()
+assert win3 not in main_window.MainWindow.windows
+saved_line = win2.doc.load_line
+win2.close_file()  # (saved: nothing is asked)
+settle()
+win3 = main_window.MainWindow()
+win3.show()
 win3.open_file(GRAPH_FILE, graph_path)
 settle()
-assert win3.mode_id == ModeId.GRAPH and win3.doc.load_line == win2.doc.load_line
+assert win3.mode_id == ModeId.GRAPH and win3.doc.load_line == saved_line
 assert "g.pcg" in win3.windowTitle()
 assert win3.doc.load_line.operating_point_plate_V == 220.0 and circles(win3) == 1
 assert operating_readout(win3) == win3.doc.load_line.readout_rows(220.0)

@@ -15,6 +15,7 @@ from ..core.filekinds import OPEN_KINDS
 from .tools.modes import MenuEntry, MenuState
 from ..core.shortcuts import (
         SC_CLOSE,
+        SC_NEW_WINDOW,
         SC_FIT,
         SC_QUIT,
         SC_SAVE,
@@ -84,7 +85,7 @@ def add_entries(parent: QWidget, menu: QMenu, entries: Iterable[MenuEntry | None
 class AppMenus:
     """Builds the menu bar of `window` and keeps it right for the mode. The window must have
     these methods: open_file(kind=), open_recent(path), clear_recent(), save, save_as, save_as_template, close_file,
-    close, draw_resistor_load_line, draw_resistor_cathode_load_line, draw_constant_current_load_line,
+    new_window, quit_all, draw_resistor_load_line, draw_resistor_cathode_load_line, draw_constant_current_load_line,
     clear_load_line, select_operating_point, set_operating_point_by_parameters, remove_operating_point,
     remove_grid_tangents, mark_grid_tangents, finish_marking_grid, cancel_marking_grid, zoom_in,
     zoom_out,
@@ -99,6 +100,11 @@ class AppMenus:
 
         self._file_menu = file_menu = mb.addMenu(STR.MENU_FILE)
         self._open_acts: list[QAction] = []  # disabled while grid tangents are marked
+        self._open_acts.append(self._add(
+                menu=file_menu,
+                text=STR.MENU_NEW_WINDOW,
+                slot=w.new_window,
+                shortcut=SC_NEW_WINDOW))
         for kind in OPEN_KINDS:  # Import graph image / Load graph template / Open graph
             open_act = self._add(
                     menu=file_menu,
@@ -130,7 +136,7 @@ class AppMenus:
         self._quit_act = self._add(
                 menu=file_menu,
                 text=STR.MENU_QUIT,
-                slot=w.close,
+                slot=w.quit_all,
                 shortcut=SC_QUIT)
 
         # "Graph" menu: the axes and the electrical limits. Its items come

@@ -4,7 +4,16 @@ from typing import NamedTuple
 
 from .. import strings as STR
 from ..core.filekinds import OPEN_KINDS
-from ..core.shortcuts import SC_CLOSE, SC_FIT, SC_QUIT, SC_SAVE, SC_SAVE_AS, SC_ZOOM_IN, SC_ZOOM_OUT, Shortcut
+from ..core.shortcuts import (
+        SC_CLOSE,
+        SC_FIT,
+        SC_NEW_WINDOW,
+        SC_QUIT,
+        SC_SAVE,
+        SC_SAVE_AS,
+        SC_ZOOM_IN,
+        SC_ZOOM_OUT,
+        Shortcut)
 
 
 class HelpRow(NamedTuple):
@@ -59,6 +68,7 @@ def keyboard_help_rows(key: Callable[[Shortcut], str]) -> list[HelpRow]:
             HelpRow(action=key(SC_FIT), does=STR.HELP_FIT_DOES)]
     rows += [HelpRow(action=key(k.shortcut), does=k.open_title) for k in OPEN_KINDS]
     rows += [
+            HelpRow(action=key(SC_NEW_WINDOW), does=STR.MENU_NEW_WINDOW),
             HelpRow(action=key(SC_SAVE), does=STR.MENU_SAVE),
             HelpRow(action=key(SC_SAVE_AS), does=STR.SAVE_AS),
             HelpRow(action=key(SC_CLOSE), does=STR.MENU_CLOSE),

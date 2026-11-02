@@ -30,6 +30,7 @@ MENU_CLEAR_RECENT = "Clear Recent"
 MENU_SAVE = "Save"
 MENU_SAVE_AS = "Save As..."
 MENU_SAVE_TEMPLATE = "Save as Template..."
+MENU_NEW_WINDOW = "New Window"
 MENU_CLOSE = "Close"
 MENU_QUIT = "Quit"
 

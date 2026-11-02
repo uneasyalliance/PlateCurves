@@ -1,5 +1,7 @@
 """The main window: the document and the application mode, the commands, and the wiring between
 the view, the menus, the axis tool, the overlay renderer and the file functions."""
+from __future__ import annotations
+
 import os
 import sys
 
@@ -61,12 +63,16 @@ from .side_panel import SIDE_PANEL_WIDTH, SidePanel, with_side_panel
 from .style import Z_IMAGE
 
 MIN_GRAPH_WIDTH = 400  # narrowest the graph area can get when the window is made narrower
+NEW_WINDOW_OFFSET = 30  # screen pixels a new window is moved right and down from the one it was made from
 MENU_ZOOM_STEP = 1.25  # View > Zoom in multiplies the zoom by this, Zoom out divides by it
 
 
 class MainWindow(QMainWindow):
+    windows: list[MainWindow] = []  # every open window (each has its own graph); keeps them alive
+
     def __init__(self) -> None:
         super().__init__()
+        MainWindow.windows.append(self)
         self.doc = Document()  # the data of the open file (axes, curves, image path, modified...)
         self.mode = EmptyMode(self)  # what the program does now (see modes.py)
         self.image: QImage | None = None  # the graphics file being displayed
@@ -217,6 +223,31 @@ class MainWindow(QMainWindow):
 
         self.open_file(kind=kind_for_path(path), path=path)
 
+    def new_window(self) -> MainWindow:
+        """File > New Window: another, empty window, a little down and right of this one."""
+        win = MainWindow()
+        win.move(self.x() + NEW_WINDOW_OFFSET, self.y() + NEW_WINDOW_OFFSET)
+        win.show()
+        return win
+
+    def quit_all(self) -> None:
+        """File > Quit: close every window (each asks about its own unsaved changes)."""
+        QApplication.closeAllWindows()
+
+    def _graph_window(self) -> MainWindow:
+        """The window a graph that is being opened goes in: this one if it is empty, otherwise a new one."""
+        return self if self.mode_id == ModeId.EMPTY else self.new_window()
+
+    def _window_with_file(self, path: str) -> MainWindow | None:
+        """The window that has the saved graph file `path` open (None if there is none)."""
+        here = os.path.realpath(path)
+        for win in MainWindow.windows:
+            opened = win.doc.file_paths.get(GRAPH_FILE.key)
+            if win.mode_id != ModeId.EMPTY and opened and os.path.realpath(opened) == here:
+                return win
+
+        return None
+
     def close_file(self) -> None:
         """File > Close: warn about unsaved changes, then return to Empty mode."""
         if self.mode_id == ModeId.EMPTY or not self._maybe_save():
@@ -300,6 +331,8 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event: QCloseEvent) -> None:
         self.mode.reset()  # grid tangents being marked are dropped first
         if self._maybe_save():
+            if self in MainWindow.windows:
+                MainWindow.windows.remove(self)
             event.accept()
         else:
             event.ignore()
@@ -412,39 +445,44 @@ class MainWindow(QMainWindow):
         if chosen is None:
             return
 
-        if not self._maybe_save():  # offer to save the file being replaced
-            return
-
         doc.graph_type = kinds[chosen.option]
         doc.screen_grid_V = chosen.number
-        self.doc = doc
-        self._set_image(img)
-        self.set_mode(ModeId.GRAPH)
+        target = self._graph_window()
+        target.doc = doc
+        target._set_image(img)
+        target.set_mode(ModeId.GRAPH)
         self.recent.add(path)
-        self.statusBar().showMessage(STR.MSG_IMAGE_IMPORTED)
+        target.statusBar().showMessage(STR.MSG_IMAGE_IMPORTED)
 
     def _open_saved(self, kind: FileKind, path: str) -> None:
         """Open a template or a .pcg graph file (kind says which)."""
+        already = None if kind.is_template else self._window_with_file(path)
+        if already is not None:  # a graph file is open in one window only: bring that one forward
+            already.show()
+            already.raise_()
+            already.activateWindow()
+            if self.mode_id == ModeId.EMPTY:  # (an empty window has nothing to save: it is not needed any more)
+                self.close()
+            return
+
         loaded = load_saved_document(parent=self, kind=kind, path=path)
         if loaded is None:
             return
 
         doc, img = loaded
-        if not self._maybe_save():  # offer to save the file being replaced
-            return
-
         if kind.is_template:
             doc.title_name = STR.TITLE_UNTITLED  # the new work is an untitled graph
+        target = self._graph_window()
         try:
-            self.doc = doc
-            self._set_image(img)  # the title shows the file just opened
-            self.redraw_overlays()
-            self.set_mode(ModeId.GRAPH)
+            target.doc = doc
+            target._set_image(img)  # the title shows the file just opened
+            target.redraw_overlays()
+            target.set_mode(ModeId.GRAPH)
             self.recent.add(path)
-            self.statusBar().showMessage(STR.OPENED.format(kind=kind.name.capitalize(), path=path))
+            target.statusBar().showMessage(STR.OPENED.format(kind=kind.name.capitalize(), path=path))
         except Exception as exc:  # a bug in the program, not a bad file: say where
             report_display_error(
-                    parent=self,
+                    parent=target,
                     kind=kind,
                     path=path,
                     exc=exc)

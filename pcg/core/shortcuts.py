@@ -15,6 +15,7 @@ Shortcut: TypeAlias = str | StandardKey  # a key sequence as text, or one of the
 
 SC_SAVE = "Ctrl+S"
 SC_SAVE_AS = "Ctrl+Shift+S"
+SC_NEW_WINDOW = "Ctrl+N"
 SC_CLOSE = "Ctrl+W"
 SC_QUIT = "Ctrl+Q"
 SC_FIT = "Ctrl+0"

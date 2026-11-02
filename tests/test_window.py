@@ -128,10 +128,22 @@ w = make_window(S.EMPTY, axes=None)  # an unreadable file: told so, nothing chan
 MSGS.clear()
 w.open_file(IMAGE_FILE, os.path.join(tmp, "missing.png"))
 assert w.mode_id == S.EMPTY and MSGS and MSGS[0][0] == STR.IMPORT_FAILED_TITLE and w.f.recent == []
-w = make_window(S.EMPTY, axes=None)  # cancelling the offer to save the file being replaced
-w._maybe_save = lambda: False
+# a window that already has a graph opens the new one in a new window, without any offer to save
+mw.ask_choice = lambda **k: ChoiceAnswer(option=0, number=None)
+w = make_window(S.GRAPH, title_name="old", modified=True)
+fresh = make_window(S.EMPTY, axes=None)
+made = []
+w.new_window = lambda: made.append(1) or fresh
+w._maybe_save = lambda: made.append("asked") or True
 w.open_file(IMAGE_FILE, img)
-assert w.mode_id == S.EMPTY and w.doc.image_path == "" and w.f.recent == []
+assert made == [1] and w.doc.title_name == "old" and w.doc.modified  # (this window is untouched)
+assert fresh.mode_id == S.GRAPH and fresh.doc.image_path == img and fresh.f.status[-1].startswith("Image imported")
+assert w.f.recent == [img]
+w = make_window(S.EMPTY, axes=None)  # an empty window is used itself
+made.clear()
+w.new_window = lambda: made.append(1) or fresh
+w.open_file(IMAGE_FILE, img)
+assert made == [] and w.mode_id == S.GRAPH
 w = make_window(S.EMPTY, axes=None)  # no file name chosen in the dialog
 QFileDialog.result = ""
 w.open_file(IMAGE_FILE)
@@ -157,6 +169,31 @@ for kind, name, expected in [(TEMPLATE_FILE, "t.pcg_tmpl", STR.TITLE_UNTITLED), 
     assert w.f.titles[-1] == f"Plate Curve Grapher — {expected}"
     if kind is TEMPLATE_FILE:  # Save asks for a .pcg name instead of overwriting the template
         assert GRAPH_FILE.key not in w.doc.file_paths
+# a graph file that is open in one window is not opened again: that window is brought forward
+w = make_window(S.GRAPH, file_paths={GRAPH_FILE.key: os.path.join(tmp, "g.pcg")})
+other = make_window(S.GRAPH)
+shown = []
+w.show, w.raise_, w.activateWindow = (lambda: shown.append("show"), lambda: shown.append("raise"),
+                                      lambda: shown.append("activate"))
+other.new_window = lambda: shown.append("NEW WINDOW")
+loads = []
+mw.load_saved_document = lambda parent, kind, path: loads.append(path)
+mw.MainWindow.windows[:] = [w, other]
+other._open_saved(GRAPH_FILE, os.path.join(tmp, "g.pcg"))
+assert shown == ["show", "raise", "activate"] and loads == []
+assert other.f.calls.count("closed") == 0  # (a window with a graph stays)
+empty = make_window(S.EMPTY, axes=None)  # from an empty window the attempt closes that window
+empty.close = lambda: shown.append("closed")
+mw.MainWindow.windows[:] = [w, other, empty]
+empty._open_saved(GRAPH_FILE, os.path.join(tmp, "g.pcg"))
+assert shown[-4:] == ["show", "raise", "activate", "closed"] and loads == []
+# a template is opened as a new graph even if the same file is open; with a graph in the window, in a new one
+mw.load_saved_document = lambda parent, kind, path: (Document(axes=cal, title_name="t"), FakeImage(450, 450))
+fresh = make_window(S.EMPTY, axes=None)
+other.new_window = lambda: shown.append("NEW WINDOW") or fresh
+other._open_saved(TEMPLATE_FILE, os.path.join(tmp, "t.pcg_tmpl"))
+assert shown[-1] == "NEW WINDOW" and fresh.mode_id == S.GRAPH and fresh.doc.title_name == STR.TITLE_UNTITLED
+mw.MainWindow.windows.clear()
 mw.load_saved_document = real_load
 print("open saved: ok")
 
