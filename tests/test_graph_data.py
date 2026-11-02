@@ -1,10 +1,10 @@
-"""Tests of the data of the side panel's readout (pcg/calc/graph_data.py): the groups, their rows, their order, and when
-there is nothing to show. No Qt."""
+"""Tests of the data of the side panel's readout (pcg/presentation/graph_data.py): the groups, their rows, their order,
+and when there is nothing to show. No Qt."""
 from helpers import Checks, limits
 from pcg import strings as STR
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.document import Document
-from pcg.calc.graph_data import graph_data_groups
+from pcg.presentation.graph_data import graph_data_groups
 from pcg.core.load_line_model import LoadLine
 
 check = Checks()
@@ -55,7 +55,7 @@ check(graph_data_groups(doc) == [all_limits, resistor], "and goes away")
 check(graph_data_groups(Document(load_line=resistor_line)) == [resistor], "no axes: the operating point can't be read")
 
 # a line with a cathode resistor: Rk in the Load Line group, and no calculated Rk row (there is only one Rk)
-from pcg.calc.graph_data import readout_info
+from pcg.presentation.graph_data import readout_info
 from pcg.core.load_line_model import GridTangent
 
 grid_points = [GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.2),

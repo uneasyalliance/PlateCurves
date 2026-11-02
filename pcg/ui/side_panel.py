@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
         QVBoxLayout,
         QWidget)
 
-from ..calc.graph_data import Group, Groups, Info
+from ..presentation.graph_data import Group, Groups, Info
 from .info_icon import ICON_SIZE, InfoIcon
 
 SIDE_PANEL_WIDTH = 340

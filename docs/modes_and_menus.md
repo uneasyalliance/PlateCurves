@@ -31,7 +31,7 @@
   closing a window asks about that window's changes only; Quit (`quit_all`) closes every window, each asking for its
   own; the program ends with the last window. The recent-files list is shared. The Window menu (between View and Help,
   `AppMenus.refresh_window_menu`) is on the menu bar only while there are several windows; it lists them (`MainWindow.window_name`,
-  numbered when names repeat, `calc/window_names.py`), the window it belongs to checked, and choosing one brings it forward.
+  numbered when names repeat, `presentation/window_names.py`), the window it belongs to checked, and choosing one brings it forward.
 - Activity (`pcg/core/activity.py`, Qt-free): `Activity` is IDLE, PICKING_AXES, CHOOSING_OPERATING_POINT, GRID_SESSION or
   EDITING_VISIBILITY;
   `GraphMode.activity()` computes it from the tools (nothing is stored twice). `allowed_operations(doc, image_open,

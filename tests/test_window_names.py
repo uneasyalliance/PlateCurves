@@ -1,6 +1,6 @@
-"""The texts of the Window menu's items (pcg/calc/window_names.py)."""
+"""The texts of the Window menu's items (pcg/presentation/window_names.py)."""
 import helpers  # noqa: F401  (the path)
-from pcg.calc.window_names import window_item_texts
+from pcg.presentation.window_names import window_item_texts
 
 assert window_item_texts([]) == []
 assert window_item_texts(["a", "b"]) == ["a", "b"]

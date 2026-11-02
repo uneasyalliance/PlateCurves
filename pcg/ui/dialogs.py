@@ -25,7 +25,7 @@ from .. import strings as STR
 from ..core.aliases import Rect
 from ..core.constants import WINDOW_FRAME_HEIGHT
 from ..core.geometry import popup_position, typed_number_allowed
-from ..calc.help_text import HelpHeading, HelpRow
+from ..presentation.help_text import HelpHeading, HelpRow
 from .style import HINT_STYLE
 
 

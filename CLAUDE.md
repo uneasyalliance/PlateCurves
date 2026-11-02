@@ -111,16 +111,18 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   `pcg/strings/domain.py`; no other text or code writes a unit (`tests/test_strings.py` and the scan test check this).
 
 ## Structure (top to bottom)
-`plate_curve_grapher.py` -> `pcg.ui.app.main()`. The code is in four packages under `pcg/` (and the wording in `pcg/strings/`):
+`plate_curve_grapher.py` -> `pcg.ui.app.main()`. The code is in five packages under `pcg/` (and the wording in `pcg/strings/`):
 - `pcg/core/`: the data and its rules (document, axes, load line, limits, labels, file kinds and validation, shortcuts as
   plain data, ...). No Qt; imports only `core`.
-- `pcg/calc/`: the calculations and the data of the readout, the geometry of the drawn things, the help rows, the
-  visibility model. No Qt; imports `core` and `calc` only.
+- `pcg/calc/`: the calculations (tube values) and the geometry of the drawn things. No Qt; imports `core` and `calc` only.
+- `pcg/presentation/`: what the screen shows, as plain data and text: the readout's rows (`graph_data`), the visibility
+  model (`visibility_items`), the help rows (`help_text`), the idle hint (`idle_hint`), the Window menu's item texts
+  (`window_names`). No Qt; imports `core`, `calc` and `presentation` only.
 - `pcg/ui/`: everything that uses Qt (windows, menus, popups, overlay, side panel, files with images).
 - `pcg/ui/tools/`: the modes and the tools that act on the graph (axis, grid tangents, load line, visibility, label and
   operating point drags). They use `ui` and `ui` uses them.
-`tests/test_layers.py` enforces the direction (`core` -> nothing, `calc` -> `core`, nothing in `core` or `calc` loads
-Qt, and no module sits directly in `pcg/`). New modules go in one of these. Modules in `pcg/`:
+`tests/test_layers.py` enforces the direction (`core` -> nothing, `calc` -> `core`, `presentation` -> `core` and `calc`, nothing in
+`core`, `calc` or `presentation` loads Qt, and no module sits directly in `pcg/`). New modules go in one of these. Modules in `pcg/`:
 - Qt-free (tested without PySide6): `constants`, `mode_id` (ModeId enum: EMPTY, GRAPH), `idle_hint` (the hint for what to do next), `activity` (`Activity`, `AllowedOperations`, `allowed_operations`: what may be done now), `data_paths` (the default data folders and the short form of paths in files), `filekinds` (FileKind table,
   `kind_for_path`), `axis_calibration` (`axis_directions`, `AxisCalibration` with `with_origin_at` /
   `with_x_end_at` / `with_y_end_at`, `nearest_axis_point`, `axes_acceptable`), `electrical_limits` (the

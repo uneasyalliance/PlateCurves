@@ -13,7 +13,7 @@ from PySide6.QtWidgets import QMenu, QWidget
 from .. import strings as STR
 from ..core.filekinds import OPEN_KINDS
 from .tools.modes import MenuEntry, MenuState
-from ..calc.window_names import window_item_texts
+from ..presentation.window_names import window_item_texts
 from ..core.shortcuts import (
         SC_CLOSE,
         SC_NEW_WINDOW,

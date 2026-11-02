@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
         QWidget)
 
 from .. import strings as STR
-from ..calc.visibility_items import Check, Group, Leaf, VisibilityModel, rows
+from ..presentation.visibility_items import Check, Group, Leaf, VisibilityModel, rows
 
 if TYPE_CHECKING:
     from .graph_view import GraphView

@@ -44,7 +44,7 @@ and a background). They are in `Document.free_labels`, saved as the optional `la
 drawn by `OverlayRenderer.redraw` with `LabelRef(LabelKind.FREE, key=str(index))` so that hit-testing, dragging and the
 background menus work as for the other labels. They cannot be hidden, only deleted.
 
-## The visibility panel (`pcg/calc/visibility_items.py`, `visibility_panel.py`, `visibility_tool.py`)
+## The visibility panel (`pcg/presentation/visibility_items.py`, `visibility_panel.py`, `visibility_tool.py`)
 - Graph > "Visibility..." (also in the general right-click menu, which is the Graph menu) replaces the whole side panel
   (readout and instructions: `SidePanel.set_page`) by the visibility panel until it is closed. It is plain checkboxes
   in a scroll area (no tree widget, so no collapse arrows), indented by what they belong to, with OK and Cancel pinned

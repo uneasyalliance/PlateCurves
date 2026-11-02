@@ -3,7 +3,7 @@ from helpers import Checks
 from pcg import strings as STR
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.document import Document
-from pcg.calc.graph_data import graph_data_groups, readout_info
+from pcg.presentation.graph_data import graph_data_groups, readout_info
 from pcg.core.load_line_model import GridTangent, LoadLine
 
 check = Checks()

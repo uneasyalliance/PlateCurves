@@ -9,7 +9,7 @@ from pcg import strings as STR
 from pcg.core.ac_load import AcLoad
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.document import Document
-from pcg.calc.graph_data import graph_data_groups, readout_info
+from pcg.presentation.graph_data import graph_data_groups, readout_info
 from pcg.core.graph_type import GraphType
 from pcg.core.load_line_model import GridTangent, LoadLine
 from pcg.calc.tube_calc import loaded_gain, small_signal

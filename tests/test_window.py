@@ -15,7 +15,7 @@ from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.load_line_model import LoadLine
 from pcg.ui.dialogs import ChoiceAnswer
 from pcg.core.document import Document
-from pcg.calc.graph_data import Group
+from pcg.presentation.graph_data import Group
 from pcg.core.graph_type import GraphType
 from pcg.core.filekinds import GRAPH_FILE, IMAGE_FILE, TEMPLATE_FILE
 import pcg.ui.tools.modes as modes

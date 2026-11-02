@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Protocol
 
-from ...calc.visibility_items import VisibilityModel
+from ...presentation.visibility_items import VisibilityModel
 from ..visibility_panel import VisibilityPanel
 
 if TYPE_CHECKING:

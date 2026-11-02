@@ -45,13 +45,13 @@ from .files import (
         report_display_error,
         write_document)
 from ..core.geometry import default_window_size
-from ..calc.graph_data import graph_data_groups, readout_info
+from ..presentation.graph_data import graph_data_groups, readout_info
 from ..core.graph_type import GraphType
 from .graph_view import GraphView
-from ..calc.help_text import keyboard_help_rows, mouse_help_rows
+from ..presentation.help_text import keyboard_help_rows, mouse_help_rows
 from ..core.aliases import Point
 from ..core.activity import Activity
-from ..calc.idle_hint import idle_hint
+from ..presentation.idle_hint import idle_hint
 from .tools.label_drag import LabelDrag
 from .tools.operating_drag import OperatingDrag
 from .menus import AppMenus, add_entries, qt_key_sequence

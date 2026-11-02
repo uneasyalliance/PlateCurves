@@ -14,7 +14,7 @@ from ..core.graph_type import GraphType
 from ..core.electrical_limits import ELECTRICAL_LIMITS
 from ..core.ac_load import AcSwing, plate_load_kohm
 from ..core.load_line_model import LoadLine
-from .tube_calc import SmallSignal, loaded_gain, small_signal
+from ..calc.tube_calc import SmallSignal, loaded_gain, small_signal
 
 Rows = list[tuple[str, str]]
 

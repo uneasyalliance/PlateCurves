@@ -17,14 +17,14 @@ from pcg.core.display import Background, ElementDisplay, Placement, Visibility
 from pcg.core.document import Document
 from pcg.core.file_validation import validate_document
 from pcg.core.filekinds import GRAPH_FILE
-from pcg.calc.graph_data import graph_data_groups, readout_info
+from pcg.presentation.graph_data import graph_data_groups, readout_info
 from pcg.core.labels import AC_LOAD_LABEL, LOAD_LINE_LABEL, background, is_shown, name, placement, set_background
 from pcg.core.labels import set_placement, set_shown
 from pcg.core.load_line_model import GridTangent, LoadLine
 from pcg.core.mode_id import ModeId
 from pcg.ui.tools.modes import mode_for
 from pcg.calc.tube_calc import loaded_gain, small_signal
-from pcg.calc.visibility_items import KEY_AC_LABEL, KEY_AC_LINE, VisibilityModel, rows
+from pcg.presentation.visibility_items import KEY_AC_LABEL, KEY_AC_LINE, VisibilityModel, rows
 
 check = Checks()
 cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)

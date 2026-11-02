@@ -1,6 +1,8 @@
 """The direction of the imports between the packages of pcg: core (the data and its rules) imports nothing but itself,
-calc (the calculations and the readout's data) imports core and itself, ui (everything that uses Qt, and ui/tools, its
-tools and modes) may import all of them. Neither core nor calc touches Qt, directly or through another module. No Qt."""
+calc (the calculations and the geometry) imports core and itself, presentation (what the screen shows: the readout's
+rows, the visibility model, the help rows, hints, menu texts) imports core, calc and itself, ui (everything that uses
+Qt, and ui/tools, its tools and modes) may import all of them. Neither core, calc nor presentation touches Qt, directly
+or through another module. No Qt."""
 import ast
 import os
 import subprocess
@@ -10,7 +12,7 @@ from helpers import Checks
 
 check = Checks()
 root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pcg")
-ALLOWED = {"core": {"core"}, "calc": {"core", "calc"}}
+ALLOWED = {"core": {"core"}, "calc": {"core", "calc"}, "presentation": {"core", "calc", "presentation"}}
 
 
 def package_of(path):
@@ -48,7 +50,7 @@ def imported_packages(path):
 
 # ---- every file has its place: only __init__ sits directly in pcg
 loose = [f for f in os.listdir(root) if f.endswith(".py") and f != "__init__.py"]
-check(not loose, f"files directly in pcg (put them in core, calc or ui): {loose}")
+check(not loose, f"files directly in pcg (put them in core, calc, presentation or ui): {loose}")
 
 # ---- the imports go the allowed way
 for package, allowed in ALLOWED.items():
@@ -62,7 +64,7 @@ for package, allowed in ALLOWED.items():
         check(not others, f"pcg/{package}/{name} imports from {sorted(others)}, but may only use {sorted(allowed)}")
         check(not qt, f"pcg/{package}/{name} imports PySide6")
 
-# ---- and really: loading all of core and calc brings no Qt in
+# ---- and really: loading all of core, calc and presentation brings no Qt in
 modules = []
 for package in ALLOWED:
     for name in sorted(os.listdir(os.path.join(root, package))):
@@ -75,6 +77,6 @@ result = subprocess.run(
     cwd=os.path.dirname(root), capture_output=True, text=True,
     env={**os.environ, "PYTHONPATH": os.path.dirname(root)})
 loaded_qt = result.stdout.strip() != "False"
-check(result.returncode == 0 and not loaded_qt, f"core and calc load Qt: {result.stdout} {result.stderr}")
+check(result.returncode == 0 and not loaded_qt, f"core, calc or presentation load Qt: {result.stdout} {result.stderr}")
 
 check.finish()
