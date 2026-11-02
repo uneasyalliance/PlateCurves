@@ -28,7 +28,7 @@ from .. import STR
 if TYPE_CHECKING:
     from .graph_view import GraphView
 
-COMMAND_KEY = "\u2318" if sys.platform == "darwin" else STR.KEY_CTRL  # (Cmd on a Mac)
+COMMAND_KEY = STR.U_COMMAND_KEY if sys.platform == "darwin" else STR.KEY_CTRL  # (Cmd on a Mac)
 MARK = "mark"  # the kinds of session the panel is shown for
 ADD = "add"
 MOVE = "move"
@@ -44,13 +44,13 @@ PANEL_NOTES = {
 STEP_COLUMNS = [
         (
                 STR.GRID_PANEL_SLIDE,
-                [("\u25c0", "slide", -1), ("\u25b6", "slide", 1)],
-                "\u2190 \u2192",
+                [(STR.U_TRIANGLE_LEFT, "slide", -1), (STR.U_TRIANGLE_RIGHT, "slide", 1)],
+                f"{STR.U_ARROW_LEFT} {STR.U_ARROW_RIGHT}",
                 STR.GRID_PANEL_SLIDE_MOUSE),
         (
                 STR.GRID_PANEL_TURN,
-                [("\u21ba", "rotate", 1), ("\u21bb", "rotate", -1)],
-                "\u2191 \u2193",
+                [(STR.U_TURN_ANTICLOCKWISE, "rotate", 1), (STR.U_TURN_CLOCKWISE, "rotate", -1)],
+                f"{STR.U_ARROW_UP} {STR.U_ARROW_DOWN}",
                 STR.GRID_PANEL_TURN_MOUSE)]
 PANEL_STYLE = (
         "QLabel#help { color: #222222; }"

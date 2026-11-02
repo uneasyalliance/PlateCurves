@@ -8,9 +8,18 @@ from decimal import Decimal as _Decimal
 from math import floor as _floor
 from math import log10 as _log10
 
+from pcg.STR.general import U_EM_DASH as _U_EM_DASH
+from pcg.STR.general import U_PLUS_MINUS as _U_PLUS_MINUS
+from pcg.STR.general import U_TIMES as _U_TIMES
+
+# ---- Unicode characters (named here, not written in the wording; the general ones are in general.py, imported above)
+U_MU = "\u03bc"  # Greek small letter mu: the amplification factor
+U_MICRO = "\u00b5"  # micro sign: the prefix of the units
+U_OHM = "\u03a9"  # Greek capital letter omega: the unit of resistance
+
 # ---- The application
 APP_NAME = "Plate Curve Grapher"
-APP_TITLE = "{app}{name}{suffix}"  # window title: program name, " — file name", " (modified)"
+APP_TITLE = "{app}{name}{suffix}"  # window title: program name, " - file name" with the em dash, " (modified)"
 MENU_ABOUT = "About Plate Curve Grapher"
 ABOUT_TEXT = (
         "Plate Curve Grapher {version}\n\n"
@@ -74,24 +83,24 @@ MENU_GRID_REMOVE = "Remove this grid voltage tangent"
 UNIT_VOLT = "V"
 UNIT_MILLIAMP = "mA"
 UNIT_WATT = "W"
-UNIT_OHM = "\u03a9"
+UNIT_OHM = U_OHM
 UNIT_KILOHM = "k" + UNIT_OHM
 UNIT_mA_PER_V = "mA/V"
 UNIT_DECIBEL = "dB"
 # the units a value can be shown in instead (a number from 1 to 1000 in the best one), see `scaled`
-UNIT_MICROVOLT = "\u00b5V"
+UNIT_MICROVOLT = f"{U_MICRO}V"
 UNIT_MILLIVOLT = "mV"
 UNIT_KILOVOLT = "kV"
 UNIT_NANOAMP = "nA"
-UNIT_MICROAMP = "\u00b5A"
+UNIT_MICROAMP = f"{U_MICRO}A"
 UNIT_AMP = "A"
-UNIT_MICROWATT = "\u00b5W"
+UNIT_MICROWATT = f"{U_MICRO}W"
 UNIT_MILLIWATT = "mW"
 UNIT_KILOWATT = "kW"
 UNIT_MEGOHM = "M" + UNIT_OHM
 UNIT_MILLIOHM = "m" + UNIT_OHM
 UNIT_NANOAMP_PER_V = "nA/V"
-UNIT_MICROAMP_PER_V = "\u00b5A/V"
+UNIT_MICROAMP_PER_V = f"{U_MICRO}A/V"
 UNIT_AMP_PER_V = "A/V"
 # For each unit a value may be given in: (steps of 1000 from that unit, the unit there), smallest first
 _LADDERS = {
@@ -163,7 +172,7 @@ def _ladder_step(rounded: float, unit: str) -> tuple[int, str]:
 
 def scaled(number: float, unit: str) -> str:
     """The way every electrical quantity is written: 3 significant figures, in the unit where the number is from 1 to
-    1000: 0.375 kilohms is "375 \u03a9", 1500 kilohms "1.5 M\u03a9", 46.25 mA "46.3 mA". A unit without others (or
+    1000: 0.375 kilohms is "375 ohm", 1500 kilohms "1.5 Mohm", 46.25 mA "46.3 mA". A unit without others (or
     zero) is as given."""
     rounded = float(format(number, ".3g"))
     steps, shown = _ladder_step(rounded, unit)
@@ -177,7 +186,7 @@ def given(number: float, unit: str) -> str:
 
 def both_units(number: float, unit: str) -> str:
     """A calculated number as in a formula's result: in the unit it was calculated in and, if another unit shows it
-    better, that too: "0.375 k\u03a9 (375 \u03a9)"."""
+    better, that too: "0.375 kohm (375 ohm)"."""
     same = given(number, unit)
     better = scaled(number, unit)
     return same if better == same else READOUT_BOTH_UNITS.format(given=same, scaled=better)
@@ -482,11 +491,11 @@ READOUT_Ec = "Ec"
 READOUT_Rk = "Rk"
 READOUT_rp = "rp"
 READOUT_gm = "gm"
-READOUT_mu = "\u03bc"
+READOUT_mu = U_MU
 READOUT_Zout = "Zout"
 READOUT_SMALL_SIGNAL_GAIN = "Small-signal gain"
 READOUT_SWING_GAIN = "Swing gain"
-READOUT_UNAVAILABLE = "\u2014"
+READOUT_UNAVAILABLE = _U_EM_DASH
 READOUT_HEADING_AC_LOAD = "AC Load Line"
 READOUT_AC_RL = "RL"
 READOUT_AC_RK = "Rk bypassed"
@@ -496,7 +505,7 @@ READOUT_AC_PEAK = "Peak swing"
 READOUT_AC_GAIN = "Loaded gain"
 READOUT_YES = "yes"
 READOUT_NO = "no"
-READOUT_AC_PEAK_VALUE = "\u00b1{volts} (\u00b1{ma})"
+READOUT_AC_PEAK_VALUE = f"{_U_PLUS_MINUS}{{volts}} ({_U_PLUS_MINUS}{{ma}})"
 # The explanations behind the info icons of the readout: what the value is, then its formula (after the line break);
 # the "numbers" version is the formula with the graph's values filled in (shown when they can all be calculated)
 READOUT_INFO_AC_RL = (
@@ -509,9 +518,9 @@ READOUT_INFO_AC_RAC = (
         "line goes through the operating point with the slope -1 / Rac.\n"
         "Rac = {formula}")
 READOUT_INFO_AC_RAC_NUMBERS = "Rac = {numbers} = {rac}"
-AC_FORMULA_PARALLEL = "Ra \u00d7 RL / (Ra + RL)"
+AC_FORMULA_PARALLEL = f"Ra {_U_TIMES} RL / (Ra + RL)"
 AC_FORMULA_PLUS_RK = " + Rk"
-AC_NUMBERS_PARALLEL = "{ra} \u00d7 {rl} / ({ra} + {rl})"
+AC_NUMBERS_PARALLEL = f"{{ra}} {_U_TIMES} {{rl}} / ({{ra}} + {{rl}})"
 AC_NUMBERS_LOAD = "{rl}"
 AC_NUMBERS_PLUS_RK = " + {rk}"
 READOUT_INFO_AC_ZERO_V = (
@@ -522,29 +531,31 @@ READOUT_INFO_AC_PEAK = (
         "The largest symmetric swing of the plate voltage before the current is cut off or the plate voltage reaches "
         "zero, and the plate current swing that goes with it. An upper bound: the knee of the curves and grid "
         "current limit the swing sooner.\n"
-        "peak = min(Eb, Ib \u00d7 Rac), and peak / Rac in current")
-READOUT_INFO_AC_PEAK_NUMBERS = "peak = min({eb}, {ib} \u00d7 {rac}) = {peak}, {peak} / {rac} = {peak_ma}"
+        f"peak = min(Eb, Ib {_U_TIMES} Rac), and peak / Rac in current")
+READOUT_INFO_AC_PEAK_NUMBERS = (
+        f"peak = min({{eb}}, {{ib}} {_U_TIMES} {{rac}}) = {{peak}}, {{peak}} / {{rac}} = {{peak_ma}}")
 READOUT_INFO_AC_GAIN = (
         "The small-signal gain with the AC load: the plate sees R = Ra in parallel with RL, in place of Ra alone. "
         "Only available when the unloaded gain is.\n"
-        "A = -gm \u00d7 (rp in parallel with R)")
+        f"A = -gm {_U_TIMES} (rp in parallel with R)")
 READOUT_INFO_AC_GAIN_UNBYPASSED = (
         "The small-signal gain with the AC load and an Rk that is not bypassed: the plate sees R = Ra in parallel "
         "with RL, and Rk feeds back. Only available when the unloaded gain is.\n"
-        "A = -\u03bc \u00d7 R / (rp + R + (\u03bc + 1) \u00d7 Rk)")
-READOUT_INFO_AC_GAIN_NUMBERS = "A = -{gm} \u00d7 ({rp} in parallel with {r}) = {gain}"
+        f"A = -{U_MU} {_U_TIMES} R / (rp + R + ({U_MU} + 1) {_U_TIMES} Rk)")
+READOUT_INFO_AC_GAIN_NUMBERS = f"A = -{{gm}} {_U_TIMES} ({{rp}} in parallel with {{r}}) = {{gain}}"
 READOUT_INFO_AC_GAIN_UNBYPASSED_NUMBERS = (
-        "A = -{mu} \u00d7 {r} / ({rp} + {r} + ({mu} + 1) \u00d7 {rk}) = {gain}")
+        f"A = -{{mu}} {_U_TIMES} {{r}} / ({{rp}} + {{r}} + ({{mu}} + 1) {_U_TIMES} {{rk}}) = {{gain}}")
 READOUT_INFO_AC_GAIN_PENTODE = (
         "The small-signal gain with the AC load, for a pentode the usual approximation (the plate resistance taken as "
         "very large): the plate sees R = Ra in parallel with RL.\n"
-        "A = -gm \u00d7 R")
-READOUT_INFO_AC_GAIN_PENTODE_NUMBERS = "A = -{gm} \u00d7 {r} = {gain}"
+        f"A = -gm {_U_TIMES} R")
+READOUT_INFO_AC_GAIN_PENTODE_NUMBERS = f"A = -{{gm}} {_U_TIMES} {{r}} = {{gain}}"
 READOUT_INFO_AC_GAIN_PENTODE_UNBYPASSED = (
         "The small-signal gain with the AC load, for a pentode the usual approximation (the plate resistance taken as "
         "very large), and an Rk that is not bypassed: the plate sees R = Ra in parallel with RL, and Rk feeds back.\n"
-        "A = -gm \u00d7 R / (1 + gm \u00d7 Rk)")
-READOUT_INFO_AC_GAIN_PENTODE_UNBYPASSED_NUMBERS = "A = -{gm} \u00d7 {r} / (1 + {gm} \u00d7 {rk}) = {gain}"
+        f"A = -gm {_U_TIMES} R / (1 + gm {_U_TIMES} Rk)")
+READOUT_INFO_AC_GAIN_PENTODE_UNBYPASSED_NUMBERS = (
+        f"A = -{{gm}} {_U_TIMES} {{r}} / (1 + {{gm}} {_U_TIMES} {{rk}}) = {{gain}}")
 READOUT_INFO_LIMIT = "The {name} you entered. It is marked on the graph as a {noun}."
 READOUT_INFO_Ra = "The load resistor, as entered when the load line was drawn. It sets the slope of the load line."
 READOUT_INFO_Rk_LINE = (
@@ -572,11 +583,11 @@ READOUT_INFO_INTERPOLATED = (
 READOUT_INFO_Ec = (
         "The grid bias at the operating point, found by interpolating along the load line between the two curves "
         "(1 and 2 are the curves, the one with the lower plate voltage first).\n"
-        "Ec = Ec1 + t \u00d7 (Ec2 - Ec1)\n"
+        f"Ec = Ec1 + t {_U_TIMES} (Ec2 - Ec1)\n"
         "where:\n"
         "    t = (Eb - Eb1) / (Eb2 - Eb1)")
 READOUT_INFO_Ec_NUMBERS = (
-        "Ec = {ec_first} + {t} \u00d7 ({ec_second} - {ec_first_after}) = {ec}\n"
+        f"Ec = {{ec_first}} + {{t}} {_U_TIMES} ({{ec_second}} - {{ec_first_after}}) = {{ec}}\n"
         "where:\n"
         "    t = ({eb} - {eb_first}) / ({eb_second} - {eb_first}) = {t}")
 READOUT_INFO_Rk = (
@@ -596,26 +607,26 @@ READOUT_INFO_gm = (
 READOUT_INFO_gm_NUMBERS = "gm = ({i_first} - {i_second_after}) / ({ec_first} - {ec_second_after}) = {gm}"
 READOUT_INFO_mu = (
         "The amplification factor: the voltage gain the tube alone could give, with no load resistance.\n"
-        "\u03bc = gm \u00d7 rp")
-READOUT_INFO_mu_NUMBERS = "\u03bc = {gm} \u00d7 {rp} = {mu}"
+        f"{U_MU} = gm {_U_TIMES} rp")
+READOUT_INFO_mu_NUMBERS = f"{U_MU} = {{gm}} {_U_TIMES} {{rp}} = {{mu}}"
 READOUT_INFO_Zout = (
         "The output impedance of the stage: the plate resistance in parallel with the load resistor.\n"
-        "Zout = rp \u00d7 Ra / (rp + Ra)")
-READOUT_INFO_Zout_NUMBERS = "Zout = {rp} \u00d7 {ra} / ({rp} + {ra}) = {zout}"
+        f"Zout = rp {_U_TIMES} Ra / (rp + Ra)")
+READOUT_INFO_Zout_NUMBERS = f"Zout = {{rp}} {_U_TIMES} {{ra}} / ({{rp}} + {{ra}}) = {{zout}}"
 READOUT_INFO_Zout_CONSTANT = (
         "The output impedance of the stage: with a constant current load it is the plate resistance alone.\n"
         "Zout = rp")
 READOUT_INFO_SMALL_SIGNAL_GAIN = (
         "The voltage gain for small signals around the operating point, unloaded: nothing is connected to the "
         "output but the load line's own resistor. The minus sign means the stage inverts.\n"
-        "A = -gm \u00d7 Zout (= -\u03bc \u00d7 Ra / (rp + Ra))")
-READOUT_INFO_SMALL_SIGNAL_GAIN_NUMBERS = "A = -{gm_after} \u00d7 {zout} = {gain}"
+        f"A = -gm {_U_TIMES} Zout (= -{U_MU} {_U_TIMES} Ra / (rp + Ra))")
+READOUT_INFO_SMALL_SIGNAL_GAIN_NUMBERS = f"A = -{{gm_after}} {_U_TIMES} {{zout}} = {{gain}}"
 READOUT_INFO_SMALL_SIGNAL_GAIN_PENTODE = (
         "The voltage gain for small signals around the operating point, unloaded: nothing is connected to the "
         "output but the load line's own resistor. For a pentode the usual approximation, which takes the plate "
         "resistance as very large. The minus sign means the stage inverts.\n"
-        "A = -gm \u00d7 Ra")
-READOUT_INFO_SMALL_SIGNAL_GAIN_PENTODE_NUMBERS = "A = -{gm_after} \u00d7 {ra} = {gain}"
+        f"A = -gm {_U_TIMES} Ra")
+READOUT_INFO_SMALL_SIGNAL_GAIN_PENTODE_NUMBERS = f"A = -{{gm_after}} {_U_TIMES} {{ra}} = {{gain}}"
 READOUT_INFO_SWING_GAIN = (
         "The voltage gain over the swing between the two curves, read from where the load line crosses each of them "
         "(the tangents' slopes are not used). It should be close to the small-signal gain; a large difference means "

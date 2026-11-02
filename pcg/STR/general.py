@@ -4,6 +4,20 @@ the document itself. A phrase with any domain term in it belongs in `domain.py`,
 its frame is generic. Phrases are whole strings with {named} fields (filled with `.format(name=...)`), never
 fragments to be glued together. Imports are underscored so that `import *` exports only wording."""
 
+# ---- Unicode characters (named here, not written in the wording; the electronics ones are in domain.py)
+U_TIMES = "\u00d7"  # multiplication sign
+U_PLUS_MINUS = "\u00b1"  # plus-minus sign
+U_EM_DASH = "\u2014"  # em dash: no value
+U_COMMAND_KEY = "\u2318"  # place of interest sign: the Mac's Command key
+U_ARROW_LEFT = "\u2190"  # leftwards arrow
+U_ARROW_RIGHT = "\u2192"  # rightwards arrow
+U_ARROW_UP = "\u2191"  # upwards arrow
+U_ARROW_DOWN = "\u2193"  # downwards arrow
+U_TRIANGLE_LEFT = "\u25c0"  # black left-pointing triangle: a step button
+U_TRIANGLE_RIGHT = "\u25b6"  # black right-pointing triangle: a step button
+U_TURN_ANTICLOCKWISE = "\u21ba"  # anticlockwise open circle arrow: a step button
+U_TURN_CLOCKWISE = "\u21bb"  # clockwise open circle arrow: a step button
+
 # ---- Menu bar
 MENU_FILE = "&File"
 MENU_GRAPH = "&Graph"
@@ -53,7 +67,7 @@ KIND_TEMPLATE_SAVE = "Save Graph Template"
 # ---- Window title
 TITLE_UNTITLED = "(Untitled)"
 TITLE_MODIFIED = " (modified)"
-TITLE_NAME = " — {name}"  # after the program's name
+TITLE_NAME = f" {U_EM_DASH} {{name}}"  # after the program's name
 
 # ---- Opening a file
 OPEN_FAILED_TITLE = "Open failed"

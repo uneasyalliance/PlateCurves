@@ -46,7 +46,7 @@ for module_name, module in modules.items():
 by_text = {}
 for name in seen:
     value = getattr(STR, name)
-    if isinstance(value, str):
+    if isinstance(value, str) and not name.startswith("U_"):  # (the named characters are what other names are made of)
         by_text.setdefault(value, []).append(name)
 for value, names in by_text.items():
     check(len(names) == 1, f"the text {value!r} has several names: {names}")
@@ -64,7 +64,7 @@ units = {value for name, value in vars(domain).items() if name.startswith("UNIT_
 AMBIGUOUS_UNITS = {domain.UNIT_AMP}  # (amps: "A" is also the gain's symbol and clear from the context)
 for name in seen:
     value = getattr(STR, name)
-    if isinstance(value, str) and not name.startswith("UNIT_"):
+    if isinstance(value, str) and not name.startswith(("UNIT_", "U_")):
         without_fields = re.sub(r"\{[^}]*\}", " ", value)
         bare = [
             unit for unit in units - AMBIGUOUS_UNITS

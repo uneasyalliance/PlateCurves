@@ -82,6 +82,10 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   argument or magic number in a call whose meaning is not implied by the function name gets a comment on the line(s)
   above the call (or a named constant, as `Z_*` in `style.py`). Never split a call just to attach comments.
 - Shortcut strings live in `SC_*` constants; Help text is built from them.
+- **No unicode characters in `pcg/`**, written as themselves or as an escape (`\u00d7`): each is a named constant `U_...`
+  (`U_TIMES`, `U_MU`, `U_ARROW_LEFT`, ...) in the "Unicode characters" section at the start of `pcg/STR/general.py` (any
+  character) or `pcg/STR/domain.py` (the electronics ones), used from `STR` like any wording (`tests/test_unicode.py`
+  checks this).
 - **No hard-coded user-facing text in `pcg/`**: it lives in `pcg/STR/` and is used as `from pcg import STR`, then
   `STR.NAME` (or `STR.function(...)`). `STR` is the one capitalized module name, on purpose: it can't be shadowed by a
   local or parameter called `text`, and it stands out as the lookup of constants. `general.py` = wording with no term of the application's subject ("template" and
