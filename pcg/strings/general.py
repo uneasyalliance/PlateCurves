@@ -22,6 +22,7 @@ U_TURN_CLOCKWISE = "\u21bb"  # clockwise open circle arrow: a step button
 MENU_FILE = "&File"
 MENU_GRAPH = "&Graph"
 MENU_VIEW = "&View"
+MENU_WINDOW = "&Window"
 MENU_HELP = "&Help"
 
 # ---- File menu
@@ -68,6 +69,8 @@ KIND_TEMPLATE_SAVE = "Save Graph Template"
 # ---- Window title
 TITLE_UNTITLED = "(Untitled)"
 TITLE_MODIFIED = " (modified)"
+WINDOW_EMPTY = "(Empty)"
+WINDOW_DUPLICATE = "{name} ({number})"
 TITLE_NAME = f" {U_EM_DASH} {{name}}"  # after the program's name
 
 # ---- Opening a file

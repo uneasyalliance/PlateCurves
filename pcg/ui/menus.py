@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QMenu, QWidget
 from .. import strings as STR
 from ..core.filekinds import OPEN_KINDS
 from .tools.modes import MenuEntry, MenuState
+from ..calc.window_names import window_item_texts
 from ..core.shortcuts import (
         SC_CLOSE,
         SC_NEW_WINDOW,
@@ -205,13 +206,18 @@ class AppMenus:
         self._add(menu=help_menu, text=STR.MOUSE, slot=w.show_mouse_help)
         self._add(menu=help_menu, text=STR.KEYBOARD, slot=w.show_keyboard_help)
 
+        self._window_menu = window_menu = QMenu(STR.MENU_WINDOW, w)  # (on the menu bar only with several windows)
+        window_menu.aboutToShow.connect(self._fill_window_menu)
+
         # The names the modes use for the top-level menus (modes.MenuState.menus)
         self._top_menus = {
                 "file": self._file_menu,
                 "graph": self._graph_menu,
                 "load_line": self._load_line_top_menu,
                 "view": self._view_menu,
+                "window": self._window_menu,
                 "help": self._help_menu}
+        self._names: Sequence[str] = []  # the menus the mode wanted last
 
     def _add(
             self,
@@ -225,6 +231,23 @@ class AppMenus:
                 text=text,
                 slot=slot,
                 shortcut=shortcut)
+
+    def refresh_window_menu(self) -> None:
+        """Show or hide the Window menu (it is on the menu bar when there are several windows)."""
+        self._refresh_menubar(self._names)
+
+    def _fill_window_menu(self) -> None:
+        """Window menu: one item per open window, the one this menu belongs to checked."""
+        menu = self._window_menu
+        menu.clear()
+        windows = list(self.window.windows)
+        texts = window_item_texts([win.window_name() for win in windows])
+        for win, text in zip(windows, texts):
+            act = QAction(text.replace("&", "&&"), self.window)
+            act.setCheckable(True)
+            act.setChecked(win is self.window)
+            act.triggered.connect(lambda _checked=False, target=win: target.bring_forward())
+            menu.addAction(act)
 
     def rebuild_recent(self, paths: list[str]) -> None:
         """Fill File > Open Recent with these file paths."""
@@ -301,6 +324,11 @@ class AppMenus:
 
         Menus are really added to / removed from the menu bar (rather than just hidden)
         because hiding top-level menus is not reliable on every platform."""
+        self._names = names
+        names = list(names)
+        if len(self.window.windows) > 1 and "help" in names:  # the Window menu is there with several windows
+            self._fill_window_menu()  # (filled now: macOS does not show a menu that has no items)
+            names.insert(names.index("help"), "window")
         wanted = [self._top_menus[name] for name in names]
         mb = self.window.menuBar()
         if mb.actions() == [m.menuAction() for m in wanted]:

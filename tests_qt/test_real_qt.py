@@ -155,8 +155,13 @@ def general_states(win):
     return graph_states(win) + [(STR.LABEL_ADD, True, None)]
 
 
-def top_menus(win):
+def all_top_menus(win):
     return {a.text().replace("&", "") for a in win.menuBar().actions()}
+
+
+def top_menus(win):
+    """The menus the mode asks for (the Window menu comes with the number of windows, not the mode)."""
+    return all_top_menus(win) - {"Window"}
 
 
 def click_scene(win, x, y):
@@ -223,10 +228,20 @@ n_windows = len(main_window.MainWindow.windows)
 extra = win.new_window()
 settle()
 assert len(main_window.MainWindow.windows) == n_windows + 1 and extra.mode_id == ModeId.EMPTY
+assert "Window" in all_top_menus(win) and "Window" in all_top_menus(extra)  # (the menu is there with several windows)
+assert len(win.menus._window_menu.actions()) == n_windows + 1  # (filled when it went on the menu bar, not when shown)
+win.menus._fill_window_menu()
+items = [(a.text(), a.isChecked()) for a in win.menus._window_menu.actions()]
+# (both windows are empty, so the second is numbered)
+assert len(items) == n_windows + 1 and sum(checked for _, checked in items) == 1, items
+assert items[-1][0] == "(Empty) (2)", items
+win.menus._window_menu.actions()[-1].trigger()  # choosing a window shows it
+settle()
 assert extra.x() == win.x() + main_window.NEW_WINDOW_OFFSET
 extra.close()
 settle()
 assert len(main_window.MainWindow.windows) == n_windows and extra not in main_window.MainWindow.windows
+assert "Window" not in all_top_menus(win)  # a single window: no Window menu
 print("new window: ok")
 
 open_image(win, image_path, choice=None)  # cancelling the type popup: nothing is imported

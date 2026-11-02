@@ -249,14 +249,17 @@ menus.add_entries = lambda parent, menu, entries: setattr(menu, "entries", entri
 
 bar = MenuBar()
 m = menus.AppMenus.__new__(menus.AppMenus)
-m.window = types.SimpleNamespace(menuBar=lambda: bar)
+windows = []  # (the open windows: the Window menu is on the menu bar when there are several)
+m.window = types.SimpleNamespace(menuBar=lambda: bar, windows=windows)
 m._top_menus = {}
 for key, attr in (("file", "_file_menu"), ("graph", "_graph_menu"), ("load_line", "_load_line_top_menu"),
-                  ("view", "_view_menu"), ("help", "_help_menu")):
+                  ("view", "_view_menu"), ("window", "_window_menu"), ("help", "_help_menu")):
     m._top_menus[key] = Menu(key)
     setattr(m, attr, m._top_menus[key])
 m._load_line_menu = Menu("draw")
 m._open_acts = [Act(), Act()]
+filled = []
+m._fill_window_menu = lambda: filled.append(1)
 m._recent_menu = Menu("recent")
 for name in ("save", "save_as", "save_template", "close", "draw_off", "clear_load_line", "select_operating",
              "operating_by_parameters", "remove_operating", "ac_load", "remove_ac_load", "remove_grid", "mark_grid",
@@ -281,6 +284,13 @@ def graph_texts():
 assert present(ModeId.EMPTY) == ["file", "help"] and m._graph_menu.entries == []
 assert present(ModeId.GRAPH) == ["file", "graph", "view", "help"]  # the Load Line menu needs axes
 assert present(ModeId.GRAPH, axes=True) == ["file", "graph", "load_line", "view", "help"]
+windows.extend([object(), object()])  # several windows: the Window menu is between View and Help
+assert present(ModeId.GRAPH, axes=True) == ["file", "graph", "load_line", "view", "window", "help"]
+assert present(ModeId.EMPTY) == ["file", "window", "help"]
+assert filled  # (the menu has its items when it goes on the bar: macOS does not show an empty menu)
+windows.pop()  # one window: no Window menu
+assert present(ModeId.GRAPH, axes=True) == ["file", "graph", "load_line", "view", "help"]
+windows.clear()
 present(ModeId.GRAPH)  # no axes yet: only "Define axes"; the limits are grayed out
 assert graph_texts() == [STR.AXES_DEFINE, STR.LIMITS_EDIT]
 assert [e.enabled for e in m._graph_menu.entries if e] == [True, False]

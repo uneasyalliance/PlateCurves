@@ -29,7 +29,9 @@
   saving. A saved graph file that is already open in a window is not opened again: that window is brought forward,
   and the window the attempt came from is closed if it is empty (`_window_with_file`; templates are always new graphs). New Window opens an empty window. Close empties one window;
   closing a window asks about that window's changes only; Quit (`quit_all`) closes every window, each asking for its
-  own; the program ends with the last window. The recent-files list is shared.
+  own; the program ends with the last window. The recent-files list is shared. The Window menu (between View and Help,
+  `AppMenus.refresh_window_menu`) is on the menu bar only while there are several windows; it lists them (`MainWindow.window_name`,
+  numbered when names repeat, `calc/window_names.py`), the window it belongs to checked, and choosing one brings it forward.
 - Activity (`pcg/core/activity.py`, Qt-free): `Activity` is IDLE, PICKING_AXES, CHOOSING_OPERATING_POINT, GRID_SESSION or
   EDITING_VISIBILITY;
   `GraphMode.activity()` computes it from the tools (nothing is stored twice). `allowed_operations(doc, image_open,

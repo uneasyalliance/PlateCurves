@@ -107,6 +107,26 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(STR.MSG_EMPTY)
         self._update_title()
         self._update_side_panel()
+        MainWindow.refresh_window_menus()  # (the Window menu appears with the second window)
+
+    @staticmethod
+    def refresh_window_menus() -> None:
+        """Show or hide the Window menu of every window (it is there while there are several windows)."""
+        for win in MainWindow.windows:
+            menus = getattr(win, "menus", None)
+            if menus is not None:
+                menus.refresh_window_menu()
+
+    def window_name(self) -> str:
+        """What the Window menu calls this window: its graph's name, marked when modified."""
+        name = self.doc.title_name or (STR.WINDOW_EMPTY if self.mode_id == ModeId.EMPTY else STR.TITLE_UNTITLED)
+        return name + (STR.TITLE_MODIFIED if self.doc.modified else "")
+
+    def bring_forward(self) -> None:
+        """Show this window on top of the others and give it the keyboard."""
+        self.show()
+        self.raise_()
+        self.activateWindow()
 
     # ------------------------------------------------- What the tools use (their "host")
     @property
@@ -333,6 +353,7 @@ class MainWindow(QMainWindow):
         if self._maybe_save():
             if self in MainWindow.windows:
                 MainWindow.windows.remove(self)
+            MainWindow.refresh_window_menus()
             event.accept()
         else:
             event.ignore()
@@ -458,9 +479,7 @@ class MainWindow(QMainWindow):
         """Open a template or a .pcg graph file (kind says which)."""
         already = None if kind.is_template else self._window_with_file(path)
         if already is not None:  # a graph file is open in one window only: bring that one forward
-            already.show()
-            already.raise_()
-            already.activateWindow()
+            already.bring_forward()
             if self.mode_id == ModeId.EMPTY:  # (an empty window has nothing to save: it is not needed any more)
                 self.close()
             return
