@@ -49,12 +49,16 @@ background menus work as for the other labels. They cannot be hidden, only delet
   small non-modal popup (`VisibilityPopup`, a `QDialog` with the `Tool` window flag: it stays in front of its main window, hides while the app is inactive, and has the small tool title bar) placed over the side panel (its left edge at the side panel's
   left edge, its top at the side panel's top; the graph stays uncovered), sized to show every row (at most 80% of the screen's height; the
   boxes scroll beyond that). The side panel keeps its readout. It is plain checkboxes in a scroll area (no tree widget,
-  so no collapse arrows), indented by what they belong to (rows `ROW_SPACING` = 2 px apart), with OK and Cancel pinned below (8 px margins; above them `BUTTONS_TOP_MARGIN` = 4 px, and the list has `LIST_BOTTOM_MARGIN` = 2 px below its last row; the popup's own layout spacing is 0; OK and Cancel are `BUTTON_SPACING` = 8 px apart). Its close button is Cancel. Rows (`rows(tree)`): All (depth 0); the groups Axes, Electrical limits, DC load line, Grid voltage tangents
-  (1); the boxes (2), a label one level deeper (3) because it hangs on the item above it:
+  so no collapse arrows), indented by what they belong to (rows `ROW_SPACING` = 2 px apart), with OK and Cancel pinned below (8 px margins; above them `BUTTONS_TOP_MARGIN` = 4 px, and the list has `LIST_BOTTOM_MARGIN` = 2 px below its last row; the popup's own layout spacing is 0; OK and Cancel are `BUTTON_SPACING` = 8 px apart). Its close button is Cancel. Rows (`rows(tree)`): All (depth 0); the groups Axes, Electrical limits, DC load line, AC load line
+  (1), and inside DC load line the group Grid voltage tangents (2: groups can be nested, `_add_rows` recurses); the boxes
+  one level deeper than their group, a label one more because it hangs on the item above it:
   - Axes: lines, numbers, labels, independent.
   - Electrical limits: each limit is one item (its line or curve), with "Label" below it.
-  - DC load line: Line with "Label" below it; Operating point beside Line (no label). Grayed out until the operating point is defined.
-  - Grid voltage tangents: Tangents, "Operating point tangent (interpolated)" (grayed out until the operating point is
+  - DC load line: Line with "Label" below it; Operating point beside Line (no label), then the group Grid voltage
+    tangents. Grayed out until the operating point is defined. The group's box covers the tangents too.
+  - AC load line: Line with "Label" below it; grayed out until there is an AC load line. (Its own grid voltage tangents
+    will be a group inside it, as for the DC load line.)
+  - Grid voltage tangents (inside DC load line, its box sets just them): Tangents, "Operating point tangent (interpolated)" (grayed out until the operating point is
     defined), then "Grid voltage labels" last at the same level: it covers both kinds of tangent and is available
     while either is shown.
   A group's box is checked, empty or partly checked (`Check`, `QCheckBox.setTristate`); a click on a group sets

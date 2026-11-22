@@ -120,39 +120,47 @@ def build_tree(doc: Document) -> Group:
                             needs=(KEY_LOAD_LINE,),
                             indent=1),
                     Leaf(key=KEY_LOAD_OPERATING, text=STR.VIS_OPERATING, settable=operating),
-                    Leaf(key=KEY_AC_LINE, text=STR.VIS_AC_LOAD, settable=ac),
+                    Group(STR.VIS_GRID, (
+                            Leaf(key=KEY_GRID_TANGENTS, text=STR.VIS_TANGENTS, settable=tangents),
+                            *interpolated,
+                            Leaf(
+                                    key=KEY_GRID_LABELS,
+                                    text=STR.VIS_GRID_LABELS,
+                                    settable=tangents,
+                                    needs=labels_need))))),
+            Group(STR.VIS_AC_LOAD, (
+                    Leaf(key=KEY_AC_LINE, text=STR.VIS_LINE, settable=ac),
                     Leaf(
                             key=KEY_AC_LABEL,
                             text=STR.LABEL_NAME_FREE,
                             settable=ac,
                             needs=(KEY_AC_LINE,),
-                            indent=1))),
-            Group(STR.VIS_GRID, (
-                    Leaf(key=KEY_GRID_TANGENTS, text=STR.VIS_TANGENTS, settable=tangents),
-                    *interpolated,
-                    Leaf(
-                            key=KEY_GRID_LABELS,
-                            text=STR.VIS_GRID_LABELS,
-                            settable=tangents,
-                            needs=labels_need)))))
+                            indent=1)))))
 
 
 class Row(NamedTuple):
-    """One line of the panel: a group or a checkbox, and how far in it is (the top group 0, the groups 1, the
-    checkboxes 2 and more)."""
+    """One line of the popup: a group or a checkbox, and how far in it is (the top group 0, the groups in it 1, a
+    group inside one of those 2, and the checkboxes one level deeper than the group they are in, a label one more)."""
 
     node: Leaf | Group
     depth: int
 
 
 def rows(tree: Group) -> list[Row]:
-    """The lines of the panel, top to bottom."""
+    """The lines of the popup, top to bottom."""
     result = [Row(tree, 0)]
-    for group in tree.children:
-        assert isinstance(group, Group)
-        result.append(Row(group, 1))
-        result.extend(Row(child, 2 + child.indent) for child in group.children if isinstance(child, Leaf))
+    _add_rows(group=tree, depth=0, result=result)
     return result
+
+
+def _add_rows(group: Group, depth: int, result: list[Row]) -> None:
+    """The rows of what is in `group` (which is at `depth`), the groups in it with their own."""
+    for child in group.children:
+        if isinstance(child, Group):
+            result.append(Row(child, depth + 1))
+            _add_rows(group=child, depth=depth + 1, result=result)
+        else:
+            result.append(Row(child, depth + 1 + child.indent))
 
 
 def leaves(node: Leaf | Group) -> list[Leaf]:

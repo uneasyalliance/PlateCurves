@@ -97,7 +97,7 @@
 - Rac = Ra || RL (Ra alone is replaced by RL for a constant current line), plus Rk when it is not bypassed (`rac_kohm`).
 - Stored: `rl_kohm`, `rk_bypassed` (default true) and `display: ElementDisplay` (one item, the line with its label below;
   `shown`, `label_hidden`, `hidden`). Drawn by `OverlayRenderer._draw_ac_load_line` as a solid emerald green line 2 px wide (`style.AC_LOAD_*`) over a pale halo, clipped by
-  `LoadLine.ac_visible_part`. The label is `labels.AC_LOAD_LABEL`; the visibility popup has the rows "AC load line" and
+  `LoadLine.ac_visible_part`. The label is `labels.AC_LOAD_LABEL`; the visibility popup has the group "AC load line" (a peer of "DC load line") with the rows "Line" and
   its label (`KEY_AC_LINE`, `KEY_AC_LABEL`).
 - Readout group "AC Load Line" (`graph_data._ac_rows`): RL, "AC load" (Rac, in the formulas: the combined load the
   signal sees; the name follows the tube manuals' "a-c load"), Ib at Eb = 0, the largest undistorted swing (peak = the

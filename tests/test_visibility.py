@@ -22,7 +22,7 @@ from pcg.ui.tools.modes import mode_for
 from pcg.core.activity import Activity
 from pcg.presentation.visibility_items import (
     KEY_AXIS_LABELS, KEY_AXIS_LINES, KEY_AXIS_NUMBERS, KEY_GRID_INTERPOLATED, KEY_GRID_LABELS, KEY_GRID_TANGENTS,
-    KEY_LOAD_LABEL, KEY_LOAD_LINE, KEY_LOAD_OPERATING, Check, Key, Part, VisibilityModel, leaves, rows)
+    KEY_LOAD_LABEL, KEY_LOAD_LINE, KEY_LOAD_OPERATING, Check, Group, Key, Part, VisibilityModel, leaves, rows)
 
 check = Checks()
 cal = AC(origin_x_px=50, origin_y_px=400, angle_deg=0, x_len_px=300, y_len_px=350, x0_V=0, y0_mA=0, x1_V=300, y1_mA=50)
@@ -41,7 +41,7 @@ def tangents_line():
 doc = Document(axes=replace(cal))
 model = VisibilityModel(doc)
 check(model.tree.text == STR.VIS_ALL and [g.text for g in model.tree.children] == [
-    STR.AXES_MENU, STR.VIS_LIMITS, STR.VIS_LOAD_LINE, STR.VIS_GRID], "the top group holds the four groups")
+    STR.AXES_MENU, STR.VIS_LIMITS, STR.VIS_LOAD_LINE, STR.VIS_AC_LOAD], "the top group holds the four groups")
 check(all(model.displayed(leaf.key) for leaf in leaves(model.tree)), "all visible by default")
 check(model.check(model.tree) is Check.ON, "so All is checked")
 check(model.enabled(KEY_AXIS_LINES) and not model.enabled(power_line) and not model.enabled(KEY_LOAD_LINE)
@@ -164,10 +164,19 @@ check(lines[:5] == [(STR.VIS_ALL, 0), (STR.AXES_MENU, 1), (STR.AXES_LINES, 2), (
 limit_rows = lines[6:12]
 check(limit_rows[0] == (POWER.description, 2) and limit_rows[1] == (STR.LABEL_NAME_FREE, 3)
       and limit_rows[2][1] == 2 and limit_rows[3] == (STR.LABEL_NAME_FREE, 3), f"limit, its label below: {limit_rows}")
-check(lines[-10:] == [(STR.VIS_LOAD_LINE, 1), (STR.VIS_LINE, 2), (STR.LABEL_NAME_FREE, 3), (STR.VIS_OPERATING, 2),
-                      (STR.VIS_AC_LOAD, 2), (STR.LABEL_NAME_FREE, 3), (STR.VIS_GRID, 1), (STR.VIS_TANGENTS, 2),
-                      (STR.VIS_INTERPOLATED, 2), (STR.VIS_GRID_LABELS, 2)],
-      f"load line and grid: {lines[-10:]}")
+check(lines[-11:] == [
+        (STR.VIS_LOAD_LINE, 1), (STR.VIS_LINE, 2), (STR.LABEL_NAME_FREE, 3), (STR.VIS_OPERATING, 2), (STR.VIS_GRID, 2),
+        (STR.VIS_TANGENTS, 3), (STR.VIS_INTERPOLATED, 3), (STR.VIS_GRID_LABELS, 3), (STR.VIS_AC_LOAD, 1),
+        (STR.VIS_LINE, 2), (STR.LABEL_NAME_FREE, 3)],
+      f"DC load line with the grid voltage tangents inside it, the AC load line beside it: {lines[-11:]}")
+# the DC group's box covers the tangents; the sub-group's covers just them
+model = VisibilityModel(doc)
+dc_group, grid_group = model.tree.children[2], model.tree.children[2].children[3]
+check(isinstance(grid_group, Group) and grid_group.text == STR.VIS_GRID, "the tangents are a group in DC")
+model.set_group(grid_group, False)
+check(model.check(grid_group) is Check.OFF and model.check(dc_group) is Check.PARTIAL, "just the tangents are off")
+model.set_group(dc_group, True)
+check(model.check(grid_group) is Check.ON and model.check(dc_group) is Check.ON, "the DC group sets the tangents too")
 
 # ---- the session in the graph mode (a fake panel stands in for the Qt one)
 panels = []  # the fake panels made
