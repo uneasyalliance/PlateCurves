@@ -30,8 +30,9 @@ from ... import strings as STR
 from ...core import labels, operating_params
 from ...core.aliases import Point
 from ...calc.gauge_geometry import Gauge
-from .grid_tool import GridState, GridTool
-from ...core.labels import LOAD_LINE_LABEL, LabelRef, limit_label
+from .grid_tool import GridState, GridTool, TangentHit
+from ...core.labels import AC_LOAD_LABEL, LOAD_LINE_LABEL, LabelRef, limit_label
+from ...core.tangent_line import LineKind
 from .visibility_tool import VisibilityTool
 from ...calc.limit_geometry import nearest_limit
 from .load_line_tool import LoadLineTool
@@ -68,6 +69,8 @@ class MenuState:
     remove_ac_load: bool = False
     remove_grid_tangents: bool = False  # Load Line > Remove grid tangents
     mark_grid: bool = False  # Load Line > Mark grid tangents... is there (a load line exists, nothing is being marked)
+    mark_ac_grid: bool = False  # Load Line > Mark AC grid tangents... is enabled (an AC load line exists)
+    remove_ac_grid_tangents: bool = False  # Load Line > Remove AC grid tangents
     done_grid: bool = False  # Done marking is enabled (there are enough points) ...
     cancel_grid: bool = False  # ... Cancel marking is (always, while marking)
     marking_grid: bool = False  # ... replaced by Done marking grid tangents while they are marked
@@ -155,6 +158,10 @@ class EmptyMode:
         """True if the grid tangent labels are to be drawn even if the load line hides them."""
         return False
 
+    def grid_hidden_line(self) -> LineKind | None:
+        """The load line (DC or AC) that is left out of the drawing while tangents are marked on the other one."""
+        return None
+
     def grid_gauge(self) -> Gauge | None:
         """The tangent gauge to draw (None when no grid tangent is being picked)."""
         return None
@@ -239,6 +246,12 @@ class EmptyMode:
     def mark_grid_tangents(self) -> None:
         pass
 
+    def mark_ac_grid_tangents(self) -> None:
+        pass
+
+    def remove_ac_grid_tangents(self) -> None:
+        pass
+
     def finish_marking_grid(self) -> None:
         pass
 
@@ -304,6 +317,7 @@ class GraphMode(EmptyMode):
         shown = line is not None and line.is_visible(d.axes)
         commands = can.load_line_commands
         tangents = line is not None and bool(line.grid_tangents)
+        ac_tangents = self.load_lines.ac_tangents()
         chosen = self.load_lines.operating_chosen()  # (the operating point of a line with Rk is calculated)
         locked = self.load_lines.operating_locked()  # (an AC load line goes through it)
         return MenuState(
@@ -314,7 +328,7 @@ class GraphMode(EmptyMode):
                         "view",
                         "help"),
                 can_draw=can.draw_load_line,
-                clear_load_line=commands,
+                clear_load_line=commands and not locked,
                 select_operating_point=commands and shown and chosen and not locked,
                 set_operating_by_parameters=(
                         commands and shown and chosen and not locked and operating_params.available(line)),
@@ -324,6 +338,8 @@ class GraphMode(EmptyMode):
                 remove_ac_load=commands and line is not None and line.ac_load is not None,
                 remove_grid_tangents=commands and tangents,
                 mark_grid=commands,
+                mark_ac_grid=commands and line is not None and line.ac_load is not None,
+                remove_ac_grid_tangents=commands and ac_tangents,
                 marking_grid=self.grid_tool.state is GridState.MARKING,
                 done_grid=self.grid_tool.can_finish(),
                 cancel_grid=self.grid_tool.can_cancel(),
@@ -424,6 +440,9 @@ class GraphMode(EmptyMode):
         entries = self._axis_point_entries(global_pos)
         if entries is not None:
             return entries
+
+        if self.load_lines.ac_line_nearer(here):
+            return self._ac_load_line_entries(here)
 
         return self._load_line_entries(here)
 
@@ -780,6 +799,9 @@ class GraphMode(EmptyMode):
     def grid_labels_forced(self) -> bool:
         return self.grid_tool.busy
 
+    def grid_hidden_line(self) -> LineKind | None:
+        return self.grid_tool.hidden_kind()
+
     def grid_gauge(self) -> Gauge | None:
         return self.grid_tool.gauge()
 
@@ -793,7 +815,7 @@ class GraphMode(EmptyMode):
         return self.grid_tool.zoom_pivot()
 
     # ---- the load line and what hangs on it
-    def _grid_tangent_entries(self, here: Point, tick: int) -> list[MenuEntry | None]:
+    def _grid_tangent_entries(self, here: Point, tick: TangentHit) -> list[MenuEntry | None]:
         """On a grid tangent: its commands (and the operating point's, if it is there too)."""
         grid = self.grid_tool
         entries: list[MenuEntry | None] = []
@@ -801,8 +823,8 @@ class GraphMode(EmptyMode):
                 and self.load_lines.near_operating_point(here)):
             entries += [MenuEntry(STR.MENU_OPERATING_REMOVE, self.remove_operating_point), None]
         entries += [
-                MenuEntry(STR.MENU_GRID_MOVE, lambda: grid.start_move(tick)),
-                MenuEntry(STR.MENU_GRID_REMOVE, lambda: grid.remove_point(tick))]
+                MenuEntry(STR.MENU_GRID_MOVE, lambda: grid.start_move(tick.number, kind=tick.kind)),
+                MenuEntry(STR.MENU_GRID_REMOVE, lambda: grid.remove_point(tick.number, kind=tick.kind))]
         return entries
 
     def _load_line_entries(self, here: Point) -> list[MenuEntry | None] | None:
@@ -837,12 +859,40 @@ class GraphMode(EmptyMode):
                         STR.MENU_LOAD_LINE_LABEL,
                         lambda: self.toggle_label_shown(LOAD_LINE_LABEL),
                         checked=labels.is_shown(doc=self.host.doc, ref=LOAD_LINE_LABEL)))
-        entries.append(MenuEntry(STR.MENU_DELETE_LOAD_LINE, self.clear_load_line))
+        entries.append(MenuEntry(STR.MENU_DELETE_LOAD_LINE, self.clear_load_line, enabled=not tool.operating_locked()))
+        return entries
+
+    def _ac_load_line_entries(self, here: Point) -> list[MenuEntry | None]:
+        """On the AC load line: mark or add its grid tangents, show or hide its label, remove it (with its tangents)."""
+        grid = self.grid_tool
+        entries: list[MenuEntry | None] = []
+        if not self.load_lines.ac_tangents():  # (marking replaces points, so only if none)
+            entries.append(MenuEntry(STR.MENU_AC_GRID_MARK, lambda: self.mark_ac_grid_tangents_at(here)))
+        entries.append(MenuEntry(STR.MENU_AC_GRID_ADD, lambda: grid.start_add(here, kind=LineKind.AC)))
+        entries.append(
+                MenuEntry(
+                        STR.MENU_AC_LOAD_LABEL,
+                        lambda: self.toggle_label_shown(AC_LOAD_LABEL),
+                        checked=labels.is_shown(doc=self.host.doc, ref=AC_LOAD_LABEL)))
+        entries.append(MenuEntry(STR.MENU_AC_LOAD_REMOVE, self.remove_ac_load_line))
         return entries
 
     def mark_grid_tangents(self) -> None:
         if self.allowed_operations().load_line_commands:
             self.grid_tool.start_marking()
+
+    def mark_ac_grid_tangents(self) -> None:
+        if self.allowed_operations().load_line_commands:
+            self.grid_tool.start_marking(kind=LineKind.AC)
+
+    def mark_ac_grid_tangents_at(self, here: Point) -> None:
+        """Mark AC grid tangents... chosen from the right-click menu: the first pin starts where the click was."""
+        if self.allowed_operations().load_line_commands:
+            self.grid_tool.start_marking(here=here, kind=LineKind.AC)
+
+    def remove_ac_grid_tangents(self) -> None:
+        if self.allowed_operations().load_line_commands:
+            self.load_lines.remove_grid_tangents(kind=LineKind.AC)
 
     def mark_grid_tangents_at(self, here: Point) -> None:
         """Mark grid tangents... chosen from the right-click menu: the first pin starts where the click was."""
@@ -856,7 +906,7 @@ class GraphMode(EmptyMode):
         self.grid_tool.request_cancel()
 
     def clear_load_line(self) -> None:
-        if self.host.doc.load_line is not None:
+        if self.host.doc.load_line is not None and not self.load_lines.operating_locked():
             self.load_lines.clear()
 
     def select_operating_point(self) -> None:

@@ -290,12 +290,15 @@ rk_host.mode.set_ac_load_line()
 check(asked[-1]["extra_button"] == STR.AC_LOAD_UNBYPASSED and asked[-1]["note"] == STR.AC_LOAD_NOTE_RK, "bypass asked")
 check(rk_host.doc.load_line.ac_load == AcLoad(rl_kohm=20.0, rk_bypassed=False), "the extra button: not bypassed")
 check(near(rk_host.doc.load_line.ac_rac_kohm(), 10.5), "Rac with the unbypassed Rk")
-# replacing the DC line asks first, and mentions the AC line
+# the DC line can't be drawn again while the AC line exists (remove the AC load line first)
 asked_replace = []
 llt.ask_anyway = lambda **k: asked_replace.append(k) or True
 llt.ask_numbers = lambda **k: [300.0, 2.0]
+check(not rk_host.mode.menu_state().can_draw, "Draw DC Load Line is off")
+old_line = rk_host.doc.load_line
 rk_host.mode.draw_resistor_load_line()
-check(STR.LOAD_LINE_REPLACE_AC in asked_replace[-1]["message"], "replace asks, naming the AC line")
-check(rk_host.doc.load_line.ac_load is None, "the new line has none")
+check(rk_host.doc.load_line is old_line and old_line.ac_load is not None and not asked_replace, "nothing replaced")
+rk_host.mode.remove_ac_load_line()
+check(rk_host.mode.menu_state().can_draw, "on again without the AC load line")
 
 check.finish()

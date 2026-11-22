@@ -9,6 +9,7 @@ from .ac_load import AcLoad, AcSwing, rac_kohm, swing
 from .aliases import JsonDict, Segment
 from .axis_calibration import AxisCalibration
 from .display import LabelDisplay
+from .grid_tangent import GridTangent
 from .geometry import clip_segment
 from .operating_params import bias_plate_V
 
@@ -25,29 +26,6 @@ VISIBLE_FIELDS = (
         "grid_tangents_visible",
         "interpolated_tangent_visible",
         "grid_labels_visible")
-
-
-@dataclass(frozen=True)
-class GridTangent:
-    """Where the load line crosses the plate curve of one grid voltage, and the curve's tangent there: the grid
-    voltage `grid_V`, the plate voltage `plate_V` of the crossing (its place on the load line; the current follows
-    from the line), and the tangent's slope `slope_mA_per_V` in data units (milliamps per volt)."""
-
-    grid_V: float
-    plate_V: float
-    slope_mA_per_V: float
-
-    def to_dict(self) -> JsonDict:
-        return {"grid_V": self.grid_V,
-                "plate_V": self.plate_V,
-                "slope_mA_per_V": self.slope_mA_per_V}
-
-    @classmethod
-    def from_dict(cls, data: JsonDict) -> GridTangent:
-        return cls(
-                grid_V=float(data["grid_V"]),
-                plate_V=float(data["plate_V"]),
-                slope_mA_per_V=float(data["slope_mA_per_V"]))
 
 
 @dataclass
@@ -177,6 +155,16 @@ class LoadLine:
                 ra_kohm=None if self.is_constant_current() else self.ra_kohm,
                 rk_kohm=self.rk_kohm,
                 ac=self.ac_load)
+
+    def ac_current_at(self, plate_V: float) -> float | None:
+        """The plate current (mA) of the AC load line at this plate voltage (None without an AC load or operating
+        point)."""
+        rac = self.ac_rac_kohm()
+        operating = self.operating_V()
+        if rac is None or operating is None:
+            return None
+
+        return self.current_at(operating) - (plate_V - operating) / rac
 
     def ac_data_ends(self, axes: AxisCalibration, plate_V: float | None = None) -> Segment | None:
         """Endpoints (volts, mA) of the AC load line across the whole plot, before it is clipped (None unless there is

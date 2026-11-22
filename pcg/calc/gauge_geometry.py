@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 from ..core.aliases import Point
 from ..core.axis_calibration import AxisCalibration
+from ..core.tangent_line import LineKind
 
 GAUGE_LIMIT = 89.0  # degrees from the volts axis (in the axes' frame) the gauge may be turned to, at most
 AIM_MIN_DISTANCE = 6.0  # screen pixels: nearer to the center than this, the pointer gives no direction
@@ -27,6 +28,7 @@ class Gauge:
     theta: float
     length: float
     adjusted: bool = True
+    line: LineKind = LineKind.DC  # the line the gauge sits on
 
 
 def normalize(theta: float) -> float:

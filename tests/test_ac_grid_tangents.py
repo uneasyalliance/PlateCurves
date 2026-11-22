@@ -1,0 +1,353 @@
+"""Tests of the grid voltage tangents of the AC load line: the data and file form, the tool that marks, moves, adds
+and removes them (pcg/ui/tools/grid_tool.py, working on a TangentLine from pcg/core/tangent_line.py), the menus, the
+hiding of the other line during a session, and what is locked while they exist. Fake host, view, popup and panel."""
+import json
+import types
+
+from qt_stubs import PF, FakeImage  # noqa: F401  (installs the fake PySide6)
+
+from helpers import Checks
+
+from pcg import strings as STR
+import pcg.ui.tools.grid_tool as gt
+from pcg.ui.dialogs import NumbersAnswer
+from pcg.core.axis_calibration import AxisCalibration as AC
+from pcg.core.document import Document
+from pcg.core.graph_type import GraphType
+from pcg.core.ac_load import AcLoad
+from pcg.core.file_validation import validate_document
+from pcg.core.filekinds import GRAPH_FILE
+from pcg.core.load_line_model import GridTangent, LoadLine
+from pcg.core.tangent_line import AcTangentLine, DcTangentLine, LineKind, tangent_lines
+from pcg.core.mode_id import ModeId
+from pcg.ui.tools.modes import mode_for
+
+check = Checks()
+cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400,
+        y1_mA=100)  # 0.2 pixel per V, 0.65 per mA
+
+
+class Rect:
+    def __init__(self, width): self.w = width
+    def width(self): return self.w
+    def sceneBoundingRect(self): return self
+
+
+class Panel:
+    def __init__(self, on_cancel, on_done, on_accept, on_step):
+        self.on_cancel, self.on_done, self.on_accept, self.on_step = on_cancel, on_done, on_accept, on_step
+        self.shown, self.count, self.kind = False, None, None
+        self.done_enabled, self.hint = None, None
+
+    def show_panel(self, count, kind): self.shown, self.count, self.kind = True, count, kind
+    def hide_panel(self): self.shown = False
+    def set_count(self, count): self.count = count
+
+    def set_done(self, enabled, hint): self.done_enabled, self.hint = enabled, hint
+
+
+def at(volts):
+    """The screen position of the load line (Ra = 2 k, B+ = 300 V) at this plate voltage."""
+    return cal.to_image(volts=volts, ma=(300.0 - volts) / 2.0)
+
+
+def make(points=(), labels_shown=True, operating=None, ac_points=None):
+    line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
+    line.grid_tangents = [GridTangent(grid_V=g, plate_V=v, slope_mA_per_V=0.25) for g, v in points]
+    line.grid_labels_visible = labels_shown
+    line.operating_point_plate_V = operating
+    if ac_points is not None:  # (an AC load line: RL 2 k with Ra 2 k makes Rac 1 k, 1 mA per V)
+        line.ac_load = AcLoad(rl_kohm=2.0)
+        line.ac_load.grid_tangents = [GridTangent(grid_V=g, plate_V=v, slope_mA_per_V=0.25) for g, v in ac_points]
+    h = types.SimpleNamespace(doc=Document(axes=cal, load_line=line), image=FakeImage(450, 450), status=[], log=[])
+    h.image_item = Rect(0)
+    h.view = types.SimpleNamespace(
+        set_picking=lambda on, arrow_cursor=False: h.log.append(("picking", on, arrow_cursor)),
+        focus_view=lambda: h.log.append(("focus",)),
+        viewport_point=lambda x, y: (x, y), viewport_point_of_global=lambda pos: pos,
+        scene_point_of_global=lambda pos: pos, global_point=lambda x, y: (x, y),
+        visible_scene_rect=lambda: Rect(40.0),
+        viewport_extent=lambda: (600.0, 400.0),
+        animate_to=lambda x, y, bounds, magnification: h.log.append(("zoom", round(x, 1), round(y, 1), magnification)))
+    h.label_under = None
+    h.center_view_on = lambda pt: h.log.append(("center", round(pt[0], 1), round(pt[1], 1)))
+    h.overlay = types.SimpleNamespace(label_at=lambda pt: h.label_under)
+    h.show_status_message = h.status.append
+    h.show_prompt = lambda text: h.log.append(("prompt", text))
+    h.clear_prompt = lambda: h.log.append(("prompt", ""))
+    h.update_menus = lambda: None
+    h.redraws = 0
+    h.redraw_overlays = lambda: setattr(h, "redraws", h.redraws + 1)
+    h.update_menus = lambda: h.log.append("menus")
+    h.animate_to_fit = lambda: h.log.append("fit")
+    h.committed = []
+
+    def commit(message=None):
+        h.doc.modified = True
+        h.status.append(message)
+        h.committed.append(message)
+
+    h.commit = commit
+    h.set_modified = lambda m: setattr(h.doc, "modified", m)
+    h.scene = None
+    h.mode = mode_for(ModeId.GRAPH, h)
+    h.panels = []
+
+    def make_panel(on_cancel, on_done, on_accept, on_step):
+        h.panels.append(Panel(on_cancel, on_done, on_accept, on_step))
+        return h.panels[-1]
+
+    h.mode.grid_tool._make_panel = make_panel
+    return h
+
+
+probes = []  # what the popup's check said for a few values, when the popup was open
+asked = []  # (default text, check, extra_button, near) of every popup
+answers = []  # what the popup answers, in order: (value, used_extra) or None
+
+
+def fake_popup(parent, title, fields, near, clearance, check, extra_button=None, **kw):
+    asked.append((fields[0].text, check, extra_button, near, clearance, title, parent))
+    probes.append({value: check([value]) for value in (1.0, -1.0, -1.5, -3.0, -5.0)})  # (while the popup is open)
+    answer = answers.pop(0)
+    return None if answer is None else NumbersAnswer(numbers=[answer[0]], used_extra=answer[1])
+
+
+gt.ask_numbers_or_extra = fake_popup
+
+notices = []  # the texts of the popups that only say what is wrong (OK button)
+warnings = []  # the texts of the "accept anyway?" popups
+anyway_answers = []  # what those answer, in order (True: Accept anyway); True when the list is empty
+
+
+def fake_notice(parent, title, message):
+    notices.append((title, message))
+
+
+def fake_anyway(parent, title, message, anyway, keep):
+    warnings.append((title, message, anyway, keep))
+    return anyway_answers.pop(0) if anyway_answers else True
+
+
+gt.show_notice = fake_notice
+gt.ask_anyway = fake_anyway
+
+
+def slide_to(h, volts):
+    """Press the mouse on the load line at this plate voltage: the pin goes there."""
+    h.mode.on_click(PF(*at(volts)))
+
+
+def click_raw(h, volts):
+    """Pin the gauge there and accept it, without turning the gauge."""
+    slide_to(h, volts)
+    h.mode.grid_tool.accept()
+
+
+def click(h, volts):
+    """The same after turning the gauge a little (every grid tangent has to be turned)."""
+    slide_to(h, volts)
+    tool = h.mode.grid_tool
+    if not tool._adjusted:
+        tool.rotate(0.01)
+    tool.accept()
+
+
+def base_points_center(h, index):
+    return h.doc.load_line.grid_tangents[index].plate_V
+
+
+def grid(h):
+    return [(p.grid_V, round(p.plate_V, 3)) for p in h.doc.load_line.grid_tangents]
+
+
+def at_ac(volts):
+    """The screen position of the AC load line (through the operating point at 150 V, 75 mA, slope -1 mA/V)."""
+    return cal.to_image(volts=volts, ma=225.0 - volts)
+
+
+def slide_ac(h, volts):
+    h.mode.on_click(PF(*at_ac(volts)))
+
+
+def click_ac(h, volts):
+    slide_ac(h, volts)
+    tool = h.mode.grid_tool
+    if not tool._adjusted:
+        tool.rotate(0.01)
+    tool.accept()
+
+
+def ac_grid(h):
+    return [(p.grid_V, round(p.plate_V, 3)) for p in h.doc.load_line.ac_load.grid_tangents]
+
+
+# ---- the data: kept with the AC load, written only when there, read back
+ac = AcLoad(rl_kohm=2.0)
+plain = ac.to_dict()
+check("grid_tangents" not in plain and "grid_tangents_visible" not in plain and "grid_labels_visible" not in plain,
+      "nothing extra written without tangents")
+ac.grid_tangents = [GridTangent(grid_V=0.0, plate_V=140.0, slope_mA_per_V=0.3)]
+ac.grid_tangents_visible = False
+ac.grid_labels_visible = False
+data = ac.to_dict()
+check(data["grid_tangents"] == [{"grid_V": 0.0, "plate_V": 140.0, "slope_mA_per_V": 0.3}]
+      and data["grid_tangents_visible"] is False and data["grid_labels_visible"] is False, f"written {data}")
+back = AcLoad.from_dict(data)
+check(back.grid_tangents == ac.grid_tangents and not back.grid_tangents_visible and not back.grid_labels_visible,
+      "read back")
+check(AcLoad.from_dict(plain) == AcLoad(rl_kohm=2.0) and AcLoad.from_dict(plain).grid_tangents_visible, "defaults")
+
+# ---- the two lines as one interface
+h = make(operating=150.0)
+check([line.kind for line in tangent_lines(h.doc.load_line)] == [LineKind.DC], "no AC load: only the DC line")
+h = make(operating=None, ac_points=[])
+check([line.kind for line in tangent_lines(h.doc.load_line)] == [LineKind.DC], "no operating point: only the DC line")
+h = make(operating=150.0, ac_points=[(0.0, 140.0)])
+dc, ac_line = tangent_lines(h.doc.load_line)
+check(isinstance(dc, DcTangentLine) and isinstance(ac_line, AcTangentLine), "both lines")
+check(abs(ac_line.current_at(140.0) - 85.0) < 1e-9 and ac_line.spans(200.0) and not ac_line.spans(230.0), "AC spans")
+check(ac_line.spans(0.0) and not ac_line.spans(-1.0), "AC from 0 V on")
+check(ac_line.needs_operating_between() is False and dc.needs_operating_between() is True, "rules differ by line")
+ac_line.set_tangents_visible(False)
+check(h.doc.load_line.ac_load.grid_tangents_visible is False and h.doc.load_line.grid_tangents_visible, "own flags")
+
+
+# ---- the file: shape and relations are checked
+def document_with(tangents=None, **flags):
+    line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
+    line.operating_point_plate_V = 150.0
+    line.ac_load = AcLoad(rl_kohm=2.0)
+    doc = Document(image_path="/x.png", image_sha256="ab", graph_type=GraphType.TRIODE, axes=cal, load_line=line)
+    data = json.loads(json.dumps(doc.to_dict(GRAPH_FILE)))
+    data["load_line"]["ac_load_line"].update(flags)
+    if tangents is not None:
+        data["load_line"]["ac_load_line"]["grid_tangents"] = tangents
+    return data
+
+
+def problems_of(**kw):
+    return validate_document(document_with(**kw), GRAPH_FILE)
+
+
+good = [
+    {"grid_V": 0.0, "plate_V": 140.0, "slope_mA_per_V": 0.3},
+    {"grid_V": -2.0, "plate_V": 180.0, "slope_mA_per_V": 0.2}]
+check(problems_of(tangents=good) == [], f"fine: {problems_of(tangents=good)}")
+check(any("grid_tangents must be a list" in p for p in problems_of(tangents="x")), "not a list")
+check(any("must be an object" in p for p in problems_of(tangents=[1])), "not objects")
+check(any("grid voltages must decrease" in p for p in problems_of(tangents=[good[0], {**good[1], "grid_V": 1.0}])),
+      "grid voltages rise")
+check(any("not on the load line" in p for p in problems_of(tangents=[{**good[0], "plate_V": 400.0}])), "off the line")
+check(any("true or false" in p for p in problems_of(tangents=good, grid_labels_visible="no")), "a flag")
+check(any("finite" in p for p in problems_of(tangents=[{**good[0], "slope_mA_per_V": float("inf")}])), "infinite")
+
+# ---- marking on the AC line: the DC line, its tangents and labels are hidden while it runs
+answers[:] = [(0.0, False), (-2.0, False), (-4.0, False)]
+h = make(points=[(0.0, 100.0), (-2.0, 200.0)], operating=150.0, ac_points=[])
+tool = h.mode.grid_tool
+check(h.mode.menu_state().mark_ac_grid and not h.mode.menu_state().remove_ac_grid_tangents, "menu: mark only")
+h.mode.mark_ac_grid_tangents()
+check(tool.state is gt.GridState.MARKING and tool.target.kind is LineKind.AC and tool.hidden_kind() is LineKind.DC,
+      "an AC session hides the DC line")
+check(h.mode.grid_hidden_line() is LineKind.DC, "the mode tells the overlay")
+check(h.doc.load_line.grid_tangents_visible, "(only for display: no flag is changed)")
+slide_ac(h, 140.0)
+gauge = tool.gauge()
+check(gauge is not None and gauge.line is LineKind.AC, "the gauge sits on the AC line")
+check(abs(tool._center_screen()[1] - at_ac(140.0)[1]) < 1e-6, "the pin is on the AC line")
+tool.accept()
+click_ac(h, 180.0)
+check(ac_grid(h) == [(0.0, 140.0), (-2.0, 180.0)], f"two AC tangents {ac_grid(h)}")
+warnings.clear()
+h.mode.finish_marking_grid()
+check(tool.state is gt.GridState.IDLE and tool.target is None and not warnings,
+      "done: no question about the operating point between tangents")
+check(h.committed[-1] == STR.GRID_MSG_MARKED.format(count=2), "committed")
+check(h.doc.load_line.grid_tangents_visible is False and h.doc.load_line.interpolated_tangent_visible is False,
+      "the DC tangents are hidden from now on (sticky)")
+check(len(h.doc.load_line.grid_tangents) == 2, "(they are kept)")
+check(h.mode.grid_hidden_line() is None, "nothing hidden afterwards")
+
+# ---- Cancel: back as it was, the DC tangents stay shown
+h = make(points=[(0.0, 100.0), (-2.0, 200.0)], operating=150.0, ac_points=[(0.0, 130.0)])
+tool = h.mode.grid_tool
+h.mode.mark_ac_grid_tangents()
+click_ac(h, 160.0)
+tool.cancel()
+check(ac_grid(h) == [(0.0, 130.0)] and h.doc.load_line.grid_tangents_visible and tool.target is None,
+      "cancelled: the old AC tangents are back")
+
+# ---- the second set does not hide the DC tangents again (the user may have shown them)
+h = make(points=[(0.0, 100.0), (-2.0, 200.0)], operating=150.0, ac_points=[(0.0, 130.0)])
+tool = h.mode.grid_tool
+h.doc.load_line.grid_tangents_visible = True
+answers[:] = [(-3.0, False)]
+tool.start_add(at_ac(170.0), kind=LineKind.AC)
+check(tool.state is gt.GridState.ADDING and tool.hidden_kind() is LineKind.DC, "adding on the AC line")
+tool.accept()
+check(ac_grid(h) == [(0.0, 130.0), (-3.0, 170.0)] and h.doc.load_line.grid_tangents_visible,
+      f"added: {ac_grid(h)}; the DC tangents stay as they are")
+
+# ---- the DC session hides the AC line
+h = make(points=[], operating=150.0, ac_points=[(0.0, 130.0)])
+h.mode.mark_grid_tangents()
+check(h.mode.grid_tool.hidden_kind() is LineKind.AC and h.mode.grid_hidden_line() is LineKind.AC, "DC hides AC")
+h.mode.grid_tool.cancel()
+check(h.mode.grid_hidden_line() is None, "and shows it again")
+
+# ---- pointing at tangents on either line: kind and place
+h = make(points=[(0.0, 60.0), (-2.0, 100.0)], operating=150.0, ac_points=[(0.0, 140.0), (-2.0, 180.0)])
+tool = h.mode.grid_tool
+hit = tool.nearest_point(at_ac(180.0))
+check(hit is not None and hit.kind is LineKind.AC and hit.number == 1, f"AC tangent {hit}")
+hit = tool.nearest_point(at(100.0))
+check(hit is not None and hit.kind is LineKind.DC and hit.number == 1, f"DC tangent {hit}")
+h.doc.load_line.ac_load.grid_tangents_visible = False
+check(tool.nearest_point(at_ac(180.0)) is None, "hidden AC tangents are not there to point at")
+h.doc.load_line.ac_load.grid_tangents_visible = True
+
+# ---- move and remove one AC tangent
+answers[:] = []
+tool.start_move(1, kind=LineKind.AC)
+check(tool.state is gt.GridState.MOVING and tool.target.kind is LineKind.AC, "moving an AC tangent")
+slide_ac(h, 190.0)
+tool.accept()
+check(ac_grid(h) == [(0.0, 140.0), (-2.0, 190.0)] and len(h.doc.load_line.grid_tangents) == 2, f"moved {ac_grid(h)}")
+tool.remove_point(0, kind=LineKind.AC)
+check(ac_grid(h) == [(-2.0, 190.0)], "removed")
+tool.remove_point(0, kind=LineKind.AC)
+check(ac_grid(h) == [] and h.doc.load_line.ac_load.grid_labels_visible, "the last one: labels back to the default")
+check(len(h.doc.load_line.grid_tangents) == 2, "the DC tangents were not touched")
+
+# ---- the menus: right-click on the AC line and the Load Line menu
+h = make(points=[(0.0, 100.0), (-2.0, 200.0)], operating=150.0, ac_points=[])
+state = h.mode.menu_state()
+check(state.mark_ac_grid and not state.remove_ac_grid_tangents, "menu state without AC tangents")
+texts = [e.text if e else None for e in h.mode.context_menu_entries(at_ac(200.0))]
+check(texts == [STR.MENU_AC_GRID_MARK, STR.MENU_AC_GRID_ADD, STR.MENU_AC_LOAD_LABEL, STR.MENU_AC_LOAD_REMOVE],
+      f"AC line menu {texts}")
+texts = [e.text if e else None for e in h.mode.context_menu_entries(at(250.0))]
+check(STR.MENU_AC_GRID_MARK not in texts and STR.MENU_GRID_ADD in texts, "the DC line keeps its own menu")
+h.doc.load_line.ac_load.grid_tangents = [GridTangent(grid_V=0.0, plate_V=140.0, slope_mA_per_V=0.3)]
+check(h.mode.menu_state().remove_ac_grid_tangents, "menu state with AC tangents")
+texts = [e.text if e else None for e in h.mode.context_menu_entries(at_ac(200.0))]
+check(STR.MENU_AC_GRID_MARK not in texts and STR.MENU_AC_GRID_ADD in texts, "marking replaces: only when none")
+texts = [e.text for e in h.mode.context_menu_entries(at_ac(140.0))]
+check(texts == [STR.MENU_GRID_MOVE, STR.MENU_GRID_REMOVE], f"on an AC tangent {texts}")
+h.mode.remove_ac_grid_tangents()
+check(h.doc.load_line.ac_load.grid_tangents == [] and h.committed[-1] == STR.GRID_MSG_REMOVED, "Remove AC tangents")
+
+# ---- what the tangents lock
+h = make(points=[], operating=150.0, ac_points=[(0.0, 140.0)])
+check(not h.mode.allowed_operations().edit_axis_points, "AC tangents lock the axis points")
+h.doc.load_line.ac_load.grid_tangents = []
+check(h.mode.allowed_operations().edit_axis_points, "without them: not locked")
+h.doc.load_line.ac_load.grid_tangents = [GridTangent(grid_V=0.0, plate_V=140.0, slope_mA_per_V=0.3)]
+asked_before = len(asked)
+h.mode.set_ac_load_line()
+check(len(asked) == asked_before and h.doc.load_line.ac_load.rl_kohm == 2.0, "no AC load change with tangents")
+h.mode.remove_ac_load_line()
+check(h.doc.load_line.ac_load is None, "removing the AC load line takes its tangents with it")
+
+check.finish()

@@ -164,11 +164,12 @@ check(lines[:5] == [(STR.VIS_ALL, 0), (STR.AXES_MENU, 1), (STR.AXES_LINES, 2), (
 limit_rows = lines[6:12]
 check(limit_rows[0] == (POWER.description, 2) and limit_rows[1] == (STR.LABEL_NAME_FREE, 3)
       and limit_rows[2][1] == 2 and limit_rows[3] == (STR.LABEL_NAME_FREE, 3), f"limit, its label below: {limit_rows}")
-check(lines[-11:] == [
+check(lines[-14:] == [
         (STR.VIS_LOAD_LINE, 1), (STR.VIS_LINE, 2), (STR.LABEL_NAME_FREE, 3), (STR.VIS_OPERATING, 2), (STR.VIS_GRID, 2),
         (STR.VIS_TANGENTS, 3), (STR.VIS_INTERPOLATED, 3), (STR.VIS_GRID_LABELS, 3), (STR.VIS_AC_LOAD, 1),
-        (STR.VIS_LINE, 2), (STR.LABEL_NAME_FREE, 3)],
-      f"DC load line with the grid voltage tangents inside it, the AC load line beside it: {lines[-11:]}")
+        (STR.VIS_LINE, 2), (STR.LABEL_NAME_FREE, 3), (STR.VIS_GRID, 2), (STR.VIS_TANGENTS, 3),
+        (STR.VIS_GRID_LABELS, 3)],
+      f"DC load line with tangents inside it, the AC load line (with its own) beside it: {lines[-14:]}")
 # the DC group's box covers the tangents; the sub-group's covers just them
 model = VisibilityModel(doc)
 dc_group, grid_group = model.tree.children[2], model.tree.children[2].children[3]

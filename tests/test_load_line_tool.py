@@ -166,6 +166,9 @@ h.doc.load_line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=point - 50, sl
 assert pointer(h, dot[0] + 2, dot[1]) == readout + "\nGrid: " + STR.volts(-4.0)
 h.doc.load_line.grid_tangents.clear()
 
+ends = ((30, 5), (70, 70))
+far_end = max(ends, key=lambda e: abs(e[0] - dot[0]) + abs(e[1] - dot[1]))
+
 # with an AC load line the point is locked: no drag, a right-click menu that says so; the tooltip still works
 h.doc.load_line.ac_load = AcLoad(rl_kohm=20.0)
 assert mode.can_drag_operating((dot[0] + 2, dot[1])) is False
@@ -175,13 +178,19 @@ assert STR.MENU_OPERATING_LOCKED in locked and STR.MENU_OPERATING_SET not in loc
 assert STR.MENU_OPERATING_EDIT not in locked and STR.MENU_OPERATING_REMOVE not in locked, locked
 locked_entries = mode.context_menu_entries((dot[0] + 2, dot[1]))
 assert [e.enabled for e in locked_entries if e and e.text == STR.MENU_OPERATING_LOCKED] == [False]
+# the DC line can't be deleted while the AC load line is there: the menu item is off, the right-click one is
+# disabled (the AC load line's removal is in its own right-click menu and the Load Line menu, not here)
+assert not mode.menu_state().clear_load_line and mode.menu_state().remove_ac_load
+on_line = {e.text: e for e in mode.context_menu_entries(far_end) if e is not None}
+assert not on_line[STR.MENU_DELETE_LOAD_LINE].enabled and STR.MENU_AC_LOAD_REMOVE not in on_line, on_line.keys()
+mode.clear_load_line()
+assert h.doc.load_line is not None, "not deleted"
 h.doc.load_line.ac_load = None
-assert mode.can_drag_operating((dot[0] + 2, dot[1])) is True
+assert mode.menu_state().clear_load_line and mode.can_drag_operating((dot[0] + 2, dot[1])) is True
+assert STR.MENU_AC_LOAD_REMOVE not in [e.text for e in mode.context_menu_entries(far_end) if e is not None]
 
 # right-click on the line: set the point there (replacing the old one); remove it only on the dot; deleting the line
 # takes it along
-ends = ((30, 5), (70, 70))
-far_end = max(ends, key=lambda e: abs(e[0] - dot[0]) + abs(e[1] - dot[1]))
 away = [e.text for e in mode.context_menu_entries(far_end)]
 # (not on the dot)
 assert away == [

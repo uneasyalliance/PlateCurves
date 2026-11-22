@@ -5,7 +5,14 @@
   grid tangents and an operating point; grid tangents and the operating point can come in either order, and an operating
   point set by parameters needs at least two grid tangents). `Document.modified` drives the "(modified)" title suffix.
   The AC load line (menu items "Set AC Load Line" / "Remove AC Load Line", `MenuState.set_ac_load` / `remove_ac_load`) is
-  available once an operating point exists (see `docs/operating_point.md`).
+  available once an operating point exists (see `docs/operating_point.md`). Its grid voltage tangents have their own
+  Load Line items, "Mark AC grid voltage tangents..." (visible while nothing is being marked; enabled with an AC load line;
+  `MenuState.mark_ac_grid`) and "Remove AC grid voltage tangents" (`remove_ac_grid_tangents`), and a right-click menu of the
+  AC line (nearer to it than to the DC line, `LoadLineTool.ac_line_nearer`; `GraphMode._ac_load_line_entries`): Mark AC grid
+  voltage tangents... (only while it has none, starting at the click), Add AC grid voltage tangent here, Show AC load line
+  label, Remove AC load line. An AC tangent has the usual Move / Remove entries (`GridTool.nearest_point` returns a
+  `TangentHit`: which line, and the number). "Set AC Load Line" does nothing while the AC line has tangents (they were
+  marked on it as it is): remove the tangents first. Likewise "Draw DC Load Line" is off (`AllowedOperations.draw_load_line`, `MenuState.can_draw`) while an AC load line exists: remove it first (the old "Replace ... its AC load line" question is gone). See `docs/grid_tangents.md` > AC load line.
 - Menus are really added to / removed from the menu bar per mode (hiding top-level menus is unreliable;
   `AppMenus._refresh_menubar`, the rules are the mode's `menu_state()`): File always; Graph when a graph is open (its
   items are rebuilt from the mode's `graph_menu_entries()` on every update: "Visibility..." (`GraphMode.edit_visibility`, the visibility popup in `docs/display_data.md`; "Define axes"

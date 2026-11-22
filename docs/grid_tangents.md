@@ -143,3 +143,25 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   closing) drops it quietly, restoring the earlier points. The popup is `dialogs.ask_numbers_or_extra` (`ask_numbers`
   is a wrapper) with the extra button "Done selecting grid tangents"; screen spacing is checked in viewport pixels
   (`GRID_MIN_SPACING`, 1.5 x the operating dot); right-clicking a tangent hits its line (within `GRID_HIT_PIXELS` = 4), same-place with `grid_rules.same_place`. The panel is created on first use (`make_panel`).
+
+## AC load line
+The AC load line (`docs/operating_point.md`) can have grid voltage tangents of its own, marked and handled like the DC
+ones; the tool does not branch on the kind of line.
+- Interface (`core/tangent_line.py`, Qt-free): `TangentLine` (a Protocol: `tangents()`, `set_tangents`, `tangents_visible`,
+  `labels_visible` and their setters, `line_visible`, `current_at`, `spans`, `visible_part`, `volts_at_fraction`,
+  `operating_V`, `needs_operating_between`) with `DcTangentLine` and `AcTangentLine`, thin objects made from the
+  `LoadLine` by `tangent_lines(line)` (the DC one, plus the AC one when there is an AC load and an operating point). The
+  data stays in `LoadLine` (DC) and `AcLoad` (`grid_tangents`, `grid_tangents_visible`, `grid_labels_visible`; saved with
+  the AC line, see `docs/file_formats.md`). `GridTool` works on `GridTool.target`, `GridTangent` lives in
+  `core/grid_tangent.py`. AC `spans(v)`: `v >= 0` and the AC current at `v` is not negative.
+- Same rules (increasing plate voltage, decreasing grid voltage, `GRID_MIN_SPACING`, Done with at least one), the same
+  popups, panel and gauge. The AC marking never asks whether the operating point is between two tangents
+  (`needs_operating_between()` is False: no calculation uses them, so no readout numbers either).
+- Hiding while a session runs (display only, no flag changes): marking on the AC line hides the DC line, its tangents and
+  labels; marking on the DC line hides the AC line, its tangents and labels (`GridTool.hidden_kind()` ->
+  `Mode.grid_hidden_line()` -> `redraw(hidden_line=)`); the operating dot stays.
+- Sticky: when AC tangents are first defined (none before the session, some after; marking or adding) the DC
+  `grid_tangents_visible` and `interpolated_tangent_visible` are switched off. The visibility popup shows them again.
+- Locks: AC tangents also lock the axis points (`core/activity.py`), and "Set AC Load Line" (editing RL / Rk bypass) does
+  nothing while they exist. Removing the AC load line takes its tangents with it.
+- Not in this version: an interpolated AC tangent.

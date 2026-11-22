@@ -175,7 +175,8 @@ class MainWindow(QMainWindow):
                 grid_labels_forced=self.mode.grid_labels_forced(),
                 gauge=self.mode.grid_gauge(),
                 fit_scale=self._fit_scale(),
-                load_line_forced=self.mode.activity() in (Activity.CHOOSING_OPERATING_POINT, Activity.GRID_SESSION))
+                load_line_forced=self.mode.activity() in (Activity.CHOOSING_OPERATING_POINT, Activity.GRID_SESSION),
+                hidden_line=self.mode.grid_hidden_line())
 
     def _fit_scale(self) -> float:
         """The zoom at which the whole image fits the view (screen pixels per image pixel); 1 if not known."""
@@ -628,6 +629,12 @@ class MainWindow(QMainWindow):
 
     def mark_grid_tangents(self) -> None:
         self.mode.mark_grid_tangents()
+
+    def mark_ac_grid_tangents(self) -> None:
+        self.mode.mark_ac_grid_tangents()
+
+    def remove_ac_grid_tangents(self) -> None:
+        self.mode.remove_ac_grid_tangents()
 
     def finish_marking_grid(self) -> None:
         self.mode.finish_marking_grid()

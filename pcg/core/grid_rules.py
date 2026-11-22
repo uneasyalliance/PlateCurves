@@ -120,6 +120,12 @@ def operating_between(points: Sequence[GridTangent], plate_V: float) -> bool:
     return min(plates) <= plate_V <= max(plates)
 
 
+def misplaced(points: Sequence[GridTangent], operating_V: float | None) -> bool:
+    """True if there are tangents and an operating point, but the operating point is not between two of the
+    tangents (what any calculation based on the tangents needs)."""
+    return bool(points) and operating_V is not None and not operating_between(points, operating_V)
+
+
 def operating_misplaced(line: LoadLine) -> bool:
     """True if the line has grid voltage tangents and an operating point, but the operating point is not between two
     of the tangents (what any calculation based on the tangents needs)."""

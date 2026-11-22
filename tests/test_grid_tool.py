@@ -398,7 +398,14 @@ x, y = at(100.0)
 ux, uy = tangent_direction(cal, 0.25)
 half = tangent_length(450) / 2  # (the test image is 450 high; the view maps the scene one to one)
 reach = half - 1
-check(tool.nearest_point((x + ux * reach, y + uy * reach)) == 0, "near its end, along the tangent")
+
+
+def hit_index(hit):
+    """The place in the line's list of a grid tangent hit (None: no hit)."""
+    return None if hit is None else hit.number
+
+
+check(hit_index(tool.nearest_point((x + ux * reach, y + uy * reach))) == 0, "near its end, along the tangent")
 check(tool.nearest_point((x - uy * 20, y + ux * 20)) is None, "20 px to the side: not on it")
 check(tool.nearest_point((x + ux * (half + 10), y + uy * (half + 10))) is None, "past its end")
 
@@ -540,9 +547,9 @@ tick_only = h.mode.context_menu_entries(at(100.0))
 check([e.text for e in tick_only] == [STR.MENU_GRID_MOVE, STR.MENU_GRID_REMOVE], "tick only")
 operating_only = h.mode.context_menu_entries(at(125.0))
 check(STR.MENU_OPERATING_REMOVE not in [e.text for e in operating_only], "the operating point is elsewhere")
-check(tool.nearest_point((at(150.0)[0] + 1, at(150.0)[1] + 1)) == 1, "near a tick")
+check(hit_index(tool.nearest_point((at(150.0)[0] + 1, at(150.0)[1] + 1))) == 1, "near a tick")
 check(tool.nearest_point((at(150.0)[0] + 12, at(150.0)[1])) is None, "far from every tick")
-check(tool.nearest_point(at(104.0)) == 0 and tool.nearest_point(at(300.0)) is None, "nearest")
+check(hit_index(tool.nearest_point(at(104.0))) == 0 and tool.nearest_point(at(300.0)) is None, "nearest")
 # hidden things are not there to point at (a session shows them)
 line = h.doc.load_line
 lines = h.mode.load_lines
@@ -554,7 +561,7 @@ check(not lines.near_operating_point(at(150.0)), "a hidden dot: not near")
 line.grid_tangents_visible = False
 check(tool.nearest_point(at(104.0)) is None, "hidden tangents: not hit")
 tool.state = gt.GridState.MARKING
-check(tool.nearest_point(at(104.0)) == 0, "while tangents are marked they show, and can be hit")
+check(hit_index(tool.nearest_point(at(104.0))) == 0, "while tangents are marked they show, and can be hit")
 tool.state = gt.GridState.IDLE
 line.line_visible = line.operating_point_visible = line.grid_tangents_visible = True
 h.doc.load_line = None

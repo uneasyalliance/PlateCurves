@@ -10,27 +10,40 @@ stored): `swing()`. The geometry on the graph is `LoadLine.ac_visible_part()`.""
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import NamedTuple
 
 from .aliases import JsonDict
 from .display import ElementDisplay
+from .grid_tangent import GridTangent
 
 
-@dataclass(frozen=True)
+@dataclass
 class AcLoad:
-    """The AC load of a load line (it exists only with an operating point) and how its line and label are shown."""
+    """The AC load of a load line (it exists only with an operating point), how its line and label are shown, and
+    the grid voltage tangents marked on the AC line (like the DC line's, see grid_rules.py; they are valid for this
+    line only and go with it)."""
 
     rl_kohm: float  # the load in parallel with Ra, through the coupling capacitor
     rk_bypassed: bool = True  # the cathode resistor (if there is one) is bypassed by a capacitor
     display: ElementDisplay = ElementDisplay()
+    grid_tangents: list[GridTangent] = field(default_factory=list)  # by increasing plate voltage
+    grid_tangents_visible: bool = True
+    grid_labels_visible: bool = True  # the grid voltages are written next to the tangents
 
     def to_dict(self) -> JsonDict:
         data: JsonDict = {"rl_kohm": self.rl_kohm}
         if not self.rk_bypassed:  # (written only when not the default)
             data["rk_bypassed"] = False
 
-        return {**data, **self.display.to_dict()}
+        data.update(self.display.to_dict())
+        if self.grid_tangents:
+            data["grid_tangents"] = [tangent.to_dict() for tangent in self.grid_tangents]
+        if not self.grid_tangents_visible:
+            data["grid_tangents_visible"] = False
+        if not self.grid_labels_visible:
+            data["grid_labels_visible"] = False
+        return data
 
     @classmethod
     def from_dict(cls, data: JsonDict) -> AcLoad:
@@ -38,7 +51,10 @@ class AcLoad:
         return cls(
                 rl_kohm=float(data["rl_kohm"]),
                 rk_bypassed=bool(data.get("rk_bypassed", True)),
-                display=ElementDisplay.from_dict(data))
+                display=ElementDisplay.from_dict(data),
+                grid_tangents=[GridTangent.from_dict(tangent) for tangent in data.get("grid_tangents") or []],
+                grid_tangents_visible=bool(data.get("grid_tangents_visible", True)),
+                grid_labels_visible=bool(data.get("grid_labels_visible", True)))
 
 
 class AcSwing(NamedTuple):

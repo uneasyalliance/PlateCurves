@@ -24,6 +24,7 @@ from ...core.display import ElementDisplay
 from ...core.geometry import point_segment_distance, segment_fraction
 from ...core.load_line_model import LoadLine
 from ...core.operating_params import Span
+from ...core.tangent_line import LineKind, TangentLine, tangent_lines
 from ...calc.tube_calc import small_signal
 from ..style import OPERATING_HIT_PIXELS, LOAD_LINE_GLOW_REACH, LOAD_LINE_WIDTH
 
@@ -93,9 +94,15 @@ class LoadLineTool:
     def _viewport_part(self) -> Segment | None:
         """The ends, in viewport pixels, of the part of the load line inside the plot rectangle (None if the
         line is not there or none of it is inside)."""
+        line = self._line()
+        return None if line is None else self.ends_on(tangent_lines(line)[0])
+
+    def ends_on(self, line: TangentLine) -> Segment | None:
+        """The ends, in viewport pixels, of the part of this line (the DC or the AC load line) inside the plot
+        rectangle (None if none of it is inside)."""
         doc, view = self.host.doc, self.host.view
-        line, axes = doc.load_line, doc.axes
-        if line is None or axes is None:
+        axes = doc.axes
+        if axes is None:
             return None
 
         part = line.visible_part(axes)
@@ -114,20 +121,43 @@ class LoadLineTool:
     def near(self, here: Point) -> bool:
         """True if the viewport position `here` ((x, y) in pixels) is within NEAR_LINE_PIXELS of the part
         of the load line that is drawn (the part inside the plot rectangle); a hidden line is not there to point at."""
-        ends = self._viewport_part()
-        line = self._line()
-        if ends is None or line is None or not line.line_visible:
+        distance = self._distance_to(LineKind.DC, here)
+        return distance is not None and distance <= NEAR_LINE_PIXELS
+
+    def _distance_to(self, kind: LineKind, here: Point) -> float | None:
+        """How far (viewport pixels) `here` is from the drawn part of the DC or the AC line (None: not drawn)."""
+        line = next((each for each in tangent_lines(self._line()) if each.kind is kind), None)
+        if line is None or not line.line_visible():
+            return None
+
+        ends = self.ends_on(line)
+        if ends is None:
+            return None
+
+        return point_segment_distance(point=here, start=ends.start, end=ends.end)
+
+    def ac_line_nearer(self, here: Point) -> bool:
+        """True if `here` is near the AC load line and nearer to it than to the DC line (they meet at the operating
+        point, where the DC line's menu is the one wanted)."""
+        ac = self._distance_to(LineKind.AC, here)
+        if ac is None or ac > NEAR_LINE_PIXELS:
             return False
 
-        return point_segment_distance(point=here, start=ends.start, end=ends.end) <= NEAR_LINE_PIXELS
+        dc = self._distance_to(LineKind.DC, here)
+        return dc is None or dc > NEAR_LINE_PIXELS or ac < dc
 
     # ---- the operating point
     def snapped(self, here: Point) -> float | None:
         """The plate voltage of the point of the visible part of the load line nearest to the viewport position
         `here`."""
-        ends = self._viewport_part()
-        line, axes = self._line(), self.host.doc.axes
-        if ends is None or line is None or axes is None:
+        line = self._line()
+        return None if line is None else self.snapped_on(tangent_lines(line)[0], here)
+
+    def snapped_on(self, line: TangentLine, here: Point) -> float | None:
+        """The plate voltage of the point of the visible part of this line (the DC or the AC load line) nearest to
+        the viewport position `here`."""
+        ends, axes = self.ends_on(line), self.host.doc.axes
+        if ends is None or axes is None:
             return None
 
         fraction = segment_fraction(point=here, start=ends[0], end=ends[1])
@@ -351,8 +381,8 @@ class LoadLineTool:
         """Ask for the load RL (and, for a line with a cathode resistor, whether Rk is bypassed) and set the AC load
         line through the operating point. Without an operating point there is nothing to go through."""
         line = self._line()
-        if line is None or line.operating_V() is None:
-            return
+        if line is None or line.operating_V() is None or self.ac_tangents():
+            return  # (the tangents were marked on the line as it is: remove them first)
 
         old = line.ac_load
         has_rk = line.has_cathode_resistor()
@@ -383,14 +413,19 @@ class LoadLineTool:
         self.host.commit(message=STR.AC_LOAD_MSG_REMOVED)
 
     # ---- the grid tangents
-    def remove_grid_tangents(self) -> None:
-        """Remove every grid tangent."""
+    def ac_tangents(self) -> bool:
+        """True if the AC load line has grid voltage tangents."""
         line = self._line()
-        if line is None or not line.grid_tangents:
+        return line is not None and line.ac_load is not None and bool(line.ac_load.grid_tangents)
+
+    def remove_grid_tangents(self, kind: LineKind = LineKind.DC) -> None:
+        """Remove every grid tangent of the DC (or the AC) load line."""
+        line = next((each for each in tangent_lines(self._line()) if each.kind is kind), None)
+        if line is None or not line.tangents():
             return
 
-        line.grid_tangents = []
-        line.grid_labels_visible = True  # (back to the default)
+        line.set_tangents([])
+        line.set_labels_visible(True)  # (back to the default)
         self.host.commit(message=STR.GRID_MSG_REMOVED)
 
     # ---- drawing the line
@@ -468,8 +503,6 @@ class LoadLineTool:
             lost.append(STR.LOAD_LINE_REPLACE_OPERATING)
         if line is not None and line.grid_tangents:
             lost.append(STR.LOAD_LINE_REPLACE_TANGENTS)
-        if line is not None and line.ac_load is not None:
-            lost.append(STR.LOAD_LINE_REPLACE_AC)
         if not lost:
             return True
 
