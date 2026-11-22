@@ -50,6 +50,7 @@ class VisibilityPopup(QDialog):
             on_ok: Callable[[], None],
             on_cancel: Callable[[], None]) -> None:
         super().__init__(window)
+        self.setWindowFlag(Qt.WindowType.Tool, True)  # (stays in front of its window; hides with the app)
         self.setWindowTitle(STR.VISIBILITY_TITLE)
         self._window = window
         self._closing = False

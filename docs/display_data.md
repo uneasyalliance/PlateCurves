@@ -46,7 +46,7 @@ background menus work as for the other labels. They cannot be hidden, only delet
 
 ## The visibility popup (`pcg/presentation/visibility_items.py`, `visibility_popup.py`, `visibility_tool.py`)
 - Graph > "Visibility..." (also in the general right-click menu, which is the Graph menu) opens the visibility popup: a
-  small non-modal popup (`VisibilityPopup`, an ordinary `QDialog` with the normal title bar, like the other popups) placed over the side panel (its left edge at the side panel's
+  small non-modal popup (`VisibilityPopup`, a `QDialog` with the `Tool` window flag: it stays in front of its main window, hides while the app is inactive, and has the small tool title bar) placed over the side panel (its left edge at the side panel's
   left edge, its top at the side panel's top; the graph stays uncovered), sized to show every row (at most 80% of the screen's height; the
   boxes scroll beyond that). The side panel keeps its readout. It is plain checkboxes in a scroll area (no tree widget,
   so no collapse arrows), indented by what they belong to (rows `ROW_SPACING` = 2 px apart), with OK and Cancel pinned below (8 px margins; above them `BUTTONS_TOP_MARGIN` = 4 px, and the list has `LIST_BOTTOM_MARGIN` = 2 px below its last row; the popup's own layout spacing is 0; OK and Cancel are `BUTTON_SPACING` = 8 px apart). Its close button is Cancel. Rows (`rows(tree)`): All (depth 0); the groups Axes, Electrical limits, DC load line, Grid voltage tangents
