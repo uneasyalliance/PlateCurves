@@ -305,6 +305,7 @@ class GraphMode(EmptyMode):
         commands = can.load_line_commands
         tangents = line is not None and bool(line.grid_tangents)
         chosen = self.load_lines.operating_chosen()  # (the operating point of a line with Rk is calculated)
+        locked = self.load_lines.operating_locked()  # (an AC load line goes through it)
         return MenuState(
                 menus=(
                         "file",
@@ -314,9 +315,11 @@ class GraphMode(EmptyMode):
                         "help"),
                 can_draw=can.draw_load_line,
                 clear_load_line=commands,
-                select_operating_point=commands and shown and chosen,
-                set_operating_by_parameters=commands and shown and chosen and operating_params.available(line),
-                remove_operating_point=commands and line is not None and line.operating_point_plate_V is not None,
+                select_operating_point=commands and shown and chosen and not locked,
+                set_operating_by_parameters=(
+                        commands and shown and chosen and not locked and operating_params.available(line)),
+                remove_operating_point=(
+                        commands and line is not None and line.operating_point_plate_V is not None and not locked),
                 set_ac_load=commands and line is not None and line.operating_V() is not None,
                 remove_ac_load=commands and line is not None and line.ac_load is not None,
                 remove_grid_tangents=commands and tangents,
@@ -740,7 +743,8 @@ class GraphMode(EmptyMode):
 
     def can_drag_operating(self, viewport_pt: Point) -> bool:
         return (self.allowed_operations().context_menu and not self.load_lines.picking
-                and self.load_lines.operating_chosen() and self.load_lines.near_operating_point(viewport_pt))
+                and self.load_lines.operating_chosen() and not self.load_lines.operating_locked()
+                and self.load_lines.near_operating_point(viewport_pt))
 
     def drag_operating_to(self, viewport_pt: Point) -> None:
         self.load_lines.drag_to(viewport_pt)
@@ -793,7 +797,8 @@ class GraphMode(EmptyMode):
         """On a grid tangent: its commands (and the operating point's, if it is there too)."""
         grid = self.grid_tool
         entries: list[MenuEntry | None] = []
-        if self.load_lines.operating_chosen() and self.load_lines.near_operating_point(here):
+        if (self.load_lines.operating_chosen() and not self.load_lines.operating_locked()
+                and self.load_lines.near_operating_point(here)):
             entries += [MenuEntry(STR.MENU_OPERATING_REMOVE, self.remove_operating_point), None]
         entries += [
                 MenuEntry(STR.MENU_GRID_MOVE, lambda: grid.start_move(tick)),
@@ -809,9 +814,11 @@ class GraphMode(EmptyMode):
             return None
 
         entries: list[MenuEntry | None] = []
-        if tool.operating_chosen():
+        if tool.operating_chosen() and tool.operating_locked():
+            entries.append(MenuEntry(STR.MENU_OPERATING_LOCKED, lambda: None, enabled=False))
+        elif tool.operating_chosen():
             entries.append(MenuEntry(STR.MENU_OPERATING_SET, lambda: tool.set_operating_here(here)))
-        if tool.operating_chosen() and tool.near_operating_point(here):
+        if tool.operating_chosen() and not tool.operating_locked() and tool.near_operating_point(here):
             entries.append(
                     MenuEntry(
                             STR.MENU_OPERATING_EDIT,

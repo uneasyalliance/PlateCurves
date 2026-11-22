@@ -384,7 +384,7 @@ OPERATING_TOOLTIP = "Operating point:\n{reading}"
 OPERATING_TOOLTIP_GRID = "\nGrid: {grid}"
 OPERATING_MSG_SET = "Operating point set: {reading}."
 OPERATING_MSG_REMOVED = "Operating point removed."
-OPERATING_MSG_REMOVED_WITH_AC = "Operating point and AC load line removed."
+MENU_OPERATING_LOCKED = "Operating point (locked by the AC load line)"
 # The AC load line (the load through the coupling capacitor)
 AC_LOAD_TITLE = "Set AC Load Line"
 AC_LOAD_RL = "Load RL ({unit}):"

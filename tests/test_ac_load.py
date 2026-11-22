@@ -260,13 +260,27 @@ h.mode.set_ac_load_line()
 check(h.doc.load_line.ac_load.rl_kohm == 33.0, "cancelled: not changed")
 h.mode.remove_ac_load_line()
 check(h.doc.load_line.ac_load is None and h.status[-1] == STR.AC_LOAD_MSG_REMOVED, "removed")
+# while an AC load line goes through the operating point, the point can't be moved, replaced or removed
 h.doc.load_line.ac_load = AcLoad(rl_kohm=20.0)
+tool, line = h.mode.load_lines, h.doc.load_line
+check(line.operating_locked() and tool.operating_locked(), "locked")
+before = line.operating_point_plate_V
 h.mode.remove_operating_point()
-check(h.doc.load_line.operating_point_plate_V is None and h.doc.load_line.ac_load is None, "goes with the point")
-check(h.status[-1] == STR.OPERATING_MSG_REMOVED_WITH_AC, "and says so")
-h.doc.load_line.operating_point_plate_V = 150.0
+check(line.operating_point_plate_V == before and line.ac_load is not None, "not removed")
+tool.set_operating_point(before + 10.0)
+tool.set_operating_here((0.0, 0.0))
+tool.start_pick()
+check(line.operating_point_plate_V == before and not tool.picking, "not moved or picked again")
+tool.ask_operating_by_parameters()
+check(line.operating_point_plate_V == before, "not set by parameters")
+state = h.mode.menu_state()
+check(not state.select_operating_point and not state.set_operating_by_parameters and not state.remove_operating_point
+      and state.remove_ac_load, "the menu items are off; removing the AC load line is on")
+h.mode.remove_ac_load_line()
+check(not line.operating_locked() and h.mode.menu_state().remove_operating_point, "unlocked without the AC load line")
 h.mode.remove_operating_point()
-check(h.status[-1] == STR.OPERATING_MSG_REMOVED, "without an AC load line, the plain message")
+check(line.operating_point_plate_V is None and h.status[-1] == STR.OPERATING_MSG_REMOVED, "removed")
+line.operating_point_plate_V = 150.0
 # a line with Rk: the question about the bypass
 llt.ask_numbers_or_extra = lambda **k: asked.append(k) or NumbersAnswer(numbers=[20.0], used_extra=True)
 rk_host = make_host(load_line=LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0, rk_kohm=0.5))

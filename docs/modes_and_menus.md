@@ -69,7 +69,7 @@
   (`OverlayRenderer.label_at`, which uses the `LabelRef` recorded for each label drawn) > an element of the mode
   (a grid tangent tick first (see `docs/grid_tangents.md`); then near an axis point, `NEAR_RADIUS`, only "Edit <point>"
   and "Select new <point>"; then within `NEAR_LINE_PIXELS` (5 screen pixels, as far as the glow reaches) of the drawn load line (`LoadLineTool.near`), or on
-  a grid tangent tick: "Set operating point"; within `OPERATING_HIT_PIXELS` of the dot also "Edit operating point..." (the parameters popup; grayed out without 2 grid tangents) and "Remove operating point"
+  a grid tangent tick: "Set operating point"; within `OPERATING_HIT_PIXELS` of the dot also "Edit operating point..." (the parameters popup; grayed out without 2 grid tangents) and "Remove operating point" (not with an AC load line: the operating point is locked, `docs/operating_point.md`)
   and "Delete DC load line", see `docs/grid_tangents.md` for the tick items) > a limit curve / line
   (`limit_geometry.nearest_limit`, `NEAR_LIMIT_PIXELS`) > the general menu (exactly the Graph menu: the same
   `graph_menu_entries()` list, same grayed-out and checked items, built by `menus.add_entries`). No menu while picking or during a grid tangent session. Axis

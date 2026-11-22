@@ -108,6 +108,11 @@ class LoadLine:
         """The resistance the plate current flows through between B+ and the plate-to-cathode voltage: Ra + Rk."""
         return self.ra_kohm + self.rk_kohm
 
+    def operating_locked(self) -> bool:
+        """True while an AC load line goes through the operating point: the point can't be moved, replaced or
+        removed then (remove the AC load line first)."""
+        return self.ac_load is not None
+
     def operating_V(self) -> float | None:
         """The plate voltage of the operating point (None if there is none): the chosen one, or for a line with a
         cathode resistor the one where -Ec = Rk * Ib between the grid tangents (None until they allow it)."""

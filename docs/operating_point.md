@@ -74,6 +74,12 @@
     dot, the readout and the small-signal values follow; release commits (one change, nothing if it did not move), Esc
     puts the dot back. A press released early, or moved away before the time is up, does nothing.
   - "Remove operating point" is a separate item (and in the right-click menu on the dot).
+  - Locked by the AC load line: while one exists (`LoadLine.operating_locked`, `LoadLineTool.operating_locked`) the
+    point can't be moved, picked again, edited or removed: the drag does not start, the Load Line menu items Select
+    operating point, Set by parameters and Remove are grayed out, `set_operating_point` and the other commands do
+    nothing, and the right-click menu on the line has just a disabled "Operating point (locked by the AC load
+    line)" item (`MENU_OPERATING_LOCKED`) in place of Set / Edit / Remove. Remove the AC load line first; the
+    tooltip still works. Lines and operating points are changed by deleting and adding again, never moved.
 - The grid voltage of the operating point has to be negative. When the grid tangents run up to 0 V
   (`operating_params.zero_grid_V`: the plate voltage where the interpolated Ec reaches zero; when the first tangent is
   at or above 0 V and the last below), plate voltages below `first_allowed_V` (that plus `ZERO_GRID_MARGIN_V` = 0.1 V,
@@ -92,8 +98,8 @@
 - Capacitor-coupled stages only (no transformer coupling). It needs an operating point (the chosen one, or the
   calculated one of a line with a cathode resistor) and goes through it with the slope -1/Rac; no position is stored.
   Set with "Set AC Load Line" (the load RL in kilohms; for a line with Rk a second button says Rk is not bypassed),
-  removed with "Remove AC Load Line" and together with the operating point (replacing the DC line also removes it,
-  after asking).
+  removed with "Remove AC Load Line" (replacing the DC line also removes it, after asking). While it exists the
+  operating point is locked (see "Locked by the AC load line" above): remove the AC load line to change the point.
 - Rac = Ra || RL (Ra alone is replaced by RL for a constant current line), plus Rk when it is not bypassed (`rac_kohm`).
 - Stored: `rl_kohm`, `rk_bypassed` (default true) and `display: ElementDisplay` (one item, the line with its label below;
   `shown`, `label_hidden`, `hidden`). Drawn by `OverlayRenderer._draw_ac_load_line` as a solid emerald green line 2 px wide (`style.AC_LOAD_*`) over a pale halo, clipped by

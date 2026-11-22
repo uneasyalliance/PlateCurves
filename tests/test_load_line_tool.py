@@ -7,6 +7,7 @@ from qt_stubs import FakeImage, PF
 import pcg.ui.tools.load_line_tool as llt
 from pcg.ui.dialogs import OneOfAnswer
 from pcg import strings as STR
+from pcg.core.ac_load import AcLoad
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.document import Document
 from pcg.core.load_line_model import GridTangent, LoadLine
@@ -164,6 +165,18 @@ h.doc.load_line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=point - 50, sl
                                  GridTangent(grid_V=-6.0, plate_V=point + 50, slope_mA_per_V=0.1)]
 assert pointer(h, dot[0] + 2, dot[1]) == readout + "\nGrid: " + STR.volts(-4.0)
 h.doc.load_line.grid_tangents.clear()
+
+# with an AC load line the point is locked: no drag, a right-click menu that says so; the tooltip still works
+h.doc.load_line.ac_load = AcLoad(rl_kohm=20.0)
+assert mode.can_drag_operating((dot[0] + 2, dot[1])) is False
+assert pointer(h, dot[0] + 2, dot[1]) == readout
+locked = [e.text for e in mode.context_menu_entries((dot[0] + 2, dot[1])) if e is not None]
+assert STR.MENU_OPERATING_LOCKED in locked and STR.MENU_OPERATING_SET not in locked, locked
+assert STR.MENU_OPERATING_EDIT not in locked and STR.MENU_OPERATING_REMOVE not in locked, locked
+locked_entries = mode.context_menu_entries((dot[0] + 2, dot[1]))
+assert [e.enabled for e in locked_entries if e and e.text == STR.MENU_OPERATING_LOCKED] == [False]
+h.doc.load_line.ac_load = None
+assert mode.can_drag_operating((dot[0] + 2, dot[1])) is True
 
 # right-click on the line: set the point there (replacing the old one); remove it only on the dot; deleting the line
 # takes it along

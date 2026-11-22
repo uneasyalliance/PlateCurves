@@ -650,16 +650,21 @@ win2.set_operating_point_by_parameters()  # (no grid tangents: nothing happens)
 assert line2.operating_point_plate_V == operating
 win2.mode.load_lines.set_operating_point(220.0)
 assert line2.current_at(line2.operating_point_plate_V) == 40.0 and line2.operating_point_plate_V == 220.0
-# the AC load line: needs the operating point, goes through it, is removed with it, has a label and a readout group
+# the AC load line: needs the operating point, goes through it, locks it (it can't be moved or removed while the AC
+# load line is there), has a label and a readout group
 from pcg.core.ac_load import AcLoad  # noqa: E402
 
 win2.mode.load_lines.remove_ac_load()
 assert line2.ac_load is None
 line2.ac_load = AcLoad(rl_kohm=line2.ra_kohm)
 assert win2.mode.menu_state().remove_ac_load and win2.mode.menu_state().set_ac_load
+win2.update_menus()  # (the AC load line was set directly, not through a command)
+assert not win2.menus._remove_operating_act.isEnabled() and not win2.menus._select_operating_act.isEnabled()
 win2.mode.load_lines.remove_operating_point()
-assert line2.ac_load is None
-win2.mode.load_lines.set_operating_point(220.0)
+win2.mode.load_lines.set_operating_point(100.0)
+assert line2.ac_load is not None and line2.operating_point_plate_V == 220.0, "locked"
+win2.mode.load_lines.remove_ac_load()
+assert win2.menus._remove_operating_act.isEnabled(), "unlocked without the AC load line"
 # moving the operating point changes the values in place: the same labels and icons stay (no flicker), and the
 # tables never ask for more width than the panel has
 panel = win2.side_panel

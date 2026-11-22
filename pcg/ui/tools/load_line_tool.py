@@ -54,6 +54,11 @@ class LoadLineTool:
     def _line(self) -> LoadLine | None:
         return self.host.doc.load_line
 
+    def operating_locked(self) -> bool:
+        """True while an AC load line goes through the operating point (see `LoadLine.operating_locked`)."""
+        line = self._line()
+        return line is not None and line.operating_locked()
+
     def operating_chosen(self) -> bool:
         """True if there is a line whose operating point the user chooses (a line with a cathode resistor has a
         calculated one)."""
@@ -155,8 +160,8 @@ class LoadLineTool:
 
     def start_pick(self) -> None:
         """Select operating point: the pointer becomes a cross-hair and the next click chooses the point."""
-        if self._viewport_part() is None or not self.operating_chosen():
-            return  # no load line, none of it is in the plot, or its operating point is calculated
+        if self._viewport_part() is None or not self.operating_chosen() or self.operating_locked():
+            return  # no load line, none of it is in the plot, its operating point is calculated, or it is locked
 
         self.picking = True
         self.highlighted = False
@@ -218,7 +223,7 @@ class LoadLineTool:
         """Make the point of the load line at plate voltage `plate_V` the operating point, replacing any earlier
         one."""
         line, axes = self._line(), self.host.doc.axes
-        if line is None or axes is None or not self.operating_chosen():
+        if line is None or axes is None or not self.operating_chosen() or line.operating_locked():
             return
 
         line.operating_point_plate_V = plate_V
@@ -231,7 +236,8 @@ class LoadLineTool:
         load line has that value. The value has to be one the line has between its outermost grid tangents, with a
         negative grid voltage. The boxes show the ranges and the operating point's present values."""
         line = self._line()
-        if line is not None and self.operating_chosen() and operating_params.available(line):
+        if line is not None and self.operating_chosen() and not line.operating_locked() and operating_params.available(
+                line):
             self._ask_operating(line)
 
     def _ask_operating(self, line: LoadLine) -> None:
@@ -334,13 +340,11 @@ class LoadLineTool:
 
     def remove_operating_point(self) -> None:
         line = self._line()
-        if line is None or line.operating_point_plate_V is None:
+        if line is None or line.operating_point_plate_V is None or line.operating_locked():
             return
 
-        had_ac = line.ac_load is not None
         line.operating_point_plate_V = None
-        line.ac_load = None  # (the AC load line goes through the operating point)
-        self.host.commit(message=STR.OPERATING_MSG_REMOVED_WITH_AC if had_ac else STR.OPERATING_MSG_REMOVED)
+        self.host.commit(message=STR.OPERATING_MSG_REMOVED)
 
     # ---- the AC load line
     def ask_ac_load(self) -> None:
