@@ -171,7 +171,7 @@ check(has(slope_problems("x"), "must be numbers: slope_mA_per_V"), "bad slope")
 check(has(slope_problems(float("inf")), "finite"), "infinite slope")
 check(has(slope_problems(float("nan")), "finite"), "nan slope")
 check(has(problems_after(lambda l: l["grid_tangents"][1].update(plate_V=400.0)), "not on the load"), "off the line")
-check(has(problems_after(lambda l: l["grid_tangents"][1].update(grid_V=1.0)), "grid voltages must decrease"), "rising")
+check(problems_after(lambda l: l["grid_tangents"][1].update(grid_V=1.0)) == [], "rising grid voltages are allowed")
 check(has(problems_after(lambda l: l["grid_tangents"].reverse()), "plate voltages must increase"), "reversed")
 check(has(problems_after(lambda l: l["grid_tangents"].append(dict(l["grid_tangents"][2]))), "increase"), "same place")
 

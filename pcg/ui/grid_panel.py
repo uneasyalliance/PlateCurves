@@ -31,15 +31,15 @@ if TYPE_CHECKING:
 COMMAND_KEY = STR.U_COMMAND_KEY if sys.platform == "darwin" else STR.KEY_CTRL  # (Cmd on a Mac)
 MARK = "mark"  # the kinds of session the panel is shown for
 ADD = "add"
-MOVE = "move"
+ADJUST = "adjust"
 PANEL_HELPS = {
         MARK: STR.GRID_PANEL_HELP_MARK,
         ADD: STR.GRID_PANEL_HELP_ADD,
-        MOVE: STR.GRID_PANEL_HELP_MOVE}
+        ADJUST: STR.GRID_PANEL_HELP_ADJUST}
 PANEL_NOTES = {
         MARK: STR.GRID_PANEL_NOTE_MARK.format(key=COMMAND_KEY),
         ADD: STR.GRID_PANEL_NOTE,
-        MOVE: STR.GRID_PANEL_NOTE}
+        ADJUST: STR.GRID_PANEL_NOTE}
 # The table's columns: (head, step buttons (glyph, kind, direction), keys, mouse)
 STEP_COLUMNS = [
         (
@@ -170,7 +170,7 @@ class GridPanel(QFrame):
         return bool(QApplication.keyboardModifiers() & Qt.KeyboardModifier.ShiftModifier)
 
     def show_panel(self, count: int, kind: str) -> None:
-        """Show the panel for a session of this kind (MARK, ADD or MOVE): its texts and buttons differ (adding or
+        """Show the panel for a session of this kind (MARK, ADD or ADJUST): its texts and buttons differ (adding or
         moving one grid tangent has only Cancel and Accept, and no count or hint; marking has Done too, enabled by
         `set_done`). Cancel is always enabled."""
         self._help.setText(PANEL_HELPS[kind])

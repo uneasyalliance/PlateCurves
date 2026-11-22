@@ -823,7 +823,8 @@ class GraphMode(EmptyMode):
                 and self.load_lines.near_operating_point(here)):
             entries += [MenuEntry(STR.MENU_OPERATING_REMOVE, self.remove_operating_point), None]
         entries += [
-                MenuEntry(STR.MENU_GRID_MOVE, lambda: grid.start_move(tick.number, kind=tick.kind)),
+                MenuEntry(STR.MENU_GRID_EDIT_VOLTAGE, lambda: grid.edit_voltage(tick.number, kind=tick.kind)),
+                MenuEntry(STR.MENU_GRID_ADJUST, lambda: grid.start_adjust(tick.number, kind=tick.kind)),
                 MenuEntry(STR.MENU_GRID_REMOVE, lambda: grid.remove_point(tick.number, kind=tick.kind))]
         return entries
 

@@ -15,7 +15,7 @@ from __future__ import annotations
 from enum import Enum
 from typing import TYPE_CHECKING, NamedTuple
 
-from .grid_rules import MIN_TANGENTS
+from .grid_rules import MIN_TANGENTS, grid_ordered
 
 if TYPE_CHECKING:  # (load_line_model imports this module)
     from .load_line_model import GridTangent, LoadLine
@@ -39,17 +39,22 @@ class Parameter(Enum):
 def available(line: LoadLine | None) -> bool:
     """True if the line has enough grid tangents to set an operating point by a parameter (and some of the line
     has a negative grid voltage)."""
-    return line is not None and len(line.grid_tangents) >= MIN_TANGENTS and _ordered(line)[-1].grid_V < 0
+    return line is not None and len(_usable(line)) >= MIN_TANGENTS and _ordered(line)[-1].grid_V < 0
+
+
+def _usable(line: LoadLine) -> list[GridTangent]:
+    """The grid tangents to calculate from: none if their grid voltages are out of order (see grid_rules)."""
+    return line.grid_tangents if grid_ordered(line.grid_tangents) else []
 
 
 def _ordered(line: LoadLine) -> list[GridTangent]:
-    return sorted(line.grid_tangents, key=lambda tangent: tangent.plate_V)
+    return sorted(_usable(line), key=lambda tangent: tangent.plate_V)
 
 
 def zero_grid_V(line: LoadLine | None) -> float | None:
     """The plate voltage where the grid voltage along the line reaches zero, or None if the grid tangents don't
     run up to zero volts (then nothing is refused)."""
-    if line is None or len(line.grid_tangents) < MIN_TANGENTS:
+    if line is None or len(_usable(line)) < MIN_TANGENTS:
         return None
 
     ordered = _ordered(line)
@@ -204,8 +209,11 @@ def possible_span(line: LoadLine) -> Span | None:
     if not line.has_cathode_resistor() or bias_plate_V(line) is not None or rk_too_small(line):
         return None
 
+    if not grid_ordered(line.grid_tangents):  # (they contradict each other)
+        return None
+
     low, high = 0.0, line.b_plus_V
-    for tangent in line.grid_tangents:
+    for tangent in _usable(line):
         current = line.current_at(tangent.plate_V)
         if current <= 0:
             continue

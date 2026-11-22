@@ -32,7 +32,7 @@ from typing import NamedTuple
 
 from ..core.ac_load import plate_load_kohm
 from ..core.graph_type import GraphType
-from ..core.grid_rules import operating_between
+from ..core.grid_rules import grid_ordered, operating_between
 from ..core.load_line_model import GridTangent, LoadLine
 
 
@@ -110,7 +110,7 @@ def loaded_gain(values: SmallSignal, line: LoadLine) -> float | None:
 def small_signal(line: LoadLine, plate_V: float, graph_type: GraphType = GraphType.TRIODE) -> SmallSignal | None:
     """The small-signal values at the operating point at this plate voltage, or None if it is not between two grid
     voltage tangents of the line."""
-    if not operating_between(line.grid_tangents, plate_V):
+    if not grid_ordered(line.grid_tangents) or not operating_between(line.grid_tangents, plate_V):
         return None
 
     pair = bracketing(line.grid_tangents, plate_V)

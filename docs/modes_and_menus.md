@@ -10,7 +10,7 @@
   `MenuState.mark_ac_grid`) and "Remove AC grid voltage tangents" (`remove_ac_grid_tangents`), and a right-click menu of the
   AC line (nearer to it than to the DC line, `LoadLineTool.ac_line_nearer`; `GraphMode._ac_load_line_entries`): Mark AC grid
   voltage tangents... (only while it has none, starting at the click), Add AC grid voltage tangent here, Show AC load line
-  label, Remove AC load line. An AC tangent has the usual Move / Remove entries (`GridTool.nearest_point` returns a
+  label, Remove AC load line. An AC tangent has the usual Edit grid voltage / Adjust / Remove entries (`GridTool.nearest_point` returns a
   `TangentHit`: which line, and the number). "Set AC Load Line" does nothing while the AC line has tangents (they were
   marked on it as it is): remove the tangents first. Likewise "Draw DC Load Line" is off (`AllowedOperations.draw_load_line`, `MenuState.can_draw`) while an AC load line exists: remove it first (the old "Replace ... its AC load line" question is gone). See `docs/grid_tangents.md` > AC load line.
 - Menus are really added to / removed from the menu bar per mode (hiding top-level menus is unreliable;

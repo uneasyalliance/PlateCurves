@@ -40,7 +40,7 @@ from ...core.aliases import Point
 from ..dialogs import NumberField, ask_anyway, ask_numbers_or_extra, show_notice
 from ...core.geometry import point_segment_distance
 from ...calc.gauge_geometry import Gauge
-from ..grid_panel import ADD, MARK, MOVE, GridPanel
+from ..grid_panel import ADD, MARK, ADJUST, GridPanel
 from ...core.grid_tangent import GridTangent
 from ...core.tangent_line import LineKind, TangentLine, tangent_lines
 from .load_line_tool import LoadLineTool
@@ -103,7 +103,7 @@ class NearestHit(NamedTuple):
 class GridState(Enum):
     IDLE = auto()
     MARKING = auto()  # picking the grid tangents one after the other
-    MOVING = auto()  # waiting for the click that gives a point its new place
+    ADJUSTING = auto()  # waiting for the click that gives a point its new place
     ADDING = auto()  # waiting for the click that places a grid tangent added from the right-click menu
 
 
@@ -121,7 +121,7 @@ class GridTool:
         self.target: TangentLine | None = None  # the line a session works on (the DC or the AC load line)
         self._was_empty = False  # the target had no tangents when the session began
         self._saved: SavedGrid | None = None  # the points and flag from before a marking session
-        self._moving = 0  # the index of the point being moved
+        self._adjusting = 0  # the index of the point being moved
         self.center: float | None = None  # plate voltage where the grid tangent would go (gauge center)
         self._theta: float | None = None  # the gauge's picture angle (None: at right angles to the load line)
         self._adjusted = False  # the gauge was turned for the grid tangent being picked
@@ -263,7 +263,7 @@ class GridTool:
             line.interpolated_tangent_visible = False
 
     def _show_panel(self, kind: str) -> None:
-        """Show the panel for a session of this kind (MARK, ADD or MOVE), making it the first time."""
+        """Show the panel for a session of this kind (MARK, ADD or ADJUST), making it the first time."""
         if self._panel is None:
             self._panel = self._make_panel(
                     self.request_cancel,
@@ -300,8 +300,8 @@ class GridTool:
             if points and self._crowded(plate_V, points[-1:]):
                 return STR.GRID_TOO_CLOSE
 
-        elif self.state is GridState.MOVING:
-            index = self._moving
+        elif self.state is GridState.ADJUSTING:
+            index = self._adjusting
             if rules.same_place(points=points, plate_V=plate_V, skip=index):
                 return STR.GRID_SAME_PLACE
 
@@ -386,8 +386,8 @@ class GridTool:
 
         if self.state is GridState.MARKING:
             self._mark(finish=finish)
-        elif self.state is GridState.MOVING:
-            self._move_to()
+        elif self.state is GridState.ADJUSTING:
+            self._adjust_to()
         elif self.state is GridState.ADDING:
             self._add_to()
 
@@ -632,9 +632,11 @@ class GridTool:
             plate_V: float,
             points: list[GridTangent],
             default: str,
-            extra_button: str | None) -> GridAnswer | None:
+            extra_button: str | None,
+            strict: bool = True) -> GridAnswer | None:
         """The popup for the grid voltage of the point at plate voltage `plate_V`, up and to the right of it. Returns
-        (grid voltage, True if the extra button was used), or None if cancelled."""
+        (grid voltage, True if the extra button was used), or None if cancelled. Unless `strict` (editing a
+        voltage) the voltage has to follow the rule for the neighbours."""
         axes = self.host.doc.axes
         assert axes is not None
         x, y = axes.to_image(volts=plate_V, ma=self._target().current_at(plate_V))
@@ -644,7 +646,8 @@ class GridTool:
                 fields=[NumberField(label=STR.GRID_VOLTAGE_FIELD.format(unit=STR.UNIT_VOLT), text=default)],
                 near=self.host.view.global_point(x, y),
                 clearance=GRID_POPUP_CLEARANCE,
-                check=lambda values: rules.grid_problem(points=points, plate_V=plate_V, grid_V=values[0]),
+                check=lambda values: (
+                        rules.grid_problem(points=points, plate_V=plate_V, grid_V=values[0]) if strict else None),
                 extra_button=extra_button)
         self.host.view.focus_view()  # (the popup is gone: the keys belong to the view again)
         if answer is None:
@@ -817,17 +820,17 @@ class GridTool:
         return True
 
     # ---- one point at a time
-    def start_move(self, index: int, kind: LineKind = LineKind.DC) -> None:
-        """Move this grid tangent (number `index` of the line of this kind): wait for the click that gives it its new
-        place (the view stays as it is)."""
+    def start_adjust(self, index: int, kind: LineKind = LineKind.DC) -> None:
+        """Adjust this grid tangent (number `index` of the line of this kind): wait for the click that gives it its new
+        place and angle (the view stays as it is); it keeps its grid voltage, which is not asked again."""
         line = self.line_of(kind)
         if line is None or self.state is not GridState.IDLE or not 0 <= index < len(line.tangents()):
             return
 
         self._begin(line)
         points = self._points()
-        self._moving = index
-        self.state = GridState.MOVING
+        self._adjusting = index
+        self.state = GridState.ADJUSTING
         self._reset_gauge()
         axes = self.host.doc.axes
         old = points[index]
@@ -835,20 +838,74 @@ class GridTool:
         if axes is not None:
             self._theta = gauge_math.theta_of(axes, old.slope_mA_per_V)
         self.host.view.set_picking(on=True, arrow_cursor=True)
-        self._show_panel(kind=MOVE)
+        self._show_panel(kind=ADJUST)
         self.host.redraw_overlays()
         self.host.update_menus()
 
-    def _move_to(self) -> None:
+    def _adjust_to(self) -> None:
         plate_V, slope = self.center, self._slope()
         assert plate_V is not None and slope is not None
-        points, index = self._points(), self._moving
+        points, index = self._points(), self._adjusting
         points[index] = replace(
                 points[index],
                 plate_V=plate_V,
                 slope_mA_per_V=slope)  # (a tangent fitted at the old place doesn't hold at the new one)
         self._end_session()
-        self.host.commit(message=STR.GRID_MSG_MOVED)
+        self.host.commit(message=STR.GRID_MSG_ADJUSTED)
+
+    def edit_voltage(self, index: int, kind: LineKind = LineKind.DC) -> None:
+        """Edit the grid voltage of this tangent: the popup starts with the voltage it has. Any number is accepted;
+        if the grid voltages are then not in order (see grid_rules) the user is warned and can keep it or edit again,
+        and whatever calculates from the tangents is off until the order is right."""
+        line = self.line_of(kind)
+        if line is None or self.state is not GridState.IDLE or not 0 <= index < len(line.tangents()):
+            return
+
+        points = line.tangents()
+        old = points[index]
+        default = STR.significant(old.grid_V)
+        while True:
+            answer = self._ask_voltage_for(
+                    line=line,
+                    plate_V=old.plate_V,
+                    points=points,
+                    default=default)
+            if answer is None:
+                return
+
+            changed = [*points[:index], replace(old, grid_V=answer), *points[index + 1:]]
+            problem = rules.grid_order_problem(changed)
+            if problem is None or ask_anyway(
+                    parent=self.host,
+                    title=STR.GRID_POPUP_TITLE,
+                    message=STR.GRID_EDIT_WARNING.format(order=problem),
+                    anyway=STR.GRID_EDIT_KEEP,
+                    keep=STR.GRID_EDIT_AGAIN):
+                break
+
+            default = STR.significant(answer)
+        line.set_tangents(changed)
+        self.host.view.focus_view()
+        self.host.commit(message=STR.GRID_MSG_VOLTAGE_EDITED)
+
+    def _ask_voltage_for(
+            self,
+            line: TangentLine,
+            plate_V: float,
+            points: list[GridTangent],
+            default: str) -> float | None:
+        """The popup of `edit_voltage` for a tangent of `line` (no session is running, so there is no target)."""
+        self.target = line
+        try:
+            answer = self._ask_voltage(
+                    plate_V=plate_V,
+                    points=points,
+                    default=default,
+                    extra_button=None,
+                    strict=False)
+        finally:
+            self.target = None
+        return None if answer is None else answer.grid_V
 
     def remove_point(self, index: int, kind: LineKind = LineKind.DC) -> None:
         line = self.line_of(kind)

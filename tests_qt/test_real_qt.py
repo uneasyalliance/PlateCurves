@@ -904,10 +904,10 @@ assert line.grid_labels_visible is True and "-1" in label_texts(win3) and circle
 assert win3.doc.modified and win3.menus._mark_grid_act.isVisible() and win3.menus._open_acts[0].isEnabled()
 grid_pos = global_of(win3, *spot_xy[0])
 win3._show_context_menu(grid_pos)
-assert menus_seen[-1] == [STR.MENU_GRID_MOVE, STR.MENU_GRID_REMOVE], menus_seen[-1]
-win3.mode.grid_tool.start_move(0)
+assert menus_seen[-1] == [STR.MENU_GRID_EDIT_VOLTAGE, STR.MENU_GRID_ADJUST, STR.MENU_GRID_REMOVE], menus_seen[-1]
+win3.mode.grid_tool.start_adjust(0)
 settle()
-assert win3.mode.grid_tool.state is grid_tool.GridState.MOVING and "-1" in label_texts(win3)
+assert win3.mode.grid_tool.state is grid_tool.GridState.ADJUSTING and "-1" in label_texts(win3)
 assert panel.isVisible() and not panel.findChild(QPushButton, "done").isVisible()  # a move: Cancel and Accept only
 assert panel.findChild(QPushButton, "accept").isVisible() and panel.findChild(QPushButton, "cancel").isVisible()
 for step_button in (panel.findChild(QPushButton, "accept"), panel.findChild(QPushButton, "cancel")):

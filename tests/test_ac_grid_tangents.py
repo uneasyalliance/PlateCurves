@@ -236,8 +236,7 @@ good = [
 check(problems_of(tangents=good) == [], f"fine: {problems_of(tangents=good)}")
 check(any("grid_tangents must be a list" in p for p in problems_of(tangents="x")), "not a list")
 check(any("must be an object" in p for p in problems_of(tangents=[1])), "not objects")
-check(any("grid voltages must decrease" in p for p in problems_of(tangents=[good[0], {**good[1], "grid_V": 1.0}])),
-      "grid voltages rise")
+check(problems_of(tangents=[good[0], {**good[1], "grid_V": 1.0}]) == [], "grid voltages out of order: allowed")
 check(any("not on the load line" in p for p in problems_of(tangents=[{**good[0], "plate_V": 400.0}])), "off the line")
 check(any("true or false" in p for p in problems_of(tangents=good, grid_labels_visible="no")), "a flag")
 check(any("finite" in p for p in problems_of(tangents=[{**good[0], "slope_mA_per_V": float("inf")}])), "infinite")
@@ -309,8 +308,8 @@ h.doc.load_line.ac_load.grid_tangents_visible = True
 
 # ---- move and remove one AC tangent
 answers[:] = []
-tool.start_move(1, kind=LineKind.AC)
-check(tool.state is gt.GridState.MOVING and tool.target.kind is LineKind.AC, "moving an AC tangent")
+tool.start_adjust(1, kind=LineKind.AC)
+check(tool.state is gt.GridState.ADJUSTING and tool.target.kind is LineKind.AC, "moving an AC tangent")
 slide_ac(h, 190.0)
 tool.accept()
 check(ac_grid(h) == [(0.0, 140.0), (-2.0, 190.0)] and len(h.doc.load_line.grid_tangents) == 2, f"moved {ac_grid(h)}")
@@ -334,7 +333,8 @@ check(h.mode.menu_state().remove_ac_grid_tangents, "menu state with AC tangents"
 texts = [e.text if e else None for e in h.mode.context_menu_entries(at_ac(200.0))]
 check(STR.MENU_AC_GRID_MARK not in texts and STR.MENU_AC_GRID_ADD in texts, "marking replaces: only when none")
 texts = [e.text for e in h.mode.context_menu_entries(at_ac(140.0))]
-check(texts == [STR.MENU_GRID_MOVE, STR.MENU_GRID_REMOVE], f"on an AC tangent {texts}")
+check(texts == [STR.MENU_GRID_EDIT_VOLTAGE, STR.MENU_GRID_ADJUST, STR.MENU_GRID_REMOVE],
+      f"on an AC tangent {texts}")
 h.mode.remove_ac_grid_tangents()
 check(h.doc.load_line.ac_load.grid_tangents == [] and h.committed[-1] == STR.GRID_MSG_REMOVED, "Remove AC tangents")
 
@@ -349,5 +349,50 @@ h.mode.set_ac_load_line()
 check(len(asked) == asked_before and h.doc.load_line.ac_load.rl_kohm == 2.0, "no AC load change with tangents")
 h.mode.remove_ac_load_line()
 check(h.doc.load_line.ac_load is None, "removing the AC load line takes its tangents with it")
+
+# ---- editing a grid voltage (on either line): any number, a warning if the order breaks, calculations check the order
+from pcg.calc.tube_calc import small_signal  # noqa: E402
+from pcg.core import grid_rules  # noqa: E402
+from pcg.core import operating_params  # noqa: E402
+from pcg.presentation.idle_hint import idle_hint  # noqa: E402
+
+h = make(points=[(0.0, 100.0), (-2.0, 150.0), (-4.0, 200.0)], operating=150.0, ac_points=[(0.0, 140.0), (-2.0, 180.0)])
+tool = h.mode.grid_tool
+warnings.clear()
+answers[:] = [(-3.0, False)]
+tool.edit_voltage(1)
+check(asked[-1][0] == "-2" and [p.grid_V for p in h.doc.load_line.grid_tangents] == [0.0, -3.0, -4.0]
+      and not warnings and h.committed[-1] == STR.GRID_MSG_VOLTAGE_EDITED, "edited in order: no warning")
+check(tool.target is None and tool.state is gt.GridState.IDLE, "no session was left")
+check(asked[-1][1]([5.0]) is None, "the popup does not refuse a voltage")
+anyway_answers[:] = [False, True]
+answers[:] = [(1.0, False), (-9.0, False)]
+tool.edit_voltage(1)  # 1 V after 0 V is out of order: "Edit again"; then -9 V (before -4 V) is out of order too
+check(len(warnings) == 2 and warnings[0][2] == STR.GRID_EDIT_KEEP and warnings[0][3] == STR.GRID_EDIT_AGAIN, "warned")
+check(asked[-1][0] == "1", "the popup came back with what was typed")
+check([p.grid_V for p in h.doc.load_line.grid_tangents] == [0.0, -9.0, -4.0], "kept after the warning")
+check(not grid_rules.grid_ordered(h.doc.load_line.grid_tangents), "now out of order")
+check(small_signal(h.doc.load_line, 150.0) is None, "no small-signal values from tangents out of order")
+check(not operating_params.available(h.doc.load_line), "no operating point by parameters")
+check(idle_hint(h.doc, True) == STR.GRID_ORDER_HINT, "the hint says so")
+check(validate_document(json.loads(json.dumps(Document(
+    image_path="/x.png", image_sha256="ab", graph_type=GraphType.TRIODE, axes=cal,
+    load_line=h.doc.load_line).to_dict(GRAPH_FILE))), GRAPH_FILE) == [], "such a file still loads")
+anyway_answers[:] = []
+answers[:] = [(-6.0, False)]
+tool.edit_voltage(1)
+check(grid_rules.grid_ordered(h.doc.load_line.grid_tangents) is False, "-6 after 0 and before -4: still wrong")
+answers[:] = [(-2.0, False)]
+tool.edit_voltage(1)
+check(grid_rules.grid_ordered(h.doc.load_line.grid_tangents) and small_signal(h.doc.load_line, 150.0) is not None,
+      "put right: calculations are back")
+answers[:] = [(-5.0, False)]
+tool.edit_voltage(0, kind=LineKind.AC)
+check([p.grid_V for p in h.doc.load_line.ac_load.grid_tangents] == [-5.0, -2.0] and len(warnings) >= 3,
+      "an AC tangent: the same, the DC ones untouched")
+answers[:] = [None]
+before = list(h.doc.load_line.grid_tangents)
+tool.edit_voltage(0)
+check(h.doc.load_line.grid_tangents == before, "cancelled")
 
 check.finish()

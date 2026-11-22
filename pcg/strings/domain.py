@@ -80,7 +80,8 @@ MENU_GRID_DONE = "Done marking grid voltage tangents"
 MENU_GRID_CANCEL = "Cancel marking grid voltage tangents"
 MENU_GRID_REMOVE_ALL = "Remove grid voltage tangents"
 MENU_GRID_ADD = "Add grid voltage tangent here"
-MENU_GRID_MOVE = "Move this grid voltage tangent"
+MENU_GRID_ADJUST = "Adjust this grid voltage tangent"
+MENU_GRID_EDIT_VOLTAGE = "Edit grid voltage..."
 MENU_GRID_REMOVE = "Remove this grid voltage tangent"
 
 # ---- Units: the symbols, and a number written with one
@@ -424,7 +425,7 @@ GRID_DONE_SELECTING = "Done selecting grid voltage tangents"
 # ---- Grid voltage tangents: why the gauge can't be accepted
 GRID_RIGHT_OF_LAST = "Pick to the right of the last grid voltage tangent."
 GRID_TOO_CLOSE = "Too close to the next grid voltage tangent."
-GRID_BETWEEN_NEIGHBOURS = "A grid voltage tangent can only move between its neighbours."
+GRID_BETWEEN_NEIGHBOURS = "A grid voltage tangent can only be adjusted between its neighbours."
 GRID_SAME_PLACE = "There is already a grid voltage tangent there."
 # The warning before a gauge that was not adjusted is accepted
 GRID_WARN_NOT_MOVED = "The line has not been moved to its place on the curve. Accept it anyway?"
@@ -439,6 +440,14 @@ GRID_RANGE_BELOW = "Must be below {above}."
 GRID_RANGE_ABOVE = "Must be above {below}."
 GRID_ORDER_PLATE = "the plate voltages must increase"
 GRID_ORDER_GRID = "the grid voltages must decrease as the plate voltages increase"
+GRID_EDIT_WARNING = (
+        "With this grid voltage {order}. Calculations that use the grid voltage tangents are off until that is "
+        "put right.")
+GRID_EDIT_KEEP = "Keep it"
+GRID_EDIT_AGAIN = "Edit again"
+GRID_ORDER_HINT = (
+        "The grid voltage tangents are not in order (grid voltages must decrease as plate voltages increase), so "
+        "nothing is calculated from them. Edit a grid voltage or remove the tangents.")
 
 # ---- Grid voltage tangents: messages
 GRID_MSG_CANCELLED = "Grid voltage tangent marking cancelled."
@@ -452,7 +461,8 @@ GRID_HINT_DONE_SKIPS = "Done will skip this tangent."
 GRID_HINT_DONE_NEEDS = "Done needs a tangent adjusted to a curve"
 GRID_MSG_NEED_MORE = "Mark a grid voltage tangent, or cancel marking."
 GRID_MSG_MARKED = "Grid voltage tangents marked: {count} points."
-GRID_MSG_MOVED = "Grid voltage tangent moved."
+GRID_MSG_ADJUSTED = "Grid voltage tangent adjusted."
+GRID_MSG_VOLTAGE_EDITED = "Grid voltage changed."
 GRID_MSG_ADDED = "Grid voltage tangent added."
 GRID_MSG_REMOVED_ONE = "Grid voltage tangent removed."
 
@@ -463,8 +473,8 @@ GRID_PANEL_HELP_MARK = (
         "once 2 or more have been accepted; Cancel reverts the changes. Esc steps back.")
 GRID_PANEL_HELP_ADD = (
         "Move and turn the line to be tangent to the grid voltage curve, then accept and enter grid voltage.")
-GRID_PANEL_HELP_MOVE = (
-        "Move and turn the line to be tangent to the grid voltage curve, then accept.")
+GRID_PANEL_HELP_ADJUST = (
+        "Slide and turn the line to be tangent to the grid voltage curve, then accept. The grid voltage is kept.")
 GRID_PANEL_NOTE_MARK = "Shift: 10 times as much.\nAccept: Enter or Accept. Done: {key} + Enter."
 GRID_PANEL_REQUIREMENT = "Calculations need the operating point between 2 tangents."
 GRID_PANEL_HINT = "{hint}\n{requirement}"

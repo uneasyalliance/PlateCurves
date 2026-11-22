@@ -13,7 +13,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   never stored) ordered by increasing plate voltage, and `grid_labels_visible` (default True; a saved value is respected, an absent one means True). Saved in `load_line` as
   `grid_tangents` only when there are points and `grid_labels_visible` only when false. They are valid for that line only, so they go with
   it (no warning). Validation: every point on the line (`spans`), plate voltages strictly increase, grid voltages
-  strictly decrease (`grid_rules.order_problem`); the minimum screen spacing is not checked when reading a file.
+  strictly decrease are the rules marking and adding keep. A file is refused when the plate voltages do not increase or a tangent is off the line (`grid_rules.plate_order_problem`); grid voltages out of order are accepted (a user edit may have saved them, see "Editing a grid voltage"). The minimum screen spacing is not checked when reading a file.
 - Rule (`grid_rules`, Qt-free): going right along a load line the grid voltage falls, so grid voltages strictly decrease
   as plate voltages increase; `allowed_range` / `grid_problem` (text like "Must be between -2 V and -4 V.") /
   `same_place` / `suggested_grid_V` / `with_point`. `skip` leaves out the point being moved.
@@ -49,15 +49,16 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
 - When a new tangent starts (a marking session starts, and after each accepted one) the view slides, keeping its
   zoom, to put the first guess in the middle (`GridTool._show_center` -> `MainWindow.center_view_on`; the image
   limits how far it can pan). Moving or adding one does not do this.
-- Afterwards: right-click a tangent = "Move this grid tangent" (a one-click session: the gauge starts at the stored
-  tangent and has to be turned again; the point stays between its neighbours and keeps its voltage) and "Remove this
+- Afterwards: right-click a tangent = "Edit grid voltage..." (below), "Adjust this grid voltage tangent" (a one-click
+  session, `GridTool.start_adjust`, state ADJUSTING: the gauge starts at the stored tangent and has to be turned again;
+  it slides, turns or both, and no voltage popup follows; the point stays between its neighbours and keeps its voltage;
+  this replaces the old "Move") and "Remove this
   grid tangent". Right-click the load line = "Mark grid tangents..." while there are no grid tangents (the session starts at the clicked
   place: the pin snaps to the nearest point of the line, counts as moved, and the view is not slid; the Load Line menu's
   item has no click and starts at the first guess), and always "Add grid
   tangent here" (a one-click session: the gauge starts at the clicked place, the line has to be turned, and after the
   accept the popup appears, empty, showing the allowed range). A tangent and the operating dot in reach together give one
-  combined menu (operating items, separator, tangent items). Load Line > "Remove grid tangents". There is no editing of a
-  voltage: remove and add the point again.
+  combined menu (operating items, separator, tangent items). Load Line > "Remove grid tangents".
 - While a session runs (marking, moving or adding) only View, Help, Done / Cancel (as the rule above allows) and Quit work (Quit cancels first),
   and the right-click menu is off. `MenuState.busy` makes `AppMenus._set_busy` gray out File (except Quit), Open Recent
   and the Graph menu.
@@ -69,7 +70,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   makes it with `host.side_panel.instructions_parent()` as its parent and adds it with `add_instructions`. It no longer
   floats over the graph, so it needs no placement code. It still passes the keyboard to the view (`view` is its focus
   proxy and its buttons take no focus). The old status line prompts for marking are gone: the panel carries them.
-  `show_panel(count, kind)` with kind `MARK` / `ADD` / `MOVE` sets its own title and help text; marking has Done
+  `show_panel(count, kind)` with kind `MARK` / `ADD` / `ADJUST` sets its own title and help text; marking has Done
   (`set_done(enabled, hint)`: enabled from 1 point on, counting an adjusted gauge), Cancel (always enabled), Accept, the "Points marked" count and a hint line ("Done will place this tangent." for an adjusted gauge, "Done will skip this tangent." for a first guess, "Done needs a tangent adjusted to a curve" while Done is disabled), then, always, the rule for the calculations on a second line (`STR.GRID_PANEL_REQUIREMENT`; the panel's notes above keep only Shift, Accept and Done); adding and moving have only Cancel and Accept. The gauge is drawn dashed (even dashes) while it is only a guess and solid once adjusted (`Gauge.adjusted`).
 - The panel is a table: columns Slide | Turn; rows Panel (step buttons), Keys, Mouse ("click or drag" | "hold Space,
   scroll"). Accept is the default button and is always enabled (problems are shown in popups, see ACCEPT below). Look: no frame or title bar (the section behind it is the background), system buttons (a
@@ -108,7 +109,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   angles to the load line); the next crossing is again unmoved and unturned. In a marking session the next pin starts a rough guess to
   the right (`_next_center`): `FIRST_GUESS` = 5% along the visible line for the first, `FIRST_GAP` = 7.5% of the line
   right of the first for the second, then `GAP_SHRINK` = 0.9 times the last gap (plate curves bunch up toward the right), never nearer than `MIN_GAP_PIXELS`,
-  never beyond the right end. Add starts at the right-clicked place; Move starts at the stored tangent.
+  never beyond the right end. Add starts at the right-clicked place; Adjust starts at the stored tangent.
 - `gauge_geometry` (Qt-free): the angle `theta` is the picture angle in (-90, 90]; `slope_of / theta_of` convert with
   the axis calibration (tilted and unequally scaled axes), and the gauge is kept within `GAUGE_LIMIT` = 89 degrees of
   the volts axis (a plate curve is never vertical). No readout of the angle (the user asked for none).
@@ -134,7 +135,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   "Remove grid tangents".
 
 ## Code
-- `GridTool` (`grid_tool.py`, owned by `GraphMode.grid_tool`) has the states IDLE / MARKING / MOVING / ADDING
+- `GridTool` (`grid_tool.py`, owned by `GraphMode.grid_tool`) has the states IDLE / MARKING / ADJUSTING / ADDING
   (`active` = any session, and so is `busy`; ADDING is the one-click session of "Add grid tangent here", started by
   `start_add(here)`). While a session runs the mode's `menu_state()` is the busy one, `_menu_blocked()` and
   `can_save_as()` say no, clicks go to `GridTool.on_click`, and the labels are forced via
@@ -165,3 +166,17 @@ ones; the tool does not branch on the kind of line.
 - Locks: AC tangents also lock the axis points (`core/activity.py`), and "Set AC Load Line" (editing RL / Rk bypass) does
   nothing while they exist. Removing the AC load line takes its tangents with it.
 - Not in this version: an interpolated AC tangent.
+
+## Editing a grid voltage (`GridTool.edit_voltage`)
+- Right-click a tangent (either line) > "Edit grid voltage...": the grid voltage popup with the current value filled in,
+  OK / Cancel, no session and no panel. Any finite number is accepted (`_ask_voltage(strict=False)`: the popup does not
+  apply the neighbour range). One change is committed (`STR.GRID_MSG_VOLTAGE_EDITED`). Slope and place are changed only by
+  Adjust; Adjust never asks for a voltage.
+- If the grid voltages are then not in order (`grid_rules.grid_order_problem`: they must decrease as the plate voltages
+  increase) a warning is asked (`STR.GRID_EDIT_WARNING`, buttons "Keep it" and "Edit again", which reopens the popup with
+  what was typed). Kept, the tangents stay out of order until the user edits again or removes them.
+- Everything that calculates from the DC tangents checks `grid_rules.grid_ordered` and treats out-of-order tangents as
+  unusable: `tube_calc.small_signal` (so no readout values and no interpolated tangent), `operating_params` (`available`,
+  `zero_grid_V`, `possible_span`, the solvers through `_usable`). The idle hint says so (`STR.GRID_ORDER_HINT`). AC tangents
+  are not used by any calculation, so only the warning applies to them. A file with such tangents loads (grid order is
+  not a file error).

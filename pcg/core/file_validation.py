@@ -9,7 +9,7 @@ from .display import Background, Visibility
 from .graph_type import GraphType
 from .electrical_limits import ELECTRICAL_LIMITS, ElectricalLimit
 from .filekinds import SAVED_KINDS, FileKind
-from .grid_rules import order_problem
+from .grid_rules import plate_order_problem
 from .load_line_model import VISIBLE_FIELDS, LoadLine
 from .tangent_line import AcTangentLine
 
@@ -294,7 +294,7 @@ def _load_line_problems(load_line: object) -> list[str]:
         if not all(line.spans(tangent.plate_V) for tangent in line.grid_tangents):
             problems.append(STR.FILE_TANGENT_OFF.format(where=LOAD_LINE_WHERE))
 
-        order = order_problem(line.grid_tangents)
+        order = plate_order_problem(line.grid_tangents)  # (grid voltages out of order are allowed: see grid_rules)
         if order is not None:
             problems.append(STR.FILE_TANGENT_ORDER.format(where=LOAD_LINE_WHERE, order=order))
 
@@ -317,7 +317,7 @@ def _ac_tangent_relation_problems(load_line: JsonDict) -> list[str]:
     if not all(on_line.spans(tangent.plate_V) for tangent in ac.grid_tangents):
         problems.append(STR.FILE_TANGENT_OFF.format(where=AC_LOAD_WHERE))
 
-    order = order_problem(ac.grid_tangents)
+    order = plate_order_problem(ac.grid_tangents)
     if order is not None:
         problems.append(STR.FILE_TANGENT_ORDER.format(where=AC_LOAD_WHERE, order=order))
     return problems

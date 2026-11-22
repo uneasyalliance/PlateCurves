@@ -91,17 +91,36 @@ def with_point(points: Sequence[GridTangent], point: GridTangent) -> list[GridTa
     return [*points[:index], point, *points[index:]]
 
 
-def order_problem(points: Sequence[GridTangent]) -> str | None:
-    """Why a whole list is not allowed (None if it is): the plate voltages must increase, and the grid voltages
-    decrease."""
+def plate_order_problem(points: Sequence[GridTangent]) -> str | None:
+    """Why a whole list is not allowed (None if it is): the plate voltages must increase. (A file that breaks this
+    is refused; the tool keeps the list in this order.)"""
     for before, after in zip(points, points[1:]):
         if not after.plate_V > before.plate_V:
             return STR.GRID_ORDER_PLATE
 
+    return None
+
+
+def grid_order_problem(points: Sequence[GridTangent]) -> str | None:
+    """Why the grid voltages of a list are not right (None if they are): they must decrease as the plate voltages
+    increase. Marking and adding keep this; editing a grid voltage may break it, after a warning, and a file may
+    have it broken: whatever calculates from the tangents has to check (`grid_ordered`)."""
+    for before, after in zip(points, points[1:]):
         if not after.grid_V < before.grid_V:
             return STR.GRID_ORDER_GRID
 
     return None
+
+
+def grid_ordered(points: Sequence[GridTangent]) -> bool:
+    """True if the grid voltages decrease as the plate voltages increase (what the calculations need)."""
+    return grid_order_problem(sorted(points, key=lambda point: point.plate_V)) is None
+
+
+def order_problem(points: Sequence[GridTangent]) -> str | None:
+    """Why a whole list is not right (None if it is): the plate voltages must increase, and the grid voltages
+    decrease."""
+    return plate_order_problem(points) or grid_order_problem(points)
 
 
 def can_finish(count: int) -> bool:
