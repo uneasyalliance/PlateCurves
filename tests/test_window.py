@@ -237,6 +237,36 @@ w4.save_as_template()
 assert w4.doc.modified and w4.doc.file_paths == {} and w4.f.recent == []
 mw.write_document = real_write_document
 
+# grid voltage tangents out of order: a warning before any save; "Don't save" writes nothing
+from pcg.core.load_line_model import GridTangent  # noqa: E402
+bad = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
+bad.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.2),
+                     GridTangent(grid_V=0.0, plate_V=150.0, slope_mA_per_V=0.2)]
+w6 = make_window(S.GRAPH, modified=True, image_path="/x", image_sha256="a", title_name="g.png", load_line=bad)
+asked_save = []
+answer_save = [False, True, False, True]
+mw.ask_anyway = lambda **k: asked_save.append(k) or answer_save.pop(0)
+dialog["asked"].clear()
+dialog["path"] = os.path.join(tmp, "bad.pcg")
+w6.save()  # untitled: Save As asks first, before the file name
+assert len(asked_save) == 1 and asked_save[0]["message"].startswith(STR.GRID_SAVE_WARNING[:20]) and not dialog["asked"]
+assert asked_save[0]["anyway"] == STR.GRID_SAVE_ANYWAY and asked_save[0]["keep"] == STR.GRID_SAVE_CANCEL
+assert STR.GRID_ORDER_GRID in asked_save[0]["message"] and not os.path.exists(dialog["path"]) and w6.doc.modified
+w6.save()  # "Save anyway"
+assert os.path.exists(dialog["path"]) and not w6.doc.modified
+w6.doc.modified = True
+w6.save()  # it has a name: asks, "Don't save"
+assert len(asked_save) == 3 and w6.doc.modified
+dialog["path"] = os.path.join(tmp, "bad_t.pcg_tmpl")
+w6.save_as_template()  # asks, "Save anyway"
+assert len(asked_save) == 4 and os.path.exists(dialog["path"])
+mw.ask_anyway = lambda **k: asked_save.append(k) or False
+w6.doc.load_line.grid_tangents = [GridTangent(grid_V=0.0, plate_V=100.0, slope_mA_per_V=0.2),
+                                  GridTangent(grid_V=-1.0, plate_V=150.0, slope_mA_per_V=0.2)]
+w6.save()
+assert len(asked_save) == 4 and not w6.doc.modified, "in order: no question"
+print("save with tangents out of order: ok")
+
 # Save as Template: everything the graph has goes into the template; the graph itself stays as it was
 line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
 line.operating_point_plate_V = 200.0

@@ -180,3 +180,6 @@ ones; the tool does not branch on the kind of line.
   `zero_grid_V`, `possible_span`, the solvers through `_usable`). The idle hint says so (`STR.GRID_ORDER_HINT`). AC tangents
   are not used by any calculation, so only the warning applies to them. A file with such tangents loads (grid order is
   not a file error).
+- Saving: Save, Save As and Save as Template first warn when either line's tangents are out of order
+  (`MainWindow._confirm_tangent_order`, `grid_rules.line_order_problem`; buttons "Save anyway" and "Don't save"). Save As asks
+  before the file name.

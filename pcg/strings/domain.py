@@ -443,6 +443,10 @@ GRID_ORDER_GRID = "the grid voltages must decrease as the plate voltages increas
 GRID_EDIT_WARNING = (
         "With this grid voltage {order}. Calculations that use the grid voltage tangents are off until that is "
         "put right.")
+GRID_SAVE_TITLE = "Save With Tangents Out of Order"
+GRID_SAVE_WARNING = "The grid voltage tangents are not in order: {order}. Save anyway?"
+GRID_SAVE_ANYWAY = "Save anyway"
+GRID_SAVE_CANCEL = "Don't save"
 GRID_EDIT_KEEP = "Keep it"
 GRID_EDIT_AGAIN = "Edit again"
 GRID_ORDER_HINT = (

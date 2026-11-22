@@ -27,9 +27,10 @@ from PySide6.QtWidgets import (
         QMessageBox)
 
 from .. import strings as STR
+from ..core import grid_rules
 from ..core.constants import VERSION, WINDOW_FRAME_HEIGHT
 from ..core.data_paths import existing_folder
-from .dialogs import ChoiceNumber, ask_choice, show_help_table
+from .dialogs import ChoiceNumber, ask_anyway, ask_choice, show_help_table
 from ..core.document import Document
 from ..core.electrical_limits import ElectricalLimit
 from ..core.filekinds import (
@@ -516,13 +517,14 @@ class MainWindow(QMainWindow):
 
         path = self.doc.file_paths.get(GRAPH_FILE.key)
         if path:
-            self._save_graph_to(path)
+            if self._confirm_tangent_order():
+                self._save_graph_to(path)
         else:
             self.save_as()
 
     def save_as(self) -> None:
         """File > Save As: ask for a file name (warning before replacing an existing file)."""
-        if not self._can_save_as():
+        if not self._can_save_as() or not self._confirm_tangent_order():
             return
 
         path = ask_save_path(parent=self, kind=GRAPH_FILE, default=self.doc.file_paths.get(GRAPH_FILE.key, ""))
@@ -532,7 +534,7 @@ class MainWindow(QMainWindow):
     def save_as_template(self) -> None:
         """File > Save as Template: ask for a template file name and write everything the graph has to it. The
         document stays the unsaved (or saved) graph it was; later graphs saved from it are based on the template."""
-        if not self._can_save_as():
+        if not self._can_save_as() or not self._confirm_tangent_order():
             return
 
         path = ask_save_path(parent=self, kind=TEMPLATE_FILE, default=self.doc.file_paths.get(TEMPLATE_FILE.key, ""))
@@ -550,6 +552,20 @@ class MainWindow(QMainWindow):
         self.doc.file_paths[TEMPLATE_FILE.key] = path
         self.recent.add(path)
         self.statusBar().showMessage(STR.SAVED_TEMPLATE.format(path=path))
+
+    def _confirm_tangent_order(self) -> bool:
+        """True if the file may be written: the grid voltage tangents are in order, or the user wants it saved anyway
+        (nothing can be calculated from tangents that are out of order)."""
+        problem = grid_rules.line_order_problem(self.doc.load_line)
+        if problem is None:
+            return True
+
+        return ask_anyway(
+                parent=self,
+                title=STR.GRID_SAVE_TITLE,
+                message=STR.GRID_SAVE_WARNING.format(order=problem),
+                anyway=STR.GRID_SAVE_ANYWAY,
+                keep=STR.GRID_SAVE_CANCEL)
 
     def _save_graph_to(self, path: str) -> None:
         written = write_document(

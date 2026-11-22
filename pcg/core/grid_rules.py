@@ -123,6 +123,19 @@ def order_problem(points: Sequence[GridTangent]) -> str | None:
     return plate_order_problem(points) or grid_order_problem(points)
 
 
+def line_order_problem(line: LoadLine | None) -> str | None:
+    """Why the grid voltage tangents of the DC or the AC load line are not in order (None if they all are)."""
+    if line is None:
+        return None
+
+    for points in (line.grid_tangents, line.ac_load.grid_tangents if line.ac_load is not None else []):
+        problem = grid_order_problem(sorted(points, key=lambda point: point.plate_V))
+        if problem is not None:
+            return problem
+
+    return None
+
+
 def can_finish(count: int) -> bool:
     """True if a marking session with this many tangents may end with Done (with none it can only be cancelled). One
     is enough: the calculations need two, but one already narrows the operating point's band."""
