@@ -32,6 +32,7 @@ from .style import HINT_STYLE, WARNING_STYLE
 
 CHOICE_PICTURE_WIDTH = 640  # screen pixels: the most the picture in ask_choice takes
 CHOICE_PICTURE_HEIGHT = 420
+NOTE_CHARS = 60  # a popup's note wraps when a line of it is wider than this many (average) characters
 
 
 class NumberField(NamedTuple):
@@ -111,14 +112,27 @@ def number_edit(default: str = "") -> QLineEdit:
     return edit
 
 
+def note_label(note: str) -> QLabel:
+    """The label for a popup's note: on one line per line of the text, unless a line is wider than NOTE_CHARS
+    characters (of the font's average width): then the text wraps at that width, so a long note doesn't make the popup
+    wide."""
+    label = QLabel(note)
+    metrics = label.fontMetrics()
+    limit = NOTE_CHARS * metrics.averageCharWidth()
+    if max(metrics.horizontalAdvance(line) for line in note.split("\n")) > limit:
+        label.setWordWrap(True)
+        label.setFixedWidth(limit)
+    return label
+
+
 def new_popup(parent: QWidget, title: str, note: str | None = None) -> NewPopup:
-    """A popup with a form layout, holding the line `note` (above the boxes) if given. The caller adds its rows,
-    then the footer (see add_footer)."""
+    """A popup with a form layout, holding the text `note` (above the boxes) if given: see note_label. The caller adds
+    its rows, then the footer (see add_footer)."""
     dlg = QDialog(parent)
     dlg.setWindowTitle(title)
     form = QFormLayout(dlg)
     if note is not None:
-        form.addRow(QLabel(note))
+        form.addRow(note_label(note))
 
     return NewPopup(dlg=dlg, form=form)
 

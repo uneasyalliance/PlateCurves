@@ -561,6 +561,19 @@ answer = dialogs.ask_numbers_or_extra(
 assert answer.toggled and answer.numbers == [0.0] and not answer.used_extra
 print("checkbox popup: ok")
 
+# a long note wraps (the popup does not get as wide as its text); a short one stays on one line
+long_note = STR.AC_LOAD_NOTE + " " + STR.AC_LOAD_NOTE_NO_LOAD + "\n" + STR.AC_LOAD_NOTE_RK
+popup, _form = dialogs.new_popup(parent=win, title="t", note=long_note)
+note_widget = popup.findChildren(QLabel)[0]
+limit = dialogs.NOTE_CHARS * note_widget.fontMetrics().averageCharWidth()
+assert note_widget.wordWrap() and note_widget.width() <= limit, "a long note wraps at the limit"
+assert popup.sizeHint().width() < 2 * limit, popup.sizeHint()
+assert note_widget.heightForWidth(limit) >= 2 * note_widget.fontMetrics().height(), "the long note takes several lines"
+short_popup, _form = dialogs.new_popup(parent=win, title="t", note=STR.GRAPH_TYPE_DIALOG_NOTE)
+assert not short_popup.findChildren(QLabel)[0].wordWrap(), "a short note is left on one line"
+assert dialogs.note_label(STR.DIST_NOTE).wordWrap(), "the distortion note wraps"
+print("popup notes: ok")
+
 # the distortion test level popup: radio buttons, a number box, the conversions under it, "Use default"
 from pcg.core.signal_level import LevelKind, LevelSide, SignalLevel  # noqa: E402
 from pcg.ui.level_dialog import ask_signal_level  # noqa: E402
