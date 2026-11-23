@@ -52,6 +52,14 @@ SELECT_NEW_WARNINGS = {  # shown in the message area at the bottom of the window
         "y": STR.AXIS_WARNING_Y}
 
 
+def all_prompts() -> list[str]:
+    """Every prompt this tool shows in the instructions section."""
+    selecting = [
+            STR.AXIS_SELECT_NEW_PROMPT.format(name=AXIS_POINT_NAMES[which], warning=SELECT_NEW_WARNINGS[which])
+            for which in SELECT_NEW_WARNINGS]
+    return [*DEFINE_PROMPTS, *selecting]
+
+
 class SnappedPoint(NamedTuple):
     """An axis point as it will be used."""
     point: QPointF

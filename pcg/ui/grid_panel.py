@@ -40,17 +40,19 @@ PANEL_NOTES = {
         MARK: STR.GRID_PANEL_NOTE_MARK.format(key=COMMAND_KEY),
         ADD: STR.GRID_PANEL_NOTE,
         ADJUST: STR.GRID_PANEL_NOTE}
-# The table's columns: (head, step buttons (glyph, kind, direction), keys, mouse)
+STEP_WIDTH = 34  # of a step button, and of the cell for its key under it (so the keys sit under their buttons)
+STEP_SPACING = 6  # between the step buttons, and between the key cells
+# The table's columns: (head, step buttons (glyph, kind, direction), the key of each button, mouse)
 STEP_COLUMNS = [
         (
                 STR.GRID_PANEL_SLIDE,
                 [(STR.U_TRIANGLE_LEFT, "slide", -1), (STR.U_TRIANGLE_RIGHT, "slide", 1)],
-                f"{STR.U_ARROW_LEFT} {STR.U_ARROW_RIGHT}",
+                (STR.U_ARROW_LEFT, STR.U_ARROW_RIGHT),
                 STR.GRID_PANEL_SLIDE_MOUSE),
         (
                 STR.GRID_PANEL_TURN,
                 [(STR.U_TURN_ANTICLOCKWISE, "rotate", 1), (STR.U_TURN_CLOCKWISE, "rotate", -1)],
-                f"{STR.U_ARROW_UP} {STR.U_ARROW_DOWN}",
+                (STR.U_ARROW_UP, STR.U_ARROW_DOWN),
                 STR.GRID_PANEL_TURN_MOUSE)]
 PANEL_STYLE = (
         "QLabel#help { color: #222222; }"
@@ -85,18 +87,25 @@ class GridPanel(QFrame):
         self._help.setObjectName("help")
         self._help.setWordWrap(True)
         layout.addWidget(self._help)
-        layout.addLayout(self._table(on_step=on_step))
+        steps_and_notes = QVBoxLayout()  # (the notes sit close under the table)
+        steps_and_notes.setSpacing(0)
+        steps_and_notes.addLayout(self._table(on_step=on_step))
         self._notes = QLabel(PANEL_NOTES[MARK])
         self._notes.setObjectName("keys")
         self._notes.setWordWrap(True)
-        layout.addWidget(self._notes)
+        self._notes.setContentsMargins(0, 2, 0, 0)
+        steps_and_notes.addWidget(self._notes)
+        layout.addLayout(steps_and_notes)
+        count_and_hint = QVBoxLayout()  # (the hint sits right under the count)
+        count_and_hint.setSpacing(0)
         self._count = QLabel(STR.GRID_PANEL_POINTS.format(count=0))
         self._count.setObjectName("count")
-        layout.addWidget(self._count)
+        count_and_hint.addWidget(self._count)
         self._hint = QLabel("")  # what Done will do with the line now on the graph
         self._hint.setObjectName("keys")
         self._hint.setWordWrap(True)
-        layout.addWidget(self._hint)
+        count_and_hint.addWidget(self._hint)
+        layout.addLayout(count_and_hint)
         row = QHBoxLayout()
         row.addStretch(1)
         for caption, slot, name in (
@@ -122,7 +131,7 @@ class GridPanel(QFrame):
         self.hide()
 
     def _table(self, on_step: Callable[[str, int, bool], None]) -> QGridLayout:
-        """The Slide / Turn table: the heads, then the rows Panel, Keys and Mouse."""
+        """The Slide / Turn table: the heads, the buttons, then the rows Keys and Mouse."""
         table = QGridLayout()
         table.setHorizontalSpacing(10)
         table.setVerticalSpacing(0)  # (the rows sit close: the panel has to be short)
@@ -135,9 +144,10 @@ class GridPanel(QFrame):
             heading.setObjectName("column")
             table.addWidget(heading, 0, column)
             steps = QHBoxLayout()
+            steps.setSpacing(STEP_SPACING)
             for glyph, kind, direction in buttons:
                 step = QPushButton(glyph)
-                step.setFixedWidth(34)
+                step.setFixedWidth(STEP_WIDTH)
                 step.setAutoRepeat(True)  # held down, it keeps stepping
                 step.setFocusPolicy(Qt.FocusPolicy.NoFocus)
                 step.setFocusProxy(self._view)
@@ -151,10 +161,19 @@ class GridPanel(QFrame):
 
             steps.addStretch(1)
             table.addLayout(steps, 1, column)
-            table.addWidget(QLabel(keys), 2, column)
+            key_cells = QHBoxLayout()
+            key_cells.setSpacing(STEP_SPACING)
+            for key in keys:
+                cell = QLabel(key)
+                cell.setFixedWidth(STEP_WIDTH)
+                cell.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                key_cells.addWidget(cell)
+
+            key_cells.addStretch(1)
+            table.addLayout(key_cells, 2, column)
             table.addWidget(QLabel(mouse), 3, column)
 
-        for row, name in enumerate((STR.GRID_PANEL_ROW_PANEL, STR.GRID_PANEL_ROW_KEYS, STR.MOUSE), start=1):
+        for row, name in enumerate((STR.GRID_PANEL_ROW_KEYS, STR.MOUSE), start=2):  # (the buttons row has no head)
             label = QLabel(name)
             label.setObjectName("rowhead")
             table.addWidget(label, row, 0)

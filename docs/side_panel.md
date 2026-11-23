@@ -6,10 +6,13 @@
   window as much wider as the panel, so the graph area keeps its 4:3 size (on a screen too narrow for both, the graph
   gets narrower).
 - Two sections, no labels, each a scroll area (so neither asks for more room) on the same pale cream background
-  (`BACKGROUND`). The lower (instructions) section has a fixed height: just what the tallest thing in it needs, the grid
-  tangent panel while marking (`SidePanel.fit_instructions`, called by `MainWindow._fit_instructions` with
-  `GridPanel.tallest_height(width)`, measured on a panel that is never shown; the Slide / Turn table has no vertical
-  spacing). The upper (readout) section takes all the rest of the height. Both have the same side margins
+  (`BACKGROUND`). The lower (instructions) section has a fixed height, one of two (`SidePanel.fit_instructions`, called by
+  `MainWindow._fit_instructions`): while a tool's own panel is showing (the grid tangent panel while marking, found by a
+  show / hide event filter on the panels added with `add_instructions`) the height that panel needs
+  (`GridPanel.tallest_height(width)`, measured on a panel that is never shown, with the longest hint under Done);
+  otherwise the height of the longest hint or prompt (`idle_hint.IDLE_HINTS`, `axis_tool.all_prompts()`,
+  `OPERATING_PICK_PROMPT`: `main_window.instruction_texts()`), so it does not change between hints. Both are measured
+  once at start-up. The upper (readout) section takes all the rest of the height. Both have the same side margins
   (`SECTION_MARGIN`, 8 px):
   - **Data readout** (top): its first group is the graph type ("Triode Plate Curves" / "Pentode Plate Curves", from
     `Document.graph_type`; `graph_data._graph_type_rows`; the heading alone for a triode, and for a pentode the row

@@ -52,7 +52,8 @@ from .graph_view import GraphView
 from ..presentation.help_text import keyboard_help_rows, mouse_help_rows
 from ..core.aliases import Point
 from ..core.activity import Activity
-from ..presentation.idle_hint import idle_hint
+from ..presentation.idle_hint import IDLE_HINTS, idle_hint
+from .tools.axis_tool import all_prompts
 from .tools.label_drag import LabelDrag
 from .tools.operating_drag import OperatingDrag
 from .menus import AppMenus, add_entries, qt_key_sequence
@@ -67,6 +68,11 @@ from .style import Z_IMAGE
 MIN_GRAPH_WIDTH = 400  # narrowest the graph area can get when the window is made narrower
 NEW_WINDOW_OFFSET = 30  # screen pixels a new window is moved right and down from the one it was made from
 MENU_ZOOM_STEP = 1.25  # View > Zoom in multiplies the zoom by this, Zoom out divides by it
+
+
+def instruction_texts() -> list[str]:
+    """Every hint and prompt that is shown in the instructions section (it is made tall enough for the longest)."""
+    return [*IDLE_HINTS, *all_prompts(), STR.OPERATING_PICK_PROMPT]
 
 
 class MainWindow(QMainWindow):
@@ -148,8 +154,8 @@ class MainWindow(QMainWindow):
         self.side_panel.clear_prompt()
 
     def _fit_instructions(self) -> None:
-        """Make the side panel's instructions section as tall as the grid tangent panel needs (measured on one that is
-        never shown)."""
+        """Set the heights of the side panel's instructions section: for the longest hint or prompt, and for the grid
+        tangent panel (measured on one that is never shown) while that is showing."""
         probe = GridPanel(
                 parent=self.side_panel.instructions_parent(),
                 view=self.view,
@@ -157,7 +163,7 @@ class MainWindow(QMainWindow):
                 on_done=lambda: None,
                 on_accept=lambda: None,
                 on_step=lambda kind, direction, fast: None)
-        self.side_panel.fit_instructions(probe.tallest_height)
+        self.side_panel.fit_instructions(panel_height=probe.tallest_height, texts=instruction_texts())
         probe.deleteLater()
 
     def commit(self, message: str | None = None) -> None:

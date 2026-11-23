@@ -9,6 +9,21 @@ from ..core.operating_params import rk_too_small
 from .graph_data import distortion_possible
 
 
+# Everything idle_hint can return (the instructions section is made tall enough for the longest)
+IDLE_HINTS = [
+        STR.HINT_NO_FILE,
+        STR.HINT_NO_AXES,
+        STR.HINT_AXES,
+        STR.HINT_AXES_LIMITED,
+        STR.HINT_LOAD_LINE,
+        STR.HINT_LOAD_LINE_RK_BAND,
+        STR.HINT_LOAD_LINE_RK_SMALL,
+        STR.HINT_AC_TANGENTS,
+        STR.HINT_DISTORTION_LEVEL,
+        STR.GRID_UNORDERED,
+        STR.GRID_REQUIREMENT]
+
+
 def _level_hint(doc: Document, usual: str) -> str:
     """The hint to set the distortion test level once the distortion can be estimated and there is no level yet,
     else the usual one."""

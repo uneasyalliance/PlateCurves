@@ -1,5 +1,6 @@
 """The panel to the right of the graph: a data readout (top) and instructions (bottom). The instructions section is only
-as tall as its tallest content (the grid tangent panel) needs, the readout gets the rest.
+as tall as it needs: for the longest hint or prompt, and while a tool's own panel (the grid tangent panel) is showing
+for that panel; the readout gets the rest.
 
 The readout shows the values worth reading off the graph in groups: a bold heading above a table (name, value, and an
 info icon beside each calculated value) for each group, or nothing. The
@@ -11,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import NamedTuple
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
         QFrame,
@@ -36,8 +37,8 @@ SIDE_STYLE = (
         "QScrollArea { border: 1px solid #b0b8c4; }"
         f"QScrollArea#readoutSection, QWidget#readoutBody {{ background-color: {BACKGROUND}; }}"
         f"QScrollArea#instructionsSection, QWidget#instructionsBody {{ background-color: {BACKGROUND}; }}"
-        f"QLabel#heading {{ color: {HEADING_COLOR}; font-size: 14px; }}"
-        "QLabel#cell { color: #222222; font-size: 14px; }"
+        f"QLabel#heading {{ color: {HEADING_COLOR}; font-size: 13px; }}"
+        "QLabel#cell { color: #222222; font-size: 13px; }"
         "QLabel#prompt { color: #222222; }")
 
 
@@ -68,9 +69,27 @@ def _section(name: str, body: QWidget) -> QScrollArea:
     return area
 
 
+class _ShowHideWatcher(QObject):
+    """Calls `on_change` when the widget it is installed on is shown or hidden."""
+
+    def __init__(self, on_change: Callable[[], None]) -> None:
+        super().__init__()
+        self._on_change = on_change
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if event.type() in (QEvent.Type.Show, QEvent.Type.Hide):
+            self._on_change()
+
+        return False
+
+
 class SidePanel(QWidget):
     def __init__(self) -> None:
         super().__init__()
+        self._idle_height = 0  # the height of the instructions section for the longest hint or prompt
+        self._panel_height = 0  # ... and while a tool's own panel is showing
+        self._panels: list[QWidget] = []  # the tools' panels (see add_instructions)
+        self._watchers: list[_ShowHideWatcher] = []
         self.setFixedWidth(SIDE_PANEL_WIDTH)
         self.setStyleSheet(SIDE_STYLE)
         outer = QVBoxLayout(self)
@@ -116,11 +135,29 @@ class SidePanel(QWidget):
         outer.addWidget(self._sections[0], 1)  # (the readout takes all the room the instructions don't need)
         outer.addWidget(self._sections[1], 0)
 
-    def fit_instructions(self, tallest: Callable[[int], int]) -> None:
-        """Make the instructions section just tall enough for its tallest content: `tallest(width)` is the height that
-        content needs at the width it gets."""
+    def fit_instructions(self, panel_height: Callable[[int], int], texts: list[str]) -> None:
+        """Set the heights of the instructions section: just enough for the longest of `texts` (the hints and prompts)
+        normally, and for a tool's own panel while it is showing (`panel_height(width)` is the height that panel needs
+        at the width it gets)."""
         inner = SIDE_PANEL_WIDTH - 2 * (OUTER_MARGIN + SECTION_BORDER + SECTION_MARGIN)
-        self._sections[1].setFixedHeight(tallest(inner) + 2 * (SECTION_MARGIN + SECTION_BORDER))
+        frame = 2 * (SECTION_MARGIN + SECTION_BORDER)
+        measure = QLabel(self._instructions_body)  # (like the prompt and the hint)
+        measure.setObjectName("prompt")
+        measure.setWordWrap(True)
+        tallest = 0
+        for text in texts:
+            measure.setText(text)
+            tallest = max(tallest, int(measure.heightForWidth(inner)))
+
+        measure.deleteLater()
+        self._idle_height = tallest + frame
+        self._panel_height = max(int(panel_height(inner)) + frame, self._idle_height)
+        self._fit()
+
+    def _fit(self) -> None:
+        """The instructions section's height: for the panel of a tool if one is showing, else for the longest text."""
+        showing = any(not panel.isHidden() for panel in self._panels)
+        self._sections[1].setFixedHeight(self._panel_height if showing else self._idle_height)
 
     # ------------------------------------------------- the data readout
     def set_readout(self, groups: Groups, info: Info) -> None:
@@ -262,6 +299,10 @@ class SidePanel(QWidget):
     def add_instructions(self, panel: QWidget) -> None:
         """Put a tool's own panel (made with `instructions_parent()`) in the instructions section, below the prompt."""
         self._instructions.insertWidget(self._instructions.count() - 1, panel)
+        watcher = _ShowHideWatcher(self._fit)
+        panel.installEventFilter(watcher)
+        self._panels.append(panel)
+        self._watchers.append(watcher)
 
 
 def with_side_panel(view: QWidget, side: SidePanel) -> QWidget:

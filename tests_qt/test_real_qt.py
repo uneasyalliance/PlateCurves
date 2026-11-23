@@ -812,6 +812,9 @@ settle()
 # assert load_line_tag(win3).pos() == placed and not win3.label_drag.active
 # print("label drag: ok")
 
+# the instructions section is sized for the longest hint when the grid tangent panel is not showing
+side = win3.side_panel
+assert side._sections[1].maximumHeight() == side._idle_height < side._panel_height
 # grid voltage tangents: one for each, labels shown by default, and the menu items that go with them
 line = win3.doc.load_line
 spots = sorted(line.volts_at_fraction(axes=win3.doc.axes, fraction=f) for f in (0.3, 0.6))
@@ -896,7 +899,7 @@ assert win3.side_panel.prompt() == ""  # (the panel carries the instructions)
 # say anything about the readout's height)
 instructions_section = win3.side_panel._sections[1]
 assert instructions_section.verticalScrollBar().maximum() == 0, "the grid tangent panel fits without scrolling"
-assert instructions_section.minimumHeight() == instructions_section.maximumHeight(), "a fixed height"
+assert instructions_section.minimumHeight() == instructions_section.maximumHeight() == win3.side_panel._panel_height
 for _ in range(2):  # panning and zooming the picture (as the automatic zoom does) must not take the panel along
     win3.view.centerOn(QPointF(*spot_xy[1]))
     win3.view.horizontalScrollBar().setValue(win3.view.horizontalScrollBar().minimum())
