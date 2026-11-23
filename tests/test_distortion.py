@@ -209,11 +209,11 @@ rows = readout(five)[STR.READOUT_HEADING_DISTORTION]
 check(rows == {STR.READOUT_DIST_LEVEL: STR.READOUT_DIST_TOO_LARGE}, f"too large: only the reason ({rows})")
 check(list(readout_info(five)) .count(STR.READOUT_DIST_LEVEL) == 1 and "100 V pk" in readout_info(five)[
         STR.READOUT_DIST_LEVEL], "and its explanation")
-text, acceptable = distortion_data.dialog_text(distortion_estimate(five))
-check(not acceptable and STR.DIST_TOO_LARGE_WARNING.split("{")[0] in text, "the popup refuses it")
-text, acceptable = distortion_data.dialog_text(
+text, warned = distortion_data.dialog_text(distortion_estimate(five))
+check(warned and STR.DIST_TOO_LARGE_WARNING.split("{")[0] in text, "the popup warns (and allows it)")
+text, warned = distortion_data.dialog_text(
     distortion_estimate(five, level=SignalLevel(LevelSide.OUTPUT, LevelKind.PEAK, 5.0)))
-check(acceptable and text.splitlines()[1].startswith("Output: 5 V pk"), f"the popup shows the conversions: {text!r}")
+check(not warned and text.splitlines()[1].startswith("Output: 5 V pk"), f"the popup shows the conversions: {text!r}")
 check(distortion_data.dialog_text(None) == ("", False), "nothing to show")
 
 check(distortion_estimate(Document(axes=cal, load_line=line_with([]), distortion_level=TEST_LEVEL)) is None,
@@ -283,8 +283,8 @@ check(not make_host(load_line=LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)).m
 host.mode.set_distortion_level()
 check(len(asked) == 1 and host.doc.distortion_level is None and not host.status, "cancelled: nothing changes")
 check(asked[0]["start"] is None, "no level yet: the popup starts empty")
-text, acceptable = asked[0]["describe"](SignalLevel(LevelSide.INPUT, LevelKind.PEAK, 1.0))
-check(acceptable and text.startswith("Input: 1 V pk"), f"the describe function: {text!r}")
+text, warned = asked[0]["describe"](SignalLevel(LevelSide.INPUT, LevelKind.PEAK, 1.0))
+check(not warned and text.startswith("Input: 1 V pk"), f"the describe function: {text!r}")
 new_level = SignalLevel(LevelSide.INPUT, LevelKind.RMS, 1.0)
 reply[0] = LevelAnswer(level=new_level)
 host.mode.set_distortion_level()

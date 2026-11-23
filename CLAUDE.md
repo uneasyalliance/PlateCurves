@@ -193,4 +193,5 @@ the end. (Older scripts still stop at their first failed `assert`.)
 - `docs/small_signal.md`: the values calculated at the operating point from the grid voltage tangents (rp, gm, mu, gain).
 - `docs/swing_limits.md`: the swing limits of the dynamic load line (cutoff, grid current onset, maximum swing and input), the "No load" AC line.
 - `docs/distortion.md`: the distortion estimate (polynomial through the grid voltage tangents, harmonics, THD), the test level and its popup.
+- `docs/warnings.md`: settings outside a limit are warnings, not refusals: the red status bar label, red readout rows, which cases.
 - `docs/grid_tangents.md`: grid tangents: data and rules, sessions, the panel, the gauge and its controls, drawing, code.

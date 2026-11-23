@@ -41,9 +41,9 @@ def ask_signal_level(
         describe: Callable[[SignalLevel], tuple[str, bool]]) -> LevelAnswer | None:
     """Modal popup: where the level is given (input or output), what it is (peak or RMS) and a number box, which start
     as `start` (None: an empty box, Output and Peak). `describe(level)` gives the text shown under the box (what the
-    level comes to at the input and the output, or why it can't be used) and whether the level is acceptable: OK is
-    refused until it is. If there is a `start`, a second button "Remove level" accepts with no level. Returns None if
-    the user cancels."""
+    level comes to at the input and the output, or a warning about it) and whether that is a warning (shown in red;
+    the level can be set anyway). OK is refused only while the box holds no number above zero. If there is a `start`,
+    a second button "Remove level" accepts with no level. Returns None if the user cancels."""
 
     def level() -> SignalLevel | None:
         """The level the popup now holds, or None if the box holds no number above zero."""
@@ -58,10 +58,10 @@ def ask_signal_level(
 
     def refresh(*_ignored: object) -> None:
         entered = level()
-        text, acceptable = ("", False) if entered is None else describe(entered)
+        text, warned = ("", False) if entered is None else describe(entered)
         shown.setText(text)
-        shown.setStyleSheet("" if acceptable else WARNING_STYLE)
-        ok_button.setEnabled(acceptable)
+        shown.setStyleSheet(WARNING_STYLE if warned else "")
+        ok_button.setEnabled(entered is not None)
 
     def on_accept() -> None:
         entered = level()

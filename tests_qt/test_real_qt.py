@@ -564,13 +564,14 @@ print("checkbox popup: ok")
 # the distortion test level popup: radio buttons, a number box, the conversions under it, "Use default"
 from pcg.core.signal_level import LevelKind, LevelSide, SignalLevel  # noqa: E402
 from pcg.ui.level_dialog import ask_signal_level  # noqa: E402
+from pcg.ui.style import WARNING_STYLE  # noqa: E402
 
 described = []
 
 
 def describe_level(level):
     described.append(level)
-    return f"seen {level.value}", level.value < 10
+    return f"seen {level.value}", level.value >= 10  # (a level of 10 or more is a warning)
 
 
 def set_level_and_accept():
@@ -580,7 +581,13 @@ def set_level_and_accept():
     ok = dlg.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Ok)
     assert edit.text() == "5" and radios[1].isChecked() and radios[2].isChecked() and ok.isEnabled()
     edit.setText("20")
-    assert not ok.isEnabled() and any(label.text() == "seen 20.0" for label in dlg.findChildren(QLabel))
+    assert ok.isEnabled(), "a warning does not refuse the level"
+    labels = dlg.findChildren(QLabel)
+    assert any(label.text() == "seen 20.0" and label.styleSheet() == WARNING_STYLE for label in labels)
+    edit.setText("")
+    assert not ok.isEnabled(), "no number: refused"
+    edit.setText("9")
+    assert any(label.text() == "seen 9.0" and label.styleSheet() == "" for label in dlg.findChildren(QLabel))
     edit.setText("2")
     radios[3].click()
     assert ok.isEnabled() and described[-1] == SignalLevel(LevelSide.OUTPUT, LevelKind.RMS, 2.0)
@@ -732,6 +739,26 @@ QApplication.sendEvent(icon, QEvent(QEvent.Type.Leave))
 QTest.qWait(info_icon.HOVER_DELAY_MS + 200)
 assert icon._note is None, "no note if the pointer left before the delay"
 print("info icon hover: ok")
+# a row outside a limit is red, and normal again; the red label at the right of the status bar
+panel = win2.side_panel
+shown_groups, shown_info = panel.readout_groups(), dict(panel._info)
+panel.set_readout(shown_groups, shown_info, warned=frozenset({STR.READOUT_Ib}))
+assert panel.warned_rows() == [STR.READOUT_Ib] and panel.readout_groups() == shown_groups
+panel.set_readout(shown_groups, shown_info)
+assert panel.warned_rows() == [], "back to normal"
+assert win2.statusBar().isAncestorOf(win2.warning_label) and win2.warning_label.text() == ""
+saved_tangents = win2.doc.load_line.grid_tangents
+win2.doc.load_line.grid_tangents = [GridTangent(grid_V=g, plate_V=p, slope_mA_per_V=0.1)
+                                    for g, p in ((-2, 100.0), (-4, 130.0), (-6, 160.0))]
+win2.redraw_overlays()  # (the operating point at 250 V is outside these)
+assert win2.warning_label.text() == STR.WARN_OUTSIDE_TANGENTS, win2.warning_label.text()
+assert win2.warning_label.toolTip() == STR.WARN_OUTSIDE_TANGENTS
+win2.statusBar().showMessage("a message")
+assert not win2.warning_label.isHidden(), "a status message leaves it"
+win2.doc.load_line.grid_tangents = saved_tangents
+win2.redraw_overlays()
+assert win2.warning_label.text() == "" and win2.warning_label.toolTip() == ""
+print("warnings: ok")
 assert win2.side_panel.prompt() == ""  # (the prompt went when the point was set)
 assert win2.view.geometry().right() < win2.side_panel.geometry().left()  # the panel is right of the graph
 assert not any(i.text().startswith("Vp") for i in win2.scene.items() if isinstance(i, QGraphicsSimpleTextItem))

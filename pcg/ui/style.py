@@ -105,4 +105,5 @@ def dashed_pen(color: QColor, width: float, dash: tuple[float, float] | None = N
 
 
 HINT_STYLE = "color: gray;"  # style sheet of the range hints beside a popup's boxes
-WARNING_STYLE = "color: #b00020;"  # style sheet of the red warning in a popup
+WARNING_COLOR = "#b00020"  # red: warnings (a popup, the status bar, a readout row)
+WARNING_STYLE = f"color: {WARNING_COLOR};"  # style sheet of the red warning in a popup and in the status bar

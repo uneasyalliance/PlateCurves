@@ -57,8 +57,10 @@ def make_window(mode_id=S.GRAPH, axes=cal, **doc_kw):
     f.readouts, f.prompts, f.hints = [], [], []
     # (what the side panel was asked to show: readout; prompt; hint)
     w.side_panel = types.SimpleNamespace(
-        set_readout=lambda groups, info: f.readouts.append(groups), show_prompt=f.prompts.append,
+        set_readout=lambda groups, info, warned=frozenset(): f.readouts.append(groups), show_prompt=f.prompts.append,
         clear_prompt=lambda: f.prompts.append(""), set_hint=f.hints.append)
+    f.warnings = []  # (the text of the red label in the status bar, each time it was set)
+    w.warning_label = types.SimpleNamespace(setText=f.warnings.append, setToolTip=lambda text: None)
     w.scene = types.SimpleNamespace(clear=lambda: None, setSceneRect=lambda r: None)
     w.view = types.SimpleNamespace(
         hide_tip=lambda: f.calls.append("hide_tip"),
@@ -505,6 +507,16 @@ assert w.f.readouts[-1] == [load_line_group, (STR.READOUT_HEADING_OPERATING, lin
 w.doc.load_line = None
 w.redraw_overlays()
 assert w.f.readouts[-1] == []  # the line is gone, so is everything about it
+# what is outside a limit: the red text at the right of the status bar follows the operating point
+w.doc.load_line = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
+w.doc.load_line.grid_tangents = [
+        GridTangent(grid_V=g, plate_V=(300 - 40 * g) / 3, slope_mA_per_V=0.1) for g in (-2, -4, -6)]
+w.doc.load_line.operating_point_plate_V = 200.0
+w.redraw_overlays()
+assert w.f.warnings[-1] == STR.WARN_OUTSIDE_TANGENTS, w.f.warnings
+w.doc.load_line.operating_point_plate_V = 140.0
+w.redraw_overlays()
+assert w.f.warnings[-1] == "", w.f.warnings
 w.show_prompt(STR.OPERATING_PICK_PROMPT)  # a prompt goes to the instructions, never to the status line
 assert w.f.prompts[-1] == STR.OPERATING_PICK_PROMPT and STR.OPERATING_PICK_PROMPT not in w.f.status
 w.show_status_message(STR.NO_CHANGE)  # a message goes to the status line, and leaves the prompt alone

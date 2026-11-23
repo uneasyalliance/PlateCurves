@@ -88,7 +88,7 @@ EXCEPTIONS = {
 EXCEPTION_PREFIXES = {  # style sheet pieces
     "graph_view.py": ("QLabel {",),
     "grid_panel.py": ("QLabel#",),
-    "side_panel.py": ("QScrollArea {", "; }QScrollArea#", "; }QLabel#", "; font-size: 13px; }QLabel#")}
+    "side_panel.py": ("QScrollArea {", "; }QScrollArea#", "; }QLabel#", "; font-size: 13px; }QLabel#", "QLabel#cell {")}
 
 
 def docstring_ids(tree: ast.AST) -> set[int]:

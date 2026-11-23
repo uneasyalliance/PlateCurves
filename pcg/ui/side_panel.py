@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 
 from ..presentation.graph_data import Group, Groups, Info
 from .info_icon import ICON_SIZE, InfoIcon
+from .style import WARNING_COLOR
 
 SIDE_PANEL_WIDTH = 340
 SECTION_MARGIN = 8
@@ -40,6 +41,7 @@ SIDE_STYLE = (
         f"QLabel#heading {{ color: {HEADING_COLOR}; font-size: 13px; }}"
         "QLabel#cell { color: #222222; font-size: 13px; }"
         "QLabel#prompt { color: #222222; }")
+WARNED_STYLE = f"QLabel#cell {{ color: {WARNING_COLOR}; }}"  # a row that is outside a limit (its own style sheet)
 
 
 class RowLabels(NamedTuple):
@@ -108,6 +110,7 @@ class SidePanel(QWidget):
         self._info: Info = {}
         self._icons: list[InfoIcon] = []
         self._tables: list[TableLabels] = []
+        self._warned: frozenset[str] = frozenset()  # the names of the rows shown in red
 
         self._instructions_body = QWidget()
         self._instructions = QVBoxLayout(self._instructions_body)
@@ -160,17 +163,19 @@ class SidePanel(QWidget):
         self._sections[1].setFixedHeight(self._panel_height if showing else self._idle_height)
 
     # ------------------------------------------------- the data readout
-    def set_readout(self, groups: Groups, info: Info) -> None:
+    def set_readout(self, groups: Groups, info: Info, warned: frozenset[str] = frozenset()) -> None:
         """Show these groups (heading, rows of (name, value)) in the readout; an empty list shows nothing. A row
-        whose name is in `info` gets an info icon that shows that explanation. Nothing is done if the content is the
-        same; if only the values (or the explanations) differ, the existing labels are changed in place (no flicker
-        while the operating point is dragged); the tables are rebuilt only when the rows themselves changed."""
-        if groups == self._groups and info == self._info:
+        whose name is in `info` gets an info icon that shows that explanation, and one whose name is in `warned`
+        (outside a limit) is red. Nothing is done if the content is the same; if only the values (or the
+        explanations) differ, the existing labels are changed in place (no flicker while the operating point is
+        dragged); the tables are rebuilt only when the rows themselves changed."""
+        if groups == self._groups and info == self._info and warned == self._warned:
             return
 
         same_rows = self._same_rows(groups, info)
         self._groups = [Group(heading=group.heading, rows=list(group.rows)) for group in groups]
         self._info = dict(info)
+        self._warned = warned
         if same_rows:
             self._update_in_place()
             return
@@ -228,7 +233,9 @@ class SidePanel(QWidget):
                     row.addWidget(gap)
 
                 rows_layout.addLayout(row)
-                cells.append(RowLabels(name=name_label, value=value_label))
+                labels = RowLabels(name=name_label, value=value_label)
+                self._paint(labels, name in warned)
+                cells.append(labels)
             stack.addWidget(table)
             layout.addWidget(group)
             self._tables.append(TableLabels(heading=heading_label, rows=cells))
@@ -249,8 +256,20 @@ class SidePanel(QWidget):
             for (name, value), labels in zip(rows, table.rows):
                 if labels.value.text() != value:
                     labels.value.setText(value)
+                self._paint(labels, name in self._warned)
                 if name in self._info:
                     next(icons).text = self._info[name]
+
+    @staticmethod
+    def _paint(labels: RowLabels, warned: bool) -> None:
+        """Red for a row that is outside a limit, else the usual color."""
+        for label in (labels.name, labels.value):
+            label.setStyleSheet(WARNED_STYLE if warned else "")
+
+    def warned_rows(self) -> list[str]:
+        """The names of the rows that are shown in red now, read back from their labels."""
+        return [labels.name.text() for table in self._tables for labels in table.rows
+                if WARNED_STYLE in (labels.name.styleSheet(), labels.value.styleSheet())]
 
     def readout_groups(self) -> Groups:
         """What the readout shows, read back from its labels: (heading, rows of (name, value))."""

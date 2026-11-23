@@ -80,8 +80,8 @@ def info(estimate: Estimate, points: int) -> Info:
 
 
 def dialog_text(estimate: Estimate | None) -> tuple[str, bool]:
-    """What the test level popup shows under the level box, and whether the level is acceptable: the levels at the input
-    and the output, or why the level is too large."""
+    """What the test level popup shows under the level box, and whether it is a warning (red): the levels at the input
+    and the output, or the warning that the level is beyond the swing limits (it can be set anyway)."""
     if estimate is None:
         return "", False
 
@@ -89,8 +89,8 @@ def dialog_text(estimate: Estimate | None) -> tuple[str, bool]:
     if result is None:
         return STR.DIST_TOO_LARGE_WARNING.format(
                 input=peak_text(estimate.limit_input_peak_V),
-                output=peak_text(estimate.limit_output_peak_V)), False
+                output=peak_text(estimate.limit_output_peak_V)), True
 
     return "\n".join([
             STR.DIST_LINE.format(name=STR.DIST_SIDE_INPUT, value=peak_text(result.input_peak_V)),
-            STR.DIST_LINE.format(name=STR.DIST_SIDE_OUTPUT, value=peak_text(result.output_peak_V))]), True
+            STR.DIST_LINE.format(name=STR.DIST_SIDE_OUTPUT, value=peak_text(result.output_peak_V))]), False

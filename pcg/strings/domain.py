@@ -770,7 +770,8 @@ DIST_LEVEL_FIELD = "Level ({unit}):"
 DIST_REMOVE_BUTTON = "Remove level"
 DIST_LINE = "{name}: {value}"
 DIST_TOO_LARGE_WARNING = (
-        "Beyond the swing limits: the largest level is {input} at the input and {output} at the output.")
+        "Beyond the swing limits: the largest level is {input} at the input and {output} at the output. It can be set, "
+        "but the distortion (harmonics and THD) is not estimated for it.")
 DIST_MSG_SET = "Distortion test level set: {level}."
 DIST_MSG_REMOVED = "Distortion test level removed."
 DIST_LEVEL_TEXT = "{side} {value}"
@@ -813,6 +814,18 @@ READOUT_INFO_DIST_TOO_LARGE = (
         "The test level ({level}) is more than the swing limits allow: the largest is {input} at the input and "
         "{output} at the output. The signal would be clipped, so there is no estimate. Load Line > Distortion test "
         "level... sets a smaller one.")
+
+# ---- Warnings: a setting outside a limit is allowed; the red text at the right of the status bar says so, and the
+# readout row it is about is red (its explanation says more)
+WARN_PAST_ONSET = "Operating point is past the grid current onset ({onset})"
+WARN_OUTSIDE_TANGENTS = "Operating point is outside the grid voltage tangents"
+WARN_LEVEL_TOO_LARGE = "Test level beyond the swing limits, no distortion estimate"
+WARN_MORE = "{first} (+{count} more)"
+READOUT_INFO_WARN_PAST_ONSET = (
+        "Warning: the operating point is past the onset of grid current ({onset}), so the grid already draws current "
+        "here. The swing limits and the distortion estimate don't cover grid current: the swing is zero and there is "
+        "no distortion estimate. A point further right on the load line (a more negative grid voltage), or the "
+        "datasheet's onset (Graph > Electrical limits...), changes this.")
 
 # ---- Tags drawn on the graph
 AC_LOAD_TAG = "Rac = {rac}"

@@ -39,8 +39,9 @@ is made (the groups, the explanations and the popup all use it; `level` tries an
 Setting the level: Load Line > "Distortion test level..." (`LoadLineTool.ask_distortion_level`, enabled by
 `MenuState.set_distortion_level` = `distortion_available()`). The popup (`pcg/ui/level_dialog.ask_signal_level`) has radio
 buttons Input/Output and Peak/RMS, one number box (at most 3 significant figures, like all number boxes) and, under it,
-the level at the input and at the output as it is typed (`distortion_data.dialog_text`), or in red why it is too large;
-OK is refused until the level is possible. It starts from the level in use, or empty (Output, Peak) when there is none; "Remove level" (only
+the level at the input and at the output as it is typed (`distortion_data.dialog_text`), or in red the warning that it is
+beyond the swing limits; OK is refused only while the box holds no number above zero (a level beyond the limits can be set:
+`docs/warnings.md`). It starts from the level in use, or empty (Output, Peak) when there is none; "Remove level" (only
 when there is one) removes it. A change gets a status message (it changes the data of the graph); cancelling or the
 same level again changes nothing. The level is saved in the file as `distortion_level` (`docs/file_formats.md`).
 

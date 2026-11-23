@@ -37,5 +37,7 @@ the tangents), where the swing is the same both ways. Only for a DC line whose p
 resistor (its point is calculated), not while an AC line locks the point; it needs the tangents (so none is offered
 without them). It is "maximum swing", not the "best" point: another choice may give less distortion.
 
+An operating point past the onset (or outside the tangents) is allowed and warned about (`docs/warnings.md`): the swing there is 0.
+
 Tests: `tests/test_swing_limits.py` (an ideal triode, every value known exactly).
 The distortion estimate built on the same line is in `docs/distortion.md`. Not done (later): power and dissipation.

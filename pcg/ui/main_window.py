@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
         QFileDialog,
         QGraphicsPixmapItem,
         QGraphicsScene,
+        QLabel,
         QMainWindow,
         QMenu,
         QMessageBox)
@@ -46,7 +47,7 @@ from .files import (
         report_display_error,
         write_document)
 from ..core.geometry import default_window_size
-from ..presentation.graph_data import graph_data_groups, readout_info
+from ..presentation.graph_data import graph_data_groups, readout_info, readout_warnings, warning_summary
 from ..core.graph_type import GraphType
 from .graph_view import GraphView
 from ..presentation.help_text import keyboard_help_rows, mouse_help_rows
@@ -63,7 +64,7 @@ from .overlay import OverlayRenderer
 from .recent import RecentFiles
 from .grid_panel import GridPanel
 from .side_panel import SIDE_PANEL_WIDTH, SidePanel, with_side_panel
-from .style import Z_IMAGE
+from .style import WARNING_STYLE, Z_IMAGE
 
 MIN_GRAPH_WIDTH = 400  # narrowest the graph area can get when the window is made narrower
 NEW_WINDOW_OFFSET = 30  # screen pixels a new window is moved right and down from the one it was made from
@@ -95,6 +96,9 @@ class MainWindow(QMainWindow):
         self.view.setMinimumWidth(MIN_GRAPH_WIDTH)
         self.setCentralWidget(with_side_panel(view=self.view, side=self.side_panel))
         self._fit_instructions()
+        self.warning_label = QLabel()  # at the right of the status bar: what is outside a limit, in red
+        self.warning_label.setStyleSheet(WARNING_STYLE)
+        self.statusBar().addPermanentWidget(self.warning_label)
         self.overlay = OverlayRenderer(self.scene)  # draws axes, load line and max power curve
         self.label_drag = LabelDrag(self)  # moving a label by press-and-hold, then drag
         self.view.label_drag = self.label_drag
@@ -178,9 +182,13 @@ class MainWindow(QMainWindow):
     def _update_side_panel(self) -> None:
         """The data readout, and the hint for what to do next (shown when no tool is running)."""
         preview = self.mode.operating_preview()
+        warnings = readout_warnings(doc=self.doc, operating_preview=preview)
         self.side_panel.set_readout(
                 groups=graph_data_groups(doc=self.doc, operating_preview=preview),
-                info=readout_info(doc=self.doc, operating_preview=preview))
+                info=readout_info(doc=self.doc, operating_preview=preview),
+                warned=frozenset(warning.row for warning in warnings if warning.row is not None))
+        self.warning_label.setText(warning_summary(warnings))
+        self.warning_label.setToolTip("\n".join(warning.text for warning in warnings))
         idle = self.mode.activity() is Activity.IDLE
         hint = idle_hint(doc=self.doc, image_open=self.image is not None) if idle else ""
         self.side_panel.set_hint(hint)

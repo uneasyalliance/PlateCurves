@@ -35,6 +35,16 @@ class Group(NamedTuple):
 
 
 Groups = list[Group]
+
+
+class LimitWarning(NamedTuple):
+    """A setting that is outside a limit. It is allowed; the status bar shows `text` in red, and the readout row `row`
+    (None: none) is red, its explanation with `explanation` ("" for none) added."""
+    text: str
+    row: str | None
+    explanation: str
+
+
 Info = dict[str, str]  # the explanation of a calculated row, by the row's name
 
 
@@ -213,6 +223,44 @@ def distortion_estimate(
         return None
 
     return estimate(dynamic=found[0], plate_V=found[1], onset_V=doc.grid_current_onset_V(), level=chosen)
+
+
+def readout_warnings(doc: Document, operating_preview: float | None = None) -> list[LimitWarning]:
+    """What is outside a limit now: the operating point outside the grid voltage tangents (nothing can be calculated
+    from them there: more tangents put it right) or past the onset of grid current, and a distortion test level beyond
+    the swing limits. It follows the same operating point as `graph_data_groups`."""
+    found = _dynamic(doc, operating_preview)
+    if found is None:
+        return []
+
+    dynamic, plate_V = found
+    if not dynamic.tangents[0].plate_V <= plate_V <= dynamic.tangents[-1].plate_V:
+        return [LimitWarning(text=STR.WARN_OUTSIDE_TANGENTS, row=None, explanation="")]
+
+    warnings = []
+    onset = doc.grid_current_onset_V()
+    values = _swing(doc, operating_preview)
+    if values is not None and values.grid_V > onset:
+        row = STR.READOUT_Ec if _small_signal_rows(doc, operating_preview) else STR.READOUT_SWING_MAX
+        warnings.append(LimitWarning(
+                text=STR.WARN_PAST_ONSET.format(onset=STR.volts(onset)),
+                row=row,
+                explanation=STR.READOUT_INFO_WARN_PAST_ONSET.format(onset=STR.volts(onset))))
+    values_distortion = distortion_estimate(doc, operating_preview)
+    if values_distortion is not None and values_distortion.too_large():
+        warnings.append(LimitWarning(text=STR.WARN_LEVEL_TOO_LARGE, row=STR.READOUT_DIST_LEVEL, explanation=""))
+    return warnings
+
+
+def warning_summary(warnings: list[LimitWarning]) -> str:
+    """The text for the status bar: the first warning, and how many more there are ("" for none)."""
+    if not warnings:
+        return ""
+
+    if len(warnings) == 1:
+        return warnings[0].text
+
+    return STR.WARN_MORE.format(first=warnings[0].text, count=len(warnings) - 1)
 
 
 def _distortion_rows(doc: Document, operating_preview: float | None) -> Rows:
@@ -556,4 +604,8 @@ def readout_info(doc: Document, operating_preview: float | None = None) -> Info:
     values_distortion = distortion_estimate(doc, operating_preview)
     if found is not None and values_distortion is not None:
         info.update(distortion_data.info(values_distortion, points=len(found[0].tangents)))
+    for warning in readout_warnings(doc, operating_preview):
+        if warning.row is not None and warning.explanation:
+            explained = info.get(warning.row)
+            info[warning.row] = warning.explanation if explained is None else f"{explained}\n\n{warning.explanation}"
     return info

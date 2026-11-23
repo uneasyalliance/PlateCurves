@@ -27,6 +27,8 @@
     icons are changed in place (no flicker while the operating point is dragged); the tables are rebuilt only when the
     rows changed. The groups and tables use `QSizePolicy.Ignored` horizontally, so the panel's width rules and a long
     value can't push the right-aligned numbers and icons sideways. The long labels (and the longest rows, with their value and icon) need the room: the margin is small.
+    **Warnings** (`docs/warnings.md`): a row whose value is outside a limit is red (name and value; `set_readout(warned=)`),
+    its explanation says why, and the red label at the right of the status bar (`MainWindow.warning_label`) gives the text.
     **Info icons** (`pcg/ui/info_icon.py`): every value has a small circled "i" (`InfoIcon`, painted by hand, not a glyph,
     light gray, `ICON_COLOR`, its own definition) in the third column. Resting the pointer on the icon for `HOVER_DELAY_MS` (400 ms) shows the explanation as a note (`InfoPopup` with
     `hover=True`: a tooltip window, no focus, the pointer passes through it) in the same place as the click popup
