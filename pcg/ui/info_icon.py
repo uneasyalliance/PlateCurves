@@ -1,10 +1,21 @@
-"""The info icon of the data readout: a small circled "i" beside a calculated value. Clicking it opens a small popup
-that explains the value (what it is, its formula, and the formula with the graph's numbers in it); the popup closes
-when the user clicks anywhere else."""
+"""The info icon of the data readout: a small circled "i" beside a calculated value. Resting the pointer on it for a
+moment (HOVER_DELAY_MS) shows a small note with the explanation of the value (what it is, its formula, and the formula
+with the graph's numbers in it) in the place the popup has when the icon is clicked (below the icon, or above it if
+there is no room); it goes when the pointer leaves the icon. Clicking the icon opens the same explanation in a popup
+that stays until the user clicks anywhere else."""
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QMouseEvent, QPainter, QPaintEvent, QPalette, QPen
+from PySide6.QtCore import QEvent, QPoint, QRectF, Qt, QTimer
+from PySide6.QtGui import (
+        QColor,
+        QEnterEvent,
+        QFont,
+        QHideEvent,
+        QMouseEvent,
+        QPainter,
+        QPaintEvent,
+        QPalette,
+        QPen)
 from PySide6.QtWidgets import QApplication, QFrame, QLabel, QVBoxLayout, QWidget
 
 ICON_SIZE = 14  # pixels across
@@ -14,14 +25,18 @@ POPUP_WIDTH = 300  # pixels: the width of the explanation's text
 POPUP_MARGIN = 8
 POPUP_BACKGROUND = QColor(255, 253, 244)
 POPUP_GAP = 3  # pixels between the icon and the popup
+HOVER_DELAY_MS = 400  # how long the pointer rests on the icon before the note shows
 
 
 class InfoPopup(QFrame):
-    """The explanation: the name of the value in bold, then the text. It is a popup window, so a click outside closes
-    it."""
+    """The explanation: the name of the value in bold, then the text. Opened by a click it is a popup window, so a
+    click outside closes it; shown by hovering it is a tooltip window (no focus, the pointer passes through it)."""
 
-    def __init__(self, parent: QWidget, name: str, text: str) -> None:
-        super().__init__(parent, Qt.WindowType.Popup)
+    def __init__(self, parent: QWidget, name: str, text: str, hover: bool = False) -> None:
+        super().__init__(parent, Qt.WindowType.ToolTip if hover else Qt.WindowType.Popup)
+        if hover:
+            self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+            self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.setFrameShape(QFrame.Shape.Box)
         palette = QPalette(self.palette())
         palette.setColor(QPalette.ColorRole.Window, POPUP_BACKGROUND)
@@ -68,7 +83,12 @@ class InfoIcon(QWidget):
     def __init__(self, name: str, text: str) -> None:
         super().__init__()
         self.name, self.text = name, text
-        self._popup: InfoPopup | None = None
+        self._popup: InfoPopup | None = None  # the one opened by a click
+        self._note: InfoPopup | None = None  # the one shown by hovering
+        self._hover_timer = QTimer(self)
+        self._hover_timer.setSingleShot(True)
+        self._hover_timer.setInterval(HOVER_DELAY_MS)
+        self._hover_timer.timeout.connect(self.show_note)
         self.setFixedSize(ICON_SIZE, ICON_SIZE)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # the keyboard stays with the graph view
@@ -93,9 +113,39 @@ class InfoIcon(QWidget):
         painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, "i")
         painter.end()
 
+    def enterEvent(self, event: QEnterEvent) -> None:
+        self._hover_timer.start()  # (the note shows if the pointer stays)
+        super().enterEvent(event)
+
+    def leaveEvent(self, event: QEvent) -> None:
+        self.hide_note()
+        super().leaveEvent(event)
+
+    def hideEvent(self, event: QHideEvent) -> None:
+        self.hide_note()
+        super().hideEvent(event)
+
     def mousePressEvent(self, event: QMouseEvent) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
+            self.hide_note()
             self.show_explanation()
+
+    def show_note(self) -> None:
+        """Show the explanation as a note where the click popup would be (not while the click popup is open)."""
+        if self._popup is not None and self._popup.isVisible():
+            return
+
+        self.hide_note()
+        self._note = InfoPopup(self, self.name, self.text, hover=True)
+        self._note.show_beside(self)
+
+    def hide_note(self) -> None:
+        """Close the note, and cancel it if it has not shown yet."""
+        self._hover_timer.stop()
+        if self._note is not None:
+            self._note.close()
+            self._note.deleteLater()
+            self._note = None
 
     def show_explanation(self) -> None:
         """Open the popup with the explanation."""

@@ -28,8 +28,12 @@
     rows changed. The groups and tables use `QSizePolicy.Ignored` horizontally, so the panel's width rules and a long
     value can't push the right-aligned numbers and icons sideways. The long labels (and the longest rows, with their value and icon) need the room: the margin is small.
     **Info icons** (`pcg/ui/info_icon.py`): every value has a small circled "i" (`InfoIcon`, painted by hand, not a glyph,
-    light gray, `ICON_COLOR`, its own definition) in the third column. Clicking opens an `InfoPopup` (a Qt popup
-    window, so a click elsewhere closes it): the row's name in bold and the explanation. A value the user entered or
+    light gray, `ICON_COLOR`, its own definition) in the third column. Resting the pointer on the icon for `HOVER_DELAY_MS` (400 ms) shows the explanation as a note (`InfoPopup` with
+    `hover=True`: a tooltip window, no focus, the pointer passes through it) in the same place as the click popup
+    (`show_beside`: below the icon, its right edge under the icon's, or above it if there is no room); it goes when the pointer leaves the icon (or the icon is
+    hidden or rebuilt), and is cancelled if the pointer leaves before the delay. Clicking the icon opens an `InfoPopup`
+    (a Qt popup window, so a click elsewhere closes it) instead, which stays; no note shows while it is
+    open. Either way: the row's name in bold and the explanation. A value the user entered or
     picked (the limits, Ra, B+, Constant current, Eb) says where it comes from; a calculated one (Ib and the Small-Signal
     Values) says what it is, its formula, and the formula with this graph's numbers in it (just the first two where a
     value can't be calculated). In the formulas division is " / ", a negative number that starts the expression or a

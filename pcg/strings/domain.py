@@ -507,8 +507,8 @@ GRID_PANEL_POINTS = "Points marked: {count}"
 # ---- Data readout of the side panel: shared words
 POINT_READING = "{volts},  {ma}"  # a point on the graph, and the operating point
 READOUT_UNAVAILABLE = _U_EM_DASH
-READOUT_YES = "yes"
-READOUT_NO = "no"
+READOUT_YES = "Yes"
+READOUT_NO = "No"
 
 # ---- Data readout of the side panel: Graph type (a title, then its explanation; the next groups likewise).
 # A calculated row's explanation is followed by its "numbers" version (the formula with the graph's values filled

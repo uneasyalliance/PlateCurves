@@ -18,8 +18,8 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tests"))
 
-from PySide6.QtCore import QPoint, QPointF, QSettings, Qt, QTimer  # noqa: E402
-from PySide6.QtGui import QColor, QImage, QWheelEvent  # noqa: E402
+from PySide6.QtCore import QEvent, QPoint, QPointF, QSettings, Qt, QTimer  # noqa: E402
+from PySide6.QtGui import QColor, QEnterEvent, QImage, QWheelEvent  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import (  # noqa: E402
     QApplication, QCheckBox, QDialogButtonBox, QGraphicsEllipseItem, QGraphicsRectItem, QGraphicsSimpleTextItem, QLabel,
@@ -719,6 +719,19 @@ icon = [i for i in win2.side_panel._icons if i.name == STR.READOUT_Ib][0]
 icon.show_explanation()
 assert icon._popup is not None and icon._popup.isVisible()
 icon._popup.close()
+# resting the pointer on the icon shows the explanation as a note; leaving closes it
+import pcg.ui.info_icon as info_icon  # noqa: E402
+QApplication.sendEvent(icon, QEnterEvent(QPointF(5, 5), QPointF(5, 5), QPointF(5, 5)))
+assert icon._note is None, "not at once"
+QTest.qWait(info_icon.HOVER_DELAY_MS + 200)
+assert icon._note is not None and icon._note.isVisible() and icon._popup is not None and not icon._popup.isVisible()
+QApplication.sendEvent(icon, QEvent(QEvent.Type.Leave))
+assert icon._note is None, "gone when the pointer leaves"
+QApplication.sendEvent(icon, QEnterEvent(QPointF(5, 5), QPointF(5, 5), QPointF(5, 5)))
+QApplication.sendEvent(icon, QEvent(QEvent.Type.Leave))
+QTest.qWait(info_icon.HOVER_DELAY_MS + 200)
+assert icon._note is None, "no note if the pointer left before the delay"
+print("info icon hover: ok")
 assert win2.side_panel.prompt() == ""  # (the prompt went when the point was set)
 assert win2.view.geometry().right() < win2.side_panel.geometry().left()  # the panel is right of the graph
 assert not any(i.text().startswith("Vp") for i in win2.scene.items() if isinstance(i, QGraphicsSimpleTextItem))
