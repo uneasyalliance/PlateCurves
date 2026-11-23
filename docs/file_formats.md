@@ -41,12 +41,13 @@
   `pentode_plate_curves`, chosen when the image is imported; `pcg/core/graph_type.py`), `axes`. A pentode graph also has
   `screen_grid_V` (a positive number, required); a triode graph has no such key (null is read as none; a number is an
   error). Everything else defaults to the
-  fresh `Document()` value when missing: `max_power`, `max_voltage`, `max_current` (null = not defined, else an object:
+  fresh `Document()` value when missing: `grid_current_V` (the grid voltage where grid current starts, a number zero or
+  below, written only when entered; missing or null = the default -1 V), `max_power`, `max_voltage`, `max_current` (null = not defined, else an object:
   the value as `value_W` / `value_V` / `value_mA`, plus `visibility` (`shown`, `label_hidden` or `hidden`) and
   `label`, see `docs/display_data.md`);
   `load_line` (`{kind, ra_kohm, b_plus_V, rk_kohm}` where `rk_kohm` is null without a cathode resistor, or
   `{kind, current_mA}`, plus `label`, `operating_point_plate_V` (a number, null when there is none; absent for a line with a
-  cathode resistor, whose point is calculated, and rejected there if present and not null), `ac_load_line` (null when there is none, else `{rl_kohm, rk_bypassed (written only when false), visibility, label}`, and the AC line's own grid voltage tangents: `grid_tangents` (as below; only when there are some; on the AC line, in order), `grid_tangents_visible` and `grid_labels_visible` (only when false); it needs an
+  cathode resistor, whose point is calculated, and rejected there if present and not null), `ac_load_line` (null when there is none, else `{rl_kohm (left out for "no load": Rac = Ra; not allowed with a constant current line), rk_bypassed (written only when false), visibility, label}`, and the AC line's own grid voltage tangents: `grid_tangents` (as below; only when there are some; on the AC line, in order), `grid_tangents_visible` and `grid_labels_visible` (only when false); it needs an
   operating point unless the line has a cathode resistor), and `grid_tangents` (a list
   of `{grid_V, plate_V, slope_mA_per_V}`, all required, left out when there are none)); the optional true / false `line_visible`,
   `operating_point_visible`, `grid_tangents_visible`, `interpolated_tangent_visible` and `grid_labels_visible`

@@ -17,6 +17,23 @@ check = Checks()
 cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
 
 
+SWING_NAMES = {
+    STR.READOUT_SWING_UP,
+    STR.READOUT_SWING_DOWN,
+    STR.READOUT_SWING_MAX,
+    STR.READOUT_SWING_INPUT,
+    STR.READOUT_SWING_LIMITED_BY}  # (the swing limits have their own tests: tests/test_swing_limits.py)
+
+
+def groups_of(doc, **kw):
+    """The readout's groups without the swing limits (which these tests leave alone)."""
+    return [group for group in graph_data_groups(doc, **kw) if group[0] != STR.READOUT_HEADING_SWING]
+
+
+def info_of(doc, **kw):
+    return {name: text for name, text in readout_info(doc, **kw).items() if name not in SWING_NAMES}
+
+
 def near(a, b, tolerance=1e-9):
     return a is not None and abs(a - b) <= tolerance * max(1.0, abs(b))
 
@@ -84,7 +101,7 @@ check(STR.curves_between(-4.0, -6.0) == "-4 V, -6 V", "the curves")
 
 # the readout: the group after the operating point, only when the operating point is between two tangents
 line.operating_point_plate_V = 140.0
-groups = graph_data_groups(Document(axes=cal, load_line=line))
+groups = groups_of(Document(axes=cal, load_line=line))
 check([heading for heading, _ in groups][-2:] == [STR.READOUT_HEADING_OPERATING, STR.READOUT_HEADING_SMALL_SIGNAL],
       "after the operating point")
 rows = dict(groups[-1][1])
@@ -100,15 +117,16 @@ check(rows == {
     STR.READOUT_SWING_GAIN: "-13.3 (22.5 dB)"}, rows)
 check([name for name, _ in groups[-1][1]][0] == STR.READOUT_INTERPOLATED, "the basis comes first")
 line.operating_point_plate_V = 300.0  # outside the tangents
-check(STR.READOUT_HEADING_SMALL_SIGNAL not in [heading for heading, _ in graph_data_groups(
+check(STR.READOUT_HEADING_SMALL_SIGNAL not in [heading for heading, _ in groups_of(
         Document(axes=cal, load_line=line))], "outside: no group")
 line.operating_point_plate_V = None
-check(STR.READOUT_HEADING_SMALL_SIGNAL not in [heading for heading, _ in graph_data_groups(
+check(STR.READOUT_HEADING_SMALL_SIGNAL not in [heading for heading, _ in groups_of(
         Document(axes=cal, load_line=line))], "no operating point: no group")
-shown = graph_data_groups(Document(axes=cal, load_line=line), operating_preview=140.0)
+shown = groups_of(Document(axes=cal, load_line=line), operating_preview=140.0)
 check(shown[-1][0] == STR.READOUT_HEADING_SMALL_SIGNAL, "the values follow the preview while choosing the point")
-flat_rows = dict(small_signal_rows := graph_data_groups(
-        Document(axes=cal, load_line=flat_curve), operating_preview=140.0)[-1][1])
+flat_rows = dict(small_signal_rows := next(
+        group for group in groups_of(Document(axes=cal, load_line=flat_curve), operating_preview=140.0)
+        if group[0] == STR.READOUT_HEADING_SMALL_SIGNAL)[1])
 check(flat_rows[STR.READOUT_rp] == STR.READOUT_UNAVAILABLE and flat_rows[STR.READOUT_mu] == STR.READOUT_UNAVAILABLE,
       "a value that can't be calculated is a dash")
 
@@ -123,7 +141,7 @@ check(STR.operand(-3.0) == "(-3)" and STR.operand(2.5) == "2.5" and STR.operand(
 
 # the explanations behind the info icons: only for calculated rows, with this graph's numbers
 line.operating_point_plate_V = 140.0
-info = readout_info(Document(axes=cal, load_line=line))
+info = info_of(Document(axes=cal, load_line=line))
 check(set(info) == {
     STR.READOUT_Ra,
     STR.READOUT_B_PLUS,
@@ -174,29 +192,29 @@ check(info[STR.READOUT_SWING_GAIN].endswith(STR.READOUT_INFO_SWING_GAIN_NUMBERS.
         ec_first_after="(-2)",
         ec_second="-4",
         gain="-13.3 (22.5 dB)")), info[STR.READOUT_SWING_GAIN])
-shown_info = readout_info(Document(axes=cal, load_line=line), operating_preview=300.0)
+shown_info = info_of(Document(axes=cal, load_line=line), operating_preview=300.0)
 check(set(shown_info) == {STR.READOUT_Ra, STR.READOUT_B_PLUS, STR.READOUT_Eb, STR.READOUT_Ib},
       "outside the tangents: no small-signal values")
 check(info[STR.READOUT_Eb] == STR.READOUT_INFO_Eb and info[STR.READOUT_Ra] == STR.READOUT_INFO_Ra, "picked, entered")
 line.operating_point_plate_V = None
-check(set(readout_info(Document(axes=cal, load_line=line))) == {STR.READOUT_Ra, STR.READOUT_B_PLUS},
+check(set(info_of(Document(axes=cal, load_line=line))) == {STR.READOUT_Ra, STR.READOUT_B_PLUS},
       "no operating point: the load line's values only")
-check(set(readout_info(Document(load_line=line), operating_preview=140.0)) == {STR.READOUT_Ra, STR.READOUT_B_PLUS},
+check(set(info_of(Document(load_line=line), operating_preview=140.0)) == {STR.READOUT_Ra, STR.READOUT_B_PLUS},
       "no axes: the same")
-check(readout_info(Document(axes=cal)) == {}, "no load line: none")
+check(info_of(Document(axes=cal)) == {}, "no load line: none")
 from pcg.core.electrical_limits import DefinedLimit
 limited = Document(axes=cal, limits={"power": DefinedLimit(value=12.5), "current": DefinedLimit(value=60.0)})
-check(readout_info(limited) == {
+check(info_of(limited) == {
     "Max plate dissipation": STR.READOUT_INFO_LIMIT.format(name="max plate dissipation", noun="curve"),
     "Max plate current": STR.READOUT_INFO_LIMIT.format(name="max plate current", noun="line")}, "the limits")
 flat.operating_point_plate_V = 140.0
-flat_info = readout_info(Document(axes=cal, load_line=flat))
+flat_info = info_of(Document(axes=cal, load_line=flat))
 check(flat_info[STR.READOUT_Ib] == STR.READOUT_INFO_Ib_CONSTANT, "a constant current line")
 check(flat_info[STR.READOUT_CONSTANT_CURRENT] == STR.READOUT_INFO_CONSTANT_CURRENT and STR.READOUT_Ra not in flat_info,
       "and its own entered value")
 check(flat_info[STR.READOUT_Zout] == STR.READOUT_INFO_Zout_CONSTANT, "Zout is rp alone")
 flat_curve.operating_point_plate_V = 140.0
-dash_info = readout_info(Document(axes=cal, load_line=flat_curve))
+dash_info = info_of(Document(axes=cal, load_line=flat_curve))
 check(dash_info[STR.READOUT_rp] == STR.READOUT_INFO_rp, "a value that can't be calculated has no numbers")
 check(dash_info[STR.READOUT_Ec] != STR.READOUT_INFO_Ec, "but the others do")
 

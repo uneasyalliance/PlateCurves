@@ -7,7 +7,7 @@ from dataclasses import dataclass, field, replace
 
 from .aliases import JsonDict
 from .axis_calibration import AxisCalibration
-from .constants import VERSION
+from .constants import DEFAULT_GRID_CURRENT_V, VERSION
 from .data_paths import resolve, stored_form
 from .display import Background
 from .electrical_limits import ELECTRICAL_LIMITS, DefinedLimit
@@ -27,6 +27,9 @@ class Document:
     graph_type: GraphType | None = None  # chosen when the image is imported (None only before that)
     screen_grid_V: float | None = None  # entered with a pentode graph at import; None for a triode
     axes: AxisCalibration | None = None
+    # The grid voltage where grid current starts (the datasheet's, entered with the electrical limits); None: the
+    # default. The swing is limited by it (no grid current while the grid is more negative).
+    grid_current_V: float | None = None
     # The defined limits by ElectricalLimit.key ("power", "voltage", "current"); one that is absent is not defined
     limits: dict[str, DefinedLimit] = field(default_factory=dict)
     # DC load line (with its grid tangents and operating point, if any), or None
@@ -38,6 +41,10 @@ class Document:
     # Where each kind of file was last opened from / saved to (FileKind.key -> path); used as
     # the default name in the save dialogs
     file_paths: dict = field(default_factory=dict)
+
+    def grid_current_onset_V(self) -> float:
+        """The grid voltage where grid current starts: the entered one, or the default."""
+        return DEFAULT_GRID_CURRENT_V if self.grid_current_V is None else self.grid_current_V
 
     def axes_hidden(self) -> bool:
         """True if axes are defined but nothing of them is shown (lines, numbers and titles all hidden)."""
@@ -80,6 +87,8 @@ class Document:
                 "axes": self.axes.to_dict() if self.axes else None}
         if self.screen_grid_V is not None:  # (a triode has none: the key is not there)
             data["screen_grid_V"] = self.screen_grid_V
+        if self.grid_current_V is not None:  # (written only when entered)
+            data["grid_current_V"] = self.grid_current_V
         for limit in ELECTRICAL_LIMITS:
             defined = limit.defined(self)
             data[limit.file_key] = limit.to_dict(defined) if defined else None
@@ -112,6 +121,7 @@ class Document:
                 image_sha256=data["image_sha256"],
                 graph_type=GraphType(data["graph_type"]),
                 screen_grid_V=data.get("screen_grid_V"),
+                grid_current_V=None if data.get("grid_current_V") is None else float(data["grid_current_V"]),
                 axes=axes,
                 limits=limits,
                 load_line=load_line,

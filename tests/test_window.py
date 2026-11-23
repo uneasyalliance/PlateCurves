@@ -381,7 +381,7 @@ assert w.f.hints[-1] == STR.HINT_AXES and w.f.readouts
 print("hint: ok")
 
 # ================================================================ electrical limits and visibility
-answers = [[12.5, None, None]]
+answers = [[12.5, None, None, None]]  # (power, voltage, current, grid current onset)
 modes.ask_optional_numbers = lambda **k: answers[0]
 w = make_window(S.GRAPH)
 w.edit_limits()
@@ -392,11 +392,11 @@ assert not POWER.visible(w.doc) and w.f.status[-1] != "Max plate dissipation cur
 w.remove_limit(POWER)
 assert POWER.value(w.doc) is None and POWER.visible(w.doc)
 w = make_window(S.GRAPH)  # the same commands with a load line present
-answers[0] = [None, 150.0, None]
+answers[0] = [None, 150.0, None, None]
 w.edit_limits()
 assert VOLTAGE.value(w.doc) == 150.0 and w.f.status[-1] == STR.LIMIT_MSG_SET.format(
         description="Max plate voltage line", value=STR.volts(150))
-answers[0] = [None, 150.0, 20.0]
+answers[0] = [None, 150.0, 20.0, None]
 w.edit_limits()
 assert CURRENT.value(w.doc) == 20.0 and w.doc.modified
 w.remove_limit(VOLTAGE)

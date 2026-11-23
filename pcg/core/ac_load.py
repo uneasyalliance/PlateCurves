@@ -4,9 +4,10 @@ No Qt.
 For a capacitor-coupled stage the plate sees, for signals, the plate load resistor Ra in parallel with the load RL
 (the next stage's grid leak, say), plus the cathode resistor Rk if it is not bypassed by a capacitor:
   Rac = Ra || RL (+ Rk)
-The AC load line passes through the operating point with the slope -1 / Rac. With a constant current load line there is
-no Ra and the plate load is RL alone. Where the line is and its swing follow from the operating point (and are not
-stored): `swing()`. The geometry on the graph is `LoadLine.ac_visible_part()`."""
+A stage with nothing following ("no load": `rl_kohm` None) has Rac = Ra (+ Rk). The AC load line passes through the
+operating point with the slope -1 / Rac. With a constant current load line there is no Ra and the plate load is RL
+alone. Where the line is and its swing follow from the operating point (and are not stored): `swing()`. The
+geometry on the graph is `LoadLine.ac_visible_part()`."""
 from __future__ import annotations
 
 import math
@@ -24,7 +25,7 @@ class AcLoad:
     the grid voltage tangents marked on the AC line (like the DC line's, see grid_rules.py; they are valid for this
     line only and go with it)."""
 
-    rl_kohm: float  # the load in parallel with Ra, through the coupling capacitor
+    rl_kohm: float | None  # the load in parallel with Ra, through the coupling capacitor (None: no load)
     rk_bypassed: bool = True  # the cathode resistor (if there is one) is bypassed by a capacitor
     display: ElementDisplay = ElementDisplay()
     grid_tangents: list[GridTangent] = field(default_factory=list)  # by increasing plate voltage
@@ -32,7 +33,9 @@ class AcLoad:
     grid_labels_visible: bool = True  # the grid voltages are written next to the tangents
 
     def to_dict(self) -> JsonDict:
-        data: JsonDict = {"rl_kohm": self.rl_kohm}
+        data: JsonDict = {}
+        if self.rl_kohm is not None:  # (no load: the key is not there)
+            data["rl_kohm"] = self.rl_kohm
         if not self.rk_bypassed:  # (written only when not the default)
             data["rk_bypassed"] = False
 
@@ -49,7 +52,7 @@ class AcLoad:
     def from_dict(cls, data: JsonDict) -> AcLoad:
         """From the saved form (the data must already have passed validate_document())."""
         return cls(
-                rl_kohm=float(data["rl_kohm"]),
+                rl_kohm=None if data.get("rl_kohm") is None else float(data["rl_kohm"]),
                 rk_bypassed=bool(data.get("rk_bypassed", True)),
                 display=ElementDisplay.from_dict(data),
                 grid_tangents=[GridTangent.from_dict(tangent) for tangent in data.get("grid_tangents") or []],
@@ -74,8 +77,14 @@ def parallel(a: float, b: float) -> float:
     return a * b / (a + b)
 
 
-def plate_load_kohm(ra_kohm: float | None, rl_kohm: float) -> float:
-    """Ra in parallel with RL (`ra_kohm` None: a constant current load line, which only has RL)."""
+def plate_load_kohm(ra_kohm: float | None, rl_kohm: float | None) -> float:
+    """Ra in parallel with RL (`ra_kohm` None: a constant current load line, which only has RL; `rl_kohm` None: no
+    load, only Ra). A constant current line with no load has no plate load: that can't be (the dialog and the files
+    don't allow it)."""
+    if rl_kohm is None:
+        assert ra_kohm is not None
+        return ra_kohm
+
     return rl_kohm if ra_kohm is None else parallel(ra_kohm, rl_kohm)
 
 

@@ -53,6 +53,10 @@
     snapped to the line, click accepts, Esc cancels, no right-click menu meanwhile). Snapping uses `segment_fraction`
     along the visible segment, so it works in any space. Right-click on the line > "Set operating point" puts it at
     the clicked place at once.
+  - Load Line > "Set operating point for maximum swing" (and the same item in the right-click menu on the line, only
+    when possible): the point goes halfway between the ends of the swing (`LoadLineTool.set_operating_for_maximum_swing`,
+    `docs/swing_limits.md`). On only for a line whose point is chosen, not locked, with at least two grid tangents that
+    give the ends.
   - Load Line > "Set operating point by parameters..." and, right-click on the dot, "Edit operating point...": the popup
     "Set Operating Point" (`dialogs.ask_one_of`) has three boxes, "Cathode resistor", "Plate current" and "Grid
     voltage". Needs at least `grid_rules.MIN_TANGENTS` = 2 grid tangents (otherwise grayed out: only the graphical
@@ -103,11 +107,13 @@
   removed with "Remove AC load line" (the DC line can't be redrawn until it is removed). While it exists the
   operating point is locked (see "Locked by the AC load line" above): remove the AC load line to change the point.
 - Rac = Ra || RL (Ra alone is replaced by RL for a constant current line), plus Rk when it is not bypassed (`rac_kohm`).
-- Stored: `rl_kohm`, `rk_bypassed` (default true) and `display: ElementDisplay` (one item, the line with its label below;
+- "No load" (a checkbox in the AC load line popup, not for a constant current line): `rl_kohm` is None, Rac = Ra (plus an
+  unbypassed Rk), and the RL row reads "none".
+- Stored: `rl_kohm` (None: no load), `rk_bypassed` (default true) and `display: ElementDisplay` (one item, the line with its label below;
   `shown`, `label_hidden`, `hidden`). Drawn by `OverlayRenderer._draw_ac_load_line` as a solid emerald green line 2 px wide (`style.AC_LOAD_*`) over a pale halo, clipped by
   `LoadLine.ac_visible_part`. The label is `labels.AC_LOAD_LABEL`; the visibility popup has the group "AC load line" (a peer of "DC load line") with the rows "Line" and
   its label (`KEY_AC_LINE`, `KEY_AC_LABEL`).
 - Readout group "AC Load Line" (`graph_data._ac_rows`): RL, "AC load" (Rac, in the formulas: the combined load the
   signal sees; the name follows the tube manuals' "a-c load"), Ib at Eb = 0, the largest undistorted swing (peak = the
-  smaller of Eb and Ib x Rac) and, when the small-signal values exist, "Loaded gain" (`tube_calc.loaded_gain`). The line's
+  smaller of Eb and Ib x Rac; replaced by the "Swing Limits" group once the AC tangents give it) and, when the small-signal values exist, "Loaded gain" (`tube_calc.loaded_gain`). The line's
   slope, Eb at cutoff and the swing power are still in `AcSwing` but not shown. No distortion figures.

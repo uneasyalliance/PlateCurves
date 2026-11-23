@@ -25,6 +25,7 @@ from ...core.geometry import point_segment_distance, segment_fraction
 from ...core.load_line_model import LoadLine
 from ...core.operating_params import Span
 from ...core.tangent_line import LineKind, TangentLine, tangent_lines
+from ...calc.swing_limits import dynamic_line, maximum_swing_plate_V
 from ...calc.tube_calc import small_signal
 from ..style import OPERATING_HIT_PIXELS, LOAD_LINE_GLOW_REACH, LOAD_LINE_WIDTH
 
@@ -249,15 +250,36 @@ class LoadLineTool:
         show_notice(parent=self.host, title=STR.GRID_POPUP_TITLE, message=STR.OPERATING_GRID_NEGATIVE)
         return True
 
-    def set_operating_point(self, plate_V: float) -> None:
+    def maximum_swing_V(self) -> float | None:
+        """The plate voltage that gives the largest symmetric swing (halfway between the ends of the swing, see
+        calc/swing_limits.py), or None if the line's grid tangents don't give one, or the operating point can't be
+        chosen (a line with a cathode resistor has a calculated one, an AC load line locks it)."""
+        line = self._line()
+        if line is None or not self.operating_chosen() or self.operating_locked():
+            return None
+
+        dynamic = dynamic_line(line)
+        if dynamic is None:
+            return None
+
+        plate_V = maximum_swing_plate_V(dynamic=dynamic, onset_V=self.host.doc.grid_current_onset_V())
+        return None if plate_V is None else operating_params.nearest_allowed(line, plate_V)
+
+    def set_operating_for_maximum_swing(self) -> None:
+        """Put the operating point where the swing is largest (the same as choosing it there)."""
+        plate_V = self.maximum_swing_V()
+        if plate_V is not None:
+            self.set_operating_point(plate_V, message=STR.OPERATING_MSG_MAX_SWING)
+
+    def set_operating_point(self, plate_V: float, message: str = STR.OPERATING_MSG_SET) -> None:
         """Make the point of the load line at plate voltage `plate_V` the operating point, replacing any earlier
-        one."""
+        one (`message` is the status message, with the point's reading in it)."""
         line, axes = self._line(), self.host.doc.axes
         if line is None or axes is None or not self.operating_chosen() or line.operating_locked():
             return
 
         line.operating_point_plate_V = plate_V
-        self.host.commit(message=STR.OPERATING_MSG_SET.format(reading=line.text(plate_V=plate_V)))
+        self.host.commit(message=message.format(reading=line.text(plate_V=plate_V)))
         if grid_rules.operating_misplaced(line):
             show_notice(parent=self.host, title=STR.GRID_POPUP_TITLE, message=STR.GRID_OPERATING_BETWEEN)
 
@@ -386,20 +408,31 @@ class LoadLineTool:
 
         old = line.ac_load
         has_rk = line.has_cathode_resistor()
+        no_load = old is not None and old.rl_kohm is None
+        note = STR.AC_LOAD_NOTE
+        if not line.is_constant_current():  # (a current source needs RL)
+            note += " " + STR.AC_LOAD_NOTE_NO_LOAD
+        if has_rk:
+            note += "\n" + STR.AC_LOAD_NOTE_RK
         answer = ask_numbers_or_extra(
                 parent=self.host,
                 title=STR.AC_LOAD_TITLE,
                 fields=[NumberField(
                         label=STR.AC_LOAD_RL.format(unit=STR.UNIT_KILOHM),
-                        text="" if old is None else STR.significant(old.rl_kohm))],
+                        text="" if old is None or old.rl_kohm is None else STR.significant(old.rl_kohm))],
                 positive=True,
                 extra_button=STR.AC_LOAD_UNBYPASSED if has_rk else None,
-                note=STR.AC_LOAD_NOTE_RK if has_rk else STR.AC_LOAD_NOTE)
+                note=note,
+                toggle=None if line.is_constant_current() else STR.AC_LOAD_NO_LOAD,
+                toggled=no_load)
         if answer is None:
             return
 
         display = ElementDisplay() if old is None else old.display
-        line.ac_load = AcLoad(rl_kohm=answer.numbers[0], rk_bypassed=not answer.used_extra, display=display)
+        line.ac_load = AcLoad(
+                rl_kohm=None if answer.toggled else answer.numbers[0],
+                rk_bypassed=not answer.used_extra,
+                display=display)
         rac = line.ac_rac_kohm()
         assert rac is not None
         self.host.commit(message=STR.AC_LOAD_MSG_SET.format(rac=STR.kilohms(rac)))

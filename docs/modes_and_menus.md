@@ -63,7 +63,8 @@
   and a visible flag in the `Document` and the files (the file keys and the internal keys `power`, `voltage`,
   `current` are unchanged). They are set from ONE popup, "Graph > Electrical limits..." (`GraphMode.edit_limits`,
   `dialogs.ask_optional_numbers`): three boxes, each starting with the limit's current value or empty; an empty box
-  is no limit. On OK what changed is applied: a new or changed value is defined and shown (a moved label keeps its
+  is no limit. A fourth box, "Grid current starts at (V)" (`Document.grid_current_V`, zero or below; `NumberField.below_zero`),
+  is not a limit: empty is the default (-1 V); see `docs/swing_limits.md`. On OK what changed is applied: a new or changed value is defined and shown (a moved label keeps its
   place), a cleared box removes the limit, an unchanged value is left alone (a hidden limit stays hidden). One status
   message joins the per-limit messages. A new or changed value that would be completely off the graph
   (`ElectricalLimit.problem`) is allowed after a warning popup (`dialogs.ask_anyway`) naming each such limit, with

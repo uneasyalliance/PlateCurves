@@ -20,6 +20,7 @@ from PySide6.QtCore import QPoint, QPointF
 
 from ...core.activity import Activity, AllowedOperations, allowed_operations
 from ...core.axis_calibration import AXIS_POINT_NAMES
+from ...core.constants import DEFAULT_GRID_CURRENT_V
 from .axis_tool import AxisTool
 from ..dialogs import NumberField, ask_anyway, ask_optional_numbers, ask_text, show_notice
 from ...core.display import Background
@@ -64,6 +65,7 @@ class MenuState:
     clear_load_line: bool = False
     select_operating_point: bool = False  # Load Line > Select operating point
     set_operating_by_parameters: bool = False  # Load Line > Set operating point by parameters (2+ grid tangents)
+    set_operating_max_swing: bool = False  # Load Line > Set operating point for maximum swing (grid tangents give it)
     remove_operating_point: bool = False
     set_ac_load: bool = False  # Load Line > AC load line... (there is an operating point to go through)
     remove_ac_load: bool = False
@@ -231,6 +233,9 @@ class EmptyMode:
     def set_operating_point_by_parameters(self) -> None:
         pass
 
+    def set_operating_point_for_maximum_swing(self) -> None:
+        pass
+
     def remove_operating_point(self) -> None:
         pass
 
@@ -332,6 +337,8 @@ class GraphMode(EmptyMode):
                 select_operating_point=commands and shown and chosen and not locked,
                 set_operating_by_parameters=(
                         commands and shown and chosen and not locked and operating_params.available(line)),
+                set_operating_max_swing=(
+                        commands and shown and self.load_lines.maximum_swing_V() is not None),
                 remove_operating_point=(
                         commands and line is not None and line.operating_point_plate_V is not None and not locked),
                 set_ac_load=commands and line is not None and line.operating_V() is not None,
@@ -578,18 +585,24 @@ class GraphMode(EmptyMode):
         if host.image is None or axes is None:
             return
 
-        shown = [limit.value(host.doc) for limit in ELECTRICAL_LIMITS]
+        shown = [*[limit.value(host.doc) for limit in ELECTRICAL_LIMITS], host.doc.grid_current_V]
         while True:
             entered = ask_optional_numbers(
                     parent=host,
                     title=STR.LIMITS_TITLE,
-                    note=STR.LIMITS_NOTE,
-                    fields=[NumberField(label=limit.field_label, text="" if value is None else STR.exact(value))
-                            for limit, value in zip(ELECTRICAL_LIMITS, shown)])
+                    note=STR.LIMITS_NOTE.format(default=STR.volts(DEFAULT_GRID_CURRENT_V)),
+                    fields=[
+                            *[NumberField(label=limit.field_label, text="" if value is None else STR.exact(value))
+                              for limit, value in zip(ELECTRICAL_LIMITS, shown)],
+                            NumberField(
+                                    label=STR.GRID_CURRENT_FIELD.format(unit=STR.UNIT_VOLT),
+                                    text="" if shown[-1] is None else STR.exact(shown[-1]),
+                                    below_zero=True)])
             if entered is None:
                 return
 
-            changes = [(limit, value) for limit, value in zip(ELECTRICAL_LIMITS, entered)
+            *limit_values, grid_current = entered
+            changes = [(limit, value) for limit, value in zip(ELECTRICAL_LIMITS, limit_values)
                        if value != limit.value(host.doc)]
             off_graph = [
                     STR.LIMIT_OFF_GRAPH_ITEM.format(description=limit.description, problem=problem)
@@ -605,6 +618,12 @@ class GraphMode(EmptyMode):
 
             shown = entered  # (back to the popup with what was typed)
         messages = []
+        if grid_current != host.doc.grid_current_V:
+            host.doc.grid_current_V = grid_current
+            messages.append(
+                    STR.GRID_CURRENT_MSG_DEFAULT.format(value=STR.volts(DEFAULT_GRID_CURRENT_V))
+                    if grid_current is None
+                    else STR.GRID_CURRENT_MSG_SET.format(value=STR.volts(grid_current)))
         for limit, value in changes:
             if value is None:
                 limit.remove(host.doc)
@@ -841,6 +860,8 @@ class GraphMode(EmptyMode):
             entries.append(MenuEntry(STR.MENU_OPERATING_LOCKED, lambda: None, enabled=False))
         elif tool.operating_chosen():
             entries.append(MenuEntry(STR.MENU_OPERATING_SET, lambda: tool.set_operating_here(here)))
+            if tool.maximum_swing_V() is not None:  # (only once the grid tangents give it)
+                entries.append(MenuEntry(STR.MENU_OPERATING_MAX_SWING, self.set_operating_point_for_maximum_swing))
         if tool.operating_chosen() and not tool.operating_locked() and tool.near_operating_point(here):
             entries.append(
                     MenuEntry(
@@ -927,6 +948,10 @@ class GraphMode(EmptyMode):
 
     def set_operating_point_by_parameters(self) -> None:
         self.load_lines.ask_operating_by_parameters()
+
+    def set_operating_point_for_maximum_swing(self) -> None:
+        if self.allowed_operations().load_line_commands:
+            self.load_lines.set_operating_for_maximum_swing()
 
     def remove_operating_point(self) -> None:
         self.load_lines.remove_operating_point()

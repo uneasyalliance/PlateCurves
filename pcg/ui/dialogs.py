@@ -8,6 +8,7 @@ from PySide6.QtGui import QImage, QPixmap, QValidator
 from PySide6.QtWidgets import (
         QApplication,
         QButtonGroup,
+        QCheckBox,
         QDialog,
         QDialogButtonBox,
         QFormLayout,
@@ -38,6 +39,7 @@ class NumberField(NamedTuple):
     label: str
     text: str  # what the box starts with ("" for an empty box)
     optional: bool = False  # an empty box is allowed and counts as 0 (a positive number is still required if typed)
+    below_zero: bool = False  # (ask_optional_numbers) the number typed must be zero or below, not above zero
 
 
 class OneOfField(NamedTuple):
@@ -69,8 +71,9 @@ class ChoiceAnswer(NamedTuple):
 
 class NumbersAnswer(NamedTuple):
     """What ask_numbers_or_extra returns."""
-    numbers: list[float]
+    numbers: list[float]  # (0 for the first box while the checkbox is ticked)
     used_extra: bool  # the extra button was used, not OK
+    toggled: bool = False  # the checkbox was ticked
 
 
 class NewPopup(NamedTuple):
@@ -151,15 +154,18 @@ def accepted_number(
         title: str,
         label: str,
         edit: QLineEdit,
-        positive: bool) -> float | None:
-    """The number in a box for an OK press; if it is not a number (or not above zero when `positive`), a notice
-    says so, the box gets the focus, and None is returned."""
+        positive: bool,
+        below_zero: bool = False) -> float | None:
+    """The number in a box for an OK press; if it is not a number (or not above zero when `positive`, or not zero or
+    below when `below_zero`), a notice says so, the box gets the focus, and None is returned."""
     name = label.rstrip(":")
     value = number_in(edit)
     if value is None:
         problem = STR.NUMBER_REQUIRED
     elif positive and value <= 0:
         problem = STR.NUMBER_POSITIVE
+    elif below_zero and value > 0:
+        problem = STR.NUMBER_NOT_ABOVE_ZERO
     else:
         return value
 
@@ -230,15 +236,23 @@ def ask_numbers_or_extra(
         clearance: int = 0,
         check: Callable[[list[float]], str | None] | None = None,
         extra_button: str | None = None,
-        note: str | None = None) -> NumbersAnswer | None:
+        note: str | None = None,
+        toggle: str | None = None,
+        toggled: bool = False) -> NumbersAnswer | None:
     """Like ask_numbers, with a second accepting button called `extra_button` (if given) beside OK. It is
-    refused and enabled exactly like OK. Returns a NumbersAnswer, or None if the user
-    cancels."""
+    refused and enabled exactly like OK. If `toggle` is given it is the text of a checkbox under the boxes (ticked at
+    the start if `toggled`): while it is ticked the first box is grayed out and not asked for. Returns a
+    NumbersAnswer, or None if the user cancels."""
+
+    def skipped(index: int) -> bool:
+        """True for the first box while the checkbox is ticked."""
+        return index == 0 and toggle_box is not None and toggle_box.isChecked()
 
     def typed_numbers() -> list[float] | None:
-        """The numbers now in the boxes (0 for an empty optional box), or None if any box is not a number."""
-        values = [0.0 if field.optional and not edit.text().strip() else number_in(edit)
-                  for field, edit in zip(fields, edits)]
+        """The numbers now in the boxes (0 for an empty optional box or a skipped one), or None if any box is not a
+        number."""
+        values = [0.0 if skipped(index) or (field.optional and not edit.text().strip()) else number_in(edit)
+                  for index, (field, edit) in enumerate(zip(fields, edits))]
         return None if None in values else [v for v in values if v is not None]
 
     def current_warning() -> str | None:
@@ -246,7 +260,8 @@ def ask_numbers_or_extra(
         if check is None or values is None:
             return None
 
-        if positive and any(v <= 0 for v, field in zip(values, fields) if not field.optional):
+        if positive and any(v <= 0 for index, (v, field) in enumerate(zip(values, fields))
+                            if not field.optional and not skipped(index)):
             return None
 
         return check(values)
@@ -260,8 +275,8 @@ def ask_numbers_or_extra(
 
     def on_accept() -> None:
         values = []
-        for field, edit in zip(fields, edits):
-            if field.optional and not edit.text().strip():
+        for index, (field, edit) in enumerate(zip(fields, edits)):
+            if skipped(index) or (field.optional and not edit.text().strip()):
                 values.append(0.0)
                 continue
 
@@ -281,6 +296,12 @@ def ask_numbers_or_extra(
         result.extend(values)
         dlg.accept()
 
+    def on_toggle() -> None:
+        """The checkbox was ticked or cleared: the first box is not asked for while it is ticked."""
+        assert toggle_box is not None
+        edits[0].setEnabled(not toggle_box.isChecked())
+        show_warning()
+
     def on_extra() -> None:
         used_extra[0] = True
         on_accept()
@@ -294,6 +315,11 @@ def ask_numbers_or_extra(
         edit.setMinimumWidth(180)
         form.addRow(field.label, edit)
         edits.append(edit)
+    toggle_box: QCheckBox | None = None
+    if toggle is not None:
+        toggle_box = QCheckBox(toggle)
+        toggle_box.setChecked(toggled)
+        form.addRow(toggle_box)
     buttons, warning = add_footer(dlg=dlg, form=form, with_warning=check is not None)
     ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
     extra = None
@@ -304,6 +330,9 @@ def ask_numbers_or_extra(
     used_extra = [False]
     for edit in edits:
         edit.textChanged.connect(lambda _text: show_warning())
+    if toggle_box is not None:
+        toggle_box.toggled.connect(lambda _checked: on_toggle())
+        edits[0].setEnabled(not toggled)
     show_warning()
     buttons.accepted.connect(on_accept)
     if extra is not None:
@@ -312,7 +341,10 @@ def ask_numbers_or_extra(
     edits[0].selectAll()
     place_popup(dlg=dlg, near=near, clearance=clearance)
     if dlg.exec() == QDialog.DialogCode.Accepted:
-        return NumbersAnswer(numbers=list(result), used_extra=used_extra[0])
+        return NumbersAnswer(
+                numbers=list(result),
+                used_extra=used_extra[0],
+                toggled=toggle_box is not None and toggle_box.isChecked())
 
     return None
 
@@ -417,8 +449,8 @@ def ask_optional_numbers(
         note: str,  # a line above the boxes
         fields: list[NumberField]) -> list[float | None] | None:
     """Modal popup with one ordinary text box per (label, default_text) pair, under the line `note`. A box may be left
-    empty (that value is None); any other box has to hold a number above zero, or a notice says so and the popup
-    stays. Returns one value per box, or None if the user cancels."""
+    empty (that value is None); any other box has to hold a number above zero (zero or below for a `below_zero` box),
+    or a notice says so and the popup stays. Returns one value per box, or None if the user cancels."""
 
     def on_accept() -> None:
         values: list[float | None] = []
@@ -432,7 +464,8 @@ def ask_optional_numbers(
                     title=title,
                     label=field.label,
                     edit=edit,
-                    positive=True)
+                    positive=not field.below_zero,
+                    below_zero=field.below_zero)
             if v is None:
                 return
 

@@ -53,6 +53,7 @@ HINT_LOAD_LINE_RK_BAND = (
         "The operating point lies on the highlighted part of the line. It appears when grid voltage tangents are "
         "marked on both sides of it.")
 HINT_LOAD_LINE_RK_SMALL = "Rk is too small for a negative grid voltage."
+HINT_AC_TANGENTS = "Mark grid voltage tangents on the AC load line"
 HINT_LOAD_LINE_RK_DONE = ""  # (nothing to do next: the operating point is shown)
 
 # ---- The two load lines: the kind is the parameter of the texts that exist for each
@@ -76,6 +77,7 @@ MENU_OPERATING_SELECT = "Select operating point"
 MENU_OPERATING_EDIT = "Edit operating point..."
 MENU_OPERATING_SET = "Set operating point"
 MENU_OPERATING_BY_PARAMETERS = "Set operating point by parameters..."
+MENU_OPERATING_MAX_SWING = "Set operating point for maximum swing"
 MENU_OPERATING_REMOVE = "Remove operating point"
 
 # ---- Load Line menu and right-click menu: grid voltage tangents
@@ -307,6 +309,7 @@ LIMIT_NOUN_LINE = "line"
 LIMIT_POWER_FIELD = "Max plate dissipation (watts):"
 LIMIT_VOLTAGE_FIELD = "Max plate voltage ({unit}):"
 LIMIT_CURRENT_FIELD = "Max plate current ({unit}):"
+GRID_CURRENT_FIELD = "Grid current starts at ({unit}):"
 
 # ---- Electrical limits: commands (menus and right-click menus)
 LIMITS_EDIT = "Electrical limits..."
@@ -318,7 +321,9 @@ LIMIT_SHOW_LABEL = "Show {name} label"
 LIMIT_MSG_SET = "{description} set to {value}."
 LIMIT_MSG_REMOVED = "{description} removed."
 LIMITS_TITLE = "Set Electrical Limits"
-LIMITS_NOTE = "Leave a box empty for no limit."
+LIMITS_NOTE = "Leave a box empty for no limit. The grid current box empty means {default}."
+GRID_CURRENT_MSG_SET = "Grid current starts at {value}."
+GRID_CURRENT_MSG_DEFAULT = "Grid current onset back to the default, {value}."
 LIMIT_OFF_GRAPH = "would be completely off the graph (it covers {low} to {high})."
 LIMIT_POWER_OFF_GRAPH = "would be completely off the graph."
 LIMIT_OFF_GRAPH_ITEM = "{description} {problem}"
@@ -391,6 +396,7 @@ OPERATING_PICK_PROMPT = "Click to place the operating point on the load line. Es
 OPERATING_TOOLTIP = "Operating point:\n{reading}"
 OPERATING_TOOLTIP_GRID = "\nGrid: {grid}"
 OPERATING_MSG_SET = "Operating point set: {reading}."
+OPERATING_MSG_MAX_SWING = "Operating point set for maximum swing: {reading}."
 OPERATING_MSG_REMOVED = "Operating point removed."
 OPERATING_MSG_NOT_CHANGED = "Operating point not changed."
 OPERATING_PARAMS_TITLE = "Set Operating Point"
@@ -407,7 +413,9 @@ MENU_OPERATING_LOCKED = "Operating point (locked by the AC load line)"
 AC_LOAD_TITLE = "Set AC Load Line"
 AC_LOAD_RL = "Load RL ({unit}):"
 AC_LOAD_NOTE = "The load in parallel with Ra through the coupling capacitor, such as the next stage's grid leak."
-AC_LOAD_NOTE_RK = AC_LOAD_NOTE + "\nOK: Rk is bypassed by a capacitor."
+AC_LOAD_NOTE_NO_LOAD = "Tick No load if nothing follows the stage."
+AC_LOAD_NOTE_RK = "OK: Rk is bypassed by a capacitor."
+AC_LOAD_NO_LOAD = "No load"
 AC_LOAD_UNBYPASSED = "Rk not bypassed"
 AC_LOAD_MSG_SET = "AC load line set: Rac = {rac}."
 
@@ -626,10 +634,14 @@ READOUT_INFO_SWING_GAIN_NUMBERS = "A = ({eb_second} - {eb_first}) / ({ec_second}
 READOUT_HEADING_AC_LOAD = "AC Load Line"
 
 READOUT_AC_RL = "RL"
+READOUT_AC_NO_LOAD = "none"
 READOUT_INFO_AC_RL = (
         "The load in parallel with Ra through the coupling capacitor, as entered when the AC load line was set.")
 
 READOUT_AC_RK = "Rk bypassed"
+READOUT_INFO_AC_NO_LOAD = (
+        "No load was entered: nothing follows the stage, so the plate load for signals is Ra alone (plus Rk if it is "
+        "not bypassed).")
 READOUT_INFO_AC_RK = (
         "Whether the cathode resistor is bypassed by a capacitor, as entered. If it is not, it adds to Rac (and, in "
         "the gain, to the feedback).")
@@ -643,6 +655,7 @@ READOUT_INFO_AC_RAC_NUMBERS = "Rac = {numbers} = {rac}"
 AC_FORMULA_PARALLEL = f"Ra {_U_TIMES} RL / (Ra + RL)"
 AC_FORMULA_PLUS_RK = " + Rk"
 AC_NUMBERS_PARALLEL = f"{{ra}} {_U_TIMES} {{rl}} / ({{ra}} + {{rl}})"
+AC_NUMBERS_NO_LOAD = "{ra}"
 AC_NUMBERS_LOAD = "{rl}"
 AC_NUMBERS_PLUS_RK = " + {rk}"
 
@@ -686,6 +699,56 @@ READOUT_INFO_AC_GAIN_PENTODE_UNBYPASSED = (
 READOUT_INFO_AC_GAIN_PENTODE_UNBYPASSED_NUMBERS = (
         f"A = -{{gm}} {_U_TIMES} {{r}} / (1 + {{gm}} {_U_TIMES} {{rk}}) = {{gain}}")
 
+# ---- Data readout of the side panel: Swing Limits (how far the plate and input voltages can swing)
+READOUT_HEADING_SWING = "Swing Limits"
+READOUT_SWING_UP = "Swing up"
+READOUT_SWING_DOWN = "Swing down"
+READOUT_SWING_MAX = "Maximum swing"
+READOUT_SWING_INPUT = "Maximum input"
+READOUT_SWING_LIMITED_BY = "Limited by"
+READOUT_SWING_VALUE = "{peak} pk ({rms} rms)"
+READOUT_LIMIT_CUTOFF = "cutoff"
+READOUT_LIMIT_GRID_CURRENT = "grid current"
+READOUT_LIMIT_TANGENTS = "grid tangents"
+READOUT_INFO_SWING_UP = (
+        "How far the plate voltage can rise from the operating point, along the load line, before the plate current is "
+        "cut off. If the marked grid voltage tangents end before that, they set the limit (see Limited by).\n"
+        "Swing up = Eb(limit) - Eb")
+READOUT_INFO_SWING_UP_NUMBERS = "Swing up = {limit} - {eb} = {up}"
+READOUT_INFO_SWING_DOWN = (
+        "How far the plate voltage can fall from the operating point before the grid voltage rises to where grid "
+        "current starts. If the marked grid voltage tangents end before that, they set the limit (see Limited by).\n"
+        "Swing down = Eb - Eb(limit)")
+READOUT_INFO_SWING_DOWN_NUMBERS = "Swing down = {eb} - {limit} = {down}"
+READOUT_INFO_SWING_MAX = (
+        "The largest symmetric swing of the plate (output) voltage: the smaller of the swing up and the swing down. "
+        "Shown as the peak, and in brackets the RMS value of a sine wave with that peak.\n"
+        "peak = min(swing up, swing down), rms = peak / 1.414")
+READOUT_INFO_SWING_MAX_NUMBERS = "peak = min({up}, {down}) = {peak}, rms = {peak} / 1.414 = {rms}"
+READOUT_INFO_SWING_INPUT = (
+        "The largest symmetric swing of the input voltage: the smaller of how far it can fall (while the plate voltage "
+        "rises to its limit) and how far it can rise (while the plate voltage falls to its limit). The input voltage "
+        "is the grid voltage plus, for a cathode resistor that is not bypassed, the voltage across it.\n"
+        "peak = min(fall, rise), rms = peak / 1.414")
+READOUT_INFO_SWING_INPUT_NUMBERS = "peak = min({fall}, {rise}) = {peak}, rms = {peak} / 1.414 = {rms}"
+READOUT_INFO_LIMITED_CUTOFF = (
+        "The swing up is the smaller: the plate current is cut off (it reaches zero) before the grid voltage reaches "
+        "{onset}, where grid current starts.")
+READOUT_INFO_LIMITED_GRID_CURRENT = (
+        "The swing down is the smaller: the grid voltage reaches {onset}, where grid current starts, before the plate "
+        "current is cut off.")
+READOUT_INFO_LIMITED_TANGENTS_UP = (
+        "The swing up is the smaller, and it ends where the marked grid voltage tangents end, before cutoff, so more "
+        "swing may be possible. Mark a tangent where the load line is near zero current to find out.")
+READOUT_INFO_LIMITED_TANGENTS_DOWN = (
+        "The swing down is the smaller, and it ends where the marked grid voltage tangents end, before the grid "
+        "voltage reaches {onset} where grid current starts, so more swing may be possible. Mark a tangent for a grid "
+        "voltage nearer that to find out.")
+READOUT_GRID_CURRENT = "Grid current starts"
+READOUT_INFO_GRID_CURRENT = (
+        "The grid voltage where grid current starts, as entered with the electrical limits (the datasheet value). "
+        "The swing down stops there.")
+
 # ---- Tags drawn on the graph
 AC_LOAD_TAG = "Rac = {rac}"
 LOAD_LINE_TAG_RESISTOR = "Ra = {ra}"
@@ -714,6 +777,7 @@ FILE_UNKNOWN_VISIBILITY = "{label}: unknown visibility {value!r}"
 FILE_GRAPH_TYPE = "graph_type must be one of: {allowed}"
 FILE_SCREEN_GRID_NEEDED = "screen_grid_V must be a positive number for {kind}"
 FILE_SCREEN_GRID_NOT_ALLOWED = "screen_grid_V is not allowed for {kind}"
+FILE_GRID_CURRENT = "grid_current_V must be a number, zero or below"
 
 # ---- File problems: the axes
 FILE_NO_AXES = "the file has no axis definitions"
@@ -743,6 +807,7 @@ FILE_LOAD_LINE_OFF_GRAPH = "load_line: the load line is completely off the graph
 FILE_AC_LOAD_LINE = "load_line ac_load_line"
 FILE_AC_LOAD_FIELD = "load_line ac_load_line: {key}"
 FILE_AC_RL_POSITIVE = "load_line ac_load_line: rl_kohm must be a number above zero"
+FILE_AC_NO_LOAD_CURRENT = "load_line ac_load_line: a constant current load line needs rl_kohm (it can't have no load)"
 FILE_AC_NEEDS_OPERATING = "load_line ac_load_line: needs an operating point"
 
 # ---- File problems: the grid voltage tangents

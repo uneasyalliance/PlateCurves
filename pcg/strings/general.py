@@ -121,6 +121,7 @@ UNSAVED_ASK_SAVE = "{name} has been modified.\nDo you want to save your changes?
 # ---- Number entry
 NUMBER_REQUIRED = "Please enter a decimal number for {name}."
 NUMBER_POSITIVE = "{name} must be greater than zero."
+NUMBER_NOT_ABOVE_ZERO = "{name} must be zero or below."
 
 # ---- Status messages
 OPENED = "{kind} opened: {path}"

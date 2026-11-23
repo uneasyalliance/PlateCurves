@@ -174,6 +174,10 @@ class AppMenus:
                 menu=load_menu,
                 text=STR.MENU_OPERATING_BY_PARAMETERS,
                 slot=w.set_operating_point_by_parameters)
+        self._operating_max_swing_act = self._add(
+                menu=load_menu,
+                text=STR.MENU_OPERATING_MAX_SWING,
+                slot=w.set_operating_point_for_maximum_swing)
         self._remove_operating_act = self._add(
                 menu=load_menu,
                 text=STR.MENU_OPERATING_REMOVE,
@@ -308,6 +312,7 @@ class AppMenus:
         self._clear_load_line_act.setEnabled(menu_state.clear_load_line)
         self._select_operating_act.setEnabled(menu_state.select_operating_point)
         self._operating_by_parameters_act.setEnabled(menu_state.set_operating_by_parameters)
+        self._operating_max_swing_act.setEnabled(menu_state.set_operating_max_swing)
         self._remove_operating_act.setEnabled(menu_state.remove_operating_point)
         self._ac_load_act.setEnabled(menu_state.set_ac_load)
         self._remove_ac_load_act.setEnabled(menu_state.remove_ac_load)

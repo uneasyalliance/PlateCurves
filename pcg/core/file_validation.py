@@ -99,6 +99,9 @@ def _basic_problems(data: JsonDict, kind: FileKind) -> list[str]:
     if "graph_type" in data and data["graph_type"] not in [g.value for g in GraphType]:
         problems.append(STR.FILE_GRAPH_TYPE.format(allowed=", ".join(g.value for g in GraphType)))
     problems += _screen_grid_problems(data)
+    onset = data.get("grid_current_V")
+    if onset is not None and not (_is_finite_number(onset) and onset <= 0):
+        problems.append(STR.FILE_GRID_CURRENT)
     for limit in ELECTRICAL_LIMITS:
         problems += _limit_problems(limit, data.get(limit.file_key))
     return problems
@@ -216,14 +219,17 @@ def _ac_load_problems(load_line: JsonDict) -> list[str]:
     if not isinstance(ac, dict):
         return [STR.FILE_NOT_OBJECT_OR_NULL.format(label=label)]
 
+    load = ac.get("rl_kohm")  # (absent or null: no load)
     problems = _field_problems(
             label,
-            ac,
-            fields=("rl_kohm",),
+            {key: value for key, value in ac.items() if key != "rl_kohm" or load is not None},
+            fields=(),
             numeric=("rl_kohm",),
-            optional=("rk_bypassed", "visibility", "label", *AC_TANGENT_FIELDS))
-    if _is_number(ac.get("rl_kohm")) and not (math.isfinite(ac["rl_kohm"]) and ac["rl_kohm"] > 0):
+            optional=("rl_kohm", "rk_bypassed", "visibility", "label", *AC_TANGENT_FIELDS))
+    if load is not None and _is_number(load) and not (math.isfinite(load) and load > 0):
         problems.append(STR.FILE_AC_RL_POSITIVE)
+    if load is None and load_line.get("kind") == "current":
+        problems.append(STR.FILE_AC_NO_LOAD_CURRENT)
     if "rk_bypassed" in ac and not isinstance(ac["rk_bypassed"], bool):
         problems.append(STR.FILE_NOT_TRUE_FALSE.format(label=STR.FILE_AC_LOAD_FIELD.format(key="rk_bypassed")))
     problems += _element_display_problems(label, ac)

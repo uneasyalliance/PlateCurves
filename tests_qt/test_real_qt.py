@@ -22,7 +22,7 @@ from PySide6.QtCore import QPoint, QPointF, QSettings, Qt, QTimer  # noqa: E402
 from PySide6.QtGui import QColor, QImage, QWheelEvent  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import (  # noqa: E402
-    QApplication, QDialogButtonBox, QGraphicsEllipseItem, QGraphicsRectItem, QGraphicsSimpleTextItem, QLabel,
+    QApplication, QCheckBox, QDialogButtonBox, QGraphicsEllipseItem, QGraphicsRectItem, QGraphicsSimpleTextItem, QLabel,
     QLineEdit, QMenu, QMessageBox, QPushButton,
     QRadioButton)
 
@@ -372,7 +372,7 @@ print("select new: ok")
 
 # ================================================================ the electrical limits (Graph menu commands)
 items_before = len(win.scene.items())
-answers[:] = [[2.0, 150.0, 20.0]]  # one popup for all three limits (power, voltage, current)
+answers[:] = [[2.0, 150.0, 20.0, None]]  # one popup for the three limits (power, voltage, current) and the grid current
 win.edit_limits()
 assert (VOLTAGE.value(win.doc), CURRENT.value(win.doc), POWER.value(win.doc)) == (150.0, 20.0, 2.0)
 assert len(win.scene.items()) > items_before + 3  # a clipped line (and a label) for each
@@ -536,12 +536,30 @@ def drive_boxes(texts):
     QTimer.singleShot(0, act)
 
 
-drive_boxes(["12.5", "", " 250 "])  # the limits popup: an empty box is no value
+drive_boxes(["12.5", "", " 250 ", "-0.5"])  # the limits popup: an empty box is no value
 fields = [dialogs.NumberField("A:", ""),
           dialogs.NumberField("B:", "7"),
-          dialogs.NumberField("C:", "")]
-assert dialogs.ask_optional_numbers(parent=win, title="t", note="n", fields=fields) == [12.5, None, 250.0]
+          dialogs.NumberField("C:", ""),
+          dialogs.NumberField("D:", "", below_zero=True)]
+assert dialogs.ask_optional_numbers(parent=win, title="t", note="n", fields=fields) == [12.5, None, 250.0, -0.5]
 print("optional numbers popup: ok")
+
+
+# a popup with a checkbox ("No load"): ticked, the first box is grayed out and not asked for
+def tick_and_accept():
+    dlg = QApplication.activeModalWidget()
+    box = dlg.findChild(QCheckBox)
+    assert box.text() == "No load" and dlg.findChildren(QLineEdit)[0].isEnabled()
+    box.setChecked(True)
+    assert not dlg.findChildren(QLineEdit)[0].isEnabled()
+    dlg.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Ok).click()
+
+
+QTimer.singleShot(0, tick_and_accept)
+answer = dialogs.ask_numbers_or_extra(
+    parent=win, title="t", fields=[dialogs.NumberField("RL:", "")], positive=True, toggle="No load")
+assert answer.toggled and answer.numbers == [0.0] and not answer.used_extra
+print("checkbox popup: ok")
 
 # a number popup with an optional box: empty it counts as 0; the required boxes still need numbers
 drive_boxes(["2", "300", ""])

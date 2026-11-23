@@ -10,6 +10,7 @@ from helpers import limits, limit_text, DC_GRID_ADD, DC_GRID_MARK, LINE_REMOVED_
 import pcg.ui.tools.modes as modes
 from pcg import strings as STR
 from pcg.core.axis_calibration import AXIS_POINT_NAMES, AxisCalibration as AC
+from pcg.core.constants import DEFAULT_GRID_CURRENT_V
 from pcg.core.display import Background, Visibility
 from pcg.core.document import Document
 from pcg.core.electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE
@@ -463,17 +464,21 @@ print("one activity at a time: ok")
 
 
 # ---------------------------------------------------------------- commands
-def edit(reply, mode_id=S.GRAPH, anyway=True, **kw):
-    """Run "Electrical limits..." with the popup answered by `reply` (one value or None per limit; a list of replies is
-    taken in turn) and the off-graph question answered `anyway`; returns the host, the popups' arguments and the
-    off-graph questions asked."""
+def edit(reply, mode_id=S.GRAPH, anyway=True, grid_current=None, **kw):
+    """Run "Electrical limits..." with the popup answered by `reply` (one value or None per limit, then the grid current
+    `grid_current`; a list of replies is taken in turn) and the off-graph question answered `anyway`; returns the host,
+    the popups' arguments and the off-graph questions asked."""
     h = make_host(mode_id, **kw)
     shown, asked = [], []
     replies = reply if reply and isinstance(reply[0], list) else [reply]
 
     def ask(**k):
-        shown.append(dict(k, fields=[(f.label, f.text) for f in k["fields"]]))
-        return replies.pop(0) if replies else None
+        shown.append(dict(
+            k,
+            fields=[(f.label, f.text) for f in k["fields"]],
+            below_zero=[f.below_zero for f in k["fields"]]))
+        answer = replies.pop(0) if replies else None
+        return None if answer is None else [*answer, grid_current]
 
     modes.ask_optional_numbers = ask
     modes.ask_anyway = lambda **k: asked.append(k) or anyway
@@ -484,8 +489,11 @@ def edit(reply, mode_id=S.GRAPH, anyway=True, **kw):
 h, shown, asked = edit([12.5, None, None])
 assert POWER.value(h.doc) == 12.5 and POWER.visible(h.doc) and VOLTAGE.value(h.doc) is None
 assert h.committed == [STR.LIMIT_MSG_SET.format(description="Max plate dissipation curve", value=STR.watts(12.5))]
-assert shown[0]["title"] == STR.LIMITS_TITLE and shown[0]["note"] == STR.LIMITS_NOTE
-assert shown[0]["fields"] == [(limit.field_label, "") for limit in ELECTRICAL_LIMITS] and asked == []
+GRID_FIELD = (STR.GRID_CURRENT_FIELD.format(unit=STR.UNIT_VOLT), "")
+assert shown[0]["title"] == STR.LIMITS_TITLE
+assert shown[0]["note"] == STR.LIMITS_NOTE.format(default=STR.volts(DEFAULT_GRID_CURRENT_V))
+assert shown[0]["fields"] == [*[(limit.field_label, "") for limit in ELECTRICAL_LIMITS], GRID_FIELD] and asked == []
+assert shown[0]["below_zero"] == [False, False, False, True], "only the grid current is a voltage below zero"
 h, shown, asked = edit([None, 250.0, 60.0])
 assert (VOLTAGE.value(h.doc), CURRENT.value(h.doc)) == (250.0, 60.0)
 assert h.committed == [" ".join([
@@ -495,7 +503,8 @@ assert h.committed == [" ".join([
 # one is shown again; a cleared box removes the limit; one message tells all
 h, shown, asked = edit(
     [2.0, 250.0, None], limits=limits(power=2.0, voltage=100.0, current=10.0, hidden=("power", "voltage")))
-assert shown[0]["fields"] == [(POWER.field_label, "2"), (VOLTAGE.field_label, "100"), (CURRENT.field_label, "10")]
+assert shown[0]["fields"] == [
+    (POWER.field_label, "2"), (VOLTAGE.field_label, "100"), (CURRENT.field_label, "10"), GRID_FIELD]
 assert POWER.value(h.doc) == 2.0 and not POWER.visible(h.doc), "unchanged: untouched"
 assert VOLTAGE.value(h.doc) == 250.0 and VOLTAGE.visible(h.doc) and CURRENT.value(h.doc) is None
 assert h.committed == [" ".join([
@@ -524,7 +533,7 @@ assert asked[0]["message"] == STR.LIMIT_OFF_GRAPH_MESSAGE.format(items="\n".join
         problem=STR.LIMIT_OFF_GRAPH.format(low=STR.milliamps(0), high=STR.milliamps(100)))])), asked[0]["message"]
 h, shown, asked = edit([off, [None, 300.0, 60.0]], anyway=False)  # Back: the popup again, with what was typed
 assert len(shown) == 2 and shown[1]["fields"] == [
-        (POWER.field_label, ""), (VOLTAGE.field_label, "401"), (CURRENT.field_label, "500")]
+        (POWER.field_label, ""), (VOLTAGE.field_label, "401"), (CURRENT.field_label, "500"), GRID_FIELD]
 assert (VOLTAGE.value(h.doc), CURRENT.value(h.doc)) == (300.0, 60.0) and len(asked) == 1, "then fine"
 h, shown, asked = edit([off, None], anyway=False)  # Back, then cancelled: nothing is set
 assert VOLTAGE.value(h.doc) is None and CURRENT.value(h.doc) is None and h.committed == []
@@ -533,6 +542,26 @@ assert asked == [] and h.committed == []
 h, shown, asked = edit([None, 100.0, 500.0], limits=limits(voltage=401.0, current=500.0))  # only the changed one
 assert asked == [] and VOLTAGE.value(h.doc) == 100.0 and h.committed == [
     STR.LIMIT_MSG_SET.format(description="Max plate voltage line", value=STR.volts(100))]
+
+# the grid current onset (the fourth box): set, shown back, unchanged, cleared back to the default
+h, shown, asked = edit([None, None, None], grid_current=-0.5)
+assert h.doc.grid_current_V == -0.5 and h.doc.grid_current_onset_V() == -0.5
+assert h.committed == [STR.GRID_CURRENT_MSG_SET.format(value=STR.volts(-0.5))], h.committed
+h3 = make_host(S.GRAPH)
+h3.doc.grid_current_V = -0.5
+seen = []
+modes.ask_optional_numbers = lambda **k: seen.append(k) or [None, None, None, -0.5]
+h3.mode.edit_limits()
+assert seen[0]["fields"][-1].text == "-0.5", "the box starts with the entered value"
+assert h3.committed == [], "unchanged: nothing is done"
+modes.ask_optional_numbers = lambda **k: [None, None, None, None]
+h3.mode.edit_limits()
+assert h3.doc.grid_current_V is None and h3.doc.grid_current_onset_V() == DEFAULT_GRID_CURRENT_V
+assert h3.committed == [STR.GRID_CURRENT_MSG_DEFAULT.format(value=STR.volts(DEFAULT_GRID_CURRENT_V))], h3.committed
+h4, shown, asked = edit([None, 150.0, None], grid_current=-2.0)  # together with a limit: one message
+assert h4.committed == [" ".join([
+    STR.GRID_CURRENT_MSG_SET.format(value=STR.volts(-2.0)),
+    STR.LIMIT_MSG_SET.format(description="Max plate voltage line", value=STR.volts(150))])], h4.committed
 
 h = make_host(S.GRAPH, limits=limits(power=2.0, voltage=100.0))
 h.mode.toggle_limit_visible(POWER)

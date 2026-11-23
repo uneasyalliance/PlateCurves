@@ -262,8 +262,8 @@ filled = []
 m._fill_window_menu = lambda: filled.append(1)
 m._recent_menu = Menu("recent")
 for name in ("save", "save_as", "save_template", "close", "draw_off", "clear_load_line", "select_operating",
-             "operating_by_parameters", "remove_operating", "ac_load", "remove_ac_load", "remove_grid", "mark_grid",
-             "done_grid", "cancel_grid", "mark_ac_grid", "remove_ac_grid"):
+             "operating_by_parameters", "operating_max_swing", "remove_operating", "ac_load", "remove_ac_load",
+             "remove_grid", "mark_grid", "done_grid", "cancel_grid", "mark_ac_grid", "remove_ac_grid"):
     setattr(m, f"_{name}_act", Act())
 
 
@@ -315,7 +315,10 @@ assert m._operating_by_parameters_act.enabled is False  # one tangent
 gridded.grid_tangents.append(GridTangent(grid_V=-4.0, plate_V=150.0, slope_mA_per_V=0.25))
 present(ModeId.GRAPH, axes=True, load_line=gridded)
 assert m._operating_by_parameters_act.enabled is True
+assert m._operating_max_swing_act.enabled is True  # two tangents give the swing's ends
 del gridded.grid_tangents[1]
+present(ModeId.GRAPH, axes=True, load_line=gridded)
+assert m._operating_max_swing_act.enabled is False  # one is not enough
 present(ModeId.GRAPH, axes=True, load_line=gridded)
 assert m._remove_grid_act.enabled is True
 assert STR.AXES_DEFINE not in graph_texts() and graph_texts()[0] == STR.VISIBILITY_MENU  # axes can't be defined here
