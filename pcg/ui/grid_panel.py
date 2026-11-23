@@ -125,6 +125,7 @@ class GridPanel(QFrame):
         """The Slide / Turn table: the heads, then the rows Panel, Keys and Mouse."""
         table = QGridLayout()
         table.setHorizontalSpacing(10)
+        table.setVerticalSpacing(0)  # (the rows sit close: the panel has to be short)
         for column, (
                 head,
                 buttons,
@@ -159,6 +160,24 @@ class GridPanel(QFrame):
             table.addWidget(label, row, 0)
 
         return table
+
+    def tallest_height(self, width: int) -> int:
+        """The height the panel needs at this width when it is the tallest it gets: marking, with the longest hint
+        under the Done button (the texts are put back afterwards)."""
+        saved = (self._help.text(), self._notes.text(), self._hint.text(), self._count.text())
+        longest = max((STR.GRID_HINT_DONE_PLACES, STR.GRID_HINT_DONE_SKIPS, STR.GRID_HINT_DONE_NEEDS), key=len)
+        self._help.setText(PANEL_HELPS[MARK])
+        self._notes.setText(PANEL_NOTES[MARK])
+        self._hint.setText(STR.GRID_PANEL_HINT.format(hint=longest, requirement=STR.GRID_PANEL_REQUIREMENT))
+        self._count.setText(STR.GRID_PANEL_POINTS.format(count=99))
+        layout = self.layout()
+        assert layout is not None
+        height = int(layout.totalHeightForWidth(width))
+        self._help.setText(saved[0])
+        self._notes.setText(saved[1])
+        self._hint.setText(saved[2])
+        self._count.setText(saved[3])
+        return height
 
     def _pressed(self, action: Callable[..., None], *args: object) -> None:
         """A button was pressed: do its action, and keep the keyboard with the view (the buttons never take it)."""

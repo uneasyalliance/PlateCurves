@@ -44,6 +44,9 @@ class Dummy(metaclass=_Meta):
 
     __ror__ = __and__ = __rand__ = __or__
 
+    def __int__(self):  # (a measured size)
+        return 0
+
     def __bool__(self):
         return False
 

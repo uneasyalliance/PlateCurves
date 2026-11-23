@@ -1,4 +1,5 @@
-"""The panel to the right of the graph: a data readout (top) and instructions (bottom), two sections of equal height.
+"""The panel to the right of the graph: a data readout (top) and instructions (bottom). The instructions section is only
+as tall as its tallest content (the grid tangent panel) needs, the readout gets the rest.
 
 The readout shows the values worth reading off the graph in groups: a bold heading above a table (name, value, and an
 info icon beside each calculated value) for each group, or nothing. The
@@ -7,6 +8,7 @@ tangents are marked, the grid tangent panel; with neither it shows a hint for wh
 are not here: they go to the status line."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import NamedTuple
 
 from PySide6.QtCore import Qt
@@ -25,7 +27,8 @@ from .info_icon import ICON_SIZE, InfoIcon
 
 SIDE_PANEL_WIDTH = 340
 SECTION_MARGIN = 8
-READOUT_SIDE_MARGIN = 32  # the readout's margin left and right, the same (small: the longest rows need the room)
+SECTION_BORDER = 1  # the border of a section (see SIDE_STYLE)
+OUTER_MARGIN = 4  # around the two sections
 ROW_SPACING = 2  # between the rows of a table, and between a heading and its table
 HEADING_COLOR = "#1f3a6e"  # dark blue
 BACKGROUND = "#fbf6e9"  # pale warm cream (both sections)
@@ -71,15 +74,15 @@ class SidePanel(QWidget):
         self.setFixedWidth(SIDE_PANEL_WIDTH)
         self.setStyleSheet(SIDE_STYLE)
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(4, 4, 4, 4)
-        outer.setSpacing(4)
+        outer.setContentsMargins(OUTER_MARGIN, OUTER_MARGIN, OUTER_MARGIN, OUTER_MARGIN)
+        outer.setSpacing(OUTER_MARGIN)
 
         readout_body = QWidget()
         readout_layout = QVBoxLayout(readout_body)
         readout_layout.setContentsMargins(
-                READOUT_SIDE_MARGIN,
                 SECTION_MARGIN,
-                READOUT_SIDE_MARGIN,
+                SECTION_MARGIN,
+                SECTION_MARGIN,
                 SECTION_MARGIN)
         self._readout_layout = readout_layout
         self._groups: Groups = []
@@ -110,8 +113,14 @@ class SidePanel(QWidget):
 
         self._outer = outer
         self._sections = [_section("readout", readout_body), _section("instructions", self._instructions_body)]
-        for section in self._sections:
-            outer.addWidget(section, 1)  # (equal stretch: equal heights)
+        outer.addWidget(self._sections[0], 1)  # (the readout takes all the room the instructions don't need)
+        outer.addWidget(self._sections[1], 0)
+
+    def fit_instructions(self, tallest: Callable[[int], int]) -> None:
+        """Make the instructions section just tall enough for its tallest content: `tallest(width)` is the height that
+        content needs at the width it gets."""
+        inner = SIDE_PANEL_WIDTH - 2 * (OUTER_MARGIN + SECTION_BORDER + SECTION_MARGIN)
+        self._sections[1].setFixedHeight(tallest(inner) + 2 * (SECTION_MARGIN + SECTION_BORDER))
 
     # ------------------------------------------------- the data readout
     def set_readout(self, groups: Groups, info: Info) -> None:

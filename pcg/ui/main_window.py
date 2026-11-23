@@ -60,6 +60,7 @@ from ..core.mode_id import ModeId
 from .tools.modes import EmptyMode, mode_for
 from .overlay import OverlayRenderer
 from .recent import RecentFiles
+from .grid_panel import GridPanel
 from .side_panel import SIDE_PANEL_WIDTH, SidePanel, with_side_panel
 from .style import Z_IMAGE
 
@@ -87,6 +88,7 @@ class MainWindow(QMainWindow):
         self.side_panel = SidePanel()  # the data readout and the instructions, right of the graph
         self.view.setMinimumWidth(MIN_GRAPH_WIDTH)
         self.setCentralWidget(with_side_panel(view=self.view, side=self.side_panel))
+        self._fit_instructions()
         self.overlay = OverlayRenderer(self.scene)  # draws axes, load line and max power curve
         self.label_drag = LabelDrag(self)  # moving a label by press-and-hold, then drag
         self.view.label_drag = self.label_drag
@@ -144,6 +146,19 @@ class MainWindow(QMainWindow):
 
     def clear_prompt(self) -> None:
         self.side_panel.clear_prompt()
+
+    def _fit_instructions(self) -> None:
+        """Make the side panel's instructions section as tall as the grid tangent panel needs (measured on one that is
+        never shown)."""
+        probe = GridPanel(
+                parent=self.side_panel.instructions_parent(),
+                view=self.view,
+                on_cancel=lambda: None,
+                on_done=lambda: None,
+                on_accept=lambda: None,
+                on_step=lambda kind, direction, fast: None)
+        self.side_panel.fit_instructions(probe.tallest_height)
+        probe.deleteLater()
 
     def commit(self, message: str | None = None) -> None:
         """Finish an edit command: redraw the overlays, mark the document modified, and show

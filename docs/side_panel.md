@@ -5,8 +5,12 @@
   narrowest it gets); the panel keeps its width. At the first opening `default_window_size(..., side_width=)` makes the
   window as much wider as the panel, so the graph area keeps its 4:3 size (on a screen too narrow for both, the graph
   gets narrower).
-- Two sections of equal height (equal stretch, each a scroll area so that neither asks for more room), no labels, each
-  on the same pale cream background (`BACKGROUND`):
+- Two sections, no labels, each a scroll area (so neither asks for more room) on the same pale cream background
+  (`BACKGROUND`). The lower (instructions) section has a fixed height: just what the tallest thing in it needs, the grid
+  tangent panel while marking (`SidePanel.fit_instructions`, called by `MainWindow._fit_instructions` with
+  `GridPanel.tallest_height(width)`, measured on a panel that is never shown; the Slide / Turn table has no vertical
+  spacing). The upper (readout) section takes all the rest of the height. Both have the same side margins
+  (`SECTION_MARGIN`, 8 px):
   - **Data readout** (top): its first group is the graph type ("Triode Plate Curves" / "Pentode Plate Curves", from
     `Document.graph_type`; `graph_data._graph_type_rows`; the heading alone for a triode, and for a pentode the row
     "Ec2", the screen grid voltage, with an info icon; no group without a type). `SidePanel.set_readout(groups, info)`. `MainWindow.redraw_overlays` sets it every time from
@@ -19,8 +23,7 @@
     content is the same, and when only values or explanations differ (the rows are the same) the existing labels and
     icons are changed in place (no flicker while the operating point is dragged); the tables are rebuilt only when the
     rows changed. The groups and tables use `QSizePolicy.Ignored` horizontally, so the panel's width rules and a long
-    value can't push the right-aligned numbers and icons sideways. The readout has the same margin on both sides (`READOUT_SIDE_MARGIN`, 32 px; the
-    panel is not widened for it): the longest row ("Small-signal gain" with its value and icon) needs the room.
+    value can't push the right-aligned numbers and icons sideways. The long labels (and the longest rows, with their value and icon) need the room: the margin is small.
     **Info icons** (`pcg/ui/info_icon.py`): every value has a small circled "i" (`InfoIcon`, painted by hand, not a glyph,
     light gray, `ICON_COLOR`, its own definition) in the third column. Clicking opens an `InfoPopup` (a Qt popup
     window, so a click elsewhere closes it): the row's name in bold and the explanation. A value the user entered or
