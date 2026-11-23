@@ -440,18 +440,14 @@ GRID_RANGE_BELOW = "Must be below {above}."
 GRID_RANGE_ABOVE = "Must be above {below}."
 GRID_ORDER_PLATE = "the plate voltages must increase"
 GRID_ORDER_GRID = "the grid voltages must decrease as the plate voltages increase"
-GRID_EDIT_WARNING = (
-        "With this grid voltage {order}. Calculations that use the grid voltage tangents are off until that is "
-        "put right.")
 GRID_SAVE_TITLE = "Save With Tangents Out of Order"
-GRID_SAVE_WARNING = "The grid voltage tangents are not in order: {order}. Save anyway?"
+GRID_UNORDERED = (
+        "The grid voltages are not in order: they must decrease as the plate voltages increase. Calculations based on "
+        "the grid voltages can't be done until this is put right.")
 GRID_SAVE_ANYWAY = "Save anyway"
 GRID_SAVE_CANCEL = "Don't save"
 GRID_EDIT_KEEP = "Keep it"
 GRID_EDIT_AGAIN = "Edit again"
-GRID_ORDER_HINT = (
-        "The grid voltage tangents are not in order (grid voltages must decrease as plate voltages increase), so "
-        "nothing is calculated from them. Edit a grid voltage or remove the tangents.")
 
 # ---- Grid voltage tangents: messages
 GRID_MSG_CANCELLED = "Grid voltage tangent marking cancelled."

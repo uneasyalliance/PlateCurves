@@ -249,9 +249,9 @@ mw.ask_anyway = lambda **k: asked_save.append(k) or answer_save.pop(0)
 dialog["asked"].clear()
 dialog["path"] = os.path.join(tmp, "bad.pcg")
 w6.save()  # untitled: Save As asks first, before the file name
-assert len(asked_save) == 1 and asked_save[0]["message"].startswith(STR.GRID_SAVE_WARNING[:20]) and not dialog["asked"]
+assert len(asked_save) == 1 and asked_save[0]["message"] == STR.GRID_UNORDERED and not dialog["asked"]
 assert asked_save[0]["anyway"] == STR.GRID_SAVE_ANYWAY and asked_save[0]["keep"] == STR.GRID_SAVE_CANCEL
-assert STR.GRID_ORDER_GRID in asked_save[0]["message"] and not os.path.exists(dialog["path"]) and w6.doc.modified
+assert not os.path.exists(dialog["path"]) and w6.doc.modified
 w6.save()  # "Save anyway"
 assert os.path.exists(dialog["path"]) and not w6.doc.modified
 w6.doc.modified = True

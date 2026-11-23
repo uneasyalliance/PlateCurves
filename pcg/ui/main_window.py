@@ -563,7 +563,7 @@ class MainWindow(QMainWindow):
         return ask_anyway(
                 parent=self,
                 title=STR.GRID_SAVE_TITLE,
-                message=STR.GRID_SAVE_WARNING.format(order=problem),
+                message=STR.GRID_UNORDERED,
                 anyway=STR.GRID_SAVE_ANYWAY,
                 keep=STR.GRID_SAVE_CANCEL)
 

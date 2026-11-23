@@ -21,7 +21,7 @@ def idle_hint(doc: Document, image_open: bool) -> str:
         return STR.HINT_AXES_LIMITED if doc.limits else STR.HINT_AXES  # (no need to suggest limits once there is one)
 
     if not rules.grid_ordered(doc.load_line.grid_tangents):
-        return STR.GRID_ORDER_HINT  # (an edited grid voltage broke the order: nothing is calculated)
+        return STR.GRID_UNORDERED  # (an edited grid voltage broke the order)
 
     if rules.operating_misplaced(doc.load_line):
         return STR.GRID_REQUIREMENT  # (the operating point is not between two grid voltage tangents)

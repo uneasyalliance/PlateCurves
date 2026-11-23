@@ -374,7 +374,7 @@ check([p.grid_V for p in h.doc.load_line.grid_tangents] == [0.0, -9.0, -4.0], "k
 check(not grid_rules.grid_ordered(h.doc.load_line.grid_tangents), "now out of order")
 check(small_signal(h.doc.load_line, 150.0) is None, "no small-signal values from tangents out of order")
 check(not operating_params.available(h.doc.load_line), "no operating point by parameters")
-check(idle_hint(h.doc, True) == STR.GRID_ORDER_HINT, "the hint says so")
+check(idle_hint(h.doc, True) == STR.GRID_UNORDERED, "the hint says so")
 check(validate_document(json.loads(json.dumps(Document(
     image_path="/x.png", image_sha256="ab", graph_type=GraphType.TRIODE, axes=cal,
     load_line=h.doc.load_line).to_dict(GRAPH_FILE))), GRAPH_FILE) == [], "such a file still loads")
