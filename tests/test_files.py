@@ -85,7 +85,7 @@ QFileDialog.getSaveFileName = staticmethod(
 QMessageBox.question = staticmethod(lambda *a, **k: asked.append(a[2]) or QMessageBox.answer)
 QFileDialog.result = ""
 assert files.ask_save_path(parent=None, kind=TEMPLATE_FILE, default="d.pcg_tmpl") is None  # cancelled
-assert asked == [(STR.KIND_TEMPLATE_SAVE, "d.pcg_tmpl", STR.KIND_TEMPLATE_FILTER)]
+assert asked == [(STR.DIALOG_SAVE_TEMPLATE, "d.pcg_tmpl", STR.KIND_TEMPLATE_FILTER)]
 QFileDialog.result = os.path.join(tmp, "new")  # the extension is added; a new name needs no question
 asked.clear()
 assert files.ask_save_path(parent=None, kind=GRAPH_FILE, default="") == os.path.join(tmp, "new.pcg") and len(asked) == 1

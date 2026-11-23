@@ -1,8 +1,10 @@
 """Wording that mentions nothing specific to the application's subject (plate curves, load lines, and so on): files,
 windows, menus of any program. "Template" and "graph" count as general here: they only mean a kind of document and
-the document itself. A phrase with any domain term in it belongs in `domain.py`, built from a template here when
-its frame is generic. Phrases are whole strings with {named} fields (filled with `.format(name=...)`), never
-fragments to be glued together. Imports are underscored so that `import *` exports only wording."""
+the document itself (the nouns and dialog titles are NOUN_ and DIALOG_ names; the application's own file kinds, with
+their file extensions, are KIND_ names in `domain.py`). A phrase with any domain term in it belongs in `domain.py`,
+built from a template here when its frame is generic. Phrases are whole strings with {named} fields (filled with
+`.format(name=...)`), never fragments to be glued together. Imports are underscored so that `import *` exports only
+wording."""
 
 # ---- Unicode characters (named here, not written in the wording; the electronics ones are in domain.py)
 U_TIMES = "\u00d7"  # multiplication sign
@@ -40,15 +42,10 @@ MENU_ZOOM_IN = "Zoom In"
 MENU_ZOOM_OUT = "Zoom Out"
 MENU_FIT_TO_WINDOW = "Fit to Window"
 
-# ---- Input devices (the Help menu items, table headings)
+# ---- Input devices and keys (the Help menu items, table headings)
 MOUSE = "Mouse"
 KEYBOARD = "Keyboard"
-
-# ---- Keys
 KEY_CTRL = "Ctrl"
-
-# ---- File dialogs
-FILTER_ALL_FILES = "All files (*)"
 
 # ---- Buttons
 BTN_CANCEL = "Cancel"
@@ -56,17 +53,22 @@ BTN_OK = "OK"
 BTN_DONE = "Done"
 BTN_ACCEPT = "Accept"
 
-# ---- File kinds: images and templates
-KIND_IMAGE_NAME = "image"
-KIND_IMAGE_DESCRIPTION = "an image"
-KIND_IMAGE_FILTER = "Images (*.jpg *.jpeg *.png *.gif *.bmp *.tif *.tiff *.webp)"
-KIND_IMAGE_OPEN = "Import graph image"
-KIND_TEMPLATE_NAME = "template"
-KIND_TEMPLATE_DESCRIPTION = "a template"
-KIND_TEMPLATE_OPEN = "Load graph template"
-KIND_TEMPLATE_SAVE = "Save Graph Template"
+# ---- File types: nouns, filters and dialog titles (the application's own file kinds are in domain.py)
+NOUN_IMAGE = "image"
+NOUN_AN_IMAGE = "an image"
+NOUN_TEMPLATE = "template"
+NOUN_A_TEMPLATE = "a template"
+NOUN_GRAPH = "graph"
+NOUN_A_GRAPH = "a graph"
+FILTER_ALL_FILES = "All files (*)"
+FILTER_IMAGES = "Images (*.jpg *.jpeg *.png *.gif *.bmp *.tif *.tiff *.webp)"
+DIALOG_IMPORT_IMAGE = "Import graph image"
+DIALOG_LOAD_TEMPLATE = "Load graph template"
+DIALOG_SAVE_TEMPLATE = "Save Graph Template"
+DIALOG_OPEN_GRAPH = "Open graph"
+DIALOG_SAVE_GRAPH = "Save Graph"
 
-# ---- Window title
+# ---- Window titles and names
 TITLE_UNTITLED = "(Untitled)"
 TITLE_MODIFIED = " (modified)"
 WINDOW_EMPTY = "(Empty)"
@@ -80,16 +82,19 @@ OPEN_FAILED_DISPLAY = (
         "Could not open {kind}:\n{path}\n\n"
         "Unexpected program error while displaying the file: {error}\n"
         "(in {function}, line {line})")
+OPEN_RECENT_MISSING = "This file no longer exists:\n{path}"
+
+# ---- Reading a file: problems
 FILE_UNREADABLE = "The file could not be read: {detail}"
 FILE_NOT_JSON = "The file is not valid JSON: {detail}"
 FILE_INVALID = "The file is invalid:\n{problems}"
 FILE_PROBLEM_LINE = "  - {problem}"
 FILE_DATA_UNUSABLE = "The file's data could not be used: {detail}"
-PROGRAM_ERROR = "Unexpected program error: {error}\n(in {function}, line {line})"
-OPEN_RECENT_MISSING = "This file no longer exists:\n{path}"
-OPENED = "{kind} opened: {path}"
 
-# ---- The image a file refers to
+# ---- Program errors
+PROGRAM_ERROR = "Unexpected program error: {error}\n(in {function}, line {line})"
+
+# ---- Images
 IMPORT_FAILED_TITLE = "Import failed"
 IMPORT_FAILED = "Could not read the image:\n{detail}"
 IMAGE_NOT_FOUND_TITLE = "Image not found"
@@ -107,8 +112,6 @@ SAVE_FAILED_TITLE = "Save failed"
 SAVE_FAILED = "Could not save {kind}:\n{detail}"
 SAVE_AS = "Save As"  # the dialog title and the Help row
 SAVE_REPLACE_ASK = "{name} already exists.\nDo you want to replace it?"
-SAVED = "Saved: {path}"
-SAVED_TEMPLATE = "Saved as template: {path}"
 
 # ---- Unsaved changes
 UNSAVED_TITLE = "Unsaved changes"
@@ -119,5 +122,8 @@ UNSAVED_ASK_SAVE = "{name} has been modified.\nDo you want to save your changes?
 NUMBER_REQUIRED = "Please enter a decimal number for {name}."
 NUMBER_POSITIVE = "{name} must be greater than zero."
 
-# ---- Other
+# ---- Status messages
+OPENED = "{kind} opened: {path}"
+SAVED = "Saved: {path}"
+SAVED_TEMPLATE = "Saved as template: {path}"
 NO_CHANGE = "No change."

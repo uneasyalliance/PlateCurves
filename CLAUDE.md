@@ -90,7 +90,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   `STR.NAME` (or `STR.function(...)`). `STR` is the one capitalized module name, on purpose: it can't be shadowed by a
   local or parameter called `text`, and it stands out as the lookup of constants. `general.py` = wording with no term of the application's subject ("template" and
   "graph" count as general: they mean the kind of document); `domain.py` = any phrase with a domain term in it;
-  `help.py` = the Help tables. Groups inside a module are labeled with comments, with an "Other" group last. Phrases are
+  `help.py` = the Help tables. Groups inside a module are labeled with comments (a topic of its own gets its own group: the AC load line, the visibility popup, the data readout, ...). The generic nouns and dialog titles of the file types are `NOUN_` / `DIALOG_` / `FILTER_` names in `general.py`; `KIND_` names (the application's file types, with their extensions) are in `domain.py`. Phrases are
   whole strings with {named} fields filled by `.format(name=...)`, never glued fragments; functions that build wording
   (plurals, the limit commands) live in the same module as their strings. A name is unique across the modules, so it
   carries a group prefix in capitals, and an abbreviation or unit symbol in a name keeps the capitalization it is written

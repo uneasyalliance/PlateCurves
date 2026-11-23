@@ -1,7 +1,6 @@
 """Wording specific to the application's subject: plate curves, axes, electrical limits, load lines, operating points,
 grid voltage tangents. Any phrase with a domain term in it belongs here, even if most of it is generic; its generic
-frame may be a template in `general.py`. Groups are labeled with comments; what fits no group goes under "Other" at
-the end.
+frame may be a template in `general.py`. Groups are labeled with comments.
 Phrases are whole strings with {named} fields, never fragments to be glued together."""
 
 from decimal import Decimal as _Decimal
@@ -28,13 +27,17 @@ ABOUT_TEXT = (
         "the result as a re-usable template or a graph.\n\n"
         "Written by Claude, an AI assistant made by Anthropic, using Python and PySide6.")
 
-# ---- File kinds: templates and graphs
+# ---- File kinds: the application's file types (their names, titles and nouns are in general.py)
 KIND_TEMPLATE_FILTER = "Plate Graph Template (*.pcg_tmpl)"
-KIND_GRAPH_NAME = "graph"
-KIND_GRAPH_DESCRIPTION = "a graph"
 KIND_GRAPH_FILTER = "Plate Curve Graph (*.pcg)"
-KIND_GRAPH_OPEN = "Open graph"
-KIND_GRAPH_SAVE = "Save Graph"
+
+# ---- Graph type (triode, pentode)
+GRAPH_TYPE_DIALOG_TITLE = "Type of Graph"
+GRAPH_TYPE_DIALOG_NOTE = "What kind of graph does this image show?"
+GRAPH_TYPE_TITLES = {
+        "triode_plate_curves": "Triode Plate Curves",
+        "pentode_plate_curves": "Pentode Plate Curves"}
+SCREEN_GRID_PROMPT = "Screen Grid Voltage"
 
 # ---- Status line
 MSG_EMPTY = "File > Import graph image to begin, or File > Load graph template."
@@ -58,7 +61,6 @@ LINE_KIND_AC = "AC"
 LINE_DC = f"{LINE_KIND_DC} load line"
 LINE_AC = f"{LINE_KIND_AC} load line"
 LINE_MSG_REMOVED = "{line} removed."
-LABEL_NAME_LINE = "{line} label"
 
 # ---- Load Line menu and right-click menu: the load line
 MENU_LOAD_LINE = "&Load Line"
@@ -75,7 +77,6 @@ MENU_OPERATING_EDIT = "Edit operating point..."
 MENU_OPERATING_SET = "Set operating point"
 MENU_OPERATING_BY_PARAMETERS = "Set operating point by parameters..."
 MENU_OPERATING_REMOVE = "Remove operating point"
-MENU_AC_LOAD = "AC load line..."
 
 # ---- Load Line menu and right-click menu: grid voltage tangents
 MENU_GRID_MARK = "Mark {kind} grid voltage tangents..."
@@ -244,25 +245,15 @@ AXES_LINES = "Axis lines"
 AXES_NUMBERS = "Axis numbers"
 AXES_LABELS = "Axis labels"
 AXES_HIDE_LABELS = "Hide axis labels"
-VISIBILITY_MENU = "Visibility..."
-VISIBILITY_TITLE = "Visibility"
-VIS_ALL = "All"
-VIS_LIMITS = "Electrical limits"
-VIS_LINE = "Line"
-VIS_OPERATING = "Operating point"
-VIS_GRID = "Grid voltage tangents"
-VIS_TANGENTS = "Tangents"
-VIS_INTERPOLATED = "Operating point tangent (interpolated)"
-VIS_GRID_LABELS = "Grid voltage labels"
 AXIS_EDIT = "Edit {name}"
-AXES_LOCKED_TITLE = "Axes Locked"
-AXES_LOCKED_BY_TANGENTS = (
-        "The axes can't be changed while grid voltage tangents are defined.\n"
-        "Remove the grid voltage tangents first (Load Line menu).")
 AXIS_SELECT_NEW = "Select new {name}"
 AXIS_SELECT_NEW_TITLE = "Select new point"
 
 # ---- Axes: prompts, messages and problems
+AXES_LOCKED_TITLE = "Axes Locked"
+AXES_LOCKED_BY_TANGENTS = (
+        "The axes can't be changed while grid voltage tangents are defined.\n"
+        "Remove the grid voltage tangents first (Load Line menu).")
 AXES_PROMPT_ORIGIN = "Define axes (1/3): click the ORIGIN of the graph, where the X and Y axes cross.  Esc cancels."
 AXES_PROMPT_X = (
         "Define axes (2/3): click a point ON THE X AXIS whose Plate Volts value you know "
@@ -295,6 +286,18 @@ AXIS_MSG_MOVED_VALUES = "{name} moved and its values changed.  {warning}"
 AXIS_MSG_NOT_MOVED = "{name} not moved."
 AXIS_MSG_VALUES_CHANGED = "{name} values changed."
 
+# ---- Visibility popup
+VISIBILITY_MENU = "Visibility..."
+VISIBILITY_TITLE = "Visibility"
+VIS_ALL = "All"
+VIS_LIMITS = "Electrical limits"
+VIS_LINE = "Line"
+VIS_OPERATING = "Operating point"
+VIS_GRID = "Grid voltage tangents"
+VIS_TANGENTS = "Tangents"
+VIS_INTERPOLATED = "Operating point tangent (interpolated)"
+VIS_GRID_LABELS = "Grid voltage labels"
+
 # ---- Electrical limits: names (the noun says what it looks like)
 LIMIT_POWER_NAME = "max plate dissipation"
 LIMIT_VOLTAGE_NAME = "max plate voltage"
@@ -325,7 +328,6 @@ LIMIT_OFF_GRAPH_MESSAGE = (
         "Nothing is drawn for a limit that is off the graph, but it is kept and shown in the readout.")
 LIMIT_OFF_GRAPH_ANYWAY = "Set anyway"
 LIMIT_OFF_GRAPH_BACK = "Back"
-LIMIT_LABEL = "{description} label"
 
 
 def limit_description(name: str, noun: str) -> str:
@@ -334,6 +336,8 @@ def limit_description(name: str, noun: str) -> str:
 
 
 # ---- Labels: names, commands, messages
+LABEL_NAME_LINE = "{line} label"
+LIMIT_LABEL = "{description} label"
 LABEL_NAME_X_TITLE = "X axis title"
 LABEL_NAME_Y_TITLE = "Y axis title"
 LABEL_NAME_FREE = "Label"
@@ -388,15 +392,6 @@ OPERATING_TOOLTIP = "Operating point:\n{reading}"
 OPERATING_TOOLTIP_GRID = "\nGrid: {grid}"
 OPERATING_MSG_SET = "Operating point set: {reading}."
 OPERATING_MSG_REMOVED = "Operating point removed."
-MENU_OPERATING_LOCKED = "Operating point (locked by the AC load line)"
-# The AC load line (the load through the coupling capacitor)
-AC_LOAD_TITLE = "Set AC Load Line"
-AC_LOAD_RL = "Load RL ({unit}):"
-AC_LOAD_NOTE = "The load in parallel with Ra through the coupling capacitor, such as the next stage's grid leak."
-AC_LOAD_NOTE_RK = AC_LOAD_NOTE + "\nOK: Rk is bypassed by a capacitor."
-AC_LOAD_UNBYPASSED = "Rk not bypassed"
-AC_LOAD_MSG_SET = "AC load line set: Rac = {rac}."
-AC_LOAD_TAG = "Rac = {rac}"
 OPERATING_MSG_NOT_CHANGED = "Operating point not changed."
 OPERATING_PARAMS_TITLE = "Set Operating Point"
 OPERATING_PARAMS_NOTE = "Change one of the boxes; the others follow (the grid voltage has to be below zero)."
@@ -406,8 +401,15 @@ OPERATING_PARAM_RANGE = "{low} to {high}"
 OPERATING_GRID_NEGATIVE = "The grid voltage of the operating point has to be below zero volts."
 OPERATING_PARAM_OUTSIDE = "Outside the grid tangents. This line allows {range}."
 
-# ---- Grid voltage tangents: messages
-GRID_MSG_REMOVED = "Grid voltage tangents removed."
+# ---- The AC load line: menus, dialog, messages
+MENU_AC_LOAD = "AC load line..."
+MENU_OPERATING_LOCKED = "Operating point (locked by the AC load line)"
+AC_LOAD_TITLE = "Set AC Load Line"
+AC_LOAD_RL = "Load RL ({unit}):"
+AC_LOAD_NOTE = "The load in parallel with Ra through the coupling capacitor, such as the next stage's grid leak."
+AC_LOAD_NOTE_RK = AC_LOAD_NOTE + "\nOK: Rk is bypassed by a capacitor."
+AC_LOAD_UNBYPASSED = "Rk not bypassed"
+AC_LOAD_MSG_SET = "AC load line set: Rac = {rac}."
 
 # ---- Grid voltage tangents: popup and prompts
 GRID_POPUP_TITLE = "Grid Tangent"
@@ -431,10 +433,12 @@ GRID_WARN_NEITHER = "The line has been neither moved nor turned to be tangent to
 GRID_ACCEPT_ANYWAY = "Accept anyway"
 GRID_KEEP_ADJUSTING = "Keep adjusting"
 
-# ---- Grid voltage tangents: the allowed grid voltages and the order of the points
+# ---- Grid voltage tangents: the allowed grid voltages
 GRID_RANGE_BETWEEN = "Must be between {above} and {below}."
 GRID_RANGE_BELOW = "Must be below {above}."
 GRID_RANGE_ABOVE = "Must be above {below}."
+
+# ---- Grid voltage tangents: out of order grid voltages (editing, saving, the hint)
 GRID_ORDER_PLATE = "the plate voltages must increase"
 GRID_ORDER_GRID = "the grid voltages must decrease as the plate voltages increase"
 GRID_SAVE_TITLE = "Save With Tangents Out of Order"
@@ -447,6 +451,7 @@ GRID_EDIT_KEEP = "Keep it"
 GRID_EDIT_AGAIN = "Edit again"
 
 # ---- Grid voltage tangents: messages
+GRID_MSG_REMOVED = "Grid voltage tangents removed."
 GRID_MSG_CANCELLED = "Grid voltage tangent marking cancelled."
 GRID_MSG_GAUGE_RESET = "The line is back at its first place."
 GRID_MSG_TAKEN_BACK = "The last grid voltage tangent was taken back. Adjust it, or press Esc to reset the line."
@@ -462,7 +467,6 @@ GRID_MSG_ADJUSTED = "Grid voltage tangent adjusted."
 GRID_MSG_VOLTAGE_EDITED = "Grid voltage changed."
 GRID_MSG_ADDED = "Grid voltage tangent added."
 GRID_MSG_REMOVED_ONE = "Grid voltage tangent removed."
-
 
 # ---- Grid voltage tangents: the control panel
 GRID_PANEL_HELP_MARK = (
@@ -484,9 +488,8 @@ GRID_PANEL_ROW_PANEL = "Panel"
 GRID_PANEL_ROW_KEYS = "Keys"
 GRID_PANEL_POINTS = "Points marked: {count}"
 
-# ---- Load line: readings and labels drawn on the graph
+# ---- Data readout of the side panel: headings and rows
 POINT_READING = "{volts},  {ma}"  # a point on the graph, and the operating point
-# The data readout of the side panel
 READOUT_HEADING_LIMITS = "Electrical Limits"
 READOUT_HEADING_DC_LOAD_LINE = "DC Load Line"
 READOUT_HEADING_OPERATING = "Operating Point"
@@ -507,66 +510,11 @@ READOUT_Zout = "Zout"
 READOUT_SMALL_SIGNAL_GAIN = "Small-signal gain"
 READOUT_SWING_GAIN = "Swing gain"
 READOUT_UNAVAILABLE = _U_EM_DASH
-READOUT_HEADING_AC_LOAD = "AC Load Line"
-READOUT_AC_RL = "RL"
-READOUT_AC_RK = "Rk bypassed"
-READOUT_AC_RAC = "AC load"
-READOUT_AC_ZERO_V = "Ib at Eb = 0"
-READOUT_AC_PEAK = "Peak swing"
-READOUT_AC_GAIN = "Loaded gain"
 READOUT_YES = "yes"
 READOUT_NO = "no"
-READOUT_AC_PEAK_VALUE = f"{_U_PLUS_MINUS}{{volts}} ({_U_PLUS_MINUS}{{ma}})"
-# The explanations behind the info icons of the readout: what the value is, then its formula (after the line break);
-# the "numbers" version is the formula with the graph's values filled in (shown when they can all be calculated)
-READOUT_INFO_AC_RL = (
-        "The load in parallel with Ra through the coupling capacitor, as entered when the AC load line was set.")
-READOUT_INFO_AC_RK = (
-        "Whether the cathode resistor is bypassed by a capacitor, as entered. If it is not, it adds to Rac (and, in "
-        "the gain, to the feedback).")
-READOUT_INFO_AC_RAC = (
-        "The AC resistance of the plate circuit (Rac in the formulas): the load the signal current sees. The AC load "
-        "line goes through the operating point with the slope -1 / Rac.\n"
-        "Rac = {formula}")
-READOUT_INFO_AC_RAC_NUMBERS = "Rac = {numbers} = {rac}"
-AC_FORMULA_PARALLEL = f"Ra {_U_TIMES} RL / (Ra + RL)"
-AC_FORMULA_PLUS_RK = " + Rk"
-AC_NUMBERS_PARALLEL = f"{{ra}} {_U_TIMES} {{rl}} / ({{ra}} + {{rl}})"
-AC_NUMBERS_LOAD = "{rl}"
-AC_NUMBERS_PLUS_RK = " + {rk}"
-READOUT_INFO_AC_ZERO_V = (
-        "The plate current where the AC load line reaches zero plate voltage: the bottom of the swing.\n"
-        "Ib(Eb = 0) = Ib + Eb / Rac")
-READOUT_INFO_AC_ZERO_V_NUMBERS = "Ib(Eb = 0) = {ib} + {eb} / {rac} = {current}"
-READOUT_INFO_AC_PEAK = (
-        "The largest symmetric swing of the plate voltage before the current is cut off or the plate voltage reaches "
-        "zero, and the plate current swing that goes with it. An upper bound: the knee of the curves and grid "
-        "current limit the swing sooner.\n"
-        f"peak = min(Eb, Ib {_U_TIMES} Rac), and peak / Rac in current")
-READOUT_INFO_AC_PEAK_NUMBERS = (
-        f"peak = min({{eb}}, {{ib}} {_U_TIMES} {{rac}}) = {{peak}}, {{peak}} / {{rac}} = {{peak_ma}}")
-READOUT_INFO_AC_GAIN = (
-        "The small-signal gain with the AC load: the plate sees R = Ra in parallel with RL, in place of Ra alone. "
-        "Only available when the unloaded gain is.\n"
-        f"A = -gm {_U_TIMES} (rp in parallel with R)")
-READOUT_INFO_AC_GAIN_UNBYPASSED = (
-        "The small-signal gain with the AC load and an Rk that is not bypassed: the plate sees R = Ra in parallel "
-        "with RL, and Rk feeds back. Only available when the unloaded gain is.\n"
-        f"A = -{U_MU} {_U_TIMES} R / (rp + R + ({U_MU} + 1) {_U_TIMES} Rk)")
-READOUT_INFO_AC_GAIN_NUMBERS = f"A = -{{gm}} {_U_TIMES} ({{rp}} in parallel with {{r}}) = {{gain}}"
-READOUT_INFO_AC_GAIN_UNBYPASSED_NUMBERS = (
-        f"A = -{{mu}} {_U_TIMES} {{r}} / ({{rp}} + {{r}} + ({{mu}} + 1) {_U_TIMES} {{rk}}) = {{gain}}")
-READOUT_INFO_AC_GAIN_PENTODE = (
-        "The small-signal gain with the AC load, for a pentode the usual approximation (the plate resistance taken as "
-        "very large): the plate sees R = Ra in parallel with RL.\n"
-        f"A = -gm {_U_TIMES} R")
-READOUT_INFO_AC_GAIN_PENTODE_NUMBERS = f"A = -{{gm}} {_U_TIMES} {{r}} = {{gain}}"
-READOUT_INFO_AC_GAIN_PENTODE_UNBYPASSED = (
-        "The small-signal gain with the AC load, for a pentode the usual approximation (the plate resistance taken as "
-        "very large), and an Rk that is not bypassed: the plate sees R = Ra in parallel with RL, and Rk feeds back.\n"
-        f"A = -gm {_U_TIMES} R / (1 + gm {_U_TIMES} Rk)")
-READOUT_INFO_AC_GAIN_PENTODE_UNBYPASSED_NUMBERS = (
-        f"A = -{{gm}} {_U_TIMES} {{r}} / (1 + {{gm}} {_U_TIMES} {{rk}}) = {{gain}}")
+READOUT_Ec2 = "Ec2"
+
+# ---- Data readout of the side panel: the explanations (the info popups)
 READOUT_INFO_LIMIT = "The {name} you entered. It is marked on the graph as a {noun}."
 READOUT_INFO_Ra = "The load resistor, as entered when the load line was drawn. It sets the slope of the load line."
 READOUT_INFO_Rk_LINE = (
@@ -644,6 +592,70 @@ READOUT_INFO_SWING_GAIN = (
         "a badly placed tangent or strongly curved characteristics.\n"
         "A = (Eb2 - Eb1) / (Ec2 - Ec1)")
 READOUT_INFO_SWING_GAIN_NUMBERS = "A = ({eb_second} - {eb_first}) / ({ec_second} - {ec_first_after}) = {gain}"
+READOUT_INFO_Ec2 = "The screen grid voltage, as entered when the graph image was imported."
+
+# ---- Data readout of the side panel: the AC load line
+READOUT_HEADING_AC_LOAD = "AC Load Line"
+READOUT_AC_RL = "RL"
+READOUT_AC_RK = "Rk bypassed"
+READOUT_AC_RAC = "AC load"
+READOUT_AC_ZERO_V = "Ib at Eb = 0"
+READOUT_AC_PEAK = "Peak swing"
+READOUT_AC_GAIN = "Loaded gain"
+READOUT_AC_PEAK_VALUE = f"{_U_PLUS_MINUS}{{volts}} ({_U_PLUS_MINUS}{{ma}})"
+# The explanations behind the info icons of the readout: what the value is, then its formula (after the line break);
+# the "numbers" version is the formula with the graph's values filled in (shown when they can all be calculated)
+READOUT_INFO_AC_RL = (
+        "The load in parallel with Ra through the coupling capacitor, as entered when the AC load line was set.")
+READOUT_INFO_AC_RK = (
+        "Whether the cathode resistor is bypassed by a capacitor, as entered. If it is not, it adds to Rac (and, in "
+        "the gain, to the feedback).")
+READOUT_INFO_AC_RAC = (
+        "The AC resistance of the plate circuit (Rac in the formulas): the load the signal current sees. The AC load "
+        "line goes through the operating point with the slope -1 / Rac.\n"
+        "Rac = {formula}")
+READOUT_INFO_AC_RAC_NUMBERS = "Rac = {numbers} = {rac}"
+AC_FORMULA_PARALLEL = f"Ra {_U_TIMES} RL / (Ra + RL)"
+AC_FORMULA_PLUS_RK = " + Rk"
+AC_NUMBERS_PARALLEL = f"{{ra}} {_U_TIMES} {{rl}} / ({{ra}} + {{rl}})"
+AC_NUMBERS_LOAD = "{rl}"
+AC_NUMBERS_PLUS_RK = " + {rk}"
+READOUT_INFO_AC_ZERO_V = (
+        "The plate current where the AC load line reaches zero plate voltage: the bottom of the swing.\n"
+        "Ib(Eb = 0) = Ib + Eb / Rac")
+READOUT_INFO_AC_ZERO_V_NUMBERS = "Ib(Eb = 0) = {ib} + {eb} / {rac} = {current}"
+READOUT_INFO_AC_PEAK = (
+        "The largest symmetric swing of the plate voltage before the current is cut off or the plate voltage reaches "
+        "zero, and the plate current swing that goes with it. An upper bound: the knee of the curves and grid "
+        "current limit the swing sooner.\n"
+        f"peak = min(Eb, Ib {_U_TIMES} Rac), and peak / Rac in current")
+READOUT_INFO_AC_PEAK_NUMBERS = (
+        f"peak = min({{eb}}, {{ib}} {_U_TIMES} {{rac}}) = {{peak}}, {{peak}} / {{rac}} = {{peak_ma}}")
+READOUT_INFO_AC_GAIN = (
+        "The small-signal gain with the AC load: the plate sees R = Ra in parallel with RL, in place of Ra alone. "
+        "Only available when the unloaded gain is.\n"
+        f"A = -gm {_U_TIMES} (rp in parallel with R)")
+READOUT_INFO_AC_GAIN_UNBYPASSED = (
+        "The small-signal gain with the AC load and an Rk that is not bypassed: the plate sees R = Ra in parallel "
+        "with RL, and Rk feeds back. Only available when the unloaded gain is.\n"
+        f"A = -{U_MU} {_U_TIMES} R / (rp + R + ({U_MU} + 1) {_U_TIMES} Rk)")
+READOUT_INFO_AC_GAIN_NUMBERS = f"A = -{{gm}} {_U_TIMES} ({{rp}} in parallel with {{r}}) = {{gain}}"
+READOUT_INFO_AC_GAIN_UNBYPASSED_NUMBERS = (
+        f"A = -{{mu}} {_U_TIMES} {{r}} / ({{rp}} + {{r}} + ({{mu}} + 1) {_U_TIMES} {{rk}}) = {{gain}}")
+READOUT_INFO_AC_GAIN_PENTODE = (
+        "The small-signal gain with the AC load, for a pentode the usual approximation (the plate resistance taken as "
+        "very large): the plate sees R = Ra in parallel with RL.\n"
+        f"A = -gm {_U_TIMES} R")
+READOUT_INFO_AC_GAIN_PENTODE_NUMBERS = f"A = -{{gm}} {_U_TIMES} {{r}} = {{gain}}"
+READOUT_INFO_AC_GAIN_PENTODE_UNBYPASSED = (
+        "The small-signal gain with the AC load, for a pentode the usual approximation (the plate resistance taken as "
+        "very large), and an Rk that is not bypassed: the plate sees R = Ra in parallel with RL, and Rk feeds back.\n"
+        f"A = -gm {_U_TIMES} R / (1 + gm {_U_TIMES} Rk)")
+READOUT_INFO_AC_GAIN_PENTODE_UNBYPASSED_NUMBERS = (
+        f"A = -{{gm}} {_U_TIMES} {{r}} / (1 + {{gm}} {_U_TIMES} {{rk}}) = {{gain}}")
+
+# ---- Tags drawn on the graph
+AC_LOAD_TAG = "Rac = {rac}"
 LOAD_LINE_TAG_RESISTOR = "Ra = {ra}"
 LOAD_LINE_TAG_RK = "Ra = {ra}\nRk = {rk}"
 LOAD_LINE_TAG_CURRENT = "Ip = {current}"
@@ -651,7 +663,7 @@ LIMIT_TAG_POWER = "{watts} max"
 LIMIT_TAG_VOLTAGE = "{volts} max"
 LIMIT_TAG_CURRENT = "{ma} max"
 
-# ---- File problems: shown when a file can't be used (the names in them are the file's own keys)
+# ---- File problems: shown when a file can't be used (the names in them are the file's own keys): the file itself
 FILE_NOT_JSON_OBJECT = "the file does not contain a JSON object"
 FILE_WRONG_FORMAT = "wrong file format: format is {fmt!r}, expected {expected!r}"
 FILE_WRONG_KIND = (
@@ -663,12 +675,19 @@ FILE_NOT_NUMBERS = "{label}: these values must be numbers: {items}"
 FILE_IMAGE_DATA = "contains image data ({items}); the image must be referred to by image_path and image_sha256 instead"
 FILE_IMAGE_PATH = "image_path must be a non-empty text value"
 FILE_IMAGE_SHA = "image_sha256 must be a text value"
-FILE_NO_AXES = "the file has no axis definitions"
 FILE_NOT_OBJECT = "{label} must be an object"
 FILE_NOT_OBJECT_OR_NULL = "{label} must be an object or null"
 FILE_NOT_TRUE_FALSE = "{label} must be true or false"
+FILE_UNKNOWN_VISIBILITY = "{label}: unknown visibility {value!r}"
+FILE_GRAPH_TYPE = "graph_type must be one of: {allowed}"
+FILE_SCREEN_GRID_NEEDED = "screen_grid_V must be a positive number for {kind}"
+FILE_SCREEN_GRID_NOT_ALLOWED = "screen_grid_V is not allowed for {kind}"
+
+# ---- File problems: the axes
+FILE_NO_AXES = "the file has no axis definitions"
 FILE_AXES_FIELD = "axes: {key}"
-FILE_LOAD_LINE_FIELD = "load_line: {key}"
+
+# ---- File problems: the labels
 FILE_DX_DY = "{label}: dx and dy must be finite"
 FILE_LABEL_ITEM = "labels[{index}]"
 FILE_LABELS_LIST = "labels must be a list"
@@ -676,36 +695,28 @@ FILE_LABEL_OBJECT = "labels[{index}] must be an object"
 FILE_LABEL_TEXT = "labels[{index}]: text must be a non-empty text value"
 FILE_LABEL_POSITION = "labels[{index}]: x and y must be finite numbers"
 FILE_UNKNOWN_BACKGROUND = "{label}: unknown background {value!r}"
-FILE_UNKNOWN_VISIBILITY = "{label}: unknown visibility {value!r}"
+
+# ---- File problems: the load line
+FILE_LOAD_LINE_FIELD = "load_line: {key}"
 FILE_LOAD_LINE_KIND = "load_line: unknown kind {kind!r} (expected 'resistor' or 'current')"
 FILE_RA_POSITIVE = "load_line: ra_kohm must be greater than zero"
 FILE_OPERATING_TYPE = "load_line: operating_point_plate_V must be a number or null"
 FILE_OPERATING_WITH_RK = "load_line: operating_point_plate_V does not belong with a cathode resistor (it is calculated)"
+FILE_OPERATING_OFF = "load_line: the operating point is not on the load line"
+FILE_RK_RESISTOR_ONLY = "load_line: rk_kohm only belongs to a resistor load line"
+FILE_RK_POSITIVE = "load_line: rk_kohm must be a number above zero"
+FILE_LOAD_LINE_OFF_GRAPH = "load_line: the load line is completely off the graph"
+
+# ---- File problems: the AC load line
 FILE_AC_LOAD_LINE = "load_line ac_load_line"
 FILE_AC_LOAD_FIELD = "load_line ac_load_line: {key}"
 FILE_AC_RL_POSITIVE = "load_line ac_load_line: rl_kohm must be a number above zero"
 FILE_AC_NEEDS_OPERATING = "load_line ac_load_line: needs an operating point"
-FILE_OPERATING_OFF = "load_line: the operating point is not on the load line"
+
+# ---- File problems: the grid voltage tangents
 FILE_TANGENT_AT = "{where} grid_tangents[{index}]"
 FILE_TANGENTS_LIST = "{where}: grid_tangents must be a list"
 FILE_TANGENT_OBJECT = "{where}: grid_tangents[{index}] must be an object"
 FILE_TANGENT_FINITE = "{where} grid_tangents[{index}]: must be finite numbers: {items}"
 FILE_TANGENT_OFF = "{where}: a grid voltage tangent is not on the load line"
 FILE_TANGENT_ORDER = "{where}: grid_tangents: {order}"
-FILE_RK_RESISTOR_ONLY = "load_line: rk_kohm only belongs to a resistor load line"
-FILE_RK_POSITIVE = "load_line: rk_kohm must be a number above zero"
-FILE_LOAD_LINE_OFF_GRAPH = "load_line: the load line is completely off the graph"
-
-
-FILE_GRAPH_TYPE = "graph_type must be one of: {allowed}"
-
-GRAPH_TYPE_DIALOG_TITLE = "Type of Graph"
-GRAPH_TYPE_DIALOG_NOTE = "What kind of graph does this image show?"
-GRAPH_TYPE_TITLES = {
-        "triode_plate_curves": "Triode Plate Curves",
-        "pentode_plate_curves": "Pentode Plate Curves"}
-FILE_SCREEN_GRID_NEEDED = "screen_grid_V must be a positive number for {kind}"
-FILE_SCREEN_GRID_NOT_ALLOWED = "screen_grid_V is not allowed for {kind}"
-SCREEN_GRID_PROMPT = "Screen Grid Voltage"
-READOUT_Ec2 = "Ec2"
-READOUT_INFO_Ec2 = "The screen grid voltage, as entered when the graph image was imported."
