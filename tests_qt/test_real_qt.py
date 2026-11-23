@@ -19,11 +19,11 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tests"))
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QSettings, Qt, QTimer  # noqa: E402
-from PySide6.QtGui import QColor, QEnterEvent, QImage, QWheelEvent  # noqa: E402
+from PySide6.QtGui import QColor, QEnterEvent, QFocusEvent, QImage, QWheelEvent  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import (  # noqa: E402
     QApplication, QCheckBox, QDialogButtonBox, QGraphicsEllipseItem, QGraphicsRectItem, QGraphicsSimpleTextItem, QLabel,
-    QLineEdit, QMenu, QMessageBox, QPushButton,
+    QGridLayout, QLineEdit, QMenu, QMessageBox, QPushButton,
     QRadioButton)
 
 from helpers import limit_text  # noqa: E402
@@ -571,11 +571,12 @@ assert popup.sizeHint().width() < 2 * limit, popup.sizeHint()
 assert note_widget.heightForWidth(limit) >= 2 * note_widget.fontMetrics().height(), "the long note takes several lines"
 short_popup, _form = dialogs.new_popup(parent=win, title="t", note=STR.GRAPH_TYPE_DIALOG_NOTE)
 assert not short_popup.findChildren(QLabel)[0].wordWrap(), "a short note is left on one line"
-assert dialogs.note_label(STR.DIST_NOTE).wordWrap(), "the distortion note wraps"
 print("popup notes: ok")
 
-# the distortion test level popup: radio buttons, a number box, the conversions under it, "Use default"
+# the distortion test level popup: four boxes, the input's at the left and the output's at the right; typing in one
+# fills the others
 from pcg.core.signal_level import LevelKind, LevelSide, SignalLevel  # noqa: E402
+from pcg.presentation.distortion_data import LevelBoxes  # noqa: E402
 from pcg.ui.level_dialog import ask_signal_level  # noqa: E402
 from pcg.ui.style import WARNING_STYLE  # noqa: E402
 
@@ -583,34 +584,54 @@ described = []
 
 
 def describe_level(level):
+    """A stand-in for the estimate: the boxes always come to 1 to 4, and a level of 10 or more is a warning."""
     described.append(level)
-    return f"seen {level.value}", level.value >= 10  # (a level of 10 or more is a warning)
+    return LevelBoxes(texts=("1", "2", "3", "4"), warning=f"seen {level.value}" if level.value >= 10 else "")
+
+
+def level_boxes_of(dlg):
+    return dlg.findChildren(QLineEdit)  # (input peak, input RMS, output peak, output RMS)
+
+
+def warning_text(dlg):
+    return [label for label in dlg.findChildren(QLabel) if label.styleSheet() == WARNING_STYLE][0].text()
 
 
 def set_level_and_accept():
     dlg = QApplication.activeModalWidget()
-    edit = dlg.findChildren(QLineEdit)[0]
-    radios = dlg.findChildren(QRadioButton)  # Input, Output, Peak, RMS
+    edits = level_boxes_of(dlg)
     ok = dlg.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Ok)
-    assert edit.text() == "5" and radios[1].isChecked() and radios[2].isChecked() and ok.isEnabled()
-    edit.setText("20")
-    assert ok.isEnabled(), "a warning does not refuse the level"
-    labels = dlg.findChildren(QLabel)
-    assert any(label.text() == "seen 20.0" and label.styleSheet() == WARNING_STYLE for label in labels)
-    edit.setText("")
-    assert not ok.isEnabled(), "no number: refused"
-    edit.setText("9")
-    assert any(label.text() == "seen 9.0" and label.styleSheet() == "" for label in dlg.findChildren(QLabel))
-    edit.setText("2")
-    radios[3].click()
-    assert ok.isEnabled() and described[-1] == SignalLevel(LevelSide.OUTPUT, LevelKind.RMS, 2.0)
+    grid = dlg.findChildren(QGridLayout)[0]
+    places = [grid.getItemPosition(grid.indexOf(edit))[:2] for edit in edits]
+    assert places == [(1, 1), (2, 1), (1, 2), (2, 2)], places  # (input at the left, output at the right)
+    assert [edit.text() for edit in edits] == ["1", "2", "3", "4"] and ok.isEnabled(), "the level in use"
+    edits[2].setText("20")
+    assert all(edit.isEnabled() for edit in edits), "the other boxes stay enabled"
+    assert warning_text(dlg) == "seen 20.0" and ok.isEnabled(), "a warning does not refuse the level"
+    assert described[-1] == SignalLevel(LevelSide.OUTPUT, LevelKind.PEAK, 20.0)
+    edits[2].setText("")
+    assert all(edit.isEnabled() for edit in edits) and warning_text(dlg) == "", "cleared: the others are back"
+    edits[1].setText("3")
+    assert described[-1] == SignalLevel(LevelSide.INPUT, LevelKind.RMS, 3.0) and warning_text(dlg) == ""
+    edits[0].setText("7")  # another box: it is the one the others are calculated from now
+    assert described[-1] == SignalLevel(LevelSide.INPUT, LevelKind.PEAK, 7.0)
+    assert [edit.text() for edit in edits] == ["7", "2", "3", "4"], "the box typed in first is calculated again"
+    edits[1].setText("3")
+    edits[1].setText("")  # cleared and left: the box shows what the level in use gives again
+    assert edits[1].text() == "" and [edit.text() for edit in (edits[0], edits[2], edits[3])] == ["1", "3", "4"]
+    QApplication.sendEvent(edits[1], QFocusEvent(QEvent.Type.FocusOut))
+    assert [edit.text() for edit in edits] == ["1", "2", "3", "4"], [edit.text() for edit in edits]
+    edits[3].setText("")  # (another box this time, left by moving to the next)
+    QApplication.sendEvent(edits[3], QFocusEvent(QEvent.Type.FocusOut))
+    assert edits[3].text() == "4"
+    edits[1].setText("3")
     ok.click()
 
 
 QTimer.singleShot(0, set_level_and_accept)
 start_level = SignalLevel(LevelSide.OUTPUT, LevelKind.PEAK, 5.0)
 level_answer = ask_signal_level(parent=win, title="t", note="n", start=start_level, describe=describe_level)
-assert level_answer is not None and level_answer.level == SignalLevel(LevelSide.OUTPUT, LevelKind.RMS, 2.0)
+assert level_answer is not None and level_answer.level == SignalLevel(LevelSide.INPUT, LevelKind.RMS, 3.0)
 
 
 def remove_level():
@@ -621,6 +642,16 @@ def remove_level():
 QTimer.singleShot(0, remove_level)
 default_answer = ask_signal_level(parent=win, title="t", note="n", start=start_level, describe=describe_level)
 assert default_answer is not None and default_answer.level is None
+
+
+def unchanged():
+    dlg = QApplication.activeModalWidget()
+    dlg.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Ok).click()
+
+
+QTimer.singleShot(0, unchanged)
+same = ask_signal_level(parent=win, title="t", note="n", start=start_level, describe=describe_level)
+assert same is not None and same.level == start_level, "OK without a change gives the level in use"
 QTimer.singleShot(0, lambda: QApplication.activeModalWidget().reject())
 assert ask_signal_level(parent=win, title="t", note="n", start=start_level, describe=describe_level) is None
 
@@ -629,8 +660,14 @@ def empty_start():
     dlg = QApplication.activeModalWidget()
     ok = dlg.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Ok)
     texts = [b.text() for b in dlg.findChildren(QPushButton)]
-    assert dlg.findChildren(QLineEdit)[0].text() == "" and not ok.isEnabled()
+    edits = level_boxes_of(dlg)
+    assert [edit.text() for edit in edits] == ["", "", "", ""] and not ok.isEnabled()
     assert STR.DIST_REMOVE_BUTTON not in texts  # (nothing to remove)
+    edits[0].setText("0")
+    assert not ok.isEnabled(), "zero is no level"
+    edits[0].setText("2")
+    assert ok.isEnabled() and described[-1] == SignalLevel(LevelSide.INPUT, LevelKind.PEAK, 2.0)
+    assert [edit.text() for edit in edits[1:]] == ["2", "3", "4"], "the others show what it comes to"
     dlg.reject()
 
 

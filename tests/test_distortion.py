@@ -209,12 +209,27 @@ rows = readout(five)[STR.READOUT_HEADING_DISTORTION]
 check(rows == {STR.READOUT_DIST_LEVEL: STR.READOUT_DIST_TOO_LARGE}, f"too large: only the reason ({rows})")
 check(list(readout_info(five)) .count(STR.READOUT_DIST_LEVEL) == 1 and "100 V pk" in readout_info(five)[
         STR.READOUT_DIST_LEVEL], "and its explanation")
-text, warned = distortion_data.dialog_text(distortion_estimate(five))
-check(warned and STR.DIST_TOO_LARGE_WARNING.split("{")[0] in text, "the popup warns (and allows it)")
-text, warned = distortion_data.dialog_text(
-    distortion_estimate(five, level=SignalLevel(LevelSide.OUTPUT, LevelKind.PEAK, 5.0)))
-check(not warned and text.splitlines()[1].startswith("Output: 5 V pk"), f"the popup shows the conversions: {text!r}")
-check(distortion_data.dialog_text(None) == ("", False), "nothing to show")
+boxes = distortion_data.level_boxes(distortion_estimate(five))
+check(boxes.warning.startswith(STR.DIST_TOO_LARGE_WARNING.split("{")[0]), "the popup warns (and allows it)")
+check(boxes.texts == ("100", "70.7", "", ""), f"an input beyond the limits: no output boxes {boxes.texts}")
+output_5 = distortion_estimate(five, level=SignalLevel(LevelSide.OUTPUT, LevelKind.PEAK, 5.0))
+boxes = distortion_data.level_boxes(output_5)
+check(not boxes.warning and boxes.texts[2:] == ("5", "3.54"), f"the typed output level stays: {boxes.texts}")
+check(boxes.texts[:2] == (STR.significant(output_5.distortion.input_peak_V),
+                          STR.significant(output_5.distortion.input_peak_V / math.sqrt(2))),
+      f"the input boxes show what it needs: {boxes.texts}")
+output_500 = distortion_estimate(five, level=SignalLevel(LevelSide.OUTPUT, LevelKind.RMS, 500.0))
+boxes = distortion_data.level_boxes(output_500)
+check(boxes.warning and boxes.texts == ("", "", "707", "500"), f"an output beyond the limits: no input {boxes.texts}")
+input_rms = distortion_estimate(five, level=SignalLevel(LevelSide.INPUT, LevelKind.RMS, 1.0))
+boxes = distortion_data.level_boxes(input_rms)
+check(not boxes.warning and boxes.texts[:2] == ("1.41", "1"), f"input RMS: {boxes.texts}")
+check(distortion_data.level_boxes(None) == distortion_data.LevelBoxes(texts=("", "", "", ""), warning=""), "nothing")
+for index in range(4):
+    again = distortion_data.level_in_box(index, 2.0)
+    check(distortion_data.box_index(again) == index and again.value == 2.0, f"box {index} and its level agree")
+check(distortion_data.level_in_box(1, 2.0) == SignalLevel(LevelSide.INPUT, LevelKind.RMS, 2.0), "box 1: input RMS")
+check(distortion_data.level_in_box(2, 2.0) == SignalLevel(LevelSide.OUTPUT, LevelKind.PEAK, 2.0), "box 2: output peak")
 
 check(distortion_estimate(Document(axes=cal, load_line=line_with([]), distortion_level=TEST_LEVEL)) is None,
       "no tangents")
@@ -283,8 +298,8 @@ check(not make_host(load_line=LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)).m
 host.mode.set_distortion_level()
 check(len(asked) == 1 and host.doc.distortion_level is None and not host.status, "cancelled: nothing changes")
 check(asked[0]["start"] is None, "no level yet: the popup starts empty")
-text, warned = asked[0]["describe"](SignalLevel(LevelSide.INPUT, LevelKind.PEAK, 1.0))
-check(not warned and text.startswith("Input: 1 V pk"), f"the describe function: {text!r}")
+boxes = asked[0]["describe"](SignalLevel(LevelSide.INPUT, LevelKind.PEAK, 1.0))
+check(not boxes.warning and boxes.texts[:2] == ("1", "0.707"), f"the describe function: {boxes}")
 new_level = SignalLevel(LevelSide.INPUT, LevelKind.RMS, 1.0)
 reply[0] = LevelAnswer(level=new_level)
 host.mode.set_distortion_level()

@@ -37,13 +37,19 @@ through and how to get more harmonics. `graph_data.distortion_estimate(doc, prev
 is made (the groups, the explanations and the popup all use it; `level` tries another level than the document's).
 
 Setting the level: Load Line > "Distortion test level..." (`LoadLineTool.ask_distortion_level`, enabled by
-`MenuState.set_distortion_level` = `distortion_available()`). The popup (`pcg/ui/level_dialog.ask_signal_level`) has radio
-buttons Input/Output and Peak/RMS, one number box (at most 3 significant figures, like all number boxes) and, under it,
-the level at the input and at the output as it is typed (`distortion_data.dialog_text`), or in red the warning that it is
-beyond the swing limits; OK is refused only while the box holds no number above zero (a level beyond the limits can be set:
-`docs/warnings.md`). It starts from the level in use, or empty (Output, Peak) when there is none; "Remove level" (only
-when there is one) removes it. A change gets a status message (it changes the data of the graph); cancelling or the
-same level again changes nothing. The level is saved in the file as `distortion_level` (`docs/file_formats.md`).
+`MenuState.set_distortion_level` = `distortion_available()`). The popup (`pcg/ui/level_dialog.ask_signal_level`) is an
+instruction ("Enter the test level in any one box. The others are calculated from it.") over four number boxes (at most
+3 significant figures, like all number boxes) in two columns: the input's peak and RMS at the left, the output's at the
+right (`distortion_data.box_index`: 0 input peak, 1 input RMS, 2 output peak, 3 output RMS). Typing in one makes it THE
+box (the one typed in last; all four stay enabled, so any can be typed in next): the other three show what the number comes to (`distortion_data.level_boxes(estimate)`: the
+four texts and a warning); they come back to their starting texts when the box is cleared or changed back. The box typed in keeps its text while it has the focus; when it loses the focus (`_FocusLeft`) it is filled in like the others, so a cleared box that is left shows its value again. The output
+is the peak of the fundamental, as everywhere here. Beyond the swing limits the level is still accepted: the warning
+(`DIST_TOO_LARGE_WARNING`, red, under the boxes) gives the largest levels, and only what is known is filled in (an input
+level gives no output boxes, an output level no input boxes; `docs/warnings.md`). OK is refused only while no box holds a
+number above zero (a popup opened on a level and left unchanged returns that level). The boxes start with the level in
+use (all four filled in), or empty when there is none; "Remove level" (only when there is one) removes it. A change
+gets a status message (it changes the data of the graph); cancelling or the same level again changes nothing.
+The level is saved in the file as `distortion_level` (`docs/file_formats.md`).
 
 Tests: `tests/test_distortion.py` (a made-up fourth degree curve with hand-calculated harmonics, an ideal triode that has
 none, the levels, the readout, the file, the command with a fake popup); the popup itself is in `tests_qt/test_real_qt.py`.

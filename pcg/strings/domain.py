@@ -759,19 +759,16 @@ READOUT_INFO_GRID_CURRENT = (
 
 # ---- Distortion test level (the popup, the status messages)
 DIST_TITLE = "Distortion test level"
-DIST_NOTE = (
-        "The sine wave the distortion is estimated for: give its level at the input or at the output, as a peak or an "
-        "RMS value. What it comes to at the input and the output is shown as you type.")
+DIST_NOTE = "Enter the test level in any one box. The others are calculated from it."
 DIST_SIDE_INPUT = "Input"
 DIST_SIDE_OUTPUT = "Output"
 DIST_KIND_PEAK = "Peak"
 DIST_KIND_RMS = "RMS"
-DIST_LEVEL_FIELD = "Level ({unit}):"
+DIST_ROW_LABEL = "{kind} ({unit}):"
 DIST_REMOVE_BUTTON = "Remove level"
-DIST_LINE = "{name}: {value}"
 DIST_TOO_LARGE_WARNING = (
-        "Beyond the swing limits: the largest level is {input} at the input and {output} at the output. It can be set, "
-        "but the distortion (harmonics and THD) is not estimated for it.")
+        "Beyond the swing limits (the largest level is {input} at the input and {output} at the output). It can be "
+        "set; the distortion is not estimated for it.")
 DIST_MSG_SET = "Distortion test level set: {level}."
 DIST_MSG_REMOVED = "Distortion test level removed."
 DIST_LEVEL_TEXT = "{side} {value}"

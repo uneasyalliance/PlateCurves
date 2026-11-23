@@ -1,20 +1,34 @@
-"""The popup for the distortion test level: a sine wave's level at the input or output, as a peak or an RMS value."""
+"""The popup for the distortion test level: four boxes (the input's peak and RMS at the left, the output's at the
+right). The user types a level in any one of them and the others show what it comes to."""
 from collections.abc import Callable
 from typing import NamedTuple
 
-from PySide6.QtWidgets import (
-        QButtonGroup,
-        QDialog,
-        QDialogButtonBox,
-        QHBoxLayout,
-        QLabel,
-        QRadioButton,
-        QWidget)
+from PySide6.QtCore import QEvent, QObject, Qt
+from PySide6.QtWidgets import QDialog, QDialogButtonBox, QGridLayout, QLabel, QWidget
 
 from .. import strings as STR
-from ..core.signal_level import LevelKind, LevelSide, SignalLevel
+from ..core.signal_level import SignalLevel
+from ..presentation.distortion_data import LevelBoxes, level_in_box
 from .dialogs import add_footer, new_popup, number_edit, number_in
 from .style import WARNING_STYLE
+
+BOX_WIDTH = 100  # pixels: the least width of a box
+WARNING_LINES = 3  # the lines of room the warning under the boxes has (so the popup doesn't jump)
+
+
+class _FocusLeft(QObject):
+    """Calls `on_left(index)` when the box `index` loses the keyboard focus."""
+
+    def __init__(self, on_left: Callable[[int], None]) -> None:
+        super().__init__()
+        self._on_left = on_left
+        self.index_of: dict[QObject, int] = {}
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if event.type() == QEvent.Type.FocusOut and watched in self.index_of:
+            self._on_left(self.index_of[watched])
+
+        return False
 
 
 class LevelAnswer(NamedTuple):
@@ -22,49 +36,67 @@ class LevelAnswer(NamedTuple):
     level: SignalLevel | None  # None: "Remove level" was chosen
 
 
-def _radio_row(group: QButtonGroup, texts: list[str]) -> QHBoxLayout:
-    """A row of radio buttons (the first is chosen), numbered from 0 in `group`."""
-    row = QHBoxLayout()
-    for index, text in enumerate(texts):
-        button = QRadioButton(text)
-        group.addButton(button, index)
-        row.addWidget(button)
-    group.button(0).setChecked(True)
-    return row
-
-
 def ask_signal_level(
         parent: QWidget,
         title: str,
         note: str,
         start: SignalLevel | None,
-        describe: Callable[[SignalLevel], tuple[str, bool]]) -> LevelAnswer | None:
-    """Modal popup: where the level is given (input or output), what it is (peak or RMS) and a number box, which start
-    as `start` (None: an empty box, Output and Peak). `describe(level)` gives the text shown under the box (what the
-    level comes to at the input and the output, or a warning about it) and whether that is a warning (shown in red;
-    the level can be set anyway). OK is refused only while the box holds no number above zero. If there is a `start`,
-    a second button "Remove level" accepts with no level. Returns None if the user cancels."""
+        describe: Callable[[SignalLevel], LevelBoxes]) -> LevelAnswer | None:
+    """Modal popup with four boxes: input peak and RMS (left column), output peak and RMS (right column). The box
+    typed in last is THE box: the others show what its number comes to (`describe(level)` gives their texts and a
+    warning, shown in red, for a level beyond the swing limits: it can be set anyway); all stay enabled, so any of them
+    can be typed in next. They come back to their starting texts when the box is cleared or changed back. The boxes
+    start with the texts of the level `start` in use (None: empty). OK is refused while no box holds a number above
+    zero (unchanged, it returns `start`). If there is a `start`, a second button "Remove level" accepts with no level.
+    Returns None if the user cancels."""
 
-    def level() -> SignalLevel | None:
-        """The level the popup now holds, or None if the box holds no number above zero."""
-        value = number_in(edit)
-        if value is None or value <= 0:
-            return None
+    def typed() -> SignalLevel | None:
+        """The level now chosen: the one typed, or `start` while nothing is changed (None: none)."""
+        index = state["changed"]
+        if index is None:
+            return start
 
-        return SignalLevel(
-                side=LevelSide.INPUT if side_group.checkedId() == 0 else LevelSide.OUTPUT,
-                kind=LevelKind.PEAK if kind_group.checkedId() == 0 else LevelKind.RMS,
-                value=value)
+        value = number_in(edits[index])
+        return None if value is None or value <= 0 else level_in_box(index, value)
 
-    def refresh(*_ignored: object) -> None:
-        entered = level()
-        text, warned = ("", False) if entered is None else describe(entered)
-        shown.setText(text)
-        shown.setStyleSheet(WARNING_STYLE if warned else "")
+    def show_texts(texts: tuple[str, str, str, str]) -> None:
+        state["updating"] = True
+        for index, edit in enumerate(edits):
+            if index not in (state["changed"], state["last"]) and edit.text() != texts[index]:
+                edit.setText(texts[index])
+        state["updating"] = False
+
+    def refresh() -> None:
+        entered = typed()
+        if entered is None:
+            show_texts(start_boxes.texts)
+            shown.setText("")
+        else:
+            boxes = start_boxes if state["changed"] is None else describe(entered)
+            show_texts(boxes.texts)
+            shown.setText(boxes.warning)
         ok_button.setEnabled(entered is not None)
 
+    def edited(index: int, text: str) -> None:
+        if state["updating"]:
+            return
+
+        state["last"] = index  # (the box being typed in keeps what is typed, whatever the others show)
+        if not text.strip() or text.strip() == start_boxes.texts[index]:
+            state["changed"] = None  # (cleared, or changed back to the level in use: the others come back)
+        else:
+            state["changed"] = index  # (the box typed in last is the one the others are calculated from)
+        refresh()
+
+    def left(index: int) -> None:
+        """A box lost the focus: if it was the one being typed in, it shows what the level gives like the others (a
+        box that was cleared is filled in again)."""
+        if state["last"] == index:
+            state["last"] = None
+            refresh()
+
     def on_accept() -> None:
-        entered = level()
+        entered = typed()
         if ok_button.isEnabled() and entered is not None:  # (the Enter key gets here too)
             answers.append(LevelAnswer(level=entered))
             dlg.accept()
@@ -73,36 +105,45 @@ def ask_signal_level(
         answers.append(LevelAnswer(level=None))
         dlg.accept()
 
+    start_boxes = describe(start) if start is not None else LevelBoxes(texts=("", "", "", ""), warning="")
+    state: dict[str, int | bool | None] = {
+            "changed": None,
+            "last": None,
+            "updating": False}
     dlg, form = new_popup(parent=parent, title=title, note=note)
-    side_group = QButtonGroup(dlg)
-    form.addRow(_radio_row(side_group, [STR.DIST_SIDE_INPUT, STR.DIST_SIDE_OUTPUT]))
-    kind_group = QButtonGroup(dlg)
-    form.addRow(_radio_row(kind_group, [STR.DIST_KIND_PEAK, STR.DIST_KIND_RMS]))
-    edit = number_edit("" if start is None else STR.significant(start.value))
-    edit.setMinimumWidth(120)
-    form.addRow(STR.DIST_LEVEL_FIELD.format(unit=STR.UNIT_VOLT), edit)
+    grid = QGridLayout()
+    for column, heading in enumerate((STR.DIST_SIDE_INPUT, STR.DIST_SIDE_OUTPUT), 1):
+        grid.addWidget(QLabel(heading), 0, column, Qt.AlignmentFlag.AlignHCenter)
+    for row, kind in enumerate((STR.DIST_KIND_PEAK, STR.DIST_KIND_RMS), 1):
+        grid.addWidget(QLabel(STR.DIST_ROW_LABEL.format(kind=kind, unit=STR.UNIT_VOLT)), row, 0)
+    edits = []
+    for index in range(4):  # input peak, input RMS, output peak, output RMS
+        edit = number_edit(start_boxes.texts[index])
+        edit.setMinimumWidth(BOX_WIDTH)
+        grid.addWidget(edit, 1 + index % 2, 1 + index // 2)
+        edits.append(edit)
+    form.addRow(grid)
     shown = QLabel("")
     shown.setWordWrap(True)
-    shown.setMinimumHeight(3 * shown.fontMetrics().height())
+    shown.setStyleSheet(WARNING_STYLE)
+    shown.setMinimumHeight(WARNING_LINES * shown.fontMetrics().height())
     form.addRow(shown)
     buttons, _warning = add_footer(dlg=dlg, form=form, with_warning=False)
     ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
-    remove_button = None
     if start is not None:
         remove_button = buttons.addButton(STR.DIST_REMOVE_BUTTON, QDialogButtonBox.ButtonRole.ActionRole)
+        remove_button.clicked.connect(on_remove)
 
     answers: list[LevelAnswer] = []
-    side_group.button(0 if start is not None and start.side is LevelSide.INPUT else 1).setChecked(True)
-    kind_group.button(0 if start is None or start.kind is LevelKind.PEAK else 1).setChecked(True)
-    side_group.idClicked.connect(refresh)
-    kind_group.idClicked.connect(refresh)
-    edit.textChanged.connect(refresh)
+    watcher = _FocusLeft(left)
+    for number, edit in enumerate(edits):
+        edit.textChanged.connect(lambda text, n=number: edited(n, text))
+        watcher.index_of[edit] = number
+        edit.installEventFilter(watcher)
     buttons.accepted.connect(on_accept)
-    if remove_button is not None:
-        remove_button.clicked.connect(on_remove)
     refresh()
-    edit.setFocus()
-    edit.selectAll()
+    edits[0].setFocus()
+    edits[0].selectAll()
     if dlg.exec() == QDialog.DialogCode.Accepted and answers:
         return answers[0]
 

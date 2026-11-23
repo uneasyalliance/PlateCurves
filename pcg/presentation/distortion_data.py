@@ -1,6 +1,8 @@
 """The readout's Distortion group and the texts of the test level popup, from a distortion estimate. No Qt."""
 from __future__ import annotations
 
+from typing import NamedTuple
+
 from .. import strings as STR
 from ..calc.distortion import MAX_DEGREE, Estimate
 from ..core.constants import SINE_PEAK_TO_RMS
@@ -79,18 +81,57 @@ def info(estimate: Estimate, points: int) -> Info:
     return explained
 
 
-def dialog_text(estimate: Estimate | None) -> tuple[str, bool]:
-    """What the test level popup shows under the level box, and whether it is a warning (red): the levels at the input
-    and the output, or the warning that the level is beyond the swing limits (it can be set anyway)."""
+class LevelBoxes(NamedTuple):
+    """What the four boxes of the test level popup show for a level, and the warning under them."""
+
+    # input peak, input RMS, output peak, output RMS ("" where it can't be known: beyond the swing limits)
+    texts: tuple[str, str, str, str]
+    warning: str  # "" if the level is possible
+
+
+def box_index(level: SignalLevel) -> int:
+    """The popup's box a level is typed in: 0 input peak, 1 input RMS, 2 output peak, 3 output RMS."""
+    return (0 if level.side is LevelSide.INPUT else 2) + (0 if level.kind is LevelKind.PEAK else 1)
+
+
+def level_in_box(index: int, value: float) -> SignalLevel:
+    """The level a number typed in box `index` (see box_index) is."""
+    return SignalLevel(
+            side=LevelSide.INPUT if index < 2 else LevelSide.OUTPUT,
+            kind=LevelKind.PEAK if index % 2 == 0 else LevelKind.RMS,
+            value=value)
+
+
+def _box_text(peak_V: float | None, rms: bool) -> str:
+    if peak_V is None:
+        return ""
+
+    return STR.significant(peak_V / SINE_PEAK_TO_RMS if rms else peak_V)
+
+
+def level_boxes(estimate: Estimate | None) -> LevelBoxes:
+    """The four boxes of the test level popup for a level (its estimate; None where nothing can be estimated: no
+    texts), and the warning if the level is beyond the swing limits (it can be set anyway; only what is known is
+    shown: an input level gives no output level there, and an output level no input level)."""
     if estimate is None:
-        return "", False
+        return LevelBoxes(texts=("", "", "", ""), warning="")
 
     result = estimate.distortion
-    if result is None:
-        return STR.DIST_TOO_LARGE_WARNING.format(
+    warning = ""
+    input_peak: float | None
+    output_peak: float | None
+    if result is not None:
+        input_peak, output_peak = result.input_peak_V, result.output_peak_V
+    else:
+        input_peak = estimate.input_peak_V
+        output_peak = estimate.level.peak_V() if estimate.level.side is LevelSide.OUTPUT else None
+        warning = STR.DIST_TOO_LARGE_WARNING.format(
                 input=peak_text(estimate.limit_input_peak_V),
-                output=peak_text(estimate.limit_output_peak_V)), True
-
-    return "\n".join([
-            STR.DIST_LINE.format(name=STR.DIST_SIDE_INPUT, value=peak_text(result.input_peak_V)),
-            STR.DIST_LINE.format(name=STR.DIST_SIDE_OUTPUT, value=peak_text(result.output_peak_V))]), False
+                output=peak_text(estimate.limit_output_peak_V))
+    return LevelBoxes(
+            texts=(
+                    _box_text(input_peak, rms=False),
+                    _box_text(input_peak, rms=True),
+                    _box_text(output_peak, rms=False),
+                    _box_text(output_peak, rms=True)),
+            warning=warning)

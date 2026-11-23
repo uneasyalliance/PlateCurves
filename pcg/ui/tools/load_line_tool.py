@@ -291,7 +291,7 @@ class LoadLineTool:
                 title=STR.DIST_TITLE,
                 note=STR.DIST_NOTE,
                 start=doc.distortion_level,
-                describe=lambda level: distortion_data.dialog_text(distortion_estimate(doc, level=level)))
+                describe=lambda level: distortion_data.level_boxes(distortion_estimate(doc, level=level)))
         if answer is None or answer.level == doc.distortion_level:
             return
 
