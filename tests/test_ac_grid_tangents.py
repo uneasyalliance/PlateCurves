@@ -6,7 +6,7 @@ import types
 
 from qt_stubs import PF, FakeImage  # noqa: F401  (installs the fake PySide6)
 
-from helpers import Checks
+from helpers import Checks, AC_GRID_ADD, AC_GRID_MARK, DC_GRID_ADD, REMOVE_AC_LINE, SHOW_AC_LABEL
 
 from pcg import strings as STR
 import pcg.ui.tools.grid_tool as gt
@@ -324,14 +324,14 @@ h = make(points=[(0.0, 100.0), (-2.0, 200.0)], operating=150.0, ac_points=[])
 state = h.mode.menu_state()
 check(state.mark_ac_grid and not state.remove_ac_grid_tangents, "menu state without AC tangents")
 texts = [e.text if e else None for e in h.mode.context_menu_entries(at_ac(200.0))]
-check(texts == [STR.MENU_AC_GRID_MARK, STR.MENU_AC_GRID_ADD, STR.MENU_AC_LOAD_LABEL, STR.MENU_AC_LOAD_REMOVE],
+check(texts == [AC_GRID_MARK, AC_GRID_ADD, SHOW_AC_LABEL, REMOVE_AC_LINE],
       f"AC line menu {texts}")
 texts = [e.text if e else None for e in h.mode.context_menu_entries(at(250.0))]
-check(STR.MENU_AC_GRID_MARK not in texts and STR.MENU_GRID_ADD in texts, "the DC line keeps its own menu")
+check(AC_GRID_MARK not in texts and DC_GRID_ADD in texts, "the DC line keeps its own menu")
 h.doc.load_line.ac_load.grid_tangents = [GridTangent(grid_V=0.0, plate_V=140.0, slope_mA_per_V=0.3)]
 check(h.mode.menu_state().remove_ac_grid_tangents, "menu state with AC tangents")
 texts = [e.text if e else None for e in h.mode.context_menu_entries(at_ac(200.0))]
-check(STR.MENU_AC_GRID_MARK not in texts and STR.MENU_AC_GRID_ADD in texts, "marking replaces: only when none")
+check(AC_GRID_MARK not in texts and AC_GRID_ADD in texts, "marking replaces: only when none")
 texts = [e.text for e in h.mode.context_menu_entries(at_ac(140.0))]
 check(texts == [STR.MENU_GRID_EDIT_VOLTAGE, STR.MENU_GRID_ADJUST, STR.MENU_GRID_REMOVE],
       f"on an AC tangent {texts}")

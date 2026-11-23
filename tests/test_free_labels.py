@@ -117,7 +117,7 @@ check(asked[-1] == (STR.LABEL_NAME_FREE, STR.LABEL_TEXT_PROMPT, ""), "the popup"
 
 h.label_under = free_label(0)
 entries = h.mode.context_menu_entries((200.0, 100.0))
-check([e.text if e else None for e in entries] == [STR.LABEL_EDIT_TEXT, STR.LABEL_DELETE, STR.LABEL_BACKGROUND,
+check([e.text if e else None for e in entries] == [STR.LABEL_EDIT_TEXT, STR.LABEL_REMOVE, STR.LABEL_BACKGROUND,
                                               STR.LABEL_BORDER],
       f"the label's menu: edit, delete, background, border (no Hide): {[e and e.text for e in entries]}")
 typed[:] = [None]

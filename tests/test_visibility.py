@@ -41,7 +41,7 @@ def tangents_line():
 doc = Document(axes=replace(cal))
 model = VisibilityModel(doc)
 check(model.tree.text == STR.VIS_ALL and [g.text for g in model.tree.children] == [
-    STR.AXES_MENU, STR.VIS_LIMITS, STR.VIS_LOAD_LINE, STR.VIS_AC_LOAD], "the top group holds the four groups")
+    STR.AXES_MENU, STR.VIS_LIMITS, STR.LINE_DC, STR.LINE_AC], "the top group holds the four groups")
 check(all(model.displayed(leaf.key) for leaf in leaves(model.tree)), "all visible by default")
 check(model.check(model.tree) is Check.ON, "so All is checked")
 check(model.enabled(KEY_AXIS_LINES) and not model.enabled(power_line) and not model.enabled(KEY_LOAD_LINE)
@@ -165,8 +165,8 @@ limit_rows = lines[6:12]
 check(limit_rows[0] == (POWER.description, 2) and limit_rows[1] == (STR.LABEL_NAME_FREE, 3)
       and limit_rows[2][1] == 2 and limit_rows[3] == (STR.LABEL_NAME_FREE, 3), f"limit, its label below: {limit_rows}")
 check(lines[-14:] == [
-        (STR.VIS_LOAD_LINE, 1), (STR.VIS_LINE, 2), (STR.LABEL_NAME_FREE, 3), (STR.VIS_OPERATING, 2), (STR.VIS_GRID, 2),
-        (STR.VIS_TANGENTS, 3), (STR.VIS_INTERPOLATED, 3), (STR.VIS_GRID_LABELS, 3), (STR.VIS_AC_LOAD, 1),
+        (STR.LINE_DC, 1), (STR.VIS_LINE, 2), (STR.LABEL_NAME_FREE, 3), (STR.VIS_OPERATING, 2), (STR.VIS_GRID, 2),
+        (STR.VIS_TANGENTS, 3), (STR.VIS_INTERPOLATED, 3), (STR.VIS_GRID_LABELS, 3), (STR.LINE_AC, 1),
         (STR.VIS_LINE, 2), (STR.LABEL_NAME_FREE, 3), (STR.VIS_GRID, 2), (STR.VIS_TANGENTS, 3),
         (STR.VIS_GRID_LABELS, 3)],
       f"DC load line with tangents inside it, the AC load line (with its own) beside it: {lines[-14:]}")

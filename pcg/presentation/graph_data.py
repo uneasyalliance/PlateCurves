@@ -167,7 +167,7 @@ def graph_data_groups(doc: Document, operating_preview: float | None = None) -> 
     instead of the real operating point while one is being chosen)."""
     groups = [
             Group(heading=STR.READOUT_HEADING_LIMITS, rows=_limit_rows(doc)),
-            Group(heading=STR.READOUT_HEADING_LOAD_LINE, rows=_load_line_rows(doc)),
+            Group(heading=STR.READOUT_HEADING_DC_LOAD_LINE, rows=_load_line_rows(doc)),
             Group(heading=STR.READOUT_HEADING_OPERATING, rows=_operating_rows(doc, operating_preview)),
             Group(heading=STR.READOUT_HEADING_SMALL_SIGNAL, rows=_small_signal_rows(doc, operating_preview)),
             Group(heading=STR.READOUT_HEADING_AC_LOAD, rows=_ac_rows(doc, operating_preview))]

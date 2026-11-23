@@ -161,7 +161,10 @@ class AppMenus:
         self._draw_off_act = QAction(STR.MENU_DRAW_LOAD_LINE, w)
         self._draw_off_act.setEnabled(False)
         load_menu.addAction(self._draw_off_act)
-        self._clear_load_line_act = self._add(menu=load_menu, text=STR.MENU_DELETE_LOAD_LINE, slot=w.clear_load_line)
+        self._clear_load_line_act = self._add(
+                menu=load_menu,
+                text=STR.MENU_REMOVE_LINE.format(line=STR.LINE_DC),
+                slot=w.clear_load_line)
         load_menu.addSeparator()
         self._select_operating_act = self._add(
                 menu=load_menu,
@@ -177,17 +180,29 @@ class AppMenus:
                 slot=w.remove_operating_point)
         load_menu.addSeparator()
         self._ac_load_act = self._add(menu=load_menu, text=STR.MENU_AC_LOAD, slot=w.set_ac_load_line)
-        self._remove_ac_load_act = self._add(menu=load_menu, text=STR.MENU_AC_LOAD_REMOVE, slot=w.remove_ac_load_line)
+        self._remove_ac_load_act = self._add(
+                menu=load_menu,
+                text=STR.MENU_REMOVE_LINE.format(line=STR.LINE_AC),
+                slot=w.remove_ac_load_line)
         load_menu.addSeparator()
-        self._mark_grid_act = self._add(menu=load_menu, text=STR.MENU_GRID_MARK, slot=w.mark_grid_tangents)
+        self._mark_grid_act = self._add(
+                menu=load_menu,
+                text=STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_DC),
+                slot=w.mark_grid_tangents)
         self._done_grid_act = self._add(menu=load_menu, text=STR.MENU_GRID_DONE, slot=w.finish_marking_grid)
         self._cancel_grid_act = self._add(menu=load_menu, text=STR.MENU_GRID_CANCEL, slot=w.cancel_marking_grid)
-        self._remove_grid_act = self._add(menu=load_menu, text=STR.MENU_GRID_REMOVE_ALL, slot=w.remove_grid_tangents)
+        self._remove_grid_act = self._add(
+                menu=load_menu,
+                text=STR.MENU_GRID_REMOVE_ALL.format(kind=STR.LINE_KIND_DC),
+                slot=w.remove_grid_tangents)
         load_menu.addSeparator()
-        self._mark_ac_grid_act = self._add(menu=load_menu, text=STR.MENU_AC_GRID_MARK, slot=w.mark_ac_grid_tangents)
+        self._mark_ac_grid_act = self._add(
+                menu=load_menu,
+                text=STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_AC),
+                slot=w.mark_ac_grid_tangents)
         self._remove_ac_grid_act = self._add(
                 menu=load_menu,
-                text=STR.MENU_AC_GRID_REMOVE_ALL,
+                text=STR.MENU_GRID_REMOVE_ALL.format(kind=STR.LINE_KIND_AC),
                 slot=w.remove_ac_grid_tangents)
 
         self._view_menu = view_menu = mb.addMenu(STR.MENU_VIEW)

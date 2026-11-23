@@ -496,7 +496,7 @@ print("pointer: ok")
 line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
 w = make_window(S.GRAPH, cal, load_line=line)
 w.redraw_overlays()
-load_line_group = (STR.READOUT_HEADING_LOAD_LINE,
+load_line_group = (STR.READOUT_HEADING_DC_LOAD_LINE,
                    [(STR.READOUT_Ra, STR.kilohms(2)), (STR.READOUT_B_PLUS, STR.volts(300))])
 assert w.f.readouts[-1] == [load_line_group]  # no operating point yet: the line's values only
 line.operating_point_plate_V = 200.0

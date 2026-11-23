@@ -53,8 +53,8 @@ def name(ref: LabelRef) -> str:
         limit = next(limit for limit in ELECTRICAL_LIMITS if limit.key == ref.key)
         return STR.LIMIT_LABEL.format(description=limit.description)
 
-    return {LabelKind.LOAD_LINE: STR.LABEL_NAME_LOAD_LINE,
-            LabelKind.AC_LOAD_LINE: STR.LABEL_NAME_AC_LOAD,
+    return {LabelKind.LOAD_LINE: STR.LABEL_NAME_LINE.format(line=STR.LINE_DC),
+            LabelKind.AC_LOAD_LINE: STR.LABEL_NAME_LINE.format(line=STR.LINE_AC),
             LabelKind.X_TITLE: STR.LABEL_NAME_X_TITLE,
             LabelKind.Y_TITLE: STR.LABEL_NAME_Y_TITLE,
             LabelKind.FREE: STR.LABEL_NAME_FREE}[ref.kind]
@@ -65,7 +65,7 @@ def is_axis_title(ref: LabelRef) -> bool:
 
 
 def can_hide(ref: LabelRef) -> bool:
-    """False for the axis titles (hidden together by the axes setting) and the free labels (deleted instead)."""
+    """False for the axis titles (hidden together by the axes setting) and the free labels (removed instead)."""
     return ref.kind not in (LabelKind.X_TITLE, LabelKind.Y_TITLE, LabelKind.FREE)
 
 

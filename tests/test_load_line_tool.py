@@ -4,6 +4,7 @@ import types
 
 from qt_stubs import FakeImage, PF
 
+from helpers import DC_GRID_ADD, DC_GRID_MARK, LINE_REMOVED_DC, REMOVE_AC_LINE, REMOVE_DC_LINE, SHOW_DC_LABEL
 import pcg.ui.tools.load_line_tool as llt
 from pcg.ui.dialogs import OneOfAnswer
 from pcg import strings as STR
@@ -64,7 +65,7 @@ tool.draw_constant_current()
 assert h.doc.load_line == LoadLine.constant_current(current_mA=5.0)
 assert h.status[-1] == STR.LOAD_LINE_CONSTANT_DRAWN.format(current=STR.milliamps(5))
 tool.clear()
-assert h.doc.load_line is None and h.status[-1] == STR.LOAD_LINE_MSG_DELETED
+assert h.doc.load_line is None and h.status[-1] == LINE_REMOVED_DC
 # the popups refuse a line that would not show on the graph (here 0-400 V, 0-100 mA)
 asked = []
 llt.ask_numbers = lambda **k: asked.append(k) or None
@@ -89,7 +90,7 @@ llt.ask_numbers = lambda **k: [5.0]
 h.mode.draw_constant_current_load_line()
 assert h.doc.load_line == LoadLine.constant_current(current_mA=5.0)
 h.mode.clear_load_line()
-assert h.doc.load_line is None and h.status[-1] == STR.LOAD_LINE_MSG_DELETED
+assert h.doc.load_line is None and h.status[-1] == LINE_REMOVED_DC
 n = len(h.status)
 h.mode.clear_load_line()  # nothing to clear
 assert len(h.status) == n
@@ -182,25 +183,25 @@ assert [e.enabled for e in locked_entries if e and e.text == STR.MENU_OPERATING_
 # disabled (the AC load line's removal is in its own right-click menu and the Load Line menu, not here)
 assert not mode.menu_state().clear_load_line and mode.menu_state().remove_ac_load
 on_line = {e.text: e for e in mode.context_menu_entries(far_end) if e is not None}
-assert not on_line[STR.MENU_DELETE_LOAD_LINE].enabled and STR.MENU_AC_LOAD_REMOVE not in on_line, on_line.keys()
+assert not on_line[REMOVE_DC_LINE].enabled and REMOVE_AC_LINE not in on_line, on_line.keys()
 mode.clear_load_line()
 assert h.doc.load_line is not None, "not deleted"
 h.doc.load_line.ac_load = None
 assert mode.menu_state().clear_load_line and mode.can_drag_operating((dot[0] + 2, dot[1])) is True
-assert STR.MENU_AC_LOAD_REMOVE not in [e.text for e in mode.context_menu_entries(far_end) if e is not None]
+assert REMOVE_AC_LINE not in [e.text for e in mode.context_menu_entries(far_end) if e is not None]
 
 # right-click on the line: set the point there (replacing the old one); remove it only on the dot; deleting the line
 # takes it along
 away = [e.text for e in mode.context_menu_entries(far_end)]
 # (not on the dot)
 assert away == [
-    STR.MENU_OPERATING_SET, STR.MENU_GRID_MARK, STR.MENU_GRID_ADD, STR.MENU_LOAD_LINE_LABEL,
-    STR.MENU_DELETE_LOAD_LINE], away
+    STR.MENU_OPERATING_SET, DC_GRID_MARK, DC_GRID_ADD, SHOW_DC_LABEL,
+    REMOVE_DC_LINE], away
 entries = mode.context_menu_entries((dot[0] + 2, dot[1]))
 assert [e.text for e in entries] == [
-    STR.MENU_OPERATING_SET, STR.MENU_OPERATING_EDIT, STR.MENU_OPERATING_REMOVE, STR.MENU_GRID_MARK,
-    STR.MENU_GRID_ADD,
-    STR.MENU_LOAD_LINE_LABEL, STR.MENU_DELETE_LOAD_LINE]
+    STR.MENU_OPERATING_SET, STR.MENU_OPERATING_EDIT, STR.MENU_OPERATING_REMOVE, DC_GRID_MARK,
+    DC_GRID_ADD,
+    SHOW_DC_LABEL, REMOVE_DC_LINE]
 mode.context_menu_entries(far_end)[0].slot()
 assert h.doc.load_line.operating_point_plate_V is not None and h.doc.load_line.operating_point_plate_V != point
 entries[2].slot()

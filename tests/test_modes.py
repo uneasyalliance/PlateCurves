@@ -5,7 +5,7 @@ from dataclasses import replace
 
 from qt_stubs import FakeImage, PF, QMessageBox
 
-from helpers import limits, limit_text
+from helpers import limits, limit_text, DC_GRID_ADD, DC_GRID_MARK, LINE_REMOVED_DC, REMOVE_DC_LINE, SHOW_DC_LABEL
 
 import pcg.ui.tools.modes as modes
 from pcg import strings as STR
@@ -251,14 +251,14 @@ line = LoadLine.constant_current(current_mA=50.0)
 on_line = cal.to_image(volts=200, ma=50)
 h = make_host(S.GRAPH, load_line=line)
 ON_LINE_MENU = [
-    STR.MENU_OPERATING_SET, STR.MENU_GRID_MARK, STR.MENU_GRID_ADD, STR.MENU_LOAD_LINE_LABEL, STR.MENU_DELETE_LOAD_LINE]
+    STR.MENU_OPERATING_SET, DC_GRID_MARK, DC_GRID_ADD, SHOW_DC_LABEL, REMOVE_DC_LINE]
 assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 3))) == ON_LINE_MENU
 assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 30))) == [*GENERAL, STR.LABEL_ADD]
 assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] - 5))) == ON_LINE_MENU
 assert len(h.mode.context_menu_entries((cal.origin_x_px - 20, on_line[1]))) > 1  # beyond the end of the drawn line
 entries = h.mode.context_menu_entries((on_line[0], on_line[1] + 3))
 entries[-1][1]()
-assert h.doc.load_line is None and h.committed == [STR.LOAD_LINE_MSG_DELETED]
+assert h.doc.load_line is None and h.committed == [LINE_REMOVED_DC]
 no_line = texts(make_host(S.GRAPH).mode.context_menu_entries((on_line[0], on_line[1])))
 assert no_line == [*GENERAL, STR.LABEL_ADD]  # no line
 
@@ -349,7 +349,7 @@ assert len(h.committed) == 2
 line = LoadLine.constant_current(current_mA=50.0)
 h = labeled(load_line=line)
 show_label = h.mode.context_menu_entries((on_line[0], on_line[1] + 3))[3]
-assert (show_label.text, show_label.checked) == (STR.MENU_LOAD_LINE_LABEL, True)
+assert (show_label.text, show_label.checked) == (SHOW_DC_LABEL, True)
 show_label.slot()
 assert h.doc.load_line.label.visible is False and h.committed == [None]
 assert h.mode.context_menu_entries((on_line[0], on_line[1] + 3))[3].checked is False

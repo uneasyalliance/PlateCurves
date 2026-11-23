@@ -61,3 +61,18 @@ def limit_text(command, key):
     template = {"remove": STR.LIMIT_REMOVE,
                 "hide": STR.LIMIT_HIDE, "show_label": STR.LIMIT_SHOW_LABEL}[command]
     return template.format(name=name, noun=noun)
+
+
+# The texts that exist for each of the two load lines
+REMOVE_DC_LINE = STR.MENU_REMOVE_LINE.format(line=STR.LINE_DC)
+REMOVE_AC_LINE = STR.MENU_REMOVE_LINE.format(line=STR.LINE_AC)
+LINE_REMOVED_DC = STR.LINE_MSG_REMOVED.format(line=STR.LINE_DC)
+LINE_REMOVED_AC = STR.LINE_MSG_REMOVED.format(line=STR.LINE_AC)
+SHOW_DC_LABEL = STR.MENU_LINE_LABEL.format(line=STR.LINE_DC)
+SHOW_AC_LABEL = STR.MENU_LINE_LABEL.format(line=STR.LINE_AC)
+DC_LABEL_NAME = STR.LABEL_NAME_LINE.format(line=STR.LINE_DC)
+AC_LABEL_NAME = STR.LABEL_NAME_LINE.format(line=STR.LINE_AC)
+DC_GRID_MARK = STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_DC)
+DC_GRID_ADD = STR.MENU_GRID_ADD.format(kind=STR.LINE_KIND_DC)
+AC_GRID_MARK = STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_AC)
+AC_GRID_ADD = STR.MENU_GRID_ADD.format(kind=STR.LINE_KIND_AC)

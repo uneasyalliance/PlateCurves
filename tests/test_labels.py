@@ -3,7 +3,7 @@
 import sys
 from dataclasses import replace
 
-from helpers import limits
+from helpers import limits, DC_LABEL_NAME
 from pcg import strings as STR
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.display import Background, ElementDisplay, LabelDisplay, Placement, Visibility
@@ -21,7 +21,7 @@ cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, 
 assert [name(limit_label(limit.key)) for limit in (POWER, VOLTAGE, CURRENT)] == [
     "Max plate dissipation curve label", "Max plate voltage line label", "Max plate current line label"]
 assert [name(r) for r in (LOAD_LINE_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL)] == [
-    STR.LABEL_NAME_LOAD_LINE, STR.LABEL_NAME_X_TITLE, STR.LABEL_NAME_Y_TITLE]
+    DC_LABEL_NAME, STR.LABEL_NAME_X_TITLE, STR.LABEL_NAME_Y_TITLE]
 assert [can_hide(r) for r in (limit_label("power"), LOAD_LINE_LABEL)] == [True] * 2
 assert not can_hide(X_TITLE_LABEL) and not can_hide(Y_TITLE_LABEL)
 assert LabelRef(kind=LabelKind.LIMIT, key="power") == limit_label("power") != limit_label("current")

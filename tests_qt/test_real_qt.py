@@ -29,6 +29,10 @@ from PySide6.QtWidgets import (  # noqa: E402
 from helpers import limit_text  # noqa: E402
 import pcg.ui.tools.axis_tool as axis_tool  # noqa: E402
 from pcg import strings as STR  # noqa: E402
+DC_GRID_ADD = STR.MENU_GRID_ADD.format(kind=STR.LINE_KIND_DC)
+DC_GRID_MARK = STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_DC)
+REMOVE_DC_LINE = STR.MENU_REMOVE_LINE.format(line=STR.LINE_DC)
+SHOW_DC_LABEL = STR.MENU_LINE_LABEL.format(line=STR.LINE_DC)
 import pcg.ui.dialogs as dialogs  # noqa: E402
 import pcg.ui.tools.grid_tool as grid_tool  # noqa: E402
 import pcg.ui.tools.label_drag as label_drag  # noqa: E402
@@ -596,8 +600,8 @@ on_line = a2.to_image(volts=250, ma=25)
 near_line = win2.view.viewport().mapToGlobal(win2.view.mapFromScene(QPointF(*on_line)))
 win2._show_context_menu(near_line)
 assert menus_seen[-1] == [
-    STR.MENU_OPERATING_SET, STR.MENU_GRID_MARK, STR.MENU_GRID_ADD, STR.MENU_LOAD_LINE_LABEL,
-    STR.MENU_DELETE_LOAD_LINE], menus_seen
+    STR.MENU_OPERATING_SET, DC_GRID_MARK, DC_GRID_ADD, SHOW_DC_LABEL,
+    REMOVE_DC_LINE], menus_seen
 win2.mode.hover(QPointF(*on_line))  # the pointer on the line: drawn brighter
 assert win2.mode.load_line_highlighted() is True
 win2.mode.hover(QPointF(on_line[0] - 60, on_line[1] + 60))
@@ -607,13 +611,13 @@ win2.mode.pointer_left_viewport()
 assert win2.mode.load_line_highlighted() is False
 far = win2.view.viewport().mapToGlobal(win2.view.mapFromScene(QPointF(on_line[0] - 60, on_line[1] + 60)))
 win2._show_context_menu(far)
-assert STR.LIMITS_EDIT in menus_seen[-1] and STR.MENU_DELETE_LOAD_LINE not in menus_seen[-1], menus_seen
+assert STR.LIMITS_EDIT in menus_seen[-1] and REMOVE_DC_LINE not in menus_seen[-1], menus_seen
 
 # choosing the operating point: the cross-hair pointer, a click puts the dot on the line, a readout in the corner
 assert operating_readout(win2) == [] and not circles(win2)
-assert readout_headings(win2)[-1] == STR.READOUT_HEADING_LOAD_LINE  # (no operating point yet)
+assert readout_headings(win2)[-1] == STR.READOUT_HEADING_DC_LOAD_LINE  # (no operating point yet)
 assert win2.side_panel.readout_headings_bold()  # bold headings, plain cells
-load_rows = dict(win2.side_panel.readout_groups())[STR.READOUT_HEADING_LOAD_LINE]
+load_rows = dict(win2.side_panel.readout_groups())[STR.READOUT_HEADING_DC_LOAD_LINE]
 assert [name for name, _value in load_rows] == [STR.READOUT_Ra, STR.READOUT_B_PLUS]
 assert win2.side_panel.prompt() == ""
 win2.select_operating_point()
@@ -930,7 +934,7 @@ win3.remove_operating_point()
 assert win3.doc.load_line.operating_point_plate_V is None and not circles(win3)
 assert operating_readout(win3) == []
 win3.clear_load_line()
-assert STR.READOUT_HEADING_LOAD_LINE not in readout_headings(win3)  # the line is gone from it
+assert STR.READOUT_HEADING_DC_LOAD_LINE not in readout_headings(win3)  # the line is gone from it
 assert win3.doc.load_line is None
 print("load line: ok")
 

@@ -52,14 +52,22 @@ HINT_LOAD_LINE_RK_BAND = (
 HINT_LOAD_LINE_RK_SMALL = "Rk is too small for a negative grid voltage."
 HINT_LOAD_LINE_RK_DONE = ""  # (nothing to do next: the operating point is shown)
 
+# ---- The two load lines: the kind is the parameter of the texts that exist for each
+LINE_KIND_DC = "DC"
+LINE_KIND_AC = "AC"
+LINE_DC = f"{LINE_KIND_DC} load line"
+LINE_AC = f"{LINE_KIND_AC} load line"
+LINE_MSG_REMOVED = "{line} removed."
+LABEL_NAME_LINE = "{line} label"
+
 # ---- Load Line menu and right-click menu: the load line
 MENU_LOAD_LINE = "&Load Line"
 MENU_DRAW_LOAD_LINE = "Draw DC Load Line"
 MENU_DRAW_RESISTOR = "Resistor Loaded"
 MENU_DRAW_RESISTOR_RK = "Resistor Loaded (specify cathode resistor)"
 MENU_DRAW_CONSTANT_CURRENT = "Constant Current"
-MENU_DELETE_LOAD_LINE = "Delete DC load line"
-MENU_LOAD_LINE_LABEL = "Show load line label"
+MENU_REMOVE_LINE = "Remove {line}"  # (the DC or the AC load line)
+MENU_LINE_LABEL = "Show {line} label"
 
 # ---- Load Line menu and right-click menu: the operating point
 MENU_OPERATING_SELECT = "Select operating point"
@@ -68,18 +76,13 @@ MENU_OPERATING_SET = "Set operating point"
 MENU_OPERATING_BY_PARAMETERS = "Set operating point by parameters..."
 MENU_OPERATING_REMOVE = "Remove operating point"
 MENU_AC_LOAD = "AC load line..."
-MENU_AC_LOAD_REMOVE = "Remove AC load line"
 
 # ---- Load Line menu and right-click menu: grid voltage tangents
-MENU_GRID_MARK = "Mark grid voltage tangents..."
-MENU_AC_GRID_MARK = "Mark AC grid voltage tangents..."
-MENU_AC_GRID_REMOVE_ALL = "Remove AC grid voltage tangents"
-MENU_AC_GRID_ADD = "Add AC grid voltage tangent here"
-MENU_AC_LOAD_LABEL = "Show AC load line label"
+MENU_GRID_MARK = "Mark {kind} grid voltage tangents..."
 MENU_GRID_DONE = "Done marking grid voltage tangents"
 MENU_GRID_CANCEL = "Cancel marking grid voltage tangents"
-MENU_GRID_REMOVE_ALL = "Remove grid voltage tangents"
-MENU_GRID_ADD = "Add grid voltage tangent here"
+MENU_GRID_REMOVE_ALL = "Remove {kind} grid voltage tangents"
+MENU_GRID_ADD = "Add {kind} grid voltage tangent here"
 MENU_GRID_ADJUST = "Adjust this grid voltage tangent"
 MENU_GRID_EDIT_VOLTAGE = "Edit grid voltage..."
 MENU_GRID_REMOVE = "Remove this grid voltage tangent"
@@ -246,7 +249,6 @@ VISIBILITY_TITLE = "Visibility"
 VIS_ALL = "All"
 VIS_LIMITS = "Electrical limits"
 VIS_LINE = "Line"
-VIS_LOAD_LINE = "DC load line"
 VIS_OPERATING = "Operating point"
 VIS_GRID = "Grid voltage tangents"
 VIS_TANGENTS = "Tangents"
@@ -332,13 +334,12 @@ def limit_description(name: str, noun: str) -> str:
 
 
 # ---- Labels: names, commands, messages
-LABEL_NAME_LOAD_LINE = "Load line label"
 LABEL_NAME_X_TITLE = "X axis title"
 LABEL_NAME_Y_TITLE = "Y axis title"
 LABEL_NAME_FREE = "Label"
 LABEL_ADD = "Add label here..."
 LABEL_EDIT_TEXT = "Edit label text..."
-LABEL_DELETE = "Delete label"
+LABEL_REMOVE = "Remove label"
 LABEL_TEXT_PROMPT = "Text of the label:"
 LABEL_HIDE = "Hide label"
 LABEL_BACKGROUND = "Label background"
@@ -359,7 +360,7 @@ def background_name(value: str, capital: bool) -> str:
     return names[value] if capital else names[value].lower()
 
 
-# ---- Load line: drawing and deleting
+# ---- Load line: drawing and removing
 LOAD_LINE_RESISTOR_TITLE = "Resistor Loaded DC Load Line"
 LOAD_LINE_RESISTOR_RA = "Ra ({unit}):"
 LOAD_LINE_RESISTOR_B_PLUS = "B+ voltage ({unit}):"
@@ -380,7 +381,6 @@ LOAD_LINE_CONSTANT_CURRENT = "Current ({unit}):"
 LOAD_LINE_CONSTANT_DRAWN = "Constant current load line drawn at {current}."
 LOAD_LINE_OFF_GRAPH = "No part of this load line is inside the graph."
 LOAD_LINE_OFF_GRAPH_CURRENT = "The current must be inside the graph: above {low} and below {high}."
-LOAD_LINE_MSG_DELETED = "DC load line deleted."
 
 # ---- Operating point
 OPERATING_PICK_PROMPT = "Click to place the operating point on the load line. Esc cancels."
@@ -396,10 +396,7 @@ AC_LOAD_NOTE = "The load in parallel with Ra through the coupling capacitor, suc
 AC_LOAD_NOTE_RK = AC_LOAD_NOTE + "\nOK: Rk is bypassed by a capacitor."
 AC_LOAD_UNBYPASSED = "Rk not bypassed"
 AC_LOAD_MSG_SET = "AC load line set: Rac = {rac}."
-AC_LOAD_MSG_REMOVED = "AC load line removed."
 AC_LOAD_TAG = "Rac = {rac}"
-LABEL_NAME_AC_LOAD = "AC load line label"
-VIS_AC_LOAD = "AC load line"
 OPERATING_MSG_NOT_CHANGED = "Operating point not changed."
 OPERATING_PARAMS_TITLE = "Set Operating Point"
 OPERATING_PARAMS_NOTE = "Change one of the boxes; the others follow (the grid voltage has to be below zero)."
@@ -491,7 +488,7 @@ GRID_PANEL_POINTS = "Points marked: {count}"
 POINT_READING = "{volts},  {ma}"  # a point on the graph, and the operating point
 # The data readout of the side panel
 READOUT_HEADING_LIMITS = "Electrical Limits"
-READOUT_HEADING_LOAD_LINE = "Load Line"
+READOUT_HEADING_DC_LOAD_LINE = "DC Load Line"
 READOUT_HEADING_OPERATING = "Operating Point"
 READOUT_Ra = "Ra"
 READOUT_B_PLUS = "B+"

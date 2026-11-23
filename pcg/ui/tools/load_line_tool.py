@@ -79,7 +79,7 @@ class LoadLineTool:
         self.highlighted = False
         self.reset()
         self.host.doc.load_line = None
-        self.host.commit(message=STR.LOAD_LINE_MSG_DELETED)
+        self.host.commit(message=STR.LINE_MSG_REMOVED.format(line=STR.LINE_DC))
 
     # ---- the pointer and the line
     def update_near(self, here: Point | None) -> None:
@@ -410,7 +410,7 @@ class LoadLineTool:
             return
 
         line.ac_load = None
-        self.host.commit(message=STR.AC_LOAD_MSG_REMOVED)
+        self.host.commit(message=STR.LINE_MSG_REMOVED.format(line=STR.LINE_AC))
 
     # ---- the grid tangents
     def ac_tangents(self) -> bool:

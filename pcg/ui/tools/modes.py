@@ -509,12 +509,12 @@ class GraphMode(EmptyMode):
         return [*self.graph_menu_entries(), MenuEntry(STR.LABEL_ADD, lambda: self.add_label(at))]
 
     def label_menu_entries(self, ref: LabelRef) -> list[MenuEntry | None]:
-        """The menu of a label: edit its text or delete it (a label of the user's own), hide it (not the user's own
+        """The menu of a label: edit its text or remove it (a label of the user's own), hide it (not the user's own
         labels; the axis titles are hidden together as "Hide axis labels") and choose its background."""
         entries: list[MenuEntry | None] = []
         if labels.is_free(ref):
             entries.append(MenuEntry(STR.LABEL_EDIT_TEXT, lambda: self.edit_label_text(ref)))
-            entries.append(MenuEntry(STR.LABEL_DELETE, lambda: self.delete_label(ref)))
+            entries.append(MenuEntry(STR.LABEL_REMOVE, lambda: self.delete_label(ref)))
         if labels.can_hide(ref):
             entries.append(MenuEntry(STR.LABEL_HIDE, lambda: self.set_label_shown(ref=ref, shown=False)))
         if labels.is_axis_title(ref):
@@ -676,7 +676,7 @@ class GraphMode(EmptyMode):
         host.commit()
 
     def delete_label(self, ref: LabelRef) -> None:
-        """Delete one of the user's own labels."""
+        """Remove one of the user's own labels."""
         host = self.host
         index = labels.free_index(doc=host.doc, ref=ref)
         if index is None:
@@ -830,7 +830,7 @@ class GraphMode(EmptyMode):
 
     def _load_line_entries(self, here: Point) -> list[MenuEntry | None] | None:
         """On the load line: set the operating point there, remove it (on the operating point), show or hide the line's
-        label, delete the line."""
+        label, remove the line."""
         tool = self.load_lines
         grid = self.grid_tool
         if not tool.near(here):
@@ -850,17 +850,22 @@ class GraphMode(EmptyMode):
             entries.append(MenuEntry(STR.MENU_OPERATING_REMOVE, self.remove_operating_point))
         line = self.host.doc.load_line
         if line is None or not line.grid_tangents:  # (marking starts at the click; it replaces points, so only if none)
-            entries.append(MenuEntry(STR.MENU_GRID_MARK, lambda: self.mark_grid_tangents_at(here)))
-            entries.append(MenuEntry(STR.MENU_GRID_ADD, lambda: grid.start_add(here)))
-        else:
-            entries.append(MenuEntry(STR.MENU_GRID_ADD, lambda: grid.start_add(here)))
+            entries.append(
+                    MenuEntry(
+                            STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_DC),
+                            lambda: self.mark_grid_tangents_at(here)))
+        entries.append(MenuEntry(STR.MENU_GRID_ADD.format(kind=STR.LINE_KIND_DC), lambda: grid.start_add(here)))
 
         entries.append(
                 MenuEntry(
-                        STR.MENU_LOAD_LINE_LABEL,
+                        STR.MENU_LINE_LABEL.format(line=STR.LINE_DC),
                         lambda: self.toggle_label_shown(LOAD_LINE_LABEL),
                         checked=labels.is_shown(doc=self.host.doc, ref=LOAD_LINE_LABEL)))
-        entries.append(MenuEntry(STR.MENU_DELETE_LOAD_LINE, self.clear_load_line, enabled=not tool.operating_locked()))
+        entries.append(
+                MenuEntry(
+                        STR.MENU_REMOVE_LINE.format(line=STR.LINE_DC),
+                        self.clear_load_line,
+                        enabled=not tool.operating_locked()))
         return entries
 
     def _ac_load_line_entries(self, here: Point) -> list[MenuEntry | None]:
@@ -868,14 +873,20 @@ class GraphMode(EmptyMode):
         grid = self.grid_tool
         entries: list[MenuEntry | None] = []
         if not self.load_lines.ac_tangents():  # (marking replaces points, so only if none)
-            entries.append(MenuEntry(STR.MENU_AC_GRID_MARK, lambda: self.mark_ac_grid_tangents_at(here)))
-        entries.append(MenuEntry(STR.MENU_AC_GRID_ADD, lambda: grid.start_add(here, kind=LineKind.AC)))
+            entries.append(
+                    MenuEntry(
+                            STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_AC),
+                            lambda: self.mark_ac_grid_tangents_at(here)))
         entries.append(
                 MenuEntry(
-                        STR.MENU_AC_LOAD_LABEL,
+                        STR.MENU_GRID_ADD.format(kind=STR.LINE_KIND_AC),
+                        lambda: grid.start_add(here, kind=LineKind.AC)))
+        entries.append(
+                MenuEntry(
+                        STR.MENU_LINE_LABEL.format(line=STR.LINE_AC),
                         lambda: self.toggle_label_shown(AC_LOAD_LABEL),
                         checked=labels.is_shown(doc=self.host.doc, ref=AC_LOAD_LABEL)))
-        entries.append(MenuEntry(STR.MENU_AC_LOAD_REMOVE, self.remove_ac_load_line))
+        entries.append(MenuEntry(STR.MENU_REMOVE_LINE.format(line=STR.LINE_AC), self.remove_ac_load_line))
         return entries
 
     def mark_grid_tangents(self) -> None:

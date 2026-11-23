@@ -4,7 +4,7 @@ import json
 import types
 from dataclasses import replace
 
-from helpers import Checks
+from helpers import Checks, AC_LABEL_NAME, LINE_REMOVED_AC
 from qt_stubs import FakeImage
 
 import pcg.ui.tools.load_line_tool as llt
@@ -151,7 +151,7 @@ set_placement(doc, AC_LOAD_LABEL, moved)
 check(placement(doc, AC_LOAD_LABEL) == moved and doc.load_line.ac_load.display.label == moved, "moved")
 set_background(doc, AC_LOAD_LABEL, Background.OPAQUE)
 check(background(doc, AC_LOAD_LABEL) is Background.OPAQUE, "background")
-check(name(AC_LOAD_LABEL) == STR.LABEL_NAME_AC_LOAD, "name")
+check(name(AC_LOAD_LABEL) == AC_LABEL_NAME, "name")
 doc.set_label_backgrounds(Background.TRANSLUCENT)
 check(background(doc, AC_LOAD_LABEL) is Background.TRANSLUCENT and background(doc, LOAD_LINE_LABEL)
       is Background.TRANSLUCENT, "Change all labels' background reaches it")
@@ -161,7 +161,7 @@ check(placement(Document(axes=cal), AC_LOAD_LABEL) == Placement(), "nothing ther
 doc = Document(axes=cal, load_line=ac_line())
 model = VisibilityModel(doc)
 texts = [r.node.text for r in rows(model.tree)]
-check(STR.VIS_AC_LOAD in texts, "the AC row is there")
+check(STR.LINE_AC in texts, "the AC row is there")
 check(model.enabled(KEY_AC_LINE) and model.enabled(KEY_AC_LABEL), "enabled with an AC load")
 model.set_leaf(KEY_AC_LABEL, False)
 model.apply(doc)
@@ -259,7 +259,7 @@ llt.ask_numbers_or_extra = lambda **k: None
 h.mode.set_ac_load_line()
 check(h.doc.load_line.ac_load.rl_kohm == 33.0, "cancelled: not changed")
 h.mode.remove_ac_load_line()
-check(h.doc.load_line.ac_load is None and h.status[-1] == STR.AC_LOAD_MSG_REMOVED, "removed")
+check(h.doc.load_line.ac_load is None and h.status[-1] == LINE_REMOVED_AC, "removed")
 # while an AC load line goes through the operating point, the point can't be moved, replaced or removed
 h.doc.load_line.ac_load = AcLoad(rl_kohm=20.0)
 tool, line = h.mode.load_lines, h.doc.load_line

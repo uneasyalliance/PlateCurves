@@ -116,7 +116,7 @@ def build_tree(doc: Document) -> Group:
                     Leaf(key=KEY_AXIS_NUMBERS, text=STR.AXES_NUMBERS),
                     Leaf(key=KEY_AXIS_LABELS, text=STR.AXES_LABELS))),
             Group(STR.VIS_LIMITS, tuple(leaf for limit in ELECTRICAL_LIMITS for leaf in _limit_leaves(limit, doc))),
-            Group(STR.VIS_LOAD_LINE, (
+            Group(STR.LINE_DC, (
                     Leaf(key=KEY_LOAD_LINE, text=STR.VIS_LINE, settable=there),
                     Leaf(
                             key=KEY_LOAD_LABEL,
@@ -133,7 +133,7 @@ def build_tree(doc: Document) -> Group:
                                     text=STR.VIS_GRID_LABELS,
                                     settable=tangents,
                                     needs=labels_need))))),
-            Group(STR.VIS_AC_LOAD, (
+            Group(STR.LINE_AC, (
                     Leaf(key=KEY_AC_LINE, text=STR.VIS_LINE, settable=ac),
                     Leaf(
                             key=KEY_AC_LABEL,

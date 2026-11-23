@@ -6,7 +6,7 @@ from dataclasses import replace
 
 from qt_stubs import PF, FakeImage  # noqa: F401  (installs the fake PySide6)
 
-from helpers import Checks
+from helpers import Checks, DC_GRID_ADD, DC_GRID_MARK
 
 from pcg import strings as STR
 from pcg.calc.grid_geometry import tangent_direction, tangent_length
@@ -439,9 +439,9 @@ check(h.mode.grid_gauge() is None, "the gauge goes with the session")
 
 h = make(points=[])
 entries = [e.text for e in h.mode.context_menu_entries(at(125.0))]
-check(STR.MENU_GRID_MARK in entries and STR.MENU_GRID_ADD in entries, f"no points yet: {entries}")
+check(DC_GRID_MARK in entries and DC_GRID_ADD in entries, f"no points yet: {entries}")
 h.log.clear()
-[e for e in h.mode.context_menu_entries(at(125.0)) if e.text == STR.MENU_GRID_MARK][0].slot()
+[e for e in h.mode.context_menu_entries(at(125.0)) if e.text == DC_GRID_MARK][0].slot()
 check(h.mode.grid_tool.state is gt.GridState.MARKING, "the menu item starts marking")
 check(h.mode.grid_tool.center is not None and abs(h.mode.grid_tool.center - 125.0) < 0.5,
       f"at the right-click place {h.mode.grid_tool.center}")
@@ -449,13 +449,13 @@ check(h.mode.grid_tool._moved and not any(e[0] == "center" for e in h.log if isi
       "counts as placed by the user, and the view stays")
 h.mode.grid_tool.cancel()
 h = make(points=[])
-[e for e in h.mode.context_menu_entries(at(125.0)) if e.text == STR.MENU_GRID_MARK][0].slot()
+[e for e in h.mode.context_menu_entries(at(125.0)) if e.text == DC_GRID_MARK][0].slot()
 h.mode.grid_tool.cancel()
 h.mode.mark_grid_tangents()  # (from the Load Line menu: the first guess, not the click place)
 check(h.mode.grid_tool.center != 125.0 and not h.mode.grid_tool._moved, "the menu bar starts at the first guess")
 h.mode.grid_tool.cancel()
 h = make(points=[])
-[e for e in h.mode.context_menu_entries(at(125.0)) if e.text == STR.MENU_GRID_ADD][0].slot()
+[e for e in h.mode.context_menu_entries(at(125.0)) if e.text == DC_GRID_ADD][0].slot()
 check(h.mode.grid_tool.state is gt.GridState.ADDING, "one point can be added when there are none")
 h.mode.grid_tool.cancel()
 h = make(points=[])
@@ -478,7 +478,7 @@ h = make(points=base)
 tool = h.mode.grid_tool
 on_line = at(125.0)
 entries = h.mode.context_menu_entries(on_line)
-check(STR.MENU_GRID_ADD in [e.text for e in entries], "the load line menu offers it")
+check(DC_GRID_ADD in [e.text for e in entries], "the load line menu offers it")
 answers[:] = [(-1.0, False)]
 asked.clear()
 seen = []
@@ -491,7 +491,7 @@ def watching(**kw):
 
 
 gt.ask_numbers_or_extra = watching
-[e for e in entries if e.text == STR.MENU_GRID_ADD][0].slot()
+[e for e in entries if e.text == DC_GRID_ADD][0].slot()
 check(tool.state is gt.GridState.ADDING and tool.active, "a session starts")
 check(h.panels[0].shown and h.panels[0].kind == "add", "the panel for an add")
 check(abs(h.mode.grid_gauge().center_plate_V - 125.0) < 0.01, "the gauge starts where it was asked for")

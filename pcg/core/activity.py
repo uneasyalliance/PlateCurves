@@ -37,7 +37,7 @@ class AllowedOperations:
     axis_points_lock_reason: str | None  # why they can't be edited, when grid voltage tangents are the reason
     edit_graph: bool  # show / hide the axes, the electrical limits, the label backgrounds
     draw_load_line: bool
-    load_line_commands: bool  # everything about an existing load line: delete it, operating point, grid tangents
+    load_line_commands: bool  # everything about an existing load line: remove it, operating point, grid tangents
     context_menu: bool  # the right-click menus, and moving a label with the mouse
 
 

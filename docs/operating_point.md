@@ -3,7 +3,7 @@
   the plate voltage of the operating point (a plain number, None = no point; the user sees "Operating point").
   Principle: no redundant data, so the plate voltage alone places a point on the line and the current is computed
   (`LoadLine.current_at(plate_V)`); there is no point type with a (V, mA) pair. One per load line, so deleting the line
-  deletes the point and a new pick replaces the old one. The point is always on the line (snapped to the part inside the
+  removes the point and a new pick replaces the old one. The point is always on the line (snapped to the part inside the
   plot rectangle) and saved only in `.pcg` files, inside `load_line`; a saved point that is off the line
   (`LoadLine.spans(plate_V)`: a resistor line from 0 V to B+, a constant current line anywhere) is a validation error.
   `LoadLine` holds the calculations (`data_ends`, `visible_part`, `volts_at_fraction`, `volts_at_ma`, `current_at`,
@@ -79,8 +79,8 @@
     operating point, Set by parameters and Remove are grayed out, `set_operating_point` and the other commands do
     nothing, and the right-click menu on the line has just a disabled "Operating point (locked by the AC load
     line)" item (`MENU_OPERATING_LOCKED`) in place of Set / Edit / Remove. Remove the AC load line first; the
-    tooltip still works. Lines and operating points are changed by deleting and adding again, never moved. The
-    DC load line can't be deleted while the AC load line exists either: "Delete DC load line" is grayed out in the Load
+    tooltip still works. Lines and operating points are changed by removing and adding again, never moved. The
+    DC load line can't be removed while the AC load line exists either: "Remove DC load line" is grayed out in the Load
     Line menu and disabled in the line's right-click menu (the AC load line is removed from the Load Line menu or from its own right-click menu).
 - The grid voltage of the operating point has to be negative. When the grid tangents run up to 0 V
   (`operating_params.zero_grid_V`: the plate voltage where the interpolated Ec reaches zero; when the first tangent is
@@ -100,7 +100,7 @@
 - Capacitor-coupled stages only (no transformer coupling). It needs an operating point (the chosen one, or the
   calculated one of a line with a cathode resistor) and goes through it with the slope -1/Rac; no position is stored.
   Set with "Set AC Load Line" (the load RL in kilohms; for a line with Rk a second button says Rk is not bypassed),
-  removed with "Remove AC Load Line" (the DC line can't be redrawn until it is removed). While it exists the
+  removed with "Remove AC load line" (the DC line can't be redrawn until it is removed). While it exists the
   operating point is locked (see "Locked by the AC load line" above): remove the AC load line to change the point.
 - Rac = Ra || RL (Ra alone is replaced by RL for a constant current line), plus Rk when it is not bypassed (`rac_kohm`).
 - Stored: `rl_kohm`, `rk_bypassed` (default true) and `display: ElementDisplay` (one item, the line with its label below;
