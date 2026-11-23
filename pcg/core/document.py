@@ -14,6 +14,7 @@ from .electrical_limits import ELECTRICAL_LIMITS, DefinedLimit
 from .filekinds import IMAGE_FILE, FileKind
 from .graph_type import GraphType
 from .free_label import FreeLabel
+from .signal_level import SignalLevel
 from .load_line_model import LoadLine
 
 
@@ -30,6 +31,9 @@ class Document:
     # The grid voltage where grid current starts (the datasheet's, entered with the electrical limits); None: the
     # default. The swing is limited by it (no grid current while the grid is more negative).
     grid_current_V: float | None = None
+    # The level of the test signal for the distortion estimate (set by the user); None: not set (there is no default,
+    # and no estimate)
+    distortion_level: SignalLevel | None = None
     # The defined limits by ElectricalLimit.key ("power", "voltage", "current"); one that is absent is not defined
     limits: dict[str, DefinedLimit] = field(default_factory=dict)
     # DC load line (with its grid tangents and operating point, if any), or None
@@ -89,6 +93,8 @@ class Document:
             data["screen_grid_V"] = self.screen_grid_V
         if self.grid_current_V is not None:  # (written only when entered)
             data["grid_current_V"] = self.grid_current_V
+        if self.distortion_level is not None:  # (written only when set)
+            data["distortion_level"] = self.distortion_level.to_dict()
         for limit in ELECTRICAL_LIMITS:
             defined = limit.defined(self)
             data[limit.file_key] = limit.to_dict(defined) if defined else None
@@ -114,6 +120,7 @@ class Document:
         if data.get("load_line"):
             load_line = LoadLine.from_dict(data["load_line"])
 
+        level = data.get("distortion_level")
         free_labels = [FreeLabel.from_dict(item) for item in data.get("labels") or []]
 
         return cls(
@@ -122,6 +129,7 @@ class Document:
                 graph_type=GraphType(data["graph_type"]),
                 screen_grid_V=data.get("screen_grid_V"),
                 grid_current_V=None if data.get("grid_current_V") is None else float(data["grid_current_V"]),
+                distortion_level=None if level is None else SignalLevel.from_dict(level),
                 axes=axes,
                 limits=limits,
                 load_line=load_line,

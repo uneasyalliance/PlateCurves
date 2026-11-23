@@ -54,6 +54,7 @@ HINT_LOAD_LINE_RK_BAND = (
         "marked on both sides of it.")
 HINT_LOAD_LINE_RK_SMALL = "Rk is too small for a negative grid voltage."
 HINT_AC_TANGENTS = "Mark grid voltage tangents on the AC load line"
+HINT_DISTORTION_LEVEL = "Set the distortion test level (Load Line > Distortion test level...) to estimate distortion"
 HINT_LOAD_LINE_RK_DONE = ""  # (nothing to do next: the operating point is shown)
 
 # ---- The two load lines: the kind is the parameter of the texts that exist for each
@@ -79,6 +80,7 @@ MENU_OPERATING_SET = "Set operating point"
 MENU_OPERATING_BY_PARAMETERS = "Set operating point by parameters..."
 MENU_OPERATING_MAX_SWING = "Set operating point for maximum swing"
 MENU_OPERATING_REMOVE = "Remove operating point"
+MENU_DISTORTION_LEVEL = "Distortion test level..."
 
 # ---- Load Line menu and right-click menu: grid voltage tangents
 MENU_GRID_MARK = "Mark {kind} grid voltage tangents..."
@@ -98,6 +100,7 @@ UNIT_OHM = U_OHM
 UNIT_KILOHM = "k" + UNIT_OHM
 UNIT_mA_PER_V = "mA/V"
 UNIT_DECIBEL = "dB"
+UNIT_PERCENT = "%"
 # the units a value can be shown in instead (a number from 1 to 1000 in the best one), see `scaled`
 UNIT_MICROVOLT = f"{U_MICRO}V"
 UNIT_MILLIVOLT = "mV"
@@ -210,6 +213,12 @@ def gain(ratio: float) -> str:
         return significant(ratio)
 
     return f"{significant(ratio)} ({significant(20 * _log10(abs(ratio)))} {UNIT_DECIBEL})"
+
+
+def percent(fraction: float) -> str:
+    """A part (0.0052 is 0.52 %) as a percentage with two significant figures, without an exponent: 0.52 %, 12 %."""
+    rounded = _Decimal(format(100 * fraction, ".2g"))
+    return quantity("0" if rounded == 0 else format(rounded, "f"), UNIT_PERCENT)
 
 
 def exact(number: float) -> str:
@@ -749,6 +758,63 @@ READOUT_INFO_GRID_CURRENT = (
         "The grid voltage where grid current starts, as entered with the electrical limits (the datasheet value). "
         "The swing down stops there.")
 
+# ---- Distortion test level (the popup, the status messages)
+DIST_TITLE = "Distortion test level"
+DIST_NOTE = (
+        "The sine wave the distortion is estimated for: give its level at the input or at the output, as a peak or an "
+        "RMS value. What it comes to at the input and the output is shown as you type.")
+DIST_SIDE_INPUT = "Input"
+DIST_SIDE_OUTPUT = "Output"
+DIST_KIND_PEAK = "Peak"
+DIST_KIND_RMS = "RMS"
+DIST_LEVEL_FIELD = "Level ({unit}):"
+DIST_REMOVE_BUTTON = "Remove level"
+DIST_LINE = "{name}: {value}"
+DIST_TOO_LARGE_WARNING = (
+        "Beyond the swing limits: the largest level is {input} at the input and {output} at the output.")
+DIST_MSG_SET = "Distortion test level set: {level}."
+DIST_MSG_REMOVED = "Distortion test level removed."
+DIST_LEVEL_TEXT = "{side} {value}"
+
+# ---- Data readout of the side panel: Distortion (an estimate for a sine wave at the test level)
+READOUT_HEADING_DISTORTION = "Distortion"
+READOUT_DIST_LEVEL = "Test level"
+READOUT_DIST_TOO_LARGE = "beyond the swing limits"
+READOUT_DIST_INPUT = "Input level"
+READOUT_DIST_OUTPUT = "Output level"
+READOUT_DIST_GAIN = "Large-signal gain"
+READOUT_DIST_H2 = "2nd harmonic"
+READOUT_DIST_H3 = "3rd harmonic"
+READOUT_DIST_H4 = "4th harmonic"
+READOUT_DIST_THD = "THD"
+READOUT_INFO_DIST_SOURCE_SET = "This is the level that was set: {level} (Load Line > Distortion test level...)."
+READOUT_INFO_DIST_INPUT = (
+        "The peak of the sine wave at the input that the distortion is estimated for, and in brackets its RMS value. "
+        "The input voltage is the grid voltage plus, for a cathode resistor that is not bypassed, the voltage across "
+        "it.\n{source}")
+READOUT_INFO_DIST_OUTPUT = (
+        "The peak of the fundamental (the wanted sine wave) at the output, the plate voltage, and in brackets its RMS "
+        "value. It comes from the curve fitted through the grid voltage tangents.\n{source}")
+READOUT_INFO_DIST_GAIN = (
+        "The gain at this level: the peak of the fundamental at the output over the peak at the input (a minus sign: "
+        "the stage inverts). For a small level it is near the small-signal gain; it changes as the signal uses more "
+        "of the curve.\nA = output / input")
+READOUT_INFO_DIST_GAIN_NUMBERS = "A = {output} / {input} = {gain}"
+READOUT_INFO_DIST_HARMONIC = (
+        "The {name} at the output as a part of the fundamental, estimated from a polynomial of degree "
+        "{degree} fitted through the {points} grid voltage tangents (two significant figures: it is an estimate).")
+READOUT_INFO_DIST_MORE = " More tangents (up to {most}) show more harmonics."
+READOUT_DIST_RMS_VALUE = "{rms} rms ({peak} pk)"
+READOUT_INFO_DIST_HARMONIC_NUMBERS = "H{number} = {amplitude} / {fundamental} = {part}"
+READOUT_INFO_DIST_THD = (
+        "The total harmonic distortion: all the harmonics shown together as a part of the fundamental (the square root "
+        "of the sum of their squares). Harmonics that need more tangents to estimate are not included.\n"
+        "THD = sqrt(H2^2 + H3^2 + ...)")
+READOUT_INFO_DIST_TOO_LARGE = (
+        "The test level ({level}) is more than the swing limits allow: the largest is {input} at the input and "
+        "{output} at the output. The signal would be clipped, so there is no estimate. Load Line > Distortion test "
+        "level... sets a smaller one.")
+
 # ---- Tags drawn on the graph
 AC_LOAD_TAG = "Rac = {rac}"
 LOAD_LINE_TAG_RESISTOR = "Ra = {ra}"
@@ -778,6 +844,8 @@ FILE_GRAPH_TYPE = "graph_type must be one of: {allowed}"
 FILE_SCREEN_GRID_NEEDED = "screen_grid_V must be a positive number for {kind}"
 FILE_SCREEN_GRID_NOT_ALLOWED = "screen_grid_V is not allowed for {kind}"
 FILE_GRID_CURRENT = "grid_current_V must be a number, zero or below"
+FILE_DISTORTION_LEVEL = (
+        "distortion_level must have a side (input or output), a kind (peak or rms) and a value above zero")
 
 # ---- File problems: the axes
 FILE_NO_AXES = "the file has no axis definitions"

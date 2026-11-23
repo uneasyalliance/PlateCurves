@@ -27,6 +27,9 @@ from ...core.operating_params import Span
 from ...core.tangent_line import LineKind, TangentLine, tangent_lines
 from ...calc.swing_limits import dynamic_line, maximum_swing_plate_V
 from ...calc.tube_calc import small_signal
+from ...presentation import distortion_data
+from ...presentation.graph_data import distortion_estimate, distortion_possible
+from ..level_dialog import ask_signal_level
 from ..style import OPERATING_HIT_PIXELS, LOAD_LINE_GLOW_REACH, LOAD_LINE_WIDTH
 
 if TYPE_CHECKING:
@@ -270,6 +273,32 @@ class LoadLineTool:
         plate_V = self.maximum_swing_V()
         if plate_V is not None:
             self.set_operating_point(plate_V, message=STR.OPERATING_MSG_MAX_SWING)
+
+    def distortion_available(self) -> bool:
+        """True if the distortion can be estimated (the grid tangents of the dynamic line, and the operating point)."""
+        return distortion_possible(self.host.doc)
+
+    def ask_distortion_level(self) -> None:
+        """Ask for the level of the test signal of the distortion estimate (input or output, peak or RMS), starting
+        from the one in use (there is no default level). "Remove level" removes it (no estimate then). A changed level
+        is stored in the document."""
+        doc = self.host.doc
+        if not distortion_possible(doc):
+            return
+
+        answer = ask_signal_level(
+                parent=self.host,
+                title=STR.DIST_TITLE,
+                note=STR.DIST_NOTE,
+                start=doc.distortion_level,
+                describe=lambda level: distortion_data.dialog_text(distortion_estimate(doc, level=level)))
+        if answer is None or answer.level == doc.distortion_level:
+            return
+
+        doc.distortion_level = answer.level
+        self.host.commit(
+                message=STR.DIST_MSG_REMOVED if answer.level is None
+                else STR.DIST_MSG_SET.format(level=distortion_data.level_label(answer.level)))
 
     def set_operating_point(self, plate_V: float, message: str = STR.OPERATING_MSG_SET) -> None:
         """Make the point of the load line at plate voltage `plate_V` the operating point, replacing any earlier

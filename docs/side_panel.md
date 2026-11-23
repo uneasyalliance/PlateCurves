@@ -36,7 +36,7 @@
     Max voltage, Max current); (2) Load Line (`Ra`, `Rk` only when the line has one, `B+`, or `Constant current`); (3) Operating Point (`Eb`, `Ib`, from
     `LoadLine.readout_rows`); (4) Small-Signal Values (only when the operating point is between two grid voltage
     tangents; see `docs/small_signal.md`); (5) AC Load Line; (6) Swing Limits (the dynamic line's tangents; see
-    `docs/swing_limits.md`). Texts are `STR.READOUT_*`. Add new data as a group in `graph_data.py` at the place in
+    `docs/swing_limits.md`); (7) Distortion (an estimate for the test level; see `docs/distortion.md`). Texts are `STR.READOUT_*`. Add new data as a group in `graph_data.py` at the place in
     that order where it is defined or derived. Tests read it back with `readout_groups()` and
     `readout_headings_bold()`.
   - **Instructions** (bottom): the prompt label (`show_prompt(text)`, `clear_prompt()`) and, while grid tangents are

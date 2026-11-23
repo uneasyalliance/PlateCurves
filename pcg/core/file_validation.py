@@ -11,6 +11,7 @@ from .electrical_limits import ELECTRICAL_LIMITS, ElectricalLimit
 from .filekinds import SAVED_KINDS, FileKind
 from .grid_rules import plate_order_problem
 from .load_line_model import VISIBLE_FIELDS, LoadLine
+from .signal_level import level_problem
 from .tangent_line import AcTangentLine
 
 LOAD_LINE_FIELDS = {"resistor": ("kind", "ra_kohm", "b_plus_V"), "current": ("kind", "current_mA")}
@@ -102,6 +103,8 @@ def _basic_problems(data: JsonDict, kind: FileKind) -> list[str]:
     onset = data.get("grid_current_V")
     if onset is not None and not (_is_finite_number(onset) and onset <= 0):
         problems.append(STR.FILE_GRID_CURRENT)
+    if data.get("distortion_level") is not None and level_problem(data["distortion_level"]):
+        problems.append(STR.FILE_DISTORTION_LEVEL)
     for limit in ELECTRICAL_LIMITS:
         problems += _limit_problems(limit, data.get(limit.file_key))
     return problems

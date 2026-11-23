@@ -152,7 +152,8 @@ check(swing_rows == {
     STR.READOUT_SWING_MAX: "53.3 V pk (37.7 V rms)",
     STR.READOUT_SWING_INPUT: "4 V pk (2.83 V rms)",
     STR.READOUT_SWING_LIMITED_BY: STR.READOUT_LIMIT_GRID_CURRENT}, swing_rows)
-check(list(groups)[-1] == STR.READOUT_HEADING_SWING, "the last group (after the small-signal values)")
+check(list(groups)[-1] == STR.READOUT_HEADING_SWING,
+      "the last group (no test level: no distortion group)")
 info = readout_info(doc)
 for name in swing_rows:
     check(name in info, f"{name} has an explanation")

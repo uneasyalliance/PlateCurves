@@ -634,6 +634,9 @@ class MainWindow(QMainWindow):
     def set_operating_point_for_maximum_swing(self) -> None:
         self.mode.set_operating_point_for_maximum_swing()
 
+    def set_distortion_level(self) -> None:
+        self.mode.set_distortion_level()
+
     def remove_operating_point(self) -> None:
         self.mode.remove_operating_point()
 

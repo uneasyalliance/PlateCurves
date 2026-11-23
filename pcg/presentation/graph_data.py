@@ -9,16 +9,19 @@ from collections.abc import Callable
 from typing import NamedTuple
 
 from .. import strings as STR
+from ..core.constants import SINE_PEAK_TO_RMS
 from ..core.document import Document
 from ..core.graph_type import GraphType
 from ..core.electrical_limits import ELECTRICAL_LIMITS
 from ..core.ac_load import AcSwing, plate_load_kohm
 from ..core.load_line_model import LoadLine
-from ..calc.swing_limits import Limit, SwingLimits, dynamic_line, swing_limits
+from ..calc.distortion import Estimate, estimate, possible
+from ..calc.swing_limits import DynamicLine, Limit, SwingLimits, dynamic_line, swing_limits
+from ..core.signal_level import SignalLevel
+from . import distortion_data
 from ..calc.tube_calc import SmallSignal, loaded_gain, small_signal
 
 Rows = list[tuple[str, str]]
-SINE_PEAK_TO_RMS = 2.0 ** 0.5  # the peak of a sine wave over its RMS value
 _LIMIT_NAMES = {
         Limit.CUTOFF: STR.READOUT_LIMIT_CUTOFF,
         Limit.GRID_CURRENT: STR.READOUT_LIMIT_GRID_CURRENT,
@@ -171,19 +174,50 @@ def _ac_rows(doc: Document, operating_preview: float | None) -> Rows:
     return rows
 
 
-def _swing(doc: Document, operating_preview: float | None) -> SwingLimits | None:
-    """The swing limits of the dynamic load line (the AC load line if there is one, else the DC line) at the
-    operating point, or None where they can't be calculated."""
+def _dynamic(doc: Document, operating_preview: float | None) -> tuple[DynamicLine, float] | None:
+    """The dynamic load line (the AC load line if there is one, else the DC line) and the plate voltage of the
+    operating point on it, or None where there is none of them."""
     line = doc.load_line
     dynamic = dynamic_line(line)
     if line is None or dynamic is None:
         return None
 
     plate_V = line.operating_V() if line.ac_load is not None else _operating_plate_V(line, operating_preview)
-    if plate_V is None:
+    return None if plate_V is None else (dynamic, plate_V)
+
+
+def _swing(doc: Document, operating_preview: float | None) -> SwingLimits | None:
+    """The swing limits of the dynamic load line at the operating point, or None where they can't be calculated."""
+    found = _dynamic(doc, operating_preview)
+    if found is None:
         return None
 
-    return swing_limits(dynamic=dynamic, plate_V=plate_V, onset_V=doc.grid_current_onset_V())
+    return swing_limits(dynamic=found[0], plate_V=found[1], onset_V=doc.grid_current_onset_V())
+
+
+def distortion_possible(doc: Document, operating_preview: float | None = None) -> bool:
+    """True if the distortion could be estimated for some test level (there is no level unless the user sets one)."""
+    found = _dynamic(doc, operating_preview)
+    return found is not None and possible(dynamic=found[0], plate_V=found[1], onset_V=doc.grid_current_onset_V())
+
+
+def distortion_estimate(
+        doc: Document,
+        operating_preview: float | None = None,
+        level: SignalLevel | None = None) -> Estimate | None:
+    """The distortion estimate at the operating point for the test level `level` (None: the document's), or None where
+    it can't be made: no test level was set, or see calc/distortion.py."""
+    found = _dynamic(doc, operating_preview)
+    chosen = level or doc.distortion_level
+    if found is None or chosen is None:
+        return None
+
+    return estimate(dynamic=found[0], plate_V=found[1], onset_V=doc.grid_current_onset_V(), level=chosen)
+
+
+def _distortion_rows(doc: Document, operating_preview: float | None) -> Rows:
+    values = distortion_estimate(doc, operating_preview)
+    return [] if values is None else distortion_data.rows(values)
 
 
 def _peak_text(peak: float) -> str:
@@ -213,7 +247,8 @@ def graph_data_groups(doc: Document, operating_preview: float | None = None) -> 
             Group(heading=STR.READOUT_HEADING_OPERATING, rows=_operating_rows(doc, operating_preview)),
             Group(heading=STR.READOUT_HEADING_SMALL_SIGNAL, rows=_small_signal_rows(doc, operating_preview)),
             Group(heading=STR.READOUT_HEADING_AC_LOAD, rows=_ac_rows(doc, operating_preview)),
-            Group(heading=STR.READOUT_HEADING_SWING, rows=_swing_rows(doc, operating_preview))]
+            Group(heading=STR.READOUT_HEADING_SWING, rows=_swing_rows(doc, operating_preview)),
+            Group(heading=STR.READOUT_HEADING_DISTORTION, rows=_distortion_rows(doc, operating_preview))]
     shown = [group for group in groups if group.rows]
     if doc.graph_type is None:
         return shown
@@ -517,4 +552,8 @@ def readout_info(doc: Document, operating_preview: float | None = None) -> Info:
 
     info.update(_ac_info(line, plate_V, _graph_type(doc), with_peak=_swing(doc, operating_preview) is None))
     info.update(_swing_info(doc, operating_preview))
+    found = _dynamic(doc, operating_preview)
+    values_distortion = distortion_estimate(doc, operating_preview)
+    if found is not None and values_distortion is not None:
+        info.update(distortion_data.info(values_distortion, points=len(found[0].tangents)))
     return info

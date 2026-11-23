@@ -561,6 +561,63 @@ answer = dialogs.ask_numbers_or_extra(
 assert answer.toggled and answer.numbers == [0.0] and not answer.used_extra
 print("checkbox popup: ok")
 
+# the distortion test level popup: radio buttons, a number box, the conversions under it, "Use default"
+from pcg.core.signal_level import LevelKind, LevelSide, SignalLevel  # noqa: E402
+from pcg.ui.level_dialog import ask_signal_level  # noqa: E402
+
+described = []
+
+
+def describe_level(level):
+    described.append(level)
+    return f"seen {level.value}", level.value < 10
+
+
+def set_level_and_accept():
+    dlg = QApplication.activeModalWidget()
+    edit = dlg.findChildren(QLineEdit)[0]
+    radios = dlg.findChildren(QRadioButton)  # Input, Output, Peak, RMS
+    ok = dlg.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Ok)
+    assert edit.text() == "5" and radios[1].isChecked() and radios[2].isChecked() and ok.isEnabled()
+    edit.setText("20")
+    assert not ok.isEnabled() and any(label.text() == "seen 20.0" for label in dlg.findChildren(QLabel))
+    edit.setText("2")
+    radios[3].click()
+    assert ok.isEnabled() and described[-1] == SignalLevel(LevelSide.OUTPUT, LevelKind.RMS, 2.0)
+    ok.click()
+
+
+QTimer.singleShot(0, set_level_and_accept)
+start_level = SignalLevel(LevelSide.OUTPUT, LevelKind.PEAK, 5.0)
+level_answer = ask_signal_level(parent=win, title="t", note="n", start=start_level, describe=describe_level)
+assert level_answer is not None and level_answer.level == SignalLevel(LevelSide.OUTPUT, LevelKind.RMS, 2.0)
+
+
+def remove_level():
+    dlg = QApplication.activeModalWidget()
+    next(b for b in dlg.findChildren(QPushButton) if b.text() == STR.DIST_REMOVE_BUTTON).click()
+
+
+QTimer.singleShot(0, remove_level)
+default_answer = ask_signal_level(parent=win, title="t", note="n", start=start_level, describe=describe_level)
+assert default_answer is not None and default_answer.level is None
+QTimer.singleShot(0, lambda: QApplication.activeModalWidget().reject())
+assert ask_signal_level(parent=win, title="t", note="n", start=start_level, describe=describe_level) is None
+
+
+def empty_start():
+    dlg = QApplication.activeModalWidget()
+    ok = dlg.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Ok)
+    texts = [b.text() for b in dlg.findChildren(QPushButton)]
+    assert dlg.findChildren(QLineEdit)[0].text() == "" and not ok.isEnabled()
+    assert STR.DIST_REMOVE_BUTTON not in texts  # (nothing to remove)
+    dlg.reject()
+
+
+QTimer.singleShot(0, empty_start)
+assert ask_signal_level(parent=win, title="t", note="n", start=None, describe=describe_level) is None
+print("distortion level popup: ok")
+
 # a number popup with an optional box: empty it counts as 0; the required boxes still need numbers
 drive_boxes(["2", "300", ""])
 three = [dialogs.NumberField("Ra:", ""),

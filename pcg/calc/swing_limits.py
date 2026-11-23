@@ -153,7 +153,7 @@ def bounds(dynamic: DynamicLine, onset_V: float) -> Bounds:
     return Bounds(down_V=down_V, down_limit=down_limit, up_V=up_V, up_limit=up_limit)
 
 
-def _input_V(dynamic: DynamicLine, plate_V: float) -> float:
+def input_at(dynamic: DynamicLine, plate_V: float) -> float:
     """The input voltage at a plate voltage: the grid voltage plus the voltage across an unbypassed cathode resistor."""
     return grid_at(dynamic, plate_V) + dynamic.rk_kohm * dynamic.current_at(plate_V)
 
@@ -169,9 +169,9 @@ def swing_limits(dynamic: DynamicLine, plate_V: float, onset_V: float) -> SwingL
     up_V = max(0.0, ends.up_V - plate_V)
     down_V = max(0.0, plate_V - ends.down_V)
     limited_by = ends.up_limit if up_V < down_V else ends.down_limit
-    here = _input_V(dynamic, plate_V)
-    input_up = max(0.0, here - _input_V(dynamic, ends.up_V))
-    input_down = max(0.0, _input_V(dynamic, ends.down_V) - here)
+    here = input_at(dynamic, plate_V)
+    input_up = max(0.0, here - input_at(dynamic, ends.up_V))
+    input_down = max(0.0, input_at(dynamic, ends.down_V) - here)
     return SwingLimits(
             plate_V=plate_V,
             grid_V=grid_at(dynamic, plate_V),

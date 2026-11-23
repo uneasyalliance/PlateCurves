@@ -66,6 +66,7 @@ class MenuState:
     select_operating_point: bool = False  # Load Line > Select operating point
     set_operating_by_parameters: bool = False  # Load Line > Set operating point by parameters (2+ grid tangents)
     set_operating_max_swing: bool = False  # Load Line > Set operating point for maximum swing (grid tangents give it)
+    set_distortion_level: bool = False  # Load Line > Distortion test level... (the distortion can be estimated)
     remove_operating_point: bool = False
     set_ac_load: bool = False  # Load Line > AC load line... (there is an operating point to go through)
     remove_ac_load: bool = False
@@ -236,6 +237,9 @@ class EmptyMode:
     def set_operating_point_for_maximum_swing(self) -> None:
         pass
 
+    def set_distortion_level(self) -> None:
+        pass
+
     def remove_operating_point(self) -> None:
         pass
 
@@ -339,6 +343,7 @@ class GraphMode(EmptyMode):
                         commands and shown and chosen and not locked and operating_params.available(line)),
                 set_operating_max_swing=(
                         commands and shown and self.load_lines.maximum_swing_V() is not None),
+                set_distortion_level=commands and shown and self.load_lines.distortion_available(),
                 remove_operating_point=(
                         commands and line is not None and line.operating_point_plate_V is not None and not locked),
                 set_ac_load=commands and line is not None and line.operating_V() is not None,
@@ -952,6 +957,10 @@ class GraphMode(EmptyMode):
     def set_operating_point_for_maximum_swing(self) -> None:
         if self.allowed_operations().load_line_commands:
             self.load_lines.set_operating_for_maximum_swing()
+
+    def set_distortion_level(self) -> None:
+        if self.allowed_operations().load_line_commands:
+            self.load_lines.ask_distortion_level()
 
     def remove_operating_point(self) -> None:
         self.load_lines.remove_operating_point()

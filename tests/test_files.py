@@ -262,8 +262,9 @@ filled = []
 m._fill_window_menu = lambda: filled.append(1)
 m._recent_menu = Menu("recent")
 for name in ("save", "save_as", "save_template", "close", "draw_off", "clear_load_line", "select_operating",
-             "operating_by_parameters", "operating_max_swing", "remove_operating", "ac_load", "remove_ac_load",
-             "remove_grid", "mark_grid", "done_grid", "cancel_grid", "mark_ac_grid", "remove_ac_grid"):
+             "operating_by_parameters", "operating_max_swing", "distortion_level", "remove_operating", "ac_load",
+             "remove_ac_load", "remove_grid", "mark_grid", "done_grid", "cancel_grid", "mark_ac_grid",
+             "remove_ac_grid"):
     setattr(m, f"_{name}_act", Act())
 
 

@@ -188,6 +188,10 @@ class AppMenus:
                 menu=load_menu,
                 text=STR.MENU_REMOVE_LINE.format(line=STR.LINE_AC),
                 slot=w.remove_ac_load_line)
+        self._distortion_level_act = self._add(
+                menu=load_menu,
+                text=STR.MENU_DISTORTION_LEVEL,
+                slot=w.set_distortion_level)
         load_menu.addSeparator()
         self._mark_grid_act = self._add(
                 menu=load_menu,
@@ -316,6 +320,7 @@ class AppMenus:
         self._remove_operating_act.setEnabled(menu_state.remove_operating_point)
         self._ac_load_act.setEnabled(menu_state.set_ac_load)
         self._remove_ac_load_act.setEnabled(menu_state.remove_ac_load)
+        self._distortion_level_act.setEnabled(menu_state.set_distortion_level)
         self._mark_grid_act.setVisible(menu_state.mark_grid)
         self._done_grid_act.setVisible(menu_state.marking_grid)
         self._done_grid_act.setEnabled(menu_state.done_grid)

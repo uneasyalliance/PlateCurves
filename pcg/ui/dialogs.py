@@ -27,7 +27,7 @@ from ..core.aliases import Rect
 from ..core.constants import WINDOW_FRAME_HEIGHT
 from ..core.geometry import popup_position, typed_number_allowed
 from ..presentation.help_text import HelpHeading, HelpRow
-from .style import HINT_STYLE
+from .style import HINT_STYLE, WARNING_STYLE
 
 
 CHOICE_PICTURE_WIDTH = 640  # screen pixels: the most the picture in ask_choice takes
@@ -128,7 +128,7 @@ def add_footer(dlg: QDialog, form: QFormLayout, with_warning: bool) -> Footer:
     it is left out of the form if not `with_warning`) and the OK/Cancel buttons (Cancel closes the popup)."""
     warning = QLabel("")
     warning.setWordWrap(True)
-    warning.setStyleSheet("color: #b00020;")
+    warning.setStyleSheet(WARNING_STYLE)
     warning.setMinimumHeight(2 * warning.fontMetrics().height())
     if with_warning:
         form.addRow(warning)

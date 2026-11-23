@@ -38,5 +38,4 @@ resistor (its point is calculated), not while an AC line locks the point; it nee
 without them). It is "maximum swing", not the "best" point: another choice may give less distortion.
 
 Tests: `tests/test_swing_limits.py` (an ideal triode, every value known exactly).
-Not done (later): distortion estimate (see the plan: a polynomial fit through the tangents' points, with the level entered
-as input or output, peak or rms), power and dissipation.
+The distortion estimate built on the same line is in `docs/distortion.md`. Not done (later): power and dissipation.

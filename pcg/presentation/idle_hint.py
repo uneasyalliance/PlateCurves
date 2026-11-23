@@ -6,6 +6,16 @@ from .. import strings as STR
 from ..core import grid_rules as rules
 from ..core.document import Document
 from ..core.operating_params import rk_too_small
+from .graph_data import distortion_possible
+
+
+def _level_hint(doc: Document, usual: str) -> str:
+    """The hint to set the distortion test level once the distortion can be estimated and there is no level yet,
+    else the usual one."""
+    if doc.distortion_level is None and distortion_possible(doc):
+        return STR.HINT_DISTORTION_LEVEL
+
+    return usual
 
 
 def idle_hint(doc: Document, image_open: bool) -> str:
@@ -32,8 +42,8 @@ def idle_hint(doc: Document, image_open: bool) -> str:
 
     if line.has_cathode_resistor():  # (the operating point is calculated from the tangents)
         if line.operating_V() is not None:
-            return STR.HINT_LOAD_LINE_RK_DONE
+            return _level_hint(doc, STR.HINT_LOAD_LINE_RK_DONE)
 
         return STR.HINT_LOAD_LINE_RK_SMALL if rk_too_small(line) else STR.HINT_LOAD_LINE_RK_BAND
 
-    return STR.HINT_LOAD_LINE
+    return _level_hint(doc, STR.HINT_LOAD_LINE)

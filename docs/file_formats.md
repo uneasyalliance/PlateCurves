@@ -42,7 +42,9 @@
   `screen_grid_V` (a positive number, required); a triode graph has no such key (null is read as none; a number is an
   error). Everything else defaults to the
   fresh `Document()` value when missing: `grid_current_V` (the grid voltage where grid current starts, a number zero or
-  below, written only when entered; missing or null = the default -1 V), `max_power`, `max_voltage`, `max_current` (null = not defined, else an object:
+  below, written only when entered; missing or null = the default -1 V), `distortion_level` (the test level of the
+  distortion estimate, `{side: "input"|"output", kind: "peak"|"rms", value}` with a value above zero, written only when
+  set; missing or null = not set: no distortion estimate), `max_power`, `max_voltage`, `max_current` (null = not defined, else an object:
   the value as `value_W` / `value_V` / `value_mA`, plus `visibility` (`shown`, `label_hidden` or `hidden`) and
   `label`, see `docs/display_data.md`);
   `load_line` (`{kind, ra_kohm, b_plus_V, rk_kohm}` where `rk_kohm` is null without a cathode resistor, or
