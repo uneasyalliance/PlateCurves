@@ -215,7 +215,7 @@ click(h, 280.0)
 check(grid(h)[-1] == (-5.0, 280.0) and tool.state is gt.GridState.IDLE and not tool.busy, "done by the popup")
 check(h.committed[-1] == STR.GRID_MSG_MARKED.format(count=4), h.committed)
 check(h.doc.load_line.grid_labels_visible is True, "the labels setting is left alone when marking ends")
-check(not h.panels[0].shown and "fit" not in h.log, "panel gone, the view left alone")
+check(not h.panels[0].shown and h.log.count("fit") == 1, "panel gone, the view zooms back to the whole image")
 check(("picking", False, False) in h.log, "pointer back")
 check(h.doc.modified and not h.mode.menu_state().busy, "modified, menus back")
 
@@ -276,6 +276,7 @@ check(warnings[n] == (STR.GRID_POPUP_TITLE, STR.GRID_CANCEL_DISCARD_MESSAGE, STR
       "Cancel with points of its own asks, and Keep marking goes on")
 h.panels[0].on_done()
 check(tool.state is gt.GridState.IDLE and h.committed[-1] == STR.GRID_MSG_MARKED.format(count=2), "the Done button")
+check(h.log.count("fit") == 1, "Done zooms back to the whole image")
 
 # an operating point that is not between two of the points: Done asks (Continue adding is the default)
 h = make(points=[], operating=290.0)

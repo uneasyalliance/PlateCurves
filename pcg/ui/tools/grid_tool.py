@@ -659,7 +659,8 @@ class GridTool:
         """Done (button, Ctrl/Cmd + Enter or menu): keep the points marked. A gauge that was adjusted (moved or turned)
         is placed first, like Accept does it (the same checks and questions, and the grid voltage is asked for); an
         untouched one is dropped. It needs enough points, counting an adjusted gauge (below that, only Cancel ends
-        marking); an operating point that is not between two of them gets a question."""
+        marking); an operating point that is not between two of them gets a question. The view then zooms smoothly
+        back to the whole image (for the DC and the AC load line alike)."""
         if self.state is not GridState.MARKING:
             return
 
@@ -687,6 +688,7 @@ class GridTool:
         self._hide_dc_for_ac()
         self._end_session()
         self.host.commit(message=STR.GRID_MSG_MARKED.format(count=count))
+        self.host.animate_to_fit()  # (the whole image again: the marking may have zoomed in)
 
     def request_cancel(self) -> None:
         """Cancel asked for by the user (the panel's button or the menu): the points from before the session come

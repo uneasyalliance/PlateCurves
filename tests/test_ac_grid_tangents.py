@@ -263,6 +263,7 @@ h.mode.finish_marking_grid()
 check(tool.state is gt.GridState.IDLE and tool.target is None and not warnings,
       "done: no question about the operating point between tangents")
 check(h.committed[-1] == STR.GRID_MSG_MARKED.format(count=2), "committed")
+check(h.log.count("fit") == 1, "done on the AC load line zooms back to the whole image too")
 check(h.doc.load_line.grid_tangents_visible is False and h.doc.load_line.interpolated_tangent_visible is False,
       "the DC tangents are hidden from now on (sticky)")
 check(len(h.doc.load_line.grid_tangents) == 2, "(they are kept)")
