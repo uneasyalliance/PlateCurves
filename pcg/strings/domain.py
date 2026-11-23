@@ -488,45 +488,52 @@ GRID_PANEL_ROW_PANEL = "Panel"
 GRID_PANEL_ROW_KEYS = "Keys"
 GRID_PANEL_POINTS = "Points marked: {count}"
 
-# ---- Data readout of the side panel: headings and rows
+# ---- Data readout of the side panel: shared words
 POINT_READING = "{volts},  {ma}"  # a point on the graph, and the operating point
-READOUT_HEADING_LIMITS = "Electrical Limits"
-READOUT_HEADING_DC_LOAD_LINE = "DC Load Line"
-READOUT_HEADING_OPERATING = "Operating Point"
-READOUT_Ra = "Ra"
-READOUT_B_PLUS = "B+"
-READOUT_CONSTANT_CURRENT = "Constant current"
-READOUT_Eb = "Eb"
-READOUT_Ib = "Ib"
-READOUT_HEADING_SMALL_SIGNAL = "Small-Signal Values"
-READOUT_INTERPOLATED = "Interpolated between:"
-READOUT_CURVES_VALUE = "{first}, {second}"
-READOUT_Ec = "Ec"
-READOUT_Rk = "Rk"
-READOUT_rp = "rp"
-READOUT_gm = "gm"
-READOUT_mu = U_MU
-READOUT_Zout = "Zout"
-READOUT_SMALL_SIGNAL_GAIN = "Small-signal gain"
-READOUT_SWING_GAIN = "Swing gain"
 READOUT_UNAVAILABLE = _U_EM_DASH
 READOUT_YES = "yes"
 READOUT_NO = "no"
-READOUT_Ec2 = "Ec2"
 
-# ---- Data readout of the side panel: the explanations (the info popups)
+# ---- Data readout of the side panel: Graph type (a title, then its explanation; the next groups likewise).
+# A calculated row's explanation is followed by its "numbers" version (the formula with the graph's values filled
+# in, shown when they can all be calculated) and by the variants for other kinds of tube or load line
+READOUT_Ec2 = "Ec2"
+READOUT_INFO_Ec2 = "The screen grid voltage, as entered when the graph image was imported."
+
+# ---- Data readout of the side panel: Electrical Limits
+READOUT_HEADING_LIMITS = "Electrical Limits"
+
+# (the title of a limit is its name)
 READOUT_INFO_LIMIT = "The {name} you entered. It is marked on the graph as a {noun}."
+
+# ---- Data readout of the side panel: DC Load Line
+READOUT_HEADING_DC_LOAD_LINE = "DC Load Line"
+
+READOUT_Ra = "Ra"
 READOUT_INFO_Ra = "The load resistor, as entered when the load line was drawn. It sets the slope of the load line."
-READOUT_INFO_Rk_LINE = (
-        "The cathode resistor, as entered when the load line was drawn. It adds to Ra in the slope of the load line, "
-        "and sets the operating point: where the grid voltage is -Ib * Rk, between the grid voltage tangents.")
+
+READOUT_B_PLUS = "B+"
 READOUT_INFO_B_PLUS = (
         "The supply voltage, as entered when the load line was drawn: the plate voltage where the load line reaches "
         "zero plate current.")
+
+READOUT_CONSTANT_CURRENT = "Constant current"
 READOUT_INFO_CONSTANT_CURRENT = (
         "The plate current of the constant current load line, as entered when it was drawn. It is level: the same at "
         "every plate voltage.")
+
+# (the line's own Rk: the title READOUT_Rk is under Small-Signal Values)
+READOUT_INFO_Rk_LINE = (
+        "The cathode resistor, as entered when the load line was drawn. It adds to Ra in the slope of the load line, "
+        "and sets the operating point: where the grid voltage is -Ib * Rk, between the grid voltage tangents.")
+
+# ---- Data readout of the side panel: Operating Point
+READOUT_HEADING_OPERATING = "Operating Point"
+
+READOUT_Eb = "Eb"
 READOUT_INFO_Eb = "The plate voltage of the operating point: where it was placed on the load line."
+
+READOUT_Ib = "Ib"
 READOUT_INFO_Ib = (
         "The plate current at the operating point: the load line's current at the plate voltage Eb.\n"
         "Ib = (B+ - Eb) / Ra")
@@ -536,9 +543,17 @@ READOUT_INFO_Ib_RK = (
         "Ib = (B+ - Eb) / (Ra + Rk)")
 READOUT_INFO_Ib_RK_NUMBERS = "Ib = ({b_plus} - {eb}) / ({ra} + {rk}) = {ib}"
 READOUT_INFO_Ib_CONSTANT = "The plate current of the constant current load line: the same at every plate voltage."
+
+# ---- Data readout of the side panel: Small-Signal Values
+READOUT_HEADING_SMALL_SIGNAL = "Small-Signal Values"
+
+READOUT_INTERPOLATED = "Interpolated between:"
 READOUT_INFO_INTERPOLATED = (
         "The two grid voltage tangents on either side of the operating point. Only these two are used: the values "
         "below are interpolated between them and never extrapolated beyond them.")
+READOUT_CURVES_VALUE = "{first}, {second}"
+
+READOUT_Ec = "Ec"
 READOUT_INFO_Ec = (
         "The grid bias at the operating point, found by interpolating along the load line between the two curves "
         "(1 and 2 are the curves, the one with the lower plate voltage first).\n"
@@ -549,25 +564,35 @@ READOUT_INFO_Ec_NUMBERS = (
         f"Ec = {{ec_first}} + {{t}} {_U_TIMES} ({{ec_second}} - {{ec_first_after}}) = {{ec}}\n"
         "where:\n"
         "    t = ({eb} - {eb_first}) / ({eb_second} - {eb_first}) = {t}")
+
+READOUT_Rk = "Rk"
 READOUT_INFO_Rk = (
         "The cathode resistor that gives this operating point with self-bias: the grid bias divided by the plate "
         "current. Not available without a negative grid bias and a plate current.\n"
         "Rk = -Ec / Ib")
 READOUT_INFO_Rk_NUMBERS = "Rk = -{ec_after} / {ib} = {rk}"
+
+READOUT_rp = "rp"
 READOUT_INFO_rp = (
         "The plate resistance: the inverse of the slope of the plate curve at the operating point (the two tangents' "
         "slopes, interpolated).\n"
         "rp = 1 / slope")
 READOUT_INFO_rp_NUMBERS = "rp = 1 / {slope} = {rp}"
+
+READOUT_gm = "gm"
 READOUT_INFO_gm = (
         "The transconductance: the change in plate current for one volt of grid voltage, at the plate voltage of the "
         "operating point. Each tangent is run out to that plate voltage to give the current I of its curve there.\n"
         "gm = (I1 - I2) / (Ec1 - Ec2)")
 READOUT_INFO_gm_NUMBERS = "gm = ({i_first} - {i_second_after}) / ({ec_first} - {ec_second_after}) = {gm}"
+
+READOUT_mu = U_MU
 READOUT_INFO_mu = (
         "The amplification factor: the voltage gain the tube alone could give, with no load resistance.\n"
         f"{U_MU} = gm {_U_TIMES} rp")
 READOUT_INFO_mu_NUMBERS = f"{U_MU} = {{gm}} {_U_TIMES} {{rp}} = {{mu}}"
+
+READOUT_Zout = "Zout"
 READOUT_INFO_Zout = (
         "The output impedance of the stage: the plate resistance in parallel with the load resistor.\n"
         f"Zout = rp {_U_TIMES} Ra / (rp + Ra)")
@@ -575,6 +600,8 @@ READOUT_INFO_Zout_NUMBERS = f"Zout = {{rp}} {_U_TIMES} {{ra}} / ({{rp}} + {{ra}}
 READOUT_INFO_Zout_CONSTANT = (
         "The output impedance of the stage: with a constant current load it is the plate resistance alone.\n"
         "Zout = rp")
+
+READOUT_SMALL_SIGNAL_GAIN = "Small-signal gain"
 READOUT_INFO_SMALL_SIGNAL_GAIN = (
         "The voltage gain for small signals around the operating point, unloaded: nothing is connected to the "
         "output but the load line's own resistor. The minus sign means the stage inverts.\n"
@@ -586,30 +613,28 @@ READOUT_INFO_SMALL_SIGNAL_GAIN_PENTODE = (
         "resistance as very large. The minus sign means the stage inverts.\n"
         f"A = -gm {_U_TIMES} Ra")
 READOUT_INFO_SMALL_SIGNAL_GAIN_PENTODE_NUMBERS = f"A = -{{gm_after}} {_U_TIMES} {{ra}} = {{gain}}"
+
+READOUT_SWING_GAIN = "Swing gain"
 READOUT_INFO_SWING_GAIN = (
         "The voltage gain over the swing between the two curves, read from where the load line crosses each of them "
         "(the tangents' slopes are not used). It should be close to the small-signal gain; a large difference means "
         "a badly placed tangent or strongly curved characteristics.\n"
         "A = (Eb2 - Eb1) / (Ec2 - Ec1)")
 READOUT_INFO_SWING_GAIN_NUMBERS = "A = ({eb_second} - {eb_first}) / ({ec_second} - {ec_first_after}) = {gain}"
-READOUT_INFO_Ec2 = "The screen grid voltage, as entered when the graph image was imported."
 
-# ---- Data readout of the side panel: the AC load line
+# ---- Data readout of the side panel: AC Load Line
 READOUT_HEADING_AC_LOAD = "AC Load Line"
+
 READOUT_AC_RL = "RL"
-READOUT_AC_RK = "Rk bypassed"
-READOUT_AC_RAC = "AC load"
-READOUT_AC_ZERO_V = "Ib at Eb = 0"
-READOUT_AC_PEAK = "Peak swing"
-READOUT_AC_GAIN = "Loaded gain"
-READOUT_AC_PEAK_VALUE = f"{_U_PLUS_MINUS}{{volts}} ({_U_PLUS_MINUS}{{ma}})"
-# The explanations behind the info icons of the readout: what the value is, then its formula (after the line break);
-# the "numbers" version is the formula with the graph's values filled in (shown when they can all be calculated)
 READOUT_INFO_AC_RL = (
         "The load in parallel with Ra through the coupling capacitor, as entered when the AC load line was set.")
+
+READOUT_AC_RK = "Rk bypassed"
 READOUT_INFO_AC_RK = (
         "Whether the cathode resistor is bypassed by a capacitor, as entered. If it is not, it adds to Rac (and, in "
         "the gain, to the feedback).")
+
+READOUT_AC_RAC = "AC load"
 READOUT_INFO_AC_RAC = (
         "The AC resistance of the plate circuit (Rac in the formulas): the load the signal current sees. The AC load "
         "line goes through the operating point with the slope -1 / Rac.\n"
@@ -620,10 +645,15 @@ AC_FORMULA_PLUS_RK = " + Rk"
 AC_NUMBERS_PARALLEL = f"{{ra}} {_U_TIMES} {{rl}} / ({{ra}} + {{rl}})"
 AC_NUMBERS_LOAD = "{rl}"
 AC_NUMBERS_PLUS_RK = " + {rk}"
+
+READOUT_AC_ZERO_V = "Ib at Eb = 0"
 READOUT_INFO_AC_ZERO_V = (
         "The plate current where the AC load line reaches zero plate voltage: the bottom of the swing.\n"
         "Ib(Eb = 0) = Ib + Eb / Rac")
 READOUT_INFO_AC_ZERO_V_NUMBERS = "Ib(Eb = 0) = {ib} + {eb} / {rac} = {current}"
+
+READOUT_AC_PEAK = "Peak swing"
+READOUT_AC_PEAK_VALUE = f"{_U_PLUS_MINUS}{{volts}} ({_U_PLUS_MINUS}{{ma}})"
 READOUT_INFO_AC_PEAK = (
         "The largest symmetric swing of the plate voltage before the current is cut off or the plate voltage reaches "
         "zero, and the plate current swing that goes with it. An upper bound: the knee of the curves and grid "
@@ -631,15 +661,17 @@ READOUT_INFO_AC_PEAK = (
         f"peak = min(Eb, Ib {_U_TIMES} Rac), and peak / Rac in current")
 READOUT_INFO_AC_PEAK_NUMBERS = (
         f"peak = min({{eb}}, {{ib}} {_U_TIMES} {{rac}}) = {{peak}}, {{peak}} / {{rac}} = {{peak_ma}}")
+
+READOUT_AC_GAIN = "Loaded gain"
 READOUT_INFO_AC_GAIN = (
         "The small-signal gain with the AC load: the plate sees R = Ra in parallel with RL, in place of Ra alone. "
         "Only available when the unloaded gain is.\n"
         f"A = -gm {_U_TIMES} (rp in parallel with R)")
+READOUT_INFO_AC_GAIN_NUMBERS = f"A = -{{gm}} {_U_TIMES} ({{rp}} in parallel with {{r}}) = {{gain}}"
 READOUT_INFO_AC_GAIN_UNBYPASSED = (
         "The small-signal gain with the AC load and an Rk that is not bypassed: the plate sees R = Ra in parallel "
         "with RL, and Rk feeds back. Only available when the unloaded gain is.\n"
         f"A = -{U_MU} {_U_TIMES} R / (rp + R + ({U_MU} + 1) {_U_TIMES} Rk)")
-READOUT_INFO_AC_GAIN_NUMBERS = f"A = -{{gm}} {_U_TIMES} ({{rp}} in parallel with {{r}}) = {{gain}}"
 READOUT_INFO_AC_GAIN_UNBYPASSED_NUMBERS = (
         f"A = -{{mu}} {_U_TIMES} {{r}} / ({{rp}} + {{r}} + ({{mu}} + 1) {_U_TIMES} {{rk}}) = {{gain}}")
 READOUT_INFO_AC_GAIN_PENTODE = (
