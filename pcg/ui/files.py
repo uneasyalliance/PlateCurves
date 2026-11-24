@@ -188,7 +188,7 @@ def ask_save_path(parent: QWidget, kind: FileKind, default: str) -> str | None:
         return None
 
     if not path.lower().endswith(kind.ext):
-        # The dialog only checked for the name as typed, so check the final name here
+        # The dialog only checked for the name as entered, so check the final name here
         path += kind.ext
         if os.path.exists(path) and not _confirm_replace(parent=parent, path=path):
             return None

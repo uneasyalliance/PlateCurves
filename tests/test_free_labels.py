@@ -83,9 +83,9 @@ check(all(label.placement.background is Background.TRANSLUCENT for label in doc.
 check(doc.set_label_backgrounds(Background.TRANSLUCENT) is False, "already: no change")
 
 # ---- the commands of the graph mode
-typed = []  # the texts the popup answers, in order (None: cancelled)
+answers = []  # the texts the popup answers, in order (None: cancelled)
 asked = []
-modes.ask_text = lambda parent, title, prompt, text="": asked.append((title, prompt, text)) or typed.pop(0)
+modes.ask_text = lambda parent, title, prompt, text="": asked.append((title, prompt, text)) or answers.pop(0)
 
 
 def make(labels_=()):
@@ -106,10 +106,10 @@ def make(labels_=()):
 h = make()
 entries = h.mode.context_menu_entries((200.0, 100.0))
 check(entries[-1].text == STR.LABEL_ADD and entries[-2] is not None, "the general menu offers Add label here")
-typed[:] = [None]
+answers[:] = [None]
 entries[-1].slot()
 check(not h.doc.free_labels and not h.committed, "a cancelled popup adds nothing")
-typed[:] = ["Plate\nvoltage"]
+answers[:] = ["Plate\nvoltage"]
 entries[-1].slot()
 check(h.doc.free_labels == [FreeLabel(text="Plate\nvoltage", x_px=200.0, y_px=100.0)] and
       h.committed == [None], f"added at the click: {h.doc.free_labels}")
@@ -120,13 +120,13 @@ entries = h.mode.context_menu_entries((200.0, 100.0))
 check([e.text if e else None for e in entries] == [STR.LABEL_EDIT_TEXT, STR.LABEL_REMOVE, STR.LABEL_BACKGROUND,
                                               STR.LABEL_BORDER],
       f"the label's menu: edit, delete, background, border (no Hide): {[e and e.text for e in entries]}")
-typed[:] = [None]
+answers[:] = [None]
 entries[0].slot()
 check(h.doc.free_labels[0].text == "Plate\nvoltage" and asked[-1][2] == "Plate\nvoltage", "edit: cancelled")
-typed[:] = ["Plate\nvoltage"]
+answers[:] = ["Plate\nvoltage"]
 entries[0].slot()
 check(h.committed == [None], "edit: the same text is no change")
-typed[:] = ["Anode volts"]
+answers[:] = ["Anode volts"]
 entries[0].slot()
 check(h.doc.free_labels[0].text == "Anode volts" and h.committed[-1] is None, "edit: changed")
 check(h.doc.free_labels[0].x_px == 200.0 and h.doc.free_labels[0].placement == Placement(), "and it stays where it is")

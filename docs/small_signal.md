@@ -55,7 +55,7 @@ electrical quantity shown anywhere (readout, tags on the graph, status messages,
 popup hints and warnings): 3 significant figures, in the unit where the number is from 1 to 1000. Volts µV / mV / V / kV,
 currents nA / µA / mA / A, resistances mΩ / Ω / kΩ / MΩ, watts µW / mW / W / kW, mA/V as nA/V / µA/V / mA/V / A/V (a number
 that rounds to 1000 is 1 of the next unit up; only the top of a ladder shows 1000); zero and gains stay as
-they are. There are no exceptions (typed values, ranges, Eb and Ib follow it too; stored values stay exact, only the
+they are. There are no exceptions (entered values, ranges, Eb and Ib follow it too; stored values stay exact, only the
 text rounds). The unit "A" is allowed in the strings although it is also the gain's symbol (`AMBIGUOUS_UNITS` in
 `tests/test_strings.py`). In the info texts the operands of a formula stay in the units they are calculated in
 (`STR.given`), and the result also names the better unit when there is one: "Rk = -(-3) / 8 = 0.375 kΩ (375 Ω)"
@@ -63,8 +63,8 @@ text rounds). The unit "A" is allowed in the strings although it is also the gai
 
 Input: every number box (`dialogs.number_edit`, `NumberValidator`) accepts only a sign, digits and a decimal point, with
 at most 3 significant figures (`geometry.significant_digits`: from the first digit that is not 0 to the last; the key
-that would make a fourth is not accepted, nothing is shown), so what is typed is shown back exactly. A box that opens
-with a longer prefilled number keeps it; typing around it is blocked until it is valid.
+that would make a fourth is not accepted, nothing is shown), so what is entered is shown back exactly. A box that opens
+with a longer prefilled number keeps it; editing around it is blocked until it is valid.
 
 Pentode graphs (`Document.graph_type`, chosen at import; `small_signal(..., graph_type)`): rp, mu and Zout are not
 calculated, because they are not reliable, so their rows and explanations are left out. The unloaded "Small-signal

@@ -1,4 +1,4 @@
-"""A label the user typed on the graph, not attached to anything. No Qt.
+"""A label the user entered on the graph, not attached to anything. No Qt.
 
 It has its text (several lines allowed), the place of its top-left corner on the image (image pixels), and the usual
 `Placement` (the offset it has been dragged by, and its background). Being on the image and not on the axes, it stays

@@ -460,7 +460,7 @@ assert dialogs.ask_numbers(parent=win, title="t", fields=one_box, positive=True,
 assert seen == [(True, []), (False, ["That value is off the graph."])], seen
 print("number popup warning: ok")
 
-# the real operating point popup: typing in one box grays out the others; a value the check refuses can't be accepted
+# the real operating point popup: editing one box grays out the others; a value the check refuses can't be accepted
 one_of_seen = []
 
 
@@ -573,7 +573,7 @@ short_popup, _form = dialogs.new_popup(parent=win, title="t", note=STR.GRAPH_TYP
 assert not short_popup.findChildren(QLabel)[0].wordWrap(), "a short note is left on one line"
 print("popup notes: ok")
 
-# the distortion test level popup: four boxes, the input's at the left and the output's at the right; typing in one
+# the distortion test level popup: four boxes, the input's at the left and the output's at the right; editing one
 # fills the others
 from pcg.core.signal_level import LevelKind, LevelSide, SignalLevel  # noqa: E402
 from pcg.presentation.distortion_data import LevelBoxes  # noqa: E402
@@ -615,7 +615,7 @@ def set_level_and_accept():
     assert described[-1] == SignalLevel(LevelSide.INPUT, LevelKind.RMS, 3.0) and warning_text(dlg) == ""
     edits[0].setText("7")  # another box: it is the one the others are calculated from now
     assert described[-1] == SignalLevel(LevelSide.INPUT, LevelKind.PEAK, 7.0)
-    assert [edit.text() for edit in edits] == ["7", "2", "3", "4"], "the box typed in first is calculated again"
+    assert [edit.text() for edit in edits] == ["7", "2", "3", "4"], "the box edited first is calculated again"
     edits[1].setText("3")
     edits[1].setText("")  # cleared and left: the box shows what the level in use gives again
     assert edits[1].text() == "" and [edit.text() for edit in (edits[0], edits[2], edits[3])] == ["1", "3", "4"]

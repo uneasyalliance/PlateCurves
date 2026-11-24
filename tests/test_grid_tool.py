@@ -187,7 +187,7 @@ check(asked[0][4] == 24 and asked[0][3] == cal.to_image(volts=150.0, ma=75.0), "
 check(not any(e[0] == "zoom" for e in h.log if isinstance(e, tuple)), "the view doesn't move after a point")
 click(h, 250.0)
 check(asked[2][0] == "-3", f"the step is continued: {asked[2][0]!r}")
-check(grid(h)[-1] == (-3.5, 250.0), "the typed value, not the suggestion")
+check(grid(h)[-1] == (-3.5, 250.0), "the entered value, not the suggestion")
 check(probes[2][-1.5] == STR.GRID_RANGE_BELOW.format(above=STR.volts(-2.0)) and probes[2][-5.0] is None,
         f"popup warnings {probes[2]}")
 check(probes[0][1.0] is None and probes[1][-1.0] == STR.GRID_RANGE_BELOW.format(above=STR.volts(-1.0)),

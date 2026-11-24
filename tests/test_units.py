@@ -23,7 +23,7 @@ check(STR.scaled(1e6, V) == "1000 kV", "(except at the top of the ladder)")
 check(STR.scaled(0, V) == "0 V" and STR.scaled(0.5, "dB") == "0.5 dB", "zero, and a unit with no others")
 check(STR.scaled(0.3 * 3, KOHM) == "900 Ω", "noise digits")
 
-# one rule for everything: 3 significant figures, typed values and the graph's ranges too
+# one rule for everything: 3 significant figures, entered values and the graph's ranges too
 check(STR.scaled(2.256, KOHM) == "2.26 k\u03a9" and STR.scaled(243.5, V) == "244 V", "rounded")
 check(STR.scaled(0.125, W) == "125 mW" and STR.scaled(2000, KOHM) == "2 M\u03a9", "watts, megohms")
 check(STR.scaled(1500, MA) == "1.5 A" and STR.scaled(0.4, STR.UNIT_AMP) == "0.4 A", "amps")

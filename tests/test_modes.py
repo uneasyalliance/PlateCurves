@@ -531,7 +531,7 @@ assert asked[0]["message"] == STR.LIMIT_OFF_GRAPH_MESSAGE.format(items="\n".join
     STR.LIMIT_OFF_GRAPH_ITEM.format(
         description="Max plate current line",
         problem=STR.LIMIT_OFF_GRAPH.format(low=STR.milliamps(0), high=STR.milliamps(100)))])), asked[0]["message"]
-h, shown, asked = edit([off, [None, 300.0, 60.0]], anyway=False)  # Back: the popup again, with what was typed
+h, shown, asked = edit([off, [None, 300.0, 60.0]], anyway=False)  # Back: the popup again, with what was entered
 assert len(shown) == 2 and shown[1]["fields"] == [
         (POWER.field_label, ""), (VOLTAGE.field_label, "401"), (CURRENT.field_label, "500"), GRID_FIELD]
 assert (VOLTAGE.value(h.doc), CURRENT.value(h.doc)) == (300.0, 60.0) and len(asked) == 1, "then fine"

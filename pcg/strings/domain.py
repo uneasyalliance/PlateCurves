@@ -222,7 +222,7 @@ def percent(fraction: float) -> str:
 
 
 def exact(number: float) -> str:
-    """A number written to be typed back into a box without losing digits: 12.5, 250, 0.0123456789."""
+    """A number written to be entered back into a box without losing digits: 12.5, 250, 0.0123456789."""
     return format(number, ".15g")
 
 

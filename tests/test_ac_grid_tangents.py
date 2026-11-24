@@ -370,7 +370,7 @@ anyway_answers[:] = [False, True]
 answers[:] = [(1.0, False), (-9.0, False)]
 tool.edit_voltage(1)  # 1 V after 0 V is out of order: "Edit again"; then -9 V (before -4 V) is out of order too
 check(len(warnings) == 2 and warnings[0][2] == STR.GRID_EDIT_KEEP and warnings[0][3] == STR.GRID_EDIT_AGAIN, "warned")
-check(asked[-1][0] == "1", "the popup came back with what was typed")
+check(asked[-1][0] == "1", "the popup came back with what was entered")
 check([p.grid_V for p in h.doc.load_line.grid_tangents] == [0.0, -9.0, -4.0], "kept after the warning")
 check(not grid_rules.grid_ordered(h.doc.load_line.grid_tangents), "now out of order")
 check(small_signal(h.doc.load_line, 150.0) is None, "no small-signal values from tangents out of order")

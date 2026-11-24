@@ -95,7 +95,7 @@ for answer, expected in ((Btn.No, None), (Btn.Yes, os.path.join(tmp, "a.pcg_tmpl
     QMessageBox.answer = answer
     asked.clear()
     assert files.ask_save_path(parent=None, kind=TEMPLATE_FILE, default="") == expected and len(asked) == 2
-QFileDialog.result = out  # typed with the extension: the dialog already asked about replacing
+QFileDialog.result = out  # entered with the extension: the dialog already asked about replacing
 asked.clear()
 assert files.ask_save_path(parent=None, kind=TEMPLATE_FILE, default="") == out and len(asked) == 1
 print("write and save dialog: ok")

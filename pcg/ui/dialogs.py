@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (
 from .. import strings as STR
 from ..core.aliases import Rect
 from ..core.constants import WINDOW_FRAME_HEIGHT
-from ..core.geometry import popup_position, typed_number_allowed
+from ..core.geometry import popup_position, entered_number_allowed
 from ..presentation.help_text import HelpHeading, HelpRow
 from .style import HINT_STYLE, WARNING_STYLE
 
@@ -39,8 +39,8 @@ class NumberField(NamedTuple):
     """One text box of a number popup."""
     label: str
     text: str  # what the box starts with ("" for an empty box)
-    optional: bool = False  # an empty box is allowed and counts as 0 (a positive number is still required if typed)
-    below_zero: bool = False  # (ask_optional_numbers) the number typed must be zero or below, not above zero
+    optional: bool = False  # an empty box is allowed and counts as 0 (a positive number is still required if entered)
+    below_zero: bool = False  # (ask_optional_numbers) the number entered must be zero or below, not above zero
 
 
 class OneOfField(NamedTuple):
@@ -67,7 +67,7 @@ class ChoiceNumber(NamedTuple):
 class ChoiceAnswer(NamedTuple):
     """What ask_choice returns."""
     option: int  # the option chosen
-    number: float | None  # what was typed in the number box (None if the chosen option has none)
+    number: float | None  # what was entered in the number box (None if the chosen option has none)
 
 
 class NumbersAnswer(NamedTuple):
@@ -94,7 +94,7 @@ class NumberValidator(QValidator):
     not accepted (nothing is shown)."""
 
     def validate(self, text: str, pos: int) -> QValidator.State:  # type: ignore[override]
-        if not typed_number_allowed(text):
+        if not entered_number_allowed(text):
             return QValidator.State.Invalid
 
         try:
@@ -262,7 +262,7 @@ def ask_numbers_or_extra(
         """True for the first box while the checkbox is ticked."""
         return index == 0 and toggle_box is not None and toggle_box.isChecked()
 
-    def typed_numbers() -> list[float] | None:
+    def current_answer() -> list[float] | None:
         """The numbers now in the boxes (0 for an empty optional box or a skipped one), or None if any box is not a
         number."""
         values = [0.0 if skipped(index) or (field.optional and not edit.text().strip()) else number_in(edit)
@@ -270,7 +270,7 @@ def ask_numbers_or_extra(
         return None if None in values else [v for v in values if v is not None]
 
     def current_warning() -> str | None:
-        values = typed_numbers()
+        values = current_answer()
         if check is None or values is None:
             return None
 
@@ -372,12 +372,12 @@ def ask_one_of(
         others: Callable[[int, float], list[str]]) -> OneOfAnswer | None:  # (box, number) -> all boxes' texts
     """Modal popup with one text box per field. The boxes open with their starting texts; changing one makes it THE
     box: the others are grayed out (and come back, with their starting texts, when the box is changed back to its
-    starting text or cleared; a cleared box stays empty so that something else can be typed). A box that is not
+    starting text or cleared; a cleared box stays empty so that something else can be entered). A box that is not
     `usable` is always grayed out. While the box holds a number that `check` accepts, the grayed boxes show what that
     number would make of them (`others` gives the texts of all the boxes). `check` returns a warning (shown in red;
     OK is refused while there is one) or None. Returns the changed box and its value, or None if the user cancels."""
 
-    def typed() -> OneOfAnswer | None:
+    def current_answer() -> OneOfAnswer | None:
         """The changed box and its value, or None if there is none or it holds no number."""
         index = state["changed"]
         if not isinstance(index, int):
@@ -398,7 +398,7 @@ def ask_one_of(
         for index, edit in enumerate(edits):
             edit.setEnabled(fields[index].usable and (changed is None or changed == index))
 
-        entry = typed()
+        entry = current_answer()
         problem = None if entry is None else check(entry.box, entry.value)
         warning.setText(problem or "")
         if entry is not None and problem is None:
@@ -411,7 +411,7 @@ def ask_one_of(
         if state["updating"]:
             return
 
-        state["last"] = index  # (the box being typed in keeps what is typed, whatever the others show)
+        state["last"] = index  # (the box being edited keeps what is entered, whatever the others show)
         if text.strip() == fields[index].start.strip() or not text.strip():
             if state["changed"] == index:
                 state["changed"] = None  # (changed back, or cleared: the others come back)
@@ -452,7 +452,7 @@ def ask_one_of(
     first_usable.setFocus()
     first_usable.selectAll()
     if dlg.exec() == QDialog.DialogCode.Accepted:
-        return typed()
+        return current_answer()
 
     return None
 
@@ -531,7 +531,7 @@ def ask_choice(
     number under the buttons, there only while its option is chosen (OK is refused until it holds a number).
     Returns the option chosen and the number, or None if the user cancels (the Esc key too)."""
 
-    def typed() -> float | None:
+    def current_number() -> float | None:
         value = number_in(edit)
         return value if value is not None and value > 0 else None
 
@@ -543,7 +543,7 @@ def ask_choice(
                 edit.setFocus()
             dlg.adjustSize()
 
-        ok_button.setEnabled(group.checkedId() >= 0 and (not wanted or typed() is not None))
+        ok_button.setEnabled(group.checkedId() >= 0 and (not wanted or current_number() is not None))
 
     dlg, form = new_popup(parent=parent, title=title, note=note)
     if picture is not None:
@@ -588,7 +588,7 @@ def ask_choice(
     buttons_by_index[0].setFocus()
     if dlg.exec() == QDialog.DialogCode.Accepted and group.checkedId() >= 0:
         wanted = number is not None and group.checkedId() == number.option
-        return ChoiceAnswer(option=group.checkedId(), number=typed() if wanted else None)
+        return ChoiceAnswer(option=group.checkedId(), number=current_number() if wanted else None)
 
     return None
 

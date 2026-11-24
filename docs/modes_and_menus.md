@@ -69,7 +69,7 @@
   place), a cleared box removes the limit, an unchanged value is left alone (a hidden limit stays hidden). One status
   message joins the per-limit messages. A new or changed value that would be completely off the graph
   (`ElectricalLimit.problem`) is allowed after a warning popup (`dialogs.ask_anyway`) naming each such limit, with
-  "Set anyway" and "Back" (Back returns to the popup with what was typed; Esc also means Back): an off-graph limit is
+  "Set anyway" and "Back" (Back returns to the popup with what was entered; Esc also means Back): an off-graph limit is
   kept, written to the file and shown in the readout, but nothing is drawn for it. Show / Hide (Graph menu or the
   right-click menu) and Remove (right-click menu) work on one limit at a time (`toggle_limit_visible`,
   `remove_limit`). Wording: "curve" for dissipation, "line" for voltage and current ("Hide max plate dissipation

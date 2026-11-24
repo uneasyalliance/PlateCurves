@@ -64,7 +64,7 @@
     significant figures; empty if there is no point yet). The user changes ONE: it becomes the active box and the others
     are grayed out; while it holds a valid number they show the values that number would give (`results` in
     `LoadLineTool.ask_operating_by_parameters`, passed to the popup as `others`). Changing it back to its starting text,
-    or clearing it, brings the others back (a cleared box stays empty so that something new can be typed). OK is
+    or clearing it, brings the others back (a cleared box stays empty so that something new can be entered). OK is
     enabled only for a changed box with a valid value. Each box shows the range the grid tangents allow, in gray (e.g.
     "-4 V to -2.5 mV"); a value outside the range shows a red warning and OK is refused.
     The Plate current box is always grayed on a constant current line. `pcg/core/operating_params.py` (Qt-free) finds the

@@ -174,7 +174,7 @@ ones; the tool does not branch on the kind of line.
   Adjust; Adjust never asks for a voltage.
 - If the grid voltages are then not in order (`grid_rules.grid_order_problem`: they must decrease as the plate voltages
   increase) a warning is asked (`STR.GRID_UNORDERED`, the one text also used by the save warning and the idle hint, buttons "Keep it" and "Edit again", which reopens the popup with
-  what was typed). Kept, the tangents stay out of order until the user edits again or removes them.
+  what was entered). Kept, the tangents stay out of order until the user edits again or removes them.
 - Everything that calculates from the DC tangents checks `grid_rules.grid_ordered` and treats out-of-order tangents as
   unusable: `tube_calc.small_signal` (so no readout values and no interpolated tangent), `operating_params` (`available`,
   `zero_grid_V`, `possible_span`, the solvers through `_usable`). The idle hint says so (`STR.GRID_UNORDERED`). AC tangents

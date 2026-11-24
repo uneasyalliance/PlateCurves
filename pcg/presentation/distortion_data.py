@@ -90,12 +90,12 @@ class LevelBoxes(NamedTuple):
 
 
 def box_index(level: SignalLevel) -> int:
-    """The popup's box a level is typed in: 0 input peak, 1 input RMS, 2 output peak, 3 output RMS."""
+    """The popup's box a level is entered in: 0 input peak, 1 input RMS, 2 output peak, 3 output RMS."""
     return (0 if level.side is LevelSide.INPUT else 2) + (0 if level.kind is LevelKind.PEAK else 1)
 
 
 def level_in_box(index: int, value: float) -> SignalLevel:
-    """The level a number typed in box `index` (see box_index) is."""
+    """The level a number entered in box `index` (see box_index) is."""
     return SignalLevel(
             side=LevelSide.INPUT if index < 2 else LevelSide.OUTPUT,
             kind=LevelKind.PEAK if index % 2 == 0 else LevelKind.RMS,

@@ -621,7 +621,7 @@ class GraphMode(EmptyMode):
                     keep=STR.LIMIT_OFF_GRAPH_BACK):
                 break
 
-            shown = entered  # (back to the popup with what was typed)
+            shown = entered  # (back to the popup with what was entered)
         messages = []
         if grid_current != host.doc.grid_current_V:
             host.doc.grid_current_V = grid_current

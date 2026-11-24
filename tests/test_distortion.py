@@ -214,7 +214,7 @@ check(boxes.warning.startswith(STR.DIST_TOO_LARGE_WARNING.split("{")[0]), "the p
 check(boxes.texts == ("100", "70.7", "", ""), f"an input beyond the limits: no output boxes {boxes.texts}")
 output_5 = distortion_estimate(five, level=SignalLevel(LevelSide.OUTPUT, LevelKind.PEAK, 5.0))
 boxes = distortion_data.level_boxes(output_5)
-check(not boxes.warning and boxes.texts[2:] == ("5", "3.54"), f"the typed output level stays: {boxes.texts}")
+check(not boxes.warning and boxes.texts[2:] == ("5", "3.54"), f"the entered output level stays: {boxes.texts}")
 check(boxes.texts[:2] == (STR.significant(output_5.distortion.input_peak_V),
                           STR.significant(output_5.distortion.input_peak_V / math.sqrt(2))),
       f"the input boxes show what it needs: {boxes.texts}")

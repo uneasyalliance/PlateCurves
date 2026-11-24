@@ -80,7 +80,7 @@ EXCEPTIONS = {
         "load_line grid_tangents["},  # the file's own keys, named in a problem
     "filekinds.py": {"Ctrl+I", "Ctrl+T", "Ctrl+O", ".pcg_tmpl", "plate-graph-template", ".pcg", "plate-curve-graph"},
     "files.py": {"utf-8"},
-    "geometry.py": {"[+-]?\\d*\\.?\\d*", "\\D"},  # (patterns for the digits of a typed number)
+    "geometry.py": {"[+-]?\\d*\\.?\\d*", "\\D"},  # (patterns for the digits of an entered number)
     "overlay.py": {".10g"},
     "recent.py": {"PlateCurveGrapher", "recentFiles"},
     "grid_panel.py": {"gridPanel", "#b35c00", "#c00000", "color: ", "; font-weight: bold;"},

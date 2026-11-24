@@ -43,15 +43,15 @@ def ask_signal_level(
         start: SignalLevel | None,
         describe: Callable[[SignalLevel], LevelBoxes]) -> LevelAnswer | None:
     """Modal popup with four boxes: input peak and RMS (left column), output peak and RMS (right column). The box
-    typed in last is THE box: the others show what its number comes to (`describe(level)` gives their texts and a
+    edited last is THE box: the others show what its number comes to (`describe(level)` gives their texts and a
     warning, shown in red, for a level beyond the swing limits: it can be set anyway); all stay enabled, so any of them
-    can be typed in next. They come back to their starting texts when the box is cleared or changed back. The boxes
+    can be edited next. They come back to their starting texts when the box is cleared or changed back. The boxes
     start with the texts of the level `start` in use (None: empty). OK is refused while no box holds a number above
     zero (unchanged, it returns `start`). If there is a `start`, a second button "Remove level" accepts with no level.
     Returns None if the user cancels."""
 
-    def typed() -> SignalLevel | None:
-        """The level now chosen: the one typed, or `start` while nothing is changed (None: none)."""
+    def current_entry() -> SignalLevel | None:
+        """The level now chosen: the one entered, or `start` while nothing is changed (None: none)."""
         index = state["changed"]
         if index is None:
             return start
@@ -67,7 +67,7 @@ def ask_signal_level(
         state["updating"] = False
 
     def refresh() -> None:
-        entered = typed()
+        entered = current_entry()
         if entered is None:
             show_texts(start_boxes.texts)
             shown.setText("")
@@ -81,22 +81,22 @@ def ask_signal_level(
         if state["updating"]:
             return
 
-        state["last"] = index  # (the box being typed in keeps what is typed, whatever the others show)
+        state["last"] = index  # (the box being edited keeps what is entered, whatever the others show)
         if not text.strip() or text.strip() == start_boxes.texts[index]:
             state["changed"] = None  # (cleared, or changed back to the level in use: the others come back)
         else:
-            state["changed"] = index  # (the box typed in last is the one the others are calculated from)
+            state["changed"] = index  # (the box edited last is the one the others are calculated from)
         refresh()
 
     def left(index: int) -> None:
-        """A box lost the focus: if it was the one being typed in, it shows what the level gives like the others (a
+        """A box lost the focus: if it was the one being edited, it shows what the level gives like the others (a
         box that was cleared is filled in again)."""
         if state["last"] == index:
             state["last"] = None
             refresh()
 
     def on_accept() -> None:
-        entered = typed()
+        entered = current_entry()
         if ok_button.isEnabled() and entered is not None:  # (the Enter key gets here too)
             answers.append(LevelAnswer(level=entered))
             dlg.accept()

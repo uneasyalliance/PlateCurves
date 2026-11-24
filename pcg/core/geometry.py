@@ -32,21 +32,21 @@ def tick_values(a: float, b: float, target: int = 8) -> list[float]:
     return [round(n * step, 10) for n in range(n0, n1 + 1)]
 
 
-MAX_TYPED_DIGITS = 3  # significant figures a number typed into a box may have
-_TYPED_NUMBER = re.compile(r"[+-]?\d*\.?\d*")
+MAX_ENTERED_DIGITS = 3  # significant figures a number entered into a box may have
+_ENTERED_NUMBER = re.compile(r"[+-]?\d*\.?\d*")
 
 
 def significant_digits(text: str) -> int:
-    """How many significant figures a typed number has: the digits from the first one that is not zero to the last
+    """How many significant figures an entered number has: the digits from the first one that is not zero to the last
     one that is not (so "0.0123", "12.3", "123" and "1230" all have 3)."""
     digits = re.sub(r"\D", "", text).strip("0")
     return len(digits)
 
 
-def typed_number_allowed(text: str) -> bool:
+def entered_number_allowed(text: str) -> bool:
     """True if `text` can be the start of a number the boxes accept: a sign, digits and a decimal point only, with
-    at most MAX_TYPED_DIGITS significant figures."""
-    return _TYPED_NUMBER.fullmatch(text) is not None and significant_digits(text) <= MAX_TYPED_DIGITS
+    at most MAX_ENTERED_DIGITS significant figures."""
+    return _ENTERED_NUMBER.fullmatch(text) is not None and significant_digits(text) <= MAX_ENTERED_DIGITS
 
 
 def clip_segment(
