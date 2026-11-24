@@ -99,7 +99,10 @@ class LoadLineTool:
         """The ends, in viewport pixels, of the part of the load line inside the plot rectangle (None if the
         line is not there or none of it is inside)."""
         line = self._line()
-        return None if line is None else self.ends_on(tangent_lines(line)[0])
+        if line is None:
+            return None
+
+        return self.ends_on(tangent_lines(line)[0])
 
     def ends_on(self, line: TangentLine) -> Segment | None:
         """The ends, in viewport pixels, of the part of this line (the DC or the AC load line) inside the plot
@@ -155,7 +158,10 @@ class LoadLineTool:
         """The plate voltage of the point of the visible part of the load line nearest to the viewport position
         `here`."""
         line = self._line()
-        return None if line is None else self.snapped_on(tangent_lines(line)[0], here)
+        if line is None:
+            return None
+
+        return self.snapped_on(tangent_lines(line)[0], here)
 
     def snapped_on(self, line: TangentLine, here: Point) -> float | None:
         """The plate voltage of the point of the visible part of this line (the DC or the AC load line) nearest to
@@ -266,7 +272,10 @@ class LoadLineTool:
             return None
 
         plate_V = maximum_swing_plate_V(dynamic=dynamic, onset_V=self.host.doc.grid_current_onset_V())
-        return None if plate_V is None else operating_params.nearest_allowed(line, plate_V)
+        if plate_V is None:
+            return None
+
+        return operating_params.nearest_allowed(line, plate_V)
 
     def set_operating_for_maximum_swing(self) -> None:
         """Put the operating point where the swing is largest (the same as choosing it there)."""
@@ -296,9 +305,12 @@ class LoadLineTool:
             return
 
         doc.distortion_level = answer.level
-        self.host.commit(
-                message=STR.DIST_MSG_REMOVED if answer.level is None
-                else STR.DIST_MSG_SET.format(level=distortion_data.level_label(answer.level)))
+        if answer.level is None:
+            message = STR.DIST_MSG_REMOVED
+        else:
+            message = STR.DIST_MSG_SET.format(level=distortion_data.level_label(answer.level))
+
+        self.host.commit(message=message)
 
     def set_operating_point(self, plate_V: float, message: str = STR.OPERATING_MSG_SET) -> None:
         """Make the point of the load line at plate voltage `plate_V` the operating point, replacing any earlier
@@ -345,7 +357,10 @@ class LoadLineTool:
             return [fields[position].start if number is None else STR.significant(number)
                     for position, number in enumerate((rk, current, grid_V))]
 
-        present = None if line.operating_point_plate_V is None else small_signal(line, line.operating_point_plate_V)
+        present = None
+        if line.operating_point_plate_V is not None:
+            present = small_signal(line, line.operating_point_plate_V)
+
         parameters = [
                 OperatingParameter(
                         parameter=operating_params.Parameter.CATHODE_RESISTOR,
@@ -368,11 +383,19 @@ class LoadLineTool:
         fields = []
         for item in parameters:
             span = operating_params.value_range(line, item.parameter)
+            hint = ""
+            if span is not None:
+                hint = self._range_hint(span, item.show)
+
+            start = ""
+            if item.present is not None:
+                start = STR.significant(item.present)  # (in the unit of the label)
+
             fields.append(OneOfField(
                     label=item.label.format(unit=item.unit),
-                    hint="" if span is None else self._range_hint(span, item.show),
+                    hint=hint,
                     usable=span is not None,
-                    start="" if item.present is None else STR.significant(item.present)))  # (in the unit of the label)
+                    start=start))
 
         answer = ask_one_of(
                 parent=self.host,
@@ -443,12 +466,16 @@ class LoadLineTool:
             note += " " + STR.AC_LOAD_NOTE_NO_LOAD
         if has_rk:
             note += "\n" + STR.AC_LOAD_NOTE_RK
+        rl_text = ""
+        if old is not None and old.rl_kohm is not None:
+            rl_text = STR.significant(old.rl_kohm)
+
         answer = ask_numbers_or_extra(
                 parent=self.host,
                 title=STR.AC_LOAD_TITLE,
                 fields=[NumberField(
                         label=STR.AC_LOAD_RL.format(unit=STR.UNIT_KILOHM),
-                        text="" if old is None or old.rl_kohm is None else STR.significant(old.rl_kohm))],
+                        text=rl_text)],
                 positive=True,
                 extra_button=STR.AC_LOAD_UNBYPASSED if has_rk else None,
                 note=note,

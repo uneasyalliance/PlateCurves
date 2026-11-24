@@ -57,7 +57,10 @@ def ask_signal_level(
             return start
 
         value = number_in(edits[index])
-        return None if value is None or value <= 0 else level_in_box(index, value)
+        if value is None or value <= 0:
+            return None
+
+        return level_in_box(index, value)
 
     def show_texts(texts: tuple[str, str, str, str]) -> None:
         state["updating"] = True
@@ -105,11 +108,15 @@ def ask_signal_level(
         answers.append(LevelAnswer(level=None))
         dlg.accept()
 
-    start_boxes = describe(start) if start is not None else LevelBoxes(texts=("", "", "", ""), warning="")
+    if start is not None:
+        start_boxes = describe(start)
+    else:
+        start_boxes = LevelBoxes(texts=("", "", "", ""), warning="")
+
     state: dict[str, int | bool | None] = {
-            "changed": None,
-            "last": None,
-            "updating": False}
+            "changed": None,  # the box the others are calculated from (None: none edited, or back to the level in use)
+            "last": None,  # the box being edited now: it keeps what is entered until focus leaves it
+            "updating": False}  # True while the other boxes are being filled in (their edits are not user input)
     dlg, form = new_popup(parent=parent, title=title, note=note)
     grid = QGridLayout()
     for column, heading in enumerate((STR.DIST_SIDE_INPUT, STR.DIST_SIDE_OUTPUT), 1):

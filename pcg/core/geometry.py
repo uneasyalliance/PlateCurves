@@ -97,7 +97,10 @@ def segment_fraction(point: Point, start: Point, end: Point) -> float:
     x2, y2 = end
     dx, dy = x2 - x1, y2 - y1
     length_sq = dx * dx + dy * dy
-    return 0.0 if length_sq == 0 else max(0.0, min(1.0, ((px - x1) * dx + (py - y1) * dy) / length_sq))
+    if length_sq == 0:
+        return 0.0
+
+    return max(0.0, min(1.0, ((px - x1) * dx + (py - y1) * dy) / length_sq))
 
 
 def point_segment_distance(point: Point, start: Point, end: Point) -> float:

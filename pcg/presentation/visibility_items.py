@@ -105,8 +105,10 @@ def build_tree(doc: Document) -> Group:
     operating = line is not None and line.operating_V() is not None  # (the operating point is defined)
     # (the interpolated tangent gives rp, which a pentode graph does not have: no item for it)
     pentode = doc.graph_type is GraphType.PENTODE
-    interpolated = [] if pentode else [
-            Leaf(key=KEY_GRID_INTERPOLATED, text=STR.VIS_INTERPOLATED, settable=tangents and operating)]
+    interpolated: list[Leaf] = []
+    if not pentode:
+        interpolated = [Leaf(key=KEY_GRID_INTERPOLATED, text=STR.VIS_INTERPOLATED, settable=tangents and operating)]
+
     labels_need = (KEY_GRID_TANGENTS,) if pentode else (KEY_GRID_TANGENTS, KEY_GRID_INTERPOLATED)
     ac = operating and line is not None and line.ac_load is not None  # (and the AC load line goes through it)
     ac_tangents = ac and line is not None and line.ac_load is not None and bool(line.ac_load.grid_tangents)

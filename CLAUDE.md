@@ -55,6 +55,12 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
     `for m in (1, 2, 5, 10)`.
   - Subscripts (`tuple[float, float, float, float]`) are not split by the item count.
   - A condition or expression that is too long breaks before `and`, `or` or `|`, the lines at the same indent.
+  - Ternaries (`a if c else b`) are for choosing between two values of equal weight, on one short line, with a simple
+    condition (no `and` / `or`) and nothing with side effects or a long computation in either arm: `sign = -1 if x < 0
+    else 1`. Anything else is an `if` / `else`. In particular a `return` that is a guard plus the real value is written
+    as the guard first: `if x is None:`, `return None`, a blank line, then `return <the real value>` (not
+    `return None if x is None else ...`); a value built over several lines (a `.format(...)` with arguments) is
+    assigned in an `if`, not after `else`; and a ternary that makes a call argument too long is an `if` before the call.
   - Blank lines: two between top-level definitions. Every `return` and `raise` is followed by a blank line (after its
     last line, if it spans several), whatever follows, including the statement after the block it ends, and the end
     of a function (a blank line follows every function, a nested one too). The only exceptions: the end of the file,

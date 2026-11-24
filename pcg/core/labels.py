@@ -118,7 +118,10 @@ def set_shown(doc: Document, ref: LabelRef, shown: bool) -> None:
 
 
 def _ac_load(doc: Document) -> AcLoad | None:
-    return None if doc.load_line is None else doc.load_line.ac_load
+    if doc.load_line is None:
+        return None
+
+    return doc.load_line.ac_load
 
 
 def _set_ac_display(doc: Document, display: ElementDisplay) -> None:
@@ -130,18 +133,30 @@ def _set_ac_display(doc: Document, display: ElementDisplay) -> None:
 def placement(doc: Document, ref: LabelRef) -> Placement:
     if ref.kind is LabelKind.LIMIT:
         defined = doc.limits.get(ref.key)
-        return Placement() if defined is None else defined.display.label
+        if defined is None:
+            return Placement()
+
+        return defined.display.label
 
     if ref.kind is LabelKind.LOAD_LINE:
-        return Placement() if doc.load_line is None else doc.load_line.label.placement
+        if doc.load_line is None:
+            return Placement()
+
+        return doc.load_line.label.placement
 
     if ref.kind is LabelKind.AC_LOAD_LINE:
         ac = _ac_load(doc)
-        return Placement() if ac is None else ac.display.label
+        if ac is None:
+            return Placement()
+
+        return ac.display.label
 
     if ref.kind is LabelKind.FREE:
         index = free_index(doc, ref)
-        return Placement() if index is None else doc.free_labels[index].placement
+        if index is None:
+            return Placement()
+
+        return doc.free_labels[index].placement
 
     axes = doc.axes
     if axes is None:

@@ -44,6 +44,14 @@ if TYPE_CHECKING:
     from ..main_window import MainWindow
 
 
+def _box_text(value: float | None) -> str:
+    """What a number box starts with: the value exactly, or nothing (an empty box) where there is none."""
+    if value is None:
+        return ""
+
+    return STR.exact(value)
+
+
 class MenuEntry(NamedTuple):
     """One item of a menu built from the modes' answers (the Graph menu and the right-click menus)."""
 
@@ -597,11 +605,11 @@ class GraphMode(EmptyMode):
                     title=STR.LIMITS_TITLE,
                     note=STR.LIMITS_NOTE.format(default=STR.volts(DEFAULT_GRID_CURRENT_V)),
                     fields=[
-                            *[NumberField(label=limit.field_label, text="" if value is None else STR.exact(value))
+                            *[NumberField(label=limit.field_label, text=_box_text(value))
                               for limit, value in zip(ELECTRICAL_LIMITS, shown)],
                             NumberField(
                                     label=STR.GRID_CURRENT_FIELD.format(unit=STR.UNIT_VOLT),
-                                    text="" if shown[-1] is None else STR.exact(shown[-1]),
+                                    text=_box_text(shown[-1]),
                                     below_zero=True)])
             if entered is None:
                 return
@@ -625,10 +633,12 @@ class GraphMode(EmptyMode):
         messages = []
         if grid_current != host.doc.grid_current_V:
             host.doc.grid_current_V = grid_current
-            messages.append(
-                    STR.GRID_CURRENT_MSG_DEFAULT.format(value=STR.volts(DEFAULT_GRID_CURRENT_V))
-                    if grid_current is None
-                    else STR.GRID_CURRENT_MSG_SET.format(value=STR.volts(grid_current)))
+            if grid_current is None:
+                message = STR.GRID_CURRENT_MSG_DEFAULT.format(value=STR.volts(DEFAULT_GRID_CURRENT_V))
+            else:
+                message = STR.GRID_CURRENT_MSG_SET.format(value=STR.volts(grid_current))
+
+            messages.append(message)
         for limit, value in changes:
             if value is None:
                 limit.remove(host.doc)

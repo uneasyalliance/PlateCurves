@@ -122,14 +122,21 @@ class Document:
 
         level = data.get("distortion_level")
         free_labels = [FreeLabel.from_dict(item) for item in data.get("labels") or []]
+        grid_current_V: float | None = None
+        if data.get("grid_current_V") is not None:
+            grid_current_V = float(data["grid_current_V"])
+
+        distortion_level: SignalLevel | None = None
+        if level is not None:
+            distortion_level = SignalLevel.from_dict(level)
 
         return cls(
                 image_path=resolve(data["image_path"], IMAGE_FILE.key),
                 image_sha256=data["image_sha256"],
                 graph_type=GraphType(data["graph_type"]),
                 screen_grid_V=data.get("screen_grid_V"),
-                grid_current_V=None if data.get("grid_current_V") is None else float(data["grid_current_V"]),
-                distortion_level=None if level is None else SignalLevel.from_dict(level),
+                grid_current_V=grid_current_V,
+                distortion_level=distortion_level,
                 axes=axes,
                 limits=limits,
                 load_line=load_line,

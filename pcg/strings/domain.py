@@ -203,7 +203,10 @@ def both_units(number: float, unit: str) -> str:
     better, that too: "0.375 kohm (375 ohm)"."""
     same = given(number, unit)
     better = scaled(number, unit)
-    return same if better == same else READOUT_BOTH_UNITS.format(given=same, scaled=better)
+    if better == same:
+        return same
+
+    return READOUT_BOTH_UNITS.format(given=same, scaled=better)
 
 
 def gain(ratio: float) -> str:

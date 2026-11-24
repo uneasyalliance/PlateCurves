@@ -92,7 +92,10 @@ class ElectricalLimit:
 
     def value(self, doc: Document) -> float | None:
         defined = self.defined(doc)
-        return None if defined is None else defined.value
+        if defined is None:
+            return None
+
+        return defined.value
 
     def visibility(self, doc: Document) -> Visibility:
         """How the limit is shown (SHOWN for one that is not defined)."""

@@ -68,7 +68,10 @@ def first_allowed_V(line: LoadLine | None) -> float | None:
     """The lowest plate voltage an operating point may have (a margin past the zero volt grid place), or None if
     there is no such limit."""
     zero = zero_grid_V(line)
-    return None if zero is None else zero + ZERO_GRID_MARGIN_V
+    if zero is None:
+        return None
+
+    return zero + ZERO_GRID_MARGIN_V
 
 
 def refused(line: LoadLine | None, plate_V: float) -> bool:
@@ -81,7 +84,10 @@ def refused(line: LoadLine | None, plate_V: float) -> bool:
 def nearest_allowed(line: LoadLine | None, plate_V: float) -> float:
     """The plate voltage itself, or if it is refused the lowest one that is allowed."""
     lowest = first_allowed_V(line)
-    return plate_V if lowest is None else max(plate_V, lowest)
+    if lowest is None:
+        return plate_V
+
+    return max(plate_V, lowest)
 
 
 def grid_bias_at(line: LoadLine, plate_V: float) -> float | None:
@@ -97,7 +103,10 @@ def grid_bias_at(line: LoadLine, plate_V: float) -> float | None:
 
 def _rk(grid_V: float, current_mA: float) -> float | None:
     """-Ec / Ib in kilohms (None without a plate current)."""
-    return -grid_V / current_mA if current_mA > 0 else None
+    if current_mA <= 0:
+        return None
+
+    return -grid_V / current_mA
 
 
 def value_range(line: LoadLine, parameter: Parameter) -> Span | None:
@@ -128,7 +137,10 @@ def value_range(line: LoadLine, parameter: Parameter) -> Span | None:
 
     low = _rk(grid_near, line.current_at(near))
     high = _rk(grid_far, line.current_at(far))
-    return None if low is None or high is None else Span(low=low, high=high)
+    if low is None or high is None:
+        return None
+
+    return Span(low=low, high=high)
 
 
 def _from_grid_voltage(line: LoadLine, grid_V: float) -> float | None:

@@ -238,7 +238,10 @@ def ask_numbers(
             clearance=clearance,
             check=check,
             note=note)
-    return None if answer is None else answer.numbers
+    if answer is None:
+        return None
+
+    return answer.numbers
 
 
 def ask_numbers_or_extra(
@@ -262,12 +265,21 @@ def ask_numbers_or_extra(
         """True for the first box while the checkbox is ticked."""
         return index == 0 and toggle_box is not None and toggle_box.isChecked()
 
+    def box_number(index: int, field: NumberField, edit: QLineEdit) -> float | None:
+        """The number in one box: 0 for an empty optional box or a skipped one, None if it is not a number."""
+        if skipped(index) or (field.optional and not edit.text().strip()):
+            return 0.0
+
+        return number_in(edit)
+
     def current_answer() -> list[float] | None:
         """The numbers now in the boxes (0 for an empty optional box or a skipped one), or None if any box is not a
         number."""
-        values = [0.0 if skipped(index) or (field.optional and not edit.text().strip()) else number_in(edit)
-                  for index, (field, edit) in enumerate(zip(fields, edits))]
-        return None if None in values else [v for v in values if v is not None]
+        values = [box_number(index, field, edit) for index, (field, edit) in enumerate(zip(fields, edits))]
+        if None in values:
+            return None
+
+        return [v for v in values if v is not None]
 
     def current_warning() -> str | None:
         values = current_answer()
@@ -384,7 +396,10 @@ def ask_one_of(
             return None
 
         value = number_in(edits[index])
-        return None if value is None else OneOfAnswer(box=index, value=value)
+        if value is None:
+            return None
+
+        return OneOfAnswer(box=index, value=value)
 
     def show_texts(texts: list[str]) -> None:
         state["updating"] = True
@@ -516,7 +531,10 @@ def ask_text(
             title,
             prompt,
             text)
-    return answer if accepted and answer.strip() else None
+    if not accepted or not answer.strip():
+        return None
+
+    return answer
 
 
 def ask_choice(
@@ -533,7 +551,10 @@ def ask_choice(
 
     def current_number() -> float | None:
         value = number_in(edit)
-        return value if value is not None and value > 0 else None
+        if value is None or value <= 0:
+            return None
+
+        return value
 
     def refresh(*_ignored: object) -> None:
         wanted = number is not None and group.checkedId() == number.option

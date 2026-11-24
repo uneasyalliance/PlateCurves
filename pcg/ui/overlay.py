@@ -255,11 +255,15 @@ class OverlayRenderer:
                 if tangent_line.kind is hidden_line:
                     continue
 
+                line_gauge = None
+                if gauge is not None and gauge.line is tangent_line.kind:
+                    line_gauge = gauge
+
                 self._draw_grid_tangents(
                         line=tangent_line,
                         labels=grid_labels_forced or tangent_line.labels_visible(),
                         tangents=load_line_forced or tangent_line.tangents_visible(),
-                        gauge=gauge if gauge is not None and gauge.line is tangent_line.kind else None)
+                        gauge=line_gauge)
             plate_V = operating_preview if operating_preview is not None else line.operating_V()
             if plate_V is not None:
                 if dc_shown and (load_line_forced or line.interpolated_tangent_visible):

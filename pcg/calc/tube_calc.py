@@ -124,11 +124,21 @@ def small_signal(line: LoadLine, plate_V: float, graph_type: GraphType = GraphTy
     grid_step = first.grid_V - second.grid_V  # (positive: the grid voltage falls along the load line)
     current_first = line.current_at(first.plate_V) + first.slope_mA_per_V * (plate_V - first.plate_V)
     current_second = line.current_at(second.plate_V) + second.slope_mA_per_V * (plate_V - second.plate_V)
-    gm = (current_first - current_second) / grid_step if grid_step else None
-    from_curves = (second.plate_V - first.plate_V) / (second.grid_V - first.grid_V) if grid_step else None
+    gm: float | None = None
+    from_curves: float | None = None
+    if grid_step:
+        gm = (current_first - current_second) / grid_step
+        from_curves = (second.plate_V - first.plate_V) / (second.grid_V - first.grid_V)
+
     pentode = graph_type is GraphType.PENTODE
-    rp = 1.0 / slope if slope > 0 and not pentode else None
-    mu = gm * rp if gm is not None and rp is not None else None
+    rp: float | None = None
+    if slope > 0 and not pentode:
+        rp = 1.0 / slope
+
+    mu: float | None = None
+    if gm is not None and rp is not None:
+        mu = gm * rp
+
     if rp is None:
         zout = None
     elif line.is_constant_current():
@@ -138,9 +148,13 @@ def small_signal(line: LoadLine, plate_V: float, graph_type: GraphType = GraphTy
 
     current = line.current_at(plate_V)
     rk = -grid_bias / current if grid_bias < 0 < current else None
-    gain = -gm * zout if gm is not None and zout is not None else None
+    gain: float | None = None
     if pentode:
-        gain = None if gm is None or line.is_constant_current() else -gm * line.ra_kohm
+        if gm is not None and not line.is_constant_current():
+            gain = -gm * line.ra_kohm
+    elif gm is not None and zout is not None:
+        gain = -gm * zout
+
     return SmallSignal(
             plate_V=plate_V,
             grid_V_first=first.grid_V,

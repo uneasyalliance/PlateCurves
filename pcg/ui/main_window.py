@@ -287,7 +287,10 @@ class MainWindow(QMainWindow):
 
     def _graph_window(self) -> MainWindow:
         """The window a graph that is being opened goes in: this one if it is empty, otherwise a new one."""
-        return self if self.mode_id == ModeId.EMPTY else self.new_window()
+        if self.mode_id == ModeId.EMPTY:
+            return self
+
+        return self.new_window()
 
     def _window_with_file(self, path: str) -> MainWindow | None:
         """The window that has the saved graph file `path` open (None if there is none)."""

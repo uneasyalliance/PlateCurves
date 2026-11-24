@@ -531,7 +531,10 @@ class AxisTool:
                 top=0,
                 right=w,
                 bottom=h)
-        return None if seg is None else QLineF(*seg)
+        if seg is None:
+            return None
+
+        return QLineF(*seg)
 
     def axis_point_position(self, which: str) -> QPointF:
         """Scene position of the "origin", "x" or "y" axis point."""

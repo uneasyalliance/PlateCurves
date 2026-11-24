@@ -162,7 +162,10 @@ class GridTool:
         return self.target
 
     def _points(self) -> list[GridTangent]:
-        return [] if self.target is None else self.target.tangents()
+        if self.target is None:
+            return []
+
+        return self.target.tangents()
 
     def line_of(self, kind: LineKind) -> TangentLine | None:
         """The line of this kind that can have tangents now (None if there is none: no load line, or no AC load)."""
@@ -215,7 +218,10 @@ class GridTool:
                 if distance <= GRID_HIT_PIXELS and (best is None or distance < best.distance):
                     best = NearestHit(distance=distance, tangent=TangentHit(kind=line.kind, number=index))
 
-        return None if best is None else best.tangent
+        if best is None:
+            return None
+
+        return best.tangent
 
     # ---- marking
     def start_marking(self, here: Point | None = None, kind: LineKind = LineKind.DC) -> None:
@@ -424,7 +430,10 @@ class GridTool:
         if size == 0.0:
             return None
 
-        sign = -1.0 if dx < 0 or (dx == 0 and dy < 0) else 1.0
+        sign = 1.0
+        if dx < 0 or (dx == 0 and dy < 0):
+            sign = -1.0
+
         return sign * dx / size, sign * dy / size
 
     def _current_theta(self) -> float | None:
@@ -432,7 +441,10 @@ class GridTool:
             return self._theta
 
         direction = self._line_direction()
-        return None if direction is None else gauge_math.perpendicular(direction)
+        if direction is None:
+            return None
+
+        return gauge_math.perpendicular(direction)
 
     def _center_screen(self) -> Point:
         assert self.center is not None
@@ -547,7 +559,10 @@ class GridTool:
 
     def zoom_pivot(self) -> Point | None:
         """What the menu zoom commands keep still: the gauge's pin while a tangent is being marked, added or moved."""
-        return self.center_in_scene() if self.active else None
+        if not self.active:
+            return None
+
+        return self.center_in_scene()
 
     def _next_center(self) -> float | None:
         """Where the pin of the next grid tangent of a marking session starts: FIRST_GUESS along the visible load line
@@ -597,15 +612,21 @@ class GridTool:
         points = self._points()
 
         suggested = rules.suggested_grid_V(points)
+        default = ""
         if self._taken_back is not None:
             default = self._taken_back
-        else:
-            default = "" if suggested is None else f"{suggested:g}"
+        elif suggested is not None:
+            default = f"{suggested:g}"
+
+        extra_button = None
+        if not finish and rules.can_finish(len(points) + 1):
+            extra_button = STR.GRID_DONE_SELECTING
+
         answer = self._ask_voltage(
                 plate_V=plate_V,
                 points=points,
                 default=default,
-                extra_button=None if finish or not rules.can_finish(len(points) + 1) else STR.GRID_DONE_SELECTING)
+                extra_button=extra_button)
         if answer is None:
             return  # the click is dropped
 
@@ -637,6 +658,13 @@ class GridTool:
         """The popup for the grid voltage of the point at plate voltage `plate_V`, up and to the right of it. Returns
         (grid voltage, True if the extra button was used), or None if cancelled. Unless `strict` (editing a
         voltage) the voltage has to follow the rule for the neighbours."""
+
+        def problem(values: list[float]) -> str | None:
+            if not strict:
+                return None
+
+            return rules.grid_problem(points=points, plate_V=plate_V, grid_V=values[0])
+
         axes = self.host.doc.axes
         assert axes is not None
         x, y = axes.to_image(volts=plate_V, ma=self._target().current_at(plate_V))
@@ -646,8 +674,7 @@ class GridTool:
                 fields=[NumberField(label=STR.GRID_VOLTAGE_FIELD.format(unit=STR.UNIT_VOLT), text=default)],
                 near=self.host.view.global_point(x, y),
                 clearance=GRID_POPUP_CLEARANCE,
-                check=lambda values: (
-                        rules.grid_problem(points=points, plate_V=plate_V, grid_V=values[0]) if strict else None),
+                check=problem,
                 extra_button=extra_button)
         self.host.view.focus_view()  # (the popup is gone: the keys belong to the view again)
         if answer is None:
@@ -907,7 +934,10 @@ class GridTool:
                     strict=False)
         finally:
             self.target = None
-        return None if answer is None else answer.grid_V
+        if answer is None:
+            return None
+
+        return answer.grid_V
 
     def remove_point(self, index: int, kind: LineKind = LineKind.DC) -> None:
         line = self.line_of(kind)
