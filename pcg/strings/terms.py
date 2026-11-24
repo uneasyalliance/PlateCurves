@@ -8,13 +8,14 @@ the symbol of a role (see `Term`): `{sym_plate_V}`, `{sym_plate_I}`, `{sym_inter
 `{sym_external_ac_R}`, `{sym_supply_V}`, `{sym_grid_V}`, `{sym_gm}` and `{sym_mu}`. In a text that is an f-string the
 braces are doubled, as for any field that is left for `.format()`.
 
-What is used for each role is the first choice in `CHOICES` unless the settings file (`data/terms.json` in the
-program's folder, or the file named by the PCG_TERMS_FILE environment variable; "" for none) says otherwise: a JSON
-object with a role as the key and one of its choices as the value. A value that is not a choice, a key that is not a
-role, or a file that can't be read is reported on stderr and the default is used. A change takes effect when the
-program is started again. The product and file kind names (Plate Curve Grapher, Plate Curve Graph) do not follow the
-terms. Nothing here imports another package of the program."""
-import json
+What is used for each role is the first choice in `CHOICES` unless the settings file (`config/terms.conf` in the
+program's folder, or the file named by the PCG_TERMS_FILE environment variable; "" for none) says otherwise: a text
+file with a line `role = choice  # comment` for each role it sets (blank lines and lines of comment are allowed; a
+choice is written as it is shown). A value that is not a choice, a name that is not a role, a line that is not of that
+form, a role given twice, or a file that can't be read is reported on stderr (with the line number) and the default is
+used. A change takes effect when the program is started again. The shipped file holds the defaults, so it changes
+nothing; `tests/test_terms.py` checks that it does. The product and file kind names (Plate Curve Grapher, Plate Curve
+Graph) do not follow the terms. Nothing here imports another package of the program."""
 import os
 import sys
 from typing import NamedTuple
@@ -57,43 +58,65 @@ DEFAULT_TERM = Term(**{role: choices[0] for role, choices in CHOICES.items()})
 
 
 def settings_path() -> str:
-    """The settings file ("" for none): PCG_TERMS_FILE if that is set (the tests set it to ""), else `data/terms.json`
-    in the folder that holds plate_curve_grapher.py (the same folder as `core.data_paths.APP_DIR`)."""
+    """The settings file ("" for none): PCG_TERMS_FILE if that is set (the tests set it to ""), else
+    `config/terms.conf` in the folder that holds plate_curve_grapher.py (the same folder as
+    `core.data_paths.APP_DIR`)."""
     named = os.environ.get("PCG_TERMS_FILE")
     if named is not None:
         return named
 
     folder = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # (this is pcg/strings/)
 
-    return os.path.join(folder, "data", "terms.json")
+    return os.path.join(folder, "config", "terms.conf")
+
+
+def parse_settings(text: str) -> tuple[dict[str, tuple[int, str]], list[str]]:
+    """The lines `name = value  # comment` of a settings text: each name with its line number and value, and what was
+    wrong (a line that is not of that form, an empty value, a name given again: the first is kept). Everything from a
+    # on is a comment; blank lines are skipped."""
+    found: dict[str, tuple[int, str]] = {}
+    problems = []
+    for number, line in enumerate(text.splitlines(), start=1):
+        content = line.split("#", 1)[0].strip()
+        if not content:
+            continue
+
+        name, equals, value = content.partition("=")
+        name, value = name.strip(), value.strip()
+        if not equals or not name or not value:
+            problems.append(f"line {number}: expected 'name = value', not '{content}'")
+        elif name in found:
+            problems.append(f"line {number}: '{name}' is given again (line {found[name][0]}); the first is used")
+        else:
+            found[name] = (number, value)
+
+    return found, problems
 
 
 def load_term(path: str) -> tuple[Term, list[str]]:
     """The term the file at `path` asks for, and what was wrong with the file (empty if nothing). No file, or "", is
-    the default term; each value that can't be used leaves its role at the default."""
+    the default term; each line that can't be used leaves its role at the default."""
     if not path or not os.path.isfile(path):
         return DEFAULT_TERM, []
 
     try:
-        with open(path, encoding="utf-8") as source:
-            data = json.load(source)
+        with open(path, encoding="utf-8-sig") as source:
+            text = source.read()
     except (OSError, ValueError) as error:
         return DEFAULT_TERM, [f"{path}: can't be read ({error}); the default terms are used"]
 
-    if not isinstance(data, dict):
-        return DEFAULT_TERM, [f"{path}: must be an object with a choice for each role; the default terms are used"]
-
-    problems = []
+    found, problems = parse_settings(text)
     chosen = DEFAULT_TERM._asdict()
-    for role, value in data.items():
+    for role, (number, value) in found.items():
         if role not in CHOICES:
-            problems.append(f"{path}: '{role}' is not a role (the roles are {', '.join(CHOICES)})")
+            problems.append(f"line {number}: '{role}' is not a role (the roles are {', '.join(CHOICES)})")
         elif value not in CHOICES[role]:
-            problems.append(f"{path}: {role}: {value!r} is not one of {', '.join(CHOICES[role])}; the default is used")
+            allowed = ", ".join(CHOICES[role])
+            problems.append(f"line {number}: {role}: {value!r} is not one of {allowed}; the default is used")
         else:
             chosen[role] = value
 
-    return Term(**chosen), problems
+    return Term(**chosen), [f"{path}: {problem}" for problem in problems]
 
 
 TERM, PROBLEMS = load_term(settings_path())
