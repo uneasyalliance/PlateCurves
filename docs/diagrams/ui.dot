@@ -11,7 +11,7 @@ label="ui (Qt windows, dialogs, drawing)"; style="rounded,filled"; fillcolor="wh
 "ui.grid_panel" [label="grid_panel\n235", fillcolor="#f2dede"];
 "ui.info_icon" [label="info_icon\n153", fillcolor="#f2dede"];
 "ui.level_dialog" [label="level_dialog\n157", fillcolor="#f2dede"];
-"ui.main_window" [label="main_window\n708", fillcolor="#f2dede"];
+"ui.main_window" [label="main_window\n705", fillcolor="#f2dede"];
 "ui.menus" [label="menus\n384", fillcolor="#f2dede"];
 "ui.overlay" [label="overlay\n901", fillcolor="#f2dede"];
 "ui.recent" [label="recent\n38", fillcolor="#f2dede"];
@@ -25,8 +25,8 @@ label="ui.tools (modes and tools)"; style="rounded,filled"; fillcolor="white";
 "ui.tools.axis_tool" [label="axis_tool\n655", fillcolor="#ebccd1"];
 "ui.tools.grid_tool" [label="grid_tool\n989", fillcolor="#ebccd1"];
 "ui.tools.label_drag" [label="label_drag\n238", fillcolor="#ebccd1"];
-"ui.tools.load_line_tool" [label="load_line_tool\n581", fillcolor="#ebccd1"];
-"ui.tools.modes" [label="modes\n1042", fillcolor="#ebccd1"];
+"ui.tools.load_line_tool" [label="load_line_tool\n600", fillcolor="#ebccd1"];
+"ui.tools.modes" [label="modes\n1046", fillcolor="#ebccd1"];
 "ui.tools.operating_drag" [label="operating_drag\n119", fillcolor="#ebccd1"];
 "ui.tools.visibility_tool" [label="visibility_tool\n135", fillcolor="#ebccd1"];
 }

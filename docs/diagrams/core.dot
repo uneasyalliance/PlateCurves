@@ -12,7 +12,7 @@ label="core (data, rules, files; no Qt)"; style="rounded,filled"; fillcolor="whi
 "core.data_paths" [label="data_paths\n74", fillcolor="#d6e9c6"];
 "core.display" [label="display\n115", fillcolor="#d6e9c6"];
 "core.document" [label="document\n154", fillcolor="#d6e9c6"];
-"core.electrical_limits" [label="electrical_limits\n175", fillcolor="#d6e9c6"];
+"core.electrical_limits" [label="electrical_limits\n171", fillcolor="#d6e9c6"];
 "core.file_validation" [label="file_validation\n422", fillcolor="#d6e9c6"];
 "core.filekinds" [label="filekinds\n81", fillcolor="#d6e9c6"];
 "core.free_label" [label="free_label\n40", fillcolor="#d6e9c6"];

@@ -1,6 +1,7 @@
 # Architecture diagrams
 
-The diagrams are in `docs/diagrams/` (one `.svg` and its `.dot` source each). They are drawn from the imports in
+The diagrams are in `docs/diagrams/`: a `.dot` source for each, which is kept with the project, and the `.svg` drawn
+from it, which is build output and is not part of the project zip (the two pictures below show nothing until it is built). They are drawn from the imports in
 `pcg/` by `python3 docs/diagrams/make_diagrams.py` (run it from the project folder; the `.svg` files need Graphviz's
 `dot` on the path, the `.dot` files do not). Run it again after changing what modules import. The numbers in the
 boxes are the lines in the module. A dashed line is an import that is only for type checking (`TYPE_CHECKING`).

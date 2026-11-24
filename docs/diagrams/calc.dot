@@ -7,7 +7,7 @@ label="calc (geometry and tube math; no Qt)"; style="rounded,filled"; fillcolor=
 "calc.distortion" [label="distortion\n186", fillcolor="#d9edf7"];
 "calc.gauge_geometry" [label="gauge_geometry\n110", fillcolor="#d9edf7"];
 "calc.grid_geometry" [label="grid_geometry\n53", fillcolor="#d9edf7"];
-"calc.limit_geometry" [label="limit_geometry\n82", fillcolor="#d9edf7"];
+"calc.limit_geometry" [label="limit_geometry\n87", fillcolor="#d9edf7"];
 "calc.swing_limits" [label="swing_limits\n197", fillcolor="#d9edf7"];
 "calc.tube_calc" [label="tube_calc\n178", fillcolor="#d9edf7"];
 }
@@ -35,7 +35,7 @@ label="calc (geometry and tube math; no Qt)"; style="rounded,filled"; fillcolor=
 "core.aliases" [label="aliases\n44", fillcolor="#d6e9c6"];
 "core.axis_calibration" [label="axis_calibration\n259", fillcolor="#d6e9c6"];
 "core.document" [label="document\n154", fillcolor="#d6e9c6"];
-"core.electrical_limits" [label="electrical_limits\n175", fillcolor="#d6e9c6"];
+"core.electrical_limits" [label="electrical_limits\n171", fillcolor="#d6e9c6"];
 "core.geometry" [label="geometry\n188", fillcolor="#d6e9c6"];
 "core.graph_type" [label="graph_type\n19", fillcolor="#d6e9c6"];
 "core.grid_rules" [label="grid_rules\n165", fillcolor="#d6e9c6"];

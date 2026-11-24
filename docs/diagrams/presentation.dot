@@ -8,7 +8,7 @@ label="presentation (what to show as text; no Qt)"; style="rounded,filled"; fill
 "presentation.graph_data" [label="graph_data\n670", fillcolor="#fcf8e3"];
 "presentation.help_text" [label="help_text\n76", fillcolor="#fcf8e3"];
 "presentation.idle_hint" [label="idle_hint\n64", fillcolor="#fcf8e3"];
-"presentation.visibility_items" [label="visibility_items\n313", fillcolor="#fcf8e3"];
+"presentation.visibility_items" [label="visibility_items\n318", fillcolor="#fcf8e3"];
 "presentation.window_names" [label="window_names\n13", fillcolor="#fcf8e3"];
 }
 "presentation.distortion_data" -> "calc.distortion";
@@ -42,7 +42,7 @@ label="presentation (what to show as text; no Qt)"; style="rounded,filled"; fill
 "core.constants" [label="constants\n8", fillcolor="#d6e9c6"];
 "core.display" [label="display\n115", fillcolor="#d6e9c6"];
 "core.document" [label="document\n154", fillcolor="#d6e9c6"];
-"core.electrical_limits" [label="electrical_limits\n175", fillcolor="#d6e9c6"];
+"core.electrical_limits" [label="electrical_limits\n171", fillcolor="#d6e9c6"];
 "core.filekinds" [label="filekinds\n81", fillcolor="#d6e9c6"];
 "core.graph_type" [label="graph_type\n19", fillcolor="#d6e9c6"];
 "core.grid_rules" [label="grid_rules\n165", fillcolor="#d6e9c6"];

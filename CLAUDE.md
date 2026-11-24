@@ -22,7 +22,8 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   PySide6, headless) is run by the user on a Mac, who reports failures. That file is only syntax-checked in the
   sandbox: if it fails, suspect the test as well as the program.
 - **Update the `.md` files in the same change** (this file and `docs/`, the detail doc for the area changed), and run
-  `python3 docs/diagrams/make_diagrams.py` from the project root when what modules import has changed.
+  `python3 docs/diagrams/make_diagrams.py` from the project root when what modules import has changed. The `.dot`
+  files are kept in the project zip; the `.svg` files are build output (Graphviz's `dot` makes them) and are left out of it.
 
 ## Code style
 - Calls to the app's own functions with **more than one parameter** pass arguments by name

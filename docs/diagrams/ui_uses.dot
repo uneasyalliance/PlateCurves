@@ -6,7 +6,7 @@ subgraph "cluster_ui" {
 label="ui (Qt windows, dialogs, drawing)"; style="rounded,filled"; fillcolor="white";
 "ui.dialogs" [label="dialogs\n680", fillcolor="#f2dede"];
 "ui.level_dialog" [label="level_dialog\n157", fillcolor="#f2dede"];
-"ui.main_window" [label="main_window\n708", fillcolor="#f2dede"];
+"ui.main_window" [label="main_window\n705", fillcolor="#f2dede"];
 "ui.menus" [label="menus\n384", fillcolor="#f2dede"];
 "ui.overlay" [label="overlay\n901", fillcolor="#f2dede"];
 "ui.side_panel" [label="side_panel\n336", fillcolor="#f2dede"];
@@ -15,8 +15,8 @@ label="ui (Qt windows, dialogs, drawing)"; style="rounded,filled"; fillcolor="wh
 subgraph "cluster_ui.tools" {
 label="ui.tools (modes and tools)"; style="rounded,filled"; fillcolor="white";
 "ui.tools.grid_tool" [label="grid_tool\n989", fillcolor="#ebccd1"];
-"ui.tools.load_line_tool" [label="load_line_tool\n581", fillcolor="#ebccd1"];
-"ui.tools.modes" [label="modes\n1042", fillcolor="#ebccd1"];
+"ui.tools.load_line_tool" [label="load_line_tool\n600", fillcolor="#ebccd1"];
+"ui.tools.modes" [label="modes\n1046", fillcolor="#ebccd1"];
 "ui.tools.visibility_tool" [label="visibility_tool\n135", fillcolor="#ebccd1"];
 }
 "ui.dialogs" -> "presentation.help_text";
@@ -44,7 +44,7 @@ subgraph "cluster_calc" {
 label="calc (geometry and tube math; no Qt)"; style="rounded,filled"; fillcolor="white";
 "calc.gauge_geometry" [label="gauge_geometry\n110", fillcolor="#d9edf7"];
 "calc.grid_geometry" [label="grid_geometry\n53", fillcolor="#d9edf7"];
-"calc.limit_geometry" [label="limit_geometry\n82", fillcolor="#d9edf7"];
+"calc.limit_geometry" [label="limit_geometry\n87", fillcolor="#d9edf7"];
 "calc.swing_limits" [label="swing_limits\n197", fillcolor="#d9edf7"];
 "calc.tube_calc" [label="tube_calc\n178", fillcolor="#d9edf7"];
 }
@@ -54,7 +54,7 @@ label="presentation (what to show as text; no Qt)"; style="rounded,filled"; fill
 "presentation.graph_data" [label="graph_data\n670", fillcolor="#fcf8e3"];
 "presentation.help_text" [label="help_text\n76", fillcolor="#fcf8e3"];
 "presentation.idle_hint" [label="idle_hint\n64", fillcolor="#fcf8e3"];
-"presentation.visibility_items" [label="visibility_items\n313", fillcolor="#fcf8e3"];
+"presentation.visibility_items" [label="visibility_items\n318", fillcolor="#fcf8e3"];
 "presentation.window_names" [label="window_names\n13", fillcolor="#fcf8e3"];
 }
 }
