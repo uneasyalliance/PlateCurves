@@ -67,6 +67,10 @@ background menus work as for the other labels. They cannot be hidden, only remov
   A group's box is checked, empty or partly checked (`Check`, `QCheckBox.setTristate`); a click on a group sets
   everything in it (a partly checked one becomes checked), also the items grayed out for now. Everything is visible by
   default.
+- From a right-click menu (the DC or AC load line or its label, an axis line or an axis title) "Visibility..." opens the same popup
+  with only that group, `VisibilityModel(doc, section)` with `Section.DC` / `AC` / `AXES` (the group's top row is its box; the
+  states are still all of them, so OK and Cancel treat the whole document alike). `VisibilityTool.start(section, near)` passes the
+  click's screen position to the popup, which then puts its corner there (kept on the screen) instead of over the side panel.
 - It is live: every click calls `VisibilityTool._changed` (`VisibilityModel.apply` and a redraw). OK (or Enter) keeps it
   as one edit (`host.commit()`, no status message); Cancel, Esc, leaving the graph or closing the window (`reset`), or
   no difference in the end, puts everything back (applying the model read before the popup opened) and makes no edit.

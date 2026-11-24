@@ -307,29 +307,38 @@ class AppMenus:
         self._refresh_menubar(menu_state.menus)
         self._fill_graph_menu(graph_entries)
 
-        # The submenu is replaced by a plain disabled item when drawing isn't available
+        # One item for each thing: Add while it is not there, Remove while it is (grayed out where it can't be done).
+        # The Draw submenu is replaced by a plain disabled item when drawing isn't available.
         can_draw = menu_state.can_draw
         self._load_line_menu.setEnabled(can_draw)
         self._load_line_menu.menuAction().setEnabled(can_draw)
         self._load_line_menu.menuAction().setVisible(can_draw)
-        self._draw_off_act.setVisible(not can_draw)
+        self._draw_off_act.setVisible(not can_draw and not menu_state.has_load_line)
+        self._clear_load_line_act.setVisible(menu_state.has_load_line)
         self._clear_load_line_act.setEnabled(menu_state.clear_load_line)
         self._select_operating_act.setEnabled(menu_state.select_operating_point)
         self._operating_by_parameters_act.setEnabled(menu_state.set_operating_by_parameters)
         self._operating_max_swing_act.setEnabled(menu_state.set_operating_max_swing)
         self._remove_operating_act.setEnabled(menu_state.remove_operating_point)
+        self._ac_load_act.setVisible(not menu_state.has_ac_load)
         self._ac_load_act.setEnabled(menu_state.set_ac_load)
+        self._remove_ac_load_act.setVisible(menu_state.has_ac_load)
         self._remove_ac_load_act.setEnabled(menu_state.remove_ac_load)
         self._distortion_level_act.setEnabled(menu_state.set_distortion_level)
-        self._mark_grid_act.setVisible(menu_state.mark_grid)
+        self._mark_grid_act.setVisible(
+                menu_state.has_load_line and not menu_state.has_grid_tangents and not menu_state.marking_grid)
+        self._mark_grid_act.setEnabled(menu_state.mark_grid)
         self._done_grid_act.setVisible(menu_state.marking_grid)
         self._done_grid_act.setEnabled(menu_state.done_grid)
         self._cancel_grid_act.setVisible(menu_state.marking_grid)
         self._cancel_grid_act.setEnabled(menu_state.cancel_grid)
         self._set_busy(menu_state.busy)
+        self._remove_grid_act.setVisible(menu_state.has_grid_tangents)
         self._remove_grid_act.setEnabled(menu_state.remove_grid_tangents)
-        self._mark_ac_grid_act.setVisible(menu_state.mark_grid)  # (not while marking)
+        self._mark_ac_grid_act.setVisible(
+                menu_state.has_load_line and not menu_state.has_ac_grid_tangents and not menu_state.marking_grid)
         self._mark_ac_grid_act.setEnabled(menu_state.mark_ac_grid)
+        self._remove_ac_grid_act.setVisible(menu_state.has_ac_grid_tangents)
         self._remove_ac_grid_act.setEnabled(menu_state.remove_ac_grid_tangents)
 
         self._save_act.setEnabled(can_save)

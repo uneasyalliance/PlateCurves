@@ -12,7 +12,7 @@ from pcg.core.electrical_limits import CURRENT, POWER, VOLTAGE, DefinedLimit
 from pcg.core.labels import (
     LOAD_LINE_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL, LabelKind, LabelRef, can_hide, is_shown, limit_label,
     name, placement, set_background, set_placement, set_shown)
-from pcg.calc.limit_geometry import limit_segments, nearest_limit
+from pcg.calc.limit_geometry import limit_segments, nearest_limit, on_axes
 from pcg.core.load_line_model import LoadLine
 
 cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
@@ -100,6 +100,24 @@ assert nearest_limit(doc, identity, (v_x, 20.0), 5.0) is VOLTAGE
 zoomed = lambda x, y: (2 * x, 2 * y)  # the tolerance is in viewport pixels
 assert nearest_limit(doc, zoomed, (2 * v_x + 4, 40.0), 5.0) is VOLTAGE
 assert nearest_limit(doc, zoomed, (2 * v_x + 7, 40.0), 5.0) is None
+
+# ---------------------------------------------------------------- the axes under a pointer
+ox, oy = cal.origin_x_px, cal.origin_y_px
+ex, ey = cal.x_end()
+mid = (ox + ex) / 2
+assert on_axes(doc, identity, (mid, oy + 3), 5.0)  # on the X axis line
+assert on_axes(doc, identity, (ox - 2, oy - 30), 5.0)  # on the Y axis line
+assert not on_axes(doc, identity, (mid, oy - 20), 5.0)  # inside the plot rectangle
+assert on_axes(doc, identity, (mid, oy + 20), 5.0)  # below it (outside)
+assert on_axes(doc, identity, (ox - 20, oy - 30), 5.0)  # to the left of it
+assert on_axes(doc, identity, (ex + 20, oy - 30), 5.0)  # to the right of it
+assert on_axes(doc, identity, (mid, oy - 300), 5.0)  # above it
+assert not on_axes(doc, identity, (mid, oy - 10), 2.0)  # inside, beyond the tolerance of the line
+assert on_axes(doc, zoomed, (2 * mid, 2 * oy + 4), 5.0)  # the tolerance is in viewport pixels
+assert not on_axes(Document(axes=None), identity, (ox, oy), 5.0)
+hidden_lines = Document(axes=replace(cal, lines_visible=False, numbers_visible=False, titles_visible=False))
+assert on_axes(hidden_lines, identity, (mid, oy + 3), 5.0)  # hidden axes are hit all the same
+assert not on_axes(hidden_lines, identity, (mid, oy - 20), 5.0)
 
 assert "PySide6" not in sys.modules, "a logic module imported Qt"
 print("ALL OK")

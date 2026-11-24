@@ -1,4 +1,4 @@
-"""Where the electrical limits are on the graph, for finding which one a pointer is on. No Qt."""
+"""Where the electrical limits and the axis lines are on the graph, for finding which one a pointer is on. No Qt."""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -61,3 +61,27 @@ def nearest_limit(
             if distance <= best_distance:
                 best, best_distance = limit, distance
     return best
+
+
+def on_axes(
+        doc: Document,
+        to_viewport: Callable[[float, float], Point],  # image pixels -> viewport pixels
+        here: Point,  # viewport pixels
+        tolerance: float) -> bool:
+    """True if `here` is on the axes: within `tolerance` (viewport pixels) of an axis line, or outside the plot
+    rectangle altogether. Whether the axis lines (or anything else of the axes) are shown does not matter."""
+    axes = doc.axes
+    if axes is None:
+        return False
+
+    origin = to_viewport(axes.origin_x_px, axes.origin_y_px)
+    for end in (axes.x_end(), axes.y_end()):
+        if point_segment_distance(point=here, start=origin, end=to_viewport(*end)) <= tolerance:
+            return True
+
+    corners = [to_viewport(*corner) for corner in axes.corners()]
+    turns = []
+    for start, end in zip(corners, corners[1:] + corners[:1]):
+        turns.append((end[0] - start[0]) * (here[1] - start[1]) - (end[1] - start[1]) * (here[0] - start[0]))
+    inside = all(turn >= 0 for turn in turns) or all(turn <= 0 for turn in turns)  # (the same side of every edge)
+    return not inside

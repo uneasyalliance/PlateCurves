@@ -639,9 +639,6 @@ class MainWindow(QMainWindow):
     def remove_limit(self, limit: ElectricalLimit) -> None:
         self.mode.remove_limit(limit)
 
-    def toggle_limit_visible(self, limit: ElectricalLimit) -> None:
-        self.mode.toggle_limit_visible(limit)
-
     def draw_resistor_load_line(self) -> None:
         self.mode.draw_resistor_load_line()
 

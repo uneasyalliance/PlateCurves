@@ -19,6 +19,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   `same_place` / `suggested_grid_V` / `with_point`. `skip` leaves out the point being moved.
 
 ## Sessions and menus
+- Menu bar rule: Load Line shows "Mark ... grid voltage tangents..." only while the line has none and "Remove ... grid voltage tangents" only while it has some (`MenuState.has_grid_tangents` / `has_ac_grid_tangents`); changing them is remove and mark again (see `docs/modes_and_menus.md`).
 - Load Line > "Mark grid tangents..." (a load line exists) becomes "Done marking grid tangents" while marking. Marking picks points left to right, at least `GRID_MIN_SPACING` apart on the screen. Each accept opens
   a popup up and to the right of the point (empty box for the first two points, then the last step is pre-filled;
   buttons OK, "Done selecting grid tangents", Cancel). Ctrl/Cmd + Enter or Done keeps the session's points (a new session replaces the old points) and the view zooms smoothly back to the whole image (`host.animate_to_fit()`, at the end of `GridTool.finish()`: the DC and the AC load line alike; Cancel, moving and adding leave the zoom alone).

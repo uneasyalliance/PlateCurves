@@ -439,10 +439,10 @@ tool.cancel()
 check(h.mode.grid_gauge() is None, "the gauge goes with the session")
 
 h = make(points=[])
-entries = [e.text for e in h.mode.context_menu_entries(at(125.0))]
+entries = [e.text for e in h.mode.context_menu_entries(at(125.0)) if e]
 check(DC_GRID_MARK in entries and DC_GRID_ADD in entries, f"no points yet: {entries}")
 h.log.clear()
-[e for e in h.mode.context_menu_entries(at(125.0)) if e.text == DC_GRID_MARK][0].slot()
+[e for e in h.mode.context_menu_entries(at(125.0)) if e and e.text == DC_GRID_MARK][0].slot()
 check(h.mode.grid_tool.state is gt.GridState.MARKING, "the menu item starts marking")
 check(h.mode.grid_tool.center is not None and abs(h.mode.grid_tool.center - 125.0) < 0.5,
       f"at the right-click place {h.mode.grid_tool.center}")
@@ -450,13 +450,13 @@ check(h.mode.grid_tool._moved and not any(e[0] == "center" for e in h.log if isi
       "counts as placed by the user, and the view stays")
 h.mode.grid_tool.cancel()
 h = make(points=[])
-[e for e in h.mode.context_menu_entries(at(125.0)) if e.text == DC_GRID_MARK][0].slot()
+[e for e in h.mode.context_menu_entries(at(125.0)) if e and e.text == DC_GRID_MARK][0].slot()
 h.mode.grid_tool.cancel()
 h.mode.mark_grid_tangents()  # (from the Load Line menu: the first guess, not the click place)
 check(h.mode.grid_tool.center != 125.0 and not h.mode.grid_tool._moved, "the menu bar starts at the first guess")
 h.mode.grid_tool.cancel()
 h = make(points=[])
-[e for e in h.mode.context_menu_entries(at(125.0)) if e.text == DC_GRID_ADD][0].slot()
+[e for e in h.mode.context_menu_entries(at(125.0)) if e and e.text == DC_GRID_ADD][0].slot()
 check(h.mode.grid_tool.state is gt.GridState.ADDING, "one point can be added when there are none")
 h.mode.grid_tool.cancel()
 h = make(points=[])
@@ -479,7 +479,7 @@ h = make(points=base)
 tool = h.mode.grid_tool
 on_line = at(125.0)
 entries = h.mode.context_menu_entries(on_line)
-check(DC_GRID_ADD in [e.text for e in entries], "the load line menu offers it")
+check(DC_GRID_ADD in [e.text for e in entries if e], "the load line menu offers it")
 answers[:] = [(-1.0, False)]
 asked.clear()
 seen = []
@@ -492,7 +492,7 @@ def watching(**kw):
 
 
 gt.ask_numbers_or_extra = watching
-[e for e in entries if e.text == DC_GRID_ADD][0].slot()
+[e for e in entries if e and e.text == DC_GRID_ADD][0].slot()
 check(tool.state is gt.GridState.ADDING and tool.active, "a session starts")
 check(h.panels[0].shown and h.panels[0].kind == "add", "the panel for an add")
 check(abs(h.mode.grid_gauge().center_plate_V - 125.0) < 0.01, "the gauge starts where it was asked for")
@@ -542,14 +542,13 @@ operating = 150.0
 h = make(points=base, operating=operating)
 tool = h.mode.grid_tool
 both = h.mode.context_menu_entries(at(150.0))
-check([e.text if e else None for e in both] == [
-    STR.MENU_OPERATING_REMOVE, None, STR.MENU_GRID_EDIT_VOLTAGE, STR.MENU_GRID_ADJUST,
-    STR.MENU_GRID_REMOVE], f"both {both}")
+check(STR.MENU_OPERATING_REMOVE in [e.text for e in both if e] and STR.MENU_GRID_EDIT_VOLTAGE not in
+      [e.text for e in both if e], f"the operating point wins over a tick on it: {[e and e.text for e in both]}")
 tick_only = h.mode.context_menu_entries(at(100.0))
 check([e.text for e in tick_only] == [STR.MENU_GRID_EDIT_VOLTAGE, STR.MENU_GRID_ADJUST, STR.MENU_GRID_REMOVE],
       "tick only")
 operating_only = h.mode.context_menu_entries(at(125.0))
-check(STR.MENU_OPERATING_REMOVE not in [e.text for e in operating_only], "the operating point is elsewhere")
+check(STR.MENU_OPERATING_REMOVE not in [e.text for e in operating_only if e], "the operating point is elsewhere")
 check(hit_index(tool.nearest_point((at(150.0)[0] + 1, at(150.0)[1] + 1))) == 1, "near a tick")
 check(tool.nearest_point((at(150.0)[0] + 12, at(150.0)[1])) is None, "far from every tick")
 check(hit_index(tool.nearest_point(at(104.0))) == 0 and tool.nearest_point(at(300.0)) is None, "nearest")

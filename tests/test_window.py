@@ -389,8 +389,6 @@ w = make_window(S.GRAPH)
 w.edit_limits()
 assert POWER.value(w.doc) == 12.5 and w.f.status[-1] == STR.LIMIT_MSG_SET.format(
         description="Max plate dissipation curve", value=STR.watts(12.5))
-w.toggle_limit_visible(POWER)
-assert not POWER.visible(w.doc) and w.f.status[-1] != "Max plate dissipation curve hidden."
 w.remove_limit(POWER)
 assert POWER.value(w.doc) is None and POWER.visible(w.doc)
 w = make_window(S.GRAPH)  # the same commands with a load line present
@@ -438,6 +436,7 @@ def menu(mode_id, axes, pw=False, at=(200, 200), axes_visible=True, power_visibl
         from pcg.core.axis_calibration import nearest_axis_point
         near = nearest_axis_point(points=axes.axis_points(), x=at[0], y=at[1], radius=24.5)
     w.f.axis_tool.axis_point_near = lambda pos: near
+    w.view.viewport_point_of_global = lambda pos: at  # (where the click is, in the stub's one-to-one viewport)
     Menu.last = None
     w._show_context_menu("pos")
     return Menu.last.items if Menu.last else None
@@ -448,18 +447,24 @@ level = AC(origin_x_px=50, origin_y_px=400, angle_deg=0, x_len_px=300, y_len_px=
 GENERAL = [STR.VISIBILITY_MENU, STR.LIMITS_EDIT, STR.LABELS_ALL_BACKGROUNDS]
 # (without axes there is nothing to label)
 assert menu(S.GRAPH, None)[0] == STR.AXES_DEFINE and len(menu(S.GRAPH, None)) == len(GENERAL) - 1
-assert menu(S.GRAPH, level) == [*GENERAL, STR.LABEL_ADD]
+assert menu(S.GRAPH, level) == [*GENERAL[:-1], STR.LABEL_ADD, GENERAL[-1]]
 assert menu(S.GRAPH, level, pw=True)[:2] == [STR.VISIBILITY_MENU, STR.LIMITS_EDIT]
 assert menu(S.GRAPH, level, axes_visible=False, power_visible=False,
         pw=True)[0] == STR.VISIBILITY_MENU
 # on an axis point: only the commands for that point
 assert menu(S.GRAPH, level, at=(60, 395)) == [STR.AXIS_EDIT.format(name=STR.AXIS_POINT_ORIGIN),
-        STR.AXIS_SELECT_NEW.format(name=STR.AXIS_POINT_ORIGIN)]
+        STR.AXIS_SELECT_NEW.format(name=STR.AXIS_POINT_ORIGIN), "--", STR.VISIBILITY_MENU]
 assert menu(S.GRAPH, level, at=(340, 420), axes_visible=False) == [
-    STR.AXIS_EDIT.format(name=STR.AXIS_POINT_X), STR.AXIS_SELECT_NEW.format(name=STR.AXIS_POINT_X)]
+    STR.AXIS_EDIT.format(name=STR.AXIS_POINT_X), STR.AXIS_SELECT_NEW.format(name=STR.AXIS_POINT_X),
+    "--", STR.VISIBILITY_MENU]
 assert menu(S.GRAPH, level, at=(45, 60)) == [STR.AXIS_EDIT.format(name=STR.AXIS_POINT_Y),
-        STR.AXIS_SELECT_NEW.format(name=STR.AXIS_POINT_Y)]
-assert menu(S.GRAPH, level, at=(100, 395)) == [*GENERAL, STR.LABEL_ADD]  # beyond the circle's radius
+        STR.AXIS_SELECT_NEW.format(name=STR.AXIS_POINT_Y), "--", STR.VISIBILITY_MENU]
+# on the axes (an axis line, or anywhere outside the plot rectangle), shown or not: the axes' menu
+AXES_MENU = [STR.VISIBILITY_MENU, STR.LABEL_ADD, STR.LABELS_ALL_BACKGROUNDS]
+assert menu(S.GRAPH, level, at=(100, 395)) == AXES_MENU  # beyond the circle's radius, on the X axis line
+assert menu(S.GRAPH, level, at=(100, 395), axes_visible=False) == AXES_MENU
+assert menu(S.GRAPH, level, at=(100, 450)) == AXES_MENU  # below the plot rectangle
+assert menu(S.GRAPH, level, at=(500, 200), axes_visible=False) == AXES_MENU  # to the right of it
 assert menu(S.EMPTY, level) is None
 assert menu(S.GRAPH, level, picking=True) is None  # not while picking
 for at in ((200, 200), (60, 395)):  # nothing ever offers to remove the axes

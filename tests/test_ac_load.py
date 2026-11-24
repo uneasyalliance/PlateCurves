@@ -248,17 +248,12 @@ check(h.doc.load_line.ac_load == AcLoad(rl_kohm=20.0) and h.doc.modified, "set")
 check(h.status[-1] == STR.AC_LOAD_MSG_SET.format(rac=STR.kilohms(10.0)), f"message: {h.status[-1]}")
 check(asked[0]["extra_button"] is None and asked[0]["positive"], "no bypass question without Rk")
 check(asked[0]["note"] == STR.AC_LOAD_NOTE + " " + STR.AC_LOAD_NOTE_NO_LOAD, "the note offers no load")
-check(asked[0]["toggle"] == STR.AC_LOAD_NO_LOAD and asked[0]["toggled"] is False, "the No load checkbox")
+check(asked[0]["toggle"] == STR.AC_LOAD_NO_LOAD, "the No load checkbox")
 check(h.mode.menu_state().remove_ac_load, "remove is on")
-h.doc.load_line.ac_load = replace(h.doc.load_line.ac_load, display=ElementDisplay(Visibility.LABEL_HIDDEN))
-llt.ask_numbers_or_extra = lambda **k: asked.append(k) or NumbersAnswer(numbers=[33.0], used_extra=False)
+check(not h.mode.menu_state().set_ac_load or h.mode.menu_state().has_ac_load, "one AC load line: Remove shows")
+before = len(asked)
 h.mode.set_ac_load_line()
-check(h.doc.load_line.ac_load == AcLoad(rl_kohm=33.0, display=ElementDisplay(Visibility.LABEL_HIDDEN)),
-      "changed: its display is kept")
-check(asked[-1]["fields"][0].text == STR.significant(20.0), "the box starts with the present value")
-llt.ask_numbers_or_extra = lambda **k: None
-h.mode.set_ac_load_line()
-check(h.doc.load_line.ac_load.rl_kohm == 33.0, "cancelled: not changed")
+check(len(asked) == before and h.doc.load_line.ac_load == AcLoad(rl_kohm=20.0), "a second one is not asked for")
 h.mode.remove_ac_load_line()
 check(h.doc.load_line.ac_load is None and h.status[-1] == LINE_REMOVED_AC, "removed")
 # while an AC load line goes through the operating point, the point can't be moved, replaced or removed
@@ -296,11 +291,11 @@ check(near(rk_host.doc.load_line.ac_rac_kohm(), 10.5), "Rac with the unbypassed 
 asked_replace = []
 llt.ask_anyway = lambda **k: asked_replace.append(k) or True
 llt.ask_numbers = lambda **k: [300.0, 2.0]
-check(not rk_host.mode.menu_state().can_draw, "Draw DC Load Line is off")
+check(not rk_host.mode.menu_state().can_draw and rk_host.mode.menu_state().has_load_line, "Draw is off")
 old_line = rk_host.doc.load_line
 rk_host.mode.draw_resistor_load_line()
 check(rk_host.doc.load_line is old_line and old_line.ac_load is not None and not asked_replace, "nothing replaced")
 rk_host.mode.remove_ac_load_line()
-check(rk_host.mode.menu_state().can_draw, "on again without the AC load line")
+check(not rk_host.mode.menu_state().can_draw, "still off: the DC load line is there")
 
 check.finish()

@@ -7,7 +7,7 @@ label="calc (geometry and tube math; no Qt)"; style="rounded,filled"; fillcolor=
 "calc.distortion" [label="distortion\n186", fillcolor="#d9edf7"];
 "calc.gauge_geometry" [label="gauge_geometry\n110", fillcolor="#d9edf7"];
 "calc.grid_geometry" [label="grid_geometry\n53", fillcolor="#d9edf7"];
-"calc.limit_geometry" [label="limit_geometry\n63", fillcolor="#d9edf7"];
+"calc.limit_geometry" [label="limit_geometry\n82", fillcolor="#d9edf7"];
 "calc.swing_limits" [label="swing_limits\n197", fillcolor="#d9edf7"];
 "calc.tube_calc" [label="tube_calc\n178", fillcolor="#d9edf7"];
 }

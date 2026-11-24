@@ -45,7 +45,7 @@ check(a.load_line_commands and a.edit_axis_points and a.axis_points_lock_reason 
 # grid voltage tangents lock the axis points, and say why
 a = allowed(axes=cal, load_line=gridded)
 check(not a.edit_axis_points and a.axis_points_lock_reason == STR.AXES_LOCKED_BY_TANGENTS, "tangents lock the axes")
-check(a.save and a.load_line_commands and a.draw_load_line, "tangents: the rest is allowed")
+check(a.save and a.load_line_commands and not a.draw_load_line, "tangents: the rest is allowed, no second line")
 
 # anything underway: nothing but the activity's own work
 for activity in (Activity.PICKING_AXES, Activity.CHOOSING_OPERATING_POINT, Activity.GRID_SESSION):

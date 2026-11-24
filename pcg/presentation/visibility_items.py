@@ -59,6 +59,16 @@ KEY_AC_GRID_TANGENTS = Key(Part.AC_GRID_TANGENTS)
 KEY_AC_GRID_LABELS = Key(Part.AC_GRID_LABELS)
 
 
+class Section(Enum):
+    """The part of the tree a reduced popup shows (the value is the group's place in the full tree)."""
+
+    AXES = 0
+    LIMITS = 1
+    DC = 2
+    AC = 3
+    LOAD_LINES = 4  # the DC and the AC load line together (not a place in the tree: its two groups)
+
+
 class Check(Enum):
     OFF = auto()
     PARTIAL = auto()
@@ -218,8 +228,17 @@ def _read(doc: Document) -> dict[Key, bool]:
 class VisibilityModel:
     """The tree and the states of its checkboxes while the panel is open; `apply` writes them to the document."""
 
-    def __init__(self, doc: Document) -> None:
+    def __init__(self, doc: Document, section: Section | None = None) -> None:
+        """The whole tree, or (for the popup opened from a right-click menu) only `section` of it; the states are
+        always all of them, so that apply writes everything back."""
         self.tree = build_tree(doc)
+        if section is Section.LOAD_LINES:
+            dc, ac = self.tree.children[Section.DC.value], self.tree.children[Section.AC.value]
+            self.tree = Group(STR.VIS_LOAD_LINES, (dc, ac))
+        elif section is not None:
+            part = self.tree.children[section.value]
+            assert isinstance(part, Group)
+            self.tree = part
         self.states = _read(doc)
         self._leaves = {leaf.key: leaf for leaf in leaves(self.tree)}
 

@@ -12,23 +12,23 @@ label="ui (Qt windows, dialogs, drawing)"; style="rounded,filled"; fillcolor="wh
 "ui.info_icon" [label="info_icon\n153", fillcolor="#f2dede"];
 "ui.level_dialog" [label="level_dialog\n157", fillcolor="#f2dede"];
 "ui.main_window" [label="main_window\n708", fillcolor="#f2dede"];
-"ui.menus" [label="menus\n375", fillcolor="#f2dede"];
+"ui.menus" [label="menus\n384", fillcolor="#f2dede"];
 "ui.overlay" [label="overlay\n901", fillcolor="#f2dede"];
 "ui.recent" [label="recent\n38", fillcolor="#f2dede"];
 "ui.side_panel" [label="side_panel\n336", fillcolor="#f2dede"];
 "ui.style" [label="style\n109", fillcolor="#f2dede"];
 "ui.view_animation" [label="view_animation\n101", fillcolor="#f2dede"];
-"ui.visibility_popup" [label="visibility_popup\n186", fillcolor="#f2dede"];
+"ui.visibility_popup" [label="visibility_popup\n189", fillcolor="#f2dede"];
 }
 subgraph "cluster_ui.tools" {
 label="ui.tools (modes and tools)"; style="rounded,filled"; fillcolor="white";
 "ui.tools.axis_tool" [label="axis_tool\n655", fillcolor="#ebccd1"];
 "ui.tools.grid_tool" [label="grid_tool\n989", fillcolor="#ebccd1"];
 "ui.tools.label_drag" [label="label_drag\n238", fillcolor="#ebccd1"];
-"ui.tools.load_line_tool" [label="load_line_tool\n603", fillcolor="#ebccd1"];
-"ui.tools.modes" [label="modes\n995", fillcolor="#ebccd1"];
+"ui.tools.load_line_tool" [label="load_line_tool\n581", fillcolor="#ebccd1"];
+"ui.tools.modes" [label="modes\n1042", fillcolor="#ebccd1"];
 "ui.tools.operating_drag" [label="operating_drag\n119", fillcolor="#ebccd1"];
-"ui.tools.visibility_tool" [label="visibility_tool\n128", fillcolor="#ebccd1"];
+"ui.tools.visibility_tool" [label="visibility_tool\n135", fillcolor="#ebccd1"];
 }
 "ui.app" -> "ui.main_window";
 "ui.graph_view" -> "ui.tools.label_drag" [style=dashed, color="#999999"];

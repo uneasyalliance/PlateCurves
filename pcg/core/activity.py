@@ -49,7 +49,6 @@ def allowed_operations(doc: Document, image_open: bool, activity: Activity) -> A
     line = doc.load_line
     has_tangents = line is not None and (
             bool(line.grid_tangents) or (line.ac_load is not None and bool(line.ac_load.grid_tangents)))
-    has_ac = doc.load_line is not None and doc.load_line.ac_load is not None
     editable = idle and has_axes
     return AllowedOperations(
             open_files=activity is Activity.IDLE,
@@ -59,6 +58,6 @@ def allowed_operations(doc: Document, image_open: bool, activity: Activity) -> A
             edit_axis_points=editable and not has_tangents,
             axis_points_lock_reason=STR.AXES_LOCKED_BY_TANGENTS if editable and has_tangents else None,
             edit_graph=editable,
-            draw_load_line=editable and not has_ac,  # (an AC load line has to go first: it belongs to the line)
+            draw_load_line=editable and not has_line,  # (one load line: remove it to draw another)
             load_line_commands=idle and has_line,
             context_menu=idle)

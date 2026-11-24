@@ -5,7 +5,7 @@ edge [color="#555555", arrowsize=0.7];
 subgraph "cluster_core" {
 label="core (data, rules, files; no Qt)"; style="rounded,filled"; fillcolor="white";
 "core.ac_load" [label="ac_load\n115", fillcolor="#d6e9c6"];
-"core.activity" [label="activity\n64", fillcolor="#d6e9c6"];
+"core.activity" [label="activity\n63", fillcolor="#d6e9c6"];
 "core.aliases" [label="aliases\n44", fillcolor="#d6e9c6"];
 "core.axis_calibration" [label="axis_calibration\n259", fillcolor="#d6e9c6"];
 "core.constants" [label="constants\n8", fillcolor="#d6e9c6"];

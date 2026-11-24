@@ -32,10 +32,11 @@ from ...core import labels, operating_params
 from ...core.aliases import Point
 from ...calc.gauge_geometry import Gauge
 from .grid_tool import GridState, GridTool, TangentHit
-from ...core.labels import AC_LOAD_LABEL, LOAD_LINE_LABEL, LabelRef, limit_label
+from ...core.labels import AC_LOAD_LABEL, LOAD_LINE_LABEL, LabelKind, LabelRef
 from ...core.tangent_line import LineKind
+from ...presentation.visibility_items import Section
 from .visibility_tool import VisibilityTool
-from ...calc.limit_geometry import nearest_limit
+from ...calc.limit_geometry import nearest_limit, on_axes
 from .load_line_tool import LoadLineTool
 from ...core.mode_id import ModeId
 from ..style import NEAR_LIMIT_PIXELS
@@ -69,19 +70,23 @@ class MenuState:
     Graph menu come from `graph_menu_entries()`.)"""
 
     menus: tuple
-    can_draw: bool = False  # Load Line > Draw DC Load Line
-    clear_load_line: bool = False
+    can_draw: bool = False  # Load Line > Draw DC Load Line is enabled (shown while there is no DC load line)
+    has_load_line: bool = False  # the DC load line is there: Remove DC load line is shown, not Draw
+    clear_load_line: bool = False  # Load Line > Remove DC load line is enabled
     select_operating_point: bool = False  # Load Line > Select operating point
     set_operating_by_parameters: bool = False  # Load Line > Set operating point by parameters (2+ grid tangents)
     set_operating_max_swing: bool = False  # Load Line > Set operating point for maximum swing (grid tangents give it)
     set_distortion_level: bool = False  # Load Line > Distortion test level... (the distortion can be estimated)
     remove_operating_point: bool = False
-    set_ac_load: bool = False  # Load Line > AC load line... (there is an operating point to go through)
-    remove_ac_load: bool = False
-    remove_grid_tangents: bool = False  # Load Line > Remove grid tangents
-    mark_grid: bool = False  # Load Line > Mark grid tangents... is there (a load line exists, nothing is being marked)
-    mark_ac_grid: bool = False  # Load Line > Mark AC grid tangents... is enabled (an AC load line exists)
-    remove_ac_grid_tangents: bool = False  # Load Line > Remove AC grid tangents
+    set_ac_load: bool = False  # Load Line > AC load line... is enabled (shown while there is no AC load line)
+    has_ac_load: bool = False  # the AC load line is there: Remove AC load line is shown, not AC load line...
+    remove_ac_load: bool = False  # Load Line > Remove AC load line is enabled
+    mark_grid: bool = False  # Load Line > Mark DC grid tangents... is enabled (shown while there are none)
+    has_grid_tangents: bool = False  # the DC load line has grid tangents: Remove is shown, not Mark
+    remove_grid_tangents: bool = False  # Load Line > Remove DC grid tangents is enabled
+    mark_ac_grid: bool = False  # Load Line > Mark AC grid tangents... is enabled (shown while there are none)
+    has_ac_grid_tangents: bool = False  # the AC load line has grid tangents: Remove is shown, not Mark
+    remove_ac_grid_tangents: bool = False  # Load Line > Remove AC grid tangents is enabled
     done_grid: bool = False  # Done marking is enabled (there are enough points) ...
     cancel_grid: bool = False  # ... Cancel marking is (always, while marking)
     marking_grid: bool = False  # ... replaced by Done marking grid tangents while they are marked
@@ -193,9 +198,9 @@ class EmptyMode:
         """The pointer moved over the image. Returns the tooltip text, or None for no tooltip."""
         return None
 
-    def graph_menu_entries(self) -> list[MenuEntry | None]:
-        """The items of the Graph menu (MenuEntry, None for a separator). The general right-click menu
-        is the same list."""
+    def graph_menu_entries(self, add_label: MenuEntry | None = None) -> list[MenuEntry | None]:
+        """The items of the Graph menu (MenuEntry, None for a separator). The general right-click menu is the same
+        list, with `add_label` (Add label here...) above the label backgrounds."""
         return []
 
     def context_menu_entries(self, global_pos: QPoint) -> list[MenuEntry | None]:
@@ -206,19 +211,13 @@ class EmptyMode:
     def start_define_axes(self) -> None:
         pass
 
-    def edit_visibility(self) -> None:
-        pass
-
-    def toggle_axis_titles(self) -> None:
+    def edit_visibility(self, section: Section | None = None, near: QPoint | None = None) -> None:
         pass
 
     def edit_limits(self) -> None:
         pass
 
     def remove_limit(self, limit: ElectricalLimit) -> None:
-        pass
-
-    def toggle_limit_visible(self, limit: ElectricalLimit) -> None:
         pass
 
     def set_all_label_backgrounds(self, background: Background) -> None:
@@ -334,6 +333,7 @@ class GraphMode(EmptyMode):
         shown = line is not None and line.is_visible(d.axes)
         commands = can.load_line_commands
         tangents = line is not None and bool(line.grid_tangents)
+        has_ac = line is not None and line.ac_load is not None
         ac_tangents = self.load_lines.ac_tangents()
         chosen = self.load_lines.operating_chosen()  # (the operating point of a line with Rk is calculated)
         locked = self.load_lines.operating_locked()  # (an AC load line goes through it)
@@ -345,6 +345,7 @@ class GraphMode(EmptyMode):
                         "view",
                         "help"),
                 can_draw=can.draw_load_line,
+                has_load_line=line is not None,
                 clear_load_line=commands and not locked,
                 select_operating_point=commands and shown and chosen and not locked,
                 set_operating_by_parameters=(
@@ -355,10 +356,13 @@ class GraphMode(EmptyMode):
                 remove_operating_point=(
                         commands and line is not None and line.operating_point_plate_V is not None and not locked),
                 set_ac_load=commands and line is not None and line.operating_V() is not None,
-                remove_ac_load=commands and line is not None and line.ac_load is not None,
-                remove_grid_tangents=commands and tangents,
+                has_ac_load=has_ac,
+                remove_ac_load=commands and has_ac,
                 mark_grid=commands,
-                mark_ac_grid=commands and line is not None and line.ac_load is not None,
+                has_grid_tangents=tangents,
+                remove_grid_tangents=commands and tangents,
+                mark_ac_grid=commands and has_ac,
+                has_ac_grid_tangents=ac_tangents,
                 remove_ac_grid_tangents=commands and ac_tangents,
                 marking_grid=self.grid_tool.state is GridState.MARKING,
                 done_grid=self.grid_tool.can_finish(),
@@ -423,15 +427,18 @@ class GraphMode(EmptyMode):
 
         return [MenuEntry(STR.VISIBILITY_MENU, self.edit_visibility)]
 
-    def graph_menu_entries(self) -> list[MenuEntry | None]:
-        """The Graph menu: the axes item ("Visibility..."), then "Electrical limits...", then the label backgrounds, in
-        groups separated by lines."""
+    def graph_menu_entries(self, add_label: MenuEntry | None = None) -> list[MenuEntry | None]:
+        """The Graph menu: the axes item ("Visibility..."), then "Electrical limits...", then the label backgrounds
+        (below "Add label here..." in the right-click menu, which passes it), in groups separated by lines."""
         d = self.host.doc
         groups = [group for group in (self._axes_entries(),) if group]
         limit_entries = [MenuEntry(STR.LIMITS_EDIT, self.edit_limits, enabled=d.axes is not None)]
         groups.append(limit_entries)
         if d.axes is not None:
-            groups.append([self._label_backgrounds_entry()])
+            label_entries = [self._label_backgrounds_entry()]
+            if add_label is not None:
+                label_entries.insert(0, add_label)
+            groups.append(label_entries)
         return [entry for group in groups for entry in group]
 
     def _background_entry(self, background: Background) -> MenuEntry:
@@ -462,9 +469,9 @@ class GraphMode(EmptyMode):
             return entries
 
         if self.load_lines.ac_line_nearer(here):
-            return self._ac_load_line_entries(here)
+            return self._ac_load_line_entries(here=here, global_pos=global_pos)
 
-        return self._load_line_entries(here)
+        return self._load_line_entries(here=here, global_pos=global_pos)
 
     def _axis_point_entries(self, global_pos: QPoint) -> list[MenuEntry | None] | None:
         """On an axis point: only the commands for that point."""
@@ -475,7 +482,9 @@ class GraphMode(EmptyMode):
 
         name = AXIS_POINT_NAMES[near]
         return [MenuEntry(STR.AXIS_EDIT.format(name=name), lambda: self._edit_axis_point(near)),
-                MenuEntry(STR.AXIS_SELECT_NEW.format(name=name), lambda: self._select_new_axis_point(near))]
+                MenuEntry(STR.AXIS_SELECT_NEW.format(name=name), lambda: self._select_new_axis_point(near)),
+                None,
+                self._visibility_entry(section=Section.AXES, global_pos=global_pos)]
 
     def _axis_points_locked(self) -> bool:
         """True (after telling the user why) if the axis points can't be changed now."""
@@ -504,41 +513,53 @@ class GraphMode(EmptyMode):
                 tolerance=NEAR_LIMIT_PIXELS)
 
     def context_menu_entries(self, global_pos: QPoint) -> list[MenuEntry | None]:
-        """The right-click menu, by what is under the pointer. First match wins: a label, an element of the mode
-        (an axis point, the load line), a limit curve / line, else the general menu (exactly the Graph menu)."""
+        """The right-click menu, by what is under the pointer. First match wins: the operating point (the commands of
+        both load lines), a label, an element of the mode
+        (a grid tangent, an axis point, a load line), the axes (on an axis line or outside the plot rectangle), a limit
+        curve / line, else the general menu (the Graph menu with "Add label here...")."""
         host = self.host
         if not self.allowed_operations().context_menu:
             return []
 
+        here = host.view.viewport_point_of_global(global_pos)
+        if self.load_lines.on_operating_point(here):  # (the operating point comes before everything else)
+            return self._operating_point_entries(here=here, global_pos=global_pos)
+
         ref = host.overlay.label_at(host.view.scene_point_of_global(global_pos))
         if ref is not None:
-            return self.label_menu_entries(ref)
+            return self.label_menu_entries(ref=ref, global_pos=global_pos)
 
         entries = self._element_menu_entries(global_pos)
         if entries is not None:
             return entries
 
-        limit = self._limit_at(global_pos)
-        if limit is not None:
-            return self.limit_menu_entries(limit)
-
         if host.doc.axes is None:
             return self.graph_menu_entries()
 
         at = host.view.scene_point_of_global(global_pos)
-        return [*self.graph_menu_entries(), MenuEntry(STR.LABEL_ADD, lambda: self.add_label(at))]
+        add_label = MenuEntry(STR.LABEL_ADD, lambda: self.add_label(at))
+        if on_axes(
+                doc=host.doc,
+                to_viewport=host.view.viewport_point,
+                here=host.view.viewport_point_of_global(global_pos),
+                tolerance=NEAR_LIMIT_PIXELS):
+            return [self._visibility_entry(section=Section.AXES, global_pos=global_pos),
+                    add_label,
+                    self._label_backgrounds_entry()]
 
-    def label_menu_entries(self, ref: LabelRef) -> list[MenuEntry | None]:
-        """The menu of a label: edit its text or remove it (a label of the user's own), hide it (not the user's own
-        labels; the axis titles are hidden together as "Hide axis labels") and choose its background."""
+        limit = self._limit_at(global_pos)
+        if limit is not None:
+            return self.limit_menu_entries(limit=limit, global_pos=global_pos)
+
+        return self.graph_menu_entries(add_label=add_label)
+
+    def label_menu_entries(self, ref: LabelRef, global_pos: QPoint) -> list[MenuEntry | None]:
+        """The menu of a label: edit its text or remove it (a label of the user's own), choose its background and
+        border, and (not for the user's own labels) "Visibility..." for the group it belongs to."""
         entries: list[MenuEntry | None] = []
         if labels.is_free(ref):
             entries.append(MenuEntry(STR.LABEL_EDIT_TEXT, lambda: self.edit_label_text(ref)))
             entries.append(MenuEntry(STR.LABEL_REMOVE, lambda: self.delete_label(ref)))
-        if labels.can_hide(ref):
-            entries.append(MenuEntry(STR.LABEL_HIDE, lambda: self.set_label_shown(ref=ref, shown=False)))
-        if labels.is_axis_title(ref):
-            entries.append(MenuEntry(STR.AXES_HIDE_LABELS, self.toggle_axis_titles))  # (both titles together)
         current = labels.background(doc=self.host.doc, ref=ref)
         entries.append(
                 MenuEntry(
@@ -550,7 +571,28 @@ class GraphMode(EmptyMode):
                         STR.LABEL_BORDER,
                         lambda: self.toggle_label_border(ref),
                         checked=labels.border(doc=self.host.doc, ref=ref)))
+        section = self._label_section(ref)
+        if section is not None:
+            entries.append(None)
+            entries.append(self._visibility_entry(section=section, global_pos=global_pos))
         return entries
+
+    @staticmethod
+    def _label_section(ref: LabelRef) -> Section | None:
+        """The popup section a label belongs to (the axis titles, the load line labels), None for the rest."""
+        if labels.is_axis_title(ref):
+            return Section.AXES
+
+        if ref.kind is LabelKind.LIMIT:
+            return Section.LIMITS
+
+        if ref == LOAD_LINE_LABEL:
+            return Section.DC
+
+        if ref == AC_LOAD_LABEL:
+            return Section.AC
+
+        return None
 
     def _label_background_entries(self, ref: LabelRef, current: Background) -> tuple[MenuEntry, ...]:
         """The background choices for one label, the current one checked."""
@@ -562,31 +604,23 @@ class GraphMode(EmptyMode):
                 lambda: self.set_label_background(ref=ref, background=background),
                 checked=background is current)
 
-    def limit_menu_entries(self, limit: ElectricalLimit) -> list[MenuEntry | None]:
-        """The menu of a limit curve / line: hide it, show or hide its label, remove it."""
-        ref = limit_label(limit.key)
-        return [MenuEntry(limit.hide_text, lambda: self.toggle_limit_visible(limit)),
-                MenuEntry(
-                        STR.LIMIT_SHOW_LABEL.format(name=limit.name),
-                        lambda: self.toggle_label_shown(ref),
-                        checked=labels.is_shown(doc=self.host.doc, ref=ref)),
-                MenuEntry(limit.remove_text, lambda: self.remove_limit(limit))]
+    def limit_menu_entries(self, limit: ElectricalLimit, global_pos: QPoint) -> list[MenuEntry | None]:
+        """The menu of a limit curve / line: remove it, and "Visibility..." for the limits."""
+        return [MenuEntry(limit.remove_text, lambda: self.remove_limit(limit)),
+                None,
+                self._visibility_entry(section=Section.LIMITS, global_pos=global_pos)]
 
-    def edit_visibility(self) -> None:
-        """Open the visibility popup (see visibility_tool.py): show or hide groups and items of the overlay, live."""
+    def edit_visibility(self, section: Section | None = None, near: QPoint | None = None) -> None:
+        """Open the visibility popup (see visibility_tool.py): show or hide groups and items of the overlay, live. From
+        a right-click menu it has only `section` (the axes, the DC or the AC load line), near the click."""
         if self.host.doc.axes is None or not self.allowed_operations().context_menu:
             return
 
-        self.visibility.start()
+        self.visibility.start(section=section, near=near)
 
-    def toggle_axis_titles(self) -> None:
-        """Show or hide both axis titles together."""
-        axes = self.host.doc.axes
-        if axes is None:
-            return
-
-        axes.titles_visible = not axes.titles_visible
-        self.host.commit()
+    def _visibility_entry(self, section: Section, global_pos: QPoint) -> MenuEntry:
+        """The right-click item that opens the popup for one section, near the click."""
+        return MenuEntry(STR.VISIBILITY_MENU, lambda: self.edit_visibility(section=section, near=global_pos))
 
     def edit_limits(self) -> None:
         """Ask for the three electrical limits in one popup (an empty box is no limit) and apply what changed: a new or
@@ -659,24 +693,6 @@ class GraphMode(EmptyMode):
         limit.remove(host.doc)
         host.commit(message=STR.LIMIT_MSG_REMOVED.format(description=limit.description))
 
-    def toggle_limit_visible(self, limit: ElectricalLimit) -> None:
-        """Show or hide a limit."""
-        host = self.host
-        if limit.value(host.doc) is None:
-            return
-
-        limit.toggle_visible(host.doc)
-        host.commit()
-
-    def set_label_shown(self, ref: LabelRef, shown: bool) -> None:
-        """Show or hide one label (not an axis title)."""
-        host = self.host
-        if not labels.can_hide(ref) or labels.is_shown(doc=host.doc, ref=ref) == shown:
-            return
-
-        labels.set_shown(doc=host.doc, ref=ref, shown=shown)
-        host.commit()
-
     def add_label(self, at: Point) -> None:
         """Add a label of the user's own, starting at this place on the image (the text is asked for)."""
         host = self.host
@@ -718,9 +734,6 @@ class GraphMode(EmptyMode):
 
         del host.doc.free_labels[index]
         host.commit()
-
-    def toggle_label_shown(self, ref: LabelRef) -> None:
-        self.set_label_shown(ref=ref, shown=not labels.is_shown(doc=self.host.doc, ref=ref))
 
     def set_label_background(self, ref: LabelRef, background: Background) -> None:
         """Choose the background of one label."""
@@ -862,7 +875,7 @@ class GraphMode(EmptyMode):
                 MenuEntry(STR.MENU_GRID_REMOVE, lambda: grid.remove_point(tick.number, kind=tick.kind))]
         return entries
 
-    def _load_line_entries(self, here: Point) -> list[MenuEntry | None] | None:
+    def _load_line_entries(self, here: Point, global_pos: QPoint) -> list[MenuEntry | None] | None:
         """On the load line: set the operating point there, remove it (on the operating point), show or hide the line's
         label, remove the line."""
         tool = self.load_lines
@@ -894,17 +907,58 @@ class GraphMode(EmptyMode):
 
         entries.append(
                 MenuEntry(
-                        STR.MENU_LINE_LABEL.format(line=STR.LINE_DC),
-                        lambda: self.toggle_label_shown(LOAD_LINE_LABEL),
-                        checked=labels.is_shown(doc=self.host.doc, ref=LOAD_LINE_LABEL)))
-        entries.append(
-                MenuEntry(
                         STR.MENU_REMOVE_LINE.format(line=STR.LINE_DC),
                         self.clear_load_line,
                         enabled=not tool.operating_locked()))
+        entries.append(None)
+        entries.append(self._visibility_entry(section=Section.DC, global_pos=global_pos))
         return entries
 
-    def _ac_load_line_entries(self, here: Point) -> list[MenuEntry | None]:
+    def _operating_point_entries(self, here: Point, global_pos: QPoint) -> list[MenuEntry | None]:
+        """On the operating point: the commands of both load lines in one menu, in groups (the operating point, the
+        DC load line, the AC load line) with what could not be done left out, and one "Visibility..." for both lines."""
+        tool = self.load_lines
+        grid = self.grid_tool
+        operating: list[MenuEntry | None] = []
+        if tool.operating_chosen() and not tool.operating_locked():
+            operating.append(MenuEntry(STR.MENU_OPERATING_SET, lambda: tool.set_operating_here(here)))
+            if tool.maximum_swing_V() is not None:
+                operating.append(MenuEntry(STR.MENU_OPERATING_MAX_SWING, self.set_operating_point_for_maximum_swing))
+            if operating_params.available(self.host.doc.load_line):
+                operating.append(MenuEntry(STR.MENU_OPERATING_EDIT, self.set_operating_point_by_parameters))
+            operating.append(MenuEntry(STR.MENU_OPERATING_REMOVE, self.remove_operating_point))
+        dc: list[MenuEntry | None] = []
+        if not self.host.doc.load_line or not self.host.doc.load_line.grid_tangents:
+            dc.append(
+                    MenuEntry(
+                            STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_DC),
+                            lambda: self.mark_grid_tangents_at(here)))
+        dc.append(MenuEntry(STR.MENU_GRID_ADD.format(kind=STR.LINE_KIND_DC), lambda: grid.start_add(here)))
+        if not tool.operating_locked():
+            dc.append(MenuEntry(STR.MENU_REMOVE_LINE.format(line=STR.LINE_DC), self.clear_load_line))
+        ac: list[MenuEntry | None] = []
+        if self.host.doc.load_line is not None and self.host.doc.load_line.ac_load is None:
+            ac.append(MenuEntry(STR.MENU_AC_LOAD, self.set_ac_load_line))
+        else:
+            if not tool.ac_tangents():
+                ac.append(
+                        MenuEntry(
+                                STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_AC),
+                                lambda: self.mark_ac_grid_tangents_at(here)))
+            ac.append(
+                    MenuEntry(
+                            STR.MENU_GRID_ADD.format(kind=STR.LINE_KIND_AC),
+                            lambda: grid.start_add(here, kind=LineKind.AC)))
+            ac.append(MenuEntry(STR.MENU_REMOVE_LINE.format(line=STR.LINE_AC), self.remove_ac_load_line))
+        entries: list[MenuEntry | None] = []
+        for group in (operating, dc, ac, [self._visibility_entry(section=Section.LOAD_LINES, global_pos=global_pos)]):
+            if group:
+                if entries:
+                    entries.append(None)
+                entries.extend(group)
+        return entries
+
+    def _ac_load_line_entries(self, here: Point, global_pos: QPoint) -> list[MenuEntry | None]:
         """On the AC load line: mark or add its grid tangents, show or hide its label, remove it (with its tangents)."""
         grid = self.grid_tool
         entries: list[MenuEntry | None] = []
@@ -917,12 +971,9 @@ class GraphMode(EmptyMode):
                 MenuEntry(
                         STR.MENU_GRID_ADD.format(kind=STR.LINE_KIND_AC),
                         lambda: grid.start_add(here, kind=LineKind.AC)))
-        entries.append(
-                MenuEntry(
-                        STR.MENU_LINE_LABEL.format(line=STR.LINE_AC),
-                        lambda: self.toggle_label_shown(AC_LOAD_LABEL),
-                        checked=labels.is_shown(doc=self.host.doc, ref=AC_LOAD_LABEL)))
         entries.append(MenuEntry(STR.MENU_REMOVE_LINE.format(line=STR.LINE_AC), self.remove_ac_load_line))
+        entries.append(None)
+        entries.append(self._visibility_entry(section=Section.AC, global_pos=global_pos))
         return entries
 
     def mark_grid_tangents(self) -> None:

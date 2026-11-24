@@ -4,12 +4,14 @@ import types
 
 from qt_stubs import FakeImage, PF
 
-from helpers import DC_GRID_ADD, DC_GRID_MARK, LINE_REMOVED_DC, REMOVE_AC_LINE, REMOVE_DC_LINE, SHOW_DC_LABEL
+from helpers import (
+    AC_GRID_ADD, AC_GRID_MARK, DC_GRID_ADD, DC_GRID_MARK, LINE_REMOVED_DC, REMOVE_AC_LINE, REMOVE_DC_LINE)
 import pcg.ui.tools.load_line_tool as llt
 from pcg.ui.dialogs import OneOfAnswer
 from pcg import strings as STR
 from pcg.core.ac_load import AcLoad
 from pcg.core.axis_calibration import AxisCalibration as AC
+from pcg.core.display import ElementDisplay, Visibility
 from pcg.core.document import Document
 from pcg.core.load_line_model import GridTangent, LoadLine
 from pcg.ui.tools.modes import mode_for
@@ -62,6 +64,9 @@ assert h.doc.load_line == LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0) and h.d
 assert h.status[-1] == STR.LOAD_LINE_RESISTOR_DRAWN.format(ra=STR.kilohms(2), b_plus=STR.volts(300))
 llt.ask_numbers = lambda **k: [5.0]
 tool.draw_constant_current()
+assert h.doc.load_line == LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)  # one line: nothing changes
+tool.clear()
+tool.draw_constant_current()
 assert h.doc.load_line == LoadLine.constant_current(current_mA=5.0)
 assert h.status[-1] == STR.LOAD_LINE_CONSTANT_DRAWN.format(current=STR.milliamps(5))
 tool.clear()
@@ -87,6 +92,7 @@ llt.ask_numbers = lambda **k: [300.0, 2.0]
 h.mode.draw_resistor_load_line()
 assert h.mode.mode_id == S.GRAPH and h.doc.load_line == LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
 llt.ask_numbers = lambda **k: [5.0]
+h.mode.clear_load_line()
 h.mode.draw_constant_current_load_line()
 assert h.doc.load_line == LoadLine.constant_current(current_mA=5.0)
 h.mode.clear_load_line()
@@ -174,10 +180,25 @@ far_end = max(ends, key=lambda e: abs(e[0] - dot[0]) + abs(e[1] - dot[1]))
 h.doc.load_line.ac_load = AcLoad(rl_kohm=20.0)
 assert mode.can_drag_operating((dot[0] + 2, dot[1])) is False
 assert pointer(h, dot[0] + 2, dot[1]) == readout
-locked = [e.text for e in mode.context_menu_entries((dot[0] + 2, dot[1])) if e is not None]
-assert STR.MENU_OPERATING_LOCKED in locked and STR.MENU_OPERATING_SET not in locked, locked
+locked = [e.text for e in mode.context_menu_entries((dot[0] + 2, dot[1])) if e is not None]  # the combined menu
+assert STR.MENU_OPERATING_SET not in locked and STR.MENU_OPERATING_LOCKED not in locked, locked
 assert STR.MENU_OPERATING_EDIT not in locked and STR.MENU_OPERATING_REMOVE not in locked, locked
-locked_entries = mode.context_menu_entries((dot[0] + 2, dot[1]))
+assert REMOVE_DC_LINE not in locked and REMOVE_AC_LINE in locked, locked  # (nothing grayed out is offered)
+assert locked == [DC_GRID_MARK, DC_GRID_ADD, AC_GRID_MARK, AC_GRID_ADD, REMOVE_AC_LINE, STR.VISIBILITY_MENU], locked
+# with the dot hidden the point still has its menu while both lines are shown
+h.doc.load_line.operating_point_visible = False
+at_dot = (dot[0] + 2, dot[1])
+assert mode.load_lines.on_operating_point(at_dot)
+assert STR.VISIBILITY_MENU in [e.text for e in mode.context_menu_entries(at_dot) if e] and REMOVE_AC_LINE in [
+    e.text for e in mode.context_menu_entries(at_dot) if e]
+h.doc.load_line.line_visible = False  # a hidden line: nothing to point at
+assert not mode.load_lines.on_operating_point(at_dot)
+h.doc.load_line.line_visible = True
+h.doc.load_line.ac_load = AcLoad(rl_kohm=20.0, display=ElementDisplay(Visibility.HIDDEN))
+assert not mode.load_lines.on_operating_point(at_dot)
+h.doc.load_line.ac_load = AcLoad(rl_kohm=20.0)
+h.doc.load_line.operating_point_visible = True
+locked_entries = mode.context_menu_entries(far_end)  # elsewhere on the line: the line's own menu says why
 assert [e.enabled for e in locked_entries if e and e.text == STR.MENU_OPERATING_LOCKED] == [False]
 # the DC line can't be deleted while the AC load line is there: the menu item is off, the right-click one is
 # disabled (the AC load line's removal is in its own right-click menu and the Load Line menu, not here)
@@ -192,19 +213,20 @@ assert REMOVE_AC_LINE not in [e.text for e in mode.context_menu_entries(far_end)
 
 # right-click on the line: set the point there (replacing the old one); remove it only on the dot; deleting the line
 # takes it along
-away = [e.text for e in mode.context_menu_entries(far_end)]
+away = [e.text for e in mode.context_menu_entries(far_end) if e]
 # (not on the dot)
 assert away == [
-    STR.MENU_OPERATING_SET, DC_GRID_MARK, DC_GRID_ADD, SHOW_DC_LABEL,
-    REMOVE_DC_LINE], away
+    STR.MENU_OPERATING_SET, DC_GRID_MARK, DC_GRID_ADD,
+    REMOVE_DC_LINE, STR.VISIBILITY_MENU], away
 entries = mode.context_menu_entries((dot[0] + 2, dot[1]))
-assert [e.text for e in entries] == [
-    STR.MENU_OPERATING_SET, STR.MENU_OPERATING_EDIT, STR.MENU_OPERATING_REMOVE, DC_GRID_MARK,
-    DC_GRID_ADD,
-    SHOW_DC_LABEL, REMOVE_DC_LINE]
+# (on the dot: both lines' commands in one menu; "Edit operating point..." needs 2 grid tangents, so it is left out)
+assert [e.text for e in entries if e] == [
+    STR.MENU_OPERATING_SET, STR.MENU_OPERATING_REMOVE, DC_GRID_MARK, DC_GRID_ADD, REMOVE_DC_LINE,
+    STR.MENU_AC_LOAD, STR.VISIBILITY_MENU]
+assert [e is None for e in entries].count(True) == 3, "in four groups"
 mode.context_menu_entries(far_end)[0].slot()
 assert h.doc.load_line.operating_point_plate_V is not None and h.doc.load_line.operating_point_plate_V != point
-entries[2].slot()
+next(e for e in entries if e and e.text == STR.MENU_OPERATING_REMOVE).slot()
 assert h.doc.load_line.operating_point_plate_V is None and h.status[-1] == STR.OPERATING_MSG_REMOVED
 n = len(h.status)
 mode.remove_operating_point()  # none to remove
@@ -264,9 +286,8 @@ llt.ask_numbers = lambda **k: [5.0]
 h.mode.draw_constant_current_load_line()  # (refused: choosing the operating point is under way)
 assert h.mode.load_lines.picking and h.doc.load_line == res
 h.mode.load_lines.reset()
-llt.ask_anyway = lambda **k: True  # (replacing a line that holds an operating point asks first)
-h.mode.draw_constant_current_load_line()
-assert h.doc.load_line == LoadLine.constant_current(current_mA=5.0)
+h.mode.draw_constant_current_load_line()  # (refused: one load line, remove it first)
+assert h.doc.load_line == res
 h = operating_host(off_plot := LoadLine.constant_current(current_mA=500.0))  # none of it in the plot
 h.mode.select_operating_point()
 assert not h.mode.load_lines.picking
@@ -354,12 +375,14 @@ assert [f.label for f in fields] == [STR.LOAD_LINE_RESISTOR_B_PLUS.format(unit=S
 assert asked[-1]["title"] == STR.LOAD_LINE_RK_TITLE and asked[-1]["note"] == STR.LOAD_LINE_RK_NOTE
 asked.clear()
 llt.ask_numbers = lambda **k: asked.append(k) or [300.0, 2.0]
+tool.clear()
 tool.draw_resistor()  # the plain resistor line asks for Ra and B+ only, and never has Rk
 assert len(asked[-1]["fields"]) == 2 and asked[-1].get("note") is None
 assert asked[-1]["fields"][0].label == STR.LOAD_LINE_RESISTOR_B_PLUS.format(unit=STR.UNIT_VOLT), "B+ first"
 assert asked[-1]["title"] == STR.LOAD_LINE_RESISTOR_TITLE
 assert h.doc.load_line == LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0) and not h.doc.load_line.has_cathode_resistor()
 llt.ask_numbers = lambda **k: asked.append(k) or [5.0]
+tool.clear()
 tool.draw_constant_current()  # (a constant current line asks for no Rk)
 assert len(asked[-1]["fields"]) == 1 and asked[-1].get("note") is None
 
@@ -392,7 +415,7 @@ tool.set_operating_point(150.0)
 assert line.operating_point_plate_V is None and line.operating_V() == bias, "a chosen point is refused"
 assert h.mode.can_drag_operating((0.0, 0.0)) is False
 assert STR.MENU_OPERATING_SET not in [e.text for e in h.mode.context_menu_entries(h.view.viewport_point(
-        *cal.to_image(volts=200.0, ma=line.current_at(200.0))))]
+        *cal.to_image(volts=200.0, ma=line.current_at(200.0)))) if e]
 assert h.mode.operating_preview() is None
 line.grid_tangents[0] = GridTangent(grid_V=-3.0, plate_V=100.0, slope_mA_per_V=0.1)
 assert line.operating_V() != bias, "the point follows the tangents"
@@ -402,37 +425,15 @@ plain = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
 plain.operating_point_plate_V = 150.0
 assert plain.operating_V() == 150.0
 
-# drawing over a line that holds an operating point or tangents asks first; over an empty one it does not
-questions = []
-
-
-def answer(yes):
-    return lambda parent, title, message, anyway, keep: (questions.append((title, message, anyway, keep)) or yes)
-
-
+# one load line: drawing while there is one asks nothing and changes nothing
 h = make_host(load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0))
 tool = llt.LoadLineTool(h)
-llt.ask_anyway = answer(False)
-llt.ask_numbers = lambda **k: [200.0, 1.0]
+asked.clear()
+llt.ask_numbers = lambda **k: asked.append(k) or [200.0, 1.0]
 tool.draw_resistor()
-assert questions == [] and h.doc.load_line.ra_kohm == 1.0, "nothing on the line: no question"
-h.doc.load_line.operating_point_plate_V = 100.0
+assert asked == [] and h.doc.load_line.ra_kohm == 2.0, "refused"
+tool.clear()
 tool.draw_resistor()
-assert [q[1] for q in questions] == [STR.LOAD_LINE_REPLACE_MESSAGE.format(what=STR.LOAD_LINE_REPLACE_OPERATING)]
-assert questions[0][2:] == (STR.LOAD_LINE_REPLACE, STR.LOAD_LINE_KEEP)
-assert h.doc.load_line.operating_point_plate_V == 100.0, "Keep line: nothing changes"
-h.doc.load_line.grid_tangents = list(tangents)
-questions.clear()
-llt.ask_anyway = answer(True)
-tool.draw_resistor()
-what = STR.LOAD_LINE_REPLACE_AND.join([STR.LOAD_LINE_REPLACE_OPERATING, STR.LOAD_LINE_REPLACE_TANGENTS])
-assert [q[1] for q in questions] == [STR.LOAD_LINE_REPLACE_MESSAGE.format(what=what)]
-assert h.doc.load_line.operating_point_plate_V is None and h.doc.load_line.grid_tangents == [], "replaced"
-h.doc.load_line.grid_tangents = list(tangents)
-questions.clear()
-llt.ask_anyway = answer(False)
-llt.ask_numbers = lambda **k: None  # cancelled in the values popup: no question at all
-tool.draw_resistor()
-assert questions == [] and h.doc.load_line.grid_tangents == tangents
+assert h.doc.load_line.ra_kohm == 1.0, "removed, then drawn again"
 print("cathode resistor: ok")
 print("ALL OK")

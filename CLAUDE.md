@@ -184,6 +184,10 @@ axes), `reset()` (drop a picking in progress; the window calls it before
 clearing the scene) and `menu_state()` (a `MenuState`: which top-level menus are on the menu bar and which items are
 enabled; `AppMenus.update` only applies it). Outside `modes.py` nothing compares modes.
 
+Menu rule: for any one thing (the DC load line, the AC load line, the grid voltage tangents of each) the menu bar has only an
+Add item while it is absent or a Remove item while it is present, grayed out when it can't be done for other reasons. A thing
+is changed by removing it and adding it again, so there are no replace or edit-in-place commands for them.
+
 Host pattern: `AxisTool(view, scene, host)` calls back the host (MainWindow) through `doc, image,
 image_item, show_status_message, show_prompt, clear_prompt, commit, redraw_overlays, animate_to_fit`; `LoadLineTool(host)` through
 `doc, commit` (the host is also the dialog parent); the modes use `doc, image, view, scene,

@@ -33,7 +33,6 @@ from pcg import strings as STR  # noqa: E402
 DC_GRID_ADD = STR.MENU_GRID_ADD.format(kind=STR.LINE_KIND_DC)
 DC_GRID_MARK = STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_DC)
 REMOVE_DC_LINE = STR.MENU_REMOVE_LINE.format(line=STR.LINE_DC)
-SHOW_DC_LABEL = STR.MENU_LINE_LABEL.format(line=STR.LINE_DC)
 import pcg.ui.dialogs as dialogs  # noqa: E402
 import pcg.ui.tools.grid_tool as grid_tool  # noqa: E402
 import pcg.ui.tools.label_drag as label_drag  # noqa: E402,F401  (used by the disabled label drag test)
@@ -49,7 +48,10 @@ from pcg.core.display import Background  # noqa: E402
 from pcg.core.load_line_model import GridTangent  # noqa: E402
 from pcg.ui.style import Z_GRID_TICK  # noqa: E402
 from pcg.core.filekinds import GRAPH_FILE, IMAGE_FILE, TEMPLATE_FILE  # noqa: E402
+from pcg.core import labels as label_names  # noqa: E402
+from pcg.core.labels import limit_label  # noqa: E402
 from pcg.core.mode_id import ModeId  # noqa: E402
+from pcg.presentation.visibility_items import Section  # noqa: E402
 from pcg.core.graph_type import GraphType  # noqa: E402
 
 app = QApplication.instance() or QApplication(sys.argv)
@@ -157,7 +159,8 @@ def graph_states(win):
 
 def general_states(win):
     """The general right-click menu: the Graph menu's items and "Add label here..." (axes defined)."""
-    return graph_states(win) + [(STR.LABEL_ADD, True, None)]
+    states = graph_states(win)
+    return [*states[:-1], (STR.LABEL_ADD, True, None), states[-1]]  # (above the label backgrounds)
 
 
 def all_top_menus(win):
@@ -295,13 +298,16 @@ win.mode.axis_tool.update_near(QPointF(200, 200))
 assert win.mode.axis_tool.near_point is None and circles(win) == before
 global_pos = win.view.viewport().mapToGlobal(win.view.mapFromScene(QPointF(a.origin_x_px, a.origin_y_px)))
 win._show_context_menu(global_pos)
-far_pos = win.view.viewport().mapToGlobal(win.view.mapFromScene(QPointF(a.origin_x_px, a.origin_y_px)) + QPoint(30, 0))
+# (30 pixels off the axis line, which has a menu of its own)
+far_pos = win.view.viewport().mapToGlobal(
+        win.view.mapFromScene(QPointF(a.origin_x_px, a.origin_y_px)) + QPoint(30, -30))
 name = AXIS_POINT_NAMES["origin"]
-assert menus_seen[-1] == [f"Edit {name}", f"Select new {name}"], menus_seen  # only the point's commands
+# only the point's commands (and the axes' "Visibility...")
+assert menus_seen[-1] == [f"Edit {name}", f"Select new {name}", STR.VISIBILITY_MENU], menus_seen
 win._show_context_menu(far_pos)  # outside the circle: the general menu, identical to the Graph menu
 assert menu_states[-1] == general_states(win), (menu_states[-1], general_states(win))
 assert menus_seen[-1] == [
-        STR.VISIBILITY_MENU, STR.LIMITS_EDIT, STR.LABELS_ALL_BACKGROUNDS, STR.LABEL_ADD], menus_seen
+        STR.VISIBILITY_MENU, STR.LIMITS_EDIT, STR.LABEL_ADD, STR.LABELS_ALL_BACKGROUNDS], menus_seen
 print("hover circle and context menu: ok")
 
 # ================================================================ the visibility panel (real checkvboxes)
@@ -354,6 +360,16 @@ win.mode.edit_visibility()  # the popup's close button is Cancel
 vis_tool._popup.close()
 settle()
 assert not vis_tool.active and win.doc.axes.numbers_visible
+# from a right-click menu: only one group, its corner at the click (kept on the screen)
+click = QPoint(120, 140)
+win.mode.edit_visibility(section=Section.AXES, near=click)
+page = vis_tool._popup
+assert [node.text for box, node in page.boxes] == [STR.AXES_MENU, STR.AXES_LINES, STR.AXES_NUMBERS, STR.AXES_LABELS]
+screen = page.screen().availableGeometry()
+assert page.x() >= screen.left() and page.y() >= screen.top() and page.x() + page.width() <= screen.right() + 1
+assert abs(page.x() - click.x()) < 5 or page.x() + page.width() >= screen.right() - 1, "its corner is at the click"
+page.cancel_button.click()
+assert not vis_tool.active
 print("visibility panel: ok")
 
 # ================================================================ Select new (X point), with a real click
@@ -379,7 +395,8 @@ assert (VOLTAGE.value(win.doc), CURRENT.value(win.doc), POWER.value(win.doc)) ==
 assert len(win.scene.items()) > items_before + 3  # a clipped line (and a label) for each
 items = graph_items(win)
 assert items[STR.LIMITS_EDIT].isEnabled()
-win.toggle_limit_visible(CURRENT)
+CURRENT.toggle_visible(win.doc)  # (hidden from the popup: there is no menu item for it)
+win.redraw_overlays()
 assert not CURRENT.visible(win.doc)
 win._show_context_menu(far_pos)
 assert menu_states[-1] == general_states(win), (menu_states[-1], general_states(win))
@@ -413,20 +430,20 @@ tag_150 = STR.LIMIT_TAG_VOLTAGE.format(volts=STR.volts(150))
 voltage_label = next(i for i in win.scene.items() if isinstance(i, QGraphicsSimpleTextItem) and i.text() == tag_150)
 center = voltage_label.sceneBoundingRect().center()
 win._show_context_menu(global_of(win, center.x(), center.y()))
-assert menus_seen[-1] == [STR.LABEL_HIDE, STR.LABEL_BACKGROUND, STR.LABEL_BORDER], menus_seen[-1]
+assert menus_seen[-1] == [STR.LABEL_BACKGROUND, STR.LABEL_BORDER, STR.VISIBILITY_MENU], menus_seen[-1]
 entries = win.mode.context_menu_entries(global_of(win, center.x(), center.y()))
-entries[1].items[0].slot()  # Label background > Opaque
+entries[0].items[0].slot()  # Label background > Opaque
 assert VOLTAGE.defined(win.doc).display.label.background is Background.OPAQUE and backgrounds(win) >= 1
-entries[0].slot()  # Hide label: the line stays
+label_names.set_shown(win.doc, limit_label("voltage"), False)  # hide the label (the popup does this): the line stays
+win.redraw_overlays()
 assert STR.LIMIT_TAG_VOLTAGE.format(volts=STR.volts(150)) not in label_texts(win) and VOLTAGE.visible(win.doc)
 ax = win.doc.axes
 line_x, line_y = ax.to_image(volts=150.0, ma=(ax.y0_mA + ax.y1_mA) / 2)
 on_line = global_of(win, line_x, line_y)
 win._show_context_menu(on_line)
-assert menus_seen[-1] == [
-        limit_text("hide", "voltage"), limit_text("show_label", "voltage"), limit_text("remove", "voltage")
-        ], menus_seen[-1]
-win.mode.context_menu_entries(on_line)[1].slot()  # Show max voltage label
+assert menus_seen[-1] == [limit_text("remove", "voltage"), STR.VISIBILITY_MENU], menus_seen[-1]
+label_names.set_shown(win.doc, limit_label("voltage"), True)  # show the label again
+win.redraw_overlays()
 assert STR.LIMIT_TAG_VOLTAGE.format(volts=STR.volts(150)) in label_texts(win)
 win._show_context_menu(far_pos)
 assert menu_states[-1] == general_states(win)  # elsewhere: the general menu
@@ -733,8 +750,8 @@ on_line = a2.to_image(volts=250, ma=25)
 near_line = win2.view.viewport().mapToGlobal(win2.view.mapFromScene(QPointF(*on_line)))
 win2._show_context_menu(near_line)
 assert menus_seen[-1] == [
-    STR.MENU_OPERATING_SET, DC_GRID_MARK, DC_GRID_ADD, SHOW_DC_LABEL,
-    REMOVE_DC_LINE], menus_seen
+    STR.MENU_OPERATING_SET, DC_GRID_MARK, DC_GRID_ADD,
+    REMOVE_DC_LINE, STR.VISIBILITY_MENU], menus_seen
 win2.mode.hover(QPointF(*on_line))  # the pointer on the line: drawn brighter
 assert win2.mode.load_line_highlighted() is True
 win2.mode.hover(QPointF(on_line[0] - 60, on_line[1] + 60))
@@ -1081,7 +1098,8 @@ accept_at(win3, *spot_xy[1])
 settle()
 assert [p.grid_V for p in line.grid_tangents] == [-1.0, -3.0] and not panel.isVisible()
 assert line.grid_labels_visible is True and "-1" in label_texts(win3) and circles(win3) == 1
-assert win3.doc.modified and win3.menus._mark_grid_act.isVisible() and win3.menus._open_acts[0].isEnabled()
+assert win3.doc.modified and win3.menus._open_acts[0].isEnabled()
+assert win3.menus._remove_grid_act.isVisible() and not win3.menus._mark_grid_act.isVisible()  # (Remove replaces Mark)
 grid_pos = global_of(win3, *spot_xy[0])
 win3._show_context_menu(grid_pos)
 assert menus_seen[-1] == [STR.MENU_GRID_EDIT_VOLTAGE, STR.MENU_GRID_ADJUST, STR.MENU_GRID_REMOVE], menus_seen[-1]

@@ -19,7 +19,7 @@ from ... import strings as STR
 from ...core import grid_rules, operating_params
 from ...core.aliases import Point, Segment
 from ...core.ac_load import AcLoad
-from ..dialogs import NumberField, OneOfField, ask_anyway, ask_numbers, ask_numbers_or_extra, ask_one_of, show_notice
+from ..dialogs import NumberField, OneOfField, ask_numbers, ask_numbers_or_extra, ask_one_of, show_notice
 from ...core.display import ElementDisplay
 from ...core.geometry import point_segment_distance, segment_fraction
 from ...core.load_line_model import LoadLine
@@ -178,6 +178,25 @@ class LoadLineTool:
         line, axes = self._line(), self.host.doc.axes
         plate_V = None if line is None else line.operating_V()
         if line is None or plate_V is None or axes is None or not line.operating_point_visible:
+            return False
+
+        dot = self.host.view.viewport_point(*axes.to_image(volts=plate_V, ma=line.current_at(plate_V)))
+        return abs(here[0] - dot[0]) <= OPERATING_HIT_PIXELS and abs(here[1] - dot[1]) <= OPERATING_HIT_PIXELS
+
+    def on_operating_point(self, here: Point) -> bool:
+        """True if the viewport position `here` is on the operating point's dot (see near_operating_point), or, with
+        the dot hidden, where it would be while both the DC and the AC load line are shown (the point is then the
+        place where they cross, and still has its menu)."""
+        line = self._line()
+        if line is None or line.operating_point_visible:
+            return self.near_operating_point(here)
+
+        ac = line.ac_load
+        if not line.line_visible or ac is None or not ac.display.visibility.element_shown():
+            return False
+
+        axes, plate_V = self.host.doc.axes, line.operating_V()
+        if axes is None or plate_V is None:
             return False
 
         dot = self.host.view.viewport_point(*axes.to_image(volts=plate_V, ma=line.current_at(plate_V)))
@@ -455,40 +474,32 @@ class LoadLineTool:
         """Ask for the load RL (and, for a line with a cathode resistor, whether Rk is bypassed) and set the AC load
         line through the operating point. Without an operating point there is nothing to go through."""
         line = self._line()
-        if line is None or line.operating_V() is None or self.ac_tangents():
-            return  # (the tangents were marked on the line as it is: remove them first)
+        if line is None or line.operating_V() is None or line.ac_load is not None:
+            return  # (one AC load line: remove it to set another)
 
-        old = line.ac_load
         has_rk = line.has_cathode_resistor()
-        no_load = old is not None and old.rl_kohm is None
         note = STR.AC_LOAD_NOTE
         if not line.is_constant_current():  # (a current source needs RL)
             note += " " + STR.AC_LOAD_NOTE_NO_LOAD
         if has_rk:
             note += "\n" + STR.AC_LOAD_NOTE_RK
-        rl_text = ""
-        if old is not None and old.rl_kohm is not None:
-            rl_text = STR.significant(old.rl_kohm)
-
         answer = ask_numbers_or_extra(
                 parent=self.host,
                 title=STR.AC_LOAD_TITLE,
                 fields=[NumberField(
                         label=STR.AC_LOAD_RL.format(unit=STR.UNIT_KILOHM),
-                        text=rl_text)],
+                        text="")],
                 positive=True,
                 extra_button=STR.AC_LOAD_UNBYPASSED if has_rk else None,
                 note=note,
-                toggle=None if line.is_constant_current() else STR.AC_LOAD_NO_LOAD,
-                toggled=no_load)
+                toggle=None if line.is_constant_current() else STR.AC_LOAD_NO_LOAD)
         if answer is None:
             return
 
-        display = ElementDisplay() if old is None else old.display
         line.ac_load = AcLoad(
                 rl_kohm=None if answer.toggled else answer.numbers[0],
                 rk_bypassed=not answer.used_extra,
-                display=display)
+                display=ElementDisplay())
         rac = line.ac_rac_kohm()
         assert rac is not None
         self.host.commit(message=STR.AC_LOAD_MSG_SET.format(rac=STR.kilohms(rac)))
@@ -568,8 +579,11 @@ class LoadLineTool:
             message: Callable[[list[float]], str],
             note: str | None = None) -> None:
         """Shared by both drawing commands: ask for the values, store the
-        line built by make_line(values), and report message(values). A new line has no operating point. If it
-        replaces a line that has an operating point or grid tangents, the user is asked first."""
+        line built by make_line(values), and report message(values). A new line has no operating point. There is
+        only one load line: with one on the graph nothing is asked (remove it first)."""
+        if self._line() is not None:
+            return
+
         vals = ask_numbers(
                 parent=self.host,
                 title=title,
@@ -577,27 +591,10 @@ class LoadLineTool:
                 positive=True,
                 check=lambda values: self._off_graph_problem(make_line(values)),
                 note=note)
-        if vals is None or not self._replace_allowed():
+        if vals is None:
             return
 
         self.reset()
         self.host.doc.load_line = make_line(vals)
         self.host.commit(message=message(vals))
 
-    def _replace_allowed(self) -> bool:
-        """True if there is no line to replace, nothing on it would be lost, or the user agrees to lose it."""
-        line = self._line()
-        lost = []
-        if line is not None and line.operating_point_plate_V is not None:
-            lost.append(STR.LOAD_LINE_REPLACE_OPERATING)
-        if line is not None and line.grid_tangents:
-            lost.append(STR.LOAD_LINE_REPLACE_TANGENTS)
-        if not lost:
-            return True
-
-        return ask_anyway(
-                parent=self.host,
-                title=STR.LOAD_LINE_REPLACE_TITLE,
-                message=STR.LOAD_LINE_REPLACE_MESSAGE.format(what=STR.LOAD_LINE_REPLACE_AND.join(lost)),
-                anyway=STR.LOAD_LINE_REPLACE,
-                keep=STR.LOAD_LINE_KEEP)

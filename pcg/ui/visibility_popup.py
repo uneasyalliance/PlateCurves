@@ -48,12 +48,14 @@ class VisibilityPopup(QDialog):
             model: VisibilityModel,
             on_change: Callable[[], None],
             on_ok: Callable[[], None],
-            on_cancel: Callable[[], None]) -> None:
+            on_cancel: Callable[[], None],
+            near: QPoint | None = None) -> None:
         super().__init__(window)
         self.setWindowFlag(Qt.WindowType.Tool, True)  # (stays in front of its window; hides with the app)
         self.setWindowTitle(STR.VISIBILITY_TITLE)
         self._window = window
         self._closing = False
+        self._near = near  # (screen position of the right-click that opened it, or None: over the side panel)
         self.model = model
         self._on_change = on_change
         self._on_ok = on_ok
@@ -127,8 +129,9 @@ class VisibilityPopup(QDialog):
 
     def _place(self, available: QRect) -> None:
         """Over the side panel: its left edge at the side panel's left edge and its top at the side panel's top (kept
-        on the screen). The graph stays uncovered."""
-        corner = self._window.side_panel.mapToGlobal(QPoint(0, 0))
+        on the screen). The graph stays uncovered. Opened from a right-click menu: its corner at the click (kept on the
+        screen)."""
+        corner = self._near or self._window.side_panel.mapToGlobal(QPoint(0, 0))
         x = max(available.left(), min(corner.x(), available.right() - self.width()))
         y = max(available.top(), min(corner.y(), available.bottom() - self.height()))
         self.move(x, y)

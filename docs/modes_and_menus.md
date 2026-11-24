@@ -5,20 +5,27 @@
   grid tangents and an operating point; grid tangents and the operating point can come in either order, and an operating
   point set by parameters needs at least two grid tangents). `Document.modified` drives the "(modified)" title suffix.
   Load Line > "Distortion test level..." (`MenuState.set_distortion_level`: enabled when the distortion can be estimated, i.e. the dynamic line has 3+ grid voltage tangents and there is an operating point) opens the test level popup; see `docs/distortion.md`.
-  The AC load line (menu items "Set AC Load Line" / "Remove AC load line", `MenuState.set_ac_load` / `remove_ac_load`) is
+  **One item for each thing in the menu bar.** For the DC load line, the AC load line, the DC grid voltage tangents and the
+  AC grid voltage tangents the Load Line menu shows only an Add item while the thing is absent, or only a Remove item while it
+  is present (`MenuState.has_load_line` / `has_ac_load` / `has_grid_tangents` / `has_ac_grid_tangents` choose which; the
+  `can_draw` / `set_ac_load` / `mark_grid` / `mark_ac_grid` / `clear_load_line` / `remove_*` flags only gray it out when it
+  can't be done for other reasons, for example "AC load line..." without an operating point). There is one load line of each
+  kind: to change a line or its tangents the user removes it and adds it again (drawing over a line, and changing the AC
+  load line in place, are gone; with them the old "Replace DC Load Line" question). The operating point is not affected: it
+  keeps Select / Set by parameters / Set for maximum swing / Remove, and the distortion test level keeps its item.
+  The AC load line (menu items "AC load line..." / "Remove AC load line", `MenuState.set_ac_load` / `remove_ac_load`) is
   available once an operating point exists (see `docs/operating_point.md`). Its grid voltage tangents have their own
-  Load Line items, "Mark AC grid voltage tangents..." (visible while nothing is being marked; enabled with an AC load line;
+  Load Line items, "Mark AC grid voltage tangents..." (visible while nothing is being marked and it has none; enabled with an AC load line;
   `MenuState.mark_ac_grid`) and "Remove AC grid voltage tangents" (`remove_ac_grid_tangents`), and a right-click menu of the
   AC line (nearer to it than to the DC line, `LoadLineTool.ac_line_nearer`; `GraphMode._ac_load_line_entries`): Mark AC grid
   voltage tangents... (only while it has none, starting at the click), Add AC grid voltage tangent here, Show AC load line
-  label, Remove AC load line. An AC tangent has the usual Edit grid voltage / Adjust / Remove entries (`GridTool.nearest_point` returns a
-  `TangentHit`: which line, and the number). "Set AC Load Line" does nothing while the AC line has tangents (they were
-  marked on it as it is): remove the tangents first. Likewise "Draw DC Load Line" is off (`AllowedOperations.draw_load_line`, `MenuState.can_draw`) while an AC load line exists: remove it first (the old "Replace ... its AC load line" question is gone). See `docs/grid_tangents.md` > AC load line. Wording that exists for both lines is one text with a parameter (`strings/domain.py`): `MENU_REMOVE_LINE` / `LINE_MSG_REMOVED` / `MENU_LINE_LABEL` / `LABEL_NAME_LINE` take `line` (`LINE_DC` = "DC load line", `LINE_AC`); `MENU_GRID_MARK` / `MENU_GRID_ADD` / `MENU_GRID_REMOVE_ALL` take `kind` (`LINE_KIND_DC` = "DC", `LINE_KIND_AC`). The tests build the texts in `tests/helpers.py`. Things are "removed", never "deleted", in the user's wording.
+  label, Remove AC load line, then a separator and "Visibility..." (see below). An AC tangent has the usual Edit grid voltage / Adjust / Remove entries (`GridTool.nearest_point` returns a
+  `TangentHit`: which line, and the number). "Draw DC Load Line" is off (`AllowedOperations.draw_load_line`, `MenuState.can_draw`) while a DC load line exists (with it its AC load line). See `docs/grid_tangents.md` > AC load line. Wording that exists for both lines is one text with a parameter (`strings/domain.py`): `MENU_REMOVE_LINE` / `LINE_MSG_REMOVED` / `MENU_LINE_LABEL` / `LABEL_NAME_LINE` take `line` (`LINE_DC` = "DC load line", `LINE_AC`); `MENU_GRID_MARK` / `MENU_GRID_ADD` / `MENU_GRID_REMOVE_ALL` take `kind` (`LINE_KIND_DC` = "DC", `LINE_KIND_AC`). The tests build the texts in `tests/helpers.py`. Things are "removed", never "deleted", in the user's wording.
 - Menus are really added to / removed from the menu bar per mode (hiding top-level menus is unreliable;
   `AppMenus._refresh_menubar`, the rules are the mode's `menu_state()`): File always; Graph when a graph is open (its
   items are rebuilt from the mode's `graph_menu_entries()` on every update: "Visibility..." (`GraphMode.edit_visibility`, the visibility popup in `docs/display_data.md`; "Define axes"
   instead while there are no axes), then "Electrical limits..." (one item for all three; grayed out without axes),
-  then "Change all labels background"; showing and hiding is done in the visibility popup);
+  then "Change all labels background" (in the right-click menu "Add label here..." comes first of the two); showing and hiding is done in the visibility popup);
   Load Line once the axes are defined; View when a file is open; Help always. Submenus use a disabled stand-in
   item to gray out reliably. "Remove DC load line" (Load Line menu and the load line's right-click menu) is one
   command.
@@ -80,9 +87,13 @@
   and "Select new <point>"; then within `NEAR_LINE_PIXELS` (5 screen pixels, as far as the glow reaches) of the drawn load line (`LoadLineTool.near`), or on
   a grid tangent tick: "Set operating point"; within `OPERATING_HIT_PIXELS` of the dot also "Edit operating point..." (the parameters popup; grayed out without 2 grid tangents) and "Remove operating point" (not with an AC load line: the operating point is locked, `docs/operating_point.md`)
   and "Remove DC load line", see `docs/grid_tangents.md` for the tick items) > a limit curve / line
-  (`limit_geometry.nearest_limit`, `NEAR_LIMIT_PIXELS`) > the general menu (exactly the Graph menu: the same
-  `graph_menu_entries()` list, same grayed-out and checked items, built by `menus.add_entries`). No menu while picking or during a grid tangent session. Axis
-  lines have no menu of their own (the general menu has "Visibility..."). Entries are `modes.MenuEntry` tuples (text, slot,
+  (`limit_geometry.nearest_limit`, `NEAR_LIMIT_PIXELS`) > an axis line (`limit_geometry.on_axis_line`, same tolerance; only while the lines are shown: a menu with just "Visibility...") > the general menu (the Graph menu's `graph_menu_entries()` list, same grayed-out and checked items, built by `menus.add_entries`, with "Add label here..." above "Change all labels background"). No menu while picking or during a grid tangent session.
+  - "Visibility..." in a right-click menu opens the visibility popup with only one group (`VisibilityModel(doc, Section)`;
+    `GraphMode.edit_visibility(section, near)`, `_visibility_entry`): the DC load line's menu and its label's menu give
+    `Section.DC` (line, label, operating point, grid tangents, interpolated, grid labels), the AC load line's menu and its
+    label's menu `Section.AC`, an axis line's menu and the axis titles' menu `Section.AXES` (lines, numbers, labels of both axes).
+    The popup is placed with its corner at the click (kept on the screen) instead of over the side panel (`VisibilityPopup(near=)`).
+    It is the same live popup (OK / Cancel / Esc as before). A hidden line or axis can't be right-clicked: the Graph menu's "Visibility..." brings it back. Entries are `modes.MenuEntry` tuples (text, slot,
   enabled, checked, items).
   - The general menu (right-click away from everything, once axes exist) ends with "Add label here..." (the menus have no separator lines)
     (`GraphMode.add_label`): a multi-line text popup (`dialogs.ask_text`; empty or cancelled adds nothing) and a

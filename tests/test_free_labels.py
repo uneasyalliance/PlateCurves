@@ -105,12 +105,14 @@ def make(labels_=()):
 
 h = make()
 entries = h.mode.context_menu_entries((200.0, 100.0))
-check(entries[-1].text == STR.LABEL_ADD and entries[-2] is not None, "the general menu offers Add label here")
+add = next(e for e in entries if e and e.text == STR.LABEL_ADD)
+names = [e.text for e in entries if e]
+check(names.index(STR.LABEL_ADD) + 1 == names.index(STR.LABELS_ALL_BACKGROUNDS), "Add label is above backgrounds")
 answers[:] = [None]
-entries[-1].slot()
+add.slot()
 check(not h.doc.free_labels and not h.committed, "a cancelled popup adds nothing")
 answers[:] = ["Plate\nvoltage"]
-entries[-1].slot()
+add.slot()
 check(h.doc.free_labels == [FreeLabel(text="Plate\nvoltage", x_px=200.0, y_px=100.0)] and
       h.committed == [None], f"added at the click: {h.doc.free_labels}")
 check(asked[-1] == (STR.LABEL_NAME_FREE, STR.LABEL_TEXT_PROMPT, ""), "the popup")

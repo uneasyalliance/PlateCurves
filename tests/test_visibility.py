@@ -22,7 +22,7 @@ from pcg.ui.tools.modes import mode_for
 from pcg.core.activity import Activity
 from pcg.presentation.visibility_items import (
     KEY_AXIS_LABELS, KEY_AXIS_LINES, KEY_AXIS_NUMBERS, KEY_GRID_INTERPOLATED, KEY_GRID_LABELS, KEY_GRID_TANGENTS,
-    KEY_LOAD_LABEL, KEY_LOAD_LINE, KEY_LOAD_OPERATING, Check, Group, Key, Part, VisibilityModel, leaves, rows)
+    KEY_LOAD_LABEL, KEY_LOAD_LINE, KEY_LOAD_OPERATING, Check, Group, Key, Part, Section, VisibilityModel, leaves, rows)
 
 check = Checks()
 cal = AC(origin_x_px=50, origin_y_px=400, angle_deg=0, x_len_px=300, y_len_px=350, x0_V=0, y0_mA=0, x1_V=300, y1_mA=50)
@@ -216,8 +216,9 @@ def make(doc_):
     h.commit = lambda message=None: h.committed.append(message)
     h.mode = mode_for(ModeId.GRAPH, h)
 
-    def make_popup(model, on_change, on_ok, on_cancel):
+    def make_popup(model, on_change, on_ok, on_cancel, near):
         panels.append(FakePanel(model, on_change, on_ok, on_cancel))
+        panels[-1].near = near
         return panels[-1]
 
     h.mode.visibility._make_popup = make_popup
@@ -293,5 +294,37 @@ h.mode.visibility.reset()
 h = make(Document())
 h.mode.edit_visibility()
 check(not h.mode.visibility.active, "no axes: no panel")
+
+# ---- the reduced popup (from a right-click menu): one group, near the click
+full = Document(axes=replace(cal), load_line=tangents_line(), limits=limits(voltage=200.0))
+dc_keys = {leaf.key for leaf in leaves(VisibilityModel(full, Section.DC).tree)}
+check(VisibilityModel(full, Section.DC).tree.text == STR.LINE_DC and KEY_LOAD_LINE in dc_keys
+      and KEY_GRID_TANGENTS in dc_keys and KEY_AXIS_LINES not in dc_keys and power_line not in dc_keys, "DC section")
+check(VisibilityModel(full, Section.AC).tree.text == STR.LINE_AC, "AC section")
+both = VisibilityModel(full, Section.LOAD_LINES).tree
+check(both.text == STR.VIS_LOAD_LINES and [child.text for child in both.children] == [STR.LINE_DC, STR.LINE_AC],
+      "load lines section: the DC and the AC group")
+limit_keys = {leaf.key for leaf in leaves(VisibilityModel(full, Section.LIMITS).tree)}
+check(VisibilityModel(full, Section.LIMITS).tree.text == STR.VIS_LIMITS and power_line in limit_keys
+      and power_label in limit_keys and KEY_LOAD_LINE not in limit_keys and KEY_AXIS_LINES not in limit_keys,
+      "limits section: every limit with its label")
+axes_keys = {leaf.key for leaf in leaves(VisibilityModel(full, Section.AXES).tree)}
+check(axes_keys == {KEY_AXIS_LINES, KEY_AXIS_NUMBERS, KEY_AXIS_LABELS}, "axes section: lines, numbers, labels")
+check(VisibilityModel(full, Section.DC).states == VisibilityModel(full).states, "the states are all there either way")
+h = make(full)
+h.mode.edit_visibility(section=Section.DC, near=(30, 40))
+check(panels[-1].model.tree.text == STR.LINE_DC and panels[-1].near == (30, 40), "opened for DC near the click")
+panels[-1].click(KEY_LOAD_LINE, False)
+check(not h.doc.load_line.line_visible and h.doc.axes.lines_visible, "live, and only what was clicked")
+panels[-1].on_cancel()
+check(h.doc.load_line.line_visible, "Cancel puts it back")
+h.mode.edit_visibility()
+check(panels[-1].near is None and panels[-1].model.tree.text == STR.VIS_ALL, "from the menu: all, no position")
+panels[-1].on_cancel()
+entry = h.mode._visibility_entry(section=Section.AXES, global_pos=(7, 8))
+check(entry.text == STR.VISIBILITY_MENU, "the menu item")
+entry.slot()
+check(panels[-1].near == (7, 8) and panels[-1].model.tree.text == STR.AXES_MENU, "the item opens the axes group")
+panels[-1].on_cancel()
 
 check.finish()

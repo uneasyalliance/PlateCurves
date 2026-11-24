@@ -271,8 +271,9 @@ h = make_host(load_line=dc_line([], plate_V=150.0))
 h.mode.set_ac_load_line()
 check(h.doc.load_line.ac_load == AcLoad(rl_kohm=None), "No load ticked: no RL")
 check(h.status[-1] == STR.AC_LOAD_MSG_SET.format(rac=STR.kilohms(20.0)), "Rac is Ra")
-h.mode.set_ac_load_line()  # asked again: the box starts empty and No load starts ticked
-check(asked[-1]["toggled"] is True and asked[-1]["fields"][0].text == "", "the dialog starts as it was")
+asked_before = len(asked)
+h.mode.set_ac_load_line()  # one AC load line: nothing is asked while it is there
+check(len(asked) == asked_before, "no second AC load line")
 llt.ask_numbers_or_extra = lambda **k: asked.append(k) or NumbersAnswer(numbers=[33.0], used_extra=False)
 h.doc.load_line.ac_load = None
 h.mode.set_ac_load_line()

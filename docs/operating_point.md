@@ -41,8 +41,9 @@
     the usual lines), so the point is refused whatever the tangents: no band, hint `HINT_LOAD_LINE_RK_SMALL`. In
     practice only an absurdly small Rk gets here.
   - The grid tangents are crossings of one specific line, so a changed line cannot keep them. Lines are never edited:
-    drawing again replaces the line, and if the old one has an operating point or grid tangents the user is asked
-    first (`LoadLineTool._replace_allowed`, `ask_anyway` with Replace / Keep line; asked after the values popup's OK).
+    there is one load line, so "Draw DC Load Line" is off while it exists (`AllowedOperations.draw_load_line`; the
+    Load Line menu shows "Remove DC load line" instead) and `LoadLineTool._ask_and_set` does nothing then. To
+    change a line the user removes it, which takes its operating point and tangents along, and draws it again.
   - File: `rk_kohm` is an optional number above zero in a resistor `load_line` (not allowed on a constant current line);
     no `operating_point_plate_V` is written for such a line, and one read is ignored.
 - With grid voltage tangents, the operating point should be between two of them (`grid_rules.operating_misplaced`, see
@@ -104,8 +105,8 @@
 ## The AC load line (`pcg/core/ac_load.py`, Qt-free; `LoadLine.ac_load`)
 - Capacitor-coupled stages only (no transformer coupling). It needs an operating point (the chosen one, or the
   calculated one of a line with a cathode resistor) and goes through it with the slope -1/Rac; no position is stored.
-  Set with "Set AC Load Line" (the load RL in kilohms; for a line with Rk a second button says Rk is not bypassed),
-  removed with "Remove AC load line" (the DC line can't be redrawn until it is removed). While it exists the
+  Set with "AC load line..." (the load RL in kilohms; for a line with Rk a second button says Rk is not bypassed),
+  removed with "Remove AC load line" (the menu shows one of the two; there is one AC load line, so to change it the user removes it and sets it again). While it exists the
   operating point is locked (see "Locked by the AC load line" above): remove the AC load line to change the point.
 - Rac = Ra || RL (Ra alone is replaced by RL for a constant current line), plus Rk when it is not bypassed (`rac_kohm`).
 - "No load" (a checkbox in the AC load line popup, not for a constant current line): `rl_kohm` is None, Rac = Ra (plus an

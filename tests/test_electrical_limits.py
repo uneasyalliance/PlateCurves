@@ -23,8 +23,6 @@ assert [limit.remove_text for limit in ELECTRICAL_LIMITS] == [
     limit_text("remove", "power"), limit_text("remove", "voltage"), limit_text("remove", "current")]
 assert [limit.name for limit in ELECTRICAL_LIMITS] == [
     "max plate dissipation", "max plate voltage", "max plate current"]
-assert [limit.hide_text for limit in ELECTRICAL_LIMITS] == [
-    limit_text("hide", "power"), limit_text("hide", "voltage"), limit_text("hide", "current")]
 assert [limit.description for limit in ELECTRICAL_LIMITS] == [
     "Max plate dissipation curve", "Max plate voltage line", "Max plate current line"]
 

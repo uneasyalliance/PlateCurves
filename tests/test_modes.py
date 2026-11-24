@@ -5,17 +5,18 @@ from dataclasses import replace
 
 from qt_stubs import FakeImage, PF, QMessageBox
 
-from helpers import limits, limit_text, DC_GRID_ADD, DC_GRID_MARK, LINE_REMOVED_DC, REMOVE_DC_LINE, SHOW_DC_LABEL
+from helpers import limits, limit_text, DC_GRID_ADD, DC_GRID_MARK, LINE_REMOVED_DC, REMOVE_DC_LINE
 
 import pcg.ui.tools.modes as modes
 from pcg import strings as STR
 from pcg.core.axis_calibration import AXIS_POINT_NAMES, AxisCalibration as AC
 from pcg.core.constants import DEFAULT_GRID_CURRENT_V
-from pcg.core.display import Background, Visibility
+from pcg.core.display import Background
 from pcg.core.document import Document
 from pcg.core.electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE
 from pcg.core.labels import LOAD_LINE_LABEL, X_TITLE_LABEL, limit_label
 from pcg.core.load_line_model import GridTangent, LoadLine
+from pcg.presentation.visibility_items import Section
 from pcg.ui.tools.modes import MenuState, mode_for
 from pcg.core.mode_id import ModeId
 from pcg.ui.tools.grid_tool import GridState
@@ -91,18 +92,18 @@ assert make_host(S.GRAPH, axes=None).mode.menu_state() == MenuState(menus=NO_LOA
 assert make_host(S.GRAPH).mode.menu_state() == MenuState(menus=ALL, can_draw=True, close=True)
 assert make_host(S.GRAPH).mode.menu_state() == MenuState(menus=ALL, can_draw=True, close=True)
 assert make_host(S.GRAPH, load_line=LoadLine.constant_current(current_mA=1.0)).mode.menu_state() == MenuState(
-    menus=ALL, can_draw=True, clear_load_line=True, select_operating_point=True, mark_grid=True, close=True)
+    menus=ALL, has_load_line=True, clear_load_line=True, select_operating_point=True, mark_grid=True, close=True)
 res = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
 assert make_host(S.GRAPH, load_line=res).mode.menu_state() == MenuState(
-    menus=ALL, can_draw=True, clear_load_line=True, select_operating_point=True,
+    menus=ALL, has_load_line=True, clear_load_line=True, select_operating_point=True,
     mark_grid=True, close=True)
 res.operating_point_plate_V = res.volts_at_ma(plate_mA=40.0)
 assert make_host(S.GRAPH, load_line=res).mode.menu_state() == MenuState(
-    menus=ALL, can_draw=True, clear_load_line=True, select_operating_point=True,
+    menus=ALL, has_load_line=True, clear_load_line=True, select_operating_point=True,
     remove_operating_point=True, set_ac_load=True, mark_grid=True, close=True)
 off_plot = LoadLine.constant_current(current_mA=500.0)  # no part of it in the plot: nothing to put a point on
 assert make_host(S.GRAPH, load_line=off_plot).mode.menu_state() == MenuState(
-    menus=ALL, can_draw=True, clear_load_line=True, mark_grid=True, close=True)
+    menus=ALL, has_load_line=True, clear_load_line=True, mark_grid=True, close=True)
 
 
 def graph(mode_id, **kw):
@@ -202,7 +203,8 @@ print("pointer: ok")
 
 
 # ---------------------------------------------------------------- the right-click menu entries
-FAR = (400.0, 400.0)  # a screen position away from everything on the graph
+FAR = (400.0, 400.0)  # a screen position away from everything on the graph (outside the plot rectangle)
+INSIDE = (30.0, 55.0)  # inside the plot rectangle, away from its edges and from everything drawn
 
 
 def texts(entries):
@@ -213,10 +215,10 @@ assert make_host(S.EMPTY).mode.context_menu_entries(FAR) == []
 for kw in ({}, {"limits": limits(power=1.0, current=5.0, hidden=("current",)), "axes_visible": False},
            {"axes": None}):  # the general menu is exactly the Graph menu: same items, same state
     h = make_host(**kw)
-    general = [e and (e.text, e.enabled, e.checked) for e in h.mode.context_menu_entries(FAR)]
-    if h.doc.axes is not None:  # (with axes: and "Add label here..." after them)
-        assert general[-1][0] == STR.LABEL_ADD, kw
-        general = general[:-1]
+    general = [e and (e.text, e.enabled, e.checked) for e in h.mode.context_menu_entries(INSIDE)]
+    if h.doc.axes is not None:  # (with axes: and "Add label here..." above the label backgrounds)
+        assert general[-2][0] == STR.LABEL_ADD and general[-1][0] == STR.LABELS_ALL_BACKGROUNDS, kw
+        del general[-2]
     assert general == [e and (e.text, e.enabled, e.checked) for e in h.mode.graph_menu_entries()], kw
 assert texts(make_host(S.GRAPH, axes=None).mode.context_menu_entries(FAR))[0] == STR.AXES_DEFINE
 GENERAL = texts(make_host(S.GRAPH).mode.graph_menu_entries())
@@ -224,7 +226,7 @@ GENERAL = texts(make_host(S.GRAPH).mode.graph_menu_entries())
 h = make_host(limits=limits(power=1.0))
 h.mode.axis_tool.axis_point_near = lambda pos: "x"
 name = AXIS_POINT_NAMES["x"]
-assert texts(h.mode.context_menu_entries(FAR)) == [f"Edit {name}", f"Select new {name}"]
+assert texts(h.mode.context_menu_entries(FAR)) == [f"Edit {name}", f"Select new {name}", "--", STR.VISIBILITY_MENU]
 h = make_host()
 h.mode.axis_tool.picking = True
 assert h.mode.context_menu_entries(FAR) == []
@@ -240,7 +242,7 @@ h.mode.axis_tool.edit_axis_point = lambda which: picked.append(("edit", which))
 h.mode.axis_tool.select_new_axis_point = lambda which: picked.append(("new", which))
 h.mode.grid_tool.nearest_point = lambda here: None
 entries = h.mode.context_menu_entries(FAR)
-assert texts(entries) == [f"Edit {name}", f"Select new {name}"]
+assert texts(entries) == [f"Edit {name}", f"Select new {name}", "--", STR.VISIBILITY_MENU]
 entries[0][1]()
 entries[1][1]()
 assert picked == [] and len(notices) == 2
@@ -252,16 +254,16 @@ line = LoadLine.constant_current(current_mA=50.0)
 on_line = cal.to_image(volts=200, ma=50)
 h = make_host(S.GRAPH, load_line=line)
 ON_LINE_MENU = [
-    STR.MENU_OPERATING_SET, DC_GRID_MARK, DC_GRID_ADD, SHOW_DC_LABEL, REMOVE_DC_LINE]
+    STR.MENU_OPERATING_SET, DC_GRID_MARK, DC_GRID_ADD, REMOVE_DC_LINE, "--", STR.VISIBILITY_MENU]
 assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 3))) == ON_LINE_MENU
-assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 30))) == [*GENERAL, STR.LABEL_ADD]
+assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 12))) == [*GENERAL[:-1], STR.LABEL_ADD, GENERAL[-1]]
 assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] - 5))) == ON_LINE_MENU
 assert len(h.mode.context_menu_entries((cal.origin_x_px - 20, on_line[1]))) > 1  # beyond the end of the drawn line
 entries = h.mode.context_menu_entries((on_line[0], on_line[1] + 3))
-entries[-1][1]()
+entries[-3][1]()  # (Remove, then a separator and Visibility)
 assert h.doc.load_line is None and h.committed == [LINE_REMOVED_DC]
 no_line = texts(make_host(S.GRAPH).mode.context_menu_entries((on_line[0], on_line[1])))
-assert no_line == [*GENERAL, STR.LABEL_ADD]  # no line
+assert no_line == [*GENERAL[:-1], STR.LABEL_ADD, GENERAL[-1]]  # no line
 
 # the load line is brighter while the pointer is on it (the same distance as for its right-click menu)
 h = make_host(S.GRAPH, load_line=line)
@@ -291,12 +293,12 @@ def labeled(mode_id=S.GRAPH, **kw):
     return h
 
 
-# a label: hide it (not an axis title) and choose its background; the checked one is the current background
+# a label: choose its background (the checked one is the current background); "Visibility..." for its group
 h = labeled(limits=limits(power=2.0))
 h.label_under = limit_label("power")
 entries = h.mode.context_menu_entries(FAR)  # the label wins over everything else under the pointer
-assert texts(entries) == [STR.LABEL_HIDE, STR.LABEL_BACKGROUND, STR.LABEL_BORDER]
-background = entries[1]
+assert texts(entries) == [STR.LABEL_BACKGROUND, STR.LABEL_BORDER, "--", STR.VISIBILITY_MENU]
+background = entries[0]
 assert background.slot is None and [(e.text, e.checked) for e in background.items] == [
     (STR.BACKGROUND_OPAQUE, False), (STR.BACKGROUND_TRANSLUCENT, False), (STR.BACKGROUND_TRANSPARENT, True)]
 background.items[0].slot()
@@ -304,27 +306,22 @@ assert POWER.defined(h.doc).display.label.background is Background.OPAQUE
 assert h.committed == [None], h.committed
 background.items[0].slot()  # already: nothing changes
 assert len(h.committed) == 1
-assert [(e.text, e.checked) for e in h.mode.context_menu_entries(FAR)[1].items][0] == (STR.BACKGROUND_OPAQUE, True)
-entries[0].slot()
-assert POWER.visibility(h.doc) is Visibility.LABEL_HIDDEN and POWER.visible(h.doc)  # the curve stays
-assert h.committed[-1] is None
-h.mode.set_label_shown(ref=limit_label("power"), shown=False)  # already hidden: nothing
-assert len(h.committed) == 2
-h.label_under = X_TITLE_LABEL  # an axis title: hide both titles, or the background
-assert texts(h.mode.context_menu_entries(FAR)) == [STR.AXES_HIDE_LABELS, STR.LABEL_BACKGROUND, STR.LABEL_BORDER]
-h.mode.context_menu_entries(FAR)[1].items[1].slot()
+assert [(e.text, e.checked) for e in h.mode.context_menu_entries(FAR)[0].items][0] == (STR.BACKGROUND_OPAQUE, True)
+shown = []
+h.mode.visibility.start = lambda section=None, near=None: shown.append((section, near))
+entries[-1].slot()  # a limit label: the limits' popup, near the click
+assert shown == [(Section.LIMITS, FAR)], shown
+h.label_under = X_TITLE_LABEL  # an axis title: the background, the border, and the axes' popup
+assert texts(h.mode.context_menu_entries(FAR)) == [STR.LABEL_BACKGROUND, STR.LABEL_BORDER, "--", STR.VISIBILITY_MENU]
+h.mode.context_menu_entries(FAR)[0].items[1].slot()
 assert h.doc.axes.x_title.background is Background.TRANSLUCENT
 assert h.committed[-1] is None
-h.mode.set_label_shown(ref=X_TITLE_LABEL, shown=False)
-assert len(h.committed) == 3  # (one title can't be hidden alone)
-h.mode.context_menu_entries(FAR)[0].slot()  # both titles together
-assert h.doc.axes.titles_visible is False and len(h.committed) == 4
-h.mode.toggle_axis_titles()
-assert h.doc.axes.titles_visible is True and len(h.committed) == 5
+h.mode.context_menu_entries(FAR)[-1].slot()
+assert shown[-1] == (Section.AXES, FAR), shown
 h = labeled()  # a label wins over an axis point too
 h.label_under = X_TITLE_LABEL
 h.mode.axis_tool.axis_point_near = lambda pos: "x"
-assert texts(h.mode.context_menu_entries(FAR)) == [STR.AXES_HIDE_LABELS, STR.LABEL_BACKGROUND, STR.LABEL_BORDER]
+assert texts(h.mode.context_menu_entries(FAR)) == [STR.LABEL_BACKGROUND, STR.LABEL_BORDER, "--", STR.VISIBILITY_MENU]
 h = labeled(S.GRAPH)
 h.label_under = X_TITLE_LABEL
 h.mode.axis_tool.picking = True
@@ -337,67 +334,69 @@ assert not make_host(S.EMPTY).mode.can_edit_labels()
 # Border: a checkable item, off to begin with; each change is one edit
 h = labeled(limits=limits(power=2.0))
 h.label_under = limit_label("power")
-border = h.mode.context_menu_entries(FAR)[2]  # Border: a checkable item, off to begin with
+border = h.mode.context_menu_entries(FAR)[1]  # Border: a checkable item, off to begin with
 assert (border.text, border.checked, border.items) == (STR.LABEL_BORDER, False, ())
 border.slot()
 assert POWER.defined(h.doc).display.label.border is True and h.committed == [None]
-assert h.mode.context_menu_entries(FAR)[2].checked is True
-h.mode.context_menu_entries(FAR)[2].slot()
+assert h.mode.context_menu_entries(FAR)[1].checked is True
+h.mode.context_menu_entries(FAR)[1].slot()
 assert POWER.defined(h.doc).display.label.border is False
 assert len(h.committed) == 2
 
-# the load line's label: shown / hidden with the load line's menu (and back); the label's own menu hides it
+# the load line's label: its menu has "Visibility..." for the DC load line
 line = LoadLine.constant_current(current_mA=50.0)
 h = labeled(load_line=line)
-show_label = h.mode.context_menu_entries((on_line[0], on_line[1] + 3))[3]
-assert (show_label.text, show_label.checked) == (SHOW_DC_LABEL, True)
-show_label.slot()
-assert h.doc.load_line.label.visible is False and h.committed == [None]
-assert h.mode.context_menu_entries((on_line[0], on_line[1] + 3))[3].checked is False
-h.mode.context_menu_entries((on_line[0], on_line[1] + 3))[3].slot()
-assert h.doc.load_line.label.visible is True and h.committed[-1] is None
+shown = []
+h.mode.visibility.start = lambda section=None, near=None: shown.append((section, near))
 h.label_under = LOAD_LINE_LABEL
-h.mode.context_menu_entries(FAR)[0].slot()
-assert h.doc.load_line.label.visible is False
-h.mode.context_menu_entries(FAR)[1].items[2].slot()  # (transparent already: nothing)
-assert h.committed[-1] is None and len(h.committed) == 3
+entries = h.mode.context_menu_entries(FAR)
+assert texts(entries) == [STR.LABEL_BACKGROUND, STR.LABEL_BORDER, "--", STR.VISIBILITY_MENU]
+entries[-1].slot()
+assert shown == [(Section.DC, FAR)], shown
+entries[0].items[2].slot()  # (transparent already: nothing)
+assert h.committed == []
 
-# limit curves and lines: the pointer on one gets its menu, after the labels, axis points and the load line
+# limit curves and lines: the pointer on one gets its menu, after the labels, axis points, load line and axes
 volts_line = cal.to_image(volts=200, ma=0)  # the max voltage line is vertical here
 h = labeled(limits=limits(voltage=200.0, current=50.0))
+shown = []
+h.mode.visibility.start = lambda section=None, near=None: shown.append((section, near))
 on_voltage = (volts_line[0] + 2, 20.0)  # near the voltage line, away from the current line
 entries = h.mode.context_menu_entries(on_voltage)
-assert texts(entries) == [limit_text("hide", "voltage"), limit_text("show_label", "voltage"),
-        limit_text("remove", "voltage")]
-assert entries[1].checked is True
+assert texts(entries) == [limit_text("remove", "voltage"), "--", STR.VISIBILITY_MENU]
+entries[-1].slot()
+assert shown == [(Section.LIMITS, on_voltage)], shown
 far_menu = h.mode.context_menu_entries((volts_line[0] + 12, 20.0))  # too far from the line: the general menu
 assert [e.text if e else None for e in far_menu][:2] == [STR.VISIBILITY_MENU, STR.LIMITS_EDIT]
 on_current = (30.0, cal.to_image(volts=0, ma=50)[1] - 2)
-assert texts(h.mode.context_menu_entries(on_current)) == [
-    limit_text("hide", "current"), limit_text("show_label", "current"), limit_text("remove", "current")]
-entries[1].slot()  # hide the label only
-assert VOLTAGE.visibility(h.doc) is Visibility.LABEL_HIDDEN and VOLTAGE.visible(h.doc)
-assert h.committed == [None], h.committed
-assert h.mode.context_menu_entries(on_voltage)[1].checked is False
-h.mode.context_menu_entries(on_voltage)[1].slot()
-assert VOLTAGE.visibility(h.doc) is Visibility.SHOWN
-h.mode.context_menu_entries(on_voltage)[0].slot()  # hide the line (and with it the label)
-assert VOLTAGE.visibility(h.doc) is Visibility.HIDDEN and h.committed[-1] is None
-assert texts(h.mode.context_menu_entries(on_voltage))[0] == STR.VISIBILITY_MENU  # a hidden line isn't there to click
-h.mode.toggle_limit_visible(VOLTAGE)  # shown again with its label
-assert VOLTAGE.visibility(h.doc) is Visibility.SHOWN
-h.mode.context_menu_entries(on_current)[2].slot()
-assert CURRENT.value(h.doc) is None and h.committed[-1] == "Max plate current line removed."
+assert texts(h.mode.context_menu_entries(on_current)) == [limit_text("remove", "current"), "--", STR.VISIBILITY_MENU]
+h.mode.context_menu_entries(on_voltage)[0].slot()
+assert VOLTAGE.value(h.doc) is None and h.committed[-1] == "Max plate voltage line removed."
+VOLTAGE.define(h.doc, 200.0)
+VOLTAGE.toggle_visible(h.doc)  # a hidden line isn't there to click
+assert texts(h.mode.context_menu_entries(on_voltage))[0] == STR.VISIBILITY_MENU
 # the load line wins over a limit line under the same pointer
 h = labeled(load_line=LoadLine.constant_current(current_mA=50.0), limits=limits(voltage=200.0))
 assert texts(h.mode.context_menu_entries((volts_line[0], on_line[1] + 1))) == ON_LINE_MENU
 h = labeled(S.GRAPH, limits=limits(voltage=200.0))
-assert texts(h.mode.context_menu_entries(on_voltage))[0] == limit_text("hide", "voltage")
+assert texts(h.mode.context_menu_entries(on_voltage))[0] == limit_text("remove", "voltage")
 h.mode.axis_tool.axis_point_near = lambda pos: "x"  # an axis point wins over a limit line
-assert texts(h.mode.context_menu_entries(on_voltage)) == [f"Edit {name}", f"Select new {name}"]
+assert texts(h.mode.context_menu_entries(on_voltage)) == [
+    f"Edit {name}", f"Select new {name}", "--", STR.VISIBILITY_MENU]
 power_curve = cal.to_image(volts=200, ma=1000.0 * 5.0 / 200)  # the max power curve passes here
 h = labeled(limits=limits(power=5.0))
-assert texts(h.mode.context_menu_entries((power_curve[0], power_curve[1] + 2)))[0] == limit_text("hide", "power")
+assert texts(h.mode.context_menu_entries((power_curve[0], power_curve[1] + 2)))[0] == limit_text("remove", "power")
+
+# the axes: on an axis line or outside the plot rectangle (shown or not), above the limits and below the load lines
+AXES_MENU = [STR.VISIBILITY_MENU, STR.LABEL_ADD, STR.LABELS_ALL_BACKGROUNDS]
+h = labeled(limits=limits(voltage=200.0), axes_visible=False)
+on_both = (volts_line[0], cal.origin_y_px + 2)  # on the X axis line, where the limit line ends
+assert texts(h.mode.context_menu_entries(on_both)) == AXES_MENU
+assert texts(h.mode.context_menu_entries((cal.origin_x_px + 20, cal.origin_y_px + 30))) == AXES_MENU  # below the plot
+assert texts(h.mode.context_menu_entries((cal.origin_x_px - 8, 30.0))) == AXES_MENU  # left of it
+assert texts(h.mode.context_menu_entries((300.0, 300.0))) == AXES_MENU  # far outside
+h = labeled(load_line=LoadLine.constant_current(current_mA=1.0))  # the load line (at the bottom edge) wins on the axis
+assert texts(h.mode.context_menu_entries((cal.origin_x_px + 20, cal.to_image(volts=0, ma=1.0)[1]))) == ON_LINE_MENU
 
 print("label menus: ok")
 
@@ -564,17 +563,11 @@ assert h4.committed == [" ".join([
     STR.LIMIT_MSG_SET.format(description="Max plate voltage line", value=STR.volts(150))])], h4.committed
 
 h = make_host(S.GRAPH, limits=limits(power=2.0, voltage=100.0))
-h.mode.toggle_limit_visible(POWER)
-assert not POWER.visible(h.doc) and h.committed[-1] is None
-h.mode.toggle_limit_visible(POWER)
-assert POWER.visible(h.doc) and h.committed[-1] is None
-h.mode.toggle_limit_visible(CURRENT)  # not defined: nothing
-assert CURRENT.visible(h.doc) and len(h.committed) == 2
 VOLTAGE.toggle_visible(h.doc)
 h.mode.remove_limit(VOLTAGE)
 assert VOLTAGE.value(h.doc) is None and VOLTAGE.visible(h.doc) and h.committed[-1] == "Max plate voltage line removed."
 h.mode.remove_limit(CURRENT)  # not defined: nothing
-assert len(h.committed) == 3
+assert len(h.committed) == 1
 h = make_host(S.GRAPH)  # (axes that are already defined are not defined again)
 calls.clear()
 h.mode.start_define_axes()
@@ -582,6 +575,5 @@ assert h.committed == [] and calls == []
 for limit in ELECTRICAL_LIMITS:  # the Empty mode ignores every command
     e = make_host(S.EMPTY).mode
     e.remove_limit(limit)
-    e.toggle_limit_visible(limit)
 print("commands: ok")
 print("ALL OK")
