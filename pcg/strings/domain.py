@@ -51,8 +51,8 @@ HINT_AXES = "Draw a load line or define electrical limits"
 HINT_AXES_LIMITED = "Draw a load line"  # (some limit is already defined)
 HINT_LOAD_LINE = "Mark grid voltage tangents, or choose the operating point"
 HINT_LOAD_LINE_RK_BAND = (
-        "The operating point lies on the highlighted part of the line. It appears when grid voltage tangents are "
-        "marked on both sides of it.")
+        "The operating point is somewhere on the highlighted part of the load line, and will be calculated when grid "
+        "voltage tangents are marked on both sides of it.")
 HINT_LOAD_LINE_RK_SMALL = "Rk is too small for a negative grid voltage."
 HINT_AC_TANGENTS = "Mark grid voltage tangents on the AC load line"
 HINT_DISTORTION_LEVEL = "Set the distortion test level (Load Line > Distortion test level...) to estimate distortion"
