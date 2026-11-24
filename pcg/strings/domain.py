@@ -1,7 +1,8 @@
 """Wording specific to the application's subject: plate curves, axes, electrical limits, load lines, operating points,
 grid voltage tangents. Any phrase with a domain term in it belongs here, even if most of it is generic; its generic
 frame may be a template in `general.py`. Groups are labeled with comments.
-Phrases are whole strings with {named} fields, never fragments to be glued together."""
+Phrases are whole strings with {named} fields, never fragments to be glued together. The words and symbols that differ
+by region are tokens ({plate}, {sym_plate_V}...: see `terms.py`) that are replaced at the end of this module."""
 
 from decimal import Decimal as _Decimal
 from math import floor as _floor
@@ -10,9 +11,9 @@ from math import log10 as _log10
 from pcg.strings.general import U_EM_DASH as _U_EM_DASH
 from pcg.strings.general import U_PLUS_MINUS as _U_PLUS_MINUS
 from pcg.strings.general import U_TIMES as _U_TIMES
+from pcg.strings.terms import resolve_module as _resolve_module
 
 # ---- Unicode characters (named here, not written in the wording; the general ones are in general.py, imported above)
-U_MU = "\u03bc"  # Greek small letter mu: the amplification factor
 U_MICRO = "\u00b5"  # micro sign: the prefix of the units
 U_OHM = "\u03a9"  # Greek capital letter omega: the unit of resistance
 
@@ -22,7 +23,7 @@ APP_TITLE = "{app}{name}{suffix}"  # window title: program name, " - file name" 
 MENU_ABOUT = "About Plate Curve Grapher"
 ABOUT_TEXT = (
         "Plate Curve Grapher {version}\n\n"
-        "Calibrate the axes of an image of an electronic device's plate characteristic "
+        "Calibrate the axes of an image of an electronic device's {plate} characteristic "
         "graph, overlay a maximum power dissipation curve, draw DC load lines, and save "
         "the result as a re-usable template or a graph.\n\n"
         "Written by Claude, an AI assistant made by Anthropic, using Python and PySide6.")
@@ -35,8 +36,8 @@ KIND_GRAPH_FILTER = "Plate Curve Graph (*.pcg)"
 GRAPH_TYPE_DIALOG_TITLE = "Type of Graph"
 GRAPH_TYPE_DIALOG_NOTE = "What kind of graph does this image show?"
 GRAPH_TYPE_TITLES = {
-        "triode_plate_curves": "Triode Plate Curves",
-        "pentode_plate_curves": "Pentode Plate Curves"}
+        "triode_plate_curves": "Triode {Plate} Curves",
+        "pentode_plate_curves": "Pentode {Plate} Curves"}
 SCREEN_GRID_PROMPT = "Screen Grid Voltage"
 
 # ---- Status line
@@ -44,7 +45,7 @@ MSG_EMPTY = "File > Import graph image to begin, or File > Load graph template."
 MSG_IMAGE_IMPORTED = "Image imported. Next: Graph > Define axes."
 
 # ---- Instructions section when no tool is running: what can be done next, by what the graph already has
-HINT_NO_FILE = "Open a graph, a graph template, or plate curve graph image"
+HINT_NO_FILE = "Open a graph, a graph template, or {plate} curve graph image"
 HINT_NO_AXES = "Define graph axes"
 HINT_AXES = "Draw a load line or define electrical limits"
 HINT_AXES_LIMITED = "Draw a load line"  # (some limit is already defined)
@@ -248,8 +249,8 @@ AXIS_POINT_Y = "Y axis reference point"
 AXIS_ORIGIN_TITLE = "Origin"
 
 # ---- Axes: units shown as the axis titles and as popup labels
-AXIS_X_UNITS = "Plate Volts"
-AXIS_Y_UNITS = "Plate milliamps"
+AXIS_X_UNITS = "{Plate} Volts"
+AXIS_Y_UNITS = "{Plate} milliamps"
 
 # ---- Axes: menus and popup titles
 AXES_DEFINE = "Define axes"
@@ -270,10 +271,10 @@ AXES_LOCKED_BY_TANGENTS = (
         "Remove the grid voltage tangents first (Load Line menu).")
 AXES_PROMPT_ORIGIN = "Define axes (1/3): click the ORIGIN of the graph, where the X and Y axes cross.  Esc cancels."
 AXES_PROMPT_X = (
-        "Define axes (2/3): click a point ON THE X AXIS whose Plate Volts value you know "
+        "Define axes (2/3): click a point ON THE X AXIS whose {Plate} Volts value you know "
         "(farther from the origin is more accurate).  Esc cancels.")
 AXES_PROMPT_Y = (
-        "Define axes (3/3): click a point ON THE Y AXIS whose Plate milliamps value you know "
+        "Define axes (3/3): click a point ON THE Y AXIS whose {Plate} milliamps value you know "
         "(farther from the origin is more accurate). The point snaps to the guide line.  Esc cancels.")
 AXIS_SELECT_NEW_PROMPT = "Select new {name}: click its new position.  Esc cancels.  {warning}"
 AXIS_WARNING_ORIGIN = (
@@ -313,14 +314,14 @@ VIS_INTERPOLATED = "Operating point tangent (interpolated)"
 VIS_GRID_LABELS = "Grid voltage labels"
 
 # ---- Electrical limits: names (the noun says what it looks like)
-LIMIT_POWER_NAME = "max plate dissipation"
-LIMIT_VOLTAGE_NAME = "max plate voltage"
-LIMIT_CURRENT_NAME = "max plate current"
+LIMIT_POWER_NAME = "max {plate} dissipation"
+LIMIT_VOLTAGE_NAME = "max {plate} voltage"
+LIMIT_CURRENT_NAME = "max {plate} current"
 LIMIT_NOUN_CURVE = "curve"
 LIMIT_NOUN_LINE = "line"
-LIMIT_POWER_FIELD = "Max plate dissipation (watts):"
-LIMIT_VOLTAGE_FIELD = "Max plate voltage ({unit}):"
-LIMIT_CURRENT_FIELD = "Max plate current ({unit}):"
+LIMIT_POWER_FIELD = "Max {plate} dissipation (watts):"
+LIMIT_VOLTAGE_FIELD = "Max {plate} voltage ({unit}):"
+LIMIT_CURRENT_FIELD = "Max {plate} current ({unit}):"
 GRID_CURRENT_FIELD = "Grid current starts at ({unit}):"
 
 # ---- Electrical limits: commands (menus and right-click menus)
@@ -383,13 +384,13 @@ def background_name(value: str, capital: bool) -> str:
 
 # ---- Load line: drawing and removing
 LOAD_LINE_RESISTOR_TITLE = "Resistor Loaded DC Load Line"
-LOAD_LINE_RESISTOR_RA = "Ra ({unit}):"
-LOAD_LINE_RESISTOR_B_PLUS = "B+ voltage ({unit}):"
+LOAD_LINE_RESISTOR_RA = "{sym_external_R} ({unit}):"
+LOAD_LINE_RESISTOR_B_PLUS = "{sym_supply_V} voltage ({unit}):"
 LOAD_LINE_RESISTOR_RK = "Cathode resistor Rk ({unit}):"
 LOAD_LINE_RK_TITLE = "DC Load Line with Cathode Resistor"
 LOAD_LINE_RK_NOTE = "Rk sets the grid bias. The operating point is found from the grid voltage tangents."
-LOAD_LINE_RESISTOR_DRAWN = "DC load line drawn: Ra = {ra}, B+ = {b_plus}."
-LOAD_LINE_RESISTOR_RK_DRAWN = "DC load line drawn: Ra = {ra}, Rk = {rk}, B+ = {b_plus}."
+LOAD_LINE_RESISTOR_DRAWN = "DC load line drawn: {sym_external_R} = {ra}, {sym_supply_V} = {b_plus}."
+LOAD_LINE_RESISTOR_RK_DRAWN = "DC load line drawn: {sym_external_R} = {ra}, Rk = {rk}, {sym_supply_V} = {b_plus}."
 LOAD_LINE_REPLACE_AND = " and "
 LOAD_LINE_REPLACE_TITLE = "Replace DC Load Line"
 LOAD_LINE_REPLACE_MESSAGE = "Replace the DC load line? This removes {what}."
@@ -414,7 +415,7 @@ OPERATING_MSG_NOT_CHANGED = "Operating point not changed."
 OPERATING_PARAMS_TITLE = "Set Operating Point"
 OPERATING_PARAMS_NOTE = "Change one of the boxes; the others follow (the grid voltage has to be below zero)."
 OPERATING_PARAM_Rk = "Cathode resistor ({unit}):"
-OPERATING_PARAM_Ib = "Plate current ({unit}):"
+OPERATING_PARAM_Ib = "{Plate} current ({unit}):"
 OPERATING_PARAM_RANGE = "{low} to {high}"
 OPERATING_GRID_NEGATIVE = "The grid voltage of the operating point has to be below zero volts."
 OPERATING_PARAM_OUTSIDE = "Outside the grid tangents. This line allows {range}."
@@ -424,12 +425,14 @@ MENU_AC_LOAD = "AC load line..."
 MENU_OPERATING_LOCKED = "Operating point (locked by the AC load line)"
 AC_LOAD_TITLE = "Set AC Load Line"
 AC_LOAD_RL = "Load RL ({unit}):"
-AC_LOAD_NOTE = "The load in parallel with Ra through the coupling capacitor, such as the next stage's grid leak."
+AC_LOAD_NOTE = (
+        "The load in parallel with {sym_external_R} through the coupling capacitor, such as the next stage's grid "
+        "leak.")
 AC_LOAD_NOTE_NO_LOAD = "Tick No load if nothing follows the stage."
 AC_LOAD_NOTE_RK = "OK: Rk is bypassed by a capacitor."
 AC_LOAD_NO_LOAD = "No load"
 AC_LOAD_UNBYPASSED = "Rk not bypassed"
-AC_LOAD_MSG_SET = "AC load line set: Rac = {rac}."
+AC_LOAD_MSG_SET = "AC load line set: {sym_external_ac_R} = {rac}."
 
 # ---- Grid voltage tangents: popup and prompts
 GRID_POPUP_TITLE = "Grid Tangent"
@@ -459,11 +462,12 @@ GRID_RANGE_BELOW = "Must be below {above}."
 GRID_RANGE_ABOVE = "Must be above {below}."
 
 # ---- Grid voltage tangents: out of order grid voltages (editing, saving, the hint)
-GRID_ORDER_PLATE = "the plate voltages must increase"
-GRID_ORDER_GRID = "the grid voltages must decrease as the plate voltages increase"
+GRID_ORDER_PLATE = "the {plate} voltages must increase"
+GRID_ORDER_GRID = "the grid voltages must decrease as the {plate} voltages increase"
 GRID_SAVE_TITLE = "Save With Tangents Out of Order"
 GRID_UNORDERED = (
-        "The grid voltages are not in order: they must decrease as the plate voltages increase. Calculations based on "
+        "The grid voltages are not in order: they must decrease as the {plate} voltages increase. Calculations based "
+        "on "
         "the grid voltages can't be done until this is put right.")
 GRID_SAVE_ANYWAY = "Save anyway"
 GRID_SAVE_CANCEL = "Don't save"
@@ -516,7 +520,7 @@ READOUT_NO = "No"
 # ---- Data readout of the side panel: Graph type (a title, then its explanation; the next groups likewise).
 # A calculated row's explanation is followed by its "numbers" version (the formula with the graph's values filled
 # in, shown when they can all be calculated) and by the variants for other kinds of tube or load line
-READOUT_Ec2 = "Ec2"
+READOUT_Ec2 = "{sym_grid_V}2"
 READOUT_INFO_Ec2 = "The screen grid voltage, as entered when the graph image was imported."
 
 # ---- Data readout of the side panel: Electrical Limits
@@ -528,40 +532,42 @@ READOUT_INFO_LIMIT = "The {name} you entered. It is marked on the graph as a {no
 # ---- Data readout of the side panel: DC Load Line
 READOUT_HEADING_DC_LOAD_LINE = "DC Load Line"
 
-READOUT_Ra = "Ra"
+READOUT_Ra = "{sym_external_R}"
 READOUT_INFO_Ra = "The load resistor, as entered when the load line was drawn. It sets the slope of the load line."
 
-READOUT_B_PLUS = "B+"
+READOUT_B_PLUS = "{sym_supply_V}"
 READOUT_INFO_B_PLUS = (
-        "The supply voltage, as entered when the load line was drawn: the plate voltage where the load line reaches "
-        "zero plate current.")
+        "The supply voltage, as entered when the load line was drawn: the {plate} voltage where the load line reaches "
+        "zero {plate} current.")
 
 READOUT_CONSTANT_CURRENT = "Constant current"
 READOUT_INFO_CONSTANT_CURRENT = (
-        "The plate current of the constant current load line, as entered when it was drawn. It is level: the same at "
-        "every plate voltage.")
+        "The {plate} current of the constant current load line, as entered when it was drawn. It is level: the same at "
+        "every {plate} voltage.")
 
 # (the line's own Rk: the title READOUT_Rk is under Small-Signal Values)
 READOUT_INFO_Rk_LINE = (
-        "The cathode resistor, as entered when the load line was drawn. It adds to Ra in the slope of the load line, "
-        "and sets the operating point: where the grid voltage is -Ib * Rk, between the grid voltage tangents.")
+        "The cathode resistor, as entered when the load line was drawn. It adds to {sym_external_R} in the slope of "
+        "the load line, "
+        "and sets the operating point: where the grid voltage is -{sym_plate_I} * Rk, between the grid voltage "
+        "tangents.")
 
 # ---- Data readout of the side panel: Operating Point
 READOUT_HEADING_OPERATING = "Operating Point"
 
-READOUT_Eb = "Eb"
-READOUT_INFO_Eb = "The plate voltage of the operating point: where it was placed on the load line."
+READOUT_Eb = "{sym_plate_V}"
+READOUT_INFO_Eb = "The {plate} voltage of the operating point: where it was placed on the load line."
 
-READOUT_Ib = "Ib"
+READOUT_Ib = "{sym_plate_I}"
 READOUT_INFO_Ib = (
-        "The plate current at the operating point: the load line's current at the plate voltage Eb.\n"
-        "Ib = (B+ - Eb) / Ra")
-READOUT_INFO_Ib_NUMBERS = "Ib = ({b_plus} - {eb}) / {ra} = {ib}"
+        "The {plate} current at the operating point: the load line's current at the {plate} voltage {sym_plate_V}.\n"
+        "{sym_plate_I} = ({sym_supply_V} - {sym_plate_V}) / {sym_external_R}")
+READOUT_INFO_Ib_NUMBERS = "{sym_plate_I} = ({b_plus} - {eb}) / {ra} = {ib}"
 READOUT_INFO_Ib_RK = (
-        "The plate current at the operating point: the load line's current at the plate voltage Eb.\n"
-        "Ib = (B+ - Eb) / (Ra + Rk)")
-READOUT_INFO_Ib_RK_NUMBERS = "Ib = ({b_plus} - {eb}) / ({ra} + {rk}) = {ib}"
-READOUT_INFO_Ib_CONSTANT = "The plate current of the constant current load line: the same at every plate voltage."
+        "The {plate} current at the operating point: the load line's current at the {plate} voltage {sym_plate_V}.\n"
+        "{sym_plate_I} = ({sym_supply_V} - {sym_plate_V}) / ({sym_external_R} + Rk)")
+READOUT_INFO_Ib_RK_NUMBERS = "{sym_plate_I} = ({b_plus} - {eb}) / ({ra} + {rk}) = {ib}"
+READOUT_INFO_Ib_CONSTANT = "The {plate} current of the constant current load line: the same at every {plate} voltage."
 
 # ---- Data readout of the side panel: Small-Signal Values
 READOUT_HEADING_SMALL_SIGNAL = "Small-Signal Values"
@@ -572,65 +578,68 @@ READOUT_INFO_INTERPOLATED = (
         "below are interpolated between them and never extrapolated beyond them.")
 READOUT_CURVES_VALUE = "{first}, {second}"
 
-READOUT_Ec = "Ec"
+READOUT_Ec = "{sym_grid_V}"
 READOUT_INFO_Ec = (
         "The grid bias at the operating point, found by interpolating along the load line between the two curves "
-        "(1 and 2 are the curves, the one with the lower plate voltage first).\n"
-        f"Ec = Ec1 + t {_U_TIMES} (Ec2 - Ec1)\n"
+        "(1 and 2 are the curves, the one with the lower {plate} voltage first).\n"
+        f"{{sym_grid_V}} = {{sym_grid_V}}1 + t {_U_TIMES} ({{sym_grid_V}}2 - {{sym_grid_V}}1)\n"
         "where:\n"
-        "    t = (Eb - Eb1) / (Eb2 - Eb1)")
+        "    t = ({sym_plate_V} - {sym_plate_V}1) / ({sym_plate_V}2 - {sym_plate_V}1)")
 READOUT_INFO_Ec_NUMBERS = (
-        f"Ec = {{ec_first}} + {{t}} {_U_TIMES} ({{ec_second}} - {{ec_first_after}}) = {{ec}}\n"
+        f"{{sym_grid_V}} = {{ec_first}} + {{t}} {_U_TIMES} ({{ec_second}} - {{ec_first_after}}) = {{ec}}\n"
         "where:\n"
         "    t = ({eb} - {eb_first}) / ({eb_second} - {eb_first}) = {t}")
 
 READOUT_Rk = "Rk"
 READOUT_INFO_Rk = (
-        "The cathode resistor that gives this operating point with self-bias: the grid bias divided by the plate "
-        "current. Not available without a negative grid bias and a plate current.\n"
-        "Rk = -Ec / Ib")
+        "The cathode resistor that gives this operating point with self-bias: the grid bias divided by the {plate} "
+        "current. Not available without a negative grid bias and {a_plate} current.\n"
+        "Rk = -{sym_grid_V} / {sym_plate_I}")
 READOUT_INFO_Rk_NUMBERS = "Rk = -{ec_after} / {ib} = {rk}"
 
-READOUT_rp = "rp"
+READOUT_rp = "{sym_internal_R}"
 READOUT_INFO_rp = (
-        "The plate resistance: the inverse of the slope of the plate curve at the operating point (the two tangents' "
+        "The {plate} resistance: the inverse of the slope of the {plate} curve at the operating point (the two "
+        "tangents' "
         "slopes, interpolated).\n"
-        "rp = 1 / slope")
-READOUT_INFO_rp_NUMBERS = "rp = 1 / {slope} = {rp}"
+        "{sym_internal_R} = 1 / slope")
+READOUT_INFO_rp_NUMBERS = "{sym_internal_R} = 1 / {slope} = {rp}"
 
-READOUT_gm = "gm"
+READOUT_gm = "{sym_gm}"
 READOUT_INFO_gm = (
-        "The transconductance: the change in plate current for one volt of grid voltage, at the plate voltage of the "
-        "operating point. Each tangent is run out to that plate voltage to give the current I of its curve there.\n"
-        "gm = (I1 - I2) / (Ec1 - Ec2)")
-READOUT_INFO_gm_NUMBERS = "gm = ({i_first} - {i_second_after}) / ({ec_first} - {ec_second_after}) = {gm}"
+        "The transconductance: the change in {plate} current for one volt of grid voltage, at the {plate} voltage of "
+        "the "
+        "operating point. Each tangent is run out to that {plate} voltage to give the current I of its curve there.\n"
+        "{sym_gm} = (I1 - I2) / ({sym_grid_V}1 - {sym_grid_V}2)")
+READOUT_INFO_gm_NUMBERS = "{sym_gm} = ({i_first} - {i_second_after}) / ({ec_first} - {ec_second_after}) = {gm}"
 
-READOUT_mu = U_MU
+READOUT_mu = "{sym_mu}"
 READOUT_INFO_mu = (
         "The amplification factor: the voltage gain the tube alone could give, with no load resistance.\n"
-        f"{U_MU} = gm {_U_TIMES} rp")
-READOUT_INFO_mu_NUMBERS = f"{U_MU} = {{gm}} {_U_TIMES} {{rp}} = {{mu}}"
+        f"{{sym_mu}} = {{sym_gm}} {_U_TIMES} {{sym_internal_R}}")
+READOUT_INFO_mu_NUMBERS = f"{{sym_mu}} = {{gm}} {_U_TIMES} {{rp}} = {{mu}}"
 
 READOUT_Zout = "Zout"
 READOUT_INFO_Zout = (
-        "The output impedance of the stage: the plate resistance in parallel with the load resistor.\n"
-        f"Zout = rp {_U_TIMES} Ra / (rp + Ra)")
+        "The output impedance of the stage: the {plate} resistance in parallel with the load resistor.\n"
+        f"Zout = {{sym_internal_R}} {_U_TIMES} {{sym_external_R}} / ({{sym_internal_R}} + {{sym_external_R}})")
 READOUT_INFO_Zout_NUMBERS = f"Zout = {{rp}} {_U_TIMES} {{ra}} / ({{rp}} + {{ra}}) = {{zout}}"
 READOUT_INFO_Zout_CONSTANT = (
-        "The output impedance of the stage: with a constant current load it is the plate resistance alone.\n"
-        "Zout = rp")
+        "The output impedance of the stage: with a constant current load it is the {plate} resistance alone.\n"
+        "Zout = {sym_internal_R}")
 
 READOUT_SMALL_SIGNAL_GAIN = "Small-signal gain"
 READOUT_INFO_SMALL_SIGNAL_GAIN = (
         "The voltage gain for small signals around the operating point, unloaded: nothing is connected to the "
         "output but the load line's own resistor. The minus sign means the stage inverts.\n"
-        f"A = -gm {_U_TIMES} Zout (= -{U_MU} {_U_TIMES} Ra / (rp + Ra))")
+        f"A = -{{sym_gm}} {_U_TIMES} Zout (= -{{sym_mu}} {_U_TIMES} {{sym_external_R}} / ({{sym_internal_R}} + "
+        "{sym_external_R}))")
 READOUT_INFO_SMALL_SIGNAL_GAIN_NUMBERS = f"A = -{{gm_after}} {_U_TIMES} {{zout}} = {{gain}}"
 READOUT_INFO_SMALL_SIGNAL_GAIN_PENTODE = (
         "The voltage gain for small signals around the operating point, unloaded: nothing is connected to the "
-        "output but the load line's own resistor. For a pentode the usual approximation, which takes the plate "
+        "output but the load line's own resistor. For a pentode the usual approximation, which takes the {plate} "
         "resistance as very large. The minus sign means the stage inverts.\n"
-        f"A = -gm {_U_TIMES} Ra")
+        f"A = -{{sym_gm}} {_U_TIMES} {{sym_external_R}}")
 READOUT_INFO_SMALL_SIGNAL_GAIN_PENTODE_NUMBERS = f"A = -{{gm_after}} {_U_TIMES} {{ra}} = {{gain}}"
 
 READOUT_SWING_GAIN = "Swing gain"
@@ -638,7 +647,7 @@ READOUT_INFO_SWING_GAIN = (
         "The voltage gain over the swing between the two curves, read from where the load line crosses each of them "
         "(the tangents' slopes are not used). It should be close to the small-signal gain; a large difference means "
         "a badly placed tangent or strongly curved characteristics.\n"
-        "A = (Eb2 - Eb1) / (Ec2 - Ec1)")
+        "A = ({sym_plate_V}2 - {sym_plate_V}1) / ({sym_grid_V}2 - {sym_grid_V}1)")
 READOUT_INFO_SWING_GAIN_NUMBERS = "A = ({eb_second} - {eb_first}) / ({ec_second} - {ec_first_after}) = {gain}"
 
 # ---- Data readout of the side panel: AC Load Line
@@ -647,66 +656,77 @@ READOUT_HEADING_AC_LOAD = "AC Load Line"
 READOUT_AC_RL = "RL"
 READOUT_AC_NO_LOAD = "none"
 READOUT_INFO_AC_RL = (
-        "The load in parallel with Ra through the coupling capacitor, as entered when the AC load line was set.")
+        "The load in parallel with {sym_external_R} through the coupling capacitor, as entered when the AC load "
+        "line was set.")
 
 READOUT_AC_RK = "Rk bypassed"
 READOUT_INFO_AC_NO_LOAD = (
-        "No load was entered: nothing follows the stage, so the plate load for signals is Ra alone (plus Rk if it is "
+        "No load was entered: nothing follows the stage, so the {plate} load for signals is {sym_external_R} alone "
+        "(plus Rk if it is "
         "not bypassed).")
 READOUT_INFO_AC_RK = (
-        "Whether the cathode resistor is bypassed by a capacitor, as entered. If it is not, it adds to Rac (and, in "
+        "Whether the cathode resistor is bypassed by a capacitor, as entered. If it is not, it adds to "
+        "{sym_external_ac_R} (and, in "
         "the gain, to the feedback).")
 
 READOUT_AC_RAC = "AC load"
 READOUT_INFO_AC_RAC = (
-        "The AC resistance of the plate circuit (Rac in the formulas): the load the signal current sees. The AC load "
-        "line goes through the operating point with the slope -1 / Rac.\n"
-        "Rac = {formula}")
-READOUT_INFO_AC_RAC_NUMBERS = "Rac = {numbers} = {rac}"
-AC_FORMULA_PARALLEL = f"Ra {_U_TIMES} RL / (Ra + RL)"
+        "The AC resistance of the {plate} circuit ({sym_external_ac_R} in the formulas): the load the signal "
+        "current sees. The AC load "
+        "line goes through the operating point with the slope -1 / {sym_external_ac_R}.\n"
+        "{sym_external_ac_R} = {formula}")
+READOUT_INFO_AC_RAC_NUMBERS = "{sym_external_ac_R} = {numbers} = {rac}"
+AC_FORMULA_PARALLEL = f"{{sym_external_R}} {_U_TIMES} RL / ({{sym_external_R}} + RL)"
 AC_FORMULA_PLUS_RK = " + Rk"
 AC_NUMBERS_PARALLEL = f"{{ra}} {_U_TIMES} {{rl}} / ({{ra}} + {{rl}})"
 AC_NUMBERS_NO_LOAD = "{ra}"
 AC_NUMBERS_LOAD = "{rl}"
 AC_NUMBERS_PLUS_RK = " + {rk}"
 
-READOUT_AC_ZERO_V = "Ib at Eb = 0"
+READOUT_AC_ZERO_V = "{sym_plate_I} at {sym_plate_V} = 0"
 READOUT_INFO_AC_ZERO_V = (
-        "The plate current where the AC load line reaches zero plate voltage: the bottom of the swing.\n"
-        "Ib(Eb = 0) = Ib + Eb / Rac")
-READOUT_INFO_AC_ZERO_V_NUMBERS = "Ib(Eb = 0) = {ib} + {eb} / {rac} = {current}"
+        "The {plate} current where the AC load line reaches zero {plate} voltage: the bottom of the swing.\n"
+        "{sym_plate_I}({sym_plate_V} = 0) = {sym_plate_I} + {sym_plate_V} / {sym_external_ac_R}")
+READOUT_INFO_AC_ZERO_V_NUMBERS = "{sym_plate_I}({sym_plate_V} = 0) = {ib} + {eb} / {rac} = {current}"
 
 READOUT_AC_PEAK = "Peak swing"
 READOUT_AC_PEAK_VALUE = f"{_U_PLUS_MINUS}{{volts}} ({_U_PLUS_MINUS}{{ma}})"
 READOUT_INFO_AC_PEAK = (
-        "The largest symmetric swing of the plate voltage before the current is cut off or the plate voltage reaches "
-        "zero, and the plate current swing that goes with it. An upper bound: the knee of the curves and grid "
+        "The largest symmetric swing of the {plate} voltage before the current is cut off or the {plate} voltage "
+        "reaches "
+        "zero, and the {plate} current swing that goes with it. An upper bound: the knee of the curves and grid "
         "current limit the swing sooner.\n"
-        f"peak = min(Eb, Ib {_U_TIMES} Rac), and peak / Rac in current")
+        f"peak = min({{sym_plate_V}}, {{sym_plate_I}} {_U_TIMES} {{sym_external_ac_R}}), and peak / "
+        "{sym_external_ac_R} in current")
 READOUT_INFO_AC_PEAK_NUMBERS = (
         f"peak = min({{eb}}, {{ib}} {_U_TIMES} {{rac}}) = {{peak}}, {{peak}} / {{rac}} = {{peak_ma}}")
 
 READOUT_AC_GAIN = "Loaded gain"
 READOUT_INFO_AC_GAIN = (
-        "The small-signal gain with the AC load: the plate sees R = Ra in parallel with RL, in place of Ra alone. "
+        "The small-signal gain with the AC load: the {plate} sees R = {sym_external_R} in parallel with RL, in "
+        "place of {sym_external_R} alone. "
         "Only available when the unloaded gain is.\n"
-        f"A = -gm {_U_TIMES} (rp in parallel with R)")
+        f"A = -{{sym_gm}} {_U_TIMES} ({{sym_internal_R}} in parallel with R)")
 READOUT_INFO_AC_GAIN_NUMBERS = f"A = -{{gm}} {_U_TIMES} ({{rp}} in parallel with {{r}}) = {{gain}}"
 READOUT_INFO_AC_GAIN_UNBYPASSED = (
-        "The small-signal gain with the AC load and an Rk that is not bypassed: the plate sees R = Ra in parallel "
+        "The small-signal gain with the AC load and an Rk that is not bypassed: the {plate} sees R = "
+        "{sym_external_R} in parallel "
         "with RL, and Rk feeds back. Only available when the unloaded gain is.\n"
-        f"A = -{U_MU} {_U_TIMES} R / (rp + R + ({U_MU} + 1) {_U_TIMES} Rk)")
+        f"A = -{{sym_mu}} {_U_TIMES} R / ({{sym_internal_R}} + R + ({{sym_mu}} + 1) {_U_TIMES} Rk)")
 READOUT_INFO_AC_GAIN_UNBYPASSED_NUMBERS = (
         f"A = -{{mu}} {_U_TIMES} {{r}} / ({{rp}} + {{r}} + ({{mu}} + 1) {_U_TIMES} {{rk}}) = {{gain}}")
 READOUT_INFO_AC_GAIN_PENTODE = (
-        "The small-signal gain with the AC load, for a pentode the usual approximation (the plate resistance taken as "
-        "very large): the plate sees R = Ra in parallel with RL.\n"
-        f"A = -gm {_U_TIMES} R")
+        "The small-signal gain with the AC load, for a pentode the usual approximation (the {plate} resistance taken "
+        "as "
+        "very large): the {plate} sees R = {sym_external_R} in parallel with RL.\n"
+        f"A = -{{sym_gm}} {_U_TIMES} R")
 READOUT_INFO_AC_GAIN_PENTODE_NUMBERS = f"A = -{{gm}} {_U_TIMES} {{r}} = {{gain}}"
 READOUT_INFO_AC_GAIN_PENTODE_UNBYPASSED = (
-        "The small-signal gain with the AC load, for a pentode the usual approximation (the plate resistance taken as "
-        "very large), and an Rk that is not bypassed: the plate sees R = Ra in parallel with RL, and Rk feeds back.\n"
-        f"A = -gm {_U_TIMES} R / (1 + gm {_U_TIMES} Rk)")
+        "The small-signal gain with the AC load, for a pentode the usual approximation (the {plate} resistance taken "
+        "as "
+        "very large), and an Rk that is not bypassed: the {plate} sees R = {sym_external_R} in parallel with RL, "
+        "and Rk feeds back.\n"
+        f"A = -{{sym_gm}} {_U_TIMES} R / (1 + {{sym_gm}} {_U_TIMES} Rk)")
 READOUT_INFO_AC_GAIN_PENTODE_UNBYPASSED_NUMBERS = (
         f"A = -{{gm}} {_U_TIMES} {{r}} / (1 + {{gm}} {_U_TIMES} {{rk}}) = {{gain}}")
 
@@ -722,31 +742,34 @@ READOUT_LIMIT_CUTOFF = "cutoff"
 READOUT_LIMIT_GRID_CURRENT = "grid current"
 READOUT_LIMIT_TANGENTS = "grid tangents"
 READOUT_INFO_SWING_UP = (
-        "How far the plate voltage can rise from the operating point, along the load line, before the plate current is "
+        "How far the {plate} voltage can rise from the operating point, along the load line, before the {plate} "
+        "current is "
         "cut off. If the marked grid voltage tangents end before that, they set the limit (see Limited by).\n"
-        "Swing up = Eb(limit) - Eb")
+        "Swing up = {sym_plate_V}(limit) - {sym_plate_V}")
 READOUT_INFO_SWING_UP_NUMBERS = "Swing up = {limit} - {eb} = {up}"
 READOUT_INFO_SWING_DOWN = (
-        "How far the plate voltage can fall from the operating point before the grid voltage rises to where grid "
+        "How far the {plate} voltage can fall from the operating point before the grid voltage rises to where grid "
         "current starts. If the marked grid voltage tangents end before that, they set the limit (see Limited by).\n"
-        "Swing down = Eb - Eb(limit)")
+        "Swing down = {sym_plate_V} - {sym_plate_V}(limit)")
 READOUT_INFO_SWING_DOWN_NUMBERS = "Swing down = {eb} - {limit} = {down}"
 READOUT_INFO_SWING_MAX = (
-        "The largest symmetric swing of the plate (output) voltage: the smaller of the swing up and the swing down. "
+        "The largest symmetric swing of the {plate} (output) voltage: the smaller of the swing up and the swing down. "
         "Shown as the peak, and in brackets the RMS value of a sine wave with that peak.\n"
         "peak = min(swing up, swing down), rms = peak / 1.414")
 READOUT_INFO_SWING_MAX_NUMBERS = "peak = min({up}, {down}) = {peak}, rms = {peak} / 1.414 = {rms}"
 READOUT_INFO_SWING_INPUT = (
-        "The largest symmetric swing of the input voltage: the smaller of how far it can fall (while the plate voltage "
-        "rises to its limit) and how far it can rise (while the plate voltage falls to its limit). The input voltage "
+        "The largest symmetric swing of the input voltage: the smaller of how far it can fall (while the {plate} "
+        "voltage "
+        "rises to its limit) and how far it can rise (while the {plate} voltage falls to its limit). The input voltage "
         "is the grid voltage plus, for a cathode resistor that is not bypassed, the voltage across it.\n"
         "peak = min(fall, rise), rms = peak / 1.414")
 READOUT_INFO_SWING_INPUT_NUMBERS = "peak = min({fall}, {rise}) = {peak}, rms = {peak} / 1.414 = {rms}"
 READOUT_INFO_LIMITED_CUTOFF = (
-        "The swing up is the smaller: the plate current is cut off (it reaches zero) before the grid voltage reaches "
+        "The swing up is the smaller: the {plate} current is cut off (it reaches zero) before the grid voltage reaches "
         "{onset}, where grid current starts.")
 READOUT_INFO_LIMITED_GRID_CURRENT = (
-        "The swing down is the smaller: the grid voltage reaches {onset}, where grid current starts, before the plate "
+        "The swing down is the smaller: the grid voltage reaches {onset}, where grid current starts, before the "
+        "{plate} "
         "current is cut off.")
 READOUT_INFO_LIMITED_TANGENTS_UP = (
         "The swing up is the smaller, and it ends where the marked grid voltage tangents end, before cutoff, so more "
@@ -793,7 +816,8 @@ READOUT_INFO_DIST_INPUT = (
         "The input voltage is the grid voltage plus, for a cathode resistor that is not bypassed, the voltage across "
         "it.\n{source}")
 READOUT_INFO_DIST_OUTPUT = (
-        "The peak of the fundamental (the wanted sine wave) at the output, the plate voltage, and in brackets its RMS "
+        "The peak of the fundamental (the wanted sine wave) at the output, the {plate} voltage, and in brackets its "
+        "RMS "
         "value. It comes from the curve fitted through the grid voltage tangents.\n{source}")
 READOUT_INFO_DIST_GAIN = (
         "The gain at this level: the peak of the fundamental at the output over the peak at the input (a minus sign: "
@@ -828,9 +852,9 @@ READOUT_INFO_WARN_PAST_ONSET = (
         "datasheet's onset (Graph > Electrical limits...), changes this.")
 
 # ---- Tags drawn on the graph
-AC_LOAD_TAG = "Rac = {rac}"
-LOAD_LINE_TAG_RESISTOR = "Ra = {ra}"
-LOAD_LINE_TAG_RK = "Ra = {ra}\nRk = {rk}"
+AC_LOAD_TAG = "{sym_external_ac_R} = {rac}"
+LOAD_LINE_TAG_RESISTOR = "{sym_external_R} = {ra}"
+LOAD_LINE_TAG_RK = "{sym_external_R} = {ra}\nRk = {rk}"
 LOAD_LINE_TAG_CURRENT = "Ip = {current}"
 LIMIT_TAG_POWER = "{watts} max"
 LIMIT_TAG_VOLTAGE = "{volts} max"
@@ -897,3 +921,5 @@ FILE_TANGENT_OBJECT = "{where}: grid_tangents[{index}] must be an object"
 FILE_TANGENT_FINITE = "{where} grid_tangents[{index}]: must be finite numbers: {items}"
 FILE_TANGENT_OFF = "{where}: a grid voltage tangent is not on the load line"
 FILE_TANGENT_ORDER = "{where}: grid_tangents: {order}"
+
+_resolve_module(globals())

@@ -1,0 +1,150 @@
+"""The words and symbols that people write differently (plate or anode, Eb or Va, rp or ra...), chosen once for the
+whole program, independently of the language and the region.
+
+A text in `domain.py` writes each of them as a token, which is replaced when the module is loaded (so `STR.NAME` is
+ready-made text and its users need not know): `{plate}` is the word, `{Plate}` the same with a capital (a label, a
+title, the start of a sentence), `{a_plate}` the word with its article ("a plate", "an anode"), and `{sym_<role>}`
+the symbol of a role (see `Term`): `{sym_plate_V}`, `{sym_plate_I}`, `{sym_internal_R}`, `{sym_external_R}`,
+`{sym_external_ac_R}`, `{sym_supply_V}`, `{sym_grid_V}`, `{sym_gm}` and `{sym_mu}`. In a text that is an f-string the
+braces are doubled, as for any field that is left for `.format()`.
+
+What is used for each role is the first choice in `CHOICES` unless the settings file (`data/terms.json` in the
+program's folder, or the file named by the PCG_TERMS_FILE environment variable; "" for none) says otherwise: a JSON
+object with a role as the key and one of its choices as the value. A value that is not a choice, a key that is not a
+role, or a file that can't be read is reported on stderr and the default is used. A change takes effect when the
+program is started again. The product and file kind names (Plate Curve Grapher, Plate Curve Graph) do not follow the
+terms. Nothing here imports another package of the program."""
+import json
+import os
+import sys
+from typing import NamedTuple
+
+# ---- Unicode characters (named here, not written in the wording; the others are in general.py and domain.py)
+U_MU = "\u03bc"  # Greek small letter mu: the amplification factor
+
+# ---- The roles
+
+
+class Term(NamedTuple):
+    """What is written for each role (the field names are the keys of the settings file)."""
+    word: str  # the electrode: plate or anode
+    plate_V: str  # the voltage at the plate
+    plate_I: str  # the current at the plate
+    internal_R: str  # the resistance of the tube itself (the slope of its curve)
+    external_R: str  # the resistor in the plate circuit (the load line's Ra)
+    external_ac_R: str  # the resistance the signal sees: that resistor in parallel with the load RL
+    supply_V: str  # the supply voltage
+    grid_V: str  # the voltage at the grid
+    gm: str  # the transconductance
+    mu: str  # the amplification factor
+
+
+# The choices for each role, the default first. A symbol is a choice of one role only (`tests/test_terms.py` checks it),
+# so that two roles can never be written the same.
+CHOICES = {
+        "word": ("plate", "anode"),
+        "plate_V": ("Eb", "Ep", "Ea", "Vp", "Va"),
+        "plate_I": ("Ib", "Ip", "Ia"),
+        "internal_R": ("rp", "ra", "Ri"),
+        "external_R": ("Ra", "Rp"),
+        "external_ac_R": ("Rac", "Ra(ac)", "Rp(ac)"),
+        "supply_V": ("B+", "Ebb", "HT"),
+        "grid_V": ("Ec", "Eg", "Vg"),
+        "gm": ("gm", "Gm", "S"),
+        "mu": (U_MU, "mu")}
+
+DEFAULT_TERM = Term(**{role: choices[0] for role, choices in CHOICES.items()})
+
+
+def settings_path() -> str:
+    """The settings file ("" for none): PCG_TERMS_FILE if that is set (the tests set it to ""), else `data/terms.json`
+    in the folder that holds plate_curve_grapher.py (the same folder as `core.data_paths.APP_DIR`)."""
+    named = os.environ.get("PCG_TERMS_FILE")
+    if named is not None:
+        return named
+
+    folder = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # (this is pcg/strings/)
+
+    return os.path.join(folder, "data", "terms.json")
+
+
+def load_term(path: str) -> tuple[Term, list[str]]:
+    """The term the file at `path` asks for, and what was wrong with the file (empty if nothing). No file, or "", is
+    the default term; each value that can't be used leaves its role at the default."""
+    if not path or not os.path.isfile(path):
+        return DEFAULT_TERM, []
+
+    try:
+        with open(path, encoding="utf-8") as source:
+            data = json.load(source)
+    except (OSError, ValueError) as error:
+        return DEFAULT_TERM, [f"{path}: can't be read ({error}); the default terms are used"]
+
+    if not isinstance(data, dict):
+        return DEFAULT_TERM, [f"{path}: must be an object with a choice for each role; the default terms are used"]
+
+    problems = []
+    chosen = DEFAULT_TERM._asdict()
+    for role, value in data.items():
+        if role not in CHOICES:
+            problems.append(f"{path}: '{role}' is not a role (the roles are {', '.join(CHOICES)})")
+        elif value not in CHOICES[role]:
+            problems.append(f"{path}: {role}: {value!r} is not one of {', '.join(CHOICES[role])}; the default is used")
+        else:
+            chosen[role] = value
+
+    return Term(**chosen), problems
+
+
+TERM, PROBLEMS = load_term(settings_path())
+for _problem in PROBLEMS:
+    print(_problem, file=sys.stderr)
+
+
+def article(word: str) -> str:
+    """The article of a word ("a" or "an"), by its first letter."""
+    if word[0].lower() in "aeiou":
+        return "an"
+
+    return "a"
+
+
+def resolve(text: str, term: Term | None = None) -> str:
+    """The text with its tokens replaced by what `term` (the one in use if None) writes."""
+    term = term or TERM
+    replacements = {
+            "{a_plate}": f"{article(term.word)} {term.word}",
+            "{plate}": term.word,
+            "{Plate}": term.word[0].upper() + term.word[1:]}
+    for role in Term._fields[1:]:
+        replacements["{sym_" + role + "}"] = getattr(term, role)
+    for token, replacement in replacements.items():
+        text = text.replace(token, replacement)
+
+    return text
+
+
+def resolve_value(value: object) -> object:
+    """A text with its tokens replaced; a dict, list or tuple of texts with each of them replaced (keys are kept);
+    anything else as it is."""
+    if isinstance(value, str):
+        return resolve(value)
+
+    if isinstance(value, dict):
+        return {key: resolve_value(item) for key, item in value.items()}
+
+    if type(value) is list:
+        return [resolve_value(item) for item in value]
+
+    if type(value) is tuple:
+        return tuple(resolve_value(item) for item in value)
+
+    return value
+
+
+def resolve_module(namespace: dict[str, object]) -> None:
+    """Replace the tokens in every text constant of a wording module (also in its dicts, lists and tuples of texts);
+    call it with `globals()` at its end."""
+    for name, value in list(namespace.items()):
+        if not name.startswith("_"):
+            namespace[name] = resolve_value(value)

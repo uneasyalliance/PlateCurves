@@ -1,6 +1,6 @@
 """No unicode characters in the code: neither written as themselves nor as an escape (\\u00d7). They are named
-constants (U_...) in the "Unicode characters" sections at the start of pcg/strings/general.py and
-pcg/strings/domain.py, and everything else uses those names. No Qt."""
+constants (U_...) in the "Unicode characters" sections at the start of pcg/strings/general.py, domain.py and terms.py
+(the amplification factor's mu), and everything else uses those names. No Qt."""
 import os
 import re
 
@@ -47,5 +47,5 @@ for folder, folders, names in os.walk(root):
             if re.match(r"U_\w* = ", line) and line.split(" ")[0] not in defined:
                 check(False, f"{path}:{number}: a U_ name outside the Unicode characters section")
 
-check(sorted(sections_found) == ["domain.py", "general.py"], f"the two sections: {sections_found}")
+check(sorted(sections_found) == ["domain.py", "general.py", "terms.py"], f"the three sections: {sections_found}")
 check.finish()

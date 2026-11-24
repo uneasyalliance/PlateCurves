@@ -9,6 +9,7 @@ import subprocess
 import sys
 
 here = os.path.dirname(os.path.abspath(__file__))
+os.environ["PCG_TERMS_FILE"] = ""  # (a terms file of the user must not change what the tests expect)
 failed = []
 for path in sorted(glob.glob(os.path.join(here, "test_*.py"))):
     name = os.path.basename(path)

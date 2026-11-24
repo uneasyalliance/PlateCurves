@@ -36,6 +36,8 @@
 - Writing: enums (`visibility`, `background`, `kind`), numbers (also `dx_px`, `dy_px`) and strings are always
   written, lists only when they have items; `null` means no value set (not 0), `""` an empty string. True / false settings are written only when they
   differ from the default: the `*_visible` ones only when `false`, `border` only when `true`.
+- A saved file holds no user-facing term (plate / anode, Eb, Ra...: `docs/terms.md`): the keys are the code names and
+  `format` / `graph_type` values are fixed identifiers, so a file is the same whatever the terms are.
 - No older formats are read: a file with other keys is reported as invalid.
 - Required: `format`, `version`, `image_path`, `image_sha256`, `graph_type` (`triode_plate_curves` or
   `pentode_plate_curves`, chosen when the image is imported; `pcg/core/graph_type.py`), `axes`. A pentode graph also has

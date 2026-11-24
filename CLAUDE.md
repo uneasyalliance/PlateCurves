@@ -92,6 +92,15 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   (`U_TIMES`, `U_MU`, `U_ARROW_LEFT`, ...) in the "Unicode characters" section at the start of `pcg/strings/general.py` (any
   character) or `pcg/strings/domain.py` (the electronics ones), used from `STR` like any wording (`tests/test_unicode.py`
   checks this).
+- **Terms** (`pcg/strings/terms.py`, `docs/terms.md`): the word plate / anode and the symbols that people write differently
+  (Eb, Ib, rp, Ra, Rac, B+, Ec, gm, mu) are settable roles, chosen by `data/terms.json`, independent of language. In
+  `domain.py` a text never writes "plate" or one of these symbols as it is: use the tokens `{plate}`, `{Plate}`,
+  `{a_plate}` and `{sym_<role>}` (`{sym_plate_V}`, `{sym_plate_I}`, `{sym_internal_R}`, `{sym_external_R}`,
+  `{sym_external_ac_R}`, `{sym_supply_V}`, `{sym_grid_V}`, `{sym_gm}`, `{sym_mu}`; doubled braces in an f-string). The
+  product and file kind names (Plate Curve Grapher...) are the exception. `tests/test_terms.py` sets every role to a
+  marker and fails on any left-over default word or symbol. Identifiers, comments, docstrings and `docs/` keep "plate";
+  saved files hold no term (their keys are the code names). The tests run with PCG_TERMS_FILE="" (set in
+  `tests/helpers.py` and `tests/run_all.py`), so a user's terms file never changes them.
 - **No hard-coded user-facing text in `pcg/`**: it lives in `pcg/strings/` and is used as `from pcg import strings as STR`, then
   `STR.NAME` (or `STR.function(...)`). `STR` is the one capitalized module name, on purpose: it can't be shadowed by a
   local or parameter called `text`, and it stands out as the lookup of constants. `general.py` = wording with no term of the application's subject ("template" and
@@ -189,6 +198,7 @@ failure (file, line, message) and carries on, stops reporting after 20 failures,
 the end. (Older scripts still stop at their first failed `assert`.)
 
 ## Detail docs (read the one for the area you are changing; update it in the same change)
+- `docs/terms.md`: the terms (plate / anode and the symbols): the roles and choices, the tokens, the settings file.
 - `docs/architecture.md`: module diagrams (`docs/diagrams/`, drawn from the imports by `docs/diagrams/make_diagrams.py`; run it again after changing what modules import).
 - `docs/modes_and_menus.md`: modes, menu bar rules, electrical limits commands, right-click menu precedence, load line glow.
 - `docs/axes.md`: the tilted axes model, editing axis points (Edit, Select new).

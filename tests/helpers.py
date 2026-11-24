@@ -2,6 +2,7 @@
 import os
 import sys
 
+os.environ.setdefault("PCG_TERMS_FILE", "")  # (a terms file of the user must not change what the tests expect)
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from pcg import strings as STR  # noqa: E402
