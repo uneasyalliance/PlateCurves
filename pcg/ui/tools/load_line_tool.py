@@ -71,7 +71,7 @@ class LoadLineTool:
         return line is not None and not line.has_cathode_resistor()
 
     def reset(self) -> None:
-        """Drop a operating point being chosen (called before the scene is cleared and when the mode is left)."""
+        """Drop a operating point being chosen (called before the scene is cleared and when the mode is exited)."""
         if self.picking:
             self.picking = False
             self.preview = None
@@ -218,7 +218,7 @@ class LoadLineTool:
         """The pointer moved while picking: show where the point would go."""
         self._set_preview(self.snapped(here))
 
-    def pointer_left(self) -> None:
+    def pointer_exited(self) -> None:
         """The pointer left the view while picking: the preview goes."""
         if self.picking:
             self._set_preview(None)

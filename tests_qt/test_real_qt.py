@@ -739,7 +739,7 @@ assert win2.mode.load_line_highlighted() is True
 win2.mode.hover(QPointF(on_line[0] - 60, on_line[1] + 60))
 assert win2.mode.load_line_highlighted() is False
 win2.mode.hover(QPointF(*on_line))
-win2.mode.pointer_left_viewport()
+win2.mode.pointer_exited_viewport()
 assert win2.mode.load_line_highlighted() is False
 far = win2.view.viewport().mapToGlobal(win2.view.mapFromScene(QPointF(on_line[0] - 60, on_line[1] + 60)))
 win2._show_context_menu(far)
@@ -1024,7 +1024,7 @@ assert len(line.grid_tangents) == 1 and "-1" in label_texts(win3)  # (the labels
 assert len(grid_ticks(win3)) == 3  # the tick and the two arms of the gauge (turning it gave it a center)
 win3.mode.hover(QPointF(*spot_xy[1]))  # (the pointer alone does nothing)
 assert len(grid_ticks(win3)) == 3
-win3.mode.pointer_left_viewport()
+win3.mode.pointer_exited_viewport()
 assert len(grid_ticks(win3)) == 3  # it stays when the pointer leaves
 gauge_tool = win3.mode.grid_tool
 theta0 = gauge_tool.gauge().theta

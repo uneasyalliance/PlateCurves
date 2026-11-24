@@ -136,7 +136,7 @@ pointer(h, 200, 200)  # beyond the end of the line: the nearest end
 assert mode.operating_preview() == 300.0
 pointer(h, 0, 0)
 assert mode.operating_preview() == 100.0
-mode.pointer_left_viewport()  # the preview goes with the pointer
+mode.pointer_exited_viewport()  # the preview goes with the pointer
 assert mode.operating_preview() is None
 assert mode.context_menu_entries((50, 40)) == []  # no right-click menu while picking
 mode.handle_escape()  # Esc cancels: nothing changes

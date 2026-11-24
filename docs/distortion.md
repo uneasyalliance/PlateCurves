@@ -42,7 +42,7 @@ instruction ("Enter the test level in any one box. The others are calculated fro
 3 significant figures, like all number boxes) in two columns: the input's peak and RMS at the left, the output's at the
 right (`distortion_data.box_index`: 0 input peak, 1 input RMS, 2 output peak, 3 output RMS). Editing one makes it THE
 box (the one edited last; all four stay enabled, so any can be edited next): the other three show what the number comes to (`distortion_data.level_boxes(estimate)`: the
-four texts and a warning); they come back to their starting texts when the box is cleared or changed back. The box being edited keeps its text while it has the focus; when it loses the focus (`_FocusLeft`) it is filled in like the others, so a cleared box that is left shows its value again. The output
+four texts and a warning); they come back to their starting texts when the box is cleared or changed back. The box being edited keeps its text while it has the focus; when it loses the focus (`_LostFocus`) it is filled in like the others, so a cleared box that is left shows its value again. The output
 is the peak of the fundamental, as everywhere here. Beyond the swing limits the level is still accepted: the warning
 (`DIST_TOO_LARGE_WARNING`, red, under the boxes) gives the largest levels, and only what is known is filled in (an input
 level gives no output boxes, an output level no input boxes; `docs/warnings.md`). OK is refused only while no box holds a

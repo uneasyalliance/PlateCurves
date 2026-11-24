@@ -63,8 +63,8 @@ class GraphView(QGraphicsView):
     clicked = Signal(QPointF)  # scene coordinates, emitted only while picking
     dragged = Signal(QPointF)  # scene coordinates: the pointer moved while picking with the left button down
     hovered = Signal(QPointF, object)  # scene point, viewport QPoint (not emitted while panning)
-    left_viewport = Signal()  # pointer left the viewport (not emitted for the other reasons below)
-    pointer_left = Signal()  # pointer left the viewport, or a pan started
+    viewport_exited = Signal()  # pointer left the viewport (not emitted for the other reasons below)
+    pointer_exited = Signal()  # pointer left the viewport, or a pan started
     context_requested = Signal(object)  # right click: global screen QPoint (not while picking)
     resized = Signal()  # the view changed size
 
@@ -218,8 +218,8 @@ class GraphView(QGraphicsView):
     def viewportEvent(self, event: QEvent) -> bool:
         gesture = cast(QNativeGestureEvent, event)  # used only when event.type() is NativeGesture
         if event.type() == QEvent.Type.Leave:
-            self.pointer_left.emit()
-            self.left_viewport.emit()
+            self.pointer_exited.emit()
+            self.viewport_exited.emit()
         elif (event.type() == QEvent.Type.NativeGesture
               and gesture.gestureType() == Qt.NativeGestureType.ZoomNativeGesture):
             self.zoom_by(1.0 + gesture.value())  # trackpad pinch
@@ -303,7 +303,7 @@ class GraphView(QGraphicsView):
     def wheelEvent(self, event: QWheelEvent) -> None:
         """Ctrl + wheel (Cmd + wheel on macOS) zooms, Shift + wheel scrolls sideways, and the
         wheel or a trackpad swipe scrolls as usual for the platform."""
-        self.pointer_left.emit()  # the readout would be out of date
+        self.pointer_exited.emit()  # the readout would be out of date
         self.stop_animation()
         delta = event.angleDelta()
         modifiers = event.modifiers()
@@ -383,7 +383,7 @@ class GraphView(QGraphicsView):
         if left and self._space_down:  # Space + drag pans
             self.stop_animation()
             self._pan_start = event.position().toPoint()
-            self.pointer_left.emit()  # hide the readout while panning
+            self.pointer_exited.emit()  # hide the readout while panning
             self._update_cursor()
             event.accept()
             return
@@ -392,7 +392,7 @@ class GraphView(QGraphicsView):
         if left and not self._picking and dot_drag is not None:
             pos = event.position().toPoint()
             if dot_drag.on_press((pos.x(), pos.y())):
-                self.pointer_left.emit()  # hide the readout
+                self.pointer_exited.emit()  # hide the readout
                 event.accept()
                 return
 
@@ -400,7 +400,7 @@ class GraphView(QGraphicsView):
         if left and not self._picking and drag is not None:
             pos = event.position().toPoint()
             if drag.on_press(self.scene_pos(pos), (pos.x(), pos.y())):
-                self.pointer_left.emit()  # hide the readout
+                self.pointer_exited.emit()  # hide the readout
                 event.accept()
                 return
 
@@ -429,7 +429,7 @@ class GraphView(QGraphicsView):
         dot_drag = self.operating_drag
         moving = (drag is not None and drag.active) or (dot_drag is not None and dot_drag.active)
         if not self._picking and not moving:
-            self.pointer_left.emit()  # hide the readout while the menu is open
+            self.pointer_exited.emit()  # hide the readout while the menu is open
             self.context_requested.emit(event.globalPos())
         event.accept()
 

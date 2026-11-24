@@ -108,8 +108,8 @@ class MainWindow(QMainWindow):
         self.view.clicked.connect(self._on_click)
         self.view.dragged.connect(self._on_drag)
         self.view.hovered.connect(self._on_hover)
-        self.view.pointer_left.connect(self.view.hide_tip)
-        self.view.left_viewport.connect(self._on_left_viewport)
+        self.view.pointer_exited.connect(self.view.hide_tip)
+        self.view.viewport_exited.connect(self._on_viewport_exited)
         self.view.setFocus()
         self.view.context_requested.connect(self._show_context_menu)
 
@@ -612,9 +612,9 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(STR.SAVED.format(path=path))
 
     # ------------------------------------------------------------------ Pointer
-    def _on_left_viewport(self) -> None:
+    def _on_viewport_exited(self) -> None:
         if not self._menu_open:  # the pointer "leaves" the view while a context menu is open
-            self.mode.pointer_left_viewport()
+            self.mode.pointer_exited_viewport()
 
     def _on_click(self, pt: QPointF) -> None:
         self.mode.on_click(pt)

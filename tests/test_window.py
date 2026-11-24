@@ -470,10 +470,10 @@ print("context menu: ok")
 # ================================================================ pointer
 w = make_window(S.GRAPH, cal)
 w._menu_open = True  # the pointer "leaves" the view while a context menu is open: keep the circle
-w._on_left_viewport()
+w._on_viewport_exited()
 assert ("near", None) not in w.f.calls
 w._menu_open = False
-w._on_left_viewport()
+w._on_viewport_exited()
 assert ("near", None) in w.f.calls
 w.f.axis_tool.picking = True  # while picking: the tool handles it, no readout
 picked = []

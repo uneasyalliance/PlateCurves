@@ -3,7 +3,7 @@
 `EmptyMode` (no file open) and `GraphMode` (a graph is open: from an image, a template or a .pcg file). The window asks
 its current mode what is allowed and what to do (the menus, the right-click menu, the pointer, Esc, the commands);
 nothing else in the program has to compare modes. The mode is created by `mode_for(mode_id, host)` when it is entered
-and `leave()` is called when it is left. `GraphMode` owns the tools: `axis_tool` (an `AxisTool`), `load_lines` (a
+and `leave()` is called when it is exited. `GraphMode` owns the tools: `axis_tool` (an `AxisTool`), `load_lines` (a
 `LoadLineTool`) and `grid_tool` (a `GridTool`). What can be done follows from what the document has (axes, a load
 line, grid tangents), not from a stage the work is in. The mode also says which menus the menu bar has and which of
 their items are enabled (`menu_state()`).
@@ -91,7 +91,7 @@ class EmptyMode:
 
     def reset(self) -> None:
         """Drop whatever this mode has in progress or in the scene (a point being picked, a circle
-        near a point). Called before the scene is cleared and when the mode is left."""
+        near a point). Called before the scene is cleared and when the mode is exited."""
 
     def leave(self) -> None:
         self.reset()
@@ -117,7 +117,7 @@ class EmptyMode:
     def on_drag(self, pt: QPointF) -> None:
         """The pointer moved to scene position `pt` with the left button down after such a click."""
 
-    def pointer_left_viewport(self) -> None:
+    def pointer_exited_viewport(self) -> None:
         """The pointer left the view (but not for a context menu)."""
 
     def axes_forced(self) -> bool:
@@ -770,10 +770,10 @@ class GraphMode(EmptyMode):
         else:  # (picking axes, or idle: a click on an axis point)
             self.axis_tool.on_click(pt)
 
-    def pointer_left_viewport(self) -> None:
+    def pointer_exited_viewport(self) -> None:
         self.axis_tool.set_near(None)
         self.load_lines.update_near(None)
-        self.load_lines.pointer_left()
+        self.load_lines.pointer_exited()
 
     def axes_forced(self) -> bool:
         return self.axis_tool.near_point is not None

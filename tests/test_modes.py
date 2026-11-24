@@ -161,10 +161,10 @@ calls.clear()
 h.mode.axis_tool.on_click = lambda pt: calls.append(("click", pt.x()))
 h.mode.axis_tool.set_near = lambda which: calls.append(("near", which))
 h.mode.on_click(PF(5, 6))
-h.mode.pointer_left_viewport()
+h.mode.pointer_exited_viewport()
 assert calls == [("click", 5), ("near", None)]
 make_host(S.EMPTY).mode.on_click(PF(5, 6))  # clicks and pointer moves mean nothing with nothing open
-make_host(S.EMPTY).mode.pointer_left_viewport()
+make_host(S.EMPTY).mode.pointer_exited_viewport()
 h = make_host()
 calls.clear()
 assert h.mode.handle_escape() is False and calls == []  # idle: Esc means nothing
@@ -273,7 +273,7 @@ assert h.redraws == [True]
 h.mode.hover(PF(on_line[0], on_line[1] + 30))
 assert h.mode.load_line_highlighted() is False and h.redraws == [True, False]
 h.mode.hover(PF(on_line[0], on_line[1] - 2))
-h.mode.pointer_left_viewport()  # leaving the view (not for a menu) puts it back
+h.mode.pointer_exited_viewport()  # leaving the view (not for a menu) puts it back
 assert h.mode.load_line_highlighted() is False and h.redraws[-2:] == [True, False]
 h.mode.hover(PF(on_line[0], on_line[1] + 3))
 h.mode.clear_load_line()  # (the highlight goes with the line)

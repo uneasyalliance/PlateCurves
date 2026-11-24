@@ -163,7 +163,7 @@ wording is "grid voltage tangent(s)"; code, file keys and `STR.GRID_*` names kee
 The window creates the mode in `set_mode` (`mode_for`), calls `leave()` on the old one, and `MainWindow.mode_id` is
 just `mode.mode_id`. `GraphMode` owns the tools `axis_tool` (an `AxisTool`), `load_lines` (a `LoadLineTool`) and
 `grid_tool` (a `GridTool`). A mode's methods: `can_save_as`, `document_modified`, `on_click`, `on_drag`,
-`pointer_left_viewport`, `axes_forced`, `handle_escape`, `handle_enter(finish=)`, `hover` (returns the tooltip text),
+`pointer_exited_viewport`, `axes_forced`, `handle_escape`, `handle_enter(finish=)`, `hover` (returns the tooltip text),
 `context_menu_entries` (list of (text, slot), None = separator), the commands, `start_load_line` (False without
 axes), `reset()` (drop a picking in progress; the window calls it before
 clearing the scene) and `menu_state()` (a `MenuState`: which top-level menus are on the menu bar and which items are

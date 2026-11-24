@@ -140,7 +140,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   `start_add(here)`). While a session runs the mode's `menu_state()` is the busy one, `_menu_blocked()` and
   `can_save_as()` say no, clicks go to `GridTool.on_click`, and the labels are forced via
   `mode.grid_labels_forced()` into `redraw` (the operating dot stays). Esc (`handle_escape`) and Enter
-  (`handle_enter`, from `MainWindow.keyPressEvent`) work a session; `reset()` (scene cleared, mode left, window
+  (`handle_enter`, from `MainWindow.keyPressEvent`) work a session; `reset()` (scene cleared, mode exited, window
   closing) drops it quietly, restoring the earlier points. The popup is `dialogs.ask_numbers_or_extra` (`ask_numbers`
   is a wrapper) with the extra button "Done selecting grid tangents"; screen spacing is checked in viewport pixels
   (`GRID_MIN_SPACING`, 1.5 x the operating dot); right-clicking a tangent hits its line (within `GRID_HIT_PIXELS` = 4), same-place with `grid_rules.same_place`. The panel is created on first use (`make_panel`).

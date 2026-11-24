@@ -16,17 +16,17 @@ BOX_WIDTH = 100  # pixels: the least width of a box
 WARNING_LINES = 3  # the lines of room the warning under the boxes has (so the popup doesn't jump)
 
 
-class _FocusLeft(QObject):
-    """Calls `on_left(index)` when the box `index` loses the keyboard focus."""
+class _LostFocus(QObject):
+    """Calls `on_lost_focus(index)` when the box `index` loses the keyboard focus."""
 
-    def __init__(self, on_left: Callable[[int], None]) -> None:
+    def __init__(self, on_lost_focus: Callable[[int], None]) -> None:
         super().__init__()
-        self._on_left = on_left
+        self._on_lost_focus = on_lost_focus
         self.index_of: dict[QObject, int] = {}
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         if event.type() == QEvent.Type.FocusOut and watched in self.index_of:
-            self._on_left(self.index_of[watched])
+            self._on_lost_focus(self.index_of[watched])
 
         return False
 
@@ -88,7 +88,7 @@ def ask_signal_level(
             state["changed"] = index  # (the box edited last is the one the others are calculated from)
         refresh()
 
-    def left(index: int) -> None:
+    def focus_lost(index: int) -> None:
         """A box lost the focus: if it was the one being edited, it shows what the level gives like the others (a
         box that was cleared is filled in again)."""
         if state["last"] == index:
@@ -135,7 +135,7 @@ def ask_signal_level(
         remove_button.clicked.connect(on_remove)
 
     answers: list[LevelAnswer] = []
-    watcher = _FocusLeft(left)
+    watcher = _LostFocus(focus_lost)
     for number, edit in enumerate(edits):
         edit.textChanged.connect(lambda text, n=number: edited(n, text))
         watcher.index_of[edit] = number

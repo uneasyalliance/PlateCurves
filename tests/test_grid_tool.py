@@ -303,7 +303,7 @@ n = len(warnings)
 h.panels[0].on_done()
 check(len(warnings) == n and h.mode.grid_tool.state is gt.GridState.IDLE, "between: no question")
 
-# the session is dropped quietly when the mode is left or the window closes
+# the session is dropped quietly when the mode is exited or the window closes
 h = make(points=[(0.0, 80.0)])
 h.mode.mark_grid_tangents()
 answers[:] = [(-1.0, False)]
@@ -433,7 +433,7 @@ line_dir = (0.2, 0.325)  # the load line on the screen: 0.2 px per V to the righ
 check(abs(gauge.theta - gg.theta_of(cal, 0.25)) < 1e-9, "a move starts at the stored tangent")
 slide_to(h, 170.0)
 check(h.redraws == redraws + 1, "redrawn only when the gauge changes")
-h.mode.pointer_left_viewport()
+h.mode.pointer_exited_viewport()
 check(h.mode.grid_gauge() is not None, "the gauge stays when the pointer leaves (the panel's buttons use it)")
 tool.cancel()
 check(h.mode.grid_gauge() is None, "the gauge goes with the session")
