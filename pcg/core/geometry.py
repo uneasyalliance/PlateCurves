@@ -70,8 +70,8 @@ def clip_segment(
         if p == 0:
             if q < 0:
                 return None
-
             continue
+
         r = q / p
         if p < 0:
             if r > t1:

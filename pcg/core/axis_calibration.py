@@ -238,7 +238,8 @@ def axes_acceptable(
         if not (0 <= x <= width and 0 <= y <= height):
             return False
 
-    if lengths and (axes.x_len_px < MIN_AXIS_FRACTION * width or abs(axes.y_len_px) < MIN_AXIS_FRACTION * height):
+    if lengths and (axes.x_len_px < MIN_AXIS_FRACTION * width
+                    or abs(axes.y_len_px) < MIN_AXIS_FRACTION * height):
         return False
 
     return True

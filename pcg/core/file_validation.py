@@ -142,13 +142,16 @@ def _placement_problems(label: str, placement: object, optional: Sequence[str] =
             fields=(),
             numeric=("dx_px", "dy_px"),
             optional=PLACEMENT_FIELDS + tuple(optional))
+
     if any(_is_number(placement.get(k)) and not math.isfinite(placement[k]) for k in ("dx_px", "dy_px")):
         problems.append(STR.FILE_DX_DY.format(label=label))
+
     background = placement.get("background")
     if "background" in placement and background not in [b.value for b in Background]:
         problems.append(STR.FILE_UNKNOWN_BACKGROUND.format(label=label, value=background))
     if "border" in placement and not isinstance(placement["border"], bool):
         problems.append(STR.FILE_NOT_TRUE_FALSE.format(label=f"{label}: border"))
+
     return problems
 
 
