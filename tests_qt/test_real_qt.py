@@ -19,7 +19,7 @@ os.environ.setdefault("PCG_TERMS_FILE", "")  # (a terms file of the user must no
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tests"))
 
-from PySide6.QtCore import QEvent, QPoint, QPointF, QSettings, Qt, QTimer  # noqa: E402
+from PySide6.QtCore import QEvent, QPoint, QPointF, QSettings, Qt, QTimer, qInstallMessageHandler  # noqa: E402
 from PySide6.QtGui import QColor, QEnterEvent, QFocusEvent, QImage, QWheelEvent  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import (  # noqa: E402
@@ -28,6 +28,23 @@ from PySide6.QtWidgets import (  # noqa: E402
     QRadioButton)
 
 from helpers import limit_text  # noqa: E402
+
+# The offscreen platform does not implement some window operations and Qt says so each time (harmless, and not from
+# this program). Those messages (these exact texts) are dropped; every other message is printed as usual.
+IGNORED_QT_MESSAGES = (
+    "This plugin does not support propagateSizeHints()",
+    "This plugin does not support raise()",
+    "This plugin does not support grabbing the keyboard",
+    'Populating font family aliases took')  # (the font alias notice, for a font family that is not installed)
+
+
+def _qt_message(kind, context, message):
+    if not message.startswith(IGNORED_QT_MESSAGES):
+        print(message, file=sys.stderr)
+
+
+qInstallMessageHandler(_qt_message)
+
 import pcg.ui.tools.axis_tool as axis_tool  # noqa: E402
 from pcg import strings as STR  # noqa: E402
 DC_GRID_ADD = STR.MENU_GRID_ADD.format(kind=STR.LINE_KIND_DC)
