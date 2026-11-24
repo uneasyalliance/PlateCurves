@@ -912,7 +912,7 @@ line.grid_tangents = [
     GridTangent(grid_V=-1.0, plate_V=spots[0], slope_mA_per_V=0.25),
     GridTangent(grid_V=-3.0, plate_V=spots[1], slope_mA_per_V=0.25)]
 win3.redraw_overlays()
-win3._update_menu_state()
+win3.update_menus()
 
 
 def grid_ticks(win):

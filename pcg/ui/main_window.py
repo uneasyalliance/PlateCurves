@@ -116,7 +116,7 @@ class MainWindow(QMainWindow):
         self.recent = RecentFiles(self._recent_changed)  # remembered between runs
         self.menus = AppMenus(self)
         self.menus.rebuild_recent(self.recent.paths)
-        self._update_menu_state()  # also decides which menus are on the menu bar
+        self.update_menus()  # also decides which menus are on the menu bar
         self.statusBar().showMessage(STR.MSG_EMPTY)
         self._update_title()
         self._update_side_panel()
@@ -251,9 +251,6 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------ Menus and mode
     def update_menus(self) -> None:
         """Bring the menus up to date with the mode (the tools call this when their state changes)."""
-        self._update_menu_state()
-
-    def _update_menu_state(self) -> None:
         self.menus.update(
                 menu_state=self.mode.menu_state(),
                 graph_entries=self.mode.graph_menu_entries(),
@@ -331,7 +328,7 @@ class MainWindow(QMainWindow):
         self.mode.leave()
         self.clear_prompt()
         self.mode = mode_for(mode_id, self)
-        self._update_menu_state()
+        self.update_menus()
         self._update_side_panel()
 
     def set_modified(self, modified: bool) -> None:
@@ -339,7 +336,7 @@ class MainWindow(QMainWindow):
         if modified:
             self.mode.document_modified()
         self._update_title()
-        self._update_menu_state()
+        self.update_menus()
 
     def _update_title(self) -> None:
         name = STR.TITLE_NAME.format(name=self.doc.title_name) if self.doc.title_name else ""
