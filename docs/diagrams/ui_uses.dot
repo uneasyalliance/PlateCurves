@@ -1,0 +1,59 @@
+digraph G {
+rankdir=LR; compound=true; nodesep=0.25; ranksep=0.6; fontname="Helvetica";
+node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, color="#777777"];
+edge [color="#555555", arrowsize=0.7];
+subgraph "cluster_ui" {
+label="ui (Qt windows, dialogs, drawing)"; style="rounded,filled"; fillcolor="white";
+"ui.dialogs" [label="dialogs\n680", fillcolor="#f2dede"];
+"ui.level_dialog" [label="level_dialog\n157", fillcolor="#f2dede"];
+"ui.main_window" [label="main_window\n708", fillcolor="#f2dede"];
+"ui.menus" [label="menus\n375", fillcolor="#f2dede"];
+"ui.overlay" [label="overlay\n901", fillcolor="#f2dede"];
+"ui.side_panel" [label="side_panel\n336", fillcolor="#f2dede"];
+"ui.visibility_popup" [label="visibility_popup\n186", fillcolor="#f2dede"];
+}
+subgraph "cluster_ui.tools" {
+label="ui.tools (modes and tools)"; style="rounded,filled"; fillcolor="white";
+"ui.tools.grid_tool" [label="grid_tool\n989", fillcolor="#ebccd1"];
+"ui.tools.load_line_tool" [label="load_line_tool\n603", fillcolor="#ebccd1"];
+"ui.tools.modes" [label="modes\n995", fillcolor="#ebccd1"];
+"ui.tools.visibility_tool" [label="visibility_tool\n128", fillcolor="#ebccd1"];
+}
+"ui.dialogs" -> "presentation.help_text";
+"ui.level_dialog" -> "presentation.distortion_data";
+"ui.main_window" -> "presentation.graph_data";
+"ui.main_window" -> "presentation.help_text";
+"ui.main_window" -> "presentation.idle_hint";
+"ui.menus" -> "presentation.window_names";
+"ui.overlay" -> "calc.gauge_geometry";
+"ui.overlay" -> "calc.grid_geometry";
+"ui.overlay" -> "calc.tube_calc";
+"ui.side_panel" -> "presentation.graph_data";
+"ui.visibility_popup" -> "presentation.visibility_items";
+"ui.tools.grid_tool" -> "calc.gauge_geometry";
+"ui.tools.grid_tool" -> "calc.grid_geometry";
+"ui.tools.load_line_tool" -> "calc.swing_limits";
+"ui.tools.load_line_tool" -> "calc.tube_calc";
+"ui.tools.load_line_tool" -> "presentation.distortion_data";
+"ui.tools.load_line_tool" -> "presentation.graph_data";
+"ui.tools.modes" -> "calc.gauge_geometry";
+"ui.tools.modes" -> "calc.limit_geometry";
+"ui.tools.visibility_tool" -> "presentation.visibility_items";
+subgraph "cluster_calc" {
+label="calc (geometry and tube math; no Qt)"; style="rounded,filled"; fillcolor="white";
+"calc.gauge_geometry" [label="gauge_geometry\n110", fillcolor="#d9edf7"];
+"calc.grid_geometry" [label="grid_geometry\n53", fillcolor="#d9edf7"];
+"calc.limit_geometry" [label="limit_geometry\n63", fillcolor="#d9edf7"];
+"calc.swing_limits" [label="swing_limits\n197", fillcolor="#d9edf7"];
+"calc.tube_calc" [label="tube_calc\n178", fillcolor="#d9edf7"];
+}
+subgraph "cluster_presentation" {
+label="presentation (what to show as text; no Qt)"; style="rounded,filled"; fillcolor="white";
+"presentation.distortion_data" [label="distortion_data\n138", fillcolor="#fcf8e3"];
+"presentation.graph_data" [label="graph_data\n670", fillcolor="#fcf8e3"];
+"presentation.help_text" [label="help_text\n76", fillcolor="#fcf8e3"];
+"presentation.idle_hint" [label="idle_hint\n64", fillcolor="#fcf8e3"];
+"presentation.visibility_items" [label="visibility_items\n299", fillcolor="#fcf8e3"];
+"presentation.window_names" [label="window_names\n13", fillcolor="#fcf8e3"];
+}
+}

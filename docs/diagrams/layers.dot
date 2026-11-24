@@ -1,0 +1,27 @@
+digraph G {
+rankdir=TB; compound=true; nodesep=0.25; ranksep=0.6; fontname="Helvetica";
+node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, color="#777777"];
+edge [color="#555555", arrowsize=0.7];
+"strings" [label="strings (user-facing text)\n3 modules", fillcolor="#e8e8e8", width=3.2, height=0.7];
+"core" [label="core (data, rules, files; no Qt)\n23 modules", fillcolor="#d6e9c6", width=3.2, height=0.7];
+"calc" [label="calc (geometry and tube math; no Qt)\n6 modules", fillcolor="#d9edf7", width=3.2, height=0.7];
+"presentation" [label="presentation (what to show as text; no Qt)\n6 modules", fillcolor="#fcf8e3", width=3.2, height=0.7];
+"ui" [label="ui (Qt windows, dialogs, drawing)\n15 modules", fillcolor="#f2dede", width=3.2, height=0.7];
+"ui.tools" [label="ui.tools (modes and tools)\n7 modules", fillcolor="#ebccd1", width=3.2, height=0.7];
+"calc" -> "core" [label="18", fontsize=9];
+"core" -> "strings" [color="#aaaaaa", style=dotted];
+"presentation" -> "calc" [label="4", fontsize=9];
+"presentation" -> "core" [label="18", fontsize=9];
+"presentation" -> "strings" [color="#aaaaaa", style=dotted];
+"ui" -> "calc" [label="3", fontsize=9];
+"ui" -> "core" [label="37", fontsize=9];
+"ui" -> "presentation" [label="8", fontsize=9];
+"ui" -> "strings" [color="#aaaaaa", style=dotted];
+"ui" -> "ui.tools" [label="7", fontsize=9];
+"ui.tools" -> "calc" [label="6", fontsize=9];
+"ui.tools" -> "core" [label="31", fontsize=9];
+"ui.tools" -> "presentation" [label="3", fontsize=9];
+"ui.tools" -> "strings" [color="#aaaaaa", style=dotted];
+"ui.tools" -> "ui" [label="20", fontsize=9];
+{rank=same; ui; }
+}

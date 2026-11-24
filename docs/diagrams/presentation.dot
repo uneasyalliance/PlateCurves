@@ -1,0 +1,53 @@
+digraph G {
+rankdir=TB; compound=true; nodesep=0.25; ranksep=0.6; fontname="Helvetica";
+node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, color="#777777"];
+edge [color="#555555", arrowsize=0.7];
+subgraph "cluster_presentation" {
+label="presentation (what to show as text; no Qt)"; style="rounded,filled"; fillcolor="white";
+"presentation.distortion_data" [label="distortion_data\n138", fillcolor="#fcf8e3"];
+"presentation.graph_data" [label="graph_data\n670", fillcolor="#fcf8e3"];
+"presentation.help_text" [label="help_text\n76", fillcolor="#fcf8e3"];
+"presentation.idle_hint" [label="idle_hint\n64", fillcolor="#fcf8e3"];
+"presentation.visibility_items" [label="visibility_items\n299", fillcolor="#fcf8e3"];
+"presentation.window_names" [label="window_names\n13", fillcolor="#fcf8e3"];
+}
+"presentation.distortion_data" -> "calc.distortion";
+"presentation.distortion_data" -> "core.constants";
+"presentation.distortion_data" -> "core.signal_level";
+"presentation.graph_data" -> "calc.distortion";
+"presentation.graph_data" -> "calc.swing_limits";
+"presentation.graph_data" -> "calc.tube_calc";
+"presentation.graph_data" -> "core.ac_load";
+"presentation.graph_data" -> "core.constants";
+"presentation.graph_data" -> "core.document";
+"presentation.graph_data" -> "core.electrical_limits";
+"presentation.graph_data" -> "core.graph_type";
+"presentation.graph_data" -> "core.load_line_model";
+"presentation.graph_data" -> "core.signal_level";
+"presentation.graph_data" -> "presentation.distortion_data";
+"presentation.help_text" -> "core.filekinds";
+"presentation.help_text" -> "core.shortcuts";
+"presentation.idle_hint" -> "core.document";
+"presentation.idle_hint" -> "core.grid_rules";
+"presentation.idle_hint" -> "core.operating_params";
+"presentation.idle_hint" -> "presentation.graph_data";
+"presentation.visibility_items" -> "core.display";
+"presentation.visibility_items" -> "core.document";
+"presentation.visibility_items" -> "core.electrical_limits";
+"presentation.visibility_items" -> "core.graph_type";
+"calc.distortion" [label="distortion\n186", fillcolor="#d9edf7"];
+"calc.swing_limits" [label="swing_limits\n197", fillcolor="#d9edf7"];
+"calc.tube_calc" [label="tube_calc\n178", fillcolor="#d9edf7"];
+"core.ac_load" [label="ac_load\n115", fillcolor="#d6e9c6"];
+"core.constants" [label="constants\n8", fillcolor="#d6e9c6"];
+"core.display" [label="display\n115", fillcolor="#d6e9c6"];
+"core.document" [label="document\n154", fillcolor="#d6e9c6"];
+"core.electrical_limits" [label="electrical_limits\n175", fillcolor="#d6e9c6"];
+"core.filekinds" [label="filekinds\n81", fillcolor="#d6e9c6"];
+"core.graph_type" [label="graph_type\n19", fillcolor="#d6e9c6"];
+"core.grid_rules" [label="grid_rules\n165", fillcolor="#d6e9c6"];
+"core.load_line_model" [label="load_line_model\n301", fillcolor="#d6e9c6"];
+"core.operating_params" [label="operating_params\n249", fillcolor="#d6e9c6"];
+"core.shortcuts" [label="shortcuts\n23", fillcolor="#d6e9c6"];
+"core.signal_level" [label="signal_level\n59", fillcolor="#d6e9c6"];
+}

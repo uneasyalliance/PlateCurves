@@ -189,6 +189,7 @@ failure (file, line, message) and carries on, stops reporting after 20 failures,
 the end. (Older scripts still stop at their first failed `assert`.)
 
 ## Detail docs (read the one for the area you are changing; update it in the same change)
+- `docs/architecture.md`: module diagrams (`docs/diagrams/`, drawn from the imports by `docs/diagrams/make_diagrams.py`; run it again after changing what modules import).
 - `docs/modes_and_menus.md`: modes, menu bar rules, electrical limits commands, right-click menu precedence, load line glow.
 - `docs/axes.md`: the tilted axes model, editing axis points (Edit, Select new).
 - `docs/file_formats.md`: JSON file format, required fields, validation, save rules.
