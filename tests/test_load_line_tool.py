@@ -80,7 +80,7 @@ assert check([300.0, 2.0]) is None and "No part" in check([1000.0, 0.1])
 tool.draw_constant_current()
 check = asked[-1]["check"]
 assert check([50.0]) is None and check([0.0]) is not None and check([100.0]) is not None
-assert f"above {STR.milliamps(0)} and below {STR.milliamps(100)}" in check([150.0])
+assert f"greater than {STR.milliamps(0)} and less than {STR.milliamps(100)}" in check([150.0])
 llt.ask_numbers = lambda **k: None  # cancelled: nothing is drawn
 tool.draw_constant_current()
 assert h.doc.load_line is None

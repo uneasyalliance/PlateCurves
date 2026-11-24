@@ -45,7 +45,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   tangents or the operating point outside are valid (the rule is for the calculations, not the file). Closing the graph
   or quitting drops a session quietly and restores the earlier points. Moving or adding one tangent (one-click
   sessions) keep Esc and the panel's Cancel. While marking, the operating dot stays visible and the
-  grid labels are forced on. The labels flag is never changed by marking, moving or adding; only the menu toggles it,
+  grid labels are forced on. The labels flag is never changed by marking, moving or adding; only the visibility popup changes it,
   and removing the last tangent puts it back to the default (True).
 - When a new tangent starts (a marking session starts, and after each accepted one) the view slides, keeping its
   zoom, to put the first guess in the middle (`GridTool._show_center` -> `MainWindow.center_view_on`; the image

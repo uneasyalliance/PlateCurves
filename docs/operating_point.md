@@ -22,7 +22,7 @@
     box), None until at least 2 tangents span it (and the grid voltage is below zero). Everything that reads the
     operating point uses `operating_V()`; only the chosen-point code uses `operating_point_plate_V`. Select
     operating point, Set by parameters, Remove, the right-click "Set operating point" and dragging the dot are
-    unavailable for such a line (`LoadLineTool.operating_chosen()`), the idle hint is `HINT_LOAD_LINE_RK`, and the
+    unavailable for such a line (`LoadLineTool.operating_chosen()`), the idle hint is `HINT_LOAD_LINE_RK_BAND` (see `docs/modes_and_menus.md`), and the
     readout shows Rk once, in the Load Line group (the calculated Rk row is left out of Small-Signal Values).
     Stages with fixed bias and an unbypassed Rk are not covered: draw them with "Resistor Loaded".
   - *The band.* While a line with Rk has no calculated point yet, `operating_params.possible_span(line)` gives the
@@ -54,11 +54,11 @@
     snapped to the line, click accepts, Esc cancels, no right-click menu meanwhile). Snapping uses `segment_fraction`
     along the visible segment, so it works in any space. Right-click on the line > "Set operating point" puts it at
     the clicked place at once.
-  - Load Line > "Set operating point for maximum swing" (and the same item in the right-click menu on the line, only
-    when possible): the point goes halfway between the ends of the swing (`LoadLineTool.set_operating_for_maximum_swing`,
+  - Load Line > "Set operating point for maximum swing" (and the same item in the right-click menus on the line and on the
+    dot, only when possible): the point goes halfway between the ends of the swing (`LoadLineTool.set_operating_for_maximum_swing`,
     `docs/swing_limits.md`). On only for a line whose point is chosen, not locked, with at least two grid tangents that
     give the ends.
-  - Load Line > "Set operating point by parameters..." and, right-click on the dot, "Edit operating point...": the popup
+  - Load Line > "Set operating point by parameters..." and, right-click on the dot, "Edit operating point..." (left out of the menu when it can't be done): the popup
     "Set Operating Point" (`dialogs.ask_one_of`) has three boxes, "Cathode resistor", "Plate current" and "Grid
     voltage". Needs at least `grid_rules.MIN_TANGENTS` = 2 grid tangents (otherwise grayed out: only the graphical
     methods are left). The boxes open with the present values of the operating point (in the units of the labels, 3
@@ -79,14 +79,17 @@
     dot, the readout and the small-signal values follow; release commits (one change, nothing if it did not move), Esc
     puts the dot back. A press released early, or moved away before the time is up, does nothing.
   - "Remove operating point" is a separate item (and in the right-click menu on the dot).
+  - Right-click on the dot gives one menu that combines the operating point's own commands with those of the DC and AC
+    load lines (leaving out what could not be done) and one "Visibility..." for both lines: see `docs/modes_and_menus.md`.
+    This hit test comes before the labels and the lines.
   - Locked by the AC load line: while one exists (`LoadLine.operating_locked`, `LoadLineTool.operating_locked`) the
     point can't be moved, picked again, edited or removed: the drag does not start, the Load Line menu items Select
     operating point, Set by parameters and Remove are grayed out, `set_operating_point` and the other commands do
     nothing, and the right-click menu on the line has just a disabled "Operating point (locked by the AC load
-    line)" item (`MENU_OPERATING_LOCKED`) in place of Set / Edit / Remove. Remove the AC load line first; the
+    line)" item (`MENU_OPERATING_LOCKED`) in place of Set / Edit / Remove (the dot's menu has no operating point group). Remove the AC load line first; the
     tooltip still works. Lines and operating points are changed by removing and adding again, never moved. The
     DC load line can't be removed while the AC load line exists either: "Remove DC load line" is grayed out in the Load
-    Line menu and disabled in the line's right-click menu (the AC load line is removed from the Load Line menu or from its own right-click menu).
+    Line menu and disabled in the line's right-click menu and left out of the dot's (the AC load line is removed from the Load Line menu or from its own right-click menu).
 - The grid voltage of the operating point has to be negative. When the grid tangents run up to 0 V
   (`operating_params.zero_grid_V`: the plate voltage where the interpolated Ec reaches zero; when the first tangent is
   at or above 0 V and the last below), plate voltages below `first_allowed_V` (that plus `ZERO_GRID_MARGIN_V` = 0.1 V,

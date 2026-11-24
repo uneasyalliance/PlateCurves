@@ -18,9 +18,9 @@
   Load Line items, "Mark AC grid voltage tangents..." (visible while nothing is being marked and it has none; enabled with an AC load line;
   `MenuState.mark_ac_grid`) and "Remove AC grid voltage tangents" (`remove_ac_grid_tangents`), and a right-click menu of the
   AC line (nearer to it than to the DC line, `LoadLineTool.ac_line_nearer`; `GraphMode._ac_load_line_entries`): Mark AC grid
-  voltage tangents... (only while it has none, starting at the click), Add AC grid voltage tangent here, Show AC load line
-  label, Remove AC load line, then a separator and "Visibility..." (see below). An AC tangent has the usual Edit grid voltage / Adjust / Remove entries (`GridTool.nearest_point` returns a
-  `TangentHit`: which line, and the number). "Draw DC Load Line" is off (`AllowedOperations.draw_load_line`, `MenuState.can_draw`) while a DC load line exists (with it its AC load line). See `docs/grid_tangents.md` > AC load line. Wording that exists for both lines is one text with a parameter (`strings/domain.py`): `MENU_REMOVE_LINE` / `LINE_MSG_REMOVED` / `MENU_LINE_LABEL` / `LABEL_NAME_LINE` take `line` (`LINE_DC` = "DC load line", `LINE_AC`); `MENU_GRID_MARK` / `MENU_GRID_ADD` / `MENU_GRID_REMOVE_ALL` take `kind` (`LINE_KIND_DC` = "DC", `LINE_KIND_AC`). The tests build the texts in `tests/helpers.py`. Things are "removed", never "deleted", in the user's wording.
+  voltage tangents... (only while it has none, starting at the click), Add AC grid voltage tangent here, Remove AC load line,
+  then a separator and "Visibility..." (see below). An AC tangent has the usual Edit grid voltage / Adjust / Remove entries (`GridTool.nearest_point` returns a
+  `TangentHit`: which line, and the number). "Draw DC Load Line" is off (`AllowedOperations.draw_load_line`, `MenuState.can_draw`) while a DC load line exists (with it its AC load line). See `docs/grid_tangents.md` > AC load line. Wording that exists for both lines is one text with a parameter (`strings/domain.py`): `MENU_REMOVE_LINE` / `LINE_MSG_REMOVED` / `LABEL_NAME_LINE` take `line` (`LINE_DC` = "DC load line", `LINE_AC`); `MENU_GRID_MARK` / `MENU_GRID_ADD` / `MENU_GRID_REMOVE_ALL` take `kind` (`LINE_KIND_DC` = "DC", `LINE_KIND_AC`). The tests build the texts in `tests/helpers.py`. Things are "removed", never "deleted", in the user's wording.
 - Menus are really added to / removed from the menu bar per mode (hiding top-level menus is unreliable;
   `AppMenus._refresh_menubar`, the rules are the mode's `menu_state()`): File always; Graph when a graph is open (its
   items are rebuilt from the mode's `graph_menu_entries()` on every update: "Visibility..." (`GraphMode.edit_visibility`, the visibility popup in `docs/display_data.md`; "Define axes"
@@ -65,7 +65,7 @@
   `MainWindow._update_side_panel` whenever the overlays are redrawn or the mode changes; hidden while a grid session
   shows its own panel). The hint is shown only when the activity is IDLE. Wording: no file "Open a graph, a graph
   template, or plate curve graph image"; no axes "Define graph axes"; axes only "Draw a load line or define electrical
-  limits"; load line "Mark grid voltage tangents, or choose the operating point" (the limits are not mentioned once a load line exists; with axes only the hint is "Draw a load line or define electrical limits", and just "Draw a load line" (`HINT_AXES_LIMITED`) as soon as any limit is defined). With a cathode resistor: the band hint (`HINT_LOAD_LINE_RK_BAND`) until the point is calculated, then empty (`HINT_LOAD_LINE_RK_DONE`), or `HINT_LOAD_LINE_RK_SMALL` when Rk is too small (see `docs/operating_point.md`).
+  limits"; load line "Mark grid voltage tangents, or choose the operating point" (the limits are not mentioned once a load line exists; with axes only the hint is "Draw a load line or define electrical limits", and just "Draw a load line" (`HINT_AXES_LIMITED`) as soon as any limit is defined). With a cathode resistor: the band hint (`HINT_LOAD_LINE_RK_BAND`: the operating point is somewhere on the highlighted part of the line and will be calculated once grid voltage tangents are marked on both sides of where it will be) until the point is calculated, then empty (`HINT_LOAD_LINE_RK_DONE`), or `HINT_LOAD_LINE_RK_SMALL` when Rk is too small (see `docs/operating_point.md`). The band hint is shown only for a resistor line with a cathode resistor, no operating point yet, an Rk that is not too small, and none of the higher-priority hints (grid order, a misplaced operating point, AC tangents).
 - Electrical limits (`electrical_limits.py`, one table `ELECTRICAL_LIMITS`): max plate dissipation (a curve,
   I = 1000 P / V), max plate voltage (a vertical line) and max plate current (a horizontal line), each with a value
   and a visible flag in the `Document` and the files (the file keys and the internal keys `power`, `voltage`,
@@ -77,43 +77,72 @@
   message joins the per-limit messages. A new or changed value that would be completely off the graph
   (`ElectricalLimit.problem`) is allowed after a warning popup (`dialogs.ask_anyway`) naming each such limit, with
   "Set anyway" and "Back" (Back returns to the popup with what was entered; Esc also means Back): an off-graph limit is
-  kept, written to the file and shown in the readout, but nothing is drawn for it. Show / Hide (Graph menu or the
-  right-click menu) and Remove (right-click menu) work on one limit at a time (`toggle_limit_visible`,
-  `remove_limit`). Wording: "curve" for dissipation, "line" for voltage and current ("Hide max plate dissipation
-  curve", "Remove max plate voltage").
-- Right click anywhere on the image; the first match wins (`GraphMode.context_menu_entries`): a label
-  (`OverlayRenderer.label_at`, which uses the `LabelRef` recorded for each label drawn) > an element of the mode
-  (a grid tangent tick first (see `docs/grid_tangents.md`); then near an axis point, `NEAR_RADIUS`, only "Edit <point>"
-  and "Select new <point>"; then within `NEAR_LINE_PIXELS` (5 screen pixels, as far as the glow reaches) of the drawn load line (`LoadLineTool.near`), or on
-  a grid tangent tick: "Set operating point"; within `OPERATING_HIT_PIXELS` of the dot also "Edit operating point..." (the parameters popup; grayed out without 2 grid tangents) and "Remove operating point" (not with an AC load line: the operating point is locked, `docs/operating_point.md`)
-  and "Remove DC load line", see `docs/grid_tangents.md` for the tick items) > a limit curve / line
-  (`limit_geometry.nearest_limit`, `NEAR_LIMIT_PIXELS`) > an axis line (`limit_geometry.on_axis_line`, same tolerance; only while the lines are shown: a menu with just "Visibility...") > the general menu (the Graph menu's `graph_menu_entries()` list, same grayed-out and checked items, built by `menus.add_entries`, with "Add label here..." above "Change all labels background"). No menu while picking or during a grid tangent session.
-  - "Visibility..." in a right-click menu opens the visibility popup with only one group (`VisibilityModel(doc, Section)`;
-    `GraphMode.edit_visibility(section, near)`, `_visibility_entry`): the DC load line's menu and its label's menu give
-    `Section.DC` (line, label, operating point, grid tangents, interpolated, grid labels), the AC load line's menu and its
-    label's menu `Section.AC`, an axis line's menu and the axis titles' menu `Section.AXES` (lines, numbers, labels of both axes).
-    The popup is placed with its corner at the click (kept on the screen) instead of over the side panel (`VisibilityPopup(near=)`).
-    It is the same live popup (OK / Cancel / Esc as before). A hidden line or axis can't be right-clicked: the Graph menu's "Visibility..." brings it back. Entries are `modes.MenuEntry` tuples (text, slot,
-  enabled, checked, items).
-  - The general menu (right-click away from everything, once axes exist) ends with "Add label here..." (the menus have no separator lines)
-    (`GraphMode.add_label`): a multi-line text popup (`dialogs.ask_text`; empty or cancelled adds nothing) and a
-    label of the user's own (`free_label.FreeLabel`, `Document.free_labels`) at the click. Such a label is not
-    attached to anything: its place is image pixels, it has the usual placement (drag, background) and is never
-    hidden. Its menu: "Edit label text..." (`edit_label_text`), "Remove label" (`delete_label`, no question) and
-    "Label background"; `LabelKind.FREE` with the index as key (`labels.free_label`, `free_index`). Drawn near black
-    (`TEXT_LABEL_COLOR`, which the axis titles use too) in the usual label size; included in "Change all labels background".
-  - Label menu: "Hide label" (not for the axis titles: their menu has "Hide axis labels" instead, which hides both
-    titles together, `toggle_axis_titles`; the visibility popup brings them back) and the submenu "Label
-    background" (Opaque / Translucent / Transparent, current one checked) and the checkable "Border" (off by default; a
-    thin black border around the label, `toggle_label_border`, `labels.border` / `set_border`). Commands
-    `set_label_shown`, `toggle_label_shown`, `set_label_background`; `labels.py` reads and changes any label's display data by
-    `LabelRef` (`LabelKind` LIMIT / LOAD_LINE / X_TITLE / Y_TITLE) so the modes need no per-kind code.
-  - Limit menu: "Hide <limit>", checkable "Show <limit> label", "Remove <limit>". Load line menu: "Set operating point", "Edit operating point..." and "Remove operating point" (on the dot),
-    "Remove operating point" (on the dot), checkable "Show DC load line label", "Remove DC load line".
+  kept, written to the file and shown in the readout, but nothing is drawn for it. Showing and hiding a limit is done in
+  the visibility popup (there is no menu item for one limit); Remove (right-click menu) works on one limit at a time
+  (`remove_limit`). Wording: "curve" for dissipation, "line" for voltage and current ("Remove max plate voltage").
+- Right click anywhere on the image; the first match wins (`GraphMode.context_menu_entries`):
+  1. the **operating point** (`LoadLineTool.on_operating_point`: within `OPERATING_HIT_PIXELS` of the dot; with the dot
+     hidden it is still a hit while the DC line is shown and an AC load line exists and is shown): the combined menu below;
+  2. a **label** (`OverlayRenderer.label_at`, which uses the `LabelRef` recorded for each label drawn);
+  3. a **grid tangent tick** (see `docs/grid_tangents.md`);
+  4. an **axis point** (`NEAR_RADIUS`): "Edit <point>", "Select new <point>", a separator and "Visibility..." (Axes);
+  5. a **load line**: within `NEAR_LINE_PIXELS` (5 screen pixels, as far as the glow reaches) of the drawn line
+     (`LoadLineTool.near`); the AC line when it is strictly nearer, else the DC line;
+  6. the **axes** (`limit_geometry.on_axes`: within `NEAR_LIMIT_PIXELS` of an axis line, or outside the plot rectangle;
+     whether or not the axis items are shown): "Visibility..." (Axes), "Add label here...", "Change all labels
+     background";
+  7. a **limit** curve or line (`limit_geometry.nearest_limit`, `NEAR_LIMIT_PIXELS`): "Remove <limit>", a separator and
+     "Visibility..." (Electrical limits);
+  8. otherwise the **general menu** (the Graph menu's `graph_menu_entries()` list, same grayed-out items, built by
+     `menus.add_entries`, with "Add label here..." above "Change all labels background").
+  There is no menu while picking or during a grid tangent session. The menus have no item that hides or shows one
+  thing: that is all in the visibility popup, reached by the "Visibility..." entry that ends each menu.
+  - "Visibility..." in a right-click menu opens the visibility popup with only the group that belongs to what was clicked
+    (`VisibilityModel(doc, Section)`; `GraphMode.edit_visibility(section, near)`, `_visibility_entry`): `Section.AXES`
+    (an axis point, the axes, an axis title: lines, numbers, labels of both axes), `Section.LIMITS` (a limit or a limit's
+    label), `Section.DC` / `Section.AC` (the DC or AC load line or its label: line, label, operating point, grid tangents,
+    interpolated, grid labels) and `Section.LOAD_LINES` (the operating point's menu: both load line groups under one
+    "Load lines" row). The popup is placed with its corner at the click (kept on the screen) instead of over the side
+    panel (`VisibilityPopup(near=)`). It is the same live popup (OK / Cancel / Esc as before). Entries are
+    `modes.MenuEntry` tuples (text, slot, enabled, checked, items).
+  - DC load line menu: Set operating point and (when the grid tangents give it) Set operating point for maximum swing
+    while the point is chosen, or the disabled "Operating point (locked by the AC load line)" once an AC load line
+    exists; Mark DC grid voltage tangents... (only while there are none, starting at the click); Add DC grid voltage
+    tangent here; Remove DC load line (disabled while the AC load line exists); a separator; Visibility... (DC).
+  - AC load line menu: Mark AC grid voltage tangents... (only while there are none), Add AC grid voltage tangent here,
+    Remove AC load line, a separator, Visibility... (AC).
+  - **Operating point menu** (`_operating_point_entries`): the commands of both load lines in one menu, in groups with a
+    separator between the groups that are not empty, and nothing that would be grayed out. Operating point: Set operating
+    point, Set operating point for maximum swing (when available), Edit operating point... (when
+    `operating_params.available`), Remove operating point (only while the point is chosen and not locked, so this group is
+    empty with a cathode resistor or an AC load line). DC load line: Mark DC grid voltage tangents... (only while there
+    are none), Add DC grid voltage tangent here, Remove DC load line (not while the AC load line exists). AC load line:
+    "AC load line..." while there is none (the only thing the AC group could do), else Mark AC grid voltage tangents...
+    (only while there are none), Add AC grid voltage tangent here, Remove AC load line. Then one "Visibility..."
+    (`Section.LOAD_LINES`).
+  - The general menu (right-click away from everything, once axes exist) ends with "Add label here..." (the menus have no
+    separator lines) (`GraphMode.add_label`): a multi-line text popup (`dialogs.ask_text`; empty or cancelled adds
+    nothing) and a label of the user's own (`free_label.FreeLabel`, `Document.free_labels`) at the click. Such a label is
+    not attached to anything: its place is image pixels, it has the usual placement (drag, background) and is never
+    hidden. Its menu: "Edit label text..." (`edit_label_text`), "Remove label" (`delete_label`, no question), "Label
+    background" and "Border"; `LabelKind.FREE` with the index as key (`labels.free_label`, `free_index`). Drawn near
+    black (`TEXT_LABEL_COLOR`, which the axis titles use too) in the usual label size; included in "Change all labels
+    background". A free label's menu has no "Visibility...".
+  - Label menu: the submenu "Label background" (Opaque / Translucent / Transparent, current one checked) and the
+    checkable "Border" (off by default; a thin black border around the label, `toggle_label_border`, `labels.border` /
+    `set_border`); then, except for free labels, a separator and "Visibility..." for the label's group
+    (`GraphMode._label_section`: an axis title gives Axes, a limit label Electrical limits, the DC load line's label DC,
+    the AC load line's label AC). Command `set_label_background`; `labels.py` reads and changes any label's display data by
+    `LabelRef` (`LabelKind` LIMIT / LOAD_LINE / AC_LOAD_LINE / X_TITLE / Y_TITLE / FREE) so the modes need no per-kind code.
   - Graph > "Change all labels background" is a submenu (Opaque / Translucent / Transparent; `slot` is None for such a
-    `MenuEntry`, `add_entries` makes the submenu); it is in the general menu too and present when axes exist.
-    `Document.set_label_backgrounds` changes every placement; no change = no edit.
-  - The bring-back items (for a hidden limit label or the load line label) are the only way to show a hidden label again.
+    `MenuEntry`, `add_entries` makes the submenu); it is in the general menu and the axes menu too and present when axes
+    exist. `Document.set_label_backgrounds` changes every placement; no change = no edit.
+  - Because nothing hidden can be right-clicked, the Graph menu's "Visibility..." is how a hidden thing is brought back
+    (the popup's rows stay grayed out only for what does not exist).
+- Esc (`GraphMode.handle_escape`) does what the current activity needs: the visibility popup is cancelled; a grid session
+  steps back (the gauge, then the last point) and finally cancels; choosing the operating point is cancelled; picking
+  axes steps back or cancels; otherwise nothing (the Help text says: "Cancel current operation (or go back one step in
+  a multi-step operation)").
 - While the pointer is within the load line distance the load line gets a soft glow: 8 stacked translucent lines of the
   same blue under it, 10 down to 3 screen pixels wide, reaching `LOAD_LINE_GLOW_REACH` (2 line widths) beyond each edge
   (`LOAD_LINE_GLOW_*` in `style.py`; `LoadLineTool.update_near`, `OverlayRenderer.redraw(load_line_highlighted=)`).
