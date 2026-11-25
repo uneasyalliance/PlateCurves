@@ -33,7 +33,9 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   (so `GraphView(self.scene)`).
 - **Layout rules** (production code only; not applied to `tests/`, `tests_qt/`, `qt_stubs.py`). There is **no
   formatter: never run `ruff format`** (it cannot do these rules); lay code out by hand and check with `ruff check`.
-  - A long line is one over 120 characters (`ruff.toml`: `line-length = 120`, E501).
+  - A long line is one over 120 characters. The limit is soft, especially for comments and error text, so ruff does
+    not check it (E501 is off in `ruff.toml`, `line-length = 120` stays for reference): break code at 120, but a
+    comment or a message may run over. Find code lines over 120 with `grep -rnE '^.{121,}' pcg` and judge each.
   - When a bracketed list (argument list, list, dict, tuple) is broken over several lines, the closing bracket goes at
     the end of the last line, never alone on its own line. No trailing comma before a closing bracket, except in a
     one-element tuple like `(Dummy,)`.

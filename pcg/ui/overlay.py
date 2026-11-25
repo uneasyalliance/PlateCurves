@@ -2,7 +2,6 @@
 curve, max voltage line and max current line. Everything is rebuilt from the document by
 OverlayRenderer.redraw()."""
 import math
-from functools import partial
 from collections.abc import Callable
 from typing import Any, NamedTuple
 
@@ -132,11 +131,6 @@ def label_font(pixel_size: float) -> QFont:
     return font
 
 
-def _fixed_place(place: Point, br: QRectF) -> Point:
-    """Where a label that starts at a fixed place goes (whatever its size)."""
-    return place
-
-
 def _layer_pen(color: QColor, width: float, dashed: bool) -> QPen:
     """The pen of one layer of a line: a cosmetic pen, with equal dashes and gaps when `dashed`."""
     if dashed:
@@ -244,6 +238,7 @@ class OverlayRenderer:
                 self.scene.removeItem(it)
         self._items.clear()
         self._labels.clear()
+
         if image is None or doc.axes is None:
             return
 
@@ -251,6 +246,7 @@ class OverlayRenderer:
             defined = limit.defined(doc)
             if defined is not None and defined.display.visibility.element_shown():
                 self._limit_drawers[limit.key](defined.value, defined.display, limit_label(limit.key))
+
         line = doc.load_line
         if line is not None:
             labels = grid_labels_forced or line.grid_labels_visible
@@ -258,6 +254,7 @@ class OverlayRenderer:
             if dc_shown:
                 self._draw_dc_load_line(line=load_line_forced or line.line_visible,
                                      band=load_line_forced or line.operating_point_visible)
+
             for tangent_line in tangent_lines(line):
                 if tangent_line.kind is hidden_line:
                     continue
@@ -271,6 +268,7 @@ class OverlayRenderer:
                         labels=grid_labels_forced or tangent_line.labels_visible(),
                         tangents=load_line_forced or tangent_line.tangents_visible(),
                         gauge=line_gauge)
+
             plate_V = operating_preview if operating_preview is not None else line.operating_V()
             if plate_V is not None:
                 if dc_shown and (load_line_forced or line.interpolated_tangent_visible):
@@ -280,13 +278,15 @@ class OverlayRenderer:
                 if (line.ac_load is not None and hidden_line is not LineKind.AC
                         and (load_line_forced or line.ac_load.display.visibility.element_shown())):
                     self._draw_ac_load_line(plate_V)
+
         for index, text_label in enumerate(doc.free_labels):
             self._overlay_label(
                     text=text_label.text,
                     color=TEXT_LABEL_COLOR,
-                    position=partial(_fixed_place, (text_label.x_px, text_label.y_px)),
+                    position=lambda br: (text_label.x_px, text_label.y_px), # (a free label starts at a fixed place, whatever its size)
                     placement=text_label.placement,
                     ref=free_label(index))
+
         axes = doc.axes
         if axes_forced:
             self._draw_axes(lines=True, numbers=True, titles=True)
