@@ -50,7 +50,7 @@
 - The electrical limits are thin (`LIMIT_WIDTH`, 1.5 px) dashed (`style.dashed_cosmetic_pen`, dash and gap equal: `EVEN_DASH` = 4 line widths each, also used for the interpolated tangent) opaque light brown (`LIMIT_COLOR`) lines over a pale halo (`LIMIT_HALO_COLOR`, the same dashes
   `LIMIT_HALO_EXTRA` px wider, a second item under the dashes: `OverlayRenderer._add_limit_stroke`), so they show on black
   curves and on the paper; their tags use the same color and the same text size as every other label
-  (see Label font below). The pointer
+  (see Label font below). The three limit drawers share `OverlayRenderer._limit_label` (each caller checks that the label is shown). The pointer
   counts as on a limit within `NEAR_LIMIT_PIXELS` (5, fixed, so the thin line is as easy to hit as the old thick one).
   The limit is followed as short straight pieces (`limit_geometry.limit_segments`; the power curve by
   `POWER_CURVE_SAMPLES` of them at most), each clipped to the plot rectangle, so where the curve leaves the plot

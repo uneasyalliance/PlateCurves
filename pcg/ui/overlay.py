@@ -815,13 +815,28 @@ class OverlayRenderer:
         self._add_limit_stroke(make_child=lambda parent: QGraphicsPathItem(path, parent))
 
         if last_visible is not None and display.visibility.label_shown():
-            pad = self._font_px() * 0.3
-            self._overlay_label(
+            self._limit_label(
                     text=STR.LIMIT_TAG_POWER.format(watts=STR.watts(watts)),
-                    color=LIMIT_COLOR,
-                    position=lambda br: (last_visible[0] - br.width() - pad, last_visible[1] + pad),
-                    placement=display.label,
+                    position=lambda br, pad: (last_visible[0] - br.width() - pad, last_visible[1] + pad),
+                    display=display,
                     ref=ref)
+
+    def _limit_label(
+            self,
+            text: str,
+            position: Callable[[QRectF, float], tuple[float, float]],
+            display: ElementDisplay,
+            ref: LabelRef | None) -> None:
+        """The label of an electrical limit, in LIMIT_COLOR (the caller checks that `display` shows it).
+        `position(br, pad)` is the label's top-left corner, given its bounding rectangle and the gap to keep from the
+        limit (image pixels)."""
+        pad = self._font_px() * 0.3
+        self._overlay_label(
+                text=text,
+                color=LIMIT_COLOR,
+                position=lambda br: position(br, pad),
+                placement=display.label,
+                ref=ref)
 
     def _draw_voltage_line(
             self,
@@ -835,15 +850,14 @@ class OverlayRenderer:
         if not x_lo <= volts <= x_hi:
             return  # not on the graph (the axes were changed after the value was set)
 
-        q1, q2 = a.to_image(volts, y_lo), a.to_image(volts, y_hi)
+        q1 = a.to_image(volts, y_lo)
+        q2 = a.to_image(volts, y_hi)
         self._add_limit_stroke(make_child=lambda parent: QGraphicsLineItem(QLineF(QPointF(*q1), QPointF(*q2)), parent))
         if display.visibility.label_shown():
-            pad = self._font_px() * 0.3
-            self._overlay_label(
+            self._limit_label(
                     text=STR.LIMIT_TAG_VOLTAGE.format(volts=STR.volts(volts)),
-                    color=LIMIT_COLOR,
-                    position=lambda br: (q2[0] - br.width() - pad, q2[1] + pad),
-                    placement=display.label,
+                    position=lambda br, pad: (q2[0] - br.width() - pad, q2[1] + pad),
+                    display=display,
                     ref=ref)
 
     def _draw_current_line(
@@ -858,15 +872,14 @@ class OverlayRenderer:
         if not y_lo <= ma <= y_hi:
             return
 
-        q1, q2 = a.to_image(x_lo, ma), a.to_image(x_hi, ma)
+        q1 = a.to_image(x_lo, ma)
+        q2 = a.to_image(x_hi, ma)
         self._add_limit_stroke(make_child=lambda parent: QGraphicsLineItem(QLineF(QPointF(*q1), QPointF(*q2)), parent))
         if display.visibility.label_shown():
-            pad = self._font_px() * 0.3
-            self._overlay_label(
+            self._limit_label(
                     text=STR.LIMIT_TAG_CURRENT.format(ma=STR.milliamps(ma)),
-                    color=LIMIT_COLOR,
-                    position=lambda br: (q1[0] + pad, q1[1] - pad - br.height()),
-                    placement=display.label,
+                    position=lambda br, pad: (q1[0] + pad, q1[1] - pad - br.height()),
+                    display=display,
                     ref=ref)
 
     def label_pad(self) -> float:
