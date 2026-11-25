@@ -460,12 +460,16 @@ assert menu(S.GRAPH, level, at=(340, 420), axes_visible=False) == [
     "--", STR.VISIBILITY_MENU]
 assert menu(S.GRAPH, level, at=(45, 60)) == [STR.AXIS_EDIT.format(name=STR.AXIS_POINT_Y),
         STR.AXIS_SELECT_NEW.format(name=STR.AXIS_POINT_Y), "--", STR.VISIBILITY_MENU]
-# on the axes (an axis line, or anywhere outside the plot rectangle), shown or not: the axes' menu
+# on the axes (an axis line, or anywhere left of the Y axis or below the X axis, which run on without limit), shown or
+# not: the axes' menu
 AXES_MENU = [STR.VISIBILITY_MENU, STR.LABEL_ADD, STR.LABELS_ALL_BACKGROUNDS]
 assert menu(S.GRAPH, level, at=(100, 395)) == AXES_MENU  # beyond the circle's radius, on the X axis line
 assert menu(S.GRAPH, level, at=(100, 395), axes_visible=False) == AXES_MENU
 assert menu(S.GRAPH, level, at=(100, 450)) == AXES_MENU  # below the plot rectangle
-assert menu(S.GRAPH, level, at=(500, 200), axes_visible=False) == AXES_MENU  # to the right of it
+assert menu(S.GRAPH, level, at=(30, 200), axes_visible=False) == AXES_MENU  # left of the Y axis
+assert menu(S.GRAPH, level, at=(500, 398), axes_visible=False) == AXES_MENU  # on the X axis line, past its end
+assert menu(S.GRAPH, level, at=(500, 200), axes_visible=False) == [*GENERAL[:-1], STR.LABEL_ADD, GENERAL[-1]]  # (past
+# the end of the X axis is still inside: the general menu)
 assert menu(S.EMPTY, level) is None
 assert menu(S.GRAPH, level, picking=True) is None  # not while picking
 for at in ((200, 200), (60, 395)):  # nothing ever offers to remove the axes

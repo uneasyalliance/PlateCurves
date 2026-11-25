@@ -119,14 +119,29 @@ assert on_axes(doc, identity, (ox - 2, oy - 30), 5.0)  # on the Y axis line
 assert not on_axes(doc, identity, (mid, oy - 20), 5.0)  # inside the plot rectangle
 assert on_axes(doc, identity, (mid, oy + 20), 5.0)  # below it (outside)
 assert on_axes(doc, identity, (ox - 20, oy - 30), 5.0)  # to the left of it
-assert on_axes(doc, identity, (ex + 20, oy - 30), 5.0)  # to the right of it
-assert on_axes(doc, identity, (mid, oy - 300), 5.0)  # above it
+assert not on_axes(doc, identity, (ex + 20, oy - 30), 5.0)  # beyond the end of the X axis: the axes run on
+assert not on_axes(doc, identity, (mid, oy - 300), 5.0)  # beyond the end of the Y axis
+assert not on_axes(doc, identity, (ex + 200, oy - 300), 5.0)  # beyond both ends
+assert on_axes(doc, identity, (ex + 20, oy + 3), 5.0)  # on the X axis line, past its end
+assert on_axes(doc, identity, (ox - 2, oy - 300), 5.0)  # on the Y axis line, past its end
+assert on_axes(doc, identity, (ox - 20, oy + 20), 5.0)  # outside both axes
 assert not on_axes(doc, identity, (mid, oy - 10), 2.0)  # inside, beyond the tolerance of the line
 assert on_axes(doc, zoomed, (2 * mid, 2 * oy + 4), 5.0)  # the tolerance is in viewport pixels
 assert not on_axes(Document(axes=None), identity, (ox, oy), 5.0)
 hidden_lines = Document(axes=replace(cal, lines_visible=False, numbers_visible=False, titles_visible=False))
 assert on_axes(hidden_lines, identity, (mid, oy + 3), 5.0)  # hidden axes are hit all the same
 assert not on_axes(hidden_lines, identity, (mid, oy - 20), 5.0)
+# turned and mirrored scans: the sides are those of the axes, not of the picture
+for turned in (replace(cal, angle_deg=25), replace(cal, angle_deg=-170, y_len_px=-65)):
+    turned_doc = Document(axes=turned)
+    assert not on_axes(turned_doc, identity, turned.to_image(volts=200.0, ma=50.0), 5.0)  # inside the plot
+    assert not on_axes(turned_doc, identity, turned.to_image(volts=900.0, ma=50.0), 5.0)  # beyond the X end
+    assert not on_axes(turned_doc, identity, turned.to_image(volts=200.0, ma=400.0), 5.0)  # beyond the Y end
+    assert not on_axes(turned_doc, identity, turned.to_image(volts=900.0, ma=400.0), 5.0)  # beyond both
+    assert on_axes(turned_doc, identity, turned.to_image(volts=-60.0, ma=50.0), 5.0)  # left of the Y axis
+    assert on_axes(turned_doc, identity, turned.to_image(volts=200.0, ma=-20.0), 5.0)  # below the X axis
+    assert on_axes(turned_doc, identity, turned.to_image(volts=900.0, ma=0.0), 5.0)  # on the X axis, past its end
+    assert on_axes(turned_doc, identity, turned.to_image(volts=0.0, ma=400.0), 5.0)  # on the Y axis, past its end
 
 assert "PySide6" not in sys.modules, "a logic module imported Qt"
 print("ALL OK")

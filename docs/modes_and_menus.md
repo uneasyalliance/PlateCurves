@@ -88,9 +88,10 @@
   4. an **axis point** (`NEAR_RADIUS`): "Edit <point>", "Select new <point>", a separator and "Visibility..." (Axes);
   5. a **load line**: within `NEAR_LINE_PIXELS` (5 screen pixels, as far as the glow reaches) of the drawn line
      (`LoadLineTool.near`); the AC line when it is strictly nearer, else the DC line;
-  6. the **axes** (`limit_geometry.on_axes`: within `NEAR_LIMIT_PIXELS` of an axis line, or outside the plot rectangle;
-     whether or not the axis items are shown): "Visibility..." (Axes), "Add label here...", "Change all labels
-     background";
+  6. the **axes** (`limit_geometry.on_axes`: the axes are taken to run from the origin through their end points and on
+     without limit: within `NEAR_LIMIT_PIXELS` of either, or left of the Y axis or below the X axis, but not in the
+     rest of the quadrant they bound, past their ends included; whether or not the axis items are shown):
+     "Visibility..." (Axes), "Add label here...", "Change all labels background";
   7. a **limit** curve or line (`limit_geometry.nearest_limit`, `NEAR_LIMIT_PIXELS`): "Remove <limit>", a separator and
      "Visibility..." (Electrical limits);
   8. otherwise the **general menu** (the Graph menu's `graph_menu_entries()` list, same grayed-out items, built by

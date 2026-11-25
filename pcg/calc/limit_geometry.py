@@ -1,6 +1,7 @@
 """Where the electrical limits and the axis lines are on the graph, for finding which one a pointer is on. No Qt."""
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 
 from ..core.aliases import Point, Segment
@@ -85,20 +86,23 @@ def on_axes(
         to_viewport: Callable[[float, float], Point],  # image pixels -> viewport pixels
         here: Point,  # viewport pixels
         tolerance: float) -> bool:
-    """True if `here` is on the axes: within `tolerance` (viewport pixels) of an axis line, or outside the plot
-    rectangle altogether. Whether the axis lines (or anything else of the axes) are shown does not matter."""
+    """True if `here` is on the axes. The axes are taken to run from the origin through their end points and on
+    without limit: `here` is on them if it is within `tolerance` (viewport pixels) of either, or on the far side of
+    either (left of the Y axis, below the X axis). Past the ends of the axes it is not. Whether the axis lines (or
+    anything else of the axes) are shown does not matter."""
     axes = doc.axes
     if axes is None:
         return False
 
     origin = to_viewport(axes.origin_x_px, axes.origin_y_px)
-    for end in (axes.x_end(), axes.y_end()):
-        if point_segment_distance(point=here, start=origin, end=to_viewport(*end)) <= tolerance:
-            return True
+    x_end = to_viewport(*axes.x_end())
+    y_end = to_viewport(*axes.y_end())
+    x_length = math.hypot(x_end[0] - origin[0], x_end[1] - origin[1])
+    y_length = math.hypot(y_end[0] - origin[0], y_end[1] - origin[1])
+    if x_length == 0 or y_length == 0:
+        return False
 
-    corners = [to_viewport(*corner) for corner in axes.corners()]
-    turns = []
-    for start, end in zip(corners, corners[1:] + corners[:1]):
-        turns.append((end[0] - start[0]) * (here[1] - start[1]) - (end[1] - start[1]) * (here[0] - start[0]))
-    inside = all(turn >= 0 for turn in turns) or all(turn <= 0 for turn in turns)  # (the same side of every edge)
-    return not inside
+    dx, dy = here[0] - origin[0], here[1] - origin[1]
+    along_x = (dx * (x_end[0] - origin[0]) + dy * (x_end[1] - origin[1])) / x_length  # (the axes are at right angles)
+    along_y = (dx * (y_end[0] - origin[0]) + dy * (y_end[1] - origin[1])) / y_length
+    return not (along_x > tolerance and along_y > tolerance)
