@@ -57,7 +57,7 @@ background menus work as for the other labels. They cannot be hidden, only remov
   - DC load line: Line with "Label" below it; Operating point beside Line (no label), then the group Grid voltage
     tangents. Grayed out until the operating point is defined. The group's box covers the tangents too.
   - AC load line: Line with "Label" below it, then the group Grid voltage tangents with Tangents and "Grid voltage
-    labels" (no interpolated tangent: nothing is calculated from the AC tangents); grayed out until there is an AC load
+    labels" (no interpolated tangent of its own: that one belongs to the DC group); grayed out until there is an AC load
     line, the group's items until there are AC tangents. The AC tangents are drawn like the DC ones, in the AC green.
     When AC tangents are first marked the DC "Tangents" (and the interpolated one) are switched off: use this popup to show
     them again.

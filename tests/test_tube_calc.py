@@ -161,7 +161,7 @@ check(info[STR.READOUT_Ib] == STR.READOUT_INFO_Ib + "\n" + STR.READOUT_INFO_Ib_N
         eb="140 V",
         ra="20 kΩ",
         ib="8 mA"), info[STR.READOUT_Ib])
-check(info[STR.READOUT_INTERPOLATED] == STR.READOUT_INFO_INTERPOLATED, "no numbers to put in")
+check(info[STR.READOUT_INTERPOLATED] == STR.READOUT_INFO_INTERPOLATED.format(line=STR.LINE_DC), "names the DC line")
 check(info[STR.READOUT_Ec].endswith(STR.READOUT_INFO_Ec_NUMBERS.format(
         eb="140",
         eb_first="127",
@@ -217,5 +217,40 @@ flat_curve.operating_point_plate_V = 140.0
 dash_info = info_of(Document(axes=cal, load_line=flat_curve))
 check(dash_info[STR.READOUT_rp] == STR.READOUT_INFO_rp, "a value that can't be calculated has no numbers")
 check(dash_info[STR.READOUT_Ec] != STR.READOUT_INFO_Ec, "but the others do")
+
+# Tangents on the AC load line only (Ra = 20 k, RL = 20 k: Rac = 10 k; the point at 140 V, 8 mA; the AC line's current
+# is 8 - (V - 140) / 10): the same values are found along that line
+from dataclasses import replace  # noqa: E402
+from pcg.core.ac_load import AcLoad  # noqa: E402
+from pcg.core.tangent_line import LineKind  # noqa: E402
+
+only_ac = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
+only_ac.operating_point_plate_V = 140.0
+only_ac.ac_load = AcLoad(rl_kohm=20.0)
+check(small_signal(only_ac, 140.0) is None, "an AC line without tangents: nothing")
+only_ac.ac_load.grid_tangents = [
+    GridTangent(grid_V=-2.0, plate_V=120.0, slope_mA_per_V=0.1),
+    GridTangent(grid_V=-4.0, plate_V=160.0, slope_mA_per_V=0.1)]
+from_ac = small_signal(only_ac, 140.0)
+check(from_ac is not None and from_ac.source is LineKind.AC, "calculated from the AC tangents")
+check(near(from_ac.grid_bias_V, -3.0) and near(from_ac.cathode_resistance_kohm, 0.375), "Ec and Rk = 3 V / 8 mA")
+check(near(from_ac.plate_resistance_kohm, 10.0) and near(from_ac.transconductance_mA_per_V, 4.0), "rp and gm")
+check(near(from_ac.amplification_factor, 40.0) and near(from_ac.small_signal_gain, -4 * 20 / 3), "mu and the gain")
+check(small_signal(only_ac, 100.0) is None and small_signal(only_ac, 170.0) is None, "still no extrapolation")
+check(small_signal(only_ac, 140.0).source is LineKind.AC and small_signal(line, 140.0).source is LineKind.DC, "source")
+only_ac.grid_tangents = list(line.grid_tangents)
+check(small_signal(only_ac, 140.0).source is LineKind.DC, "the DC tangents come first when they can be used")
+only_ac.grid_tangents = [GridTangent(grid_V=-4.0, plate_V=380 / 3, slope_mA_per_V=0.1),
+                         GridTangent(grid_V=-2.0, plate_V=460 / 3, slope_mA_per_V=0.1)]
+check(small_signal(only_ac, 140.0).source is LineKind.AC, "DC tangents out of order: the AC ones")
+only_ac.grid_tangents = []
+good_ac = list(only_ac.ac_load.grid_tangents)
+only_ac.ac_load.grid_tangents = [replace(good_ac[0], grid_V=-4.0), replace(good_ac[1], grid_V=-2.0)]
+check(small_signal(only_ac, 140.0) is None, "AC tangents out of order too: nothing")
+only_ac.ac_load.grid_tangents = good_ac
+shown = info_of(Document(axes=cal, load_line=only_ac))
+check(shown[STR.READOUT_INTERPOLATED] == STR.READOUT_INFO_INTERPOLATED.format(line=STR.LINE_AC)
+      + STR.READOUT_INFO_INTERPOLATED_AC, "the explanation names the AC line and why")
+check(STR.READOUT_Rk in shown and STR.READOUT_gm in shown, "the readout has the small-signal rows")
 
 check.finish()

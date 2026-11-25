@@ -20,7 +20,7 @@ IDLE_HINTS = [
         STR.HINT_LOAD_LINE_RK_SMALL,
         STR.HINT_AC_TANGENTS,
         STR.HINT_DISTORTION_LEVEL,
-        STR.GRID_UNORDERED,
+        STR.GRID_UNORDERED.format(lines=STR.GRID_LINES_BOTH),
         STR.GRID_REQUIREMENT]
 
 
@@ -45,8 +45,9 @@ def idle_hint(doc: Document, image_open: bool) -> str:
     if doc.load_line is None:
         return STR.HINT_AXES_LIMITED if doc.limits else STR.HINT_AXES  # (no need to suggest limits once there is one)
 
-    if rules.line_order_problem(doc.load_line) is not None:
-        return STR.GRID_UNORDERED  # (an edited grid voltage broke the order, on the DC or the AC load line)
+    unordered = rules.unordered_lines(doc.load_line)
+    if unordered is not None:
+        return STR.GRID_UNORDERED.format(lines=unordered)  # (an edited grid voltage broke the order on that line)
 
     if rules.operating_misplaced(doc.load_line):
         return STR.GRID_REQUIREMENT  # (the operating point is not between two grid voltage tangents)

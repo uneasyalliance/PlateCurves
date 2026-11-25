@@ -456,8 +456,9 @@ GRID_ORDER_PLATE = "the {anode} voltages must increase"
 GRID_ORDER_GRID = "the grid voltages must decrease as the {anode} voltages increase"
 GRID_SAVE_TITLE = "Save With Tangents Out of Order"
 GRID_UNORDERED = (
-        "The grid voltages are not in order: they must decrease as the {anode} voltages increase. Calculations based "
-        "on the grid voltages can't be done until this is put right.")
+        "Grid voltages on the {lines} are not in order: they must decrease as the {anode} voltages increase. "
+        "Calculations from the grid voltage tangents of the {lines} can't be done until this is put right.")
+GRID_LINES_BOTH = "DC and AC load lines"  # ({lines} of GRID_UNORDERED when both lines are out of order)
 GRID_SAVE_ANYWAY = "Save anyway"
 GRID_SAVE_CANCEL = "Don't save"
 GRID_EDIT_KEEP = "Keep it"
@@ -563,8 +564,11 @@ READOUT_HEADING_SMALL_SIGNAL = "Small-Signal Values"
 
 READOUT_INTERPOLATED = "Interpolated between:"
 READOUT_INFO_INTERPOLATED = (
-        "The two grid voltage tangents on either side of the operating point. Only these two are used: the values "
-        "below are interpolated between them and never extrapolated beyond them.")
+        "The two grid voltage tangents of the {line} on either side of the operating point. Only these two are used: "
+        "the values below are interpolated between them and never extrapolated beyond them.")
+READOUT_INFO_INTERPOLATED_AC = (
+        " The DC load line has no grid voltage tangents with the operating point between them, so the AC load line's "
+        "are used: the operating point is on both lines.")
 READOUT_CURVES_VALUE = "{first}, {second}"
 
 READOUT_Ec = "{sym_grid_V}"

@@ -4,7 +4,11 @@ Each tangent says where the load line crosses the plate curve of one grid voltag
 the plate current there) and the slope of that curve (`slope_mA_per_V`, the plate conductance, 1 / rp). The two
 tangents on either side of the operating point (the pair that brackets its plate voltage) are all that is used, so the
 values are local; the operating point has to lie between two tangents (`grid_rules.operating_between`), there is no
-extrapolation.
+extrapolation. The tangents are the DC load line's when they can be used (in order, the operating point between two of
+them); otherwise those of the AC load line, if it has usable ones: the operating point is on both lines, so the same
+interpolation along the AC line gives the same values (`SmallSignal.source` says which). Everything below is written for
+"the load line": it is the line the tangents are on, and "the plate current of the load line" at a crossing is that
+line's.
 
 With the operating point at plate voltage Eb, between tangent 0 (the lower plate voltage, the higher grid voltage) and
 tangent 1, and t = (Eb - plate_V0) / (plate_V1 - plate_V0):
@@ -27,13 +31,17 @@ The numbers that go into these (the interpolated slope, the two curves' currents
 in `SmallSignal` too, so that they can be shown (the readout's explanations) and drawn (the interpolated tangent)."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from typing import NamedTuple
 
 from ..core.ac_load import plate_load_kohm
 from ..core.graph_type import GraphType
 from ..core.grid_rules import grid_ordered, operating_between
 from ..core.load_line_model import GridTangent, LoadLine
+from ..core.tangent_line import LineKind
+from .swing_limits import ac_current
 
 
 @dataclass(frozen=True)
@@ -60,6 +68,7 @@ class SmallSignal:
     small_signal_gain: float | None
     swing_gain: float | None
     graph_type: GraphType = GraphType.TRIODE  # (a pentode has no rp, mu or Zout)
+    source: LineKind = LineKind.DC  # the load line whose grid tangents these values come from
 
 
 class TangentPair(NamedTuple):
@@ -74,6 +83,26 @@ def bracketing(points: list[GridTangent], plate_V: float) -> TangentPair | None:
     for first, second in zip(ordered, ordered[1:]):
         if first.plate_V <= plate_V <= second.plate_V and first.plate_V < second.plate_V:
             return TangentPair(first=first, second=second)
+
+    return None
+
+
+class _Source(NamedTuple):
+    """The grid tangents the values are calculated from, and the plate current of the line they are on."""
+    tangents: list[GridTangent]
+    current_at: Callable[[float], float]
+    kind: LineKind
+
+
+def _source(line: LoadLine, plate_V: float) -> _Source | None:
+    """The DC line's tangents if the operating point can be calculated from them, else the AC line's (None if from
+    neither)."""
+    if grid_ordered(line.grid_tangents) and operating_between(line.grid_tangents, plate_V):
+        return _Source(tangents=line.grid_tangents, current_at=line.current_at, kind=LineKind.DC)
+
+    ac = line.ac_load
+    if ac is not None and grid_ordered(ac.grid_tangents) and operating_between(ac.grid_tangents, plate_V):
+        return _Source(tangents=ac.grid_tangents, current_at=partial(ac_current, line), kind=LineKind.AC)
 
     return None
 
@@ -109,11 +138,12 @@ def loaded_gain(values: SmallSignal, line: LoadLine) -> float | None:
 
 def small_signal(line: LoadLine, plate_V: float, graph_type: GraphType = GraphType.TRIODE) -> SmallSignal | None:
     """The small-signal values at the operating point at this plate voltage, or None if it is not between two grid
-    voltage tangents of the line."""
-    if not grid_ordered(line.grid_tangents) or not operating_between(line.grid_tangents, plate_V):
+    voltage tangents of the DC line or, failing that, of the AC load line."""
+    source = _source(line, plate_V)
+    if source is None:
         return None
 
-    pair = bracketing(line.grid_tangents, plate_V)
+    pair = bracketing(source.tangents, plate_V)
     if pair is None:
         return None
 
@@ -122,8 +152,8 @@ def small_signal(line: LoadLine, plate_V: float, graph_type: GraphType = GraphTy
     grid_bias = first.grid_V + t * (second.grid_V - first.grid_V)
     slope = first.slope_mA_per_V + t * (second.slope_mA_per_V - first.slope_mA_per_V)
     grid_step = first.grid_V - second.grid_V  # (positive: the grid voltage falls along the load line)
-    current_first = line.current_at(first.plate_V) + first.slope_mA_per_V * (plate_V - first.plate_V)
-    current_second = line.current_at(second.plate_V) + second.slope_mA_per_V * (plate_V - second.plate_V)
+    current_first = source.current_at(first.plate_V) + first.slope_mA_per_V * (plate_V - first.plate_V)
+    current_second = source.current_at(second.plate_V) + second.slope_mA_per_V * (plate_V - second.plate_V)
     gm: float | None = None
     from_curves: float | None = None
     if grid_step:
@@ -175,4 +205,5 @@ def small_signal(line: LoadLine, plate_V: float, graph_type: GraphType = GraphTy
             output_impedance_kohm=zout,
             small_signal_gain=gain,
             swing_gain=from_curves,
-            graph_type=graph_type)
+            graph_type=graph_type,
+            source=source.kind)

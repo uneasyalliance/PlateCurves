@@ -908,7 +908,7 @@ class GridTool:
             if problem is None or ask_anyway(
                     parent=self.host,
                     title=STR.GRID_POPUP_TITLE,
-                    message=STR.GRID_UNORDERED,
+                    message=STR.GRID_UNORDERED.format(lines=STR.LINE_DC if kind is LineKind.DC else STR.LINE_AC),
                     anyway=STR.GRID_EDIT_KEEP,
                     keep=STR.GRID_EDIT_AGAIN):
                 break

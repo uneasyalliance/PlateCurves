@@ -3,6 +3,16 @@ Shown in the readout as the group "Small-Signal Values" (after Operating Point) 
 two grid voltage tangents (`grid_rules.operating_between`; no extrapolation, user's decision). Following the choosing
 of the operating point, the values follow the preview too (`graph_data_groups(operating_preview=)`).
 
+Which tangents (user's decision): the DC load line's when it has a usable set (in order, the operating point between two
+of them), otherwise the AC load line's if those are usable. The operating point is on both lines, so the same
+interpolation along the AC line gives Ec, rp, gm and the rest (and Rk = -Ec / Ib for a line without a cathode
+resistor); the crossing currents then are the AC line's (`swing_limits.ac_current`). This is what makes the values
+available for a DC line, an AC load line and AC tangents, without any DC tangents (a line with Rk always has DC tangents
+once it has an AC line: its operating point is calculated from them). `tube_calc._source` chooses; `SmallSignal.source`
+(`LineKind.DC` / `AC`) says which, and the explanation of the "Interpolated between:" row names the line (`{line}`:
+"DC load line" or "AC load line") and, for the AC line, why (`READOUT_INFO_INTERPOLATED_AC`). The accuracy is a little
+lower along the AC line: the tangents are extended farther to the operating point's plate voltage.
+
 Decisions (user's): only the two tangents that bracket the operating point are used (more tangents may be entered; they
 are for later large-signal features such as distortion); gains are shown as the unitless factor and in dB on ONE line
 ("-32.5 (30.2 dB)", decibels of the size, the sign says the stage inverts); the gains are called "Small-signal gain"

@@ -15,6 +15,7 @@ from ..core.graph_type import GraphType
 from ..core.electrical_limits import ELECTRICAL_LIMITS
 from ..core.ac_load import AcSwing, plate_load_kohm
 from ..core.load_line_model import LoadLine
+from ..core.tangent_line import LineKind
 from ..calc.distortion import Estimate, estimate, possible
 from ..calc.swing_limits import DynamicLine, Limit, SwingLimits, dynamic_line, swing_limits
 from ..core.signal_level import SignalLevel
@@ -374,6 +375,14 @@ def _plate_current_info(line: LoadLine, plate_V: float) -> str:
     return _explained(STR.READOUT_INFO_Ib, numbers)
 
 
+def _interpolated_info(values: SmallSignal) -> str:
+    """The explanation of the two tangents the values are between: the line they are on, and why the AC line's if so."""
+    if values.source is LineKind.AC:
+        return STR.READOUT_INFO_INTERPOLATED.format(line=STR.LINE_AC) + STR.READOUT_INFO_INTERPOLATED_AC
+
+    return STR.READOUT_INFO_INTERPOLATED.format(line=STR.LINE_DC)
+
+
 def _small_signal_info(values: SmallSignal) -> Info:
     sig, after = STR.significant, STR.operand  # (a number that follows an operator has brackets if it is negative)
     rp, gm = values.plate_resistance_kohm, values.transconductance_mA_per_V
@@ -449,7 +458,7 @@ def _small_signal_info(values: SmallSignal) -> Info:
                 gain=STR.gain(swing))
 
     constant = values.ra_kohm is None
-    info = {STR.READOUT_INTERPOLATED: STR.READOUT_INFO_INTERPOLATED,
+    info = {STR.READOUT_INTERPOLATED: _interpolated_info(values),
             STR.READOUT_Ec: _explained(STR.READOUT_INFO_Ec, ec_numbers),
             STR.READOUT_Rk: _explained(STR.READOUT_INFO_Rk, rk_numbers),
             STR.READOUT_rp: _explained(STR.READOUT_INFO_rp, rp_numbers),

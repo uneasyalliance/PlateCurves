@@ -2,6 +2,7 @@
 and removes them (pcg/ui/tools/grid_tool.py, working on a TangentLine from pcg/core/tangent_line.py), the menus, the
 hiding of the other line during a session, and what is locked while they exist. Fake host, view, popup and panel."""
 import json
+from dataclasses import replace
 import types
 
 from qt_stubs import PF, FakeImage  # noqa: F401  (installs the fake PySide6)
@@ -373,9 +374,12 @@ check(len(warnings) == 2 and warnings[0][2] == STR.GRID_EDIT_KEEP and warnings[0
 check(asked[-1][0] == "1", "the popup came back with what was entered")
 check([p.grid_V for p in h.doc.load_line.grid_tangents] == [0.0, -9.0, -4.0], "kept after the warning")
 check(not grid_rules.grid_ordered(h.doc.load_line.grid_tangents), "now out of order")
-check(small_signal(h.doc.load_line, 150.0) is None, "no small-signal values from tangents out of order")
+check(small_signal(replace(h.doc.load_line, ac_load=None), 150.0) is None,
+      "no small-signal values from tangents out of order")
+check(small_signal(h.doc.load_line, 150.0).source is LineKind.AC, "(with an AC line that has usable tangents, theirs)")
 check(not operating_params.available(h.doc.load_line), "no operating point by parameters")
-check(idle_hint(h.doc, True) == STR.GRID_UNORDERED, "the hint says so")
+check(idle_hint(h.doc, True) == STR.GRID_UNORDERED.format(lines=STR.LINE_DC), "the hint says so, naming the line")
+check(warnings[0][1] == STR.GRID_UNORDERED.format(lines=STR.LINE_DC), "so does the warning")
 check(validate_document(json.loads(json.dumps(Document(
     image_path="/x.png", image_sha256="ab", graph_type=GraphType.TRIODE, axes=cal,
     load_line=h.doc.load_line).to_dict(GRAPH_FILE))), GRAPH_FILE) == [], "such a file still loads")
@@ -391,6 +395,7 @@ answers[:] = [(-5.0, False)]
 tool.edit_voltage(0, kind=LineKind.AC)
 check([p.grid_V for p in h.doc.load_line.ac_load.grid_tangents] == [-5.0, -2.0] and len(warnings) >= 3,
       "an AC tangent: the same, the DC ones untouched")
+check(warnings[-1][1] == STR.GRID_UNORDERED.format(lines=STR.LINE_AC), "the warning names the AC line")
 answers[:] = [None]
 before = list(h.doc.load_line.grid_tangents)
 tool.edit_voltage(0)

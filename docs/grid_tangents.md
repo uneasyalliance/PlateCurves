@@ -166,7 +166,9 @@ ones; the tool does not branch on the kind of line.
   `grid_tangents_visible` and `interpolated_tangent_visible` are switched off. The visibility popup shows them again.
 - Locks: AC tangents also lock the axis points (`core/activity.py`), and "Set AC Load Line" (editing RL / Rk bypass) does
   nothing while they exist. Removing the AC load line takes its tangents with it.
-- Not in this version: an interpolated AC tangent.
+- Not in this version: an interpolated AC tangent of its own. (The small-signal values are calculated from the AC tangents
+  when the DC line has no usable ones: `docs/small_signal.md`; the interpolated tangent that is then drawn is the one of the DC
+  group's setting.)
 
 ## Editing a grid voltage (`GridTool.edit_voltage`)
 - Right-click a tangent (either line) > "Edit grid voltage...": the grid voltage popup with the current value filled in,
@@ -174,13 +176,14 @@ ones; the tool does not branch on the kind of line.
   apply the neighbour range). One change is committed (`STR.GRID_MSG_VOLTAGE_EDITED`). Slope and place are changed only by
   Adjust; Adjust never asks for a voltage.
 - If the grid voltages are then not in order (`grid_rules.grid_order_problem`: they must decrease as the plate voltages
-  increase) a warning is asked (`STR.GRID_UNORDERED`, the one text also used by the save warning and the idle hint, buttons "Keep it" and "Edit again", which reopens the popup with
+  increase) a warning is asked (`STR.GRID_UNORDERED`, the one text also used by the save warning and the idle hint; it names the line or lines that are out of order, `{lines}` = "DC load line", "AC load line" or `GRID_LINES_BOTH`, and says that calculations from that line's tangents can't be done; buttons "Keep it" and "Edit again", which reopens the popup with
   what was entered). Kept, the tangents stay out of order until the user edits again or removes them.
 - Everything that calculates from the DC tangents checks `grid_rules.grid_ordered` and treats out-of-order tangents as
-  unusable: `tube_calc.small_signal` (so no readout values and no interpolated tangent), `operating_params` (`available`,
+  unusable: `tube_calc.small_signal` (so no readout values and no interpolated tangent, unless the AC line has usable tangents:
+  they are used then), `operating_params` (`available`,
   `zero_grid_V`, `possible_span`, the solvers through `_usable`). The idle hint says so (`STR.GRID_UNORDERED`). AC tangents
-  are not used by any calculation, so only the warning applies to them. A file with such tangents loads (grid order is
+  are used by the swing limits, the distortion estimate and, when the DC ones can't be used, the small-signal values. A file with such tangents loads (grid order is
   not a file error).
 - Saving: Save, Save As and Save as Template first warn when either line's tangents are out of order
-  (`MainWindow._confirm_tangent_order`, `grid_rules.line_order_problem`; buttons "Save anyway" and "Don't save"). Save As asks
+  (`MainWindow._confirm_tangent_order`, `grid_rules.unordered_lines`; buttons "Save anyway" and "Don't save"). Save As asks
   before the file name.

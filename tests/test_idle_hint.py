@@ -64,7 +64,13 @@ with_ac.ac_load.grid_tangents = [
     GridTangent(grid_V=-2.0, plate_V=200.0, slope_mA_per_V=0.2)]
 check(idle_hint(ac_doc, image_open=True) == STR.HINT_LOAD_LINE, "with them: back to the usual hint")
 with_ac.ac_load.grid_tangents[1] = GridTangent(grid_V=-0.5, plate_V=200.0, slope_mA_per_V=0.2)
-check(idle_hint(ac_doc, image_open=True) == STR.GRID_UNORDERED, "AC tangents out of order")
+check(idle_hint(ac_doc, image_open=True) == STR.GRID_UNORDERED.format(lines=STR.LINE_AC), "AC tangents out of order")
+with_ac.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.2),
+                         GridTangent(grid_V=-0.5, plate_V=200.0, slope_mA_per_V=0.2)]
+check(idle_hint(ac_doc, image_open=True) == STR.GRID_UNORDERED.format(lines=STR.GRID_LINES_BOTH), "both lines")
+with_ac.ac_load.grid_tangents[1] = GridTangent(grid_V=-2.0, plate_V=200.0, slope_mA_per_V=0.2)
+check(idle_hint(ac_doc, image_open=True) == STR.GRID_UNORDERED.format(lines=STR.LINE_DC), "DC tangents out of order")
+with_ac.grid_tangents = []
 rk_ac = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0, rk_kohm=0.1)
 rk_ac.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1),
                        GridTangent(grid_V=-6.0, plate_V=260.0, slope_mA_per_V=0.1)]

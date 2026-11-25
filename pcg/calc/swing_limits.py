@@ -73,7 +73,7 @@ class SwingLimits:
     input_peak_V: float  # the largest symmetric swing of the input voltage: the smaller of the two
 
 
-def _ac_current(line: LoadLine, plate_V: float) -> float:
+def ac_current(line: LoadLine, plate_V: float) -> float:
     """The plate current of the line's AC load line at a plate voltage."""
     current = line.ac_current_at(plate_V)
     assert current is not None
@@ -95,7 +95,7 @@ def dynamic_line(line: LoadLine | None) -> DynamicLine | None:
         tangents = line.ac_load.grid_tangents
         end_V: float | None = plate_V + line.current_at(plate_V) * rac
         rk = 0.0 if line.ac_load.rk_bypassed else line.rk_kohm
-        current_at: Callable[[float], float] = partial(_ac_current, line)
+        current_at: Callable[[float], float] = partial(ac_current, line)
     else:
         tangents = line.grid_tangents
         end_V = None if line.is_constant_current() else line.b_plus_V

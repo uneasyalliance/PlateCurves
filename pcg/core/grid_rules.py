@@ -123,15 +123,22 @@ def order_problem(points: Sequence[GridTangent]) -> str | None:
     return plate_order_problem(points) or grid_order_problem(points)
 
 
-def line_order_problem(line: LoadLine | None) -> str | None:
-    """Why the grid voltage tangents of the DC or the AC load line are not in order (None if they all are)."""
+def unordered_lines(line: LoadLine | None) -> str | None:
+    """The name of the load line (or "DC and AC load lines") whose grid voltage tangents are not in order, for the
+    warning that says so (`STR.GRID_UNORDERED`); None if they all are."""
     if line is None:
         return None
 
-    for points in (line.grid_tangents, line.ac_load.grid_tangents if line.ac_load is not None else []):
-        problem = grid_order_problem(sorted(points, key=lambda point: point.plate_V))
-        if problem is not None:
-            return problem
+    dc = not grid_ordered(line.grid_tangents)
+    ac = line.ac_load is not None and not grid_ordered(line.ac_load.grid_tangents)
+    if dc and ac:
+        return STR.GRID_LINES_BOTH
+
+    if dc:
+        return STR.LINE_DC
+
+    if ac:
+        return STR.LINE_AC
 
     return None
 

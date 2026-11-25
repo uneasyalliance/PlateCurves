@@ -585,14 +585,14 @@ class MainWindow(QMainWindow):
     def _confirm_tangent_order(self) -> bool:
         """True if the file may be written: the grid voltage tangents are in order, or the user wants it saved anyway
         (nothing can be calculated from tangents that are out of order)."""
-        problem = grid_rules.line_order_problem(self.doc.load_line)
-        if problem is None:
+        unordered = grid_rules.unordered_lines(self.doc.load_line)
+        if unordered is None:
             return True
 
         return ask_anyway(
                 parent=self,
                 title=STR.GRID_SAVE_TITLE,
-                message=STR.GRID_UNORDERED,
+                message=STR.GRID_UNORDERED.format(lines=unordered),
                 anyway=STR.GRID_SAVE_ANYWAY,
                 keep=STR.GRID_SAVE_CANCEL)
 
