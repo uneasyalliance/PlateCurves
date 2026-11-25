@@ -368,27 +368,44 @@ class OverlayRenderer:
 
         # Axis titles: X centered beyond the X tick labels, Y beyond the Y tick labels, each turned
         # to run along its axis.
-        t = self._overlay_text(text=STR.AXIS_X_UNITS, color=TEXT_LABEL_COLOR)
-        br = t.boundingRect()
-        gap = tick + pad + x_label_h + pad + br.height() / 2
-        tx, ty = (a.origin_x_px + ex) / 2 + gap * xo, (a.origin_y_px + ey) / 2 + gap * yo
-        t.setTransformOriginPoint(br.center())  # turn about the middle of the text
-        t.setRotation(-a.angle_deg)
-        default = (tx - br.center().x(), ty - br.center().y())
-        t.setPos(default[0] + a.x_title.dx_px, default[1] + a.x_title.dy_px)
-        self._add_background(item=t, placement=a.x_title)
-        self._labels.append(DrawnLabel(ref=X_TITLE_LABEL, item=t, default=default))
+        self._draw_axis_title(
+                text=STR.AXIS_X_UNITS,
+                end=(ex, ey),
+                out=(xo, yo),
+                clearance=tick + pad + x_label_h + pad,
+                angle=-a.angle_deg,
+                placement=a.x_title,
+                ref=X_TITLE_LABEL)
+        self._draw_axis_title(
+                text=STR.AXIS_Y_UNITS,
+                end=(fx, fy),
+                out=(-ux, -uy),
+                clearance=tick + pad + y_label_w + pad,
+                angle=-(90 + a.angle_deg),
+                placement=a.y_title,
+                ref=Y_TITLE_LABEL)
 
-        t = self._overlay_text(text=STR.AXIS_Y_UNITS, color=TEXT_LABEL_COLOR)
+    def _draw_axis_title(
+            self,
+            text: str,
+            end: Point,  # the far end of the axis, in image pixels
+            out: Point,  # the unit vector pointing away from the plot, from the axis
+            clearance: float,  # image pixels from the axis to the near edge of the title (ticks and their labels)
+            angle: float,  # degrees counterclockwise, to run along the axis
+            placement: Placement,
+            ref: LabelRef) -> None:
+        """An axis title: centered along the axis, `clearance` beyond it, turned to run along it."""
+        a = self._axes()
+        t = self._overlay_text(text=text, color=TEXT_LABEL_COLOR)
         br = t.boundingRect()
-        gap = tick + pad + y_label_w + pad + br.height() / 2
-        cx, cy = (a.origin_x_px + fx) / 2 - gap * ux, (a.origin_y_px + fy) / 2 - gap * uy
+        gap = clearance + br.height() / 2
+        cx, cy = (a.origin_x_px + end[0]) / 2 + gap * out[0], (a.origin_y_px + end[1]) / 2 + gap * out[1]
         t.setTransformOriginPoint(br.center())  # turn about the middle of the text
-        t.setRotation(-(90 + a.angle_deg))
+        t.setRotation(angle)
         default = (cx - br.center().x(), cy - br.center().y())
-        t.setPos(default[0] + a.y_title.dx_px, default[1] + a.y_title.dy_px)
-        self._add_background(item=t, placement=a.y_title)
-        self._labels.append(DrawnLabel(ref=Y_TITLE_LABEL, item=t, default=default))
+        t.setPos(default[0] + placement.dx_px, default[1] + placement.dy_px)
+        self._add_background(item=t, placement=placement)
+        self._labels.append(DrawnLabel(ref=ref, item=t, default=default))
 
     def _add_clipped(
             self,
