@@ -64,6 +64,8 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
     as the guard first: `if x is None:`, `return None`, a blank line, then `return <the real value>` (not
     `return None if x is None else ...`); a value built over several lines (a `.format(...)` with arguments) is
     assigned in an `if`, not after `else`; and a ternary that makes a call argument too long is an `if` before the call.
+    One more case is fine, also as a call argument: a value that is there only when a flag says so, `value if flag
+    else None` (`text=f"{v:g}" if labels else None`), as long as it stays on one line.
   - Blank lines: two between top-level definitions. Every `return` and `raise` is followed by a blank line (after its
     last line, if it spans several), whatever follows, including the statement after the block it ends, and the end
     of a function (a blank line follows every function, a nested one too). The only exceptions: the end of the file,

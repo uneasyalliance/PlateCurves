@@ -607,30 +607,22 @@ class OverlayRenderer:
         the line's color and the same size at any zoom, along the tangent (see grid_geometry). The tangent `gauge` of
         the crossing that is being picked is in the marker color. Without `tangents` none of the tangents is drawn,
         nor their labels."""
-        a = self._axes()
         if not line.tangents() and gauge is None:
             return
 
         assert self.image is not None
+        a = self._axes()
         length = tangent_length(self.image.height())
         color = AC_LOAD_COLOR if line.kind is LineKind.AC else DC_LOAD_COLOR
         for point in line.tangents() if tangents else []:
             at = QPointF(*a.to_image(volts=point.plate_V, ma=line.current_at(point.plate_V)))
             ux, uy = tangent_direction(axes=a, slope_mA_per_V=point.slope_mA_per_V)
-            tilt, ends_at_anchor = label_style((ux, uy))
-            self._draw_tick(
+            self._draw_tangent(
                     at=at,
                     direction=(ux, uy),
                     length=length,
-                    color=color)
-            if labels:
-                self._draw_grid_label(
-                        text=f"{point.grid_V:g}",
-                        at=QPointF(at.x() + ux * length / 2, at.y() + uy * length / 2),
-                        outward=(ux, uy),
-                        tilt=tilt,
-                        ends_at_anchor=ends_at_anchor,
-                        color=color)
+                    color=color,
+                    text=f"{point.grid_V:g}" if labels else None)
 
         if gauge is not None:
             self._draw_gauge(gauge, line)
@@ -640,11 +632,11 @@ class OverlayRenderer:
         tangents the point is between (the slope that gives rp): dashed, in the tangents' color and of their length,
         and with `labels` its grid voltage Ec written beyond its upper end like theirs. Nothing is drawn if the
         operating point is not between two tangents or the curve does not rise, or the graph is a pentode's."""
-        ll = self.doc.load_line
-        assert ll is not None and self.image is not None
         if self.doc.graph_type is GraphType.PENTODE:  # (its slope gives rp, which is not calculated for a pentode)
             return
 
+        ll = self.doc.load_line
+        assert ll is not None and self.image is not None
         values = small_signal(line=ll, plate_V=plate_V)
         if values is None or values.slope_mA_per_V <= 0:
             return
@@ -653,20 +645,13 @@ class OverlayRenderer:
         length = tangent_length(self.image.height())
         at = QPointF(*a.to_image(volts=plate_V, ma=ll.current_at(plate_V)))
         ux, uy = tangent_direction(axes=a, slope_mA_per_V=values.slope_mA_per_V)
-        self._draw_tick(
+        self._draw_tangent(
                 at=at,
                 direction=(ux, uy),
                 length=length,
                 color=DC_LOAD_COLOR,
+                text=STR.significant(values.grid_bias_V) if labels else None,
                 dashed=True)
-        if labels:
-            tilt, ends_at_anchor = label_style((ux, uy))
-            self._draw_grid_label(
-                    text=STR.significant(values.grid_bias_V),
-                    at=QPointF(at.x() + ux * length / 2, at.y() + uy * length / 2),
-                    outward=(ux, uy),
-                    tilt=tilt,
-                    ends_at_anchor=ends_at_anchor)
 
     def _draw_gauge(self, gauge: Gauge, line: TangentLine) -> None:
         """The tangent gauge: a line `gauge.length` screen pixels long through the gauge's center, turned to
@@ -694,6 +679,34 @@ class OverlayRenderer:
                 arm.setZValue(z)
                 self.scene.addItem(arm)
                 self._items.append(arm)
+
+    def _draw_tangent(
+            self,
+            at: QPointF,
+            direction: Point,
+            length: float,
+            color: QColor,
+            text: str | None,
+            dashed: bool = False) -> None:
+        """A grid voltage tangent (see `_draw_tick`) and, unless `text` is None, its label past its upper end."""
+        self._draw_tick(
+                at=at,
+                direction=direction,
+                length=length,
+                color=color,
+                dashed=dashed)
+
+        if text is None:
+            return
+
+        tilt, ends_at_anchor = label_style(direction)
+        self._draw_grid_label(
+                text=text,
+                at=QPointF(at.x() + direction[0] * length / 2, at.y() + direction[1] * length / 2),
+                outward=direction,
+                tilt=tilt,
+                ends_at_anchor=ends_at_anchor,
+                color=color)
 
     def _draw_tick(
             self,
