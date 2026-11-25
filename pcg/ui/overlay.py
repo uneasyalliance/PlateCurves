@@ -137,6 +137,14 @@ def _fixed_place(place: Point, br: QRectF) -> Point:
     return place
 
 
+def _layer_pen(color: QColor, width: float, dashed: bool) -> QPen:
+    """The pen of one layer of a line: a cosmetic pen, with equal dashes and gaps when `dashed`."""
+    if dashed:
+        return dashed_cosmetic_pen(color=color, width=width, dash=EVEN_DASH)
+
+    return cosmetic_pen(color=color, width=width)
+
+
 def resistor_tag(line: LoadLine) -> str:
     """The text beside a resistor load line: Ra, and on a second line Rk if the line has a cathode resistor."""
     if line.has_cathode_resistor():
@@ -662,23 +670,40 @@ class OverlayRenderer:
         ux, uy = math.cos(math.radians(gauge.theta)), math.sin(math.radians(gauge.theta))
         near, far = GAUGE_GAP / 2, gauge.length / 2
         for side in (-1.0, 1.0):
-            for color, width, z in (
-                    (GAUGE_HALO_COLOR, GAUGE_HALO_WIDTH, Z_GRID_TICK - 0.01),  # (a pale band under the line)
-                    (GAUGE_COLOR, GAUGE_WIDTH, Z_GRID_TICK)):
-                arm = QGraphicsLineItem(
-                        side * near * ux,
-                        side * near * uy,
-                        side * far * ux,
-                        side * far * uy)
-                arm.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
-                if color == GAUGE_COLOR and not gauge.adjusted:
-                    arm.setPen(dashed_cosmetic_pen(color=color, width=width, dash=EVEN_DASH))  # (a first guess: dashed)
-                else:
-                    arm.setPen(cosmetic_pen(color=color, width=width))
-                arm.setPos(at)
-                arm.setZValue(z)
-                self.scene.addItem(arm)
-                self._items.append(arm)
+            for color, width, z, dashed in (
+                    (GAUGE_HALO_COLOR, GAUGE_HALO_WIDTH, Z_GRID_TICK - 0.01, False),  # (a pale band under the line)
+                    (GAUGE_COLOR, GAUGE_WIDTH, Z_GRID_TICK, not gauge.adjusted)):  # (a first guess: dashed)
+                self._add_line_item(
+                        x1=side * near * ux,
+                        y1=side * near * uy,
+                        x2=side * far * ux,
+                        y2=side * far * uy,
+                        at=at,
+                        pen=_layer_pen(color=color, width=width, dashed=dashed),
+                        z=z,
+                        screen_size=True)
+
+    def _add_line_item(
+            self,
+            x1: float,  # relative to `at`
+            y1: float,
+            x2: float,
+            y2: float,
+            at: QPointF,
+            pen: QPen,
+            z: float,
+            screen_size: bool = False) -> None:
+        """Add a line from (x1, y1) to (x2, y2), relative to `at` in the scene. With `screen_size` the lengths are
+        screen pixels, the same at any zoom, instead of image pixels."""
+        item = QGraphicsLineItem(x1, y1, x2, y2)
+        if screen_size:
+            item.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
+
+        item.setPen(pen)
+        item.setPos(at)
+        item.setZValue(z)
+        self.scene.addItem(item)
+        self._items.append(item)
 
     def _draw_tangent(
             self,
@@ -720,20 +745,14 @@ class OverlayRenderer:
         half = length / 2
         for layer_color, extra, z in ((GRID_HALO_COLOR, GRID_HALO_EXTRA, Z_GRID_HALO), (color, 0.0, Z_GRID_TICK)):
             # (a pale layer, a little wider, under the line, so that it shows against the dark grid curves)
-            tick = QGraphicsLineItem(
-                    -half * direction[0],
-                    -half * direction[1],
-                    half * direction[0],
-                    half * direction[1])
-            width = LOAD_LINE_WIDTH + extra
-            if dashed:
-                tick.setPen(dashed_cosmetic_pen(color=layer_color, width=width, dash=EVEN_DASH))
-            else:
-                tick.setPen(cosmetic_pen(color=layer_color, width=width))
-            tick.setPos(at)
-            tick.setZValue(z)
-            self.scene.addItem(tick)
-            self._items.append(tick)
+            self._add_line_item(
+                    x1=-half * direction[0],
+                    y1=-half * direction[1],
+                    x2=half * direction[0],
+                    y2=half * direction[1],
+                    at=at,
+                    pen=_layer_pen(color=layer_color, width=LOAD_LINE_WIDTH + extra, dashed=dashed),
+                    z=z)
 
     def _draw_grid_label(
             self,
