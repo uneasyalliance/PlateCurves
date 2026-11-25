@@ -56,7 +56,7 @@ Also kept in `SmallSignal`, for the explanations and the drawing: `plate_V` (the
 (the crossings), `fraction` (t), `slope_mA_per_V` (interpolated), `current_first_mA/second_mA` (each curve's current at
 Eb) and `ra_kohm` (None for a constant current line).
 
-Interpolated tangent (`OverlayRenderer._draw_interpolated_tangent`): a dashed line (`style.dashed_pen`, dash and gap equal: `style.EVEN_DASH`) in the tangents'
+Interpolated tangent (`OverlayRenderer._draw_interpolated_tangent`): a dashed line (`style.dashed_cosmetic_pen`, dash and gap equal: `style.EVEN_DASH`) in the tangents'
 blue through the operating point, with the interpolated slope, drawn like the placed tangents (same length, 8% of the
 image height, same width at any zoom, `Z_GRID_TICK`), and, when the grid voltage labels are shown, labelled with Ec at its
 upper end. Drawn whenever the small-signal group is shown (also for the preview while choosing the point), not when the

@@ -41,7 +41,7 @@ SIDE_STYLE = (
         f"QLabel#heading {{ color: {HEADING_COLOR}; font-size: 13px; }}"
         "QLabel#cell { color: #222222; font-size: 13px; }"
         "QLabel#prompt { color: #222222; }")
-WARNED_STYLE = f"QLabel#cell {{ color: {WARNING_COLOR}; }}"  # a row that is outside a limit (its own style sheet)
+WARNED_STYLE = f"QLabel#cell {{ color: {WARNING_COLOR.name()}; }}"  # a row outside a limit (its own style sheet)
 
 
 class RowLabels(NamedTuple):

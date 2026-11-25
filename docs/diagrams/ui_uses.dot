@@ -8,7 +8,7 @@ label="ui (Qt windows, dialogs, drawing)"; style="rounded,filled"; fillcolor="wh
 "ui.level_dialog" [label="level_dialog\n157", fillcolor="#f2dede"];
 "ui.main_window" [label="main_window\n705", fillcolor="#f2dede"];
 "ui.menus" [label="menus\n384", fillcolor="#f2dede"];
-"ui.overlay" [label="overlay\n901", fillcolor="#f2dede"];
+"ui.overlay" [label="overlay\n894", fillcolor="#f2dede"];
 "ui.side_panel" [label="side_panel\n336", fillcolor="#f2dede"];
 "ui.visibility_popup" [label="visibility_popup\n189", fillcolor="#f2dede"];
 }

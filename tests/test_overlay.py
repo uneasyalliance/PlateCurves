@@ -87,7 +87,7 @@ for name, obj in dict(
     QBrush=lambda *a: None, QPen=lambda *a: None, QGraphicsItem=Anything(), Qt=Anything(),
     QColor=lambda *a: a, QTransform=lambda: Transform(), QFont=lambda: Anything(),
     cosmetic_pen=lambda color, width: ("pen", width),
-    dashed_pen=lambda color, width, dash=None: ("dashed pen", width, dash)).items():
+    dashed_cosmetic_pen=lambda color, width, dash=None: ("dashed pen", width, dash)).items():
     setattr(ov, name, obj)
 
 backgrounds = []  # the background rectangles made (rect, parent)
@@ -131,7 +131,7 @@ for label, cal in [("level", level), ("tilted", tilted), ("rotated", rotated), (
     assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_power_curve, doc, 5.0)), label
     for ll in (LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0), LoadLine.constant_current(current_mA=5.0)):
         doc.load_line = ll
-        assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_load_line, doc)), (label, ll)
+        assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_dc_load_line, doc)), (label, ll)
 print("drawing: ok")
 
 # on a level scan the ticks are where the old axis-aligned code put them
@@ -198,8 +198,8 @@ print("axis lines, numbers and titles separately: ok")
 # the power curve label sits at the last visible point
 labels = []
 dashes = []
-real_dashed = ov.dashed_pen
-ov.dashed_pen = lambda color, width, dash=None: dashes.append((color, width, dash)) or real_dashed(
+real_dashed = ov.dashed_cosmetic_pen
+ov.dashed_cosmetic_pen = lambda color, width, dash=None: dashes.append((color, width, dash)) or real_dashed(
     color=color, width=width, dash=dash)
 r._overlay_label = lambda text, color, position, placement=None, ref=None: labels.append(
     (text, position(BR()), color))
@@ -207,11 +207,11 @@ drawn(r._draw_power_curve, Document(axes=level, limits=limits(power=5.0)), 5.0)
 assert labels and labels[0][0] == "5 W max", labels
 # the limits are thin dashed light brown lines, and their tags the same color, two thirds of the usual text height
 halo_width = ov.LIMIT_WIDTH + ov.LIMIT_HALO_EXTRA
-halo_dash = (ov.LIMIT_DASH[0] * ov.LIMIT_WIDTH / halo_width, ov.LIMIT_DASH[1] * ov.LIMIT_WIDTH / halo_width)
-stroke = [(ov.LIMIT_HALO_COLOR, halo_width, halo_dash), (ov.LIMIT_COLOR, ov.LIMIT_WIDTH, ov.LIMIT_DASH)]
+halo_dash = (ov.EVEN_DASH[0] * ov.LIMIT_WIDTH / halo_width, ov.EVEN_DASH[1] * ov.LIMIT_WIDTH / halo_width)
+stroke = [(ov.LIMIT_HALO_COLOR, halo_width, halo_dash), (ov.LIMIT_COLOR, ov.LIMIT_WIDTH, ov.EVEN_DASH)]
 assert dashes == stroke and ov.LIMIT_WIDTH < 2, dashes  # (a pale halo of the same dashes under them)
-assert abs(halo_dash[0] * halo_width - ov.LIMIT_DASH[0] * ov.LIMIT_WIDTH) < 1e-9, "the same lengths in pixels"
-assert ov.LIMIT_DASH[0] == ov.LIMIT_DASH[1], "the dash and the gap are equal"
+assert abs(halo_dash[0] * halo_width - ov.EVEN_DASH[0] * ov.LIMIT_WIDTH) < 1e-9, "the same lengths in pixels"
+assert ov.EVEN_DASH[0] == ov.EVEN_DASH[1], "the dash and the gap are equal"
 assert labels[0][2] is ov.LIMIT_COLOR
 # every label has the one size: LABEL_SIZE_FRACTION of the image's smaller side, at least LABEL_SIZE_LEAST
 side = min(r.image.width(), r.image.height())
@@ -222,33 +222,33 @@ dashes.clear()
 drawn(r._draw_voltage_line, Document(axes=level, limits=limits(voltage=100.0)), 100.0)
 drawn(r._draw_current_line, Document(axes=level, limits=limits(current=5.0)), 5.0)
 assert dashes == stroke * 2, dashes
-ov.dashed_pen = real_dashed
+ov.dashed_cosmetic_pen = real_dashed
 
 # while the pointer is on the load line a glow of translucent lines is drawn under it
 pens = []
 real_pen = ov.cosmetic_pen
 ov.cosmetic_pen = lambda color, width: pens.append((color, width)) or real_pen(color=color, width=width)
-real_flat = ov.flat_pen
-ov.flat_pen = lambda color, width: pens.append((color, width)) or real_flat(color=color, width=width)
+real_flat = ov.flat_cosmetic_pen
+ov.flat_cosmetic_pen = lambda color, width: pens.append((color, width)) or real_flat(color=color, width=width)
 doc = Document(axes=level, load_line=LoadLine.constant_current(current_mA=5.0))
 r._load_line_highlighted = False
-drawn(r._draw_load_line, doc)
-assert pens == [(ov.LOAD_LINE_COLOR, 2)], pens  # only the line
+drawn(r._draw_dc_load_line, doc)
+assert pens == [(ov.DC_LOAD_COLOR, 2)], pens  # only the line
 pens.clear()
 r._load_line_highlighted = True
-log = drawn(r._draw_load_line, doc)
+log = drawn(r._draw_dc_load_line, doc)
 assert [w for c, w in pens[:-1]] == list(ov.LOAD_LINE_GLOW_WIDTHS)
-assert all(c is ov.LOAD_LINE_GLOW_COLOR for c, w in pens[:-1])
-assert pens[-1] == (ov.LOAD_LINE_COLOR, 2) and len(log) >= 9  # the glow first, then the line on top
+assert all(c is ov.DC_LOAD_GLOW_COLOR for c, w in pens[:-1])
+assert pens[-1] == (ov.DC_LOAD_COLOR, 2) and len(log) >= 9  # the glow first, then the line on top
 assert ov.LOAD_LINE_GLOW_WIDTHS[0] == 2 + 2 * 4  # 4 pixels beyond each edge of the 2 pixel line
 assert ov.LOAD_LINE_GLOW_WIDTHS == tuple(sorted(ov.LOAD_LINE_GLOW_WIDTHS, reverse=True))  # widest first
 r._load_line_highlighted = False
 pens.clear()
 r.redraw(doc=doc, image=r.image, axes_forced=False, load_line_highlighted=True)
-assert r._load_line_highlighted is True and sum(1 for c, w in pens if c is ov.LOAD_LINE_GLOW_COLOR) == 8
+assert r._load_line_highlighted is True and sum(1 for c, w in pens if c is ov.DC_LOAD_GLOW_COLOR) == 8
 pens.clear()
 r.redraw(doc=doc, image=r.image, axes_forced=False)
-assert r._load_line_highlighted is False and not any(c is ov.LOAD_LINE_GLOW_COLOR for c, w in pens)
+assert r._load_line_highlighted is False and not any(c is ov.DC_LOAD_GLOW_COLOR for c, w in pens)
 # the band the operating point of a line with a cathode resistor must be in, under the line, only while it is unknown
 band_line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0, rk_kohm=0.1)
 band_doc = Document(axes=level, load_line=band_line)
@@ -256,18 +256,18 @@ halo = (ov.OPERATING_BAND_HALO_COLOR, ov.OPERATING_BAND_WIDTH + ov.OPERATING_BAN
 band = (ov.OPERATING_BAND_COLOR, ov.OPERATING_BAND_WIDTH)
 r._load_line_highlighted = False
 pens.clear()
-drawn(r._draw_load_line, band_doc)
-assert pens == [halo, band, (ov.LOAD_LINE_COLOR, 2)], "no tangents: the whole line is the band"
+drawn(r._draw_dc_load_line, band_doc)
+assert pens == [halo, band, (ov.DC_LOAD_COLOR, 2)], "no tangents: the whole line is the band"
 band_line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1)]
 pens.clear()
-log = drawn(r._draw_load_line, band_doc)
-assert pens == [halo, band, (ov.LOAD_LINE_COLOR, 2)], pens  # a pale halo, the band, then the line on top
+log = drawn(r._draw_dc_load_line, band_doc)
+assert pens == [halo, band, (ov.DC_LOAD_COLOR, 2)], pens  # a pale halo, the band, then the line on top
 band_line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1),
                            GridTangent(grid_V=-6.0, plate_V=260.0, slope_mA_per_V=0.1)]
 pens.clear()
-drawn(r._draw_load_line, band_doc)
-assert pens == [(ov.LOAD_LINE_COLOR, 2)], "the point can be calculated: no band"
-ov.flat_pen = real_flat
+drawn(r._draw_dc_load_line, band_doc)
+assert pens == [(ov.DC_LOAD_COLOR, 2)], "the point can be calculated: no band"
+ov.flat_cosmetic_pen = real_flat
 ov.cosmetic_pen = real_pen
 print("load line highlight: ok")
 
@@ -292,8 +292,8 @@ assert dots(Document(axes=level)) == []  # no load line
 pens = []
 real_pen = ov.cosmetic_pen
 ov.cosmetic_pen = lambda color, width: pens.append((color, width)) or real_pen(color=color, width=width)
-real_flat = ov.flat_pen
-ov.flat_pen = lambda color, width: pens.append((color, width)) or real_flat(color=color, width=width)
+real_flat = ov.flat_cosmetic_pen
+ov.flat_cosmetic_pen = lambda color, width: pens.append((color, width)) or real_flat(color=color, width=width)
 operating = 200.0
 r._load_line_highlighted = False
 drawn(r._draw_operating_point, doc, operating)

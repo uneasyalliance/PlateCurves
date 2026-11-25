@@ -27,9 +27,9 @@
     Stages with fixed bias and an unbypassed Rk are not covered: draw them with "Resistor Loaded".
   - *The band.* While a line with Rk has no calculated point yet, `operating_params.possible_span(line)` gives the
     part of the line (plate voltages) the point must be on: the whole line before there is a usable tangent, then
-    narrower with each one. The overlay draws it under the line (`OverlayRenderer._draw_load_line`): a pale halo
+    narrower with each one. The overlay draws it under the line (`OverlayRenderer._draw_dc_load_line`): a pale halo
     (`OPERATING_BAND_HALO_COLOR`, `OPERATING_BAND_HALO_EXTRA` wider) and a pale orange stroke (`OPERATING_BAND_COLOR`,
-    `OPERATING_BAND_WIDTH` = 6 line widths) with square ends (`style.flat_pen`, so its ends are exactly where the
+    `OPERATING_BAND_WIDTH` = 6 line widths) with square ends (`style.flat_cosmetic_pen`, so its ends are exactly where the
     limits are), z `Z_LOAD_LINE_GLOW`; the idle hint is `HINT_LOAD_LINE_RK_BAND` all along. Rk = -Ec / Ib rises to the
     right and |Ec| grows to the right (the tangents' order rule), so a tangent with r = -Ec / Ib below Rk puts the
     solution to its right and no further than where Ib = |Ec| / Rk, one above Rk to its left and no nearer than that.

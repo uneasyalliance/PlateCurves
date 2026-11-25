@@ -4,61 +4,65 @@ from PySide6.QtGui import QColor, QPen
 
 from ..core.display import Background
 
-AXIS_COLOR = QColor(200, 30, 30)
-LIMIT_COLOR = QColor(185, 135, 75)  # light brown: the electrical limit lines and curve, dashed, and their text
+AXIS_COLOR =                QColor(200, 30, 30)
+LIMIT_COLOR =               QColor(185, 135, 75)  # light brown: the electrical limit lines and curve, and their text
+LIMIT_HALO_COLOR =          QColor(255, 255, 255, 170)  # the pale band under the dashes, so they show on black
+GRID_HALO_COLOR =           QColor(255, 255, 255, 170)  # the pale layer under the grid tangents and their labels
+TEXT_LABEL_COLOR =          QColor(20, 20, 20)  # the user's own labels and the axis titles: near black
+LABEL_BORDER_COLOR =        QColor(0, 0, 0)  # the border some labels have
+MARKER_COLOR =              QColor(0, 120, 255)  # blue: the picked-point marker, and the outline of a label being moved
+AC_LOAD_COLOR =             QColor(20, 160, 80)  # emerald green: the AC load line (solid) and its label
+DC_LOAD_COLOR =             QColor(30, 115, 255)  # bright blue: the DC load line, and its label
+DC_LOAD_GLOW_COLOR =        QColor(30, 115, 255, 30)  # the load line's blue; 4th value is alpha (0-255), per layer
+OPERATING_BAND_COLOR =      QColor(255, 170, 90, 90)  # a pale orange (the gauge is orange, the load line blue)
+OPERATING_BAND_HALO_COLOR = QColor(255, 255, 255, 110)  # a pale layer under it so that it shows on dark and light scans
+OPERATING_DOT_RING_COLOR =  QColor(255, 255, 255)  # white: the ring around the operating point's dot
+GAUGE_COLOR =               QColor(255, 122, 0)  # orange: the tangent being fitted (not the blue of the load line)
+GAUGE_HALO_COLOR =          QColor(255, 255, 255, 170)
+LABEL_BACKGROUND_COLORS = {  # behind a label's text (the transparent background has none)
+    Background.OPAQUE: QColor(255, 255, 255),
+    Background.TRANSLUCENT: QColor(255, 255, 255, 170)}
+OPERATING_DOT_COLOR = GAUGE_COLOR  # the operating point's dot, except while grid tangents are marked
+WARNING_COLOR =             QColor(176, 0, 32)  # dark red: warnings (a popup, the status bar, a readout row)
+HINT_COLOR =                QColor(128, 128, 128)  # gray: the range hints beside a popup's boxes
+
 LIMIT_WIDTH = 1.5  # screen pixels
-AC_LOAD_COLOR = QColor(20, 160, 80)  # emerald green: the AC load line (solid) and its label
 AC_LOAD_WIDTH = 2  # screen pixels: as wide as the DC load line (LOAD_LINE_WIDTH)
-LIMIT_HALO_COLOR = QColor(255, 255, 255, 170)  # the pale band under the dashes, so they show on black curves too
 LIMIT_HALO_EXTRA = 2.0  # screen pixels: how much wider the halo is than the line
-GRID_HALO_COLOR = QColor(255, 255, 255, 170)  # the pale layer under the grid tangents and their labels
 GRID_HALO_EXTRA = 2.0  # screen pixels: how much wider than the tangent's line the layer under it is
 GRID_LABEL_HALO_WIDTH = 3.0  # screen pixels: the thickness of the outline behind a grid voltage label's digits
 EVEN_DASH = (4.0, 4.0)  # the dash and the gap of a dashed line, in line widths: equal
-LIMIT_DASH = EVEN_DASH  # (a limit line)
 LABEL_SIZE_FRACTION = 1 / 45  # the text height of every label, as a fraction of the image's smaller side
 LABEL_SIZE_SCALE = 1.0  # the size setting for all labels: 1.0 is the usual size (a later setting per kind of label)
 LABEL_SIZE_LEAST = 10  # image pixels: the least text height of a label, so that it can still be read
-TEXT_LABEL_COLOR = QColor(20, 20, 20)  # the user's own labels and the axis titles: near black
-LABEL_BORDER_COLOR = QColor(0, 0, 0)  # the border some labels have
 LABEL_BORDER_FRACTION = 1 / 15  # its width, as a fraction of the label's text height (so it scales like the text)
 LABEL_BORDER_LEAST = 1.0  # image pixels: its least width
-MARKER_COLOR = QColor(0, 120, 255)
-LOAD_LINE_RGB = (30, 115, 255)  # bright blue
-LOAD_LINE_COLOR = QColor(*LOAD_LINE_RGB)
 LOAD_LINE_WIDTH = 2  # screen pixels
 # While the pointer is on the load line, a soft glow of the same blue shows around it: stacked translucent
 # lines, the widest first. It reaches LOAD_LINE_GLOW_REACH screen pixels beyond each edge of the line.
 LOAD_LINE_GLOW_REACH = 2 * LOAD_LINE_WIDTH
-LOAD_LINE_GLOW_COLOR = QColor(30, 115, 255, 30)  # the load line's blue; 4th value is alpha (0-255), per layer
 LOAD_LINE_GLOW_LAYERS = 8
 LOAD_LINE_GLOW_WIDTHS = tuple(
         LOAD_LINE_WIDTH + 2 * LOAD_LINE_GLOW_REACH * (LOAD_LINE_GLOW_LAYERS - i) / LOAD_LINE_GLOW_LAYERS
         for i in range(LOAD_LINE_GLOW_LAYERS))  # 10 down to 3 pixels
 OPERATING_BAND_WIDTH = 6 * LOAD_LINE_WIDTH  # screen pixels: the part of the load line the operating point is on
-OPERATING_BAND_COLOR = QColor(255, 170, 90, 90)  # a pale orange (the gauge is orange, the load line blue)
-OPERATING_BAND_HALO_COLOR = QColor(255, 255, 255, 110)  # a pale layer under it so that it shows on dark and light scans
 OPERATING_BAND_HALO_EXTRA = 4  # screen pixels wider than the band
 OPERATING_DOT_DIAMETER = 3 * LOAD_LINE_WIDTH  # screen pixels: the operating point (orange; blue while marking)
 OPERATING_DOT_RING_WIDTH = 1.5  # screen pixels: the white ring around the dot while the load line is highlighted
-OPERATING_DOT_RING_COLOR = QColor(255, 255, 255)
 GRID_HIT_PIXELS = 4.0  # how close (screen pixels) the pointer must be to a tangent's line to be on it
 GRID_POPUP_CLEARANCE = 24  # pixels between a picked grid tangent and the popup that asks for its voltage
 GRID_LABEL_PIXELS = 20  # screen pixels: the height of the text of a grid voltage label (the same at any zoom)
 GAUGE_GAP = 12  # screen pixels: the gap in the middle of the tangent gauge, so the curve under it shows
-GAUGE_COLOR = QColor(255, 122, 0)  # orange: the tangent being fitted (not the blue of the load line)
-OPERATING_DOT_COLOR = GAUGE_COLOR  # the operating point's dot, except while grid tangents are marked
 GAUGE_WIDTH = LOAD_LINE_WIDTH  # screen pixels: the tangent gauge's line
 GAUGE_HALO_WIDTH = GAUGE_WIDTH + 2  # screen pixels: the pale band under it, so that it shows on black curves too
-GAUGE_HALO_COLOR = QColor(255, 255, 255, 170)
 GRID_LABEL_GAP = 2  # screen pixels between the end of a tick and its label
 OPERATING_HIT_PIXELS = OPERATING_DOT_DIAMETER / 2 + 4  # pointer distance (screen px) that shows the readout
-LABEL_BACKGROUND_COLORS = {  # behind a label's text (the transparent background has none)
-    Background.OPAQUE: QColor(255, 255, 255),
-    Background.TRANSLUCENT: QColor(255, 255, 255, 170)}
 LABEL_BACKGROUND_PAD = 0.15  # how far the background reaches beyond the text, as a fraction of the font height
 NEAR_LIMIT_PIXELS = 5.0  # how close (screen pixels) the pointer must be to a limit curve / line (the line is thin)
 AXIS_WIDTH = 1.5  # screen pixels: axis lines and ticks
+MARKER_SIZE = 49  # screen pixels across the picked-point circle (odd)
+PICK_CURSOR_SIZE = 127  # screen pixels across the crosshair cursor used while picking points (odd)
+
 # Stacking order of the scene items, lowest first
 Z_IMAGE = 0
 Z_LIMIT = 1  # max power curve, max voltage / current lines
@@ -71,10 +75,14 @@ Z_GRID_LABEL_HALO = 2.95  # the pale outline behind the grid voltage labels
 Z_TEXT = 3  # labels
 Z_GUIDE = 4  # guide lines while picking a point
 Z_MARKER = 5  # the circle with cross-hairs at a picked point
-MARKER_SIZE = 49  # screen pixels across the picked-point circle (odd)
-PICK_CURSOR_SIZE = 127  # screen pixels across the crosshair cursor used while picking points (odd)
+
+HINT_STYLE = f"color: {HINT_COLOR.name()};"  # style sheet of the range hints beside a popup's boxes
+WARNING_STYLE = f"color: {WARNING_COLOR.name()};"  # style sheet of the red warning in a popup and in the status bar
 
 
+# Cosmetic pens are used to draw strokes that have a constant width regardless of any transformations
+# applied to the QPainter they are used with. Drawing a shape with a cosmetic pen ensures that its
+# outline will have the same thickness at different scale factors.
 def cosmetic_pen(color: QColor, width: float) -> QPen:
     """A pen `width` screen pixels wide at any zoom."""
     pen = QPen(color)
@@ -85,14 +93,14 @@ def cosmetic_pen(color: QColor, width: float) -> QPen:
     return pen
 
 
-def flat_pen(color: QColor, width: float) -> QPen:
+def flat_cosmetic_pen(color: QColor, width: float) -> QPen:
     """Like cosmetic_pen, but the ends of the stroke are cut square exactly where it ends."""
     pen = cosmetic_pen(color=color, width=width)
     pen.setCapStyle(Qt.PenCapStyle.FlatCap)
     return pen
 
 
-def dashed_pen(color: QColor, width: float, dash: tuple[float, float] | None = None) -> QPen:
+def dashed_cosmetic_pen(color: QColor, width: float, dash: tuple[float, float] | None = None) -> QPen:
     """A `cosmetic_pen` that draws a dashed line: with the standard dashes, or `dash` = (dash, gap) in line widths."""
     pen = cosmetic_pen(color=color, width=width)
     if dash is None:
@@ -101,8 +109,3 @@ def dashed_pen(color: QColor, width: float, dash: tuple[float, float] | None = N
         pen.setDashPattern(list(dash))
 
     return pen
-
-
-HINT_STYLE = "color: gray;"  # style sheet of the range hints beside a popup's boxes
-WARNING_COLOR = "#b00020"  # red: warnings (a popup, the status bar, a readout row)
-WARNING_STYLE = f"color: {WARNING_COLOR};"  # style sheet of the red warning in a popup and in the status bar

@@ -76,19 +76,18 @@ from .style import (
         AC_LOAD_COLOR,
         AC_LOAD_WIDTH,
         LIMIT_COLOR,
-        EVEN_DASH,
         GRID_HALO_COLOR,
         GRID_HALO_EXTRA,
         GRID_LABEL_HALO_WIDTH,
-        LIMIT_DASH,
+        EVEN_DASH,
         LIMIT_HALO_COLOR,
         LIMIT_HALO_EXTRA,
         LABEL_SIZE_FRACTION,
         LABEL_SIZE_LEAST,
         LABEL_SIZE_SCALE,
         LIMIT_WIDTH,
-        LOAD_LINE_COLOR,
-        LOAD_LINE_GLOW_COLOR,
+        DC_LOAD_COLOR,
+        DC_LOAD_GLOW_COLOR,
         LOAD_LINE_GLOW_WIDTHS,
         LOAD_LINE_WIDTH,
         GAUGE_COLOR,
@@ -102,8 +101,8 @@ from .style import (
         TEXT_LABEL_COLOR,
         Z_TEXT,
         cosmetic_pen,
-        dashed_pen,
-        flat_pen)
+        dashed_cosmetic_pen,
+        flat_cosmetic_pen)
 from ..calc.tube_calc import small_signal
 
 
@@ -249,7 +248,7 @@ class OverlayRenderer:
             labels = grid_labels_forced or line.grid_labels_visible
             dc_shown = hidden_line is not LineKind.DC
             if dc_shown:
-                self._draw_load_line(line=load_line_forced or line.line_visible,
+                self._draw_dc_load_line(line=load_line_forced or line.line_visible,
                                      band=load_line_forced or line.operating_point_visible)
             for tangent_line in tangent_lines(line):
                 if tangent_line.kind is hidden_line:
@@ -406,24 +405,18 @@ class OverlayRenderer:
         """The stroke of an electrical limit line or curve (made by make_child(parent), clipped to the plot): dashes in
         LIMIT_COLOR over a pale halo of the same dashes, LIMIT_HALO_EXTRA wider, so that they show on black curves."""
         halo_width = LIMIT_WIDTH + LIMIT_HALO_EXTRA
-        halo_dash = (LIMIT_DASH[0] * LIMIT_WIDTH / halo_width, LIMIT_DASH[1] * LIMIT_WIDTH / halo_width)  # (the same
+        halo_dash = (EVEN_DASH[0] * LIMIT_WIDTH / halo_width, EVEN_DASH[1] * LIMIT_WIDTH / halo_width)  # (the same
         # lengths in pixels: the dash lengths are in line widths)
-        for color, width, dash, z in (
-                (
-                        LIMIT_HALO_COLOR,
-                        halo_width,
-                        halo_dash,
-                        Z_LIMIT - 0.01),
-                (
-                        LIMIT_COLOR,
-                        LIMIT_WIDTH,
-                        LIMIT_DASH,
-                        Z_LIMIT)):
-            self._add_clipped(
-                    clip=self._plot_clip_polygon(),
-                    z=z,
-                    make_child=make_child,
-                    pen=dashed_pen(color=color, width=width, dash=dash))
+        self._add_clipped(
+            clip=self._plot_clip_polygon(),
+            z=Z_LIMIT - 0.01,
+            make_child=make_child,
+            pen=dashed_cosmetic_pen(color=LIMIT_HALO_COLOR, width=halo_width, dash=halo_dash))
+        self._add_clipped(
+            clip=self._plot_clip_polygon(),
+            z=Z_LIMIT,
+            make_child=make_child,
+            pen=dashed_cosmetic_pen(color=LIMIT_COLOR, width=LIMIT_WIDTH, dash=EVEN_DASH))
 
     def _add_background(self, item: QGraphicsSimpleTextItem, placement: Placement) -> None:
         """Put the background (none for a transparent one) and the border, if the label has one, behind a label's
@@ -492,7 +485,7 @@ class OverlayRenderer:
         Load lines and max power curves are clipped to it."""
         return QPolygonF([QPointF(x, y) for x, y in self._axes().corners()])
 
-    def _draw_load_line(self, line: bool = True, band: bool = True) -> None:
+    def _draw_dc_load_line(self, line: bool = True, band: bool = True) -> None:
         """Draw the DC load line (with `line`), clipped to the plot rectangle, and its label (by the line, lifted clear
         of where grid tangents will go: `_label_lift`; no line, no label), and (with `band`) the band where the
         operating point will be."""
@@ -508,7 +501,7 @@ class OverlayRenderer:
                         clip=self._plot_clip_polygon(),
                         z=Z_LOAD_LINE_GLOW,
                         make_child=lambda parent: QGraphicsLineItem(QLineF(p1, p2), parent),
-                        pen=cosmetic_pen(color=LOAD_LINE_GLOW_COLOR, width=width))
+                        pen=cosmetic_pen(color=DC_LOAD_GLOW_COLOR, width=width))
         span = possible_span(ll)
         if band and span is not None:  # the operating point will be on this part: a wide pale stroke
             band_start = QPointF(*a.to_image(volts=span.low, ma=ll.current_at(span.low)))
@@ -519,7 +512,7 @@ class OverlayRenderer:
                         clip=self._plot_clip_polygon(),
                         z=Z_LOAD_LINE_GLOW,
                         make_child=lambda parent: QGraphicsLineItem(QLineF(band_start, band_end), parent),
-                        pen=flat_pen(color=color, width=width))
+                        pen=flat_cosmetic_pen(color=color, width=width))
         if not line:
             return
 
@@ -527,7 +520,7 @@ class OverlayRenderer:
                 clip=self._plot_clip_polygon(),
                 z=Z_LINE,
                 make_child=lambda parent: QGraphicsLineItem(QLineF(p1, p2), parent),
-                pen=cosmetic_pen(color=LOAD_LINE_COLOR, width=LOAD_LINE_WIDTH))
+                pen=cosmetic_pen(color=DC_LOAD_COLOR, width=LOAD_LINE_WIDTH))
 
         # Label (not clipped to the plot rectangle; only kept on the image). The visible part of
         # the line is found in data units, where the plot rectangle is upright.
@@ -548,7 +541,7 @@ class OverlayRenderer:
             # just above and to the right of the midpoint of the visible part of the line
             self._overlay_label(
                     text=resistor_tag(ll),
-                    color=LOAD_LINE_COLOR,
+                    color=DC_LOAD_COLOR,
                     position=lambda br: (
                             (q1[0] + q2[0]) / 2 + pad + lift[0],
                             (q1[1] + q2[1]) / 2 - pad - br.height() + lift[1]),
@@ -558,7 +551,7 @@ class OverlayRenderer:
             # above the right-hand end of the line
             self._overlay_label(
                     text=STR.LOAD_LINE_TAG_CURRENT.format(current=STR.milliamps(ll.current_mA)),
-                    color=LOAD_LINE_COLOR,
+                    color=DC_LOAD_COLOR,
                     position=lambda br: (
                             q2[0] - br.width() - pad + lift[0],
                             q2[1] - pad - br.height() + lift[1]),
@@ -620,7 +613,7 @@ class OverlayRenderer:
 
         assert self.image is not None
         length = tangent_length(self.image.height())
-        color = AC_LOAD_COLOR if line.kind is LineKind.AC else LOAD_LINE_COLOR
+        color = AC_LOAD_COLOR if line.kind is LineKind.AC else DC_LOAD_COLOR
         for point in line.tangents() if tangents else []:
             at = QPointF(*a.to_image(volts=point.plate_V, ma=line.current_at(point.plate_V)))
             ux, uy = tangent_direction(axes=a, slope_mA_per_V=point.slope_mA_per_V)
@@ -664,7 +657,7 @@ class OverlayRenderer:
                 at=at,
                 direction=(ux, uy),
                 length=length,
-                color=LOAD_LINE_COLOR,
+                color=DC_LOAD_COLOR,
                 dashed=True)
         if labels:
             tilt, ends_at_anchor = label_style((ux, uy))
@@ -694,7 +687,7 @@ class OverlayRenderer:
                         side * far * uy)
                 arm.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
                 if color == GAUGE_COLOR and not gauge.adjusted:
-                    arm.setPen(dashed_pen(color=color, width=width, dash=EVEN_DASH))  # (a first guess: dashed)
+                    arm.setPen(dashed_cosmetic_pen(color=color, width=width, dash=EVEN_DASH))  # (a first guess: dashed)
                 else:
                     arm.setPen(cosmetic_pen(color=color, width=width))
                 arm.setPos(at)
@@ -721,7 +714,7 @@ class OverlayRenderer:
                     half * direction[1])
             width = LOAD_LINE_WIDTH + extra
             if dashed:
-                tick.setPen(dashed_pen(color=layer_color, width=width, dash=EVEN_DASH))
+                tick.setPen(dashed_cosmetic_pen(color=layer_color, width=width, dash=EVEN_DASH))
             else:
                 tick.setPen(cosmetic_pen(color=layer_color, width=width))
             tick.setPos(at)
@@ -736,7 +729,7 @@ class OverlayRenderer:
             outward: Point,  # from the middle of the tangent to its upper end
             tilt: float,  # degrees counterclockwise
             ends_at_anchor: bool,
-            color: QColor = LOAD_LINE_COLOR) -> None:
+            color: QColor = DC_LOAD_COLOR) -> None:
         """One grid voltage label, past the upper end `at` of a tangent."""
         font = label_font(GRID_LABEL_PIXELS)
         for brush_color, outline, z in ((GRID_HALO_COLOR, GRID_LABEL_HALO_WIDTH, Z_GRID_LABEL_HALO),
@@ -779,7 +772,7 @@ class OverlayRenderer:
         else:
             dot.setPen(QPen(Qt.PenStyle.NoPen))
 
-        dot.setBrush(QBrush(LOAD_LINE_COLOR if marking else OPERATING_DOT_COLOR))
+        dot.setBrush(QBrush(DC_LOAD_COLOR if marking else OPERATING_DOT_COLOR))
         dot.setZValue(Z_OPERATING_POINT)
         self.scene.addItem(dot)
         self._items.append(dot)
