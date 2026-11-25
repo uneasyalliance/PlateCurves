@@ -28,43 +28,46 @@ from PySide6.QtWidgets import (
         QMessageBox)
 
 from .. import strings as STR
+
 from ..core import grid_rules
 from ..core.constants import VERSION, WINDOW_FRAME_HEIGHT
 from ..core.data_paths import existing_folder
-from .dialogs import ChoiceNumber, ask_anyway, ask_choice, show_help_table
 from ..core.document import Document
 from ..core.electrical_limits import ElectricalLimit
+from ..core.geometry import default_window_size
+from ..core.graph_type import GraphType
+from ..core.aliases import Point
+from ..core.activity import Activity
+from ..core.mode_id import ModeId
 from ..core.filekinds import (
         GRAPH_FILE,
         IMAGE_FILE,
         TEMPLATE_FILE,
         FileKind,
         kind_for_path)
-from .files import (
-        ask_save_path,
-        load_image_document,
-        load_saved_document,
-        report_display_error,
-        write_document)
-from ..core.geometry import default_window_size
+
 from ..presentation.graph_data import graph_data_groups, readout_info, readout_warnings, warning_summary
-from ..core.graph_type import GraphType
-from .graph_view import GraphView
 from ..presentation.help_text import keyboard_help_rows, mouse_help_rows
-from ..core.aliases import Point
-from ..core.activity import Activity
 from ..presentation.idle_hint import IDLE_HINTS, idle_hint
+
+from .graph_view import GraphView
 from .tools.axis_tool import all_prompts
 from .tools.label_drag import LabelDrag
 from .tools.operating_drag import OperatingDrag
-from .menus import AppMenus, add_entries, qt_key_sequence
-from ..core.mode_id import ModeId
 from .tools.modes import EmptyMode, mode_for
+from .menus import AppMenus, add_entries, qt_key_sequence
 from .overlay import OverlayRenderer
 from .recent import RecentFiles
 from .grid_panel import GridPanel
 from .side_panel import SIDE_PANEL_WIDTH, SidePanel, with_side_panel
 from .style import WARNING_STYLE, Z_IMAGE
+from .dialogs import ChoiceNumber, ask_anyway, ask_choice, show_help_table
+from .files import (
+    ask_save_path,
+    load_image_document,
+    load_saved_document,
+    report_display_error,
+    write_document)
 
 MIN_GRAPH_WIDTH = 400  # narrowest the graph area can get when the window is made narrower
 NEW_WINDOW_OFFSET = 30  # screen pixels a new window is moved right and down from the one it was made from

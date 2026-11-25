@@ -65,6 +65,7 @@ def clip_segment(
         bottom: float) -> Line | None:
     """Liang-Barsky: the part of segment (x1,y1)-(x2,y2) inside the rectangle, as
     (x1, y1, x2, y2), or None if none of it is inside."""
+
     dx, dy = x2 - x1, y2 - y1
     t0, t1 = 0.0, 1.0
     for p, q in (
@@ -88,6 +89,7 @@ def clip_segment(
                 return None
 
             t1 = min(t1, r)
+
     return Line(x1=x1 + t0 * dx,
                 y1=y1 + t0 * dy,
                 x2=x1 + t1 * dx,

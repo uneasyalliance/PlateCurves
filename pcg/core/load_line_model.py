@@ -34,6 +34,8 @@ class LoadLine:
     `LoadLine.resistor(...)` or `LoadLine.constant_current(...)`; `kind` says which values are used
     ("resistor": ra_kohm, b_plus_V and optionally rk_kohm; "current": current_mA).
 
+    Also may contain an AC load line (an operating point must be present on the DC load line first)
+
     A resistor line with a cathode resistor (rk_kohm above zero) runs from (0 V, B+/(Ra + Rk)) to (B+ V, 0 mA) in
     plate-to-cathode volts. Its operating point is not chosen but calculated where the grid voltage is -Ib * Rk (see
     `operating_V`); a line without one has a chosen operating point, as before.
@@ -92,8 +94,9 @@ class LoadLine:
         return self.ac_load is not None
 
     def operating_V(self) -> float | None:
-        """The plate voltage of the operating point (None if there is none): the chosen one, or for a line with a
-        cathode resistor the one where -Ec = Rk * Ib between the grid tangents (None until they allow it)."""
+        """The plate voltage of the operating point (None if there is none): for a line with a
+        cathode resistor the one where -Ec = Rk * Ib between the grid tangents (None until they allow it).
+        or for a user chosen operating point, the voltage of the point chosen."""
         if self.has_cathode_resistor():
             return bias_plate_V(self)
 
@@ -160,11 +163,11 @@ class LoadLine:
         """The plate current (mA) of the AC load line at this plate voltage (None without an AC load or operating
         point)."""
         rac = self.ac_rac_kohm()
-        operating = self.operating_V()
-        if rac is None or operating is None:
+        operating_v = self.operating_V()
+        if rac is None or operating_v is None:
             return None
 
-        return self.current_at(operating) - (plate_V - operating) / rac
+        return self.current_at(operating_v) - (plate_V - operating_v) / rac
 
     def ac_data_ends(self, axes: AxisCalibration, plate_V: float | None = None) -> Segment | None:
         """Endpoints (volts, mA) of the AC load line across the whole plot, before it is clipped (None unless there is

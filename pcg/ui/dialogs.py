@@ -335,19 +335,24 @@ def ask_numbers_or_extra(
             used_extra[0] = False  # (the numbers were refused: the popup stays)
 
     dlg, form = new_popup(parent=parent, title=title, note=note)
+
     edits = []
     for field in fields:
         edit = number_edit(field.text)
         edit.setMinimumWidth(180)
         form.addRow(field.label, edit)
         edits.append(edit)
+
     toggle_box: QCheckBox | None = None
     if toggle is not None:
         toggle_box = QCheckBox(toggle)
         toggle_box.setChecked(toggled)
         form.addRow(toggle_box)
+
     buttons, warning = add_footer(dlg=dlg, form=form, with_warning=check is not None)
+    buttons.accepted.connect(on_accept)
     ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
+
     extra = None
     if extra_button is not None:
         extra = buttons.addButton(extra_button, QDialogButtonBox.ButtonRole.ActionRole)
@@ -360,7 +365,6 @@ def ask_numbers_or_extra(
         toggle_box.toggled.connect(lambda _checked: on_toggle())
         edits[0].setEnabled(not toggled)
     show_warning()
-    buttons.accepted.connect(on_accept)
     if extra is not None:
         extra.clicked.connect(on_extra)
     edits[0].setFocus()
@@ -509,6 +513,7 @@ def ask_optional_numbers(
         edit.setMinimumWidth(180)
         form.addRow(field.label, edit)
         edits.append(edit)
+
     buttons, _ = add_footer(dlg=dlg, form=form, with_warning=False)
     result: list[float | None] = []
     buttons.accepted.connect(on_accept)
@@ -587,15 +592,18 @@ def ask_choice(
     edit = number_edit()
     number_row = QWidget()
     if number is not None:
-        row = QHBoxLayout(number_row)
-        row.setContentsMargins(0, 0, 0, 0)
+        edit.setMinimumWidth(100)
+
         hint = QLabel(number.hint)
         hint.setStyleSheet(HINT_STYLE)
-        edit.setMinimumWidth(100)
+
+        row = QHBoxLayout(number_row)
+        row.setContentsMargins(0, 0, 0, 0)
         row.addWidget(QLabel(number.label))
         row.addWidget(edit)
         row.addWidget(hint)
         row.addStretch(1)
+
         form.addRow(number_row)
 
     number_row.hide()
@@ -649,10 +657,13 @@ def ask_anyway(
 
 def show_help_table(parent: QWidget, title: str, rows: Sequence[HelpRow | HelpHeading]) -> None:
     """A small popup with the rows in two columns; Esc (or OK) closes it."""
+
     dialog = QDialog(parent)
     dialog.setWindowTitle(title)
+
     table = QGridLayout()  # unlabeled columns: the key or mouse action, then what it does
     table.setHorizontalSpacing(24)
+
     for row, line in enumerate(rows):
         heading = QLabel(line.text if isinstance(line, HelpHeading) else line.action)
         heading.setTextFormat(Qt.TextFormat.PlainText)
@@ -660,21 +671,21 @@ def show_help_table(parent: QWidget, title: str, rows: Sequence[HelpRow | HelpHe
             font = heading.font()
             font.setBold(True)
             heading.setFont(font)
-            table.addWidget(
-                    heading,
-                    row,
-                    0,
-                    1,
-                    2)
+            table.addWidget(heading, row, 0, 1, 2)
             continue
+
         description = QLabel(line.does)
         description.setTextFormat(Qt.TextFormat.PlainText)
         table.addWidget(heading, row, 0)
         table.addWidget(description, row, 1)
+
     table.setColumnStretch(1, 1)
+
     buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok)
     buttons.accepted.connect(dialog.accept)
+
     layout = QVBoxLayout(dialog)
     layout.addLayout(table)
     layout.addWidget(buttons)
+
     dialog.exec()

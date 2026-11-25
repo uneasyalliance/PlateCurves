@@ -36,17 +36,20 @@ class Parameter(Enum):
     GRID_VOLTAGE = "Ec"
 
 
+# TODO give this a more descriptive name
 def available(line: LoadLine | None) -> bool:
     """True if the line has enough grid tangents to set an operating point by a parameter (and some of the line
     has a negative grid voltage)."""
     return line is not None and len(_usable(line)) >= MIN_TANGENTS and _ordered(line)[-1].grid_V < 0
 
 
+# TODO give this a more descriptive name
 def _usable(line: LoadLine) -> list[GridTangent]:
     """The grid tangents to calculate from: none if their grid voltages are out of order (see grid_rules)."""
     return line.grid_tangents if grid_ordered(line.grid_tangents) else []
 
 
+# TODO give this a more descriptive name
 def _ordered(line: LoadLine) -> list[GridTangent]:
     return sorted(_usable(line), key=lambda tangent: tangent.plate_V)
 
@@ -74,6 +77,7 @@ def first_allowed_V(line: LoadLine | None) -> float | None:
     return zero + ZERO_GRID_MARGIN_V
 
 
+# TODO give this a more descriptive name
 def refused(line: LoadLine | None, plate_V: float) -> bool:
     """True if an operating point at this plate voltage is not allowed (its grid voltage would not be negative, or
     too near zero volts)."""
@@ -81,6 +85,7 @@ def refused(line: LoadLine | None, plate_V: float) -> bool:
     return lowest is not None and plate_V < lowest
 
 
+# TODO give this a more descriptive name, what is being returned?
 def nearest_allowed(line: LoadLine | None, plate_V: float) -> float:
     """The plate voltage itself, or if it is refused the lowest one that is allowed."""
     lowest = first_allowed_V(line)
@@ -143,6 +148,7 @@ def value_range(line: LoadLine, parameter: Parameter) -> Span | None:
     return Span(low=low, high=high)
 
 
+# TODO more descriptive name, what is being returned?
 def _from_grid_voltage(line: LoadLine, grid_V: float) -> float | None:
     ordered = _ordered(line)
     for first, second in zip(ordered, ordered[1:]):
@@ -153,6 +159,7 @@ def _from_grid_voltage(line: LoadLine, grid_V: float) -> float | None:
     return None
 
 
+# TODO more descriptive name, what is being returned?
 def _from_cathode_resistor(line: LoadLine, rk_kohm: float) -> float | None:
     """Solve -Ec(Eb) = Rk Ib(Eb) segment by segment: both sides are straight lines of Eb within a segment."""
     ordered = _ordered(line)
@@ -208,6 +215,7 @@ def rk_too_small(line: LoadLine) -> bool:
     return span is not None and line.rk_kohm < span.low
 
 
+# TODO more descriptive name, what is being returned in the Span
 def possible_span(line: LoadLine) -> Span | None:
     """Where the operating point of a line with a cathode resistor must be while it can't be calculated yet: the
     lowest and highest plate voltage it can have, from the grid tangents so far; the whole line before there is a

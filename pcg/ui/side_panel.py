@@ -100,11 +100,8 @@ class SidePanel(QWidget):
 
         readout_body = QWidget()
         readout_layout = QVBoxLayout(readout_body)
-        readout_layout.setContentsMargins(
-                SECTION_MARGIN,
-                SECTION_MARGIN,
-                SECTION_MARGIN,
-                SECTION_MARGIN)
+        readout_layout.setContentsMargins(SECTION_MARGIN, SECTION_MARGIN, SECTION_MARGIN, SECTION_MARGIN)
+
         self._readout_layout = readout_layout
         self._groups: Groups = []
         self._info: Info = {}
@@ -114,17 +111,15 @@ class SidePanel(QWidget):
 
         self._instructions_body = QWidget()
         self._instructions = QVBoxLayout(self._instructions_body)
-        self._instructions.setContentsMargins(
-                SECTION_MARGIN,
-                SECTION_MARGIN,
-                SECTION_MARGIN,
-                SECTION_MARGIN)
+        self._instructions.setContentsMargins(SECTION_MARGIN, SECTION_MARGIN, SECTION_MARGIN, SECTION_MARGIN)
+
         self._prompt = QLabel()
         self._prompt.setObjectName("prompt")
         self._prompt.setWordWrap(True)
         self._prompt.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         self._prompt.hide()
         self._instructions.addWidget(self._prompt)
+
         self._hint = QLabel()  # what to do next, shown while no tool prompts for anything
         self._hint.setObjectName("prompt")
         self._hint.setWordWrap(True)
@@ -195,17 +190,22 @@ class SidePanel(QWidget):
             bold = QFont(heading_label.font())
             bold.setBold(True)
             heading_label.setFont(bold)
+
             group = QWidget()  # heading and table together, so the space between them is its own
             group.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)  # (the panel's width rules)
+
             stack = QVBoxLayout(group)
             stack.setContentsMargins(0, 0, 0, 0)
             stack.setSpacing(ROW_SPACING)
             stack.addWidget(heading_label)
+
             table = QWidget()
             table.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+
             rows_layout = QVBoxLayout(table)
             rows_layout.setContentsMargins(0, 0, 0, 0)
             rows_layout.setSpacing(ROW_SPACING)
+
             cells = []
             for name, value in rows:
                 # Each row is laid out by itself (name left, value right, the icon's place at the edge), so a long
@@ -213,6 +213,7 @@ class SidePanel(QWidget):
                 row = QHBoxLayout()
                 row.setContentsMargins(0, 0, 0, 0)
                 row.setSpacing(12)
+
                 name_label = QLabel(name)
                 value_label = QLabel(value)
                 for cell in (name_label, value_label):
@@ -220,9 +221,10 @@ class SidePanel(QWidget):
                     cell.setTextFormat(Qt.TextFormat.PlainText)
                 name_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
                 name_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-                value_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                 row.addWidget(name_label, 1)
+                value_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                 row.addWidget(value_label)
+
                 if name in info:
                     icon = InfoIcon(name=name, text=info[name])
                     row.addWidget(icon)
@@ -239,6 +241,7 @@ class SidePanel(QWidget):
             stack.addWidget(table)
             layout.addWidget(group)
             self._tables.append(TableLabels(heading=heading_label, rows=cells))
+
         layout.addStretch(1)
 
     def _same_rows(self, groups: Groups, info: Info) -> bool:

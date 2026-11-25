@@ -100,6 +100,7 @@ class AppMenus:
         mb = w.menuBar()
 
         self._file_menu = file_menu = mb.addMenu(STR.MENU_FILE)
+
         self._open_acts: list[QAction] = []  # disabled while grid tangents are marked
         self._open_acts.append(self._add(
                 menu=file_menu,
@@ -113,6 +114,7 @@ class AppMenus:
                     slot=partial(w.open_file, kind=kind),
                     shortcut=kind.shortcut)
             self._open_acts.append(open_act)
+
         self._recent_menu = file_menu.addMenu(STR.MENU_OPEN_RECENT)
         self._save_act = self._add(
                 menu=file_menu,
@@ -156,6 +158,7 @@ class AppMenus:
                 menu=self._load_line_menu,
                 text=STR.MENU_DRAW_CONSTANT_CURRENT,
                 slot=w.draw_constant_current_load_line)
+
         # Same idea as "Define axes": a plain disabled item stands in for the submenu when
         # drawing isn't available.
         self._draw_off_act = QAction(STR.MENU_DRAW_LOAD_LINE, w)

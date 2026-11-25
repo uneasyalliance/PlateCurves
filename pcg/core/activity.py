@@ -43,13 +43,17 @@ class AllowedOperations:
 
 def allowed_operations(doc: Document, image_open: bool, activity: Activity) -> AllowedOperations:
     """The rules, from what the document has and what is underway."""
+
     idle = image_open and activity is Activity.IDLE
     has_axes = doc.axes is not None
     has_line = doc.load_line is not None
     line = doc.load_line
-    has_tangents = line is not None and (
-            bool(line.grid_tangents) or (line.ac_load is not None and bool(line.ac_load.grid_tangents)))
+    has_tangents = (line is not None
+                    and (bool(line.grid_tangents)
+                         or (line.ac_load is not None
+                             and bool(line.ac_load.grid_tangents))))
     editable = idle and has_axes
+
     return AllowedOperations(
             open_files=activity is Activity.IDLE,
             save=editable,
