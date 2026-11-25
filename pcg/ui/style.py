@@ -42,7 +42,6 @@ OPERATING_BAND_HALO_EXTRA = 4  # screen pixels wider than the band
 OPERATING_DOT_DIAMETER = 3 * LOAD_LINE_WIDTH  # screen pixels: the operating point (orange; blue while marking)
 OPERATING_DOT_RING_WIDTH = 1.5  # screen pixels: the white ring around the dot while the load line is highlighted
 OPERATING_DOT_RING_COLOR = QColor(255, 255, 255)
-GRID_MIN_SPACING = 1.5 * OPERATING_DOT_DIAMETER  # screen pixels: no two tangents nearer than this on the load line
 GRID_HIT_PIXELS = 4.0  # how close (screen pixels) the pointer must be to a tangent's line to be on it
 GRID_POPUP_CLEARANCE = 24  # pixels between a picked grid tangent and the popup that asks for its voltage
 GRID_LABEL_PIXELS = 20  # screen pixels: the height of the text of a grid voltage label (the same at any zoom)

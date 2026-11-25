@@ -20,7 +20,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
 
 ## Sessions and menus
 - Menu bar rule: Load Line shows "Mark ... grid voltage tangents..." only while the line has none and "Remove ... grid voltage tangents" only while it has some (`MenuState.has_grid_tangents` / `has_ac_grid_tangents`); changing them is remove and mark again (see `docs/modes_and_menus.md`).
-- Load Line > "Mark grid tangents..." (a load line exists) becomes "Done marking grid tangents" while marking. Marking picks points left to right, at least `GRID_MIN_SPACING` apart on the screen. Each accept opens
+- Load Line > "Mark grid tangents..." (a load line exists) becomes "Done marking grid tangents" while marking. Marking picks points left to right, at least `GRID_MIN_SPACING` (1 screen pixel, `grid_tool.py`) apart on the screen. Each accept opens
   a popup up and to the right of the point (empty box for the first two points, then the last step is pre-filled;
   buttons OK, "Done selecting grid tangents", Cancel). Ctrl/Cmd + Enter or Done keeps the session's points (a new session replaces the old points) and the view zooms smoothly back to the whole image (`host.animate_to_fit()`, at the end of `GridTool.finish()`: the DC and the AC load line alike; Cancel, moving and adding leave the zoom alone).
   The requirement (user's rule, `grid_rules`): calculations need at least `MIN_TANGENTS` = 2 grid voltage tangents with
@@ -144,7 +144,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   (`handle_enter`, from `MainWindow.keyPressEvent`) work a session; `reset()` (scene cleared, mode exited, window
   closing) drops it quietly, restoring the earlier points. The popup is `dialogs.ask_numbers_or_extra` (`ask_numbers`
   is a wrapper) with the extra button "Done selecting grid tangents"; screen spacing is checked in viewport pixels
-  (`GRID_MIN_SPACING`, 1.5 x the operating dot); right-clicking a tangent hits its line (within `GRID_HIT_PIXELS` = 4), same-place with `grid_rules.same_place`. The panel is created on first use (`make_panel`).
+  (`GRID_MIN_SPACING` = 1 screen pixel, in `grid_tool.py`); right-clicking a tangent hits its line (within `GRID_HIT_PIXELS` = 4), same-place with `grid_rules.same_place`. The panel is created on first use (`make_panel`).
 
 ## AC load line
 The AC load line (`docs/operating_point.md`) can have grid voltage tangents of its own, marked and handled like the DC

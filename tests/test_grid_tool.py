@@ -48,6 +48,14 @@ def at(volts):
     return cal.to_image(volts=volts, ma=(300.0 - volts) / 2.0)
 
 
+def volts_for(pixels):
+    """The plate voltage difference that is this many screen pixels along the load line."""
+    return pixels / math.hypot(*(a - b for a, b in zip(at(300.0), at(100.0)))) * 200.0
+
+
+TOO_NEAR = volts_for(gt.GRID_MIN_SPACING / 2)  # (nearer than the least spacing)
+
+
 def make(points=(), labels_shown=True, operating=None):
     line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
     line.grid_tangents = [GridTangent(grid_V=g, plate_V=v, slope_mA_per_V=0.25) for g, v in points]
@@ -201,7 +209,7 @@ check(warnings[-1] == (STR.GRID_POPUP_TITLE, STR.GRID_WARN_NOT_TURNED, STR.GRID_
       and len(asked) == n, "a carried angle is not enough: the warning, and Keep adjusting stores nothing")
 click(h, 120.0)
 check(notices[-1] == (STR.GRID_POPUP_TITLE, STR.GRID_RIGHT_OF_LAST) and len(asked) == n, "left of the last point")
-click(h, 252.0)
+click(h, 250.0 + TOO_NEAR)
 check(notices[-1] == (STR.GRID_POPUP_TITLE, STR.GRID_TOO_CLOSE) and len(asked) == n, "too close")
 answers[:] = [None]
 click(h, 300.0)
@@ -329,9 +337,9 @@ click(h, 90.0)  # (the line leaves the plot at 100 V, so this snaps onto the pre
 check(notices[-1][1] in (STR.GRID_BETWEEN_NEIGHBOURS, STR.GRID_SAME_PLACE), "beyond the previous point")
 click(h, 200.0)
 check(notices[-1][1] == STR.GRID_SAME_PLACE, "on the next point")
-click(h, 198.0)
+click(h, 200.0 - TOO_NEAR)
 check(notices[-1][1] == STR.GRID_TOO_CLOSE, "too close to the next point")
-click(h, 105.0)
+click(h, 100.0 + TOO_NEAR)
 check(notices[-1][1] == STR.GRID_TOO_CLOSE, "too close to the previous point")
 click(h, 170.0)
 check(not h.panels[0].shown, "the panel goes when the move is done")
@@ -525,7 +533,7 @@ check(not h.panels[0].shown, "and the panel goes")
 tool.start_add(at(260.0))
 click(h, 150.0)
 check(notices[-1][1] == STR.GRID_SAME_PLACE, "same place")
-click(h, 152.0)
+click(h, 150.0 + TOO_NEAR)
 check(notices[-1][1] == STR.GRID_TOO_CLOSE, "too close")
 tool.cancel()
 tool.start_adjust(1)
@@ -703,7 +711,7 @@ check(tool.adjust_warning() is None, "turned and moved")
 tool.rotate(0.5)
 slide_to(h, 285.0)
 tool.rotate(1.0)
-click(h, 290.0)
+click(h, high - TOO_NEAR)  # (so that the pin, at the right end, is too near it)
 check(tool.center == high, "never beyond the right end")
 check(tool.position_problem() == STR.GRID_TOO_CLOSE, "too close")
 n, shown = len(grid(h)), len(notices)

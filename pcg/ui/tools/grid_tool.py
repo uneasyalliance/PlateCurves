@@ -45,7 +45,7 @@ from ...core.grid_tangent import GridTangent
 from ...core.tangent_line import LineKind, TangentLine, tangent_lines
 from .load_line_tool import LoadLineTool
 from ...calc.grid_geometry import tangent_direction, tangent_length
-from ..style import GRID_HIT_PIXELS, GRID_MIN_SPACING, GRID_POPUP_CLEARANCE
+from ..style import GRID_HIT_PIXELS, GRID_POPUP_CLEARANCE
 
 if TYPE_CHECKING:
     from ..main_window import MainWindow
@@ -60,7 +60,8 @@ TURN = "rotate"
 FIRST_GUESS = 0.05  # the first pin of a marking session starts this far along the visible load line (fraction) ...
 FIRST_GAP = 0.075  # ... the second this much (fraction of the visible line) to the right of the first ...
 GAP_SHRINK = 0.9  # ... and each later one this many times the last gap to the right of the last (curves bunch up)
-MIN_GAP_PIXELS = GRID_MIN_SPACING + 2.0  # but never nearer than this to the last (screen pixels)
+GRID_MIN_SPACING = 1  # screen pixels: no two tangents nearer than this on the load line
+MIN_GAP_PIXELS = 11.0  # but a point placed for the user is never nearer than this to the last (screen pixels)
 
 
 StepHandler = Callable[[str, int, bool], None]  # (kind "slide" or "rotate", direction +1 / -1, Shift held)
