@@ -623,22 +623,33 @@ READOUT_INFO_Zout_CONSTANT = (
 READOUT_SMALL_SIGNAL_GAIN = "Small-signal gain"
 READOUT_INFO_SMALL_SIGNAL_GAIN = (
         "The voltage gain for small signals around the operating point, unloaded: nothing is connected to the "
-        "output but the load line's own resistor. The minus sign means the stage inverts.\n"
+        "output but the load line's own resistor. It is per volt of {sym_grid_V}, the grid voltage measured from the "
+        "cathode. A cathode resistor that is not bypassed makes the stage's input larger than {sym_grid_V} (see "
+        "Maximum input, and the large-signal gain of the distortion estimate), so the gain from the input is smaller "
+        "than this. The minus sign means the stage inverts.\n"
         f"A = -{{sym_gm}} {_U_TIMES} {{sym_output_Z}} (= -{{sym_mu}} {_U_TIMES} {{sym_external_R}} / "
         "({sym_internal_R} + {sym_external_R}))")
 READOUT_INFO_SMALL_SIGNAL_GAIN_NUMBERS = f"A = -{{gm_after}} {_U_TIMES} {{zout}} = {{gain}}"
 READOUT_INFO_SMALL_SIGNAL_GAIN_PENTODE = (
         "The voltage gain for small signals around the operating point, unloaded: nothing is connected to the "
         "output but the load line's own resistor. For a pentode the usual approximation, which takes the {anode} "
-        "resistance as very large. The minus sign means the stage inverts.\n"
+        "resistance as very large. It is per volt of {sym_grid_V}, the grid voltage measured from the cathode; a "
+        "cathode resistor that is not bypassed makes the stage's input larger than that, so the gain from the input "
+        "is smaller than this. The minus sign means the stage inverts.\n"
         f"A = -{{sym_gm}} {_U_TIMES} {{sym_external_R}}")
 READOUT_INFO_SMALL_SIGNAL_GAIN_PENTODE_NUMBERS = f"A = -{{gm_after}} {_U_TIMES} {{ra}} = {{gain}}"
 
 READOUT_SWING_GAIN = "Swing gain"
 READOUT_INFO_SWING_GAIN = (
-        "The voltage gain over the swing between the two curves, read from where the load line crosses each of them "
-        "(the tangents' slopes are not used). It should be close to the small-signal gain; a large difference means "
-        "a badly placed tangent or strongly curved characteristics.\n"
+        "The voltage gain over the swing between the two curves, read from where the DC load line crosses each of "
+        "them (the tangents' slopes are not used). It should be close to the small-signal gain; a large difference "
+        "means a badly placed tangent or strongly curved characteristics.\n"
+        "A = ({sym_anode_V}2 - {sym_anode_V}1) / ({sym_grid_V}2 - {sym_grid_V}1)")
+READOUT_INFO_SWING_GAIN_AC = (
+        "The voltage gain over the swing between the two curves, read from where the AC load line crosses each of "
+        "them (the tangents' slopes are not used). These tangents are on that line, so it should be close to the "
+        "loaded gain rather than the small-signal gain; a large difference means a badly placed tangent or strongly "
+        "curved characteristics.\n"
         "A = ({sym_anode_V}2 - {sym_anode_V}1) / ({sym_grid_V}2 - {sym_grid_V}1)")
 READOUT_INFO_SWING_GAIN_NUMBERS = "A = ({eb_second} - {eb_first}) / ({ec_second} - {ec_first_after}) = {gain}"
 
@@ -697,6 +708,10 @@ READOUT_INFO_AC_GAIN = (
         "in place of {sym_external_R} alone. Only available when the unloaded gain is.\n"
         f"A = -{{sym_gm}} {_U_TIMES} ({{sym_internal_R}} in parallel with R)")
 READOUT_INFO_AC_GAIN_NUMBERS = f"A = -{{gm}} {_U_TIMES} ({{rp}} in parallel with {{r}}) = {{gain}}"
+READOUT_INFO_AC_GAIN_CURRENT = (
+        "The small-signal gain with the AC load: a constant current load line has no {sym_external_R}, so the "
+        "{anode} sees R = {sym_load_R} alone. Only available when the unloaded gain is.\n"
+        f"A = -{{sym_gm}} {_U_TIMES} ({{sym_internal_R}} in parallel with R)")
 READOUT_INFO_AC_GAIN_UNBYPASSED = (
         "The small-signal gain with the AC load and an {sym_cathode_R} that is not bypassed: the {anode} sees R = "
         "{sym_external_R} in parallel "
@@ -710,6 +725,11 @@ READOUT_INFO_AC_GAIN_PENTODE = (
         "very large): the {anode} sees R = {sym_external_R} in parallel with {sym_load_R}.\n"
         f"A = -{{sym_gm}} {_U_TIMES} R")
 READOUT_INFO_AC_GAIN_PENTODE_NUMBERS = f"A = -{{gm}} {_U_TIMES} {{r}} = {{gain}}"
+READOUT_INFO_AC_GAIN_PENTODE_CURRENT = (
+        "The small-signal gain with the AC load, for a pentode the usual approximation (the {anode} resistance taken "
+        "as very large): a constant current load line has no {sym_external_R}, so the {anode} sees "
+        "R = {sym_load_R} alone.\n"
+        f"A = -{{sym_gm}} {_U_TIMES} R")
 READOUT_INFO_AC_GAIN_PENTODE_UNBYPASSED = (
         "The small-signal gain with the AC load, for a pentode the usual approximation (the {anode} resistance taken "
         "as "
@@ -808,8 +828,10 @@ READOUT_INFO_DIST_OUTPUT = (
         "RMS value. It comes from the curve fitted through the grid voltage tangents.\n{source}")
 READOUT_INFO_DIST_GAIN = (
         "The gain at this level: the peak of the fundamental at the output over the peak at the input (a minus sign: "
-        "the stage inverts). For a small level it is near the small-signal gain; it changes as the signal uses more "
-        "of the curve.\nA = output / input")
+        "the stage inverts). It changes as the signal uses more of the curve. The input is the stage's input, which "
+        "includes the voltage across a cathode resistor that is not bypassed: with such a resistor this gain stays "
+        "below the small-signal gain however small the level; without one a small level brings the two together.\n"
+        "A = output / input")
 READOUT_INFO_DIST_GAIN_NUMBERS = "A = {output} / {input} = {gain}"
 READOUT_INFO_DIST_HARMONIC = (
         "The {name} at the output as a part of the fundamental, estimated from a polynomial of degree "

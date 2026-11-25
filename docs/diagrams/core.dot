@@ -16,7 +16,7 @@ label="core (data, rules, files; no Qt)"; style="rounded,filled"; fillcolor="whi
 "core.file_validation" [label="file_validation\n422", fillcolor="#d6e9c6"];
 "core.filekinds" [label="filekinds\n81", fillcolor="#d6e9c6"];
 "core.free_label" [label="free_label\n40", fillcolor="#d6e9c6"];
-"core.geometry" [label="geometry\n188", fillcolor="#d6e9c6"];
+"core.geometry" [label="geometry\n193", fillcolor="#d6e9c6"];
 "core.graph_type" [label="graph_type\n19", fillcolor="#d6e9c6"];
 "core.grid_rules" [label="grid_rules\n172", fillcolor="#d6e9c6"];
 "core.grid_tangent" [label="grid_tangent\n30", fillcolor="#d6e9c6"];

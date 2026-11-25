@@ -9,8 +9,13 @@ from .constants import WINDOW_FRAME_HEIGHT
 
 
 def nice_step(span: float, target: int = 8) -> float:
-    """A round step (1, 2, 5 or 10 times a power of 10) that divides `span` into about `target` parts."""
+    """A round step (1, 2, 5 or 10 times a power of 10) that divides `span` into about `target` parts. A span of zero
+    (or one that is not a number) has no step of its own, and 1 is returned; `tick_values`, the only caller, asks
+    only about a span above zero."""
     raw = abs(span) / target
+    if not 0 < raw < math.inf:
+        return 1.0
+
     mag = 10 ** math.floor(math.log10(raw))
     for m in (1, 2, 5, 10):
         if raw <= m * mag:

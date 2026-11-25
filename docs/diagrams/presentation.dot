@@ -5,7 +5,7 @@ edge [color="#555555", arrowsize=0.7];
 subgraph "cluster_presentation" {
 label="presentation (what to show as text; no Qt)"; style="rounded,filled"; fillcolor="white";
 "presentation.distortion_data" [label="distortion_data\n138", fillcolor="#fcf8e3"];
-"presentation.graph_data" [label="graph_data\n679", fillcolor="#fcf8e3"];
+"presentation.graph_data" [label="graph_data\n682", fillcolor="#fcf8e3"];
 "presentation.help_text" [label="help_text\n76", fillcolor="#fcf8e3"];
 "presentation.idle_hint" [label="idle_hint\n65", fillcolor="#fcf8e3"];
 "presentation.visibility_items" [label="visibility_items\n318", fillcolor="#fcf8e3"];

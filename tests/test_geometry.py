@@ -15,6 +15,7 @@ def close(a, b, tol=1e-9):
 # ---------------------------------------------------------------- geometry helpers
 assert geometry.tick_values(a=0, b=400) == [0, 50, 100, 150, 200, 250, 300, 350, 400]
 assert geometry.tick_values(a=5, b=5) == []
+assert geometry.nice_step(0.0) == 1.0 and geometry.nice_step(float("nan")) == 1.0  # (no span: no step of its own)
 assert geometry.clip_segment(x1=-10, y1=5, x2=10, y2=5, left=0, top=0, right=8, bottom=8) == (0.0, 5.0, 8.0, 5.0)
 assert geometry.clip_segment(x1=-10, y1=-5, x2=-1, y2=-1, left=0, top=0, right=8, bottom=8) is None
 assert geometry.anchored_center(low=0, high=100, half=10, where="low") == 10

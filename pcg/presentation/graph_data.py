@@ -448,6 +448,7 @@ def _small_signal_info(values: SmallSignal) -> Info:
                 zout=sig(zout),
                 gain=STR.gain(gain))
 
+    swing_info = STR.READOUT_INFO_SWING_GAIN_AC if values.source is LineKind.AC else STR.READOUT_INFO_SWING_GAIN
     swing_numbers = None
     if swing is not None:
         swing_numbers = STR.READOUT_INFO_SWING_GAIN_NUMBERS.format(
@@ -470,7 +471,7 @@ def _small_signal_info(values: SmallSignal) -> Info:
             STR.READOUT_SMALL_SIGNAL_GAIN: _explained(
                     STR.READOUT_INFO_SMALL_SIGNAL_GAIN_PENTODE if pentode else STR.READOUT_INFO_SMALL_SIGNAL_GAIN,
                     gain_numbers),
-            STR.READOUT_SWING_GAIN: _explained(STR.READOUT_INFO_SWING_GAIN, swing_numbers)}
+            STR.READOUT_SWING_GAIN: _explained(swing_info, swing_numbers)}
     if pentode:
         for name in (STR.READOUT_rp, STR.READOUT_mu, STR.READOUT_Zout):
             del info[name]  # (not calculated for a pentode, so no rows)
@@ -546,7 +547,8 @@ def _ac_info(line: LoadLine, plate_V: float, graph_type: GraphType, with_peak: b
                             rk=sig(line.rk_kohm),
                             gain=STR.gain(gain)))
         elif graph_type is GraphType.PENTODE:
-            info[STR.READOUT_AC_GAIN] = _explained(STR.READOUT_INFO_AC_GAIN_PENTODE, pentode_numbers)
+            pentode_info = STR.READOUT_INFO_AC_GAIN_PENTODE_CURRENT if ra is None else STR.READOUT_INFO_AC_GAIN_PENTODE
+            info[STR.READOUT_AC_GAIN] = _explained(pentode_info, pentode_numbers)
         elif unbypassed:
             gain_numbers = STR.READOUT_INFO_AC_GAIN_UNBYPASSED_NUMBERS.format(
                     mu=sig(small.amplification_factor or 0.0),
@@ -561,7 +563,8 @@ def _ac_info(line: LoadLine, plate_V: float, graph_type: GraphType, with_peak: b
                     rp=sig(small.plate_resistance_kohm or 0.0),
                     r=sig(plate_load),
                     gain=STR.gain(gain))
-            info[STR.READOUT_AC_GAIN] = _explained(STR.READOUT_INFO_AC_GAIN, gain_numbers)
+            gain_info = STR.READOUT_INFO_AC_GAIN_CURRENT if ra is None else STR.READOUT_INFO_AC_GAIN
+            info[STR.READOUT_AC_GAIN] = _explained(gain_info, gain_numbers)
 
     return info
 

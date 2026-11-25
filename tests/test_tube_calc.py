@@ -222,6 +222,7 @@ check(dash_info[STR.READOUT_Ec] != STR.READOUT_INFO_Ec, "but the others do")
 # is 8 - (V - 140) / 10): the same values are found along that line
 from dataclasses import replace  # noqa: E402
 from pcg.core.ac_load import AcLoad  # noqa: E402
+from pcg.core.graph_type import GraphType  # noqa: E402
 from pcg.core.tangent_line import LineKind  # noqa: E402
 
 only_ac = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
@@ -252,5 +253,25 @@ shown = info_of(Document(axes=cal, load_line=only_ac))
 check(shown[STR.READOUT_INTERPOLATED] == STR.READOUT_INFO_INTERPOLATED.format(line=STR.LINE_AC)
       + STR.READOUT_INFO_INTERPOLATED_AC, "the explanation names the AC line and why")
 check(STR.READOUT_Rk in shown and STR.READOUT_gm in shown, "the readout has the small-signal rows")
+check(shown[STR.READOUT_SWING_GAIN].startswith(STR.READOUT_INFO_SWING_GAIN_AC),
+      "the swing gain is read along the AC line, so it is checked against the loaded gain")
+dc_line = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
+dc_line.grid_tangents = list(line.grid_tangents)
+dc_line.operating_point_plate_V = 140.0
+dc_shown = info_of(Document(axes=cal, load_line=dc_line))
+check(dc_shown[STR.READOUT_SWING_GAIN].startswith(STR.READOUT_INFO_SWING_GAIN),
+      "the DC tangents: checked against the small-signal gain")
+
+# ---- a constant current load line has no Ra, so the loaded gain's explanation can't name one
+with_load = LoadLine.constant_current(current_mA=8.0)
+with_load.grid_tangents = list(flat.grid_tangents)
+with_load.operating_point_plate_V = 140.0
+with_load.ac_load = AcLoad(rl_kohm=20.0)
+current_info = info_of(Document(axes=cal, load_line=with_load))
+check(current_info[STR.READOUT_AC_GAIN].startswith(STR.READOUT_INFO_AC_GAIN_CURRENT),
+      f"it names RL alone {current_info[STR.READOUT_AC_GAIN]!r}")
+check(STR.READOUT_Ra not in current_info and STR.READOUT_AC_RAC in current_info, "(and there is no Ra row)")
+pentode_info = info_of(Document(axes=cal, load_line=with_load, graph_type=GraphType.PENTODE))
+check(pentode_info[STR.READOUT_AC_GAIN].startswith(STR.READOUT_INFO_AC_GAIN_PENTODE_CURRENT), "a pentode too")
 
 check.finish()

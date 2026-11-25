@@ -18,8 +18,12 @@ no others, so the harmonics the tangents can't show are left out of the readout,
 
 The sine wave (`analyze`): a sine wave of a given input peak is put through the polynomial at `SAMPLES` points per
 period and split into harmonics (a sine and a cosine part each: even harmonics come out as cosines). The output level is
-the peak of the FUNDAMENTAL; the large-signal gain is the fundamental over the input peak (signed: minus = inverting);
-each harmonic is a part of the fundamental; THD is the square root of the sum of their squares (only the harmonics shown).
+the peak of the FUNDAMENTAL; the large-signal gain is the fundamental over the input peak (signed: minus = inverting).
+The input peak is the stage's input (`swing_limits.input_at`: the grid voltage plus the voltage across a cathode
+resistor that is not bypassed), so with such a resistor this gain stays below the small-signal value of
+`docs/small_signal.md`, which is per volt of Ec, however small the level; without one a small level brings the two
+together. Each harmonic is a part of the fundamental; THD is the square root of the sum of their squares (only the
+harmonics shown).
 
 The level (`SignalLevel` in `pcg/core/signal_level.py`): side (input or output), kind (peak or RMS, a sine wave:
 peak = RMS x 1.414) and a value above zero. `Document.distortion_level`, None = not set. There is NO default level: until

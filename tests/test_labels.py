@@ -75,10 +75,19 @@ for a, b in curve:  # every piece lies on the curve
     for x, y in (a, b):
         v, ma = cal.to_data(px=x, py=y)
         assert abs(ma - 5000.0 / v) < 1e-6 * ma
+# the pieces are clipped to the plot, so the curve reaches the top edge even where it leaves between two samples
+edge = limit_segments(POWER, 12.3, cal)  # I = 12300 / V passes 100 mA at 123 V, which is not a sample
+entry_v, entry_ma = cal.to_data(*edge[0][0])
+assert abs(entry_ma - 100.0) < 1e-9 and abs(entry_v - 123.0) < 0.1, (entry_v, entry_ma)
 assert limit_segments(POWER, 1e6, cal) == []  # far above the plot
 raised = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=20, x1_V=400,
         y1_mA=100)
 assert limit_segments(POWER, 0.001, raised) == []  # below the plot (it starts at 20 mA)
+inside = limit_segments(POWER, 4.01, raised)  # I = 4010 / V: 100 mA at 40.1 V, 20 mA at 200.5 V, neither a sample
+top_v, top_ma = raised.to_data(*inside[0][0])
+low_v, low_ma = raised.to_data(*inside[-1][1])
+assert abs(top_ma - 100.0) < 1e-9 and abs(top_v - 40.1) < 0.1, (top_v, top_ma)
+assert abs(low_ma - 20.0) < 1e-9 and abs(low_v - 200.5) < 0.1, (low_v, low_ma)
 
 # ---------------------------------------------------------------- the limit under a pointer
 identity = lambda x, y: (x, y)

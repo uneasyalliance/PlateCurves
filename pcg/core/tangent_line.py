@@ -177,7 +177,7 @@ class AcTangentLine:
         return self._line.operating_V()
 
     def needs_operating_between(self) -> bool:
-        return False  # (no calculation uses the AC tangents)
+        return True  # (the swing limits, the distortion estimate and the small-signal values all need it)
 
 
 def tangent_lines(line: LoadLine | None) -> list[TangentLine]:

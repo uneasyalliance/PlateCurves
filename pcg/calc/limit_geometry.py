@@ -7,26 +7,43 @@ from ..core.aliases import Point, Segment
 from ..core.axis_calibration import AxisCalibration
 from ..core.document import Document
 from ..core.electrical_limits import ELECTRICAL_LIMITS, POWER, VOLTAGE, ElectricalLimit
-from ..core.geometry import point_segment_distance
+from ..core.geometry import clip_segment, point_segment_distance
 
 POWER_CURVE_SAMPLES = 160  # points along the X axis used to follow the max power curve
 
 
 def limit_segments(limit: ElectricalLimit, value: float, axes: AxisCalibration) -> list[Segment]:
     """The parts of a limit inside the plot rectangle as short straight pieces (image pixels). The max power curve
-    is followed by POWER_CURVE_SAMPLES pieces at most; a limit off the graph has none."""
+    is followed by POWER_CURVE_SAMPLES pieces at most; a limit off the graph has none. Each piece is clipped to the
+    rectangle, so a piece that leaves it (the power curve runs off the top near 0 V) reaches the edge, as the drawn
+    curve does, instead of stopping at the last sample inside."""
     x_lo, y_lo, x_hi, y_hi = axes.data_range()
     if limit is POWER:
         points: list[Point | None] = []
         for i in range(POWER_CURVE_SAMPLES + 1):
             v = x_lo + (x_hi - x_lo) * i / POWER_CURVE_SAMPLES
-            ma = 1000.0 * value / v if v > 0 else None
-            if ma is not None and y_lo <= ma <= y_hi:
-                points.append(axes.to_image(volts=v, ma=ma))
-            else:
-                points.append(None)
+            points.append((v, 1000.0 * value / v) if v > 0 else None)
 
-        return [Segment(start=a, end=b) for a, b in zip(points, points[1:]) if a is not None and b is not None]
+        pieces = []
+        for a, b in zip(points, points[1:]):
+            if a is None or b is None:
+                continue
+
+            inside = clip_segment(
+                    x1=a[0],
+                    y1=a[1],
+                    x2=b[0],
+                    y2=b[1],
+                    left=x_lo,
+                    top=y_lo,
+                    right=x_hi,
+                    bottom=y_hi)
+            if inside is not None:
+                pieces.append(Segment(
+                        start=axes.to_image(volts=inside.x1, ma=inside.y1),
+                        end=axes.to_image(volts=inside.x2, ma=inside.y2)))
+
+        return pieces
 
     if limit is VOLTAGE:
         if not x_lo <= value <= x_hi:

@@ -209,7 +209,7 @@ dc, ac_line = tangent_lines(h.doc.load_line)
 check(isinstance(dc, DcTangentLine) and isinstance(ac_line, AcTangentLine), "both lines")
 check(abs(ac_line.current_at(140.0) - 85.0) < 1e-9 and ac_line.spans(200.0) and not ac_line.spans(230.0), "AC spans")
 check(ac_line.spans(0.0) and not ac_line.spans(-1.0), "AC from 0 V on")
-check(ac_line.needs_operating_between() is False and dc.needs_operating_between() is True, "rules differ by line")
+check(ac_line.needs_operating_between() and dc.needs_operating_between(), "both lines need the point between")
 ac_line.set_tangents_visible(False)
 check(h.doc.load_line.ac_load.grid_tangents_visible is False and h.doc.load_line.grid_tangents_visible, "own flags")
 
@@ -262,13 +262,30 @@ check(ac_grid(h) == [(0.0, 140.0), (-2.0, 180.0)], f"two AC tangents {ac_grid(h)
 warnings.clear()
 h.mode.finish_marking_grid()
 check(tool.state is gt.GridState.IDLE and tool.target is None and not warnings,
-      "done: no question about the operating point between tangents")
+      "done: the operating point is between the two AC tangents, so no question")
 check(h.committed[-1] == STR.GRID_MSG_MARKED.format(count=2), "committed")
 check(h.log.count("fit") == 1, "done on the AC load line zooms back to the whole image too")
 check(h.doc.load_line.grid_tangents_visible is False and h.doc.load_line.interpolated_tangent_visible is False,
       "the DC tangents are hidden from now on (sticky)")
 check(len(h.doc.load_line.grid_tangents) == 2, "(they are kept)")
 check(h.mode.grid_hidden_line() is None, "nothing hidden afterwards")
+
+# ---- AC tangents that do not have the operating point between them: Done asks, as on the DC line
+h = make(points=[(0.0, 100.0), (-2.0, 200.0)], operating=150.0, ac_points=[])
+tool = h.mode.grid_tool
+answers[:] = [(-2.0, False), (-4.0, False), (-6.0, False)]  # (two tangents; the last is for the section below)
+h.mode.mark_ac_grid_tangents()
+click_ac(h, 180.0)
+click_ac(h, 220.0)  # both to the right of the operating point at 150 V
+warnings.clear()
+anyway_answers[:] = [False]
+h.mode.finish_marking_grid()
+check(warnings == [(STR.GRID_POPUP_TITLE, STR.GRID_OPERATING_BETWEEN, STR.BTN_DONE, STR.GRID_CONTINUE_ADDING)],
+      f"the question is asked for the AC line too {warnings}")
+check(tool.state is gt.GridState.MARKING and not h.committed, "Continue adding: the AC session goes on")
+anyway_answers[:] = [True]
+h.mode.finish_marking_grid()
+check(tool.state is gt.GridState.IDLE and h.committed[-1] == STR.GRID_MSG_MARKED.format(count=2), "Done anyway")
 
 # ---- Cancel: back as it was, the DC tangents stay shown
 h = make(points=[(0.0, 100.0), (-2.0, 200.0)], operating=150.0, ac_points=[(0.0, 130.0)])

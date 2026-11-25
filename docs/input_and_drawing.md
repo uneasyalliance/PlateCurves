@@ -52,3 +52,6 @@
   curves and on the paper; their tags use the same color and the same text size as every other label
   (see Label font below). The pointer
   counts as on a limit within `NEAR_LIMIT_PIXELS` (5, fixed, so the thin line is as easy to hit as the old thick one).
+  The limit is followed as short straight pieces (`limit_geometry.limit_segments`; the power curve by
+  `POWER_CURVE_SAMPLES` of them at most), each clipped to the plot rectangle, so where the curve leaves the plot
+  between two samples it can still be hit right up to the edge, as far as it is drawn.

@@ -157,8 +157,10 @@ ones; the tool does not branch on the kind of line.
   the AC line, see `docs/file_formats.md`). `GridTool` works on `GridTool.target`, `GridTangent` lives in
   `core/grid_tangent.py`. AC `spans(v)`: `v >= 0` and the AC current at `v` is not negative.
 - Same rules (increasing plate voltage, decreasing grid voltage, `GRID_MIN_SPACING`, Done with at least one), the same
-  popups, panel and gauge. The AC marking never asks whether the operating point is between two tangents
-  (`needs_operating_between()` is False: no calculation uses them, so no readout numbers either).
+  popups, panel and gauge. The AC marking asks the same question as the DC marking when the operating point is not
+  between two of the tangents (`needs_operating_between()` is True for both lines: the swing limits, the distortion
+  estimate and, when the DC tangents can't be used, the small-signal values all need it, and without it the Swing
+  Limits group is not shown at all).
 - Hiding while a session runs (display only, no flag changes): marking on the AC line hides the DC line, its tangents and
   labels; marking on the DC line hides the AC line, its tangents and labels (`GridTool.hidden_kind()` ->
   `Mode.grid_hidden_line()` -> `redraw(hidden_line=)`); the operating dot stays.
