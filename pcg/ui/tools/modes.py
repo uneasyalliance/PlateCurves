@@ -349,7 +349,7 @@ class GraphMode(EmptyMode):
                 clear_load_line=commands and not locked,
                 select_operating_point=commands and shown and chosen and not locked,
                 set_operating_by_parameters=(
-                        commands and shown and chosen and not locked and operating_params.available(line)),
+                        commands and shown and chosen and not locked and operating_params.may_be_defined(line)),
                 set_operating_max_swing=(
                         commands and shown and self.load_lines.maximum_swing_V() is not None),
                 set_distortion_level=commands and shown and self.load_lines.distortion_available(),
@@ -895,7 +895,7 @@ class GraphMode(EmptyMode):
                     MenuEntry(
                             STR.MENU_OPERATING_EDIT,
                             self.set_operating_point_by_parameters,
-                            enabled=operating_params.available(self.host.doc.load_line)))
+                            enabled=operating_params.may_be_defined(self.host.doc.load_line)))
             entries.append(MenuEntry(STR.MENU_OPERATING_REMOVE, self.remove_operating_point))
         line = self.host.doc.load_line
         if line is None or not line.grid_tangents:  # (marking starts at the click; it replaces points, so only if none)
@@ -924,7 +924,7 @@ class GraphMode(EmptyMode):
             operating.append(MenuEntry(STR.MENU_OPERATING_SET, lambda: tool.set_operating_here(here)))
             if tool.maximum_swing_V() is not None:
                 operating.append(MenuEntry(STR.MENU_OPERATING_MAX_SWING, self.set_operating_point_for_maximum_swing))
-            if operating_params.available(self.host.doc.load_line):
+            if operating_params.may_be_defined(self.host.doc.load_line):
                 operating.append(MenuEntry(STR.MENU_OPERATING_EDIT, self.set_operating_point_by_parameters))
             operating.append(MenuEntry(STR.MENU_OPERATING_REMOVE, self.remove_operating_point))
         dc: list[MenuEntry | None] = []

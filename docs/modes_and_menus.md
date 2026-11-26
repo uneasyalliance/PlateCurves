@@ -115,7 +115,7 @@
   - **Operating point menu** (`_operating_point_entries`): the commands of both load lines in one menu, in groups with a
     separator between the groups that are not empty, and nothing that would be grayed out. Operating point: Set operating
     point, Set operating point for maximum swing (when available), Edit operating point... (when
-    `operating_params.available`), Remove operating point (only while the point is chosen and not locked, so this group is
+    `operating_params.may_be_defined`), Remove operating point (only while the point is chosen and not locked, so this group is
     empty with a cathode resistor or an AC load line). DC load line: Mark DC grid voltage tangents... (only while there
     are none), Add DC grid voltage tangent here, Remove DC load line (not while the AC load line exists). AC load line:
     "AC load line..." while there is none (the only thing the AC group could do), else Mark AC grid voltage tangents...

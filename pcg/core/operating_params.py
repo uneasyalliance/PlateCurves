@@ -25,7 +25,8 @@ ZERO_GRID_MARGIN_V = 0.1  # how far past the zero volt grid place an operating p
 
 
 class Span(NamedTuple):
-    """The values a parameter can have along the line."""
+    """A range of values along the line: the values a parameter can have (`value_range`), or the plate voltages the
+    operating point can have (`possible_plate_V_span`)."""
     low: float
     high: float
 
@@ -36,35 +37,35 @@ class Parameter(Enum):
     GRID_VOLTAGE = "Ec"
 
 
-# TODO give this a more descriptive name
-def available(line: LoadLine | None) -> bool:
-    """True if the line has enough grid tangents to set an operating point by a parameter (and some of the line
-    has a negative grid voltage)."""
-    return line is not None and len(_usable(line)) >= MIN_TANGENTS and _ordered(line)[-1].grid_V < 0
+def may_be_defined(line: LoadLine | None) -> bool:
+    """True if an operating point may be defined by one of the parameters (Rk, Ib or Ec): the line has enough valid
+    grid tangents, and some of it has a negative grid voltage."""
+    return (line is not None
+            and len(_valid_tangents(line)) >= MIN_TANGENTS
+            and _sort(line)[-1].grid_V < 0)
 
 
-# TODO give this a more descriptive name
-def _usable(line: LoadLine) -> list[GridTangent]:
+def _valid_tangents(line: LoadLine) -> list[GridTangent]:
     """The grid tangents to calculate from: none if their grid voltages are out of order (see grid_rules)."""
     return line.grid_tangents if grid_ordered(line.grid_tangents) else []
 
 
-# TODO give this a more descriptive name
-def _ordered(line: LoadLine) -> list[GridTangent]:
-    return sorted(_usable(line), key=lambda tangent: tangent.plate_V)
+def _sort(line: LoadLine) -> list[GridTangent]:
+    """The valid grid tangents (see `_valid_tangents`) sorted by plate voltage, from left to right."""
+    return sorted(_valid_tangents(line), key=lambda tangent: tangent.plate_V)
 
 
 def zero_grid_V(line: LoadLine | None) -> float | None:
     """The plate voltage where the grid voltage along the line reaches zero, or None if the grid tangents don't
     run up to zero volts (then nothing is refused)."""
-    if line is None or len(_usable(line)) < MIN_TANGENTS:
+    if line is None or len(_valid_tangents(line)) < MIN_TANGENTS:
         return None
 
-    ordered = _ordered(line)
+    ordered = _sort(line)
     if ordered[0].grid_V < 0 or ordered[-1].grid_V >= 0:
         return None
 
-    return _from_grid_voltage(line, 0.0)
+    return _plate_V_for_grid_V(line, 0.0)
 
 
 def first_allowed_V(line: LoadLine | None) -> float | None:
@@ -77,17 +78,15 @@ def first_allowed_V(line: LoadLine | None) -> float | None:
     return zero + ZERO_GRID_MARGIN_V
 
 
-# TODO give this a more descriptive name
-def refused(line: LoadLine | None, plate_V: float) -> bool:
-    """True if an operating point at this plate voltage is not allowed (its grid voltage would not be negative, or
-    too near zero volts)."""
+def plate_V_too_low(line: LoadLine | None, plate_V: float) -> bool:
+    """True if `plate_V` is below the lowest plate voltage an operating point may have (see `first_allowed_V`): its
+    grid voltage would not be negative, or would be too near zero volts."""
     lowest = first_allowed_V(line)
     return lowest is not None and plate_V < lowest
 
 
-# TODO give this a more descriptive name, what is being returned?
-def nearest_allowed(line: LoadLine | None, plate_V: float) -> float:
-    """The plate voltage itself, or if it is refused the lowest one that is allowed."""
+def allowed_plate_V(line: LoadLine | None, plate_V: float) -> float:
+    """`plate_V` itself, or if it is too low (see `plate_V_too_low`) the lowest plate voltage that is allowed."""
     lowest = first_allowed_V(line)
     if lowest is None:
         return plate_V
@@ -97,7 +96,7 @@ def nearest_allowed(line: LoadLine | None, plate_V: float) -> float:
 
 def grid_bias_at(line: LoadLine, plate_V: float) -> float | None:
     """The grid voltage at this plate voltage (interpolated between the tangents); None outside them."""
-    ordered = _ordered(line)
+    ordered = _sort(line)
     for first, second in zip(ordered, ordered[1:]):
         if first.plate_V <= plate_V <= second.plate_V and first.plate_V < second.plate_V:
             fraction = (plate_V - first.plate_V) / (second.plate_V - first.plate_V)
@@ -118,10 +117,10 @@ def value_range(line: LoadLine, parameter: Parameter) -> Span | None:
     """The lowest and highest value of the parameter along the line between the outermost grid tangents, as far as
     the grid voltage is negative and not too near zero; None if it can't be set (too few tangents, a constant
     current line has one current, no plate current at an end)."""
-    if not available(line):
+    if not may_be_defined(line):
         return None
 
-    ordered = _ordered(line)
+    ordered = _sort(line)
     near = ordered[0].plate_V
     lowest = first_allowed_V(line)
     if lowest is not None:
@@ -148,9 +147,10 @@ def value_range(line: LoadLine, parameter: Parameter) -> Span | None:
     return Span(low=low, high=high)
 
 
-# TODO more descriptive name, what is being returned?
-def _from_grid_voltage(line: LoadLine, grid_V: float) -> float | None:
-    ordered = _ordered(line)
+def _plate_V_for_grid_V(line: LoadLine, grid_V: float) -> float | None:
+    """The plate voltage where the grid voltage along the line (interpolated between the tangents) is `grid_V`, or
+    None if no place between the outermost tangents has it."""
+    ordered = _sort(line)
     for first, second in zip(ordered, ordered[1:]):
         if first.grid_V >= grid_V >= second.grid_V and first.grid_V > second.grid_V:
             fraction = (first.grid_V - grid_V) / (first.grid_V - second.grid_V)
@@ -159,10 +159,10 @@ def _from_grid_voltage(line: LoadLine, grid_V: float) -> float | None:
     return None
 
 
-# TODO more descriptive name, what is being returned?
-def _from_cathode_resistor(line: LoadLine, rk_kohm: float) -> float | None:
-    """Solve -Ec(Eb) = Rk Ib(Eb) segment by segment: both sides are straight lines of Eb within a segment."""
-    ordered = _ordered(line)
+def _plate_V_for_rk(line: LoadLine, rk_kohm: float) -> float | None:
+    """The plate voltage where -Ec = `rk_kohm` * Ib along the line, or None if no place between the outermost
+    tangents has it. Solved segment by segment: both sides are straight lines of Eb within a segment."""
+    ordered = _sort(line)
     for first, second in zip(ordered, ordered[1:]):
         width = second.plate_V - first.plate_V
         if width <= 0:
@@ -192,16 +192,16 @@ def plate_V_for(line: LoadLine, parameter: Parameter, value: float) -> float | N
     if parameter is Parameter.PLATE_CURRENT:
         plate_V: float | None = line.volts_at_ma(plate_mA=value)
     elif parameter is Parameter.GRID_VOLTAGE:
-        plate_V = _from_grid_voltage(line, value)
+        plate_V = _plate_V_for_grid_V(line, value)
     else:
-        plate_V = _from_cathode_resistor(line, value)
+        plate_V = _plate_V_for_rk(line, value)
 
     if plate_V is None:
         return None
 
-    ordered = _ordered(line)
+    ordered = _sort(line)
     plate_V = min(max(plate_V, ordered[0].plate_V), ordered[-1].plate_V)
-    return None if refused(line, plate_V) else plate_V
+    return None if plate_V_too_low(line, plate_V) else plate_V
 
 
 def rk_too_small(line: LoadLine) -> bool:
@@ -215,12 +215,11 @@ def rk_too_small(line: LoadLine) -> bool:
     return span is not None and line.rk_kohm < span.low
 
 
-# TODO more descriptive name, what is being returned in the Span
-def possible_span(line: LoadLine) -> Span | None:
-    """Where the operating point of a line with a cathode resistor must be while it can't be calculated yet: the
-    lowest and highest plate voltage it can have, from the grid tangents so far; the whole line before there is a
-    usable tangent. None for any other line, once the point can be calculated, when Rk is too small, or if the
-    tangents contradict each other (the order rule of grid_rules prevents that).
+def possible_plate_V_span(line: LoadLine) -> Span | None:
+    """Where the operating point of a line with a cathode resistor must be while it can't be calculated yet, as a
+    Span of plate voltages: the lowest and highest it can have, from the grid tangents so far; the whole line before
+    there is a usable tangent. None for any other line, once the point can be calculated, when Rk is too small, or if
+    the tangents contradict each other (the order rule of grid_rules prevents that).
 
     Going right along the line Ib falls, so Rk = -Ec / Ib rises and |Ec| grows (the tangents are in that order, see
     grid_rules). For a tangent with r = -Ec / Ib below Rk the solution is to its right, and there |Ec| = Rk * Ib is
@@ -233,7 +232,7 @@ def possible_span(line: LoadLine) -> Span | None:
         return None
 
     low, high = 0.0, line.b_plus_V
-    for tangent in _usable(line):
+    for tangent in _valid_tangents(line):
         current = line.current_at(tangent.plate_V)
         if current <= 0:
             continue

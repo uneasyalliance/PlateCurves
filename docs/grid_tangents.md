@@ -183,7 +183,7 @@ ones; the tool does not branch on the kind of line.
 - Everything that calculates from the DC tangents checks `grid_rules.grid_ordered` and treats out-of-order tangents as
   unusable: `tube_calc.small_signal` (so no readout values and no interpolated tangent, unless the AC line has usable tangents:
   they are used then), `operating_params` (`available`,
-  `zero_grid_V`, `possible_span`, the solvers through `_usable`). The idle hint says so (`STR.GRID_UNORDERED`). AC tangents
+  `zero_grid_V`, `possible_plate_V_span`, the solvers through `_valid_tangents`). The idle hint says so (`STR.GRID_UNORDERED`). AC tangents
   are used by the swing limits, the distortion estimate and, when the DC ones can't be used, the small-signal values. A file with such tangents loads (grid order is
   not a file error).
 - Saving: Save, Save As and Save as Template first warn when either line's tangents are out of order

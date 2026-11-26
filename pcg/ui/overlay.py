@@ -49,7 +49,7 @@ from ..core.labels import (
         limit_label)
 from ..core.load_line_model import LoadLine
 from ..core.tangent_line import LineKind, TangentLine, tangent_lines
-from ..core.operating_params import possible_span
+from ..core.operating_params import possible_plate_V_span
 from .style import (
         AXIS_COLOR,
         AXIS_WIDTH,
@@ -527,7 +527,7 @@ class OverlayRenderer:
                         z=Z_LOAD_LINE_GLOW,
                         make_child=lambda parent: QGraphicsLineItem(QLineF(p1, p2), parent),
                         pen=cosmetic_pen(color=DC_LOAD_GLOW_COLOR, width=width))
-        span = possible_span(ll)
+        span = possible_plate_V_span(ll)
         if band and span is not None:  # the operating point will be on this part: a wide pale stroke
             band_start = QPointF(*a.to_image(volts=span.low, ma=ll.current_at(span.low)))
             band_end = QPointF(*a.to_image(volts=span.high, ma=ll.current_at(span.high)))

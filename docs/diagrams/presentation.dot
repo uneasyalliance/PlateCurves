@@ -47,8 +47,8 @@ label="presentation (what to show as text; no Qt)"; style="rounded,filled"; fill
 "core.filekinds" [label="filekinds\n81", fillcolor="#d6e9c6"];
 "core.graph_type" [label="graph_type\n19", fillcolor="#d6e9c6"];
 "core.grid_rules" [label="grid_rules\n172", fillcolor="#d6e9c6"];
-"core.load_line_model" [label="load_line_model\n301", fillcolor="#d6e9c6"];
-"core.operating_params" [label="operating_params\n249", fillcolor="#d6e9c6"];
+"core.load_line_model" [label="load_line_model\n304", fillcolor="#d6e9c6"];
+"core.operating_params" [label="operating_params\n254", fillcolor="#d6e9c6"];
 "core.shortcuts" [label="shortcuts\n23", fillcolor="#d6e9c6"];
 "core.signal_level" [label="signal_level\n59", fillcolor="#d6e9c6"];
 "core.tangent_line" [label="tangent_line\n191", fillcolor="#d6e9c6"];

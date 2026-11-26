@@ -394,7 +394,7 @@ check(not grid_rules.grid_ordered(h.doc.load_line.grid_tangents), "now out of or
 check(small_signal(replace(h.doc.load_line, ac_load=None), 150.0) is None,
       "no small-signal values from tangents out of order")
 check(small_signal(h.doc.load_line, 150.0).source is LineKind.AC, "(with an AC line that has usable tangents, theirs)")
-check(not operating_params.available(h.doc.load_line), "no operating point by parameters")
+check(not operating_params.may_be_defined(h.doc.load_line), "no operating point by parameters")
 check(idle_hint(h.doc, True) == STR.GRID_UNORDERED.format(lines=STR.LINE_DC), "the hint says so, naming the line")
 check(warnings[0][1] == STR.GRID_UNORDERED.format(lines=STR.LINE_DC), "so does the warning")
 check(validate_document(json.loads(json.dumps(Document(

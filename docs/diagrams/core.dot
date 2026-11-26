@@ -5,7 +5,7 @@ edge [color="#555555", arrowsize=0.7];
 subgraph "cluster_core" {
 label="core (data, rules, files; no Qt)"; style="rounded,filled"; fillcolor="white";
 "core.ac_load" [label="ac_load\n115", fillcolor="#d6e9c6"];
-"core.activity" [label="activity\n63", fillcolor="#d6e9c6"];
+"core.activity" [label="activity\n67", fillcolor="#d6e9c6"];
 "core.aliases" [label="aliases\n44", fillcolor="#d6e9c6"];
 "core.axis_calibration" [label="axis_calibration\n259", fillcolor="#d6e9c6"];
 "core.constants" [label="constants\n8", fillcolor="#d6e9c6"];
@@ -16,14 +16,14 @@ label="core (data, rules, files; no Qt)"; style="rounded,filled"; fillcolor="whi
 "core.file_validation" [label="file_validation\n422", fillcolor="#d6e9c6"];
 "core.filekinds" [label="filekinds\n81", fillcolor="#d6e9c6"];
 "core.free_label" [label="free_label\n40", fillcolor="#d6e9c6"];
-"core.geometry" [label="geometry\n193", fillcolor="#d6e9c6"];
+"core.geometry" [label="geometry\n195", fillcolor="#d6e9c6"];
 "core.graph_type" [label="graph_type\n19", fillcolor="#d6e9c6"];
 "core.grid_rules" [label="grid_rules\n172", fillcolor="#d6e9c6"];
 "core.grid_tangent" [label="grid_tangent\n30", fillcolor="#d6e9c6"];
 "core.labels" [label="labels\n204", fillcolor="#d6e9c6"];
-"core.load_line_model" [label="load_line_model\n301", fillcolor="#d6e9c6"];
+"core.load_line_model" [label="load_line_model\n304", fillcolor="#d6e9c6"];
 "core.mode_id" [label="mode_id\n15", fillcolor="#d6e9c6"];
-"core.operating_params" [label="operating_params\n249", fillcolor="#d6e9c6"];
+"core.operating_params" [label="operating_params\n254", fillcolor="#d6e9c6"];
 "core.shortcuts" [label="shortcuts\n23", fillcolor="#d6e9c6"];
 "core.signal_level" [label="signal_level\n59", fillcolor="#d6e9c6"];
 "core.tangent_line" [label="tangent_line\n191", fillcolor="#d6e9c6"];

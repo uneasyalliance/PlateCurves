@@ -25,7 +25,7 @@
     unavailable for such a line (`LoadLineTool.operating_chosen()`), the idle hint is `HINT_LOAD_LINE_RK_BAND` (see `docs/modes_and_menus.md`), and the
     readout shows Rk once, in the Load Line group (the calculated Rk row is left out of Small-Signal Values).
     Stages with fixed bias and an unbypassed Rk are not covered: draw them with "Resistor Loaded".
-  - *The band.* While a line with Rk has no calculated point yet, `operating_params.possible_span(line)` gives the
+  - *The band.* While a line with Rk has no calculated point yet, `operating_params.possible_plate_V_span(line)` gives the
     part of the line (plate voltages) the point must be on: the whole line before there is a usable tangent, then
     narrower with each one. The overlay draws it under the line (`OverlayRenderer._draw_dc_load_line`): a pale halo
     (`OPERATING_BAND_HALO_COLOR`, `OPERATING_BAND_HALO_EXTRA` wider) and a pale orange stroke (`OPERATING_BAND_COLOR`,

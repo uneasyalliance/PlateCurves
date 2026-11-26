@@ -257,7 +257,7 @@ class LoadLineTool:
         """A click at viewport position `here` while picking: the operating point goes to the nearest point of the
         line."""
         plate_V = self.snapped(here)
-        if plate_V is None or self._refused(plate_V):
+        if plate_V is None or self._plate_V_too_low(plate_V):
             return  # (still choosing after a refusal)
 
         self.reset()
@@ -266,13 +266,13 @@ class LoadLineTool:
     def set_operating_here(self, here: Point) -> None:
         """Right-click menu: the operating point goes to the point of the line nearest to viewport position `here`."""
         plate_V = self.snapped(here)
-        if plate_V is not None and not self._refused(plate_V):
+        if plate_V is not None and not self._plate_V_too_low(plate_V):
             self.set_operating_point(plate_V)
 
-    def _refused(self, plate_V: float) -> bool:
+    def _plate_V_too_low(self, plate_V: float) -> bool:
         """True (after saying why in a notice) if the operating point can't go at this plate voltage: its grid voltage
         would not be negative."""
-        if not operating_params.refused(self._line(), plate_V):
+        if not operating_params.plate_V_too_low(self._line(), plate_V):
             return False
 
         show_notice(parent=self.host, title=STR.GRID_POPUP_TITLE, message=STR.OPERATING_GRID_NEGATIVE)
@@ -294,7 +294,7 @@ class LoadLineTool:
         if plate_V is None:
             return None
 
-        return operating_params.nearest_allowed(line, plate_V)
+        return operating_params.allowed_plate_V(line, plate_V)
 
     def set_operating_for_maximum_swing(self) -> None:
         """Put the operating point where the swing is largest (the same as choosing it there)."""
@@ -348,8 +348,10 @@ class LoadLineTool:
         load line has that value. The value has to be one the line has between its outermost grid tangents, with a
         negative grid voltage. The boxes show the ranges and the operating point's present values."""
         line = self._line()
-        if line is not None and self.operating_chosen() and not line.operating_locked() and operating_params.available(
-                line):
+        if (line is not None
+                and self.operating_chosen()
+                and not line.operating_locked()
+                and operating_params.may_be_defined(line)):
             self._ask_operating(line)
 
     def _ask_operating(self, line: LoadLine) -> None:
@@ -443,7 +445,7 @@ class LoadLineTool:
         negative."""
         plate_V = self.snapped(here)
         if plate_V is not None:
-            self._set_preview(operating_params.nearest_allowed(self._line(), plate_V))
+            self._set_preview(operating_params.allowed_plate_V(self._line(), plate_V))
 
     def finish_drag(self) -> None:
         """The button was released: the point stays where the dot is."""
