@@ -33,16 +33,16 @@ label="calc (geometry and tube math; no Qt)"; style="rounded,filled"; fillcolor=
 "calc.tube_calc" -> "core.grid_rules";
 "calc.tube_calc" -> "core.load_line_model";
 "calc.tube_calc" -> "core.tangent_line";
-"core.ac_load" [label="ac_load\n115", fillcolor="#d6e9c6"];
+"core.ac_load" [label="ac_load\n124", fillcolor="#d6e9c6"];
 "core.aliases" [label="aliases\n44", fillcolor="#d6e9c6"];
 "core.axis_calibration" [label="axis_calibration\n259", fillcolor="#d6e9c6"];
 "core.document" [label="document\n154", fillcolor="#d6e9c6"];
 "core.electrical_limits" [label="electrical_limits\n171", fillcolor="#d6e9c6"];
 "core.geometry" [label="geometry\n195", fillcolor="#d6e9c6"];
 "core.graph_type" [label="graph_type\n19", fillcolor="#d6e9c6"];
-"core.grid_rules" [label="grid_rules\n172", fillcolor="#d6e9c6"];
+"core.grid_rules" [label="grid_rules\n179", fillcolor="#d6e9c6"];
 "core.grid_tangent" [label="grid_tangent\n30", fillcolor="#d6e9c6"];
-"core.load_line_model" [label="load_line_model\n304", fillcolor="#d6e9c6"];
+"core.load_line_model" [label="load_line_model\n315", fillcolor="#d6e9c6"];
 "core.signal_level" [label="signal_level\n59", fillcolor="#d6e9c6"];
 "core.tangent_line" [label="tangent_line\n191", fillcolor="#d6e9c6"];
 }

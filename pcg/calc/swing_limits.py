@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from enum import Enum, auto
 from functools import partial
 
-from ..core.grid_rules import MIN_TANGENTS, grid_ordered
+from ..core.grid_rules import MIN_TANGENTS
 from ..core.grid_tangent import GridTangent
 from ..core.load_line_model import LoadLine
 
@@ -92,20 +92,20 @@ def dynamic_line(line: LoadLine | None) -> DynamicLine | None:
         if plate_V is None or rac is None:
             return None
 
-        tangents = line.ac_load.grid_tangents
+        tangents = line.ac_load.calculable_tangents()
         end_V: float | None = plate_V + line.current_at(plate_V) * rac
         rk = 0.0 if line.ac_load.rk_bypassed else line.rk_kohm
         current_at: Callable[[float], float] = partial(ac_current, line)
     else:
-        tangents = line.grid_tangents
+        tangents = line.calculable_tangents()
         end_V = None if line.is_constant_current() else line.b_plus_V
         rk = line.rk_kohm
         current_at = line.current_at
-    if len(tangents) < MIN_TANGENTS or not grid_ordered(tangents):
+    if len(tangents) < MIN_TANGENTS:
         return None
 
     return DynamicLine(
-            tangents=tuple(sorted(tangents, key=lambda tangent: tangent.plate_V)),
+            tangents=tuple(tangents),
             current_at=current_at,
             end_V=end_V,
             rk_kohm=rk)

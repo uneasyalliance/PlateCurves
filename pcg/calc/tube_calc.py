@@ -38,7 +38,7 @@ from typing import NamedTuple
 
 from ..core.ac_load import plate_load_kohm
 from ..core.graph_type import GraphType
-from ..core.grid_rules import grid_ordered, operating_between
+from ..core.grid_rules import operating_between
 from ..core.load_line_model import GridTangent, LoadLine
 from ..core.tangent_line import LineKind
 from .swing_limits import ac_current
@@ -78,9 +78,9 @@ class TangentPair(NamedTuple):
 
 
 def bracketing(points: list[GridTangent], plate_V: float) -> TangentPair | None:
-    """The two neighboring tangents that the plate voltage is between (on one counts), or None if there are none."""
-    ordered = sorted(points, key=lambda point: point.plate_V)
-    for first, second in zip(ordered, ordered[1:]):
+    """The two neighboring tangents (of the list, by increasing plate voltage) that the plate voltage is between (on
+    one counts), or None if there are none."""
+    for first, second in zip(points, points[1:]):
         if first.plate_V <= plate_V <= second.plate_V and first.plate_V < second.plate_V:
             return TangentPair(first=first, second=second)
 
@@ -97,11 +97,11 @@ class _Source(NamedTuple):
 def _source(line: LoadLine, plate_V: float) -> _Source | None:
     """The DC line's tangents if the operating point can be calculated from them, else the AC line's (None if from
     neither)."""
-    if grid_ordered(line.grid_tangents) and operating_between(line.grid_tangents, plate_V):
+    if line.grid_tangents_ordered() and operating_between(line.grid_tangents, plate_V):
         return _Source(tangents=line.grid_tangents, current_at=line.current_at, kind=LineKind.DC)
 
     ac = line.ac_load
-    if ac is not None and grid_ordered(ac.grid_tangents) and operating_between(ac.grid_tangents, plate_V):
+    if ac is not None and ac.grid_tangents_ordered() and operating_between(ac.grid_tangents, plate_V):
         return _Source(tangents=ac.grid_tangents, current_at=partial(ac_current, line), kind=LineKind.AC)
 
     return None

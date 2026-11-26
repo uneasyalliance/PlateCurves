@@ -13,6 +13,7 @@ import pcg.calc.grid_geometry as geometry
 import pcg.core.grid_rules as rules
 from pcg.core.graph_type import GraphType
 from pcg import strings as STR
+from pcg.core.ac_load import AcLoad
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.document import Document
 from pcg.core.file_validation import validate_document
@@ -192,5 +193,31 @@ check(status[-1] == STR.GRID_MSG_REMOVED, "removed message")
 host.doc.load_line = None
 tool.remove_grid_tangents()  # no load line: nothing happens
 check(len(status) == 1, "no load line, no commands")
+
+# ---------------------------------------------------------------- the tangents are by plate voltage; their grid order
+ordered_line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
+ordered_line.grid_tangents = [point(-2.0, 60.0), point(-4.0, 100.0), point(-6.0, 140.0)]
+check(ordered_line.grid_tangents_ordered() and ordered_line.calculable_tangents() is ordered_line.grid_tangents,
+        "in order: the tangents themselves")
+ordered_line.grid_tangents = [point(-2.0, 60.0), point(-1.0, 100.0), point(-6.0, 140.0)]
+check(not ordered_line.grid_tangents_ordered() and ordered_line.calculable_tangents() == [],
+        "grid voltages out of order: nothing to calculate from")
+ordered_line.grid_tangents = [point(-2.0, 60.0), point(-2.0, 100.0)]
+check(not ordered_line.grid_tangents_ordered(), "the same grid voltage twice is out of order")
+ac = AcLoad(rl_kohm=None, grid_tangents=[point(-1.0, 80.0), point(-3.0, 120.0)])
+check(ac.grid_tangents_ordered() and ac.calculable_tangents() is ac.grid_tangents, "the AC line's, in order")
+ac.grid_tangents = [point(-3.0, 80.0), point(-1.0, 120.0)]
+check(not ac.grid_tangents_ordered() and ac.calculable_tangents() == [], "the AC line's, out of order")
+check(LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0).grid_tangents_ordered(), "no tangents: nothing is out of order")
+
+# marking in any order keeps the list by plate voltage (the calculations rely on it)
+marked: list[GridTangent] = []
+for plate_V in (140.0, 60.0, 200.0, 100.0, 20.0, 180.0):
+    marked = rules.with_point(marked, point(-plate_V / 20, plate_V))
+    check(rules.plate_order_problem(marked) is None, f"by plate voltage after adding {plate_V}")
+check([p.plate_V for p in marked] == [20.0, 60.0, 100.0, 140.0, 180.0, 200.0], "sorted")
+# an edit of a grid voltage leaves the plate voltages alone
+edited = [*marked[:2], replace(marked[2], grid_V=-0.5), *marked[3:]]
+check(rules.plate_order_problem(edited) is None and not rules.grid_ordered(edited), "edited: plate order kept")
 
 check.finish()

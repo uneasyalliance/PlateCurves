@@ -113,8 +113,15 @@ def grid_order_problem(points: Sequence[GridTangent]) -> str | None:
 
 
 def grid_ordered(points: Sequence[GridTangent]) -> bool:
-    """True if the grid voltages decrease as the plate voltages increase (what the calculations need)."""
-    return grid_order_problem(sorted(points, key=lambda point: point.plate_V)) is None
+    """True if the grid voltages decrease as the plate voltages increase (what the calculations need). The points are
+    by increasing plate voltage, as every list of grid tangents is (`LoadLine.grid_tangents`)."""
+    return grid_order_problem(points) is None
+
+
+def calculable(points: list[GridTangent]) -> list[GridTangent]:
+    """The points to calculate from: the list itself if its grid voltages are in order (see `grid_ordered`), else
+    none."""
+    return points if grid_ordered(points) else []
 
 
 def order_problem(points: Sequence[GridTangent]) -> str | None:
@@ -129,8 +136,8 @@ def unordered_lines(line: LoadLine | None) -> str | None:
     if line is None:
         return None
 
-    dc = not grid_ordered(line.grid_tangents)
-    ac = line.ac_load is not None and not grid_ordered(line.ac_load.grid_tangents)
+    dc = not line.grid_tangents_ordered()
+    ac = line.ac_load is not None and not line.ac_load.grid_tangents_ordered()
     if dc and ac:
         return STR.GRID_LINES_BOTH
 

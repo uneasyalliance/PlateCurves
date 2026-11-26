@@ -180,10 +180,11 @@ ones; the tool does not branch on the kind of line.
 - If the grid voltages are then not in order (`grid_rules.grid_order_problem`: they must decrease as the plate voltages
   increase) a warning is asked (`STR.GRID_UNORDERED`, the one text also used by the save warning and the idle hint; it names the line or lines that are out of order, `{lines}` = "DC load line", "AC load line" or `GRID_LINES_BOTH`, and says that calculations from that line's tangents can't be done; buttons "Keep it" and "Edit again", which reopens the popup with
   what was entered). Kept, the tangents stay out of order until the user edits again or removes them.
-- Everything that calculates from the DC tangents checks `grid_rules.grid_ordered` and treats out-of-order tangents as
+- Everything that calculates from the DC tangents checks `grid_tangents_ordered` (`LoadLine`, `AcLoad`; `grid_rules.grid_ordered`) and takes `calculable_tangents()` (none
+  when they are out of order), and treats out-of-order tangents as
   unusable: `tube_calc.small_signal` (so no readout values and no interpolated tangent, unless the AC line has usable tangents:
-  they are used then), `operating_params` (`available`,
-  `zero_grid_V`, `possible_plate_V_span`, the solvers through `_valid_tangents`). The idle hint says so (`STR.GRID_UNORDERED`). AC tangents
+  they are used then), `operating_params` (`may_be_defined`,
+  `zero_grid_V`, `possible_plate_V_span`, the solvers). The idle hint says so (`STR.GRID_UNORDERED`). AC tangents
   are used by the swing limits, the distortion estimate and, when the DC ones can't be used, the small-signal values. A file with such tangents loads (grid order is
   not a file error).
 - Saving: Save, Save As and Save as Template first warn when either line's tangents are out of order

@@ -16,6 +16,7 @@ from typing import NamedTuple
 
 from .aliases import JsonDict
 from .display import ElementDisplay
+from .grid_rules import calculable, grid_ordered
 from .grid_tangent import GridTangent
 
 
@@ -28,9 +29,17 @@ class AcLoad:
     rl_kohm: float | None  # the load in parallel with Ra, through the coupling capacitor (None: no load)
     rk_bypassed: bool = True  # the cathode resistor (if there is one) is bypassed by a capacitor
     display: ElementDisplay = ElementDisplay()
-    grid_tangents: list[GridTangent] = field(default_factory=list)  # by increasing plate voltage
+    grid_tangents: list[GridTangent] = field(default_factory=list)  # always by increasing plate voltage
     grid_tangents_visible: bool = True
     grid_labels_visible: bool = True  # the grid voltages are written next to the tangents
+
+    def grid_tangents_ordered(self) -> bool:
+        """True if the grid voltages of the tangents decrease as their plate voltages increase."""
+        return grid_ordered(self.grid_tangents)
+
+    def calculable_tangents(self) -> list[GridTangent]:
+        """The tangents to calculate from: all of them if their grid voltages are in order, else none."""
+        return calculable(self.grid_tangents)
 
     def to_dict(self) -> JsonDict:
         data: JsonDict = {}

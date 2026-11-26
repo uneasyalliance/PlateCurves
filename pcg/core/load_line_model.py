@@ -11,6 +11,7 @@ from .axis_calibration import AxisCalibration
 from .display import LabelDisplay
 from .grid_tangent import GridTangent
 from .geometry import clip_segment
+from .grid_rules import calculable, grid_ordered
 from .operating_params import bias_plate_V
 
 # A load line shorter than this (image pixels) inside the plot rectangle is as good as not there
@@ -51,8 +52,9 @@ class LoadLine:
     rk_kohm: float = 0.0  # the cathode resistor of a resistor line (0: none)
     operating_point_plate_V: float | None = None
     label: LabelDisplay = LabelDisplay()  # the label with the line's Ra (and Rk) or Ip
-    # Where the line crosses the grid voltage curves, with their tangents, by increasing plate voltage (so decreasing
-    # grid voltage; see grid_rules.py). They are valid for this line only and go with it.
+    # Where the line crosses the grid voltage curves, with their tangents, always by increasing plate voltage (marking
+    # inserts in place, a file is checked, and editing a grid voltage keeps the plate voltage), so the grid voltages
+    # should decrease; see grid_rules.py and `grid_tangents_ordered`. They are valid for this line only and go with it.
     grid_tangents: list[GridTangent] = field(default_factory=list)
     grid_labels_visible: bool = True  # the grid voltages are written next to their tangents
     # What of it is drawn (the visibility dialog). A label is drawn only with the item it belongs to: the line's label
@@ -101,6 +103,15 @@ class LoadLine:
             return bias_plate_V(self)
 
         return self.operating_point_plate_V
+
+    def grid_tangents_ordered(self) -> bool:
+        """True if the grid voltages of the tangents decrease as their plate voltages increase (editing a grid voltage
+        can break it, after a warning, and a file may have it broken)."""
+        return grid_ordered(self.grid_tangents)
+
+    def calculable_tangents(self) -> list[GridTangent]:
+        """The tangents to calculate from: all of them if their grid voltages are in order, else none."""
+        return calculable(self.grid_tangents)
 
     def to_dict(self) -> JsonDict:
         """The saved form. A resistor line has its cathode resistor (null if none), a constant current line its
