@@ -1,8 +1,9 @@
 """An estimate of the distortion of the stage for a sine wave at a chosen level. No Qt.
 
 The grid voltage tangents of the dynamic load line (see swing_limits) are points of the stage's transfer curve: each
-says which input voltage gives which plate (output) voltage. A polynomial is fitted through them (the input voltage
-around the operating point against the plate voltage around it; degree 4 at most, and at most one less than the number
+says which input voltage gives which output voltage (the plate voltage from ground, see swing_limits.output_at). A
+polynomial is fitted through them (the input voltage around the operating point against the output voltage around it;
+degree 4 at most, and at most one less than the number
 of points, so that three points give a parabola and five an exact fourth degree curve; more than five are fitted in
 the least squares sense). The operating point is not one of the points. A sine wave at the input is put through the
 polynomial and split into its harmonics (a polynomial of degree d gives harmonics up to the d-th, and no others).
@@ -16,7 +17,7 @@ import math
 from dataclasses import dataclass
 
 from ..core.signal_level import LevelSide, SignalLevel
-from .swing_limits import DynamicLine, input_at, swing_limits
+from .swing_limits import DynamicLine, input_at, output_at, swing_limits
 
 MAX_DEGREE = 4  # the highest degree of the polynomial (so the highest harmonic estimated)
 MIN_POINTS = 3  # the fewest tangents with which there is anything to estimate (a straight line has no distortion)
@@ -27,18 +28,18 @@ _TOLERANCE = 1e-9  # (relative) how much a level may be over the limit and still
 
 @dataclass(frozen=True)
 class Transfer:
-    """The fitted transfer curve: plate voltage change = sum of coefficients[k] * (input voltage change) ** k."""
+    """The fitted transfer curve: output voltage change = sum of coefficients[k] * (input voltage change) ** k."""
     coefficients: tuple[float, ...]  # from the constant term up; its length is the degree + 1
     degree: int
     input_V: float  # the input voltage at the operating point
-    plate_V: float  # the plate voltage at the operating point
+    plate_V: float  # the plate voltage at the operating point (plate to cathode)
 
 
 @dataclass(frozen=True)
 class Distortion:
     """What a sine wave at the input of this peak turns into at the output."""
     input_peak_V: float
-    output_peak_V: float  # the peak of the fundamental at the output
+    output_peak_V: float  # the peak of the fundamental at the output (from ground)
     gain: float  # the large-signal gain: the output over the input (minus: it inverts)
     harmonics: tuple[float, ...]  # H2, H3, ... up to the degree: each as a fraction of the fundamental
     thd: float  # all of them together, as a fraction of the fundamental
@@ -99,7 +100,8 @@ def transfer(dynamic: DynamicLine, plate_V: float) -> Transfer | None:
         return None
 
     degree = min(MAX_DEGREE, len(points) - 1)
-    coefficients = _fit(xs, [point.plate_V - plate_V for point in points], degree)
+    output_here = output_at(dynamic, plate_V)
+    coefficients = _fit(xs, [output_at(dynamic, point.plate_V) - output_here for point in points], degree)
     return Transfer(coefficients=tuple(coefficients), degree=degree, input_V=here, plate_V=plate_V)
 
 

@@ -652,6 +652,17 @@ READOUT_INFO_SWING_GAIN_AC = (
         "curved characteristics.\n"
         "A = ({sym_anode_V}2 - {sym_anode_V}1) / ({sym_grid_V}2 - {sym_grid_V}1)")
 READOUT_INFO_SWING_GAIN_NUMBERS = "A = ({eb_second} - {eb_first}) / ({ec_second} - {ec_first_after}) = {gain}"
+READOUT_INFO_SWING_GAIN_RK = (
+        "The voltage gain over the swing between the two curves, read from where the {line} crosses each "
+        "of them (the tangents' slopes are not used): the change of the output voltage over the change of the input "
+        "voltage. The output is the {anode} voltage from ground, which is what the next stage receives: the {anode} "
+        "voltage plus the voltage across the {sym_cathode_R} that is not bypassed. The input is the grid voltage "
+        "plus that same voltage. A large difference from the gain it should be close to means a badly placed "
+        "tangent or strongly curved characteristics.\n"
+        "A = (output2 - output1) / (input2 - input1)\n"
+        f"output = {{sym_anode_V}} + {{sym_cathode_R}} {_U_TIMES} {{sym_anode_I}}, "
+        f"input = {{sym_grid_V}} + {{sym_cathode_R}} {_U_TIMES} {{sym_anode_I}}")
+READOUT_INFO_SWING_GAIN_RK_NUMBERS = "A = ({out_second} - {out_first}) / ({in_second} - {in_first}) = {gain}"
 
 # ---- Data readout of the side panel: AC Load Line
 READOUT_HEADING_AC_LOAD = "AC Load Line"
@@ -694,13 +705,17 @@ READOUT_INFO_AC_ZERO_V_NUMBERS = "{sym_anode_I}({sym_anode_V} = 0) = {ib} + {eb}
 READOUT_AC_PEAK = "Peak swing"
 READOUT_AC_PEAK_VALUE = f"{_U_PLUS_MINUS}{{volts}} ({_U_PLUS_MINUS}{{ma}})"
 READOUT_INFO_AC_PEAK = (
-        "The largest symmetric swing of the {anode} voltage before the current is cut off or the {anode} voltage "
-        "reaches zero, and the {anode} current swing that goes with it. An upper bound: the knee of the curves "
-        "and grid current limit the swing sooner.\n"
+        "The largest symmetric swing of the output voltage (the {anode} voltage from ground) before the current is "
+        "cut off or the {anode} voltage reaches zero, and the {anode} current swing that goes with it. An upper "
+        "bound: the knee of the curves and grid current limit the swing sooner. With a cathode resistor that is "
+        "not bypassed the resistor takes its part of the swing.\n"
         f"peak = min({{sym_anode_V}}, {{sym_anode_I}} {_U_TIMES} {{sym_external_ac_R}}), and peak / "
         "{sym_external_ac_R} in current")
 READOUT_INFO_AC_PEAK_NUMBERS = (
         f"peak = min({{eb}}, {{ib}} {_U_TIMES} {{rac}}) = {{peak}}, {{peak}} / {{rac}} = {{peak_ma}}")
+READOUT_INFO_AC_PEAK_RK_NUMBERS = (
+        f"{{peak_eb}} from the cathode = min({{eb}}, {{ib}} {_U_TIMES} {{rac}}), "
+        f"{{peak_eb}} / {{rac}} = {{peak_ma}}; output = {{peak_ma}} {_U_TIMES} ({{rac}} - {{rk}}) = {{peak}}")
 
 READOUT_AC_GAIN = "Loaded gain"
 READOUT_INFO_AC_GAIN = (
@@ -751,18 +766,22 @@ READOUT_LIMIT_CUTOFF = "cutoff"
 READOUT_LIMIT_GRID_CURRENT = "grid current"
 READOUT_LIMIT_TANGENTS = "grid tangents"
 READOUT_INFO_SWING_UP = (
-        "How far the {anode} voltage can rise from the operating point, along the load line, before the {anode} "
-        "current is cut off. If the marked grid voltage tangents end before that, they set the limit (see Limited "
-        "by).\n"
-        "Swing up = {sym_anode_V}(limit) - {sym_anode_V}")
+        "How far the output voltage can rise from the operating point, along the load line, before the {anode} "
+        "current is cut off. The output voltage is the {anode} voltage from ground, which is what the next stage "
+        "receives: with a cathode resistor that is not bypassed the swing is a little less than that of the {anode} "
+        "voltage, measured from the cathode. If the marked grid voltage tangents end before that, they set the limit "
+        "(see Limited by).\n"
+        "Swing up = {sym_anode_V}(limit) - {sym_anode_V}, in the output voltage")
 READOUT_INFO_SWING_UP_NUMBERS = "Swing up = {limit} - {eb} = {up}"
 READOUT_INFO_SWING_DOWN = (
-        "How far the {anode} voltage can fall from the operating point before the grid voltage rises to where grid "
-        "current starts. If the marked grid voltage tangents end before that, they set the limit (see Limited by).\n"
-        "Swing down = {sym_anode_V} - {sym_anode_V}(limit)")
+        "How far the output voltage (the {anode} voltage from ground) can fall from the operating point before the "
+        "grid voltage rises to where grid current starts. If the marked grid voltage tangents end before that, they "
+        "set the limit (see Limited by).\n"
+        "Swing down = {sym_anode_V} - {sym_anode_V}(limit), in the output voltage")
 READOUT_INFO_SWING_DOWN_NUMBERS = "Swing down = {eb} - {limit} = {down}"
 READOUT_INFO_SWING_MAX = (
-        "The largest symmetric swing of the {anode} (output) voltage: the smaller of the swing up and the swing down. "
+        "The largest symmetric swing of the output voltage, the {anode} voltage from ground (what the next stage "
+        "receives): the smaller of the swing up and the swing down. "
         "Shown as the peak, and in brackets the RMS value of a sine wave with that peak.\n"
         "peak = min(swing up, swing down), rms = peak / 1.414")
 READOUT_INFO_SWING_MAX_NUMBERS = "peak = min({up}, {down}) = {peak}, rms = {peak} / 1.414 = {rms}"

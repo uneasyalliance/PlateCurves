@@ -41,7 +41,7 @@ from ..core.graph_type import GraphType
 from ..core.grid_rules import operating_between
 from ..core.load_line_model import GridTangent, LoadLine
 from ..core.tangent_line import LineKind
-from .swing_limits import ac_current
+from .swing_limits import ac_current, signal_rk_kohm
 
 
 @dataclass(frozen=True)
@@ -66,9 +66,12 @@ class SmallSignal:
     amplification_factor: float | None
     output_impedance_kohm: float | None
     small_signal_gain: float | None
-    swing_gain: float | None
+    swing_gain: float | None  # output (from ground) over input between the two crossings (see small_signal)
     graph_type: GraphType = GraphType.TRIODE  # (a pentode has no rp, mu or Zout)
     source: LineKind = LineKind.DC  # the load line whose grid tangents these values come from
+    swing_rk_kohm: float = 0.0  # the cathode resistor the signal passes through (see swing_limits.signal_rk_kohm)
+    line_current_first_mA: float = 0.0  # the source line's plate current at the two crossings
+    line_current_second_mA: float = 0.0
 
 
 class TangentPair(NamedTuple):
@@ -156,9 +159,18 @@ def small_signal(line: LoadLine, plate_V: float, graph_type: GraphType = GraphTy
     current_second = source.current_at(second.plate_V) + second.slope_mA_per_V * (plate_V - second.plate_V)
     gm: float | None = None
     from_curves: float | None = None
+    rk_signal = signal_rk_kohm(line)
+    line_current_first = source.current_at(first.plate_V)
+    line_current_second = source.current_at(second.plate_V)
     if grid_step:
         gm = (current_first - current_second) / grid_step
-        from_curves = (second.plate_V - first.plate_V) / (second.grid_V - first.grid_V)
+        # The swing gain is the output (the plate voltage from ground: plate-to-cathode plus the voltage across an
+        # unbypassed Rk) over the input (the grid voltage plus that same voltage), between the two crossings.
+        drop_second = rk_signal * line_current_second
+        drop_first = rk_signal * line_current_first
+        output_step = (second.plate_V + drop_second) - (first.plate_V + drop_first)
+        input_step = (second.grid_V + drop_second) - (first.grid_V + drop_first)
+        from_curves = output_step / input_step
 
     pentode = graph_type is GraphType.PENTODE
     rp: float | None = None
@@ -206,4 +218,7 @@ def small_signal(line: LoadLine, plate_V: float, graph_type: GraphType = GraphTy
             small_signal_gain=gain,
             swing_gain=from_curves,
             graph_type=graph_type,
-            source=source.kind)
+            source=source.kind,
+            swing_rk_kohm=rk_signal,
+            line_current_first_mA=line_current_first,
+            line_current_second_mA=line_current_second)

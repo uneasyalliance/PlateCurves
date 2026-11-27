@@ -223,7 +223,12 @@ class LoadLine:
         if rac is None or plate_V is None:
             return None
 
-        return swing(plate_V=plate_V, plate_mA=self.current_at(plate_V), rac=rac)
+        assert self.ac_load is not None
+        return swing(
+                plate_V=plate_V,
+                plate_mA=self.current_at(plate_V),
+                rac=rac,
+                rk_kohm=0.0 if self.ac_load.rk_bypassed else self.rk_kohm)
 
     def data_ends(self, axes: AxisCalibration) -> Segment:
         """Endpoints (volts, mA) of the line, before it is clipped to the plot: a resistor line runs

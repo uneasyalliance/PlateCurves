@@ -12,9 +12,13 @@ on two sides, and each side has its own limit:
         first (`TANGENTS`: the true limit is further, and a tangent at the onset would show it).
   up (toward a higher plate voltage): cutoff, where the line's current reaches zero (`CUTOFF`) if the last tangent is
         (nearly) there, else the last tangent (`TANGENTS`).
-The largest symmetric swing of the plate voltage is the smaller of the two distances from the operating point. The
-largest input swing is found the same way in the input voltage, which is the grid voltage plus, for a cathode resistor
-that is not bypassed, the voltage across it (its feedback adds to what the input must supply)."""
+The swing is the signal at the output, which the next stage sees from the circuit ground: the plate voltage measured
+from ground (`output_at`), which is the plate-to-cathode voltage the graph is drawn in plus, for a cathode resistor that
+is not bypassed, the voltage across it. Without such a resistor the two are the same. The places where the swing ends
+(`bounds`) are plate-to-cathode voltages, places on the curves. The largest symmetric swing is the smaller of the two
+distances from the operating point. The largest input swing is found the same way in the input voltage, which is the
+grid voltage plus, for a cathode resistor that is not bypassed, the voltage across it (its feedback adds to what the
+input must supply)."""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -44,7 +48,8 @@ class DynamicLine:
     tangents: tuple[GridTangent, ...]  # by increasing plate voltage (so decreasing grid voltage), at least two
     current_at: Callable[[float], float]  # the line's plate current (mA) at a plate voltage
     end_V: float | None  # the plate voltage where the line's current reaches 0 (None: a constant current line)
-    rk_kohm: float  # a cathode resistor that is not bypassed (its voltage is part of the input), else 0
+    rk_kohm: float  # a cathode resistor that is not bypassed (its voltage is part of the input, and of the output)
+    # (else 0)
 
 
 @dataclass(frozen=True)
@@ -60,13 +65,16 @@ class Bounds:
 class SwingLimits:
     """The swing available around an operating point."""
 
-    plate_V: float  # the operating point
+    plate_V: float  # the operating point (plate to cathode, like every plate voltage on the graph)
     grid_V: float  # its grid voltage (interpolated between the tangents)
-    up_V: float  # how far the plate voltage can rise (toward cutoff) ...
+    output_V: float  # the plate voltage from ground at the operating point (the same as plate_V without an Rk)
+    up_end_V: float  # the plate voltage from ground where the swing up ends ...
+    down_end_V: float  # ... and where the swing down ends
+    up_V: float  # how far the output voltage (from ground) can rise (toward cutoff) ...
     down_V: float  # ... and fall (toward grid current)
     up_limit: Limit
     down_limit: Limit
-    peak_V: float  # the largest symmetric swing of the plate voltage: the smaller of the two
+    peak_V: float  # the largest symmetric swing of the output voltage: the smaller of the two
     limited_by: Limit  # which side that is
     input_up_V: float  # the input voltage can fall this far (the plate voltage rises) ...
     input_down_V: float  # ... and rise this far
@@ -78,6 +86,15 @@ def ac_current(line: LoadLine, plate_V: float) -> float:
     current = line.ac_current_at(plate_V)
     assert current is not None
     return current
+
+
+def signal_rk_kohm(line: LoadLine) -> float:
+    """The cathode resistor the signal passes through: 0 with none, or with an AC load that has it bypassed, else the
+    line's Rk (a line with no AC load counts as having it not bypassed)."""
+    if line.ac_load is not None and line.ac_load.rk_bypassed:
+        return 0.0
+
+    return line.rk_kohm
 
 
 def dynamic_line(line: LoadLine | None) -> DynamicLine | None:
@@ -94,12 +111,10 @@ def dynamic_line(line: LoadLine | None) -> DynamicLine | None:
 
         tangents = line.ac_load.calculable_tangents()
         end_V: float | None = plate_V + line.current_at(plate_V) * rac
-        rk = 0.0 if line.ac_load.rk_bypassed else line.rk_kohm
         current_at: Callable[[float], float] = partial(ac_current, line)
     else:
         tangents = line.calculable_tangents()
         end_V = None if line.is_constant_current() else line.b_plus_V
-        rk = line.rk_kohm
         current_at = line.current_at
     if len(tangents) < MIN_TANGENTS:
         return None
@@ -108,7 +123,7 @@ def dynamic_line(line: LoadLine | None) -> DynamicLine | None:
             tangents=tuple(tangents),
             current_at=current_at,
             end_V=end_V,
-            rk_kohm=rk)
+            rk_kohm=signal_rk_kohm(line))
 
 
 def grid_at(dynamic: DynamicLine, plate_V: float) -> float:
@@ -158,6 +173,13 @@ def input_at(dynamic: DynamicLine, plate_V: float) -> float:
     return grid_at(dynamic, plate_V) + dynamic.rk_kohm * dynamic.current_at(plate_V)
 
 
+def output_at(dynamic: DynamicLine, plate_V: float) -> float:
+    """The output voltage at a plate voltage: the plate voltage from ground, which is the plate-to-cathode voltage plus
+    the voltage across an unbypassed cathode resistor. Along the (straight) line it is a straight function of the plate
+    voltage, so a swing in it is a fixed part of the swing in the plate voltage."""
+    return plate_V + dynamic.rk_kohm * dynamic.current_at(plate_V)
+
+
 def swing_limits(dynamic: DynamicLine, plate_V: float, onset_V: float) -> SwingLimits | None:
     """The swing around the operating point at this plate voltage; None unless it is between the outermost tangents
     (nothing is calculated outside them)."""
@@ -166,8 +188,11 @@ def swing_limits(dynamic: DynamicLine, plate_V: float, onset_V: float) -> SwingL
         return None
 
     ends = bounds(dynamic, onset_V)
-    up_V = max(0.0, ends.up_V - plate_V)
-    down_V = max(0.0, plate_V - ends.down_V)
+    output = output_at(dynamic, plate_V)
+    up_end = output_at(dynamic, ends.up_V)
+    down_end = output_at(dynamic, ends.down_V)
+    up_V = max(0.0, up_end - output)
+    down_V = max(0.0, output - down_end)
     limited_by = ends.up_limit if up_V < down_V else ends.down_limit
     here = input_at(dynamic, plate_V)
     input_up = max(0.0, here - input_at(dynamic, ends.up_V))
@@ -175,6 +200,9 @@ def swing_limits(dynamic: DynamicLine, plate_V: float, onset_V: float) -> SwingL
     return SwingLimits(
             plate_V=plate_V,
             grid_V=grid_at(dynamic, plate_V),
+            output_V=output,
+            up_end_V=up_end,
+            down_end_V=down_end,
             up_V=up_V,
             down_V=down_V,
             up_limit=ends.up_limit,

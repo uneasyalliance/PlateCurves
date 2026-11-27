@@ -72,14 +72,19 @@ class AcLoad:
 class AcSwing(NamedTuple):
     """What the AC load line says about the swing, from the operating point and Rac alone: where it ends on the axes,
     and how far the plate can swing each way before the current is cut off or the plate voltage reaches 0 V. The knee
-    of the curves and grid current are not known here, so these are upper bounds."""
+    of the curves and grid current are not known here, so these are upper bounds. The swing is that of the output, the
+    plate voltage from ground: with a cathode resistor that is not bypassed the plate-to-cathode swing is larger, as
+    the resistor takes its part of it."""
     rac_kohm: float
     slope_mA_per_V: float  # -1 / Rac
     cutoff_V: float  # the plate voltage where the line reaches 0 mA: Eb + Ib * Rac
     current_at_zero_V_mA: float  # the plate current where it reaches 0 V: Ib + Eb / Rac
-    peak_V: float  # the largest symmetric plate swing before cutoff or 0 V: the smaller of Eb and Ib * Rac
+    rk_kohm: float  # the cathode resistor that is not bypassed (0 if none)
+    peak_eb_V: float  # the largest symmetric swing of the plate-to-cathode voltage before cutoff or 0 V: the smaller of
+    # Eb and Ib * Rac
+    peak_V: float  # the output swing (from ground) that goes with it: the same without an Rk, else less
     peak_mA: float  # the plate current swing that goes with it
-    power_mW: float  # the signal power into Rac at that swing: peak^2 / (2 Rac)
+    power_mW: float  # the signal power into Rac (the plate load and Rk) at that swing: peak_eb^2 / (2 Rac)
 
 
 def parallel(a: float, b: float) -> float:
@@ -105,8 +110,9 @@ def rac_kohm(ra_kohm: float | None, rk_kohm: float, ac: AcLoad) -> float:
     return plate_load_kohm(ra_kohm, ac.rl_kohm) + (0.0 if ac.rk_bypassed else rk_kohm)
 
 
-def swing(plate_V: float, plate_mA: float, rac: float) -> AcSwing | None:
-    """The swing numbers for the operating point (Eb, Ib) and Rac; None unless all three are above zero."""
+def swing(plate_V: float, plate_mA: float, rac: float, rk_kohm: float = 0.0) -> AcSwing | None:
+    """The swing numbers for the operating point (Eb, Ib) and Rac, of which `rk_kohm` is a cathode resistor that is not
+    bypassed (0 if none); None unless the first three are above zero."""
     if not (math.isfinite(plate_V) and math.isfinite(plate_mA) and math.isfinite(rac)):
         return None
 
@@ -114,11 +120,14 @@ def swing(plate_V: float, plate_mA: float, rac: float) -> AcSwing | None:
         return None
 
     peak = min(plate_V, plate_mA * rac)
+    peak_mA = peak / rac
     return AcSwing(
             rac_kohm=rac,
             slope_mA_per_V=-1.0 / rac,
             cutoff_V=plate_V + plate_mA * rac,
             current_at_zero_V_mA=plate_mA + plate_V / rac,
-            peak_V=peak,
-            peak_mA=peak / rac,
+            rk_kohm=rk_kohm,
+            peak_eb_V=peak,
+            peak_V=peak_mA * (rac - rk_kohm),
+            peak_mA=peak_mA,
             power_mW=peak * peak / (2.0 * rac))

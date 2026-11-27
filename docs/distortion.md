@@ -9,8 +9,8 @@ It is possible (`possible`, `graph_data.distortion_possible`) when the dynamic l
 give a swing; otherwise the menu item is grayed out. The group itself also needs a test level (`estimate`).
 
 The curve (`transfer`): each tangent is a point of the stage's transfer curve: the input voltage (the grid voltage plus,
-for an Rk that is not bypassed, the voltage across it: `swing_limits.input_at`) and the plate voltage there. The
-operating point is not one of the points. A polynomial of the plate voltage change against the input voltage change is
+for an Rk that is not bypassed, the voltage across it: `swing_limits.input_at`) and the output voltage there (the
+plate voltage from ground, `swing_limits.output_at`). The operating point is not one of the points. A polynomial of the output voltage change against the input voltage change is
 fitted through them: degree = the number of points - 1, at most `MAX_DEGREE` = 4, so 3 points give a parabola (H2 only),
 4 a cubic (H2, H3), 5 an exact fourth degree curve (H2 to H4); more than 5 points are fitted in the least squares sense
 (normal equations, scaled so that they stay well conditioned). A polynomial of degree d has harmonics up to the d-th and

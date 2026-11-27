@@ -37,8 +37,11 @@ t = (Eb - plate_V0) / (plate_V1 - plate_V0):
   cathode resistor that is not bypassed the input is larger than Ec (the voltage across Rk is added, see
   `docs/swing_limits.md`), so the gain from the input is smaller. The explanation says so; the two are the same figure
   only with no cathode resistor or a bypassed one.
-- swing gain = (plate_V1 - plate_V0) / (grid_V1 - grid_V0): the large-signal gain over the swing between the two
-  curves, from the two crossings alone (the slopes are not used); a big difference from the gain it is compared with
+- swing gain = (output1 - output0) / (input1 - input0): the large-signal gain over the swing between the two curves,
+  from the two crossings alone (the slopes are not used). The output is the plate voltage from ground and the input
+  the grid voltage, each plus Rk x I for an Rk the signal passes through (`SmallSignal.swing_rk_kohm`, and the line's
+  currents at the crossings); without one it is simply plate_V over grid_V (`STR.READOUT_INFO_SWING_GAIN_RK` says it
+  otherwise). The small-signal gain stays per volt of Ec, as the formula says; a big difference from the gain it is compared with
   points at a badly placed tangent or strongly curved characteristics. Which gain that is depends on the line the
   tangents are on (`SmallSignal.source`): the small-signal gain for the DC line's tangents, the loaded gain for the AC
   line's, because the swing is then read along the AC load line (`STR.READOUT_INFO_SWING_GAIN_AC`)

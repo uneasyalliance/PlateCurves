@@ -309,6 +309,27 @@ def _distortion_rows(doc: Document, operating_preview: float | None) -> Rows:
     return distortion_data.rows(values)
 
 
+def _ac_peak_numbers(values: AcSwing, plate_V: float, current: float) -> str:
+    """The numbers of the AC peak swing: with an unbypassed cathode resistor the swing at the plate, and the output."""
+    sig = STR.significant
+    if values.rk_kohm == 0.0:
+        return STR.READOUT_INFO_AC_PEAK_NUMBERS.format(
+                eb=sig(plate_V),
+                ib=sig(current),
+                rac=sig(values.rac_kohm),
+                peak=sig(values.peak_V),
+                peak_ma=sig(values.peak_mA))
+
+    return STR.READOUT_INFO_AC_PEAK_RK_NUMBERS.format(
+            eb=sig(plate_V),
+            ib=sig(current),
+            rac=sig(values.rac_kohm),
+            rk=sig(values.rk_kohm),
+            peak_eb=sig(values.peak_eb_V),
+            peak=sig(values.peak_V),
+            peak_ma=sig(values.peak_mA))
+
+
 def _peak_text(peak: float) -> str:
     """A swing as its peak and, in brackets, the RMS value of a sine wave with that peak."""
     return STR.READOUT_SWING_VALUE.format(peak=STR.volts(peak), rms=STR.volts(peak / SINE_PEAK_TO_RMS))
@@ -448,9 +469,23 @@ def _small_signal_info(values: SmallSignal) -> Info:
                 zout=sig(zout),
                 gain=STR.gain(gain))
 
-    swing_info = STR.READOUT_INFO_SWING_GAIN_AC if values.source is LineKind.AC else STR.READOUT_INFO_SWING_GAIN
+    line_name = STR.LINE_AC if values.source is LineKind.AC else STR.LINE_DC
+    rk_signal = values.swing_rk_kohm
+    if rk_signal > 0.0:
+        swing_info = STR.READOUT_INFO_SWING_GAIN_RK.format(line=line_name)
+    else:
+        swing_info = STR.READOUT_INFO_SWING_GAIN_AC if values.source is LineKind.AC else STR.READOUT_INFO_SWING_GAIN
     swing_numbers = None
-    if swing is not None:
+    if swing is not None and rk_signal > 0.0:
+        drop_first = rk_signal * values.line_current_first_mA
+        drop_second = rk_signal * values.line_current_second_mA
+        swing_numbers = STR.READOUT_INFO_SWING_GAIN_RK_NUMBERS.format(
+                out_second=sig(values.plate_V_second + drop_second),
+                out_first=after(values.plate_V_first + drop_first),
+                in_second=sig(values.grid_V_second + drop_second),
+                in_first=after(values.grid_V_first + drop_first),
+                gain=STR.gain(swing))
+    elif swing is not None:
         swing_numbers = STR.READOUT_INFO_SWING_GAIN_NUMBERS.format(
                 eb_first=sig(values.plate_V_first),
                 eb_second=sig(values.plate_V_second),
@@ -521,12 +556,7 @@ def _ac_info(line: LoadLine, plate_V: float, graph_type: GraphType, with_peak: b
     if with_peak:
         info[STR.READOUT_AC_PEAK] = _explained(
                 STR.READOUT_INFO_AC_PEAK,
-                STR.READOUT_INFO_AC_PEAK_NUMBERS.format(
-                        eb=sig(plate_V),
-                        ib=sig(current),
-                        rac=sig(rac),
-                        peak=sig(values.peak_V),
-                        peak_ma=sig(values.peak_mA)))
+                _ac_peak_numbers(values, plate_V, current))
     if line.has_cathode_resistor():
         info[STR.READOUT_AC_RK] = STR.READOUT_INFO_AC_RK
 
@@ -597,8 +627,8 @@ def _swing_info(doc: Document, operating_preview: float | None) -> Info:
         return {}
 
     onset = STR.volts(doc.grid_current_onset_V())
-    up_limit = values.plate_V + values.up_V
-    down_limit = values.plate_V - values.down_V
+    up_limit = values.up_end_V
+    down_limit = values.down_end_V
     side_up = values.up_V < values.down_V
     if values.limited_by is Limit.TANGENTS:
         limited = STR.READOUT_INFO_LIMITED_TANGENTS_UP if side_up else STR.READOUT_INFO_LIMITED_TANGENTS_DOWN
@@ -613,12 +643,12 @@ def _swing_info(doc: Document, operating_preview: float | None) -> Info:
                     STR.READOUT_INFO_SWING_UP,
                     STR.READOUT_INFO_SWING_UP_NUMBERS.format(
                             limit=STR.given(up_limit, STR.UNIT_VOLT),
-                            eb=STR.given(values.plate_V, STR.UNIT_VOLT),
+                            eb=STR.given(values.output_V, STR.UNIT_VOLT),
                             up=STR.both_units(values.up_V, STR.UNIT_VOLT))),
             STR.READOUT_SWING_DOWN: _explained(
                     STR.READOUT_INFO_SWING_DOWN,
                     STR.READOUT_INFO_SWING_DOWN_NUMBERS.format(
-                            eb=STR.given(values.plate_V, STR.UNIT_VOLT),
+                            eb=STR.given(values.output_V, STR.UNIT_VOLT),
                             limit=STR.given(down_limit, STR.UNIT_VOLT),
                             down=STR.both_units(values.down_V, STR.UNIT_VOLT))),
             STR.READOUT_SWING_MAX: _explained(
