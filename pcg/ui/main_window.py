@@ -30,9 +30,10 @@ from PySide6.QtWidgets import (
 from .. import strings as STR
 
 from ..core import grid_rules
-from ..core.constants import VERSION, WINDOW_FRAME_HEIGHT
+from ..core.constants import WINDOW_FRAME_HEIGHT
 from ..core.data_paths import existing_folder
 from ..core.document import Document
+from ..core.version import VERSION
 from ..core.electrical_limits import ElectricalLimit
 from ..core.geometry import default_window_size
 from ..core.graph_type import GraphType

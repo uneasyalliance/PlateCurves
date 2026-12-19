@@ -21,9 +21,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   The sandbox has no PySide6, so `tests/` use a stubbed Qt (`tests/qt_stubs.py`) and `tests_qt/test_real_qt.py` (real
   PySide6, headless) is run by the user on a Mac, who reports failures. That file is only syntax-checked in the
   sandbox: if it fails, suspect the test as well as the program.
-- **Update the `.md` files in the same change** (this file and `docs/`, the detail doc for the area changed), and run
-  `python3 docs/diagrams/make_diagrams.py` from the project root when what modules import has changed. The `.dot`
-  files are kept in the project zip; the `.svg` files are build output (Graphviz's `dot` makes them) and are left out of it.
+- **Update the `.md` files in the same change** (this file and `docs/`, the detail doc for the area changed).
 
 ## Code style
 - Calls to the app's own functions with **more than one parameter** pass arguments by name
@@ -147,7 +145,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   operating point drags). They use `ui` and `ui` uses them.
 `tests/test_layers.py` enforces the direction (`core` -> nothing, `calc` -> `core`, `presentation` -> `core` and `calc`, nothing in
 `core`, `calc` or `presentation` loads Qt, and no module sits directly in `pcg/`). New modules go in one of these. Modules in `pcg/`:
-- Qt-free (tested without PySide6): `constants`, `mode_id` (ModeId enum: EMPTY, GRAPH), `idle_hint` (the hint for what to do next), `activity` (`Activity`, `AllowedOperations`, `allowed_operations`: what may be done now), `data_paths` (the default data folders and the short form of paths in files), `filekinds` (FileKind table,
+- Qt-free (tested without PySide6): `constants`, `version` (`VERSION`, the one place the program version is set; the About text and saved files use it), `mode_id` (ModeId enum: EMPTY, GRAPH), `idle_hint` (the hint for what to do next), `activity` (`Activity`, `AllowedOperations`, `allowed_operations`: what may be done now), `data_paths` (the default data folders and the short form of paths in files), `filekinds` (FileKind table,
   `kind_for_path`), `axis_calibration` (`axis_directions`, `AxisCalibration` with `with_origin_at` /
   `with_x_end_at` / `with_y_end_at`, `nearest_axis_point`, `axes_acceptable`), `electrical_limits` (the
   `ELECTRICAL_LIMITS` table: max power, voltage, current), `free_label` (the user's own labels), `visibility_items` (the visibility panel's tree, rows and states, Qt-free), `visibility_popup` (its checkboxes in a popup over the side panel) and `visibility_tool` (the session: live apply, OK / Cancel), `label_drag` (press-and-hold label moving), `operating_drag` (press-and-hold dragging of the operating point's dot), `grid_rules`
@@ -213,7 +211,7 @@ the end. (Older scripts still stop at their first failed `assert`.)
 
 ## Detail docs (read the one for the area you are changing; update it in the same change)
 - `docs/terms.md`: the terms (anode / plate, tube / valve and the symbols): the roles and choices, the fixed symbols, the tokens, the settings file `config/terms.conf`.
-- `docs/architecture.md`: module diagrams (`docs/diagrams/`, drawn from the imports by `docs/diagrams/make_diagrams.py`; run it again after changing what modules import).
+- `docs/architecture.md`: the layer rules between the packages (checked by `tests/test_layers.py`).
 - `docs/modes_and_menus.md`: modes, menu bar rules, electrical limits commands, right-click menu precedence, load line glow.
 - `docs/axes.md`: the tilted axes model, editing axis points (Edit, Select new).
 - `docs/file_formats.md`: JSON file format, required fields, validation, save rules.

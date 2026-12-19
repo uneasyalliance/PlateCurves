@@ -1,0 +1,2 @@
+# The minimum is a guess, not tested: 6.5 is a long-term-support release of Qt for Python.
+PySide6>=6.5

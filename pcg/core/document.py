@@ -7,7 +7,7 @@ from dataclasses import dataclass, field, replace
 
 from .aliases import JsonDict
 from .axis_calibration import AxisCalibration
-from .constants import DEFAULT_GRID_CURRENT_V, VERSION
+from .constants import DEFAULT_GRID_CURRENT_V
 from .data_paths import resolve, stored_form
 from .display import Background
 from .electrical_limits import ELECTRICAL_LIMITS, DefinedLimit
@@ -15,6 +15,7 @@ from .filekinds import IMAGE_FILE, FileKind
 from .graph_type import GraphType
 from .free_label import FreeLabel
 from .signal_level import SignalLevel
+from .version import VERSION
 from .load_line_model import LoadLine
 
 
