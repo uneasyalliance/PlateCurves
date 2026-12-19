@@ -23,10 +23,11 @@ APP_TITLE = "{app}{name}{suffix}"  # window title: program name, " - file name" 
 MENU_ABOUT = "About Plate Curve Grapher"
 ABOUT_TEXT = (
         "Plate Curve Grapher {version}\n\n"
-        "Calibrate the axes of an image of an electronic {device_name}'s {anode} characteristic "
-        "graph, overlay a maximum power dissipation curve, draw load lines, and save "
-        "the result as a re-usable template or a graph.\n\n"
-        "Written by Claude, an AI assistant made by Anthropic, using Python and QT using PySide6.")
+        "Allows drawing load-lines on a scan of printed plate curves."
+        "Axes and grid voltage tangents may be marked by the user to allow calculations."
+        "Copyright 2026 John Fetkovich, GPL version 3"
+        "Uses Python and QT using PySide6\n\n"
+        "Claude code used for much of the code creation")
 
 # ---- File kinds: the application's file types (their names, titles and nouns are in general.py)
 KIND_TEMPLATE_FILTER = "Plate Graph Template (*.pcg_tmpl)"
