@@ -28,7 +28,7 @@
   full-diameter cross-hairs, ignoring view transformations) is `MARKER_SIZE` (49, odd) at any zoom; nothing about the
   size depends on the image, font or window. The value popups are placed above and to the right of the picked point,
   clear of its marker (`popup_position`: flips left/below when there is no room).
-- Hover inside the plot rectangle (`AxisCalibration.contains`) shows a "V / I" tooltip written like every electrical quantity (3 significant figures, scaled units, see `docs/small_signal.md`).
+- Hover inside the plot rectangle (`AxisCalibration.contains`) shows a "V / I" tooltip written like every electrical quantity (3 significant figures, scaled units, see `.claude/docs/small_signal.md`).
 - Help menu: About, Mouse, Keyboard (two-column tables, Esc closes, text matches the platform
   running).
 

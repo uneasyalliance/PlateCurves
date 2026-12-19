@@ -27,7 +27,7 @@
     icons are changed in place (no flicker while the operating point is dragged); the tables are rebuilt only when the
     rows changed. The groups and tables use `QSizePolicy.Ignored` horizontally, so the panel's width rules and a long
     value can't push the right-aligned numbers and icons sideways. The long labels (and the longest rows, with their value and icon) need the room: the margin is small.
-    **Warnings** (`docs/warnings.md`): a row whose value is outside a limit is red (name and value; `set_readout(warned=)`),
+    **Warnings** (`.claude/docs/warnings.md`): a row whose value is outside a limit is red (name and value; `set_readout(warned=)`),
     its explanation says why, and the red label at the right of the status bar (`MainWindow.warning_label`) gives the text.
     **Info icons** (`pcg/ui/info_icon.py`): every value has a small circled "i" (`InfoIcon`, painted by hand, not a glyph,
     light gray, `ICON_COLOR`, its own definition) in the third column. Resting the pointer on the icon for `HOVER_DELAY_MS` (400 ms) shows the explanation as a note (`InfoPopup` with
@@ -47,12 +47,12 @@
     (1) Electrical Limits (the limits that are defined, hidden ones too, in the `ELECTRICAL_LIMITS` order: Max power,
     Max voltage, Max current); (2) Load Line (`Ra`, `Rk` only when the line has one, `B+`, or `Constant current`); (3) Operating Point (`Eb`, `Ib`, from
     `LoadLine.readout_rows`); (4) Small-Signal Values (only when the operating point is between two grid voltage
-    tangents; see `docs/small_signal.md`); (5) AC Load Line; (6) Swing Limits (the dynamic line's tangents; see
-    `docs/swing_limits.md`); (7) Distortion (an estimate for the test level; see `docs/distortion.md`). Texts are `STR.READOUT_*`. Add new data as a group in `graph_data.py` at the place in
+    tangents; see `.claude/docs/small_signal.md`); (5) AC Load Line; (6) Swing Limits (the dynamic line's tangents; see
+    `.claude/docs/swing_limits.md`); (7) Distortion (an estimate for the test level; see `.claude/docs/distortion.md`). Texts are `STR.READOUT_*`. Add new data as a group in `graph_data.py` at the place in
     that order where it is defined or derived. Tests read it back with `readout_groups()` and
     `readout_headings_bold()`.
   - **Instructions** (bottom): the prompt label (`show_prompt(text)`, `clear_prompt()`) and, while grid tangents are
-    marked, moved or added, the grid tangent panel (`docs/grid_tangents.md`; it has no frame or title of its own, it
+    marked, moved or added, the grid tangent panel (`.claude/docs/grid_tangents.md`; it has no frame or title of its own, it
     sits on the section's background).
 - The host calls tools use: `show_status_message(text)` for informational messages (what happened, what is wrong) on the
   status line; `show_prompt(text)` for what the user is asked to do now (the three axis steps, "Select new ...", "Click
@@ -64,4 +64,4 @@
   they call `commit()` without a message.
 - The side panel never takes the keyboard: its scroll areas have `NoFocus`; the view keeps it.
 
-- The instructions section shows the active tool's prompt; with none, and only when the activity is IDLE, it shows the hint for what to do next (`idle_hint`, `SidePanel.set_hint`). See `docs/modes_and_menus.md`. When grid voltage tangents and an operating point exist but it is not between two tangents, the hint is the requirement (`STR.GRID_REQUIREMENT`) instead.
+- The instructions section shows the active tool's prompt; with none, and only when the activity is IDLE, it shows the hint for what to do next (`idle_hint`, `SidePanel.set_hint`). See `.claude/docs/modes_and_menus.md`. When grid voltage tangents and an operating point exist but it is not between two tangents, the hint is the requirement (`STR.GRID_REQUIREMENT`) instead.

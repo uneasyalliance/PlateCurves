@@ -36,7 +36,7 @@
 - Writing: enums (`visibility`, `background`, `kind`), numbers (also `dx_px`, `dy_px`) and strings are always
   written, lists only when they have items; `null` means no value set (not 0), `""` an empty string. True / false settings are written only when they
   differ from the default: the `*_visible` ones only when `false`, `border` only when `true`.
-- A saved file holds no user-facing term (plate / anode, Eb, Ra...: `docs/terms.md`): the keys are the code names and
+- A saved file holds no user-facing term (plate / anode, Eb, Ra...: `.claude/docs/terms.md`): the keys are the code names and
   `format` / `graph_type` values are fixed identifiers, so a file is the same whatever the terms are.
 - No older formats are read: a file with other keys is reported as invalid.
 - Required: `format`, `version`, `image_path`, `image_sha256`, `graph_type` (`triode_plate_curves` or
@@ -48,7 +48,7 @@
   distortion estimate, `{side: "input"|"output", kind: "peak"|"rms", value}` with a value above zero, written only when
   set; missing or null = not set: no distortion estimate), `max_power`, `max_voltage`, `max_current` (null = not defined, else an object:
   the value as `value_W` / `value_V` / `value_mA`, plus `visibility` (`shown`, `label_hidden` or `hidden`) and
-  `label`, see `docs/display_data.md`);
+  `label`, see `.claude/docs/display_data.md`);
   `load_line` (`{kind, ra_kohm, b_plus_V, rk_kohm}` where `rk_kohm` is null without a cathode resistor, or
   `{kind, current_mA}`, plus `label`, `operating_point_plate_V` (a number, null when there is none; absent for a line with a
   cathode resistor, whose point is calculated, and rejected there if present and not null), `ac_load_line` (null when there is none, else `{rl_kohm (left out for "no load": Rac = Ra; not allowed with a constant current line), rk_bypassed (written only when false), visibility, label}`, and the AC line's own grid voltage tangents: `grid_tangents` (as below; only when there are some; on the AC line, in order), `grid_tangents_visible` and `grid_labels_visible` (only when false); it needs an

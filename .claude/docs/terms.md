@@ -75,7 +75,7 @@ supply_V = HT
   the file (a role that is a word goes in `WORD_ROLES` too, with the name its tokens use). To add a fixed symbol: an entry
   in `FIXED` and its token.
 - The product and file kind names (Plate Curve Grapher, Plate Curve Graph, Plate Graph Template) keep their words.
-  Identifiers (`plate_V`), comments, docstrings and `docs/` keep "plate" (they are not shown to the user).
+  Identifiers (`plate_V`), comments, docstrings and `.claude/docs/` keep "plate" (they are not shown to the user).
 - **Saved files** hold no term: their keys are the code names (`plate_V`, `grid_V`, `rk_kohm`...) and the
   `format` and `graph_type` values are fixed identifiers, so a file opens the same with any terms.
 - Not covered: the spelling of other words (bypass / decouple).

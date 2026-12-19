@@ -28,14 +28,14 @@ t = (Eb - plate_V0) / (plate_V1 - plate_V0):
 - Ec = grid_V0 + t (grid_V1 - grid_V0)
 - Rk = -Ec / Ib, Ib = the load line's current at Eb (the "cathode resistor" of self-bias); "—" unless Ec is below zero (operating points at or above 0 V grid are refused, but a loaded file may have one)
   and Ib above. Row "Rk" comes right after Ec. The operating point can also be set from a value of Rk, Ib or Ec
-  (`docs/operating_point.md`, `pcg/core/operating_params.py`).
+  (`.claude/docs/operating_point.md`, `pcg/core/operating_params.py`).
 - rp = 1 / (slope0 + t (slope1 - slope0)) in kilohms (the slopes are in mA/V); "—" if the slope is not positive
 - gm = (I0 - I1) / (grid_V0 - grid_V1), Ik = the plate current of curve k at Eb, from its tangent line:
   `load_line.current_at(plate_Vk) + slopek (Eb - plate_Vk)`
 - mu = gm rp; Zout = rp in parallel with Ra (rp alone on a constant current line); small-signal gain = -gm Zout.
   The gain is per volt of Ec, the grid voltage measured from the cathode, not per volt at the stage's input: with a
   cathode resistor that is not bypassed the input is larger than Ec (the voltage across Rk is added, see
-  `docs/swing_limits.md`), so the gain from the input is smaller. The explanation says so; the two are the same figure
+  `.claude/docs/swing_limits.md`), so the gain from the input is smaller. The explanation says so; the two are the same figure
   only with no cathode resistor or a bypassed one.
 - swing gain = (output1 - output0) / (input1 - input0): the large-signal gain over the swing between the two curves,
   from the two crossings alone (the slopes are not used). The output is the plate voltage from ground and the input
@@ -50,7 +50,7 @@ A value that can't be calculated shows "—" (`STR.READOUT_UNAVAILABLE`). Number
 exponent (`STR.significant`); the gain wording is `STR.gain`.
 
 Tests: `tests/test_tube_calc.py` uses an ideal triode (mu 20, rp 10 k) where every value is known exactly.
-The Rk row is left out when the load line has its own cathode resistor (`LoadLine.rk_kohm`, see `docs/operating_point.md`):
+The Rk row is left out when the load line has its own cathode resistor (`LoadLine.rk_kohm`, see `.claude/docs/operating_point.md`):
 there is only one Rk, and the operating point of such a line is where -Ec = Rk * Ib. The values here still use Ra alone
 (Zout, the gains assume a bypassed Rk).
 Next (open): the AC load line, and the unbypassed gain with Rk.
@@ -65,7 +65,7 @@ image height, same width at any zoom, `Z_GRID_TICK`), and, when the grid voltage
 upper end. Drawn whenever the small-signal group is shown (also for the preview while choosing the point), not when the
 slope is not positive. It is not hit-tested (nothing can be picked or moved there).
 
-Info icons: every row has one (see `docs/side_panel.md`); `graph_data.readout_info` builds the explanation
+Info icons: every row has one (see `.claude/docs/side_panel.md`); `graph_data.readout_info` builds the explanation
 (`STR.READOUT_INFO_*`: meaning and formula, then the formula with the numbers in it; `STR.operand` brackets a negative
 number that follows an operator, so the templates have a field for each use, e.g. `ec_first` and `ec_first_after`).
 

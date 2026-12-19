@@ -1,6 +1,6 @@
 # Distortion estimate (`pcg/calc/distortion.py`, `pcg/presentation/distortion_data.py`, Qt-free)
 An estimate of the harmonic distortion of the stage for a sine wave at a chosen level, from the grid voltage tangents of
-the DYNAMIC load line (the AC load line if there is one, else the DC line; see `docs/swing_limits.md`). Shown in the
+the DYNAMIC load line (the AC load line if there is one, else the DC line; see `.claude/docs/swing_limits.md`). Shown in the
 readout as the group "Distortion" (last, after Swing Limits). Only an estimate: the tangents are read from a drawing, and
 the numbers are shown with two significant figures.
 
@@ -21,7 +21,7 @@ period and split into harmonics (a sine and a cosine part each: even harmonics c
 the peak of the FUNDAMENTAL; the large-signal gain is the fundamental over the input peak (signed: minus = inverting).
 The input peak is the stage's input (`swing_limits.input_at`: the grid voltage plus the voltage across a cathode
 resistor that is not bypassed), so with such a resistor this gain stays below the small-signal value of
-`docs/small_signal.md`, which is per volt of Ec, however small the level; without one a small level brings the two
+`.claude/docs/small_signal.md`, which is per volt of Ec, however small the level; without one a small level brings the two
 together. Each harmonic is a part of the fundamental; THD is the square root of the sum of their squares (only the
 harmonics shown).
 
@@ -49,11 +49,11 @@ box (the one edited last; all four stay enabled, so any can be edited next): the
 four texts and a warning); they come back to their starting texts when the box is cleared or changed back. The box being edited keeps its text while it has the focus; when it loses the focus (`_LostFocus`) it is filled in like the others, so a cleared box that is left shows its value again. The output
 is the peak of the fundamental, as everywhere here. Beyond the swing limits the level is still accepted: the warning
 (`DIST_TOO_LARGE_WARNING`, red, under the boxes) gives the largest levels, and only what is known is filled in (an input
-level gives no output boxes, an output level no input boxes; `docs/warnings.md`). OK is refused only while no box holds a
+level gives no output boxes, an output level no input boxes; `.claude/docs/warnings.md`). OK is refused only while no box holds a
 number above zero (a popup opened on a level and left unchanged returns that level). The boxes start with the level in
 use (all four filled in), or empty when there is none; "Remove level" (only when there is one) removes it. A change
 gets a status message (it changes the data of the graph); cancelling or the same level again changes nothing.
-The level is saved in the file as `distortion_level` (`docs/file_formats.md`).
+The level is saved in the file as `distortion_level` (`.claude/docs/file_formats.md`).
 
 Tests: `tests/test_distortion.py` (a made-up fourth degree curve with hand-calculated harmonics, an ideal triode that has
 none, the levels, the readout, the file, the command with a fake popup); the popup itself is in `tests_qt/test_real_qt.py`.

@@ -21,7 +21,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   The sandbox has no PySide6, so `tests/` use a stubbed Qt (`tests/qt_stubs.py`) and `tests_qt/test_real_qt.py` (real
   PySide6, headless) is run by the user on a Mac, who reports failures. That file is only syntax-checked in the
   sandbox: if it fails, suspect the test as well as the program.
-- **Update the `.md` files in the same change** (this file and `docs/`, the detail doc for the area changed).
+- **Update the `.md` files in the same change** (this file and `.claude/docs/`, the detail doc for the area changed).
 
 ## Code style
 - Calls to the app's own functions with **more than one parameter** pass arguments by name
@@ -97,7 +97,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   (`U_TIMES`, `U_MU`, `U_ARROW_LEFT`, ...) in the "Unicode characters" section at the start of `pcg/strings/general.py` (any
   character) or `pcg/strings/domain.py` (the electronics ones), used from `STR` like any wording (`tests/test_unicode.py`
   checks this).
-- **Terms** (`pcg/strings/terms.py`, `docs/terms.md`): the word anode / plate, the device name tube / valve and the symbols
+- **Terms** (`pcg/strings/terms.py`, `.claude/docs/terms.md`): the word anode / plate, the device name tube / valve and the symbols
   that people write differently (Eb, Ib, rp, Ra, Rac, B+, Ec, gm, mu) are settable roles, chosen by `config/terms.conf`
   (`name = choice  # comment`), independent of language. The symbols nobody chooses (Rk, RL, Zout: `FIXED`) are tokens
   too, but not settable. In `domain.py` a text never writes "plate", "tube" or one of these symbols as it is: use the
@@ -106,7 +106,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   `{sym_grid_V}`, `{sym_gm}`, `{sym_mu}`, and the fixed `{sym_cathode_R}`, `{sym_load_R}`, `{sym_output_Z}`; doubled
   braces in an f-string). The product and file kind names (Plate Curve Grapher...) are the exception.
   `tests/test_terms.py` sets every role to a marker and fails on any left-over default word or symbol. Identifiers,
-  comments, docstrings and `docs/` keep "plate"; saved files hold no term (their keys are the code names). The tests run
+  comments, docstrings and `.claude/docs/` keep "plate"; saved files hold no term (their keys are the code names). The tests run
   with PCG_TERMS_FILE="" (set in `tests/helpers.py` and `tests/run_all.py`), so a user's terms file never changes them.
 - **No hard-coded user-facing text in `pcg/`**: it lives in `pcg/strings/` and is used as `from pcg import strings as STR`, then
   `STR.NAME` (or `STR.function(...)`). `STR` is the one capitalized module name, on purpose: it can't be shadowed by a
@@ -151,7 +151,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   `ELECTRICAL_LIMITS` table: max power, voltage, current), `free_label` (the user's own labels), `visibility_items` (the visibility panel's tree, rows and states, Qt-free), `visibility_popup` (its checkboxes in a popup over the side panel) and `visibility_tool` (the session: live apply, OK / Cancel), `label_drag` (press-and-hold label moving), `operating_drag` (press-and-hold dragging of the operating point's dot), `grid_rules`
   (rules for the grid tangents), `grid_geometry` (tick and label directions), `gauge_geometry` (the tangent gauge:
   angles, slopes in data units, the `Gauge` that is drawn), `graph_data` (`graph_data_groups`: the groups of the data readout in the
-  side panel; `readout_info`: the explanations behind the info icons), `tube_calc` (the small-signal values; no rp, mu or Zout for a pentode graph), `swing_limits` (the swing limits of the dynamic load line, `docs/swing_limits.md`), `distortion` (the distortion estimate, `docs/distortion.md`), `ac_load` (the AC load line: RL, Rac, swing), `graph_type` (`GraphType`: triode / pentode plate curves, chosen at import), `operating_params` (plate voltage from Rk, Ib or Ec), `labels` (`LabelRef`: which label, and reading / changing its display data), `limit_geometry` (where the
+  side panel; `readout_info`: the explanations behind the info icons), `tube_calc` (the small-signal values; no rp, mu or Zout for a pentode graph), `swing_limits` (the swing limits of the dynamic load line, `.claude/docs/swing_limits.md`), `distortion` (the distortion estimate, `.claude/docs/distortion.md`), `ac_load` (the AC load line: RL, Rac, swing), `graph_type` (`GraphType`: triode / pentode plate curves, chosen at import), `operating_params` (plate voltage from Rk, Ib or Ec), `labels` (`LabelRef`: which label, and reading / changing its display data), `limit_geometry` (where the
   limits are; which one is under the pointer), `display` (`Visibility`, `Placement`, `Background`, `ElementDisplay`,
   `LabelDisplay`), `load_line_model` (`LoadLine`, with an optional cathode resistor `rk_kohm`; `operating_V()` is the operating point's plate voltage, chosen or, with Rk, calculated by `operating_params`, which is why `grid_rules` and `operating_params` import `LoadLine` only for type checking: the DC load line and its calculations, all in terms of the plate
   voltage along the line; `grid_tangent` (`GridTangent`: `grid_V`, `plate_V`, `slope_mA_per_V`), `tangent_line` (`TangentLine`, the interface of the line tangents are marked on, with `DcTangentLine` and `AcTangentLine`; `tangent_lines(line)`: the lines that can have tangents), `document` (`Document`,
@@ -180,7 +180,7 @@ tangents and operating point commands, saving, the V/mA tooltip, Esc and Enter, 
 a label, a grid tangent, an axis point, a load line, the axes, a limit, else the general one; each ends with a
 "Visibility..." for its own group). There is no separate template mode: a template is
 just a saved copy of the graph (`File > Save as Template`; Save / Save As only ever write `.pcg`), and what can be done
-follows from what the document has and from the current `Activity` (`GraphMode.allowed_operations()`, `docs/modes_and_menus.md`):
+follows from what the document has and from the current `Activity` (`GraphMode.allowed_operations()`, `.claude/docs/modes_and_menus.md`):
 while a tool is busy nothing else starts, and the axis points are locked while grid voltage tangents exist. User-facing
 wording is "grid voltage tangent(s)"; code, file keys and `STR.GRID_*` names keep "grid tangent".
 The window creates the mode in `set_mode` (`mode_for`), calls `leave()` on the old one, and `MainWindow.mode_id` is
@@ -210,17 +210,17 @@ failure (file, line, message) and carries on, stops reporting after 20 failures,
 the end. (Older scripts still stop at their first failed `assert`.)
 
 ## Detail docs (read the one for the area you are changing; update it in the same change)
-- `docs/terms.md`: the terms (anode / plate, tube / valve and the symbols): the roles and choices, the fixed symbols, the tokens, the settings file `config/terms.conf`.
-- `docs/architecture.md`: the layer rules between the packages (checked by `tests/test_layers.py`).
-- `docs/modes_and_menus.md`: modes, menu bar rules, electrical limits commands, right-click menu precedence, load line glow.
-- `docs/axes.md`: the tilted axes model, editing axis points (Edit, Select new).
-- `docs/file_formats.md`: JSON file format, required fields, validation, save rules.
-- `docs/input_and_drawing.md`: mouse, wheel and keyboard behavior, defining axes (zoom, snapping), cursors, drawing details.
-- `docs/display_data.md`: label placement, visibility, backgrounds, moving labels.
-- `docs/side_panel.md`: the panel right of the graph: data readout, instructions (prompts), window layout.
-- `docs/operating_point.md`: the operating point (data, choosing, drawing).
-- `docs/small_signal.md`: the values calculated at the operating point from the grid voltage tangents (rp, gm, mu, gain).
-- `docs/swing_limits.md`: the swing limits of the dynamic load line (cutoff, grid current onset, maximum swing and input), the "No load" AC line.
-- `docs/distortion.md`: the distortion estimate (polynomial through the grid voltage tangents, harmonics, THD), the test level and its popup.
-- `docs/warnings.md`: settings outside a limit are warnings, not refusals: the red status bar label, red readout rows, which cases.
-- `docs/grid_tangents.md`: grid tangents: data and rules, sessions, the panel, the gauge and its controls, drawing, code.
+- `.claude/docs/terms.md`: the terms (anode / plate, tube / valve and the symbols): the roles and choices, the fixed symbols, the tokens, the settings file `config/terms.conf`.
+- `.claude/docs/architecture.md`: the layer rules between the packages (checked by `tests/test_layers.py`).
+- `.claude/docs/modes_and_menus.md`: modes, menu bar rules, electrical limits commands, right-click menu precedence, load line glow.
+- `.claude/docs/axes.md`: the tilted axes model, editing axis points (Edit, Select new).
+- `.claude/docs/file_formats.md`: JSON file format, required fields, validation, save rules.
+- `.claude/docs/input_and_drawing.md`: mouse, wheel and keyboard behavior, defining axes (zoom, snapping), cursors, drawing details.
+- `.claude/docs/display_data.md`: label placement, visibility, backgrounds, moving labels.
+- `.claude/docs/side_panel.md`: the panel right of the graph: data readout, instructions (prompts), window layout.
+- `.claude/docs/operating_point.md`: the operating point (data, choosing, drawing).
+- `.claude/docs/small_signal.md`: the values calculated at the operating point from the grid voltage tangents (rp, gm, mu, gain).
+- `.claude/docs/swing_limits.md`: the swing limits of the dynamic load line (cutoff, grid current onset, maximum swing and input), the "No load" AC line.
+- `.claude/docs/distortion.md`: the distortion estimate (polynomial through the grid voltage tangents, harmonics, THD), the test level and its popup.
+- `.claude/docs/warnings.md`: settings outside a limit are warnings, not refusals: the red status bar label, red readout rows, which cases.
+- `.claude/docs/grid_tangents.md`: grid tangents: data and rules, sessions, the panel, the gauge and its controls, drawing, code.

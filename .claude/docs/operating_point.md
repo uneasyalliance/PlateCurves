@@ -22,7 +22,7 @@
     box), None until at least 2 tangents span it (and the grid voltage is below zero). Everything that reads the
     operating point uses `operating_V()`; only the chosen-point code uses `operating_point_plate_V`. Select
     operating point, Set by parameters, Remove, the right-click "Set operating point" and dragging the dot are
-    unavailable for such a line (`LoadLineTool.operating_chosen()`), the idle hint is `HINT_LOAD_LINE_RK_BAND` (see `docs/modes_and_menus.md`), and the
+    unavailable for such a line (`LoadLineTool.operating_chosen()`), the idle hint is `HINT_LOAD_LINE_RK_BAND` (see `.claude/docs/modes_and_menus.md`), and the
     readout shows Rk once, in the Load Line group (the calculated Rk row is left out of Small-Signal Values).
     Stages with fixed bias and an unbypassed Rk are not covered: draw them with "Resistor Loaded".
   - *The band.* While a line with Rk has no calculated point yet, `operating_params.possible_plate_V_span(line)` gives the
@@ -47,7 +47,7 @@
   - File: `rk_kohm` is an optional number above zero in a resistor `load_line` (not allowed on a constant current line);
     no `operating_point_plate_V` is written for such a line, and one read is ignored.
 - With grid voltage tangents, the operating point should be between two of them (`grid_rules.operating_misplaced`, see
-  `docs/grid_tangents.md`): placing it elsewhere is allowed but shows an OK notice, and the side panel hint becomes the
+  `.claude/docs/grid_tangents.md`): placing it elsewhere is allowed but shows an OK notice, and the side panel hint becomes the
   requirement text while it is not between.
 - Choosing:
   - Load Line > "Select operating point" (standard cross-hair pointer `Qt.CrossCursor`, a preview dot follows the pointer
@@ -56,7 +56,7 @@
     the clicked place at once.
   - Load Line > "Set operating point for maximum swing" (and the same item in the right-click menus on the line and on the
     dot, only when possible): the point goes halfway between the ends of the swing (`LoadLineTool.set_operating_for_maximum_swing`,
-    `docs/swing_limits.md`). On only for a line whose point is chosen, not locked, with at least two grid tangents that
+    `.claude/docs/swing_limits.md`). On only for a line whose point is chosen, not locked, with at least two grid tangents that
     give the ends.
   - Load Line > "Set operating point by parameters..." and, right-click on the dot, "Edit operating point..." (left out of the menu when it can't be done): the popup
     "Set Operating Point" (`dialogs.ask_one_of`) has three boxes, "Cathode resistor", "Plate current" and "Grid
@@ -80,7 +80,7 @@
     puts the dot back. A press released early, or moved away before the time is up, does nothing.
   - "Remove operating point" is a separate item (and in the right-click menu on the dot).
   - Right-click on the dot gives one menu that combines the operating point's own commands with those of the DC and AC
-    load lines (leaving out what could not be done) and one "Visibility..." for both lines: see `docs/modes_and_menus.md`.
+    load lines (leaving out what could not be done) and one "Visibility..." for both lines: see `.claude/docs/modes_and_menus.md`.
     This hit test comes before the labels and the lines.
   - Locked by the AC load line: while one exists (`LoadLine.operating_locked`, `LoadLineTool.operating_locked`) the
     point can't be moved, picked again, edited or removed: the drag does not start, the Load Line menu items Select
@@ -97,11 +97,11 @@
   operating point" there shows a notice (`OPERATING_GRID_NEGATIVE`) and, while choosing, goes on choosing; a drag
   stops at that limit; the popup's ranges and checks start there. A saved file whose point is already
   there loads as it is. Tangents that don't reach 0 V refuse nothing.
-  A point between the onset of grid current and 0 V, or outside the tangents, is allowed and warned about (`docs/warnings.md`).
+  A point between the onset of grid current and 0 V, or outside the tangents, is allowed and warned about (`.claude/docs/warnings.md`).
 - Drawing: an orange dot (`OPERATING_DOT_COLOR` = the gauge orange; a white ring `OPERATING_DOT_RING_*` while the load line is highlighted), `OPERATING_DOT_DIAMETER` (3 line widths) screen pixels, `Z_OPERATING_POINT`
   (`OverlayRenderer._draw_operating_point`, `redraw(operating_preview=)`; while grid tangents are being marked the dot is the
   load line's blue). The rows `Eb` | `... V` and `Ib` | `... mA` (Ib has an info icon) are the "Operating Point" table of the data readout of the side panel (see
-  `docs/side_panel.md`), always present; the same text with the preview while picking. Hovering within `OPERATING_HIT_PIXELS` of the dot
+  `.claude/docs/side_panel.md`), always present; the same text with the preview while picking. Hovering within `OPERATING_HIT_PIXELS` of the dot
   shows the tooltip `Operating point:` / the reading `X V, Y mA` / `Grid: Ec V` (the grid line only when Ec is known:
   interpolated between the tangents, or -Rk*Ib for a line with Rk).
 

@@ -4,7 +4,7 @@
   `grid_tool`) and what can be done follows from what the document has (axes -> limits and a load line; a load line ->
   grid tangents and an operating point; grid tangents and the operating point can come in either order, and an operating
   point set by parameters needs at least two grid tangents). `Document.modified` drives the "(modified)" title suffix.
-  Load Line > "Distortion test level..." (`MenuState.set_distortion_level`: enabled when the distortion can be estimated, i.e. the dynamic line has 3+ grid voltage tangents and there is an operating point) opens the test level popup; see `docs/distortion.md`.
+  Load Line > "Distortion test level..." (`MenuState.set_distortion_level`: enabled when the distortion can be estimated, i.e. the dynamic line has 3+ grid voltage tangents and there is an operating point) opens the test level popup; see `.claude/docs/distortion.md`.
   **One item for each thing in the menu bar.** For the DC load line, the AC load line, the DC grid voltage tangents and the
   AC grid voltage tangents the Load Line menu shows only an Add item while the thing is absent, or only a Remove item while it
   is present (`MenuState.has_load_line` / `has_ac_load` / `has_grid_tangents` / `has_ac_grid_tangents` choose which; the
@@ -14,16 +14,16 @@
   load line in place, are gone; with them the old "Replace DC Load Line" question). The operating point is not affected: it
   keeps Select / Set by parameters / Set for maximum swing / Remove, and the distortion test level keeps its item.
   The AC load line (menu items "AC load line..." / "Remove AC load line", `MenuState.set_ac_load` / `remove_ac_load`) is
-  available once an operating point exists (see `docs/operating_point.md`). Its grid voltage tangents have their own
+  available once an operating point exists (see `.claude/docs/operating_point.md`). Its grid voltage tangents have their own
   Load Line items, "Mark AC grid voltage tangents..." (visible while nothing is being marked and it has none; enabled with an AC load line;
   `MenuState.mark_ac_grid`) and "Remove AC grid voltage tangents" (`remove_ac_grid_tangents`), and a right-click menu of the
   AC line (nearer to it than to the DC line, `LoadLineTool.ac_line_nearer`; `GraphMode._ac_load_line_entries`): Mark AC grid
   voltage tangents... (only while it has none, starting at the click), Add AC grid voltage tangent here, Remove AC load line,
   then a separator and "Visibility..." (see below). An AC tangent has the usual Edit grid voltage / Adjust / Remove entries (`GridTool.nearest_point` returns a
-  `TangentHit`: which line, and the number). "Draw DC Load Line" is off (`AllowedOperations.draw_load_line`, `MenuState.can_draw`) while a DC load line exists (with it its AC load line). See `docs/grid_tangents.md` > AC load line. Wording that exists for both lines is one text with a parameter (`strings/domain.py`): `MENU_REMOVE_LINE` / `LINE_MSG_REMOVED` / `LABEL_NAME_LINE` take `line` (`LINE_DC` = "DC load line", `LINE_AC`); `MENU_GRID_MARK` / `MENU_GRID_ADD` / `MENU_GRID_REMOVE_ALL` take `kind` (`LINE_KIND_DC` = "DC", `LINE_KIND_AC`). The tests build the texts in `tests/helpers.py`. Things are "removed", never "deleted", in the user's wording.
+  `TangentHit`: which line, and the number). "Draw DC Load Line" is off (`AllowedOperations.draw_load_line`, `MenuState.can_draw`) while a DC load line exists (with it its AC load line). See `.claude/docs/grid_tangents.md` > AC load line. Wording that exists for both lines is one text with a parameter (`strings/domain.py`): `MENU_REMOVE_LINE` / `LINE_MSG_REMOVED` / `LABEL_NAME_LINE` take `line` (`LINE_DC` = "DC load line", `LINE_AC`); `MENU_GRID_MARK` / `MENU_GRID_ADD` / `MENU_GRID_REMOVE_ALL` take `kind` (`LINE_KIND_DC` = "DC", `LINE_KIND_AC`). The tests build the texts in `tests/helpers.py`. Things are "removed", never "deleted", in the user's wording.
 - Menus are really added to / removed from the menu bar per mode (hiding top-level menus is unreliable;
   `AppMenus._refresh_menubar`, the rules are the mode's `menu_state()`): File always; Graph when a graph is open (its
-  items are rebuilt from the mode's `graph_menu_entries()` on every update: "Visibility..." (`GraphMode.edit_visibility`, the visibility popup in `docs/display_data.md`; "Define axes"
+  items are rebuilt from the mode's `graph_menu_entries()` on every update: "Visibility..." (`GraphMode.edit_visibility`, the visibility popup in `.claude/docs/display_data.md`; "Define axes"
   instead while there are no axes), then "Electrical limits..." (one item for all three; grayed out without axes),
   then "Change all labels background" (in the right-click menu "Add label here..." comes first of the two); showing and hiding is done in the visibility popup);
   Load Line once the axes are defined; View when a file is open; Help always. Submenus use a disabled stand-in
@@ -33,7 +33,7 @@
   preselected, and for the pentode a "Screen Grid Voltage" box that appears and must hold a positive number);
   cancelling or Esc imports nothing. The choice is `Document.graph_type`, saved in every file.
 - File menu: New Window (Ctrl+N), Import graph image, Load graph template, Open graph, Open Recent, Save, Save As,
-  Save as Template, Close, Quit. Save and Save As write `.pcg`; Save as Template writes `.pcg_tmpl` (see `docs/file_formats.md`). They are
+  Save as Template, Close, Quit. Save and Save As write `.pcg`; Save as Template writes `.pcg_tmpl` (see `.claude/docs/file_formats.md`). They are
   enabled when the graph has axes and no grid tangent session runs. Opening a template starts an untitled graph;
   a changed freshly imported image is also "(Untitled)" (`GraphMode.document_modified`). Save writes silently once
   the file has a name; Save As warns before replacing an existing file. Closing or quitting with unsaved changes asks
@@ -65,14 +65,14 @@
   `MainWindow._update_side_panel` whenever the overlays are redrawn or the mode changes; hidden while a grid session
   shows its own panel). The hint is shown only when the activity is IDLE. Wording: no file "Open a graph, a graph
   template, or plate curve graph image"; no axes "Define graph axes"; axes only "Draw a load line or define electrical
-  limits"; load line "Mark grid voltage tangents, or choose the operating point" (the limits are not mentioned once a load line exists; with axes only the hint is "Draw a load line or define electrical limits", and just "Draw a load line" (`HINT_AXES_LIMITED`) as soon as any limit is defined). With a cathode resistor: the band hint (`HINT_LOAD_LINE_RK_BAND`: the operating point is somewhere on the highlighted part of the line and will be calculated once grid voltage tangents are marked on both sides of where it will be) until the point is calculated, then empty (`HINT_LOAD_LINE_RK_DONE`), or `HINT_LOAD_LINE_RK_SMALL` when Rk is too small (see `docs/operating_point.md`). The band hint is shown only for a resistor line with a cathode resistor, no operating point yet, an Rk that is not too small, and none of the higher-priority hints (grid order, a misplaced operating point, AC tangents).
+  limits"; load line "Mark grid voltage tangents, or choose the operating point" (the limits are not mentioned once a load line exists; with axes only the hint is "Draw a load line or define electrical limits", and just "Draw a load line" (`HINT_AXES_LIMITED`) as soon as any limit is defined). With a cathode resistor: the band hint (`HINT_LOAD_LINE_RK_BAND`: the operating point is somewhere on the highlighted part of the line and will be calculated once grid voltage tangents are marked on both sides of where it will be) until the point is calculated, then empty (`HINT_LOAD_LINE_RK_DONE`), or `HINT_LOAD_LINE_RK_SMALL` when Rk is too small (see `.claude/docs/operating_point.md`). The band hint is shown only for a resistor line with a cathode resistor, no operating point yet, an Rk that is not too small, and none of the higher-priority hints (grid order, a misplaced operating point, AC tangents).
 - Electrical limits (`electrical_limits.py`, one table `ELECTRICAL_LIMITS`): max plate dissipation (a curve,
   I = 1000 P / V), max plate voltage (a vertical line) and max plate current (a horizontal line), each with a value
   and a visible flag in the `Document` and the files (the file keys and the internal keys `power`, `voltage`,
   `current` are unchanged). They are set from ONE popup, "Graph > Electrical limits..." (`GraphMode.edit_limits`,
   `dialogs.ask_optional_numbers`): three boxes, each starting with the limit's current value or empty; an empty box
   is no limit. A fourth box, "Grid current starts at (V)" (`Document.grid_current_V`, zero or below; `NumberField.below_zero`),
-  is not a limit: empty is the default (-1 V); see `docs/swing_limits.md`. On OK what changed is applied: a new or changed value is defined and shown (a moved label keeps its
+  is not a limit: empty is the default (-1 V); see `.claude/docs/swing_limits.md`. On OK what changed is applied: a new or changed value is defined and shown (a moved label keeps its
   place), a cleared box removes the limit, an unchanged value is left alone (a hidden limit stays hidden). One status
   message joins the per-limit messages. A new or changed value that would be completely off the graph
   (`ElectricalLimit.problem`) is allowed after a warning popup (`dialogs.ask_anyway`) naming each such limit, with
@@ -84,7 +84,7 @@
   1. the **operating point** (`LoadLineTool.on_operating_point`: within `OPERATING_HIT_PIXELS` of the dot; with the dot
      hidden it is still a hit while the DC line is shown and an AC load line exists and is shown): the combined menu below;
   2. a **label** (`OverlayRenderer.label_at`, which uses the `LabelRef` recorded for each label drawn);
-  3. a **grid tangent tick** (see `docs/grid_tangents.md`);
+  3. a **grid tangent tick** (see `.claude/docs/grid_tangents.md`);
   4. an **axis point** (`NEAR_RADIUS`): "Edit <point>", "Select new <point>", a separator and "Visibility..." (Axes);
   5. a **load line**: within `NEAR_LINE_PIXELS` (5 screen pixels, as far as the glow reaches) of the drawn line
      (`LoadLineTool.near`); the AC line when it is strictly nearer, else the DC line;

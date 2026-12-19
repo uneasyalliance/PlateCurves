@@ -10,14 +10,14 @@
   absent). Hiding an element hides its label too; showing it brings both back.
 - `LabelDisplay(shown, placement)` is for a label of something that is always shown: `LoadLine.label` (the Ra / Rk or Ip
   text, belongs to the load line). (The operating point's values are not a label: they are the data readout of the side
-  panel, see `docs/side_panel.md`.)
+  panel, see `.claude/docs/side_panel.md`.)
 - Axes: three separate settings, `AxisCalibration.visible` (the two axis lines with their tick marks),
   `numbers_visible` (the tick numbers) and `titles_visible` (both axis titles together, always), and the two title
   placements `x_title`, `y_title`. `Document.axes_hidden()` says axes exist but all three are hidden. Pointing at an
   axis point forces all three into view (`axes_forced`). What is not shown still counts in the layout (the titles do
   not move when the numbers are hidden). The axis titles are drawn in `TEXT_LABEL_COLOR` (near black, as the free
   labels), the lines and numbers in `AXIS_COLOR`.
-- Saved forms (keys: see `docs/file_formats.md`): `Placement` = `{dx_px, dy_px, background}` plus `border: true` only when the
+- Saved forms (keys: see `.claude/docs/file_formats.md`): `Placement` = `{dx_px, dy_px, background}` plus `border: true` only when the
   label has a border; `ElementDisplay` = `{visibility, label: Placement}` (`visibility` is `shown`, `label_hidden` or
   `hidden`); `LabelDisplay` = the `Placement` keys plus `visible: false` only when hidden. Anything left out takes the
   default; wrong types are validation errors.
@@ -35,12 +35,12 @@
   (`OverlayRenderer.label_geometry`) with `labels.set_placement` and commits "<Label> moved."; a release without a
   move changes nothing. Esc (checked before the mode's Esc), focus loss, closing / opening a file cancel. Only when
   `mode.can_edit_labels()` (image shown, not picking), not while the view animates or Space-panning. The right-click
-  menu is ignored while a drag is active. `GraphView` forwards the left button events through `view.label_drag` (and, before it, `view.operating_drag`: the operating point's dot, see `docs/operating_point.md`).
+  menu is ignored while a drag is active. `GraphView` forwards the left button events through `view.label_drag` (and, before it, `view.operating_drag`: the operating point's dot, see `.claude/docs/operating_point.md`).
 
 ## The user's own labels (`pcg/core/free_label.py`)
 `FreeLabel(text, x, y, placement)`: text of several lines the user added with "Add label here..." (right-click, see
-`docs/modes_and_menus.md`), at the image position (x, y) of its top-left corner, with the usual `Placement` (a drag offset
-and a background). They are in `Document.free_labels`, saved as the optional `labels` list (`docs/file_formats.md`),
+`.claude/docs/modes_and_menus.md`), at the image position (x, y) of its top-left corner, with the usual `Placement` (a drag offset
+and a background). They are in `Document.free_labels`, saved as the optional `labels` list (`.claude/docs/file_formats.md`),
 drawn by `OverlayRenderer.redraw` with `LabelRef(LabelKind.FREE, key=str(index))` so that hit-testing, dragging and the
 background menus work as for the other labels. They cannot be hidden, only removed.
 
@@ -67,7 +67,7 @@ background menus work as for the other labels. They cannot be hidden, only remov
   A group's box is checked, empty or partly checked (`Check`, `QCheckBox.setTristate`); a click on a group sets
   everything in it (a partly checked one becomes checked), also the items grayed out for now. Everything is visible by
   default.
-- Every right-click menu of something that can be hidden ends with "Visibility..." (see `docs/modes_and_menus.md`: it is
+- Every right-click menu of something that can be hidden ends with "Visibility..." (see `.claude/docs/modes_and_menus.md`: it is
   the only way to hide or show a single thing; no menu has a Hide / Show item). It opens the same popup with only the
   group that was clicked, `VisibilityModel(doc, section)` with `Section.AXES` / `LIMITS` / `DC` / `AC` / `LOAD_LINES`
   (the group's top row is its box; `LOAD_LINES` is a root row "Load lines", `STR.VIS_LOAD_LINES`, over the DC and AC groups,

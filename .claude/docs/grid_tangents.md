@@ -19,7 +19,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   `same_place` / `suggested_grid_V` / `with_point`. `skip` leaves out the point being moved.
 
 ## Sessions and menus
-- Menu bar rule: Load Line shows "Mark ... grid voltage tangents..." only while the line has none and "Remove ... grid voltage tangents" only while it has some (`MenuState.has_grid_tangents` / `has_ac_grid_tangents`); changing them is remove and mark again (see `docs/modes_and_menus.md`).
+- Menu bar rule: Load Line shows "Mark ... grid voltage tangents..." only while the line has none and "Remove ... grid voltage tangents" only while it has some (`MenuState.has_grid_tangents` / `has_ac_grid_tangents`); changing them is remove and mark again (see `.claude/docs/modes_and_menus.md`).
 - Load Line > "Mark grid tangents..." (a load line exists) becomes "Done marking grid tangents" while marking. Marking picks points left to right, at least `GRID_MIN_SPACING` (1 screen pixel, `grid_tool.py`) apart on the screen. Each accept opens
   a popup up and to the right of the point (empty box for the first two points, then the last step is pre-filled;
   buttons OK, "Done selecting grid tangents", Cancel). Ctrl/Cmd + Enter or Done keeps the session's points (a new session replaces the old points) and the view zooms smoothly back to the whole image (`host.animate_to_fit()`, at the end of `GridTool.finish()`: the DC and the AC load line alike; Cancel, moving and adding leave the zoom alone).
@@ -67,7 +67,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   labels while zoomed in is still open. The pointer is the standard arrow (`set_picking(arrow_cursor=True)`).
 
 ## The panel (`grid_panel.py`)
-- `GridPanel(parent, view, ...)` lives in the instructions section of the side panel (`docs/side_panel.md`): the tool
+- `GridPanel(parent, view, ...)` lives in the instructions section of the side panel (`.claude/docs/side_panel.md`): the tool
   makes it with `host.side_panel.instructions_parent()` as its parent and adds it with `add_instructions`. It no longer
   floats over the graph, so it needs no placement code. It still passes the keyboard to the view (`view` is its focus
   proxy and its buttons take no focus). The old status line prompts for marking are gone: the panel carries them.
@@ -147,14 +147,14 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   (`GRID_MIN_SPACING` = 1 screen pixel, in `grid_tool.py`); right-clicking a tangent hits its line (within `GRID_HIT_PIXELS` = 4), same-place with `grid_rules.same_place`. The panel is created on first use (`make_panel`).
 
 ## AC load line
-The AC load line (`docs/operating_point.md`) can have grid voltage tangents of its own, marked and handled like the DC
+The AC load line (`.claude/docs/operating_point.md`) can have grid voltage tangents of its own, marked and handled like the DC
 ones; the tool does not branch on the kind of line.
 - Interface (`core/tangent_line.py`, Qt-free): `TangentLine` (a Protocol: `tangents()`, `set_tangents`, `tangents_visible`,
   `labels_visible` and their setters, `line_visible`, `current_at`, `spans`, `visible_part`, `volts_at_fraction`,
   `operating_V`, `needs_operating_between`) with `DcTangentLine` and `AcTangentLine`, thin objects made from the
   `LoadLine` by `tangent_lines(line)` (the DC one, plus the AC one when there is an AC load and an operating point). The
   data stays in `LoadLine` (DC) and `AcLoad` (`grid_tangents`, `grid_tangents_visible`, `grid_labels_visible`; saved with
-  the AC line, see `docs/file_formats.md`). `GridTool` works on `GridTool.target`, `GridTangent` lives in
+  the AC line, see `.claude/docs/file_formats.md`). `GridTool` works on `GridTool.target`, `GridTangent` lives in
   `core/grid_tangent.py`. AC `spans(v)`: `v >= 0` and the AC current at `v` is not negative.
 - Same rules (increasing plate voltage, decreasing grid voltage, `GRID_MIN_SPACING`, Done with at least one), the same
   popups, panel and gauge. The AC marking asks the same question as the DC marking when the operating point is not
@@ -169,7 +169,7 @@ ones; the tool does not branch on the kind of line.
 - Locks: AC tangents also lock the axis points (`core/activity.py`), and "Set AC Load Line" (editing RL / Rk bypass) does
   nothing while they exist. Removing the AC load line takes its tangents with it.
 - Not in this version: an interpolated AC tangent of its own. (The small-signal values are calculated from the AC tangents
-  when the DC line has no usable ones: `docs/small_signal.md`; the interpolated tangent that is then drawn is the one of the DC
+  when the DC line has no usable ones: `.claude/docs/small_signal.md`; the interpolated tangent that is then drawn is the one of the DC
   group's setting.)
 
 ## Editing a grid voltage (`GridTool.edit_voltage`)
