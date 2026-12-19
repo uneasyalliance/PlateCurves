@@ -27,6 +27,10 @@ After that, you may load a graph image from a data sheet scan, or load a
 previously saved graph template or graph from previous work. See the Help menu
 for further instructions.
 
+## Testing
+
+From the project folder, run `python tests/run_all.py` and `python tests_qt/test_real_qt.py`.
+
 ## License
 
 GPL v3. See [LICENSE](LICENSE).

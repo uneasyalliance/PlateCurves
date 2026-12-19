@@ -43,10 +43,11 @@ APP_TITLE = "{app}{name}{suffix}"  # window title: program name, " - file name" 
 MENU_ABOUT = "About Plate Curve Grapher"
 ABOUT_TEXT = (
         "Plate Curve Grapher {version}\n\n"
-        "Allows drawing load-lines on a scan of printed plate curves."
-        "Axes and grid voltage tangents may be marked by the user to allow calculations."
-        "Copyright 2026 John Fetkovich, GPL version 3"
-        "Uses Python and QT using PySide6\n\n"
+        "Allows drawing load-lines on a scan of printed {Anode} curves. "
+        "Axes and grid voltage tangents may be marked by the user, allowing calculations to be performed.\n\n"
+        "Copyright (C) John Fetkovich 2026\n\n"
+        "Licensed under GPL version 3 or later.\n\n"
+        "Uses Python and QT using PySide6\n"
         "Claude code used for much of the code creation")
 
 # ---- File kinds: the application's file types (their names, titles and nouns are in general.py)
