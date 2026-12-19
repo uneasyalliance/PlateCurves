@@ -1,3 +1,23 @@
+#
+#  test_pentode.py
+#  Copyright (C) John Fetkovich 2026
+#
+#  This file is part of Plate Curve Grapher.
+#
+#  Plate Curve Grapher is free software: you can redistribute it and/or modify
+#  it under the terms of the GNU General Public License as published by
+#  the Free Software Foundation, either version 3 of the License, or
+#  (at your option) any later version.
+#
+#  Plate Curve Grapher is distributed in the hope that it will be useful,
+#  but WITHOUT ANY WARRANTY; without even the implied warranty of
+#  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+#  GNU General Public License for more details.
+#
+#  You should have received a copy of the GNU General Public License
+#  along with Plate Curve Grapher. If not, see <http://www.gnu.org/licenses/>.
+#
+
 """A pentode graph: no plate resistance, amplification factor or output impedance (not reliable); the unloaded gain is
 the usual approximation -gm Ra and the loaded gain -gm R (with an Rk that is not bypassed: -gm R / (1 + gm Rk))."""
 

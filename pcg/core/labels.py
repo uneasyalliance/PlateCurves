@@ -1,3 +1,23 @@
+#
+#  labels.py
+#  Copyright (C) John Fetkovich 2026
+#
+#  This file is part of Plate Curve Grapher.
+#
+#  Plate Curve Grapher is free software: you can redistribute it and/or modify
+#  it under the terms of the GNU General Public License as published by
+#  the Free Software Foundation, either version 3 of the License, or
+#  (at your option) any later version.
+#
+#  Plate Curve Grapher is distributed in the hope that it will be useful,
+#  but WITHOUT ANY WARRANTY; without even the implied warranty of
+#  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+#  GNU General Public License for more details.
+#
+#  You should have received a copy of the GNU General Public License
+#  along with Plate Curve Grapher. If not, see <http://www.gnu.org/licenses/>.
+#
+
 """Which label is meant, and how to read and change its display data in a document. No Qt.
 
 A `LabelRef` names one label of the graph: a limit's label (by the limit's key), the load line's label, or one of

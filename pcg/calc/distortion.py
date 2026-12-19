@@ -1,3 +1,23 @@
+#
+#  distortion.py
+#  Copyright (C) John Fetkovich 2026
+#
+#  This file is part of Plate Curve Grapher.
+#
+#  Plate Curve Grapher is free software: you can redistribute it and/or modify
+#  it under the terms of the GNU General Public License as published by
+#  the Free Software Foundation, either version 3 of the License, or
+#  (at your option) any later version.
+#
+#  Plate Curve Grapher is distributed in the hope that it will be useful,
+#  but WITHOUT ANY WARRANTY; without even the implied warranty of
+#  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+#  GNU General Public License for more details.
+#
+#  You should have received a copy of the GNU General Public License
+#  along with Plate Curve Grapher. If not, see <http://www.gnu.org/licenses/>.
+#
+
 """An estimate of the distortion of the stage for a sine wave at a chosen level. No Qt.
 
 The grid voltage tangents of the dynamic load line (see swing_limits) are points of the stage's transfer curve: each

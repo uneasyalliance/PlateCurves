@@ -1,3 +1,23 @@
+#
+#  graph_data.py
+#  Copyright (C) John Fetkovich 2026
+#
+#  This file is part of Plate Curve Grapher.
+#
+#  Plate Curve Grapher is free software: you can redistribute it and/or modify
+#  it under the terms of the GNU General Public License as published by
+#  the Free Software Foundation, either version 3 of the License, or
+#  (at your option) any later version.
+#
+#  Plate Curve Grapher is distributed in the hope that it will be useful,
+#  but WITHOUT ANY WARRANTY; without even the implied warranty of
+#  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+#  GNU General Public License for more details.
+#
+#  You should have received a copy of the GNU General Public License
+#  along with Plate Curve Grapher. If not, see <http://www.gnu.org/licenses/>.
+#
+
 """The data of the readout (in the side panel): the values of the graph's elements, in groups in the order a user
 defines them (or the program derives them): the limits that are defined, the load line, the operating point, and the
 small-signal values at the operating point (when it is between two grid voltage tangents). Each group has a heading

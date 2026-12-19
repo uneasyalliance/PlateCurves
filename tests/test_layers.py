@@ -1,3 +1,23 @@
+#
+#  test_layers.py
+#  Copyright (C) John Fetkovich 2026
+#
+#  This file is part of Plate Curve Grapher.
+#
+#  Plate Curve Grapher is free software: you can redistribute it and/or modify
+#  it under the terms of the GNU General Public License as published by
+#  the Free Software Foundation, either version 3 of the License, or
+#  (at your option) any later version.
+#
+#  Plate Curve Grapher is distributed in the hope that it will be useful,
+#  but WITHOUT ANY WARRANTY; without even the implied warranty of
+#  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+#  GNU General Public License for more details.
+#
+#  You should have received a copy of the GNU General Public License
+#  along with Plate Curve Grapher. If not, see <http://www.gnu.org/licenses/>.
+#
+
 """The direction of the imports between the packages of pcg: core (the data and its rules) imports nothing but itself,
 calc (the calculations and the geometry) imports core and itself, presentation (what the screen shows: the readout's
 rows, the visibility model, the help rows, hints, menu texts) imports core, calc and itself, ui (everything that uses

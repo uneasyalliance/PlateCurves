@@ -1,3 +1,23 @@
+#
+#  test_ac_grid_tangents.py
+#  Copyright (C) John Fetkovich 2026
+#
+#  This file is part of Plate Curve Grapher.
+#
+#  Plate Curve Grapher is free software: you can redistribute it and/or modify
+#  it under the terms of the GNU General Public License as published by
+#  the Free Software Foundation, either version 3 of the License, or
+#  (at your option) any later version.
+#
+#  Plate Curve Grapher is distributed in the hope that it will be useful,
+#  but WITHOUT ANY WARRANTY; without even the implied warranty of
+#  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+#  GNU General Public License for more details.
+#
+#  You should have received a copy of the GNU General Public License
+#  along with Plate Curve Grapher. If not, see <http://www.gnu.org/licenses/>.
+#
+
 """Tests of the grid voltage tangents of the AC load line: the data and file form, the tool that marks, moves, adds
 and removes them (pcg/ui/tools/grid_tool.py, working on a TangentLine from pcg/core/tangent_line.py), the menus, the
 hiding of the other line during a session, and what is locked while they exist. Fake host, view, popup and panel."""
