@@ -1,23 +1,3 @@
-#
-#  test_real_qt.py
-#  Copyright (C) John Fetkovich 2026
-#
-#  This file is part of Plate Curve Grapher.
-#
-#  Plate Curve Grapher is free software: you can redistribute it and/or modify
-#  it under the terms of the GNU General Public License as published by
-#  the Free Software Foundation, either version 3 of the License, or
-#  (at your option) any later version.
-#
-#  Plate Curve Grapher is distributed in the hope that it will be useful,
-#  but WITHOUT ANY WARRANTY; without even the implied warranty of
-#  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-#  GNU General Public License for more details.
-#
-#  You should have received a copy of the GNU General Public License
-#  along with Plate Curve Grapher. If not, see <http://www.gnu.org/licenses/>.
-#
-
 """Tests that run the real application code against real Qt (PySide6), headless.
 
 Run from the project folder:   python tests_qt/test_real_qt.py
@@ -44,7 +24,7 @@ from PySide6.QtGui import QColor, QEnterEvent, QFocusEvent, QImage, QWheelEvent 
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import (  # noqa: E402
     QApplication, QCheckBox, QDialogButtonBox, QGraphicsEllipseItem, QGraphicsRectItem, QGraphicsSimpleTextItem, QLabel,
-    QGridLayout, QLineEdit, QMenu, QMessageBox, QPushButton,
+    QGridLayout, QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QPushButton,
     QRadioButton)
 
 from helpers import limit_text  # noqa: E402
@@ -288,6 +268,34 @@ settle()
 assert len(main_window.MainWindow.windows) == n_windows and extra not in main_window.MainWindow.windows
 assert "Window" not in all_top_menus(win)  # a single window: no Window menu
 print("new window: ok")
+
+# About box: its license link opens the LICENSE file (here a temporary one) in a window of its own
+license_path = os.path.join(tmp, "LICENSE")
+with open(license_path, "w", encoding="utf-8") as license_file:
+    license_file.write("Test license text\n")
+main_window.LICENSE_PATH = license_path
+
+
+def shown_with_title(title):
+    return [w for w in QApplication.topLevelWidgets() if w.isVisible() and w.windowTitle() == title]
+
+
+win.show_about()
+settle()
+about_windows = shown_with_title(STR.MENU_ABOUT)
+assert len(about_windows) == 1, about_windows
+links = [label for label in about_windows[0].findChildren(QLabel) if "href" in label.text()]
+assert len(links) == 1 and STR.LICENSE_TITLE in links[0].text(), links
+links[0].linkActivated.emit("#")
+settle()
+license_windows = shown_with_title(STR.LICENSE_TITLE)
+assert len(license_windows) == 1, license_windows
+assert license_windows[0].findChild(QPlainTextEdit).toPlainText() == "Test license text\n"
+for window in (*license_windows, *about_windows):
+    window.close()
+settle()
+assert not shown_with_title(STR.LICENSE_TITLE) and not shown_with_title(STR.MENU_ABOUT)
+print("about and license: ok")
 
 open_image(win, image_path, choice=None)  # cancelling the type popup: nothing is imported
 settle()

@@ -51,7 +51,7 @@ from .. import strings as STR
 
 from ..core import grid_rules
 from ..core.constants import WINDOW_FRAME_HEIGHT
-from ..core.data_paths import existing_folder
+from ..core.data_paths import LICENSE_PATH, existing_folder
 from ..core.document import Document
 from ..core.version import VERSION
 from ..core.electrical_limits import ElectricalLimit
@@ -82,7 +82,7 @@ from .recent import RecentFiles
 from .grid_panel import GridPanel
 from .side_panel import SIDE_PANEL_WIDTH, SidePanel, with_side_panel
 from .style import WARNING_STYLE, Z_IMAGE
-from .dialogs import ChoiceNumber, ask_anyway, ask_choice, show_help_table
+from .dialogs import ChoiceNumber, ask_anyway, ask_choice, show_about, show_help_table, show_notice, show_text
 from .files import (
     ask_save_path,
     load_image_document,
@@ -445,10 +445,23 @@ class MainWindow(QMainWindow):
         self.view.zoom_by(1 / MENU_ZOOM_STEP, pivot=self.mode.zoom_pivot())
 
     def show_about(self) -> None:
-        QMessageBox.about(
-                self,
-                STR.MENU_ABOUT,
-                STR.ABOUT_TEXT.format(version=VERSION))
+        show_about(
+                parent=self,
+                title=STR.MENU_ABOUT,
+                text=STR.ABOUT_TEXT.format(version=VERSION),
+                link_text=STR.LICENSE_TITLE,
+                on_link=self.show_license)
+
+    def show_license(self) -> None:
+        """The About box's license link: the LICENSE file of the program folder, in a window of its own."""
+        try:
+            with open(LICENSE_PATH, encoding="utf-8", errors="replace") as file:
+                text = file.read()
+        except OSError as error:
+            show_notice(self, STR.LICENSE_TITLE, STR.LICENSE_UNREADABLE.format(path=LICENSE_PATH, error=error))
+            return
+
+        show_text(parent=self, title=STR.LICENSE_TITLE, text=text)
 
     def show_mouse_help(self) -> None:
         show_help_table(parent=self, title=STR.MOUSE, rows=mouse_help_rows(sys.platform))

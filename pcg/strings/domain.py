@@ -49,6 +49,9 @@ ABOUT_TEXT = (
         "Licensed under GPL version 3 or later.\n\n"
         "Uses Python and QT using PySide6\n"
         "Claude code used for much of the code creation")
+ABOUT_LINK_HTML = '<a href="#">{text}</a>'  # a link in the About box (the text is the visible words)
+LICENSE_TITLE = "License"  # the title of the license window, and the link in the About box that opens it
+LICENSE_UNREADABLE = "The license file could not be read:\n{path}\n\n{error}"
 
 # ---- File kinds: the application's file types (their names, titles and nouns are in general.py)
 KIND_TEMPLATE_FILTER = "Plate Graph Template (*.pcg_tmpl)"

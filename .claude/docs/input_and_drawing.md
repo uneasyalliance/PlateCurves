@@ -30,7 +30,9 @@
   clear of its marker (`popup_position`: flips left/below when there is no room).
 - Hover inside the plot rectangle (`AxisCalibration.contains`) shows a "V / I" tooltip written like every electrical quantity (3 significant figures, scaled units, see `.claude/docs/small_signal.md`).
 - Help menu: About, Mouse, Keyboard (two-column tables, Esc closes, text matches the platform
-  running).
+  running). The About window (`dialogs.show_about`, not modal) ends with a "License" link: it opens the plain text file
+  `LICENSE` of the program folder (`data_paths.LICENSE_PATH`) in a window of its own (`dialogs.show_text`: read-only,
+  fixed-width, not modal, Esc closes), through `MainWindow.show_license`; if the file cannot be read a notice says so.
 
 
 # Drawing details

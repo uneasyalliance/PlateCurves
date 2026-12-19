@@ -19,12 +19,13 @@
 #
 
 """Popups: number entry (plain text boxes), the help tables, and popup placement."""
+import html
 import math
 from collections.abc import Callable, Sequence
 from typing import NamedTuple
 
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QImage, QPixmap, QValidator
+from PySide6.QtGui import QFontDatabase, QImage, QPixmap, QValidator
 from PySide6.QtWidgets import (
         QApplication,
         QButtonGroup,
@@ -38,6 +39,7 @@ from PySide6.QtWidgets import (
         QLabel,
         QLineEdit,
         QMessageBox,
+        QPlainTextEdit,
         QRadioButton,
         QVBoxLayout,
         QWidget)
@@ -709,3 +711,53 @@ def show_help_table(parent: QWidget, title: str, rows: Sequence[HelpRow | HelpHe
     layout.addWidget(buttons)
 
     dialog.exec()
+
+
+def show_about(parent: QWidget, title: str, text: str, link_text: str, on_link: Callable[[], None]) -> None:
+    """The About window: the text, then a link (`link_text`) that calls `on_link`. It does not block the program, so
+    what the link opens can be used while it is still showing; Esc (or Close) closes it."""
+    dialog = QDialog(parent)
+    dialog.setWindowTitle(title)
+    dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+
+    label = QLabel(text)
+    label.setTextFormat(Qt.TextFormat.PlainText)
+    label.setWordWrap(True)
+    label.setMinimumWidth(360)
+
+    link = QLabel()
+    link.setTextFormat(Qt.TextFormat.RichText)
+    link.setText(STR.ABOUT_LINK_HTML.format(text=html.escape(link_text)))
+    link.linkActivated.connect(lambda _link: on_link())
+
+    buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+    buttons.rejected.connect(dialog.close)
+
+    layout = QVBoxLayout(dialog)
+    layout.addWidget(label)
+    layout.addWidget(link)
+    layout.addWidget(buttons)
+    dialog.show()
+
+
+def show_text(parent: QWidget, title: str, text: str) -> None:
+    """A window with read-only plain text in a fixed-width font (it does not block the program); Esc (or Close)
+    closes it."""
+    dialog = QDialog(parent)
+    dialog.setWindowTitle(title)
+    dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+
+    view = QPlainTextEdit()
+    view.setReadOnly(True)
+    view.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
+    view.setPlainText(text)
+    view.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
+
+    buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+    buttons.rejected.connect(dialog.close)
+
+    layout = QVBoxLayout(dialog)
+    layout.addWidget(view)
+    layout.addWidget(buttons)
+    dialog.resize(view.fontMetrics().averageCharWidth() * 90, 520)
+    dialog.show()
