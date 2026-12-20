@@ -112,12 +112,9 @@ def on_axes(
         tolerance: float) -> bool:
     """True if `here` is on the axes. The axes are taken to run from the origin through their end points and on
     without limit: `here` is on them if it is within `tolerance` (viewport pixels) of either, or on the far side of
-    either (left of the Y axis, below the X axis). Past the ends of the axes it is not. Whether the axis lines (or
+    either (left of the Y axis, below the X axis), however far along the axes, past their ends too. Everywhere else
+    is the quadrant the axes bound, past their ends included, and is not on them (RI#21). Whether the axis lines (or
     anything else of the axes) are shown does not matter."""
-    # RI#21: the docstring and the code below disagree past the ends of the axes. The code counts every point that is
-    # not inside the quadrant of positive values (beyond tolerance): left of the Y axis or below the X axis, however far
-    # along the axes, so also past their ends (beyond the X end and below the X axis, say); only past the ends inside
-    # the quadrant is it not. TBD: Which is wanted is not decided yet.
     axes = doc.axes
     if axes is None:
         return False

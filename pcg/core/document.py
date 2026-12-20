@@ -65,7 +65,7 @@ class Document:
     modified: bool = False  # True if the file has unsaved changes
     # Where each kind of file was last opened from / saved to (FileKind.key -> path); used as
     # the default name in the save dialogs
-    file_paths: dict = field(default_factory=dict)  # RI#23 TBD: untyped (dict[str, str]?)
+    file_paths: dict[str, str] = field(default_factory=dict)  # FileKind.key -> path (RI#23)
 
     def grid_current_onset_V(self) -> float:
         """The grid voltage where grid current starts: the entered one, or the default."""
@@ -147,6 +147,10 @@ class Document:
         if data.get("grid_current_V") is not None:
             grid_current_V = float(data["grid_current_V"])
 
+        screen_grid_V: float | None = None
+        if data.get("screen_grid_V") is not None:  # RI#23: read as a float, like the other numbers
+            screen_grid_V = float(data["screen_grid_V"])
+
         distortion_level: SignalLevel | None = None
         if level is not None:
             distortion_level = SignalLevel.from_dict(level)
@@ -155,7 +159,7 @@ class Document:
                 image_path=resolve(stored=data["image_path"], kind_key=IMAGE_FILE.key),
                 image_sha256=data["image_sha256"],
                 graph_type=GraphType(data["graph_type"]),
-                screen_grid_V=data.get("screen_grid_V"),  # RI#23 TBD: no float(...) as the other numbers have
+                screen_grid_V=screen_grid_V,
                 grid_current_V=grid_current_V,
                 distortion_level=distortion_level,
                 axes=axes,

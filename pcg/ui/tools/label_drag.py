@@ -61,7 +61,7 @@ class Timer(Protocol):
 
 def qt_timer(callback: Callable[[], None]) -> Timer:
     """A one-shot timer that calls `callback` HOLD_MS after start()."""
-    timer = QTimer()  # RI#23 TBD: no Qt parent (kept alive by its owner, LabelDrag / OperatingDrag)
+    timer = QTimer()
     timer.setSingleShot(True)
     timer.setInterval(HOLD_MS)
     timer.timeout.connect(callback)

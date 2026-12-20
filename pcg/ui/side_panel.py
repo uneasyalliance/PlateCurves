@@ -94,8 +94,8 @@ def _section(name: str, body: QWidget) -> QScrollArea:
 class _ShowHideWatcher(QObject):
     """Calls `on_change` when the widget it is installed on is shown or hidden."""
 
-    def __init__(self, on_change: Callable[[], None]) -> None:
-        super().__init__()  # RI#23 TBD: no Qt parent (kept alive by the side panel that holds it)
+    def __init__(self, on_change: Callable[[], None], parent: QObject) -> None:
+        super().__init__(parent)  # RI#23: owned by the watched panel, so Qt deletes it with the panel
         self._on_change = on_change
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
@@ -111,7 +111,6 @@ class SidePanel(QWidget):
         self._idle_height = 0  # the height of the instructions section for the longest hint or prompt
         self._panel_height = 0  # ... and while a tool's own panel is showing
         self._panels: list[QWidget] = []  # the tools' panels (see add_instructions)
-        self._watchers: list[_ShowHideWatcher] = []
         self.setFixedWidth(SIDE_PANEL_WIDTH)
         self.setStyleSheet(SIDE_STYLE)
         outer = QVBoxLayout(self)
@@ -344,10 +343,8 @@ class SidePanel(QWidget):
     def add_instructions(self, panel: QWidget) -> None:
         """Put a tool's own panel (made with `instructions_parent()`) in the instructions section, below the prompt."""
         self._instructions.insertWidget(self._instructions.count() - 1, panel)
-        watcher = _ShowHideWatcher(self._fit)
-        panel.installEventFilter(watcher)
+        panel.installEventFilter(_ShowHideWatcher(on_change=self._fit, parent=panel))
         self._panels.append(panel)
-        self._watchers.append(watcher)
 
 
 def with_side_panel(view: QWidget, side: SidePanel) -> QWidget:

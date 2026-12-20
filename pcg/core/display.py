@@ -135,5 +135,5 @@ class LabelDisplay:
         if data is None:
             return cls()
 
-        # RI#23 TBD: `visible` is taken as it is, without bool(...) (validation has checked it is true or false)
+        # RI#23: `visible` is taken as it is, without bool(...) (validation has checked it is true or false)
         return cls(visible=data.get("visible", True), placement=Placement.from_dict(data))

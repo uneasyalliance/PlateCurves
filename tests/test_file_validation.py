@@ -272,6 +272,8 @@ pentode_saved = Document(
     image_path="/x.png", image_sha256="ab", graph_type=GraphType.PENTODE, screen_grid_V=250.0).to_dict(G)
 assert pentode_saved["screen_grid_V"] == 250.0 and screen_problems(pentode_saved) == []
 assert Document.from_dict(pentode_saved, G, "/a/b.pcg").screen_grid_V == 250.0
+screen_int = Document.from_dict(dict(pentode_saved, screen_grid_V=250), G, "/a/b.pcg").screen_grid_V
+assert screen_int == 250.0 and isinstance(screen_int, float)  # RI#23: read as a float, like the other numbers
 assert Document.from_dict(dict(triode_saved, screen_grid_V=None), G, "/a/b.pcg").screen_grid_V is None
 
 # the graph type: required, and one of the two kinds
