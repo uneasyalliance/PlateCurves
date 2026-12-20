@@ -22,15 +22,15 @@ image, but other image file types are supported also.
 
 ## Importing an image
 
-From the `File` menu, select `Import graph image` and select an image file.
+From the **File** menu, select **Import graph image** and select an image file.
 You will need to indicate if the curves are for a triode (or triode-connected
 pentode), or for a pentode. Later calculations depend on this.
 
 ## Define the axes, and other data
 
 The axes must be defined in the program by overlaying the axes on the scan in
-order for the program to work with the graph correctly. From the `Graph` menu
-(or context menu on the graph), select `Define axes`. You'll be zoomed towards
+order for the program to work with the graph correctly. From the **Graph** menu
+(or context menu on the graph), select **Define axes**. You'll be zoomed towards
 the lower-left corner. Select the origin point with the cross-hairs as
 accurately as you can. You will then be zoomed to the far end of the X axis and
 then the Y axis to select the far end of those as well, and you will be prompted
@@ -44,7 +44,7 @@ scanned graph. Some of the hand-drawn graphs from the {device_name} era may have
 less-square grid at the end of the axis, in which case you may be better off
 defining the end of the axis at another point.
 
-You may also (via `Electrical limits...` from the Graph menu or right-click menu on
+You may also (via **Electrical limits** from the Graph menu or right-click menu on
 the graph) set electrical limits for max {anode} dissipation, voltage and
 current, as well as the voltage at which grid current starts. The latter
 quantity may be used for considering where valid distortion calculations may be
@@ -52,19 +52,19 @@ made on the graph, so is worthwhile to add if the data sheet provides it. The
 others only provide warnings if an operating point exceeds any of them. Any of
 the limits are optional to provide, and can be added at later steps.
 
-The axes and any of the limit lines may be shown or hidden via the `Graph -> Visibility...`
+The axes and any of the limit lines may be shown or hidden via the **Graph → Visibility**
 menu (or right click menu).
 
 ## Labels
 
 At any time, you may add a label anywhere on the graph by right-clicking and
-selecting `Add label here...`. Labels may be moved (click and hold, drag), and
+selecting **Add label here**. Labels may be moved (click and hold, drag), and
 some of their display characteristics may be changed.
 
 ## Template files
 
 You may find template files useful after defining axes and limits. Select
-`File -> Save as Template...` to save a template. Select `File -> Load graph template` to load
+**File → Save as Template** to save a template. Select **File → Load graph template** to load
 a previously saved template. A template can be saved at any stage of the process;
 depending on your workflow you might want just axes and limits, or maybe a
 load already defined if you are trying multiple operating points. Templates are
@@ -72,9 +72,9 @@ saved by default in the `data/templates` directory within the application direct
 
 ## Load Lines
 
-A DC load line may be defined (under `Load Line -> Draw DC Load Line`) either as a
-resistive load line (`Resistor Loaded`) or a constant-current load line
-(`Constant Current`). Resistive load lines may be
+A DC load line may be defined (under **Load Line → Draw DC Load Line**) either as a
+resistive load line (**Resistor Loaded**) or a constant-current load line
+(**Constant Current**). Resistive load lines may be
 further defined either by providing a supply voltage and {a_anode} resistor, or
 by also providing a cathode resistor.
 
@@ -92,7 +92,7 @@ grid tangents, see Grid Tangents below). Or you could define an AC load line.
 
 ## AC Load Line
 
-Select `Load Line -> AC load line...` to define an AC load line by entering the
+Select **Load Line → AC load line** to define an AC load line by entering the
 AC load resistance.
 
 ## Grid Tangents
@@ -106,15 +106,15 @@ calculations. Both the DC and AC load lines may have grid tangents defined for
 them, but it's usually unnecessary to provide both. If they are both provided,
 the AC line's grid voltage tangents will be used in calculations.
 
-Under the `Load Line` menu, there are selections (`Mark DC grid voltage
-tangents...` and `Mark AC grid voltage tangents...`) to mark the DC or AC grid
+Under the **Load Line** menu, there are selections (**Mark DC grid voltage
+tangents** and **Mark AC grid voltage tangents**) to mark the DC or AC grid
 voltage tangents. Choose the one you want. You will be zoomed to the left end of
 the load line and you may use the mouse or keyboard to place and rotate the
 tangent. Instructions will be available in the lower-right panel. At any point
 you may zoom or pan as needed. Proceed until you have defined several or all of
 the tangents in sequence. You will be prompted for the grid voltage of each
 tangent (as labeled on the original paper graph). Each tangent must be accepted
-before continuing to the next, then click `Done` (or choose `Done marking grid voltage tangents`) when completed
+before continuing to the next, then click **Done** (or choose **Done marking grid voltage tangents**) when completed
 with all tangents. Tangents may be added, removed or edited individually afterwards.
 
 If you are selecting tangents for a DC load line that had the cathode resistor
@@ -125,7 +125,7 @@ it.
 ## Visibility of graph elements
 
 Graph elements such as load lines, labels, grid tangents and axes may be shown
-or hidden via `Graph -> Visibility...` or by context menus for related graph elements.
+or hidden via **Graph → Visibility** or by context menus for related graph elements.
 
 ## Data display
 
