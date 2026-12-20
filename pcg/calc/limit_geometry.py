@@ -117,7 +117,7 @@ def on_axes(
     # RI#21: the docstring and the code below disagree past the ends of the axes. The code counts every point that is
     # not inside the quadrant of positive values (beyond tolerance): left of the Y axis or below the X axis, however far
     # along the axes, so also past their ends (beyond the X end and below the X axis, say); only past the ends inside
-    # the quadrant is it not. Which is wanted is not decided yet.
+    # the quadrant is it not. TBD: Which is wanted is not decided yet.
     axes = doc.axes
     if axes is None:
         return False
