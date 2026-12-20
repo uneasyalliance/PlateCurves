@@ -1,24 +1,26 @@
 # Using Plate Curve Grapher
 
-This program is designed to allow pencil-and-paper style load-line analysis on a
-computer. You will need a scan of the {anode} curve graph for the {device_name} type you
-wish to work with. The program allows you to mark the axes on the graph, define
-DC and AC load lines, and select an operating point. The program makes
-calculations based on your input for the graph and displays results (including
-{device_name} characteristics at the operating point) in the panel to the right of the
+This program allows pencil-and-paper style load-line analysis on a computer. You
+will need a scan of the {anode} curve graph for the {device_name} type you wish
+to work with. The program allows you to mark the axes on the graph, define DC
+and AC load lines, and select an operating point. The program makes calculations
+based on your input for the graph and displays results (including {device_name}
+characteristics at the operating point) in the panel to the right of the
 graph. Further calculations (such as distortion estimation) are available if the
 tangents to the grid voltage curves are defined by the user.
 
 ## Getting an image ready for use
 
-Given a scan of {a_device_name} data sheet that has a {anode} current / {anode} voltage
-graph, load the scan into an image viewer program or web browser and zoom in so
-the graph is large on your screen. Use the screenshot (of a region) capability
+Given a scan of {a_device_name} data sheet that has a graph of {anode} current
+vs. {anode} voltage, load the scan into an image viewer program or web browser
+and zoom in so the graph is large on your screen. Use the screenshot capability
 of your operating system to select the full graph and any important text around
-it. You can save the result anywhere, but the `data/graphs` directory within
-this application's directory is the standard location which will open when you
-are ready to import an image. PNG files are a good choice for a format of the
-image, but other image file types are supported also.
+it. Usually there is a screenshot command that allows selecting a region using
+the mouse pointer. Alternatively an image editing program could be used. You can
+choose where to save the result, but the `data/graphs` directory within this
+application's directory is the standard location, which will open when you are
+ready to import an image. PNG files are a good choice for a format of the image,
+but other image file types are supported also.
 
 ## Importing an image
 
