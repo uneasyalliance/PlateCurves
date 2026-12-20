@@ -162,6 +162,7 @@ for _problem in PROBLEMS:
 
 def article(word: str) -> str:
     """The article of a word ("a" or "an"), by its first letter."""
+    assert word  # RI#37: the words are from fixed choices (CHOICES), none empty
     if word[0].lower() in "aeiou":
         return "an"
 

@@ -32,7 +32,10 @@ from helpers import Checks
 
 check = Checks()
 root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pcg")
-ALLOWED = {"core": {"core"}, "calc": {"core", "calc"}, "presentation": {"core", "calc", "presentation"}}
+# (RI#39: strings, the wording, imports only itself, and no Qt, like the three below it; every package may use it)
+ALLOWED = {"core": {"core"}, "calc": {"core", "calc"}, "presentation": {"core", "calc", "presentation"},
+           "strings": {"strings"}}
+QT_PACKAGES = {"PySide6", "shiboken6", "PyQt5", "PyQt6"}  # RI#39: any of the Qt bindings counts as Qt
 
 
 def package_of(path):
@@ -44,15 +47,18 @@ def package_of(path):
 def imported_packages(path):
     """The pcg packages (core, calc, ui) that a file imports from, and whether it imports PySide6."""
     parts = package_of(path)
-    tree = ast.parse(open(path).read())
+    with open(path, encoding="utf-8") as f:  # RI#39
+        tree = ast.parse(f.read())
     found, qt = set(), False
     for node in ast.walk(tree):
         if isinstance(node, ast.ImportFrom):
             if node.level == 0:
                 name = node.module or ""
-                qt = qt or name.split(".")[0] == "PySide6"
+                qt = qt or name.split(".")[0] in QT_PACKAGES
                 if name.startswith("pcg."):
                     found.add(name.split(".")[1])
+                elif name == "pcg":  # RI#39: from pcg import ui
+                    found.update(a.name for a in node.names)
             else:
                 depth = len(parts) - (node.level - 1)  # how many names of the file's own package path are kept
                 base = list(parts[:depth]) + (node.module.split(".") if node.module else [])
@@ -62,7 +68,7 @@ def imported_packages(path):
                     found.update(a.name for a in node.names)
         elif isinstance(node, ast.Import):
             for alias in node.names:
-                qt = qt or alias.name.split(".")[0] == "PySide6"
+                qt = qt or alias.name.split(".")[0] in QT_PACKAGES
                 if alias.name.startswith("pcg."):
                     found.add(alias.name.split(".")[1])
     return found, qt
@@ -91,7 +97,7 @@ for package in ALLOWED:
         if name.endswith(".py") and name != "__init__.py":
             modules.append(f"pcg.{package}.{name[:-3]}")
 
-script = "import sys, importlib\nfor m in %r: importlib.import_module(m)\nprint('PySide6' in sys.modules)" % modules
+script = "import sys, importlib\nfor m in %r: importlib.import_module(m)\nprint(any(q in sys.modules for q in %r))" % (modules, sorted(QT_PACKAGES))
 result = subprocess.run(
     [sys.executable, "-c", script],
     cwd=os.path.dirname(root), capture_output=True, text=True,

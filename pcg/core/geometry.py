@@ -32,6 +32,7 @@ def nice_step(span: float, target: int = 8) -> float:
     """A round step (1, 2, 5 or 10 times a power of 10) that divides `span` into about `target` parts. A span of zero
     (or one that is not a number) has no step of its own, and 1 is returned; `tick_values`, the only caller, asks
     only about a span above zero."""
+    assert target > 0  # RI#30
     raw = abs(span) / target
     if not 0 < raw < math.inf:
         return 1.0
@@ -46,6 +47,7 @@ def nice_step(span: float, target: int = 8) -> float:
 
 def tick_values(a: float, b: float, target: int = 8) -> list[float]:
     """Round tick values from data value `a` to `b` (either order), about `target` of them."""
+    assert math.isfinite(a) and math.isfinite(b)  # RI#30: the ends of validated axes
     lo, hi = sorted((a, b))
     if hi - lo <= 0:
         return []
@@ -96,6 +98,7 @@ def clip_segment(
         if p == 0:
             if q < 0:
                 return None
+
             continue
 
         r = q / p
@@ -176,6 +179,7 @@ def blend_view(
         t: float) -> ViewState:
     """The view part of the way (t = 0..1) from one zoom and center to another.
     The zoom changes by the same factor in equal times, so it looks even."""
+    assert start_scale > 0 and end_scale > 0  # RI#30: a view's zoom is above zero
     scale = start_scale * (end_scale / start_scale) ** t
     x = start_center[0] + (end_center[0] - start_center[0]) * t
     y = start_center[1] + (end_center[1] - start_center[1]) * t
@@ -186,6 +190,7 @@ def default_window_size(available_width: int, available_height: int, side_width:
     """Width and height of the first window's contents: the graph area is 4:3 and as tall as the screen's usable
     area allows (leaving room for the title bar), with the side panel (`side_width`) beside it. If graph and panel
     together are wider than the usable area, the graph gets narrower (and shorter, to stay 4:3)."""
+    assert available_height > WINDOW_FRAME_HEIGHT  # RI#30: a screen is taller than a title bar
     height = available_height - WINDOW_FRAME_HEIGHT
     width = height * 4 // 3
     if width + side_width > available_width:

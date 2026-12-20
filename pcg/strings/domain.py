@@ -26,6 +26,7 @@ by region are tokens ({anode}, {sym_anode_V}...: see `terms.py`) that are replac
 
 from decimal import Decimal as _Decimal
 from math import floor as _floor
+from math import isfinite as _isfinite
 from math import log10 as _log10
 
 from pcg.strings.general import U_EM_DASH as _U_EM_DASH
@@ -49,7 +50,7 @@ ABOUT_TEXT = (
         "Axes and grid voltage tangents may be marked by the user, allowing calculations to be performed.\n\n"
         "Copyright (C) John Fetkovich 2026\n\n"
         "Licensed under GPL version 3 or later.\n\n"
-        "Uses Python and QT using PySide6\n"
+        "Uses Python and Qt using PySide6\n"
         "Claude code used for much of the code creation")
 ABOUT_LINK_HTML = '<a href="#">{text}</a>'  # a link in the About box (the text is the visible words)
 LICENSE_TITLE = "License"  # the title of the license window, and the link in the About box that opens it
@@ -179,19 +180,19 @@ def quantity(number: float | str, unit: str) -> str:
 
 
 def volts(number: float) -> str:
-    return scaled(number, UNIT_VOLT)
+    return scaled(number=number, unit=UNIT_VOLT)
 
 
 def milliamps(number: float) -> str:
-    return scaled(number, UNIT_MILLIAMP)
+    return scaled(number=number, unit=UNIT_MILLIAMP)
 
 
 def watts(number: float) -> str:
-    return scaled(number, UNIT_WATT)
+    return scaled(number=number, unit=UNIT_WATT)
 
 
 def kilohms(number: float) -> str:
-    return scaled(number, UNIT_KILOHM)
+    return scaled(number=number, unit=UNIT_KILOHM)
 
 
 def significant(number: float) -> str:
@@ -203,6 +204,7 @@ def significant(number: float) -> str:
 def _ladder_step(rounded: float, unit: str) -> tuple[int, str]:
     """(steps of 1000 from `unit`, the unit there) that write the (rounded) number as 1 to 1000 of it, as far as the
     units go. A unit that has no ladder, and zero, stay as they are."""
+    assert _isfinite(rounded)  # RI#36: the calculations give None, never infinity or NaN, where there is no value
     ladder = _LADDERS.get(unit)
     if ladder is None or rounded == 0:
         return 0, unit
@@ -216,20 +218,20 @@ def scaled(number: float, unit: str) -> str:
     1000: 0.375 kilohms is "375 ohm", 1500 kilohms "1.5 Mohm", 46.25 mA "46.3 mA". A unit without others (or
     zero) is as given."""
     rounded = float(format(number, ".3g"))
-    steps, shown = _ladder_step(rounded, unit)
-    return quantity(significant(rounded / 1000 ** steps), shown)
+    steps, shown = _ladder_step(rounded=rounded, unit=unit)
+    return quantity(number=significant(rounded / 1000 ** steps), unit=shown)
 
 
 def given(number: float, unit: str) -> str:
     """A calculated number in the unit it was calculated in (3 significant figures): the operands of a formula."""
-    return quantity(significant(number), unit)
+    return quantity(number=significant(number), unit=unit)
 
 
 def both_units(number: float, unit: str) -> str:
     """A calculated number as in a formula's result: in the unit it was calculated in and, if another unit shows it
     better, that too: "0.375 kohm (375 ohm)"."""
-    same = given(number, unit)
-    better = scaled(number, unit)
+    same = given(number=number, unit=unit)
+    better = scaled(number=number, unit=unit)
     if better == same:
         return same
 
@@ -248,7 +250,7 @@ def gain(ratio: float) -> str:
 def percent(fraction: float) -> str:
     """A part (0.0052 is 0.52 %) as a percentage with two significant figures, without an exponent: 0.52 %, 12 %."""
     rounded = _Decimal(format(100 * fraction, ".2g"))
-    return quantity("0" if rounded == 0 else format(rounded, "f"), UNIT_PERCENT)
+    return quantity(number="0" if rounded == 0 else format(rounded, "f"), unit=UNIT_PERCENT)
 
 
 def exact(number: float) -> str:
@@ -511,7 +513,7 @@ GRID_MSG_REMOVED_ONE = "Grid voltage tangent removed."
 
 # ---- Grid voltage tangents: the control panel
 GRID_PANEL_HELP_MARK = (
-        "Make the line tangent to each grid curve, left to right. Done keeps the points once 2 or more are accepted. "
+        "Make the line tangent to each grid curve, left to right. Done keeps the points once 1 or more are accepted. "
         "Cancel reverts. Esc steps back.")
 GRID_PANEL_HELP_ADD = (
         "Move and turn the line to be tangent to the grid voltage curve, then accept and enter grid voltage.")

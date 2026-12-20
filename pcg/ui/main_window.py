@@ -82,7 +82,7 @@ from .overlay import OverlayRenderer
 from .recent import RecentFiles
 from .grid_panel import GridPanel
 from .side_panel import SIDE_PANEL_WIDTH, SidePanel, with_side_panel
-from .style import WARNING_STYLE, Z_IMAGE
+from .style import Z_IMAGE, warning_style
 from .dialogs import (
         ChoiceNumber,
         ask_anyway,
@@ -131,7 +131,7 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(with_side_panel(view=self.view, side=self.side_panel))
         self._fit_instructions()
         self.warning_label = QLabel()  # at the right of the status bar: what is outside a limit, in red
-        self.warning_label.setStyleSheet(WARNING_STYLE)
+        self.warning_label.setStyleSheet(warning_style(self))  # RI#38
         self.statusBar().addPermanentWidget(self.warning_label)
         self.overlay = OverlayRenderer(self.scene)  # draws axes, load line and max power curve
         self.label_drag = LabelDrag(self)  # moving a label by press-and-hold, then drag

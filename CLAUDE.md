@@ -160,7 +160,8 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   `default_window_size`).
 - Wording: the package `STR` (`general`, `domain`, `help`; imports no Qt).
 - Type aliases: `aliases`.
-- Qt helpers: `style` (colors, `cosmetic_pen`, the `Z_*` stacking order of scene items), `shortcuts` (`SC_*`),
+- Qt helpers: `style` (colors, `cosmetic_pen`, the `Z_*` stacking order of scene items, `dark_mode(widget)` and
+  `warning_style(widget)`: the warning red for the system's background), `shortcuts` (`SC_*`),
   `help_text` (`HelpRow`, `HelpHeading`: the help popups' rows), `dialogs` (`NumberField(label, text, optional)`: an empty optional box counts as 0; `ask_numbers` (with an optional `note`), `ask_optional_numbers`, `ask_one_of`, `ask_choice` (radio buttons, none chosen at first, with an optional number box for one option: the graph type and a pentode's screen grid voltage at import), and their shared pieces `new_popup` (its note wraps when a line is wider than `NOTE_CHARS` = 60 characters: `note_label`), `add_footer`, `number_in`, `accepted_number`; `ask_anyway`, `place_popup`, `show_help_table`), `info_icon` (`InfoIcon`, `InfoPopup`: the readout's info icons), `graph_view` (`GraphView`,
   input handling, zoom limits), `view_animation` (`ViewAnimator`: the automatic zoom / pan), `recent`
   (`RecentFiles`), `files` (reading/writing images, templates, graphs, with message boxes parented on `parent`).
@@ -202,7 +203,8 @@ image_item, show_status_message, show_prompt, clear_prompt, commit, redraw_overl
 set_modified, commit`; `AppMenus(window)` calls window methods;
 `OverlayRenderer.redraw(doc, image, axes_forced)`.
 
-Tests: `tests/run_all.py` runs each `tests/test_*.py` as a script (module-level checks) against a stand-in for Qt;
+Tests: `tests/run_all.py` runs each `tests/test_*.py` as a script (module-level checks) against a stand-in for Qt,
+stopping one that runs longer than `TIMEOUT_S` (60 s) as failed;
 the Qt-free tests (`test_axis_calibration.py`, `test_display.py`, `test_labels.py`, `test_grid_points.py` (except its
 one fake host), `test_electrical_limits.py`, `test_file_validation.py`, `test_geometry.py`) assert PySide6 is never
 imported. New or substantially extended test scripts keep going after a failed check: a `Checks` helper records the

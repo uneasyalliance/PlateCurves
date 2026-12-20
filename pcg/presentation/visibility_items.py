@@ -117,10 +117,10 @@ class Group:
 def _limit_leaves(limit: ElectricalLimit, doc: Document) -> tuple[Leaf, Leaf]:
     """A limit is one item (its line or curve), with its label below it."""
     defined = limit.defined(doc) is not None
-    line = Key(Part.LIMIT_LINE, limit.key)
+    line = Key(part=Part.LIMIT_LINE, limit=limit.key)
     return (Leaf(key=line, text=limit.description, settable=defined),
             Leaf(
-                    key=Key(Part.LIMIT_LABEL, limit.key),
+                    key=Key(part=Part.LIMIT_LABEL, limit=limit.key),
                     text=STR.LABEL_NAME_FREE,
                     settable=defined,
                     needs=(line,),
@@ -142,13 +142,14 @@ def build_tree(doc: Document) -> Group:
     labels_need = (KEY_GRID_TANGENTS,) if pentode else (KEY_GRID_TANGENTS, KEY_GRID_INTERPOLATED)
     ac = operating and line is not None and line.ac_load is not None  # (and the AC load line goes through it)
     ac_tangents = ac and line is not None and line.ac_load is not None and bool(line.ac_load.grid_tangents)
-    return Group(STR.VIS_ALL, (
-            Group(STR.AXES_MENU, (
+    limit_items = tuple(leaf for limit in ELECTRICAL_LIMITS for leaf in _limit_leaves(limit=limit, doc=doc))
+    return Group(text=STR.VIS_ALL, children=(
+            Group(text=STR.AXES_MENU, children=(
                     Leaf(key=KEY_AXIS_LINES, text=STR.AXES_LINES),
                     Leaf(key=KEY_AXIS_NUMBERS, text=STR.AXES_NUMBERS),
                     Leaf(key=KEY_AXIS_LABELS, text=STR.AXES_LABELS))),
-            Group(STR.VIS_LIMITS, tuple(leaf for limit in ELECTRICAL_LIMITS for leaf in _limit_leaves(limit, doc))),
-            Group(STR.LINE_DC, (
+            Group(text=STR.VIS_LIMITS, children=limit_items),
+            Group(text=STR.LINE_DC, children=(
                     Leaf(key=KEY_LOAD_LINE, text=STR.VIS_LINE, settable=there),
                     Leaf(
                             key=KEY_LOAD_LABEL,
@@ -157,7 +158,7 @@ def build_tree(doc: Document) -> Group:
                             needs=(KEY_LOAD_LINE,),
                             indent=1),
                     Leaf(key=KEY_LOAD_OPERATING, text=STR.VIS_OPERATING, settable=operating),
-                    Group(STR.VIS_GRID, (
+                    Group(text=STR.VIS_GRID, children=(
                             Leaf(key=KEY_GRID_TANGENTS, text=STR.VIS_TANGENTS, settable=tangents),
                             *interpolated,
                             Leaf(
@@ -165,7 +166,7 @@ def build_tree(doc: Document) -> Group:
                                     text=STR.VIS_GRID_LABELS,
                                     settable=tangents,
                                     needs=labels_need))))),
-            Group(STR.LINE_AC, (
+            Group(text=STR.LINE_AC, children=(
                     Leaf(key=KEY_AC_LINE, text=STR.VIS_LINE, settable=ac),
                     Leaf(
                             key=KEY_AC_LABEL,
@@ -173,7 +174,7 @@ def build_tree(doc: Document) -> Group:
                             settable=ac,
                             needs=(KEY_AC_LINE,),
                             indent=1),
-                    Group(STR.VIS_GRID, (
+                    Group(text=STR.VIS_GRID, children=(
                             Leaf(key=KEY_AC_GRID_TANGENTS, text=STR.VIS_TANGENTS, settable=ac_tangents),
                             Leaf(
                                     key=KEY_AC_GRID_LABELS,
@@ -192,7 +193,7 @@ class Row(NamedTuple):
 
 def rows(tree: Group) -> list[Row]:
     """The lines of the popup, top to bottom."""
-    result = [Row(tree, 0)]
+    result = [Row(node=tree, depth=0)]
     _add_rows(group=tree, depth=0, result=result)
     return result
 
@@ -201,10 +202,10 @@ def _add_rows(group: Group, depth: int, result: list[Row]) -> None:
     """The rows of what is in `group` (which is at `depth`), the groups in it with their own."""
     for child in group.children:
         if isinstance(child, Group):
-            result.append(Row(child, depth + 1))
+            result.append(Row(node=child, depth=depth + 1))
             _add_rows(group=child, depth=depth + 1, result=result)
         else:
-            result.append(Row(child, depth + 1 + child.indent))
+            result.append(Row(node=child, depth=depth + 1 + child.indent))
 
 
 def leaves(node: Leaf | Group) -> list[Leaf]:
@@ -226,8 +227,9 @@ def _read(doc: Document) -> dict[Key, bool]:
     for limit in ELECTRICAL_LIMITS:
         defined = limit.defined(doc)
         if defined is not None:  # (a hidden limit forgets its label's setting: the label comes back with it)
-            states[Key(Part.LIMIT_LINE, limit.key)] = defined.display.visibility.element_shown()
-            states[Key(Part.LIMIT_LABEL, limit.key)] = defined.display.visibility is not Visibility.LABEL_HIDDEN
+            states[Key(part=Part.LIMIT_LINE, limit=limit.key)] = defined.display.visibility.element_shown()
+            label_shown = defined.display.visibility is not Visibility.LABEL_HIDDEN
+            states[Key(part=Part.LIMIT_LABEL, limit=limit.key)] = label_shown
     line = doc.load_line
     if line is not None:
         states.update({KEY_LOAD_LINE: line.line_visible,
@@ -254,7 +256,7 @@ class VisibilityModel:
         self.tree = build_tree(doc)
         if section is Section.LOAD_LINES:
             dc, ac = self.tree.children[Section.DC.value], self.tree.children[Section.AC.value]
-            self.tree = Group(STR.VIS_LOAD_LINES, (dc, ac))
+            self.tree = Group(text=STR.VIS_LOAD_LINES, children=(dc, ac))
         elif section is not None:
             part = self.tree.children[section.value]
             assert isinstance(part, Group)
@@ -309,9 +311,9 @@ class VisibilityModel:
             if defined is None:
                 continue
 
-            if not s[Key(Part.LIMIT_LINE, limit.key)]:
+            if not s[Key(part=Part.LIMIT_LINE, limit=limit.key)]:
                 visibility = Visibility.HIDDEN
-            elif s[Key(Part.LIMIT_LABEL, limit.key)]:
+            elif s[Key(part=Part.LIMIT_LABEL, limit=limit.key)]:
                 visibility = Visibility.SHOWN
             else:
                 visibility = Visibility.LABEL_HIDDEN

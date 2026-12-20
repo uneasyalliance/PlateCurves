@@ -54,7 +54,9 @@ class SignalLevel:
         return self.value if self.kind is LevelKind.PEAK else self.value * SINE_PEAK_TO_RMS
 
     def to_dict(self) -> JsonDict:
-        return {"side": self.side.value, "kind": self.kind.value, "value": self.value}
+        return {"side": self.side.value,
+                "kind": self.kind.value,
+                "value": self.value}
 
     @classmethod
     def from_dict(cls, data: JsonDict) -> SignalLevel:

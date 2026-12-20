@@ -35,7 +35,8 @@
     (`show_beside`: below the icon, its right edge under the icon's, or above it if there is no room); it goes when the pointer leaves the icon (or the icon is
     hidden or rebuilt), and is cancelled if the pointer leaves before the delay. Clicking the icon opens an `InfoPopup`
     (a Qt popup window, so a click elsewhere closes it) instead, which stays; no note shows while it is
-    open. Either way: the row's name in bold and the explanation. A value the user entered or
+    open. A new click closes the one before, and hiding the icon closes it (RI#26). The popup sets its text color
+    (`POPUP_TEXT`) with its cream background, so it reads the same in dark mode. Either way: the row's name in bold and the explanation. A value the user entered or
     picked (the limits, Ra, B+, Constant current, Eb) says where it comes from; a calculated one (Ib and the Small-Signal
     Values) says what it is, its formula, and the formula with this graph's numbers in it (just the first two where a
     value can't be calculated). In the formulas division is " / ", a negative number that starts the expression or a

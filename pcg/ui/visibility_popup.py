@@ -43,7 +43,7 @@ from PySide6.QtWidgets import (
         QWidget)
 
 from .. import strings as STR
-from ..presentation.visibility_items import Check, Group, Leaf, VisibilityModel, rows
+from ..presentation.visibility_items import Check, Group, Leaf, VisibilityModel, leaves, rows
 
 if TYPE_CHECKING:
     from .main_window import MainWindow
@@ -166,7 +166,8 @@ class VisibilityPopup(QDialog):
                 box.setEnabled(model.enabled(node.key))
             else:
                 box.setCheckState(CHECK_STATES[model.check(node)])
-                box.setEnabled(any(leaf.settable for leaf in _leaves(node)))
+                # RI#25: every checkbox under the group, at any depth (All and Load lines hold only groups)
+                box.setEnabled(any(leaf.settable for leaf in leaves(node)))
             box.blockSignals(False)
 
     def _clicked(self, node: Leaf | Group, checked: bool) -> None:
@@ -203,7 +204,3 @@ class VisibilityPopup(QDialog):
         self._closing = True
         self.close()
         self.deleteLater()
-
-
-def _leaves(group: Group) -> list[Leaf]:
-    return [child for child in group.children if isinstance(child, Leaf)]

@@ -20,7 +20,8 @@
 
 """Colors, pens and the marker and cursor sizes."""
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QPen
+from PySide6.QtGui import QColor, QPalette, QPen
+from PySide6.QtWidgets import QWidget
 
 from ..core.display import Background
 
@@ -45,6 +46,7 @@ LABEL_BACKGROUND_COLORS = {  # behind a label's text (the transparent background
     Background.TRANSLUCENT: QColor(255, 255, 255, 170)}
 OPERATING_DOT_COLOR = GAUGE_COLOR  # the operating point's dot, except while grid tangents are marked
 WARNING_COLOR =             QColor(176, 0, 32)  # dark red: warnings (a popup, the status bar, a readout row)
+WARNING_DARK_MODE_COLOR =   QColor(255, 120, 120)  # RI#38: light red, for warnings on a dark (dark mode) background
 HINT_COLOR =                QColor(128, 128, 128)  # gray: the range hints beside a popup's boxes
 
 LIMIT_WIDTH = 1.5  # screen pixels
@@ -100,7 +102,20 @@ Z_MARKER = 5  # the circle with cross-hairs at a picked point
 HINT_STYLE = f"color: {HINT_COLOR.name()};"  # style sheet of the range hints beside a popup's boxes
 GUIDE_LIGHT_STYLE = "QTextBrowser { background-color: #f2f6fa; color: #222222; }"  # the user guide: pale blue-gray
 GUIDE_DARK_STYLE = "QTextBrowser { background-color: #000000; color: #ffffff; }"  # ... and white on black in dark mode
-WARNING_STYLE = f"color: {WARNING_COLOR.name()};"  # style sheet of the red warning in a popup and in the status bar
+DARK_LIGHTNESS = 128  # a window color darker than this (0 black to 255 white) means the system is in dark mode
+
+
+def dark_mode(widget: QWidget) -> bool:
+    """True if `widget` has the colors of dark mode (its window color is dark)."""
+    return widget.palette().color(QPalette.ColorRole.Window).lightness() < DARK_LIGHTNESS
+
+
+def warning_style(widget: QWidget) -> str:
+    """RI#38: the style sheet of the red warning in a popup and in the status bar, which have the system's colors: the
+    dark red, or a light red in dark mode. (The side panel's readout rows have a fixed light background: always the
+    dark red.)"""
+    color = WARNING_DARK_MODE_COLOR if dark_mode(widget) else WARNING_COLOR
+    return f"color: {color.name()};"
 
 
 # Cosmetic pens are used to draw strokes that have a constant width regardless of any transformations

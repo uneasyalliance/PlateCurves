@@ -18,7 +18,9 @@ while one is being chosen):
 
 Where it shows:
 - The red label at the right of the status bar (`MainWindow.warning_label`, a permanent widget: a status message does not
-  hide it). It shows the first warning's text, "(+n more)" after it when there are several (`warning_summary`), and the
+  hide it). The status bar and the popups have the system's colors, so their red is `style.warning_style(widget)`: the dark
+  red, or a light red (`WARNING_DARK_MODE_COLOR`) in dark mode (RI#38). The readout rows below keep the dark red, on the
+  side panel's fixed cream. It shows the first warning's text, "(+n more)" after it when there are several (`warning_summary`), and the
   tooltip lists all of them. It is empty when nothing is wrong. It is updated with the readout (`_update_side_panel`).
 - The readout row (`SidePanel.set_readout(..., warned=)`: the names of the rows) is red, name and value
   (`WARNED_STYLE`, own style sheet on the two labels; `warned_rows()` reads it back).

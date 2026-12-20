@@ -50,8 +50,8 @@ def _outside_range(low: AxisValue, high: AxisValue, unit: str) -> OffGraphCheck:
             return None
 
         return STR.LIMIT_OFF_GRAPH.format(
-                low=STR.scaled(lo, unit),
-                high=STR.scaled(hi, unit))
+                low=STR.scaled(number=lo, unit=unit),
+                high=STR.scaled(number=hi, unit=unit))
 
     return check
 
@@ -60,6 +60,7 @@ def _power_off_graph(axes: AxisCalibration, watts: float) -> str | None:
     """The curve I(mA) = 1000 * P / V falls as V rises, so it is on the graph exactly when its value at
     the right edge is not above the top and its value at the left edge (infinite at 0 V) is not below
     the bottom."""
+    assert watts > 0  # RI#31: a limit is above zero (the define popup asks for it, file validation checks it, RI#2)
     x_lo, y_lo, x_hi, y_hi = axes.data_range()
     message = STR.LIMIT_POWER_OFF_GRAPH
     if x_hi <= 0:
@@ -116,7 +117,10 @@ class ElectricalLimit:
     def visibility(self, doc: Document) -> Visibility:
         """How the limit is shown (SHOWN for one that is not defined)."""
         defined = self.defined(doc)
-        return Visibility.SHOWN if defined is None else defined.display.visibility
+        if defined is None:
+            return Visibility.SHOWN
+
+        return defined.display.visibility
 
     def visible(self, doc: Document) -> bool:
         """True unless the limit is hidden (also true for one that is not defined)."""

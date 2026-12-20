@@ -30,7 +30,7 @@ from .. import strings as STR
 from ..core.signal_level import SignalLevel
 from ..presentation.distortion_data import LevelBoxes, level_in_box
 from .dialogs import add_footer, new_popup, number_edit, number_in
-from .style import WARNING_STYLE
+from .style import warning_style
 
 BOX_WIDTH = 100  # pixels: the least width of a box
 WARNING_LINES = 3  # the lines of room the warning under the boxes has (so the popup doesn't jump)
@@ -39,8 +39,8 @@ WARNING_LINES = 3  # the lines of room the warning under the boxes has (so the p
 class _LostFocus(QObject):
     """Calls `on_lost_focus(index)` when the box `index` loses the keyboard focus."""
 
-    def __init__(self, on_lost_focus: Callable[[int], None]) -> None:
-        super().__init__()
+    def __init__(self, on_lost_focus: Callable[[int], None], parent: QObject) -> None:
+        super().__init__(parent)  # RI#38: owned by the popup, so it goes with it
         self._on_lost_focus = on_lost_focus
         self.index_of: dict[QObject, int] = {}
 
@@ -80,7 +80,7 @@ def ask_signal_level(
         if value is None or value <= 0:
             return None
 
-        return level_in_box(index, value)
+        return level_in_box(index=index, value=value)
 
     def show_texts(texts: tuple[str, str, str, str]) -> None:
         state["updating"] = True
@@ -152,7 +152,7 @@ def ask_signal_level(
     form.addRow(grid)
     shown = QLabel("")
     shown.setWordWrap(True)
-    shown.setStyleSheet(WARNING_STYLE)
+    shown.setStyleSheet(warning_style(shown))  # RI#38
     shown.setMinimumHeight(WARNING_LINES * shown.fontMetrics().height())
     form.addRow(shown)
     buttons, _warning = add_footer(dlg=dlg, form=form, with_warning=False)
@@ -162,9 +162,9 @@ def ask_signal_level(
         remove_button.clicked.connect(on_remove)
 
     answers: list[LevelAnswer] = []
-    watcher = _LostFocus(focus_lost)
+    watcher = _LostFocus(on_lost_focus=focus_lost, parent=dlg)
     for number, edit in enumerate(edits):
-        edit.textChanged.connect(lambda text, n=number: edited(n, text))
+        edit.textChanged.connect(lambda text, n=number: edited(index=n, text=text))
         watcher.index_of[edit] = number
         edit.installEventFilter(watcher)
     buttons.accepted.connect(on_accept)

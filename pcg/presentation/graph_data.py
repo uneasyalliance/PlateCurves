@@ -74,7 +74,7 @@ def _graph_type_rows(doc: Document) -> Rows:
     if doc.graph_type is None or not doc.graph_type.has_screen_grid or doc.screen_grid_V is None:
         return []
 
-    return [(STR.READOUT_Ec2, STR.scaled(doc.screen_grid_V, STR.UNIT_VOLT))]
+    return [(STR.READOUT_Ec2, STR.scaled(number=doc.screen_grid_V, unit=STR.UNIT_VOLT))]
 
 
 def _limit_rows(doc: Document) -> Rows:
@@ -82,7 +82,7 @@ def _limit_rows(doc: Document) -> Rows:
     for limit in ELECTRICAL_LIMITS:
         value = limit.value(doc)
         if value is not None:  # (defined, whether or not it is shown on the graph)
-            rows.append((limit.name.capitalize(), STR.scaled(value, limit.unit)))
+            rows.append((limit.name.capitalize(), STR.scaled(number=value, unit=limit.unit)))
     if doc.grid_current_V is not None:  # (only the entered one: the default is not a value of the graph)
         rows.append((STR.READOUT_GRID_CURRENT, STR.volts(doc.grid_current_V)))
     return rows
@@ -94,13 +94,13 @@ def _load_line_rows(doc: Document) -> Rows:
         return []
 
     if line.is_constant_current():
-        return [(STR.READOUT_CONSTANT_CURRENT, STR.scaled(line.current_mA, STR.UNIT_MILLIAMP))]
+        return [(STR.READOUT_CONSTANT_CURRENT, STR.scaled(number=line.current_mA, unit=STR.UNIT_MILLIAMP))]
 
-    rows = [(STR.READOUT_Ra, STR.scaled(line.ra_kohm, STR.UNIT_KILOHM))]
+    rows = [(STR.READOUT_Ra, STR.scaled(number=line.ra_kohm, unit=STR.UNIT_KILOHM))]
     if line.has_cathode_resistor():
-        rows.append((STR.READOUT_Rk, STR.scaled(line.rk_kohm, STR.UNIT_KILOHM)))
+        rows.append((STR.READOUT_Rk, STR.scaled(number=line.rk_kohm, unit=STR.UNIT_KILOHM)))
 
-    rows.append((STR.READOUT_B_PLUS, STR.scaled(line.b_plus_V, STR.UNIT_VOLT)))
+    rows.append((STR.READOUT_B_PLUS, STR.scaled(number=line.b_plus_V, unit=STR.UNIT_VOLT)))
     return rows
 
 
@@ -117,7 +117,7 @@ def _operating_rows(doc: Document, operating_preview: float | None) -> Rows:
     if axes is None or line is None:
         return []
 
-    plate_V = _operating_plate_V(line, operating_preview)
+    plate_V = _operating_plate_V(line=line, operating_preview=operating_preview)
     if plate_V is None:
         return []
 
@@ -132,7 +132,7 @@ def _optional(value: float | None, text: Callable[[float], str]) -> str:
 
 
 def _kilohms(value: float) -> str:
-    return STR.scaled(value, STR.UNIT_KILOHM)
+    return STR.scaled(number=value, unit=STR.UNIT_KILOHM)
 
 
 def small_signal_rows(values: SmallSignal, with_rk: bool = True) -> Rows:
@@ -140,28 +140,29 @@ def small_signal_rows(values: SmallSignal, with_rk: bool = True) -> Rows:
     row is left out (`with_rk` False) for a line that has its own Rk: there is only one Rk."""
     rk_rows: Rows = []
     if with_rk:
-        rk_rows = [(STR.READOUT_Rk, _optional(values.cathode_resistance_kohm, _kilohms))]
+        rk_rows = [(STR.READOUT_Rk, _optional(value=values.cathode_resistance_kohm, text=_kilohms))]
 
     triode = values.graph_type is GraphType.TRIODE  # (a pentode has no rp, mu or Zout rows: not reliable)
     rp_rows: Rows = []
     mu_rows: Rows = []
     zout_rows: Rows = []
     if triode:
-        rp_rows = [(STR.READOUT_rp, _optional(values.plate_resistance_kohm, _kilohms))]
-        mu_rows = [(STR.READOUT_mu, _optional(values.amplification_factor, STR.significant))]
-        zout_rows = [(STR.READOUT_Zout, _optional(values.output_impedance_kohm, _kilohms))]
+        rp_rows = [(STR.READOUT_rp, _optional(value=values.plate_resistance_kohm, text=_kilohms))]
+        mu_rows = [(STR.READOUT_mu, _optional(value=values.amplification_factor, text=STR.significant))]
+        zout_rows = [(STR.READOUT_Zout, _optional(value=values.output_impedance_kohm, text=_kilohms))]
 
-    return [(STR.READOUT_INTERPOLATED, STR.curves_between(values.grid_V_first, values.grid_V_second)),
-            (STR.READOUT_Ec, STR.scaled(values.grid_bias_V, STR.UNIT_VOLT)),
+    between = STR.curves_between(first_grid_V=values.grid_V_first, second_grid_V=values.grid_V_second)
+    return [(STR.READOUT_INTERPOLATED, between),
+            (STR.READOUT_Ec, STR.scaled(number=values.grid_bias_V, unit=STR.UNIT_VOLT)),
             *rk_rows,
             *rp_rows,
             (STR.READOUT_gm, _optional(
-                    values.transconductance_mA_per_V,
-                    lambda v: STR.scaled(v, STR.UNIT_mA_PER_V))),
+                    value=values.transconductance_mA_per_V,
+                    text=lambda v: STR.scaled(number=v, unit=STR.UNIT_mA_PER_V))),
             *mu_rows,
             *zout_rows,
-            (STR.READOUT_SMALL_SIGNAL_GAIN, _optional(values.small_signal_gain, STR.gain)),
-            (STR.READOUT_SWING_GAIN, _optional(values.swing_gain, STR.gain))]
+            (STR.READOUT_SMALL_SIGNAL_GAIN, _optional(value=values.small_signal_gain, text=STR.gain)),
+            (STR.READOUT_SWING_GAIN, _optional(value=values.swing_gain, text=STR.gain))]
 
 
 def _small_signal_rows(doc: Document, operating_preview: float | None) -> Rows:
@@ -169,7 +170,7 @@ def _small_signal_rows(doc: Document, operating_preview: float | None) -> Rows:
     if line is None:
         return []
 
-    plate_V = _operating_plate_V(line, operating_preview)
+    plate_V = _operating_plate_V(line=line, operating_preview=operating_preview)
     if plate_V is None:
         return []
 
@@ -177,11 +178,11 @@ def _small_signal_rows(doc: Document, operating_preview: float | None) -> Rows:
     if values is None:
         return []
 
-    return small_signal_rows(values, with_rk=not line.has_cathode_resistor())
+    return small_signal_rows(values=values, with_rk=not line.has_cathode_resistor())
 
 
 def _ac_swing(line: LoadLine, operating_preview: float | None) -> AcSwing | None:
-    plate_V = _operating_plate_V(line, operating_preview)
+    plate_V = _operating_plate_V(line=line, operating_preview=operating_preview)
     if plate_V is None:
         return None
 
@@ -211,7 +212,7 @@ def _ac_rows(doc: Document, operating_preview: float | None) -> Rows:
     if line is None or line.ac_load is None:
         return []
 
-    values = _ac_swing(line, operating_preview)
+    values = _ac_swing(line=line, operating_preview=operating_preview)
     if values is None:
         return []
 
@@ -222,14 +223,14 @@ def _ac_rows(doc: Document, operating_preview: float | None) -> Rows:
 
     rows += [
             (STR.READOUT_AC_RAC, _kilohms(values.rac_kohm)),
-            (STR.READOUT_AC_ZERO_V, STR.scaled(values.current_at_zero_V_mA, STR.UNIT_MILLIAMP))]
-    if _swing(doc, operating_preview) is None:  # (the Swing Limits group has a better peak swing)
+            (STR.READOUT_AC_ZERO_V, STR.scaled(number=values.current_at_zero_V_mA, unit=STR.UNIT_MILLIAMP))]
+    if _swing(doc=doc, operating_preview=operating_preview) is None:  # (the Swing Limits group has a better peak swing)
         rows.append((STR.READOUT_AC_PEAK, STR.READOUT_AC_PEAK_VALUE.format(
                 volts=STR.volts(values.peak_V),
                 ma=STR.milliamps(values.peak_mA))))
     gain = _ac_gain(
             line=line,
-            plate_V=_operating_plate_V(line, operating_preview),
+            plate_V=_operating_plate_V(line=line, operating_preview=operating_preview),
             graph_type=_graph_type(doc))
     if gain is not None:
         rows.append((STR.READOUT_AC_GAIN, STR.gain(gain)))
@@ -245,12 +246,9 @@ def _dynamic(doc: Document, operating_preview: float | None) -> tuple[DynamicLin
     if line is None or dynamic is None:
         return None
 
-    plate_V: float | None
-    if line.ac_load is not None:
-        plate_V = line.operating_V()
-    else:
-        plate_V = _operating_plate_V(line, operating_preview)
-
+    # RI#27: one rule for both lines. With an AC load line the operating point is locked (it can't be picked or
+    # dragged), so there is no preview then and this is the line's own operating point
+    plate_V = _operating_plate_V(line=line, operating_preview=operating_preview)
     if plate_V is None:
         return None
 
@@ -259,7 +257,7 @@ def _dynamic(doc: Document, operating_preview: float | None) -> tuple[DynamicLin
 
 def _swing(doc: Document, operating_preview: float | None) -> SwingLimits | None:
     """The swing limits of the dynamic load line at the operating point, or None where they can't be calculated."""
-    found = _dynamic(doc, operating_preview)
+    found = _dynamic(doc=doc, operating_preview=operating_preview)
     if found is None:
         return None
 
@@ -268,7 +266,7 @@ def _swing(doc: Document, operating_preview: float | None) -> SwingLimits | None
 
 def distortion_possible(doc: Document, operating_preview: float | None = None) -> bool:
     """True if the distortion could be estimated for some test level (there is no level unless the user sets one)."""
-    found = _dynamic(doc, operating_preview)
+    found = _dynamic(doc=doc, operating_preview=operating_preview)
     return found is not None and possible(dynamic=found[0], plate_V=found[1], onset_V=doc.grid_current_onset_V())
 
 
@@ -278,7 +276,7 @@ def distortion_estimate(
         level: SignalLevel | None = None) -> Estimate | None:
     """The distortion estimate at the operating point for the test level `level` (None: the document's), or None where
     it can't be made: no test level was set, or see calc/distortion.py."""
-    found = _dynamic(doc, operating_preview)
+    found = _dynamic(doc=doc, operating_preview=operating_preview)
     chosen = level or doc.distortion_level
     if found is None or chosen is None:
         return None
@@ -290,7 +288,7 @@ def readout_warnings(doc: Document, operating_preview: float | None = None) -> l
     """What is outside a limit now: the operating point outside the grid voltage tangents (nothing can be calculated
     from them there: more tangents put it right) or past the onset of grid current, and a distortion test level beyond
     the swing limits. It follows the same operating point as `graph_data_groups`."""
-    found = _dynamic(doc, operating_preview)
+    found = _dynamic(doc=doc, operating_preview=operating_preview)
     if found is None:
         return []
 
@@ -300,14 +298,18 @@ def readout_warnings(doc: Document, operating_preview: float | None = None) -> l
 
     warnings = []
     onset = doc.grid_current_onset_V()
-    values = _swing(doc, operating_preview)
+    values = _swing(doc=doc, operating_preview=operating_preview)
     if values is not None and values.grid_V > onset:
-        row = STR.READOUT_Ec if _small_signal_rows(doc, operating_preview) else STR.READOUT_SWING_MAX
+        if _small_signal_rows(doc=doc, operating_preview=operating_preview):
+            row = STR.READOUT_Ec
+        else:
+            row = STR.READOUT_SWING_MAX
+
         warnings.append(LimitWarning(
                 text=STR.WARN_PAST_ONSET.format(onset=STR.volts(onset)),
                 row=row,
                 explanation=STR.READOUT_INFO_WARN_PAST_ONSET.format(onset=STR.volts(onset))))
-    values_distortion = distortion_estimate(doc, operating_preview)
+    values_distortion = distortion_estimate(doc=doc, operating_preview=operating_preview)
     if values_distortion is not None and values_distortion.too_large():
         warnings.append(LimitWarning(text=STR.WARN_LEVEL_TOO_LARGE, row=STR.READOUT_DIST_LEVEL, explanation=""))
     return warnings
@@ -325,7 +327,7 @@ def warning_summary(warnings: list[LimitWarning]) -> str:
 
 
 def _distortion_rows(doc: Document, operating_preview: float | None) -> Rows:
-    values = distortion_estimate(doc, operating_preview)
+    values = distortion_estimate(doc=doc, operating_preview=operating_preview)
     if values is None:
         return []
 
@@ -359,7 +361,7 @@ def _peak_text(peak: float) -> str:
 
 
 def _swing_rows(doc: Document, operating_preview: float | None) -> Rows:
-    values = _swing(doc, operating_preview)
+    values = _swing(doc=doc, operating_preview=operating_preview)
     if values is None:
         return []
 
@@ -377,11 +379,17 @@ def graph_data_groups(doc: Document, operating_preview: float | None = None) -> 
     groups = [
             Group(heading=STR.READOUT_HEADING_LIMITS, rows=_limit_rows(doc)),
             Group(heading=STR.READOUT_HEADING_DC_LOAD_LINE, rows=_load_line_rows(doc)),
-            Group(heading=STR.READOUT_HEADING_OPERATING, rows=_operating_rows(doc, operating_preview)),
-            Group(heading=STR.READOUT_HEADING_SMALL_SIGNAL, rows=_small_signal_rows(doc, operating_preview)),
-            Group(heading=STR.READOUT_HEADING_AC_LOAD, rows=_ac_rows(doc, operating_preview)),
-            Group(heading=STR.READOUT_HEADING_SWING, rows=_swing_rows(doc, operating_preview)),
-            Group(heading=STR.READOUT_HEADING_DISTORTION, rows=_distortion_rows(doc, operating_preview))]
+            Group(
+                    heading=STR.READOUT_HEADING_OPERATING,
+                    rows=_operating_rows(doc=doc, operating_preview=operating_preview)),
+            Group(
+                    heading=STR.READOUT_HEADING_SMALL_SIGNAL,
+                    rows=_small_signal_rows(doc=doc, operating_preview=operating_preview)),
+            Group(heading=STR.READOUT_HEADING_AC_LOAD, rows=_ac_rows(doc=doc, operating_preview=operating_preview)),
+            Group(heading=STR.READOUT_HEADING_SWING, rows=_swing_rows(doc=doc, operating_preview=operating_preview)),
+            Group(
+                    heading=STR.READOUT_HEADING_DISTORTION,
+                    rows=_distortion_rows(doc=doc, operating_preview=operating_preview))]
     shown = [group for group in groups if group.rows]
     if doc.graph_type is None:
         return shown
@@ -404,19 +412,19 @@ def _plate_current_info(line: LoadLine, plate_V: float) -> str:
 
     if line.has_cathode_resistor():
         rk_numbers = STR.READOUT_INFO_Ib_RK_NUMBERS.format(
-                b_plus=STR.given(line.b_plus_V, STR.UNIT_VOLT),
-                eb=STR.given(plate_V, STR.UNIT_VOLT),
-                ra=STR.given(line.ra_kohm, STR.UNIT_KILOHM),
-                rk=STR.given(line.rk_kohm, STR.UNIT_KILOHM),
-                ib=STR.both_units(line.current_at(plate_V), STR.UNIT_MILLIAMP))
-        return _explained(STR.READOUT_INFO_Ib_RK, rk_numbers)
+                b_plus=STR.given(number=line.b_plus_V, unit=STR.UNIT_VOLT),
+                eb=STR.given(number=plate_V, unit=STR.UNIT_VOLT),
+                ra=STR.given(number=line.ra_kohm, unit=STR.UNIT_KILOHM),
+                rk=STR.given(number=line.rk_kohm, unit=STR.UNIT_KILOHM),
+                ib=STR.both_units(number=line.current_at(plate_V), unit=STR.UNIT_MILLIAMP))
+        return _explained(text=STR.READOUT_INFO_Ib_RK, numbers=rk_numbers)
 
     numbers = STR.READOUT_INFO_Ib_NUMBERS.format(
-            b_plus=STR.given(line.b_plus_V, STR.UNIT_VOLT),
-            eb=STR.given(plate_V, STR.UNIT_VOLT),
-            ra=STR.given(line.ra_kohm, STR.UNIT_KILOHM),
-            ib=STR.both_units(line.current_at(plate_V), STR.UNIT_MILLIAMP))
-    return _explained(STR.READOUT_INFO_Ib, numbers)
+            b_plus=STR.given(number=line.b_plus_V, unit=STR.UNIT_VOLT),
+            eb=STR.given(number=plate_V, unit=STR.UNIT_VOLT),
+            ra=STR.given(number=line.ra_kohm, unit=STR.UNIT_KILOHM),
+            ib=STR.both_units(number=line.current_at(plate_V), unit=STR.UNIT_MILLIAMP))
+    return _explained(text=STR.READOUT_INFO_Ib, numbers=numbers)
 
 
 def _interpolated_info(values: SmallSignal) -> str:
@@ -440,20 +448,20 @@ def _small_signal_info(values: SmallSignal) -> Info:
             ec_first_after=after(values.grid_V_first),
             ec_second=sig(values.grid_V_second),
             t=sig(values.fraction),
-            ec=STR.both_units(values.grid_bias_V, STR.UNIT_VOLT))
+            ec=STR.both_units(number=values.grid_bias_V, unit=STR.UNIT_VOLT))
     rk = values.cathode_resistance_kohm
     rk_numbers = None
     if rk is not None:
         rk_numbers = STR.READOUT_INFO_Rk_NUMBERS.format(
                 ec_after=after(values.grid_bias_V),
                 ib=sig(values.current_mA),
-                rk=STR.both_units(rk, STR.UNIT_KILOHM))
+                rk=STR.both_units(number=rk, unit=STR.UNIT_KILOHM))
 
     rp_numbers = None
     if rp is not None:
         rp_numbers = STR.READOUT_INFO_rp_NUMBERS.format(
-                slope=STR.given(values.slope_mA_per_V, STR.UNIT_mA_PER_V),
-                rp=STR.both_units(rp, STR.UNIT_KILOHM))
+                slope=STR.given(number=values.slope_mA_per_V, unit=STR.UNIT_mA_PER_V),
+                rp=STR.both_units(number=rp, unit=STR.UNIT_KILOHM))
 
     gm_numbers = None
     if gm is not None:
@@ -462,7 +470,7 @@ def _small_signal_info(values: SmallSignal) -> Info:
                 i_second_after=after(values.current_second_mA),
                 ec_first=sig(values.grid_V_first),
                 ec_second_after=after(values.grid_V_second),
-                gm=STR.both_units(gm, STR.UNIT_mA_PER_V))
+                gm=STR.both_units(number=gm, unit=STR.UNIT_mA_PER_V))
 
     mu_numbers = None
     if mu is not None and gm is not None and rp is not None:
@@ -476,7 +484,7 @@ def _small_signal_info(values: SmallSignal) -> Info:
         zout_numbers = STR.READOUT_INFO_Zout_NUMBERS.format(
                 rp=sig(rp),
                 ra=sig(values.ra_kohm),
-                zout=STR.both_units(zout, STR.UNIT_KILOHM))
+                zout=STR.both_units(number=zout, unit=STR.UNIT_KILOHM))
 
     pentode = values.graph_type is GraphType.PENTODE
     gain_numbers = None
@@ -518,18 +526,18 @@ def _small_signal_info(values: SmallSignal) -> Info:
 
     constant = values.ra_kohm is None
     info = {STR.READOUT_INTERPOLATED: _interpolated_info(values),
-            STR.READOUT_Ec: _explained(STR.READOUT_INFO_Ec, ec_numbers),
-            STR.READOUT_Rk: _explained(STR.READOUT_INFO_Rk, rk_numbers),
-            STR.READOUT_rp: _explained(STR.READOUT_INFO_rp, rp_numbers),
-            STR.READOUT_gm: _explained(STR.READOUT_INFO_gm, gm_numbers),
-            STR.READOUT_mu: _explained(STR.READOUT_INFO_mu, mu_numbers),
+            STR.READOUT_Ec: _explained(text=STR.READOUT_INFO_Ec, numbers=ec_numbers),
+            STR.READOUT_Rk: _explained(text=STR.READOUT_INFO_Rk, numbers=rk_numbers),
+            STR.READOUT_rp: _explained(text=STR.READOUT_INFO_rp, numbers=rp_numbers),
+            STR.READOUT_gm: _explained(text=STR.READOUT_INFO_gm, numbers=gm_numbers),
+            STR.READOUT_mu: _explained(text=STR.READOUT_INFO_mu, numbers=mu_numbers),
             STR.READOUT_Zout: _explained(
-                    STR.READOUT_INFO_Zout_CONSTANT if constant else STR.READOUT_INFO_Zout,
-                    zout_numbers),
+                    text=STR.READOUT_INFO_Zout_CONSTANT if constant else STR.READOUT_INFO_Zout,
+                    numbers=zout_numbers),
             STR.READOUT_SMALL_SIGNAL_GAIN: _explained(
-                    STR.READOUT_INFO_SMALL_SIGNAL_GAIN_PENTODE if pentode else STR.READOUT_INFO_SMALL_SIGNAL_GAIN,
-                    gain_numbers),
-            STR.READOUT_SWING_GAIN: _explained(swing_info, swing_numbers)}
+                    text=STR.READOUT_INFO_SMALL_SIGNAL_GAIN_PENTODE if pentode else STR.READOUT_INFO_SMALL_SIGNAL_GAIN,
+                    numbers=gain_numbers),
+            STR.READOUT_SWING_GAIN: _explained(text=swing_info, numbers=swing_numbers)}
     if pentode:
         for name in (STR.READOUT_rp, STR.READOUT_mu, STR.READOUT_Zout):
             del info[name]  # (not calculated for a pentode, so no rows)
@@ -565,21 +573,21 @@ def _ac_info(line: LoadLine, plate_V: float, graph_type: GraphType, with_peak: b
     info = {
             STR.READOUT_AC_RL: STR.READOUT_INFO_AC_RL if ac.rl_kohm is not None else STR.READOUT_INFO_AC_NO_LOAD,
             STR.READOUT_AC_RAC: _explained(
-                    STR.READOUT_INFO_AC_RAC.format(formula=formula),
-                    STR.READOUT_INFO_AC_RAC_NUMBERS.format(
+                    text=STR.READOUT_INFO_AC_RAC.format(formula=formula),
+                    numbers=STR.READOUT_INFO_AC_RAC_NUMBERS.format(
                             numbers=numbers,
-                            rac=STR.both_units(rac, STR.UNIT_KILOHM))),
+                            rac=STR.both_units(number=rac, unit=STR.UNIT_KILOHM))),
             STR.READOUT_AC_ZERO_V: _explained(
-                    STR.READOUT_INFO_AC_ZERO_V,
-                    STR.READOUT_INFO_AC_ZERO_V_NUMBERS.format(
+                    text=STR.READOUT_INFO_AC_ZERO_V,
+                    numbers=STR.READOUT_INFO_AC_ZERO_V_NUMBERS.format(
                             ib=sig(current),
                             eb=sig(plate_V),
                             rac=sig(rac),
-                            current=STR.both_units(values.current_at_zero_V_mA, STR.UNIT_MILLIAMP)))}
+                            current=STR.both_units(number=values.current_at_zero_V_mA, unit=STR.UNIT_MILLIAMP)))}
     if with_peak:
         info[STR.READOUT_AC_PEAK] = _explained(
-                STR.READOUT_INFO_AC_PEAK,
-                _ac_peak_numbers(values=values, plate_V=plate_V, current=current))
+                text=STR.READOUT_INFO_AC_PEAK,
+                numbers=_ac_peak_numbers(values=values, plate_V=plate_V, current=current))
     if line.has_cathode_resistor():
         info[STR.READOUT_AC_RK] = STR.READOUT_INFO_AC_RK
 
@@ -593,15 +601,15 @@ def _ac_info(line: LoadLine, plate_V: float, graph_type: GraphType, with_peak: b
                 gain=STR.gain(gain))
         if graph_type is GraphType.PENTODE and unbypassed:
             info[STR.READOUT_AC_GAIN] = _explained(
-                    STR.READOUT_INFO_AC_GAIN_PENTODE_UNBYPASSED,
-                    STR.READOUT_INFO_AC_GAIN_PENTODE_UNBYPASSED_NUMBERS.format(
+                    text=STR.READOUT_INFO_AC_GAIN_PENTODE_UNBYPASSED,
+                    numbers=STR.READOUT_INFO_AC_GAIN_PENTODE_UNBYPASSED_NUMBERS.format(
                             gm=sig(small.transconductance_mA_per_V or 0.0),
                             r=sig(plate_load),
                             rk=sig(line.rk_kohm),
                             gain=STR.gain(gain)))
         elif graph_type is GraphType.PENTODE:
             pentode_info = STR.READOUT_INFO_AC_GAIN_PENTODE_CURRENT if ra is None else STR.READOUT_INFO_AC_GAIN_PENTODE
-            info[STR.READOUT_AC_GAIN] = _explained(pentode_info, pentode_numbers)
+            info[STR.READOUT_AC_GAIN] = _explained(text=pentode_info, numbers=pentode_numbers)
         elif unbypassed:
             gain_numbers = STR.READOUT_INFO_AC_GAIN_UNBYPASSED_NUMBERS.format(
                     mu=sig(small.amplification_factor or 0.0),
@@ -609,7 +617,7 @@ def _ac_info(line: LoadLine, plate_V: float, graph_type: GraphType, with_peak: b
                     rp=sig(small.plate_resistance_kohm or 0.0),
                     rk=sig(line.rk_kohm),
                     gain=STR.gain(gain))
-            info[STR.READOUT_AC_GAIN] = _explained(STR.READOUT_INFO_AC_GAIN_UNBYPASSED, gain_numbers)
+            info[STR.READOUT_AC_GAIN] = _explained(text=STR.READOUT_INFO_AC_GAIN_UNBYPASSED, numbers=gain_numbers)
         else:
             gain_numbers = STR.READOUT_INFO_AC_GAIN_NUMBERS.format(
                     gm=sig(small.transconductance_mA_per_V or 0.0),
@@ -617,7 +625,7 @@ def _ac_info(line: LoadLine, plate_V: float, graph_type: GraphType, with_peak: b
                     r=sig(plate_load),
                     gain=STR.gain(gain))
             gain_info = STR.READOUT_INFO_AC_GAIN_CURRENT if ra is None else STR.READOUT_INFO_AC_GAIN
-            info[STR.READOUT_AC_GAIN] = _explained(gain_info, gain_numbers)
+            info[STR.READOUT_AC_GAIN] = _explained(text=gain_info, numbers=gain_numbers)
 
     return info
 
@@ -645,7 +653,7 @@ def _load_line_info(line: LoadLine) -> Info:
 
 def _swing_info(doc: Document, operating_preview: float | None) -> Info:
     """The explanations of the Swing Limits rows (empty where there are no rows)."""
-    values = _swing(doc, operating_preview)
+    values = _swing(doc=doc, operating_preview=operating_preview)
     if values is None:
         return {}
 
@@ -663,31 +671,31 @@ def _swing_info(doc: Document, operating_preview: float | None) -> Info:
     input_rms = values.input_peak_V / SINE_PEAK_TO_RMS
     return {
             STR.READOUT_SWING_UP: _explained(
-                    STR.READOUT_INFO_SWING_UP,
-                    STR.READOUT_INFO_SWING_UP_NUMBERS.format(
-                            limit=STR.given(up_limit, STR.UNIT_VOLT),
-                            eb=STR.given(values.output_V, STR.UNIT_VOLT),
-                            up=STR.both_units(values.up_V, STR.UNIT_VOLT))),
+                    text=STR.READOUT_INFO_SWING_UP,
+                    numbers=STR.READOUT_INFO_SWING_UP_NUMBERS.format(
+                            limit=STR.given(number=up_limit, unit=STR.UNIT_VOLT),
+                            eb=STR.given(number=values.output_V, unit=STR.UNIT_VOLT),
+                            up=STR.both_units(number=values.up_V, unit=STR.UNIT_VOLT))),
             STR.READOUT_SWING_DOWN: _explained(
-                    STR.READOUT_INFO_SWING_DOWN,
-                    STR.READOUT_INFO_SWING_DOWN_NUMBERS.format(
-                            eb=STR.given(values.output_V, STR.UNIT_VOLT),
-                            limit=STR.given(down_limit, STR.UNIT_VOLT),
-                            down=STR.both_units(values.down_V, STR.UNIT_VOLT))),
+                    text=STR.READOUT_INFO_SWING_DOWN,
+                    numbers=STR.READOUT_INFO_SWING_DOWN_NUMBERS.format(
+                            eb=STR.given(number=values.output_V, unit=STR.UNIT_VOLT),
+                            limit=STR.given(number=down_limit, unit=STR.UNIT_VOLT),
+                            down=STR.both_units(number=values.down_V, unit=STR.UNIT_VOLT))),
             STR.READOUT_SWING_MAX: _explained(
-                    STR.READOUT_INFO_SWING_MAX,
-                    STR.READOUT_INFO_SWING_MAX_NUMBERS.format(
-                            up=STR.given(values.up_V, STR.UNIT_VOLT),
-                            down=STR.given(values.down_V, STR.UNIT_VOLT),
-                            peak=STR.given(values.peak_V, STR.UNIT_VOLT),
-                            rms=STR.given(rms, STR.UNIT_VOLT))),
+                    text=STR.READOUT_INFO_SWING_MAX,
+                    numbers=STR.READOUT_INFO_SWING_MAX_NUMBERS.format(
+                            up=STR.given(number=values.up_V, unit=STR.UNIT_VOLT),
+                            down=STR.given(number=values.down_V, unit=STR.UNIT_VOLT),
+                            peak=STR.given(number=values.peak_V, unit=STR.UNIT_VOLT),
+                            rms=STR.given(number=rms, unit=STR.UNIT_VOLT))),
             STR.READOUT_SWING_INPUT: _explained(
-                    STR.READOUT_INFO_SWING_INPUT,
-                    STR.READOUT_INFO_SWING_INPUT_NUMBERS.format(
-                            fall=STR.given(values.input_up_V, STR.UNIT_VOLT),
-                            rise=STR.given(values.input_down_V, STR.UNIT_VOLT),
-                            peak=STR.given(values.input_peak_V, STR.UNIT_VOLT),
-                            rms=STR.given(input_rms, STR.UNIT_VOLT))),
+                    text=STR.READOUT_INFO_SWING_INPUT,
+                    numbers=STR.READOUT_INFO_SWING_INPUT_NUMBERS.format(
+                            fall=STR.given(number=values.input_up_V, unit=STR.UNIT_VOLT),
+                            rise=STR.given(number=values.input_down_V, unit=STR.UNIT_VOLT),
+                            peak=STR.given(number=values.input_peak_V, unit=STR.UNIT_VOLT),
+                            rms=STR.given(number=input_rms, unit=STR.UNIT_VOLT))),
             STR.READOUT_SWING_LIMITED_BY: limited.format(onset=onset)}
 
 
@@ -704,12 +712,12 @@ def readout_info(doc: Document, operating_preview: float | None = None) -> Info:
         return info
 
     info.update(_load_line_info(line))
-    plate_V = _operating_plate_V(line, operating_preview)
+    plate_V = _operating_plate_V(line=line, operating_preview=operating_preview)
     if doc.axes is None or plate_V is None:
         return info
 
     info[STR.READOUT_Eb] = STR.READOUT_INFO_Eb
-    info[STR.READOUT_Ib] = _plate_current_info(line, plate_V)
+    info[STR.READOUT_Ib] = _plate_current_info(line=line, plate_V=plate_V)
     values = small_signal(line=line, plate_V=plate_V, graph_type=_graph_type(doc))
     if values is not None:
         calculated = _small_signal_info(values)
@@ -722,13 +730,13 @@ def readout_info(doc: Document, operating_preview: float | None = None) -> Info:
             line=line,
             plate_V=plate_V,
             graph_type=_graph_type(doc),
-            with_peak=_swing(doc, operating_preview) is None))
-    info.update(_swing_info(doc, operating_preview))
-    found = _dynamic(doc, operating_preview)
-    values_distortion = distortion_estimate(doc, operating_preview)
+            with_peak=_swing(doc=doc, operating_preview=operating_preview) is None))
+    info.update(_swing_info(doc=doc, operating_preview=operating_preview))
+    found = _dynamic(doc=doc, operating_preview=operating_preview)
+    values_distortion = distortion_estimate(doc=doc, operating_preview=operating_preview)
     if found is not None and values_distortion is not None:
-        info.update(distortion_data.info(values_distortion, points=len(found[0].tangents)))
-    for warning in readout_warnings(doc, operating_preview):
+        info.update(distortion_data.info(estimate=values_distortion, points=len(found[0].tangents)))
+    for warning in readout_warnings(doc=doc, operating_preview=operating_preview):
         if warning.row is not None and warning.explanation:
             explained = info.get(warning.row)
             if explained is None:

@@ -44,6 +44,7 @@ ICON_LINE_WIDTH = 1.2
 POPUP_WIDTH = 300  # pixels: the width of the explanation's text
 POPUP_MARGIN = 8
 POPUP_BACKGROUND = QColor(255, 253, 244)
+POPUP_TEXT = QColor(34, 34, 34)  # RI#26: set with the background, so the text is dark in dark mode too
 POPUP_GAP = 3  # pixels between the icon and the popup
 HOVER_DELAY_MS = 400  # how long the pointer rests on the icon before the note shows
 
@@ -60,6 +61,7 @@ class InfoPopup(QFrame):
         self.setFrameShape(QFrame.Shape.Box)
         palette = QPalette(self.palette())
         palette.setColor(QPalette.ColorRole.Window, POPUP_BACKGROUND)
+        palette.setColor(QPalette.ColorRole.WindowText, POPUP_TEXT)  # RI#26
         self.setPalette(palette)
         self.setAutoFillBackground(True)
         layout = QVBoxLayout(self)
@@ -87,6 +89,7 @@ class InfoPopup(QFrame):
         corner = icon.mapToGlobal(QPoint(icon.width(), icon.height()))
         top = icon.mapToGlobal(QPoint(0, 0))
         screen = QApplication.screenAt(corner) or QApplication.primaryScreen()
+        assert screen is not None  # RI#26: there is a screen while a window is shown
         area = screen.availableGeometry()
         x = max(area.left(), min(corner.x() - self.width(), area.right() - self.width()))
         y = corner.y() + POPUP_GAP
@@ -143,6 +146,7 @@ class InfoIcon(QWidget):
 
     def hideEvent(self, event: QHideEvent) -> None:
         self.hide_note()
+        self.close_popup()  # RI#26: the explanation of an icon that is no longer shown goes too
         super().hideEvent(event)
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
@@ -167,7 +171,15 @@ class InfoIcon(QWidget):
             self._note.deleteLater()
             self._note = None
 
+    def close_popup(self) -> None:
+        """RI#26: close the popup opened by a click, if there is one, and let Qt delete it."""
+        if self._popup is not None:
+            self._popup.close()
+            self._popup.deleteLater()
+            self._popup = None
+
     def show_explanation(self) -> None:
-        """Open the popup with the explanation."""
+        """Open the popup with the explanation (the one opened before is closed first, RI#26)."""
+        self.close_popup()
         self._popup = InfoPopup(self, self.name, self.text)
         self._popup.show_beside(self)

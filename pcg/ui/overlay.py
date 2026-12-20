@@ -200,6 +200,7 @@ class OverlayRenderer:
         LABEL_SIZE_SCALE (the size setting for all labels), but at least LABEL_SIZE_LEAST."""
         if self.image is None:
             return 12
+
         side = min(self.image.width(), self.image.height())
         return max(LABEL_SIZE_LEAST, int(side * LABEL_SIZE_FRACTION * LABEL_SIZE_SCALE))
 

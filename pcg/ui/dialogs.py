@@ -25,7 +25,7 @@ from collections.abc import Callable, Sequence
 from typing import NamedTuple
 
 from PySide6.QtCore import QPoint, Qt, QUrl
-from PySide6.QtGui import QDesktopServices, QFontDatabase, QImage, QPalette, QPixmap, QTextCursor, QValidator
+from PySide6.QtGui import QDesktopServices, QFontDatabase, QImage, QPixmap, QTextCursor, QValidator
 from PySide6.QtWidgets import (
         QApplication,
         QButtonGroup,
@@ -50,7 +50,7 @@ from ..core.aliases import Rect
 from ..core.constants import WINDOW_FRAME_HEIGHT
 from ..core.geometry import popup_position, entered_number_allowed
 from ..presentation.help_text import HelpHeading, HelpRow, heading_slug
-from .style import GUIDE_DARK_STYLE, GUIDE_LIGHT_STYLE, HINT_STYLE, WARNING_STYLE
+from .style import GUIDE_DARK_STYLE, GUIDE_LIGHT_STYLE, HINT_STYLE, dark_mode, warning_style
 
 
 CHOICE_PICTURE_WIDTH = 640  # screen pixels: the most the picture in ask_choice takes
@@ -165,7 +165,7 @@ def add_footer(dlg: QDialog, form: QFormLayout, with_warning: bool) -> Footer:
     it is left out of the form if not `with_warning`) and the OK/Cancel buttons (Cancel closes the popup)."""
     warning = QLabel("")
     warning.setWordWrap(True)
-    warning.setStyleSheet(WARNING_STYLE)
+    warning.setStyleSheet(warning_style(warning))  # RI#38
     warning.setMinimumHeight(2 * warning.fontMetrics().height())
     if with_warning:
         form.addRow(warning)
@@ -765,9 +765,6 @@ def show_text(parent: QWidget, title: str, text: str) -> None:
     dialog.show()
 
 
-DARK_LIGHTNESS = 128  # a window color darker than this (0 black to 255 white) means the system is in dark mode
-
-
 def scroll_to_heading(view: QTextBrowser, slug: str) -> None:
     """Scroll `view` (Markdown text) so that the heading called `slug` (see `heading_slug`) is at its top; nothing
     happens if there is no such heading."""
@@ -803,8 +800,7 @@ def show_markdown(parent: QWidget, title: str, text: str) -> None:
     view = QTextBrowser()
     view.setOpenLinks(False)
     view.anchorClicked.connect(lambda url: follow_link(view=view, url=url))
-    dark = view.palette().color(QPalette.ColorRole.Window).lightness() < DARK_LIGHTNESS  # (the system is in dark mode)
-    view.setStyleSheet(GUIDE_DARK_STYLE if dark else GUIDE_LIGHT_STYLE)
+    view.setStyleSheet(GUIDE_DARK_STYLE if dark_mode(view) else GUIDE_LIGHT_STYLE)
     view.setMarkdown(text)
 
     buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)

@@ -125,12 +125,12 @@ def plate_load_kohm(ra_kohm: float | None, rl_kohm: float | None) -> float:
     if ra_kohm is None:
         return rl_kohm
 
-    return parallel(ra_kohm, rl_kohm)
+    return parallel(a=ra_kohm, b=rl_kohm)
 
 
 def rac_kohm(ra_kohm: float | None, rk_kohm: float, ac: AcLoad) -> float:
     """The AC resistance of the plate circuit: Ra || RL, plus Rk if it has one that is not bypassed."""
-    return plate_load_kohm(ra_kohm, ac.rl_kohm) + (0.0 if ac.rk_bypassed else rk_kohm)
+    return plate_load_kohm(ra_kohm=ra_kohm, rl_kohm=ac.rl_kohm) + (0.0 if ac.rk_bypassed else rk_kohm)
 
 
 def swing(plate_V: float, plate_mA: float, rac: float, rk_kohm: float = 0.0) -> AcSwing | None:
@@ -141,6 +141,10 @@ def swing(plate_V: float, plate_mA: float, rac: float, rk_kohm: float = 0.0) -> 
 
     if plate_V <= 0 or plate_mA <= 0 or rac <= 0:
         return None
+
+    # RI#31: `rac` is Ra || RL plus the unbypassed Rk (`rac_kohm`), and Ra || RL is above zero, so Rk is less than it:
+    # the output swing below can't come out negative
+    assert 0.0 <= rk_kohm < rac
 
     peak = min(plate_V, plate_mA * rac)
     peak_mA = peak / rac

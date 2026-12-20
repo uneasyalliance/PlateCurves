@@ -391,6 +391,7 @@ vboxes = {node.text: box for box, node in page.boxes}
 assert page.ok_button.isVisible() and page.cancel_button.isVisible()
 all_box = page.boxes[0][0]
 assert all_box.isTristate() and all_box.checkState() == Qt.CheckState.Checked
+assert all_box.isEnabled(), "RI#25: the All box holds only groups, and is still usable"
 limit_vboxes = [box for box, node in page.boxes if getattr(node, "text", "") == STR.LABEL_NAME_FREE]
 assert limit_vboxes and not limit_vboxes[0].isEnabled(), "an undefined limit's label is grayed out"
 axes_box, lines_box, numbers_box = (vboxes[STR.AXES_MENU], vboxes[STR.AXES_LINES], vboxes[STR.AXES_NUMBERS])
@@ -662,7 +663,7 @@ print("popup notes: ok")
 from pcg.core.signal_level import LevelKind, LevelSide, SignalLevel  # noqa: E402
 from pcg.presentation.distortion_data import LevelBoxes  # noqa: E402
 from pcg.ui.level_dialog import ask_signal_level  # noqa: E402
-from pcg.ui.style import WARNING_STYLE  # noqa: E402
+from pcg.ui.style import warning_style  # noqa: E402
 
 described = []
 
@@ -678,7 +679,7 @@ def level_boxes_of(dlg):
 
 
 def warning_text(dlg):
-    return [label for label in dlg.findChildren(QLabel) if label.styleSheet() == WARNING_STYLE][0].text()
+    return [label for label in dlg.findChildren(QLabel) if label.styleSheet() == warning_style(label)][0].text()
 
 
 def set_level_and_accept():

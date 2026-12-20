@@ -77,7 +77,7 @@ def zero_grid_V(line: LoadLine | None) -> float | None:
     if ordered[0].grid_V < 0 or ordered[-1].grid_V >= 0:
         return None
 
-    return _plate_V_for_grid_V(line, 0.0)
+    return _plate_V_for_grid_V(line=line, grid_V=0.0)
 
 
 def first_allowed_V(line: LoadLine | None) -> float | None:
@@ -138,7 +138,13 @@ def value_range(line: LoadLine, parameter: Parameter) -> Span | None:
     if lowest is not None:
         near = lowest
     far = ordered[-1].plate_V
-    grid_near, grid_far = grid_bias_at(line, near), grid_bias_at(line, far)
+    # RI#32: with the zero volt grid place less than ZERO_GRID_MARGIN_V before the last tangent, no allowed place is
+    # left between the tangents (near > far). There is no range then; this said so before too (`grid_bias_at` of a
+    # place past the last tangent is None), but only by way of that.
+    if near > far:
+        return None
+
+    grid_near, grid_far = grid_bias_at(line=line, plate_V=near), grid_bias_at(line=line, plate_V=far)
     if grid_near is None or grid_far is None:
         return None
 
@@ -151,8 +157,8 @@ def value_range(line: LoadLine, parameter: Parameter) -> Span | None:
 
         return Span(low=line.current_at(far), high=line.current_at(near))
 
-    low = _rk(grid_near, line.current_at(near))
-    high = _rk(grid_far, line.current_at(far))
+    low = _rk(grid_V=grid_near, current_mA=line.current_at(near))
+    high = _rk(grid_V=grid_far, current_mA=line.current_at(far))
     if low is None or high is None:
         return None
 
@@ -197,23 +203,26 @@ def _plate_V_for_rk(line: LoadLine, rk_kohm: float) -> float | None:
 def plate_V_for(line: LoadLine, parameter: Parameter, value: float) -> float | None:
     """The plate voltage of the line where the parameter has this value, or None if no place between the outermost grid
     tangents has it."""
-    span = value_range(line, parameter)
+    span = value_range(line=line, parameter=parameter)
     if span is None or not span[0] <= value <= span[1]:
         return None
 
     if parameter is Parameter.PLATE_CURRENT:
         plate_V: float | None = line.volts_at_ma(plate_mA=value)
     elif parameter is Parameter.GRID_VOLTAGE:
-        plate_V = _plate_V_for_grid_V(line, value)
+        plate_V = _plate_V_for_grid_V(line=line, grid_V=value)
     else:
-        plate_V = _plate_V_for_rk(line, value)
+        plate_V = _plate_V_for_rk(line=line, rk_kohm=value)
 
     if plate_V is None:
         return None
 
     ordered = line.calculable_tangents()
     plate_V = min(max(plate_V, ordered[0].plate_V), ordered[-1].plate_V)
-    return None if plate_V_too_low(line, plate_V) else plate_V
+    if plate_V_too_low(line=line, plate_V=plate_V):
+        return None
+
+    return plate_V
 
 
 def rk_too_small(line: LoadLine) -> bool:
@@ -223,7 +232,10 @@ def rk_too_small(line: LoadLine) -> bool:
     if not line.has_cathode_resistor() or zero_grid_V(line) is None:
         return False
 
-    span = value_range(line, Parameter.CATHODE_RESISTOR)
+    # RI#32: when no allowed place is left between the tangents (`value_range` is None) this is False, which is right:
+    # the bias point may be past the last tangent, and more tangents there can find it (the idle hint then asks for
+    # tangents on both sides, not for a larger Rk)
+    span = value_range(line=line, parameter=Parameter.CATHODE_RESISTOR)
     return span is not None and line.rk_kohm < span.low
 
 

@@ -38,6 +38,7 @@ IDLE_HINTS = [
         STR.HINT_LOAD_LINE,
         STR.HINT_LOAD_LINE_RK_BAND,
         STR.HINT_LOAD_LINE_RK_SMALL,
+        STR.HINT_LOAD_LINE_RK_DONE,  # RI#28: empty, so it never sizes the section; listed for completeness
         STR.HINT_AC_TANGENTS,
         STR.HINT_DISTORTION_LEVEL,
         STR.GRID_UNORDERED.format(lines=STR.GRID_LINES_BOTH),
@@ -78,8 +79,8 @@ def idle_hint(doc: Document, image_open: bool) -> str:
 
     if line.has_cathode_resistor():  # (the operating point is calculated from the tangents)
         if line.operating_V() is not None:
-            return _level_hint(doc, STR.HINT_LOAD_LINE_RK_DONE)
+            return _level_hint(doc=doc, usual=STR.HINT_LOAD_LINE_RK_DONE)
 
         return STR.HINT_LOAD_LINE_RK_SMALL if rk_too_small(line) else STR.HINT_LOAD_LINE_RK_BAND
 
-    return _level_hint(doc, STR.HINT_LOAD_LINE)
+    return _level_hint(doc=doc, usual=STR.HINT_LOAD_LINE)

@@ -67,6 +67,11 @@ class Dummy(metaclass=_Meta):
     def __int__(self):  # (a measured size)
         return 0
 
+    def __lt__(self, other):  # (a measured value, as a color's lightness: neither less nor more than anything)
+        return False
+
+    __le__ = __gt__ = __ge__ = __lt__
+
     def __bool__(self):
         return False
 

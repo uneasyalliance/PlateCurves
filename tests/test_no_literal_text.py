@@ -33,9 +33,13 @@ SINKS = {
     "warning", "question", "about", "information", "critical", "QMessageBox", "QLabel", "QAction", "QPushButton",
     "addMenu", "setWindowTitle", "showMessage", "show_message", "commit", "cancel", "setText", "setToolTip",
     "setStatusTip", "ask_numbers", "ask_numbers_or_extra", "ask_one_of", "MenuEntry", "show_help_table",
-    "getSaveFileName", "cancel_pick", "show_tip"}
+    "getSaveFileName", "cancel_pick", "show_tip",
+    # RI#40: the newer popups and the widgets and painters that show text
+    "ask_choice", "ask_optional_numbers", "ask_anyway", "ask_signal_level", "ask_text", "ask_save_path", "show_notice",
+    "show_about", "show_text", "show_markdown", "show_prompt", "new_popup", "note_label", "NumberField", "OneOfField",
+    "QCheckBox", "QRadioButton", "QGroupBox", "drawText", "setPlaceholderText", "setTitle", "addItem"}
 # Literals that are allowed (file name, text): not wording
-ALLOWED = {("recent.py", "PlateCurveGrapher")}
+ALLOWED = {("recent.py", "PlateCurveGrapher"), ("info_icon.py", "i")}  # (the letter drawn as the info icon, RI#40)
 
 
 def has_letters(value: str) -> bool:

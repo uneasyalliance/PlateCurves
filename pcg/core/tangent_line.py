@@ -191,7 +191,7 @@ class AcTangentLine:
         return self._line.ac_visible_part(axes)
 
     def volts_at_fraction(self, axes: AxisCalibration, fraction: float) -> float | None:
-        return _fraction_volts(self._line.ac_visible_part(axes), fraction)
+        return _fraction_volts(part=self._line.ac_visible_part(axes), fraction=fraction)
 
     def operating_V(self) -> float | None:
         return self._line.operating_V()

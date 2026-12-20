@@ -29,11 +29,19 @@ import subprocess
 import sys
 
 here = os.path.dirname(os.path.abspath(__file__))
+TIMEOUT_S = 60  # RI#41: a script that runs longer is stopped and counted as failed (each takes under a second now)
 os.environ["PCG_TERMS_FILE"] = ""  # (a terms file of the user must not change what the tests expect)
 failed = []
 for path in sorted(glob.glob(os.path.join(here, "test_*.py"))):
     name = os.path.basename(path)
-    result = subprocess.run([sys.executable, path], capture_output=True, text=True, cwd=here)
+    try:
+        result = subprocess.run([sys.executable, path], capture_output=True, text=True, cwd=here, timeout=TIMEOUT_S)
+    except subprocess.TimeoutExpired as exc:  # RI#41: a script that hangs (waiting for input, a loop) fails
+        print(f"FAIL {name} (stopped after {TIMEOUT_S} s)")
+        failed.append(name)
+        stdout = exc.stdout.decode() if isinstance(exc.stdout, bytes) else (exc.stdout or "")
+        print(stdout[-2000:])
+        continue
     ok = result.returncode == 0 and result.stdout.rstrip().endswith("ALL OK")
     print(f"{'ok  ' if ok else 'FAIL'} {name}")
     if not ok:

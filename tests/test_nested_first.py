@@ -55,7 +55,8 @@ def blank_before(lines: list[str], node: ast.AST) -> bool:
 
 
 def problems(path: str) -> list[str]:
-    text = open(path).read()
+    with open(path, encoding="utf-8") as f:  # RI#41
+        text = f.read()
     lines = text.splitlines()
     tree = ast.parse(text)
     found = []
@@ -66,7 +67,8 @@ def problems(path: str) -> list[str]:
         # (a class's methods are not nested definitions: only classes inside a class count)
         kinds = (ast.ClassDef,) if isinstance(node, ast.ClassDef) else DEFINITIONS
         body = list(node.body)
-        if body and isinstance(body[0], ast.Expr) and isinstance(getattr(body[0], "value", None), ast.Constant):
+        leading = body[0].value if body and isinstance(body[0], ast.Expr) else None
+        if isinstance(leading, ast.Constant) and isinstance(leading.value, str):  # RI#41: only a string is a docstring
             body = body[1:]  # (the docstring)
         first = 0
         while first < len(body) and isinstance(body[first], DEFINITIONS):
