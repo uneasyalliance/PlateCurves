@@ -379,17 +379,14 @@ def graph_data_groups(doc: Document, operating_preview: float | None = None) -> 
     groups = [
             Group(heading=STR.READOUT_HEADING_LIMITS, rows=_limit_rows(doc)),
             Group(heading=STR.READOUT_HEADING_DC_LOAD_LINE, rows=_load_line_rows(doc)),
-            Group(
-                    heading=STR.READOUT_HEADING_OPERATING,
-                    rows=_operating_rows(doc=doc, operating_preview=operating_preview)),
-            Group(
-                    heading=STR.READOUT_HEADING_SMALL_SIGNAL,
-                    rows=_small_signal_rows(doc=doc, operating_preview=operating_preview)),
+            Group(heading=STR.READOUT_HEADING_OPERATING,
+                  rows=_operating_rows(doc=doc, operating_preview=operating_preview)),
+            Group(heading=STR.READOUT_HEADING_SMALL_SIGNAL,
+                  rows=_small_signal_rows(doc=doc, operating_preview=operating_preview)),
             Group(heading=STR.READOUT_HEADING_AC_LOAD, rows=_ac_rows(doc=doc, operating_preview=operating_preview)),
             Group(heading=STR.READOUT_HEADING_SWING, rows=_swing_rows(doc=doc, operating_preview=operating_preview)),
-            Group(
-                    heading=STR.READOUT_HEADING_DISTORTION,
-                    rows=_distortion_rows(doc=doc, operating_preview=operating_preview))]
+            Group(heading=STR.READOUT_HEADING_DISTORTION,
+                  rows=_distortion_rows(doc=doc, operating_preview=operating_preview))]
     shown = [group for group in groups if group.rows]
     if doc.graph_type is None:
         return shown
@@ -570,8 +567,7 @@ def _ac_info(line: LoadLine, plate_V: float, graph_type: GraphType, with_peak: b
         numbers += STR.AC_NUMBERS_PLUS_RK.format(rk=sig(line.rk_kohm))
     rac = values.rac_kohm
     current = line.current_at(plate_V)
-    info = {
-            STR.READOUT_AC_RL: STR.READOUT_INFO_AC_RL if ac.rl_kohm is not None else STR.READOUT_INFO_AC_NO_LOAD,
+    info = {STR.READOUT_AC_RL: STR.READOUT_INFO_AC_RL if ac.rl_kohm is not None else STR.READOUT_INFO_AC_NO_LOAD,
             STR.READOUT_AC_RAC: _explained(
                     STR.READOUT_INFO_AC_RAC.format(formula=formula),
                     STR.READOUT_INFO_AC_RAC_NUMBERS.format(
@@ -669,8 +665,7 @@ def _swing_info(doc: Document, operating_preview: float | None) -> Info:
         limited = STR.READOUT_INFO_LIMITED_GRID_CURRENT
     rms = values.peak_V / SINE_PEAK_TO_RMS
     input_rms = values.input_peak_V / SINE_PEAK_TO_RMS
-    return {
-            STR.READOUT_SWING_UP: _explained(
+    return {STR.READOUT_SWING_UP: _explained(
                     STR.READOUT_INFO_SWING_UP,
                     STR.READOUT_INFO_SWING_UP_NUMBERS.format(
                             limit=STR.given(up_limit, STR.UNIT_VOLT),

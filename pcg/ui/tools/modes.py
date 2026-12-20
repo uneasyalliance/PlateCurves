@@ -346,11 +346,10 @@ class GraphMode(EmptyMode):
         busy = self.activity() is not Activity.IDLE
         if d.axes is None:  # (the Load Line menu appears once there are axes to draw on)
             return MenuState(
-                    menus=(
-                            "file",
-                            "graph",
-                            "view",
-                            "help"),
+                    menus=("file",
+                           "graph",
+                           "view",
+                           "help"),
                     busy=busy,
                     close=can.close)
 
@@ -362,12 +361,11 @@ class GraphMode(EmptyMode):
         chosen = self.load_lines.operating_chosen()  # (the operating point of a line with Rk is calculated)
         locked = self.load_lines.operating_locked()  # (an AC load line goes through it)
         return MenuState(
-                menus=(
-                        "file",
-                        "graph",
-                        "load_line",
-                        "view",
-                        "help"),
+                menus=("file",
+                       "graph",
+                       "load_line",
+                       "view",
+                       "help"),
                 can_draw=can.draw_load_line,
                 has_load_line=line is not None,
                 clear_load_line=commands and not locked,
@@ -669,8 +667,7 @@ class GraphMode(EmptyMode):
                     parent=host,
                     title=STR.LIMITS_TITLE,
                     note=STR.LIMITS_NOTE.format(default=STR.volts(DEFAULT_GRID_CURRENT_V)),
-                    fields=[
-                            *[NumberField(label=limit.field_label, text=_box_text(value))
+                    fields=[*[NumberField(label=limit.field_label, text=_box_text(value))
                               for limit, value in zip(ELECTRICAL_LIMITS, shown)],
                             NumberField(
                                     label=STR.GRID_CURRENT_FIELD.format(unit=STR.UNIT_VOLT),

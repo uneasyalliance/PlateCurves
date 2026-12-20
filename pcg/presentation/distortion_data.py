@@ -150,9 +150,8 @@ def level_boxes(estimate: Estimate | None) -> LevelBoxes:
                 input=peak_text(estimate.limit_input_peak_V),
                 output=peak_text(estimate.limit_output_peak_V))
     return LevelBoxes(
-            texts=(
-                    _box_text(peak_V=input_peak, rms=False),
-                    _box_text(peak_V=input_peak, rms=True),
-                    _box_text(peak_V=output_peak, rms=False),
-                    _box_text(peak_V=output_peak, rms=True)),
+            texts=(_box_text(peak_V=input_peak, rms=False),
+                   _box_text(peak_V=input_peak, rms=True),
+                   _box_text(peak_V=output_peak, rms=False),
+                   _box_text(peak_V=output_peak, rms=True)),
             warning=warning)

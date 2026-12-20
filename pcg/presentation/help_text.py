@@ -93,8 +93,7 @@ def keyboard_help_rows(key: Callable[[Shortcut], str]) -> list[HelpRow]:
     def keys(shortcuts: Iterable[Shortcut]) -> str:
         return STR.HELP_OR.join(dict.fromkeys(key(k) for k in shortcuts))  # without repeats
 
-    rows = [
-            HelpRow(action=STR.HELP_ARROWS, does=STR.HELP_ARROWS_DOES),
+    rows = [HelpRow(action=STR.HELP_ARROWS, does=STR.HELP_ARROWS_DOES),
             HelpRow(action=STR.HELP_PAGE_KEYS, does=STR.HELP_PAGE_KEYS_DOES),
             HelpRow(action=STR.HELP_SPACE, does=STR.HELP_SPACE_DOES),
             HelpRow(action=STR.HELP_ESC, does=STR.HELP_ESC_DOES),

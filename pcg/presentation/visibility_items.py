@@ -119,12 +119,11 @@ def _limit_leaves(limit: ElectricalLimit, doc: Document) -> tuple[Leaf, Leaf]:
     defined = limit.defined(doc) is not None
     line = Key(Part.LIMIT_LINE, limit.key)
     return (Leaf(key=line, text=limit.description, settable=defined),
-            Leaf(
-                    key=Key(Part.LIMIT_LABEL, limit.key),
-                    text=STR.LABEL_NAME_FREE,
-                    settable=defined,
-                    needs=(line,),
-                    indent=1))
+            Leaf(key=Key(Part.LIMIT_LABEL, limit.key),
+                 text=STR.LABEL_NAME_FREE,
+                 settable=defined,
+                 needs=(line,),
+                 indent=1))
 
 
 def build_tree(doc: Document) -> Group:
@@ -151,36 +150,32 @@ def build_tree(doc: Document) -> Group:
             Group(text=STR.VIS_LIMITS, children=limit_items),
             Group(text=STR.LINE_DC, children=(
                     Leaf(key=KEY_LOAD_LINE, text=STR.VIS_LINE, settable=there),
-                    Leaf(
-                            key=KEY_LOAD_LABEL,
-                            text=STR.LABEL_NAME_FREE,
-                            settable=there,
-                            needs=(KEY_LOAD_LINE,),
-                            indent=1),
+                    Leaf(key=KEY_LOAD_LABEL,
+                         text=STR.LABEL_NAME_FREE,
+                         settable=there,
+                         needs=(KEY_LOAD_LINE,),
+                         indent=1),
                     Leaf(key=KEY_LOAD_OPERATING, text=STR.VIS_OPERATING, settable=operating),
                     Group(text=STR.VIS_GRID, children=(
                             Leaf(key=KEY_GRID_TANGENTS, text=STR.VIS_TANGENTS, settable=tangents),
                             *interpolated,
-                            Leaf(
-                                    key=KEY_GRID_LABELS,
-                                    text=STR.VIS_GRID_LABELS,
-                                    settable=tangents,
-                                    needs=labels_need))))),
+                            Leaf(key=KEY_GRID_LABELS,
+                                 text=STR.VIS_GRID_LABELS,
+                                 settable=tangents,
+                                 needs=labels_need))))),
             Group(text=STR.LINE_AC, children=(
                     Leaf(key=KEY_AC_LINE, text=STR.VIS_LINE, settable=ac),
-                    Leaf(
-                            key=KEY_AC_LABEL,
-                            text=STR.LABEL_NAME_FREE,
-                            settable=ac,
-                            needs=(KEY_AC_LINE,),
-                            indent=1),
+                    Leaf(key=KEY_AC_LABEL,
+                         text=STR.LABEL_NAME_FREE,
+                         settable=ac,
+                         needs=(KEY_AC_LINE,),
+                         indent=1),
                     Group(text=STR.VIS_GRID, children=(
                             Leaf(key=KEY_AC_GRID_TANGENTS, text=STR.VIS_TANGENTS, settable=ac_tangents),
-                            Leaf(
-                                    key=KEY_AC_GRID_LABELS,
-                                    text=STR.VIS_GRID_LABELS,
-                                    settable=ac_tangents,
-                                    needs=(KEY_AC_GRID_TANGENTS,))))))))
+                            Leaf(key=KEY_AC_GRID_LABELS,
+                                 text=STR.VIS_GRID_LABELS,
+                                 settable=ac_tangents,
+                                 needs=(KEY_AC_GRID_TANGENTS,))))))))
 
 
 class Row(NamedTuple):

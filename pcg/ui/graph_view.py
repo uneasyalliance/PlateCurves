@@ -368,11 +368,10 @@ class GraphView(QGraphicsView):
                 | Qt.KeyboardModifier.AltModifier
                 | Qt.KeyboardModifier.MetaModifier)
         fast = bool(modifiers & Qt.KeyboardModifier.ShiftModifier)
-        if (
-                step is not None
-                and not modifiers & others
-                and self.gauge_input is not None
-                and self.gauge_input.gauge_step(kind=step[0], direction=step[1], fast=fast)):
+        if (  step is not None
+              and not modifiers & others
+              and self.gauge_input is not None
+              and self.gauge_input.gauge_step(kind=step[0], direction=step[1], fast=fast)):
             event.accept()  # the arrow keys slide and turn the tangent gauge (instead of scrolling the view)
             return
 

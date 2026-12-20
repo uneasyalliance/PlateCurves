@@ -56,7 +56,9 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
     qualify at any indent) does so (`rows = [("a", 1),` / `return (x,`); the other items go on the
     following lines, lined up with the first item (indented 8, or 6 or 7 when the first item starts there; when it
     would start before column 6, pad with as many spaces as needed after the bracket so it starts at 6: `fail( f"..."`).
-    Otherwise the break goes right after the opening bracket. No line ends in a lone opening bracket of a
+    Otherwise the break goes right after the opening bracket, but never where the lines after it would start to the
+    right of the bracket (as for a call nested on a continuation line, `Leaf(` or `menus=(`): then the first item
+    starts right after the bracket and the others line up with it. No line ends in a lone opening bracket of a
     parenthesised or literal group, and no bracket starts a line by itself.
   - A group of up to 6 items, each at most 4 characters long (quote characters and spaces count as half a character)
     and without brackets inside, is never split just for its own sake: `QColor(170, 170, 170, 130)`,

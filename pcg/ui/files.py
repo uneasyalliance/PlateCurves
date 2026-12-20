@@ -157,11 +157,10 @@ def load_saved_document(parent: QWidget, kind: FileKind, path: str) -> LoadedDoc
         return None
     except Exception as exc:  # a bug in the program, not a bad file: say where
         frame = traceback.extract_tb(exc.__traceback__)[-1]
-        fail(
-                STR.PROGRAM_ERROR.format(
-                        error=f"{type(exc).__name__}: {exc}",
-                        function=frame.name,
-                        line=frame.lineno))
+        fail( STR.PROGRAM_ERROR.format(
+                      error=f"{type(exc).__name__}: {exc}",
+                      function=frame.name,
+                      line=frame.lineno))
         return None
 
     return LoadedDocument(doc=doc, image=img)
