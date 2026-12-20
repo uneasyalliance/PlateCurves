@@ -17,10 +17,11 @@ and zoom in so the graph is large on your screen. Use the screenshot capability
 of your operating system to select the full graph and any important text around
 it. Usually there is a screenshot command that allows selecting a region using
 the mouse pointer. Alternatively an image editing program could be used. You can
-choose where to save the result, but the `data/graphs` directory within this
-application's directory is the standard location, which will open when you are
-ready to import an image. PNG files are a good choice for a format of the image,
-but other image file types are supported also.
+choose where to save the result, but the `data/graphs` directory is the standard
+location, which will open when you are ready to import an image. (Directories
+named in this guide are inside this application's directory.) PNG files are a
+good choice for a format of the image, but other image file types are supported
+also.
 
 ## Importing an image
 
@@ -70,7 +71,7 @@ You may find template files useful after defining axes and limits. Select
 a previously saved template. A template can be saved at any stage of the process;
 depending on your workflow you might want just axes and limits, or maybe a
 load already defined if you are trying multiple operating points. Templates are
-saved by default in the `data/templates` directory within the application directory.
+saved by default in the `data/templates` directory.
 
 ## Load Lines
 
@@ -90,7 +91,7 @@ defined in each graph instance. As you add more to the graph, such as an AC load
 line, the operating point will be fixed.
 
 At this point you have the option of working with the DC load line (by defining
-grid tangents, see Grid Tangents below). Or you could define an AC load line.
+grid tangents, see [Grid Tangents](#grid-tangents)). Or you could define an AC load line.
 
 ## AC Load Line
 
@@ -132,13 +133,12 @@ or hidden via **Graph → Visibility** or by context menus for related graph ele
 ## Data display
 
 To the right of the graph is the data display area. This contains both user
-entered and calculated data. Each row will have an information icon (i) which
+entered and calculated data. Each row will have an information icon (ⓘ) which
 may be hovered over or clicked for details on the source or calculation used.
 
 ## Graph files
 
-Graph files are saved by default in the `data/graphs` directory within the
-application directory. There is no autosave or undo at the moment, so it's best
+Graph files are saved by default in the `data/graphs` directory. There is no autosave or undo at the moment, so it's best
 to save your work as you go along. A graph file (and a template file) will refer
 to the image file it uses, so that file must remain in place in order to use the
 graph.

@@ -19,6 +19,7 @@
 #
 
 """The rows of the Help > Mouse and Help > Keyboard popups."""
+import re
 from collections.abc import Callable, Iterable
 from typing import NamedTuple
 
@@ -35,6 +36,12 @@ from ..core.shortcuts import (
         SC_ZOOM_IN,
         SC_ZOOM_OUT,
         Shortcut)
+
+
+def heading_slug(title: str) -> str:
+    """The name a link `#name` in the guide gives to the heading `title`, as GitHub makes it: lower case, the spaces
+    hyphens, and anything but letters, digits, hyphens and underscores left out."""
+    return re.sub(r"[^\w\- ]", "", title.lower()).strip().replace(" ", "-")
 
 
 def using_guide(path: str) -> str:

@@ -19,7 +19,7 @@ os.environ.setdefault("PCG_TERMS_FILE", "")  # (a terms file of the user must no
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tests"))
 
-from PySide6.QtCore import QEvent, QPoint, QPointF, QSettings, Qt, QTimer, qInstallMessageHandler  # noqa: E402
+from PySide6.QtCore import QEvent, QPoint, QPointF, QSettings, Qt, QTimer, QUrl, qInstallMessageHandler  # noqa: E402
 from PySide6.QtGui import QColor, QEnterEvent, QFocusEvent, QImage, QWheelEvent  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import (  # noqa: E402
@@ -306,6 +306,11 @@ guide_view = using_windows[0].findChild(QTextBrowser)
 guide_title = open(HELP_PATH, encoding="utf-8").readline().lstrip("# ").strip()  # (whatever the guide's title is)
 assert guide_view is not None and guide_title in guide_view.toPlainText(), "the guide's text is shown"
 assert "{" not in guide_view.toPlainText(), "no token is left in the shown guide"
+assert guide_view.verticalScrollBar().value() == 0
+dialogs.follow_link(view=guide_view, url=QUrl("#grid-tangents"))  # a link to a heading scrolls to it
+assert guide_view.textCursor().block().text() == "Grid Tangents" and guide_view.verticalScrollBar().value() > 0
+dialogs.follow_link(view=guide_view, url=QUrl("#no-such-heading"))  # (nothing happens)
+assert guide_view.textCursor().block().text() == "Grid Tangents"
 assert "background-color" in guide_view.styleSheet(), "the guide has its own colors (light or dark mode)"
 assert guide_view.document().firstBlock().blockFormat().headingLevel() == 1, "the first line is a heading"
 using_windows[0].close()

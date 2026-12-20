@@ -25,7 +25,7 @@ import tempfile
 
 from helpers import Checks
 from pcg.core import data_paths
-from pcg.presentation.help_text import using_guide
+from pcg.presentation.help_text import heading_slug, using_guide
 from pcg.strings import terms
 
 check = Checks()
@@ -38,6 +38,15 @@ source = open(guide_path, encoding="utf-8").read()
 shown = using_guide(guide_path)
 check(shown == terms.resolve(source), "the guide is the file with its tokens replaced")
 check(not TOKEN.findall(shown), f"a token is left in the text, or one is misspelled: {TOKEN.findall(shown)}")
+
+# ---- every link to a heading of the guide (`#name`) finds one
+slugs = {heading_slug(match.group(1)) for match in re.finditer(r"^#+ +(.+)$", shown, re.MULTILINE)}
+links = re.findall(r"\]\(#([^)]*)\)", shown)
+check(bool(links), "the guide has a link to one of its headings")
+for link in links:
+    check(link in slugs, f"the link #{link} has no heading")
+check(heading_slug("Grid Tangents") == "grid-tangents" and heading_slug("AC Load Line (and more!)") == "ac-load-line-and-more",
+      "heading_slug: GitHub's way")
 
 # ---- with every choice set to a marker, none of the default wording is left
 marker = terms.Term(**{role: f"<{role}>" for role in terms.Term._fields})

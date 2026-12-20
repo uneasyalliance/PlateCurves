@@ -102,7 +102,7 @@ EXCEPTIONS = {
     "files.py": {"utf-8"},
     "data_paths.py": {"LICENSE", "using.md"},  # (file names)
     "geometry.py": {"[+-]?\\d*\\.?\\d*", "\\D"},  # (patterns for the digits of an entered number)
-    "help_text.py": {"utf-8"},
+    "help_text.py": {"utf-8", "[^\\w\\- ]"},  # (the pattern of what a heading's link name leaves out)
     "main_window.py": {"utf-8"},
     "overlay.py": {".10g"},
     "recent.py": {"PlateCurveGrapher", "recentFiles"},

@@ -24,8 +24,8 @@ import math
 from collections.abc import Callable, Sequence
 from typing import NamedTuple
 
-from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QFontDatabase, QImage, QPalette, QPixmap, QValidator
+from PySide6.QtCore import QPoint, Qt, QUrl
+from PySide6.QtGui import QDesktopServices, QFontDatabase, QImage, QPalette, QPixmap, QTextCursor, QValidator
 from PySide6.QtWidgets import (
         QApplication,
         QButtonGroup,
@@ -49,7 +49,7 @@ from .. import strings as STR
 from ..core.aliases import Rect
 from ..core.constants import WINDOW_FRAME_HEIGHT
 from ..core.geometry import popup_position, entered_number_allowed
-from ..presentation.help_text import HelpHeading, HelpRow
+from ..presentation.help_text import HelpHeading, HelpRow, heading_slug
 from .style import GUIDE_DARK_STYLE, GUIDE_LIGHT_STYLE, HINT_STYLE, WARNING_STYLE
 
 
@@ -767,16 +767,41 @@ def show_text(parent: QWidget, title: str, text: str) -> None:
 DARK_LIGHTNESS = 128  # a window color darker than this (0 black to 255 white) means the system is in dark mode
 
 
+def scroll_to_heading(view: QTextBrowser, slug: str) -> None:
+    """Scroll `view` (Markdown text) so that the heading called `slug` (see `heading_slug`) is at its top; nothing
+    happens if there is no such heading."""
+    block = view.document().begin()
+    while block.isValid():
+        if block.blockFormat().headingLevel() > 0 and heading_slug(block.text()) == slug:
+            cursor = QTextCursor(block)
+            view.setTextCursor(cursor)
+            view.verticalScrollBar().setValue(view.verticalScrollBar().value() + view.cursorRect(cursor).top())
+            return
+
+        block = block.next()
+
+
+def follow_link(view: QTextBrowser, url: QUrl) -> None:
+    """A link in `view` was clicked: one to the web opens in the browser, one to a heading of the text (`#name`)
+    scrolls to it."""
+    if url.scheme():
+        QDesktopServices.openUrl(url)
+        return
+
+    scroll_to_heading(view=view, slug=url.fragment())
+
+
 def show_markdown(parent: QWidget, title: str, text: str) -> None:
     """A window with Markdown text shown formatted (headings, lists, links...), not modal; Esc (or Close) closes it.
-    A link to the web opens in the browser. It is dark text on a pale blue-gray, or white on black when the system is in
-    dark mode (see `style.GUIDE_*_STYLE`)."""
+    A link to the web opens in the browser, one to a heading (`#name`) scrolls to it. It is dark text on a pale
+    blue-gray, or white on black when the system is in dark mode (see `style.GUIDE_*_STYLE`)."""
     dialog = QDialog(parent)
     dialog.setWindowTitle(title)
     dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
 
     view = QTextBrowser()
-    view.setOpenExternalLinks(True)
+    view.setOpenLinks(False)
+    view.anchorClicked.connect(lambda url: follow_link(view=view, url=url))
     dark = view.palette().color(QPalette.ColorRole.Window).lightness() < DARK_LIGHTNESS  # (the system is in dark mode)
     view.setStyleSheet(GUIDE_DARK_STYLE if dark else GUIDE_LIGHT_STYLE)
     view.setMarkdown(text)
