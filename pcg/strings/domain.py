@@ -513,7 +513,7 @@ GRID_MSG_REMOVED_ONE = "Grid voltage tangent removed."
 
 # ---- Grid voltage tangents: the control panel
 GRID_PANEL_HELP_MARK = (
-        "Make the line tangent to each grid curve, left to right. Done keeps the points once 1 or more are accepted. "
+        "Make the line tangent to each grid curve, left to right. Done keeps the points once 1 or more accepted. "
         "Cancel reverts. Esc steps back.")
 GRID_PANEL_HELP_ADD = (
         "Move and turn the line to be tangent to the grid voltage curve, then accept and enter grid voltage.")
