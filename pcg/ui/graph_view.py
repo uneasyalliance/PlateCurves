@@ -370,7 +370,7 @@ class GraphView(QGraphicsView):
                 step is not None
                 and not modifiers & others
                 and self.gauge_input is not None
-                and self.gauge_input.gauge_step(step[0], step[1], fast)):
+                and self.gauge_input.gauge_step(kind=step[0], direction=step[1], fast=fast)):
             event.accept()  # the arrow keys slide and turn the tangent gauge (instead of scrolling the view)
             return
 

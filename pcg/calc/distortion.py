@@ -39,6 +39,9 @@ from dataclasses import dataclass
 from ..core.signal_level import LevelSide, SignalLevel
 from .swing_limits import DynamicLine, input_at, output_at, swing_limits
 
+# RI#3: a pivot this small means the fit's matrix is singular (its entries are sums of powers of the inputs scaled to at
+# most 1, so a sound one is far above this)
+SINGULAR_PIVOT = 1e-12
 MAX_DEGREE = 4  # the highest degree of the polynomial (so the highest harmonic estimated)
 MIN_POINTS = 3  # the fewest tangents with which there is anything to estimate (a straight line has no distortion)
 SAMPLES = 64  # points per period of the sine wave (many more than the harmonics need: the result is exact)
@@ -86,6 +89,15 @@ def _solve(matrix: list[list[float]], right: list[float]) -> list[float]:
     for column in range(size):
         pivot = max(range(column, size), key=lambda r: abs(rows[r][column]))
         rows[column], rows[pivot] = rows[pivot], rows[column]
+        # RI#3: the matrix of `_fit` is never singular, because the input voltages of its points are all different.
+        # What enforces that: `transfer` only gets a DynamicLine from `swing_limits.dynamic_line`, whose tangents come
+        # from `calculable_tangents()`, which gives none unless their grid voltages strictly fall along the list
+        # (`grid_rules.grid_ordered`). The list is in strictly rising plate voltage: the grid tool keeps it so, and a
+        # file that breaks it is refused (`grid_rules.plate_order_problem` in file validation). The input voltage is
+        # the grid voltage plus Rk times the line current, and the current never rises with the plate voltage along a
+        # load line (it falls on a resistor or AC line, and is fixed on a constant current line), so the input
+        # voltages strictly fall too.
+        assert abs(rows[column][column]) > SINGULAR_PIVOT
         for r in range(column + 1, size):
             factor = rows[r][column] / rows[column][column]
             for c in range(column, size + 1):
@@ -121,7 +133,10 @@ def transfer(dynamic: DynamicLine, plate_V: float) -> Transfer | None:
 
     degree = min(MAX_DEGREE, len(points) - 1)
     output_here = output_at(dynamic, plate_V)
-    coefficients = _fit(xs, [output_at(dynamic, point.plate_V) - output_here for point in points], degree)
+    coefficients = _fit(
+            xs=xs,
+            ys=[output_at(dynamic, point.plate_V) - output_here for point in points],
+            degree=degree)
     return Transfer(coefficients=tuple(coefficients), degree=degree, input_V=here, plate_V=plate_V)
 
 
@@ -161,7 +176,10 @@ def analyze(curve: Transfer, input_peak_V: float) -> Distortion | None:
 
 def input_peak_for_output(curve: Transfer, output_peak_V: float, most_V: float) -> float | None:
     """The input peak that gives this output peak (of the fundamental), by bisection; None if even `most_V` at the input
-    gives less."""
+    gives less. RI#6: the bisection assumes the fundamental rises with the input peak over 0 .. `most_V`. That holds
+    for the transfer curves met here (fitted through tangents on one side of cutoff and grid current, nearly straight
+    over the swing), but is not checked: on a curve where it fails, the answer is one of the input peaks that give the
+    output, not necessarily the smallest."""
     if fundamental_V(curve, most_V) < output_peak_V * (1.0 - _TOLERANCE):
         return None
 
@@ -193,7 +211,7 @@ def estimate(dynamic: DynamicLine, plate_V: float, onset_V: float, level: Signal
     if level.side is LevelSide.INPUT:
         input_peak: float | None = level.peak_V()
     else:
-        input_peak = input_peak_for_output(curve, level.peak_V(), most_input)
+        input_peak = input_peak_for_output(curve=curve, output_peak_V=level.peak_V(), most_V=most_input)
     if input_peak is not None and input_peak > most_input * (1.0 + _TOLERANCE):
         distortion = None
     elif input_peak is None:

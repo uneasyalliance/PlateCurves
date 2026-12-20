@@ -458,7 +458,10 @@ class MainWindow(QMainWindow):
         try:
             text = using_guide(HELP_PATH)
         except OSError as error:
-            show_notice(self, STR.MENU_USING, STR.USING_UNREADABLE.format(path=HELP_PATH, error=error))
+            show_notice(
+                    parent=self,
+                    title=STR.MENU_USING,
+                    message=STR.USING_UNREADABLE.format(path=HELP_PATH, error=error))
             return
 
         show_markdown(parent=self, title=STR.MENU_USING, text=text)
@@ -477,7 +480,10 @@ class MainWindow(QMainWindow):
             with open(LICENSE_PATH, encoding="utf-8", errors="replace") as file:
                 text = file.read()
         except OSError as error:
-            show_notice(self, STR.LICENSE_TITLE, STR.LICENSE_UNREADABLE.format(path=LICENSE_PATH, error=error))
+            show_notice(
+                    parent=self,
+                    title=STR.LICENSE_TITLE,
+                    message=STR.LICENSE_UNREADABLE.format(path=LICENSE_PATH, error=error))
             return
 
         show_text(parent=self, title=STR.LICENSE_TITLE, text=text)

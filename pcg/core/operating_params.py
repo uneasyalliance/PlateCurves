@@ -265,4 +265,4 @@ def possible_plate_V_span(line: LoadLine) -> Span | None:
 def bias_plate_V(line: LoadLine) -> float | None:
     """The plate voltage of a line with a cathode resistor where -Ec = Rk * Ib (its operating point), or None when
     the grid tangents don't allow it (too few, or none that run past the solution)."""
-    return plate_V_for(line, Parameter.CATHODE_RESISTOR, line.rk_kohm)
+    return plate_V_for(line=line, parameter=Parameter.CATHODE_RESISTOR, value=line.rk_kohm)

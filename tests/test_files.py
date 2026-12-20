@@ -98,6 +98,18 @@ assert json.load(open(out)) == d.to_dict(TEMPLATE_FILE)
 MSGS.clear()
 assert files.write_document(parent=None, doc=d, kind=TEMPLATE_FILE, path=tmp) is False  # a folder
 assert last_msg()[0] == STR.SAVE_FAILED_TITLE and "template" in last_msg()[1]
+# RI#4: the save goes through a temporary file that replaces the file at the end; nothing of it is left, the file
+# keeps its permissions, and a failed save leaves the old file as it was
+assert not os.path.exists(out + files.TEMPORARY_SUFFIX)
+os.chmod(out, 0o640)
+assert files.write_document(parent=None, doc=d, kind=TEMPLATE_FILE, path=out) is True
+assert os.stat(out).st_mode & 0o777 == 0o640
+before = open(out).read()
+broken = Document(image_path=png, image_sha256=file_sha256(png), axes=cal, limits=limits(power=float("inf")))
+MSGS.clear()
+assert files.write_document(parent=None, doc=broken, kind=TEMPLATE_FILE, path=out) is False  # RI#1: no Infinity
+assert last_msg()[0] == STR.SAVE_FAILED_TITLE and open(out).read() == before
+assert not os.path.exists(out + files.TEMPORARY_SUFFIX)
 
 asked = []
 QFileDialog.getSaveFileName = staticmethod(
@@ -133,6 +145,11 @@ def load(kind, data=None, path=None, text=None):
 good = d.to_dict(TEMPLATE_FILE)
 result = load(TEMPLATE_FILE, good)
 assert result is not None and not MSGS
+# RI#1: JSON has no Infinity or NaN: a file with one is not JSON
+for constant in ("Infinity", "-Infinity", "NaN"):
+    text = json.dumps(good).replace('"x1_V": 400', '"x1_V": ' + constant)
+    assert constant in text
+    assert load(TEMPLATE_FILE, text=text) is None and STR.FILE_NOT_JSON.split("{")[0] in last_msg()[1], constant
 doc, img = result
 assert doc.axes == cal and POWER.value(doc) == 3.0 and doc.image_sha256 == file_sha256(png)
 assert doc.title_name == "x.pcg_tmpl"

@@ -131,6 +131,9 @@ def _source(line: LoadLine, plate_V: float) -> _Source | None:
 
 
 def _parallel(a: float, b: float) -> float:
+    """Two resistances in parallel. RI#5: both are above zero where it is used (rp is 1 / a positive slope, Ra and
+    the plate load are validated above zero), so the sum is never zero."""
+    assert a > 0 and b > 0  # RI#5
     return a * b / (a + b)
 
 
@@ -190,6 +193,9 @@ def small_signal(line: LoadLine, plate_V: float, graph_type: GraphType = GraphTy
         drop_first = rk_signal * line_current_first
         output_step = (second.plate_V + drop_second) - (first.plate_V + drop_first)
         input_step = (second.grid_V + drop_second) - (first.grid_V + drop_first)
+        # RI#5: input_step is never zero: the grid voltage falls from the first crossing to the second (grid_rules),
+        # and so does the line current (drop_second <= drop_first), so the step is below zero
+        assert input_step < 0
         from_curves = output_step / input_step
 
     pentode = graph_type is GraphType.PENTODE

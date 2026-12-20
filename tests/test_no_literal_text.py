@@ -99,7 +99,7 @@ EXCEPTIONS = {
         "axes x_title", "axes y_title", "load_line label", " label", ": visible", ": border",
         "load_line grid_tangents["},  # the file's own keys, named in a problem
     "filekinds.py": {"Ctrl+I", "Ctrl+T", "Ctrl+O", ".pcg_tmpl", "plate-graph-template", ".pcg", "plate-curve-graph"},
-    "files.py": {"utf-8"},
+    "files.py": {"utf-8", ".saving"},  # (the temporary file of a save, RI#4)
     "data_paths.py": {"LICENSE", "using.md"},  # (file names)
     "geometry.py": {"[+-]?\\d*\\.?\\d*", "\\D"},  # (patterns for the digits of an entered number)
     "help_text.py": {"utf-8", "[^\\w\\- ]"},  # (the pattern of what a heading's link name leaves out)

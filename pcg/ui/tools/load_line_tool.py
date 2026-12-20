@@ -385,7 +385,7 @@ class LoadLineTool:
 
         def outside(index: int, value: float) -> str | None:
             item = parameters[index]
-            if operating_params.plate_V_for(line, item.parameter, value) is not None:
+            if operating_params.plate_V_for(line=line, parameter=item.parameter, value=value) is not None:
                 return None
 
             span = operating_params.value_range(line, item.parameter)
@@ -394,7 +394,7 @@ class LoadLineTool:
 
         def results(index: int, value: float) -> list[str]:
             """What every box would show if box `index` had this value."""
-            plate_V = operating_params.plate_V_for(line, parameters[index].parameter, value)
+            plate_V = operating_params.plate_V_for(line=line, parameter=parameters[index].parameter, value=value)
             grid_V = None if plate_V is None else operating_params.grid_bias_at(line, plate_V)
             if plate_V is None or grid_V is None:
                 return [field.start for field in fields]
@@ -454,7 +454,10 @@ class LoadLineTool:
         if answer is None:
             return
 
-        plate_V = operating_params.plate_V_for(line, parameters[answer.box].parameter, answer.value)
+        plate_V = operating_params.plate_V_for(
+                line=line,
+                parameter=parameters[answer.box].parameter,
+                value=answer.value)
         if plate_V is not None:
             self.set_operating_point(plate_V)
 

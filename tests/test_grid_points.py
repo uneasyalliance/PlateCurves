@@ -175,7 +175,7 @@ check(has(problems_after(lambda l: l["grid_tangents"].append(5)), "must be an ob
 check(has(problems_after(lambda l: l["grid_tangents"][0].pop("grid_V")), STR.FILE_MISSING_TOP.format(items="grid_V")),
         "missing field")
 check(has(problems_after(lambda l: l["grid_tangents"][0].update(extra=1)), "unexpected data: extra"), "extra field")
-check(has(problems_after(lambda l: l["grid_tangents"][1].update(grid_V="x")), "must be numbers: grid_V"), "bad number")
+check(has(problems_after(lambda l: l["grid_tangents"][1].update(grid_V="x")), "must be finite numbers: grid_V"), "bad number")
 check(has(problems_after(lambda l: l.update(grid_labels_visible=1)),
         STR.FILE_NOT_TRUE_FALSE.format(label=STR.FILE_LOAD_LINE_FIELD.format(key="grid_labels_visible"))), "flag")
 
@@ -185,10 +185,10 @@ def slope_problems(value):
 
 
 check(slope_problems(0.4) == [], "a slope is fine")
-check(has(slope_problems(None), "must be numbers: slope_mA_per_V"), "a null slope")
+check(has(slope_problems(None), "must be finite numbers: slope_mA_per_V"), "a null slope")
 check(has(problems_after(lambda l: l["grid_tangents"][1].pop("slope_mA_per_V")),
         STR.FILE_MISSING_TOP.format(items="slope")), "no slope")
-check(has(slope_problems("x"), "must be numbers: slope_mA_per_V"), "bad slope")
+check(has(slope_problems("x"), "must be finite numbers: slope_mA_per_V"), "bad slope")
 check(has(slope_problems(float("inf")), "finite"), "infinite slope")
 check(has(slope_problems(float("nan")), "finite"), "nan slope")
 check(has(problems_after(lambda l: l["grid_tangents"][1].update(plate_V=400.0)), "not on the load"), "off the line")

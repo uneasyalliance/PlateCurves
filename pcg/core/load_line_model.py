@@ -49,6 +49,25 @@ VISIBLE_FIELDS = (
         "grid_labels_visible")
 
 
+def _clipped_to_plot(segment: Segment, axes: AxisCalibration) -> Segment | None:
+    """RI#8: the part of `segment` ((volts, mA) points) inside the plot rectangle, or None if none of it is."""
+    (v1, i1), (v2, i2) = segment
+    x_lo, y_lo, x_hi, y_hi = axes.data_range()
+    seg = clip_segment(
+            x1=v1,
+            y1=i1,
+            x2=v2,
+            y2=i2,
+            left=x_lo,
+            top=y_lo,
+            right=x_hi,
+            bottom=y_hi)
+    if seg is None:
+        return None
+
+    return Segment(start=(seg.x1, seg.y1), end=(seg.x2, seg.y2))
+
+
 @dataclass
 class LoadLine:
     """A DC load line, with the operating point on it if one has been chosen. Make one with
@@ -220,21 +239,7 @@ class LoadLine:
         if ends is None:
             return None
 
-        (v1, i1), (v2, i2) = ends
-        x_lo, y_lo, x_hi, y_hi = axes.data_range()
-        seg = clip_segment(
-                x1=v1,
-                y1=i1,
-                x2=v2,
-                y2=i2,
-                left=x_lo,
-                top=y_lo,
-                right=x_hi,
-                bottom=y_hi)
-        if seg is None:
-            return None
-
-        return Segment(start=(seg.x1, seg.y1), end=(seg.x2, seg.y2))
+        return _clipped_to_plot(segment=ends, axes=axes)  # RI#8
 
     def ac_swing(self, plate_V: float | None = None) -> AcSwing | None:
         """The swing numbers of the AC load line at the operating point (None if there is no AC load or point)."""
@@ -262,21 +267,7 @@ class LoadLine:
     def visible_part(self, axes: AxisCalibration) -> Segment | None:
         """The part of the line inside the plot rectangle as two (volts, mA) points, or None if none
         of it is inside."""
-        (v1, i1), (v2, i2) = self.data_ends(axes)
-        x_lo, y_lo, x_hi, y_hi = axes.data_range()
-        seg = clip_segment(
-                x1=v1,
-                y1=i1,
-                x2=v2,
-                y2=i2,
-                left=x_lo,
-                top=y_lo,
-                right=x_hi,
-                bottom=y_hi)
-        if seg is None:
-            return None
-
-        return Segment(start=(seg.x1, seg.y1), end=(seg.x2, seg.y2))
+        return _clipped_to_plot(segment=self.data_ends(axes), axes=axes)  # RI#8
 
     def is_visible(self, axes: AxisCalibration) -> bool:
         """True if a useful part of the line is inside the plot rectangle: at least MIN_VISIBLE_PIXELS long, and

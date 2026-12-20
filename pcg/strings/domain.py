@@ -923,7 +923,7 @@ FILE_WRONG_KIND = (
 FILE_MISSING_TOP = "missing data: {items}"
 FILE_MISSING_DATA = "{label}: missing data: {items}"
 FILE_UNEXPECTED_DATA = "{label}: unexpected data: {items}"
-FILE_NOT_NUMBERS = "{label}: these values must be numbers: {items}"
+FILE_NOT_NUMBERS = "{label}: these values must be finite numbers: {items}"
 FILE_IMAGE_DATA = "contains image data ({items}); the image must be referred to by image_path and image_sha256 instead"
 FILE_IMAGE_PATH = "image_path must be a non-empty text value"
 FILE_IMAGE_SHA = "image_sha256 must be a text value"
@@ -943,7 +943,6 @@ FILE_NO_AXES = "the file has no axis definitions"
 FILE_AXES_FIELD = "axes: {key}"
 
 # ---- File problems: the labels
-FILE_DX_DY = "{label}: dx and dy must be finite"
 FILE_LABEL_ITEM = "labels[{index}]"
 FILE_LABELS_LIST = "labels must be a list"
 FILE_LABEL_OBJECT = "labels[{index}] must be an object"
@@ -954,6 +953,7 @@ FILE_UNKNOWN_BACKGROUND = "{label}: unknown background {value!r}"
 # ---- File problems: the load line
 FILE_LOAD_LINE_FIELD = "load_line: {key}"
 FILE_LOAD_LINE_KIND = "load_line: unknown kind {kind!r} (expected 'resistor' or 'current')"
+FILE_LIMIT_POSITIVE = "{label}: {key} must be greater than zero"  # (RI#2)
 FILE_RA_POSITIVE = "load_line: ra_kohm must be greater than zero"
 FILE_OPERATING_TYPE = "load_line: operating_point_plate_V must be a number or null"
 FILE_OPERATING_WITH_RK = "load_line: operating_point_plate_V does not belong with a cathode resistor (it is calculated)"
@@ -973,7 +973,6 @@ FILE_AC_NEEDS_OPERATING = "load_line ac_load_line: needs an operating point"
 FILE_TANGENT_AT = "{where} grid_tangents[{index}]"
 FILE_TANGENTS_LIST = "{where}: grid_tangents must be a list"
 FILE_TANGENT_OBJECT = "{where}: grid_tangents[{index}] must be an object"
-FILE_TANGENT_FINITE = "{where} grid_tangents[{index}]: must be finite numbers: {items}"
 FILE_TANGENT_OFF = "{where}: a grid voltage tangent is not on the load line"
 FILE_TANGENT_ORDER = "{where}: grid_tangents: {order}"
 

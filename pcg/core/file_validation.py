@@ -21,6 +21,7 @@
 """Checking the structure of a loaded template / .pcg file. No Qt."""
 import math
 from collections.abc import Sequence
+from typing import TypeGuard
 
 from .. import strings as STR
 from .aliases import JsonDict
@@ -58,7 +59,7 @@ def _is_number(v: object) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
-def _is_finite_number(v: object) -> bool:
+def _is_finite_number(v: object) -> TypeGuard[int | float]:  # (RI#8: a TypeGuard, so callers need no isinstance)
     return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
 
 
@@ -69,11 +70,11 @@ def _field_problems(
         numeric: Sequence[str],
         optional: Sequence[str] = ()) -> list[str]:
     """Problems with the keys of `obj` (a dict): missing ones, ones not in `fields` or `optional`,
-    and ones in `numeric` that are not numbers. (The `optional` keys may be left out.)"""
+    and ones in `numeric` that are not finite numbers. (The `optional` keys may be left out.)"""
     problems = []
     missing = [k for k in fields if k not in obj]
     extra = [k for k in obj if k not in fields and k not in optional]
-    bad = [k for k in numeric if k in obj and not _is_number(obj[k])]
+    bad = [k for k in numeric if k in obj and not _is_finite_number(obj[k])]  # RI#1: Infinity and NaN are not numbers
     if missing:
         problems.append(STR.FILE_MISSING_DATA.format(label=label, items=", ".join(missing)))
     if extra:
@@ -138,7 +139,7 @@ def _screen_grid_problems(data: JsonDict) -> list[str]:
 
     screen = data.get("screen_grid_V")
     if kind.has_screen_grid:
-        if not (isinstance(screen, (int, float)) and _is_finite_number(screen) and screen > 0):
+        if not (_is_finite_number(screen) and screen > 0):  # RI#8
             return [STR.FILE_SCREEN_GRID_NEEDED.format(kind=kind.title)]
 
     elif screen is not None:
@@ -161,10 +162,7 @@ def _placement_problems(label: str, placement: object, optional: Sequence[str] =
             placement,
             fields=(),
             numeric=("dx_px", "dy_px"),
-            optional=PLACEMENT_FIELDS + tuple(optional))
-
-    if any(_is_number(placement.get(k)) and not math.isfinite(placement[k]) for k in ("dx_px", "dy_px")):
-        problems.append(STR.FILE_DX_DY.format(label=label))
+            optional=PLACEMENT_FIELDS + tuple(optional))  # (RI#1: non-finite offsets are reported there)
 
     background = placement.get("background")
     if "background" in placement and background not in [b.value for b in Background]:
@@ -222,6 +220,9 @@ def _limit_problems(limit: ElectricalLimit, defined: object) -> list[str]:
             fields=(limit.value_key,),
             numeric=(limit.value_key,),
             optional=("visibility", "label"))
+    value = defined.get(limit.value_key)
+    if _is_finite_number(value) and value <= 0:  # RI#2: a limit is above zero
+        problems.append(STR.FILE_LIMIT_POSITIVE.format(label=label, key=limit.value_key))
     return problems + _element_display_problems(label, defined)
 
 
@@ -399,10 +400,7 @@ def _tangent_list_problems(owner: JsonDict, where: str) -> list[str]:
                 STR.FILE_TANGENT_AT.format(where=where, index=index),
                 point,
                 fields=GRID_TANGENT_FIELDS,
-                numeric=GRID_TANGENT_FIELDS)
-        infinite = [k for k in GRID_TANGENT_FIELDS if _is_number(point.get(k)) and not _is_finite_number(point[k])]
-        if infinite:
-            problems.append(STR.FILE_TANGENT_FINITE.format(where=where, index=index, items=", ".join(infinite)))
+                numeric=GRID_TANGENT_FIELDS)  # (RI#1: non-finite values are reported there)
 
     return problems
 

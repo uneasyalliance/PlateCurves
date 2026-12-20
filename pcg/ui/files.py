@@ -25,7 +25,9 @@ parented on `parent`). What happens to the window afterwards (mode, title, recen
 offer to save the file being replaced) is decided by the caller."""
 import json
 import os
+import shutil
 import traceback
+from contextlib import suppress
 from typing import NamedTuple
 
 from PySide6.QtGui import QImage, QImageReader
@@ -38,6 +40,8 @@ from ..core.data_paths import make_folder, resolve
 from ..core.filekinds import IMAGE_FILE, FileKind
 
 from .. import strings as STR
+
+TEMPORARY_SUFFIX = ".saving"  # RI#4: a file is written as <its name>.saving, then renamed
 
 
 def read_image_file(path: str) -> QImage:
@@ -106,6 +110,12 @@ def _load_referenced_image(parent: QWidget, data: JsonDict) -> ReferencedImage |
     return ReferencedImage(path=stored, sha256=actual, image=read_image_file(stored))
 
 
+def _reject_constant(name: str) -> float:
+    """RI#1: JSON has no Infinity or NaN, so a file holding one is not valid JSON (Python's json reads them by
+    default)."""
+    raise ValueError(name)
+
+
 def load_saved_document(parent: QWidget, kind: FileKind, path: str) -> LoadedDocument | None:
     """Read a template or a .pcg graph file (kind says which) and the image it refers to.
     Returns a LoadedDocument, or None if the file can't be used (the user has been told)."""
@@ -121,7 +131,7 @@ def load_saved_document(parent: QWidget, kind: FileKind, path: str) -> LoadedDoc
 
     try:
         with open(path, "r", encoding="utf-8") as f:
-            data = json.load(f)
+            data = json.load(f, parse_constant=_reject_constant)  # RI#1
     except OSError as exc:
         fail(STR.FILE_UNREADABLE.format(detail=exc))
         return None
@@ -181,12 +191,19 @@ def write_document(
         kind: FileKind,
         path: str) -> bool:
     """Write `doc` as a file of this kind. Returns False if it could not be written (the user
-    has been told)."""
+    has been told). RI#4: it is written to a temporary file next to it first, which then replaces the file in one
+    step, so a failed save leaves an existing file as it was (with its permissions)."""
+    temporary = path + TEMPORARY_SUFFIX
     try:
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(doc.to_dict(kind), f, indent=2)
+        with open(temporary, "w", encoding="utf-8") as f:
+            json.dump(doc.to_dict(kind), f, indent=2, allow_nan=False)  # RI#1: never write Infinity or NaN
             f.write("\n")
-    except OSError as exc:
+        if os.path.exists(path):
+            shutil.copymode(path, temporary)
+        os.replace(temporary, path)
+    except (OSError, ValueError) as exc:  # (ValueError: a number that is not finite)
+        with suppress(OSError):  # (there may be nothing to remove)
+            os.remove(temporary)
         QMessageBox.warning(parent, STR.SAVE_FAILED_TITLE, STR.SAVE_FAILED.format(kind=kind.name, detail=exc))
         return False
 

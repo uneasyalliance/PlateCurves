@@ -89,6 +89,17 @@ for kind in (T, G):  # round trip, and the ways a file can be wrong
         ok = dict(data, axes=dict(data["axes"], y_title={"border": good}))
         assert validate_document(ok, kind) == []
         assert Document.from_dict(ok, kind, "/a/b" + kind.ext).axes.y_title.border is good
+    # RI#1: a value that is not a finite number is reported (Python reads Infinity and NaN from JSON by default)
+    for infinite in (float("inf"), float("-inf"), float("nan")):
+        for bad in (dict(data, axes=dict(data["axes"], x1_V=infinite)),
+                    dict(data, load_line=dict(data["load_line"], current_mA=infinite)),
+                    dict(data, axes=dict(data["axes"], x_title={"dx_px": infinite}))):
+            assert any("finite numbers" in p for p in validate_document(bad, kind)), (infinite, bad)
+    # RI#2: a limit's value is a finite number above zero
+    power = data["max_power"]
+    for junk in (0, -2.0, float("inf"), float("nan")):
+        problems = validate_document(dict(data, max_power=dict(power, value_W=junk)), kind)
+        assert len(problems) == 1 and "max_power" in problems[0], (junk, problems)
     other = G if kind is T else T
     assert any("expected" in p for p in validate_document(data, other))
     assert validate_document([], kind) == [STR.FILE_NOT_JSON_OBJECT]

@@ -165,6 +165,8 @@ def _plate_V_at_grid(dynamic: DynamicLine, grid_V: float) -> float:
     """The plate voltage where the grid voltage along the line is this (it must be between the tangents' ends)."""
     for first, second in zip(dynamic.tangents, dynamic.tangents[1:]):
         if first.grid_V >= grid_V >= second.grid_V:
+            # RI#5: the grid voltage strictly falls from one tangent to the next (grid_rules), so no division by zero
+            assert first.grid_V > second.grid_V
             fraction = (first.grid_V - grid_V) / (first.grid_V - second.grid_V)
             return first.plate_V + fraction * (second.plate_V - first.plate_V)
 

@@ -227,7 +227,10 @@ def _ac_rows(doc: Document, operating_preview: float | None) -> Rows:
         rows.append((STR.READOUT_AC_PEAK, STR.READOUT_AC_PEAK_VALUE.format(
                 volts=STR.volts(values.peak_V),
                 ma=STR.milliamps(values.peak_mA))))
-    gain = _ac_gain(line, _operating_plate_V(line, operating_preview), _graph_type(doc))
+    gain = _ac_gain(
+            line=line,
+            plate_V=_operating_plate_V(line, operating_preview),
+            graph_type=_graph_type(doc))
     if gain is not None:
         rows.append((STR.READOUT_AC_GAIN, STR.gain(gain)))
 
@@ -576,12 +579,12 @@ def _ac_info(line: LoadLine, plate_V: float, graph_type: GraphType, with_peak: b
     if with_peak:
         info[STR.READOUT_AC_PEAK] = _explained(
                 STR.READOUT_INFO_AC_PEAK,
-                _ac_peak_numbers(values, plate_V, current))
+                _ac_peak_numbers(values=values, plate_V=plate_V, current=current))
     if line.has_cathode_resistor():
         info[STR.READOUT_AC_RK] = STR.READOUT_INFO_AC_RK
 
     small = small_signal(line=line, plate_V=plate_V, graph_type=graph_type)
-    gain = _ac_gain(line, plate_V, graph_type)
+    gain = _ac_gain(line=line, plate_V=plate_V, graph_type=graph_type)
     if small is not None and gain is not None:
         plate_load = plate_load_kohm(ra_kohm=small.ra_kohm, rl_kohm=ac.rl_kohm)
         pentode_numbers = STR.READOUT_INFO_AC_GAIN_PENTODE_NUMBERS.format(
@@ -715,7 +718,11 @@ def readout_info(doc: Document, operating_preview: float | None = None) -> Info:
 
         info.update(calculated)
 
-    info.update(_ac_info(line, plate_V, _graph_type(doc), with_peak=_swing(doc, operating_preview) is None))
+    info.update(_ac_info(
+            line=line,
+            plate_V=plate_V,
+            graph_type=_graph_type(doc),
+            with_peak=_swing(doc, operating_preview) is None))
     info.update(_swing_info(doc, operating_preview))
     found = _dynamic(doc, operating_preview)
     values_distortion = distortion_estimate(doc, operating_preview)

@@ -298,7 +298,8 @@ def ask_numbers_or_extra(
     def current_answer() -> list[float] | None:
         """The numbers now in the boxes (0 for an empty optional box or a skipped one), or None if any box is not a
         number."""
-        values = [box_number(index, field, edit) for index, (field, edit) in enumerate(zip(fields, edits))]
+        values = [box_number(index=index, field=field, edit=edit)
+                for index, (field, edit) in enumerate(zip(fields, edits))]
         if None in values:
             return None
 

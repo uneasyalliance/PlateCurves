@@ -887,7 +887,7 @@ class GraphMode(EmptyMode):
         return self.grid_tool.gauge()
 
     def gauge_step(self, kind: str, direction: int, fast: bool) -> bool:
-        return self.grid_tool.step(kind, direction, fast)
+        return self.grid_tool.step(kind=kind, direction=direction, fast=fast)
 
     def gauge_wheel(self, notches: float, fast: bool = False) -> bool:
         return self.grid_tool.wheel(notches, fast)

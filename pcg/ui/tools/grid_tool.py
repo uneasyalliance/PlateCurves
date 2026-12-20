@@ -541,7 +541,7 @@ class GridTool:
         return True
 
     def _panel_step(self, kind: str, direction: int, fast: bool) -> None:
-        self.step(kind, direction, fast)
+        self.step(kind=kind, direction=direction, fast=fast)
 
     def _slope(self) -> float | None:
         """The slope to store with the grid tangent being placed (at right angles to the load line if the gauge was

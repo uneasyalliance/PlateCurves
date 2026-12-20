@@ -26,7 +26,12 @@
   unchanged. The Open dialogs start in the default folder of the kind if it exists; a Save dialog with no file name
   yet starts in it, and makes it first. The recent files list keeps full paths.
 - Files are written as standard indented JSON (`json.dump(..., indent=2)` plus a final newline), not in the project's
-  own code layout style; the reader ignores whitespace.
+  own code layout style; the reader ignores whitespace. A save writes `<name>.saving` next to the file first and then
+  replaces the file with it in one step (`os.replace`, keeping an existing file's permissions), so a failed save leaves
+  the old file as it was and no `.saving` file behind (`files.write_document`, RI#4).
+- JSON has no Infinity or NaN: the writer refuses them (`allow_nan=False`, reported as a failed save) and the reader
+  treats a file holding one as not JSON (`parse_constant`); validation also reports every non-finite number
+  (`_field_problems` asks for finite numbers, RI#1).
 - Naming: numbers carry their unit in the key (`_px` image pixels, `_deg`, `_V`, `_mA`, `_W`, `_kohm`); container keys
   (`axes`, `max_power`, `load_line`, `label`, `labels`) are plain. A true / false setting is `visible` or `<thing>_visible`,
   a setting with more than two values is `visibility`; no key is named `shown`. The Python fields of `AxisCalibration`,
@@ -65,5 +70,6 @@
   when false, and the placements `x_title` and `y_title`.
 - Unrecognized fields are ignored, **except** anything image-like (embedded image data) is
   invalid. The image is loaded only from the stored path and checked against its SHA-256.
-- Problems are reported in detail (missing data, wrong types, wrong file kind, load line without
-  axes, an operating point or grid tangent that is not on its load line).
+- Problems are reported in detail (missing data, wrong types, numbers that are not finite, a limit's value that is not
+  above zero (RI#2), wrong file kind, load line without axes, an operating point or grid tangent that is not on its load
+  line).

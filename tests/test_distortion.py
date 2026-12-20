@@ -45,6 +45,7 @@ from pcg.presentation.idle_hint import idle_hint
 from pcg.presentation.graph_data import distortion_estimate, distortion_possible, graph_data_groups, readout_info
 from pcg.ui.level_dialog import LevelAnswer
 from pcg.ui.tools.modes import mode_for
+from pcg.calc import distortion
 from pcg.calc.distortion import MAX_DEGREE, analyze, estimate, fundamental_V, input_peak_for_output, possible, transfer
 from pcg.calc.swing_limits import DynamicLine, dynamic_line
 from pcg.core.constants import DEFAULT_GRID_CURRENT_V
@@ -335,5 +336,12 @@ check(host.doc.distortion_level is None and host.status[-1] == STR.DIST_MSG_REMO
 host.status.clear()
 host.mode.set_distortion_level()
 check(not host.status, "no level again: no change message")
+
+# RI#3: a fit through points with the same input voltage twice has no single answer: the assert catches it
+try:
+    distortion._fit([1.0, 1.0, 2.0], [0.0, 1.0, 2.0], 2)
+    check(False, "a singular fit is caught")
+except AssertionError:
+    check(True, "a singular fit is caught")
 
 check.finish()

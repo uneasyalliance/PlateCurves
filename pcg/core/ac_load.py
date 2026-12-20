@@ -108,6 +108,9 @@ class AcSwing(NamedTuple):
 
 
 def parallel(a: float, b: float) -> float:
+    """Two resistances in parallel. RI#5: used only for Ra and RL, which are validated above zero, so the sum is never
+    zero."""
+    assert a > 0 and b > 0  # RI#5
     return a * b / (a + b)
 
 
