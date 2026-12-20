@@ -43,7 +43,10 @@ check(not TOKEN.findall(shown), f"a token is left in the text, or one is misspel
 marker = terms.Term(**{role: f"<{role}>" for role in terms.Term._fields})
 marked = terms.resolve(source, marker)
 check(not TOKEN.findall(marked), "no token is left with every role replaced")
+PRODUCT_NAMES = ("Plate Curve Grapher", "Plate Curve Graph", "Plate Graph Template")  # (they keep their words)
 unmarked = TOKEN.sub("", source)
+for name in PRODUCT_NAMES:
+    unmarked = unmarked.replace(name, "")
 words = [r"plates?", r"anodes?", r"tubes?", r"valves?"]
 symbols = sorted({symbol for role, choices in terms.CHOICES.items() if role not in terms.WORD_ROLES for symbol in choices})
 for word in words:
