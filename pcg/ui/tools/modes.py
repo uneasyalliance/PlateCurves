@@ -970,6 +970,7 @@ class GraphMode(EmptyMode):
         the two lines are drawn on top of each other."""
         tool = self.load_lines
         grid = self.grid_tool
+
         dc: list[MenuEntry | None] = []
         if not self.host.doc.load_line or not self.host.doc.load_line.grid_tangents:
             dc.append(
@@ -977,9 +978,11 @@ class GraphMode(EmptyMode):
                             STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_DC),
                             lambda: self.mark_grid_tangents_at(here)))
         dc.append(MenuEntry(STR.MENU_GRID_ADD.format(kind=STR.LINE_KIND_DC), lambda: grid.start_add(here)))
+
         if not tool.operating_locked():
             dc.append(MenuEntry(STR.MENU_REMOVE_LINE.format(line=STR.LINE_DC), self.clear_load_line))
         ac: list[MenuEntry | None] = []
+
         if self.host.doc.load_line is not None and self.host.doc.load_line.ac_load is None:
             ac.append(MenuEntry(STR.MENU_AC_LOAD, self.set_ac_load_line))
         else:
@@ -993,6 +996,7 @@ class GraphMode(EmptyMode):
                             STR.MENU_GRID_ADD.format(kind=STR.LINE_KIND_AC),
                             lambda: grid.start_add(here, kind=LineKind.AC)))
             ac.append(MenuEntry(STR.MENU_REMOVE_LINE.format(line=STR.LINE_AC), self.remove_ac_load_line))
+
         entries: list[MenuEntry | None] = []
         for group in (operating, dc, ac, [self._visibility_entry(section=Section.LOAD_LINES, global_pos=global_pos)]):
             if group:
