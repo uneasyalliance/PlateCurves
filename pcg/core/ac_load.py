@@ -125,7 +125,7 @@ def plate_load_kohm(ra_kohm: float | None, rl_kohm: float | None) -> float:
     if ra_kohm is None:
         return rl_kohm
 
-    return parallel(a=ra_kohm, b=rl_kohm)
+    return parallel(ra_kohm, rl_kohm)
 
 
 def rac_kohm(ra_kohm: float | None, rk_kohm: float, ac: AcLoad) -> float:

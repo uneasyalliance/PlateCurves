@@ -84,8 +84,8 @@ def info(estimate: Estimate, points: int) -> Info:
             STR.READOUT_DIST_INPUT: STR.READOUT_INFO_DIST_INPUT.format(source=_source(estimate)),
             STR.READOUT_DIST_OUTPUT: STR.READOUT_INFO_DIST_OUTPUT.format(source=_source(estimate)),
             STR.READOUT_DIST_GAIN: STR.READOUT_INFO_DIST_GAIN + "\n" + STR.READOUT_INFO_DIST_GAIN_NUMBERS.format(
-                    output=STR.given(number=result.gain * result.input_peak_V, unit=STR.UNIT_VOLT),
-                    input=STR.given(number=result.input_peak_V, unit=STR.UNIT_VOLT),
+                    output=STR.given(result.gain * result.input_peak_V, STR.UNIT_VOLT),
+                    input=STR.given(result.input_peak_V, STR.UNIT_VOLT),
                     gain=STR.significant(result.gain)),
             STR.READOUT_DIST_THD: STR.READOUT_INFO_DIST_THD}
     more = STR.READOUT_INFO_DIST_MORE.format(most=MAX_DEGREE + 1) if points - 1 < MAX_DEGREE else ""
@@ -95,8 +95,8 @@ def info(estimate: Estimate, points: int) -> Info:
         text = STR.READOUT_INFO_DIST_HARMONIC.format(name=name, degree=degree, points=points) + more
         explained[name] = text + "\n" + STR.READOUT_INFO_DIST_HARMONIC_NUMBERS.format(
                 number=order,
-                amplitude=STR.given(number=value * result.output_peak_V, unit=STR.UNIT_VOLT),
-                fundamental=STR.given(number=result.output_peak_V, unit=STR.UNIT_VOLT),
+                amplitude=STR.given(value * result.output_peak_V, STR.UNIT_VOLT),
+                fundamental=STR.given(result.output_peak_V, STR.UNIT_VOLT),
                 part=STR.percent(value))
     return explained
 

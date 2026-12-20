@@ -50,8 +50,8 @@ def _outside_range(low: AxisValue, high: AxisValue, unit: str) -> OffGraphCheck:
             return None
 
         return STR.LIMIT_OFF_GRAPH.format(
-                low=STR.scaled(number=lo, unit=unit),
-                high=STR.scaled(number=hi, unit=unit))
+                low=STR.scaled(lo, unit),
+                high=STR.scaled(hi, unit))
 
     return check
 

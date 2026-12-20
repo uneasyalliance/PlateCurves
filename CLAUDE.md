@@ -28,7 +28,12 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   (including `anchored_center` and `blend_view`). Single-parameter calls stay positional, except
   the approved keeps: `message=` for `AxisTool.cancel()` and `commit()`, `step=` for
   `_show_expected_point`, `key=` for `keyboard_help_rows`. Qt/library calls stay positional
-  (so `GraphView(self.scene)`).
+  (so `GraphView(self.scene)`). These calls stay positional too, because names add nothing to them: interchangeable
+  parameters (`parallel(ra_kohm, rl_kohm)`); a lone point given as two coordinates whose arguments name x and y
+  (`viewport_point(pt.x(), pt.y())`); a number with a `UNIT_` constant (`STR.scaled(v, STR.UNIT_VOLT)`, also `given`,
+  `both_units`, `quantity`); a `MenuEntry`'s text and slot (its other fields stay named: `enabled=`, `checked=`,
+  `items=`); `_explained(STR.READOUT_INFO_..., numbers)`; `_optional(value, formatter)`; `Key(Part.X, limit.key)`
+  and `Row(node, depth)`.
 - **Layout rules** (production code only; not applied to `tests/`, `tests_qt/`, `qt_stubs.py`). There is **no
   formatter: never run `ruff format`** (it cannot do these rules); lay code out by hand and check with `ruff check`.
   - A long line is one over 120 characters. The limit is soft, especially for comments and error text, so ruff does

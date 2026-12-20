@@ -422,7 +422,7 @@ class GraphMode(EmptyMode):
         return STR.POINT_READING.format(volts=STR.volts(volts), ma=STR.milliamps(ma))
 
     def hover(self, scene_pt: QPointF) -> str | None:
-        here = self.host.view.viewport_point(x=scene_pt.x(), y=scene_pt.y())
+        here = self.host.view.viewport_point(scene_pt.x(), scene_pt.y())
         activity = self.activity()
         if activity is Activity.EDITING_VISIBILITY:
             return None
@@ -447,16 +447,16 @@ class GraphMode(EmptyMode):
         """The Graph menu item for the axes: Define until they are defined, then "Visibility..."."""
         d = self.host.doc
         if d.axes is None:
-            return [MenuEntry(text=STR.AXES_DEFINE, slot=self.start_define_axes)]
+            return [MenuEntry(STR.AXES_DEFINE, self.start_define_axes)]
 
-        return [MenuEntry(text=STR.VISIBILITY_MENU, slot=self.edit_visibility)]
+        return [MenuEntry(STR.VISIBILITY_MENU, self.edit_visibility)]
 
     def graph_menu_entries(self, add_label: MenuEntry | None = None) -> list[MenuEntry | None]:
         """The Graph menu: the axes item ("Visibility..."), then "Electrical limits...", then the label backgrounds
         (below "Add label here..." in the right-click menu, which passes it), in groups separated by lines."""
         d = self.host.doc
         groups = [group for group in (self._axes_entries(),) if group]
-        limit_entries = [MenuEntry(text=STR.LIMITS_EDIT, slot=self.edit_limits, enabled=d.axes is not None)]
+        limit_entries = [MenuEntry(STR.LIMITS_EDIT, self.edit_limits, enabled=d.axes is not None)]
         groups.append(limit_entries)
         if d.axes is not None:
             label_entries = [self._label_backgrounds_entry()]
@@ -467,14 +467,14 @@ class GraphMode(EmptyMode):
 
     def _background_entry(self, background: Background) -> MenuEntry:
         return MenuEntry(
-                text=STR.background_name(value=background.value, capital=True),
-                slot=lambda: self.set_all_label_backgrounds(background))
+                STR.background_name(value=background.value, capital=True),
+                lambda: self.set_all_label_backgrounds(background))
 
     def _label_backgrounds_entry(self) -> MenuEntry:
         """The Graph menu item with the submenu that gives every label the same background."""
         return MenuEntry(
-                text=STR.LABELS_ALL_BACKGROUNDS,
-                slot=None,
+                STR.LABELS_ALL_BACKGROUNDS,
+                None,
                 items=tuple(self._background_entry(background) for background in Background))
 
     def can_edit_labels(self) -> bool:
@@ -512,8 +512,8 @@ class GraphMode(EmptyMode):
             return None
 
         name = AXIS_POINT_NAMES[near]
-        return [MenuEntry(text=STR.AXIS_EDIT.format(name=name), slot=lambda: self._edit_axis_point(near)),
-                MenuEntry(text=STR.AXIS_SELECT_NEW.format(name=name), slot=lambda: self._select_new_axis_point(near)),
+        return [MenuEntry(STR.AXIS_EDIT.format(name=name), lambda: self._edit_axis_point(near)),
+                MenuEntry(STR.AXIS_SELECT_NEW.format(name=name), lambda: self._select_new_axis_point(near)),
                 None,
                 self._visibility_entry(section=Section.AXES, global_pos=global_pos)]
 
@@ -568,7 +568,7 @@ class GraphMode(EmptyMode):
             return self.graph_menu_entries()
 
         at = host.view.scene_point_of_global(global_pos)
-        add_label = MenuEntry(text=STR.LABEL_ADD, slot=lambda: self.add_label(at))
+        add_label = MenuEntry(STR.LABEL_ADD, lambda: self.add_label(at))
         if on_axes(
                 doc=host.doc,
                 to_viewport=host.view.viewport_point,
@@ -589,18 +589,18 @@ class GraphMode(EmptyMode):
         border, and (not for the user's own labels) "Visibility..." for the group it belongs to."""
         entries: list[MenuEntry | None] = []
         if labels.is_free(ref):
-            entries.append(MenuEntry(text=STR.LABEL_EDIT_TEXT, slot=lambda: self.edit_label_text(ref)))
-            entries.append(MenuEntry(text=STR.LABEL_REMOVE, slot=lambda: self.delete_label(ref)))
+            entries.append(MenuEntry(STR.LABEL_EDIT_TEXT, lambda: self.edit_label_text(ref)))
+            entries.append(MenuEntry(STR.LABEL_REMOVE, lambda: self.delete_label(ref)))
         current = labels.background(doc=self.host.doc, ref=ref)
         entries.append(
                 MenuEntry(
-                        text=STR.LABEL_BACKGROUND,
-                        slot=None,
+                        STR.LABEL_BACKGROUND,
+                        None,
                         items=self._label_background_entries(ref=ref, current=current)))
         entries.append(
                 MenuEntry(
-                        text=STR.LABEL_BORDER,
-                        slot=lambda: self.toggle_label_border(ref),
+                        STR.LABEL_BORDER,
+                        lambda: self.toggle_label_border(ref),
                         checked=labels.border(doc=self.host.doc, ref=ref)))
         section = self._label_section(ref)
         if section is not None:
@@ -631,13 +631,13 @@ class GraphMode(EmptyMode):
 
     def _label_background_entry(self, ref: LabelRef, background: Background, current: Background) -> MenuEntry:
         return MenuEntry(
-                text=STR.background_name(value=background.value, capital=True),
-                slot=lambda: self.set_label_background(ref=ref, background=background),
+                STR.background_name(value=background.value, capital=True),
+                lambda: self.set_label_background(ref=ref, background=background),
                 checked=background is current)
 
     def limit_menu_entries(self, limit: ElectricalLimit, global_pos: QPoint) -> list[MenuEntry | None]:
         """The menu of a limit curve / line: remove it, and "Visibility..." for the limits."""
-        return [MenuEntry(text=limit.remove_text, slot=lambda: self.remove_limit(limit)),
+        return [MenuEntry(limit.remove_text, lambda: self.remove_limit(limit)),
                 None,
                 self._visibility_entry(section=Section.LIMITS, global_pos=global_pos)]
 
@@ -651,7 +651,7 @@ class GraphMode(EmptyMode):
 
     def _visibility_entry(self, section: Section, global_pos: QPoint) -> MenuEntry:
         """The right-click item that opens the popup for one section, near the click."""
-        return MenuEntry(text=STR.VISIBILITY_MENU, slot=lambda: self.edit_visibility(section=section, near=global_pos))
+        return MenuEntry(STR.VISIBILITY_MENU, lambda: self.edit_visibility(section=section, near=global_pos))
 
     def edit_limits(self) -> None:
         """Ask for the three electrical limits in one popup (an empty box is no limit) and apply what changed: a new or
@@ -712,7 +712,7 @@ class GraphMode(EmptyMode):
                 limit.define(doc=host.doc, value=value)
                 messages.append(STR.LIMIT_MSG_SET.format(
                         description=limit.description,
-                        value=STR.scaled(number=value, unit=limit.unit)))
+                        value=STR.scaled(value, limit.unit)))
         if messages:
             host.commit(message=" ".join(messages))
 
@@ -809,10 +809,10 @@ class GraphMode(EmptyMode):
     # ---- the pointer
     def on_drag(self, pt: QPointF) -> None:
         if self.grid_tool.active:
-            self.grid_tool.on_drag(self.host.view.viewport_point(x=pt.x(), y=pt.y()))
+            self.grid_tool.on_drag(self.host.view.viewport_point(pt.x(), pt.y()))
 
     def on_click(self, pt: QPointF) -> None:
-        here = self.host.view.viewport_point(x=pt.x(), y=pt.y())
+        here = self.host.view.viewport_point(pt.x(), pt.y())
         activity = self.activity()
         if activity is Activity.EDITING_VISIBILITY:
             return
@@ -902,13 +902,11 @@ class GraphMode(EmptyMode):
         entries: list[MenuEntry | None] = []
         if (self.load_lines.operating_chosen() and not self.load_lines.operating_locked()
                 and self.load_lines.near_operating_point(here)):
-            entries += [MenuEntry(text=STR.MENU_OPERATING_REMOVE, slot=self.remove_operating_point), None]
+            entries += [MenuEntry(STR.MENU_OPERATING_REMOVE, self.remove_operating_point), None]
         entries += [
-                MenuEntry(
-                        text=STR.MENU_GRID_EDIT_VOLTAGE,
-                        slot=lambda: grid.edit_voltage(index=tick.number, kind=tick.kind)),
-                MenuEntry(text=STR.MENU_GRID_ADJUST, slot=lambda: grid.start_adjust(index=tick.number, kind=tick.kind)),
-                MenuEntry(text=STR.MENU_GRID_REMOVE, slot=lambda: grid.remove_point(index=tick.number, kind=tick.kind))]
+                MenuEntry(STR.MENU_GRID_EDIT_VOLTAGE, lambda: grid.edit_voltage(index=tick.number, kind=tick.kind)),
+                MenuEntry(STR.MENU_GRID_ADJUST, lambda: grid.start_adjust(index=tick.number, kind=tick.kind)),
+                MenuEntry(STR.MENU_GRID_REMOVE, lambda: grid.remove_point(index=tick.number, kind=tick.kind))]
         return entries
 
     def _load_line_entries(self, here: Point, global_pos: QPoint) -> list[MenuEntry | None]:
@@ -918,32 +916,30 @@ class GraphMode(EmptyMode):
         grid = self.grid_tool
         entries: list[MenuEntry | None] = []
         if tool.operating_chosen() and tool.operating_locked():
-            entries.append(MenuEntry(text=STR.MENU_OPERATING_LOCKED, slot=lambda: None, enabled=False))
+            entries.append(MenuEntry(STR.MENU_OPERATING_LOCKED, lambda: None, enabled=False))
         elif tool.operating_chosen():
-            entries.append(MenuEntry(text=STR.MENU_OPERATING_SET, slot=lambda: tool.set_operating_here(here)))
+            entries.append(MenuEntry(STR.MENU_OPERATING_SET, lambda: tool.set_operating_here(here)))
             if tool.maximum_swing_V() is not None:  # (only once the grid tangents give it)
-                entries.append(
-                        MenuEntry(text=STR.MENU_OPERATING_MAX_SWING, slot=self.set_operating_point_for_maximum_swing))
+                entries.append(MenuEntry(STR.MENU_OPERATING_MAX_SWING, self.set_operating_point_for_maximum_swing))
         if tool.operating_chosen() and not tool.operating_locked() and tool.near_operating_point(here):
             entries.append(
                     MenuEntry(
-                            text=STR.MENU_OPERATING_EDIT,
-                            slot=self.set_operating_point_by_parameters,
+                            STR.MENU_OPERATING_EDIT,
+                            self.set_operating_point_by_parameters,
                             enabled=operating_params.may_be_defined(self.host.doc.load_line)))
-            entries.append(MenuEntry(text=STR.MENU_OPERATING_REMOVE, slot=self.remove_operating_point))
+            entries.append(MenuEntry(STR.MENU_OPERATING_REMOVE, self.remove_operating_point))
         line = self.host.doc.load_line
         if line is None or not line.grid_tangents:  # (marking starts at the click; it replaces points, so only if none)
             entries.append(
                     MenuEntry(
-                            text=STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_DC),
-                            slot=lambda: self.mark_grid_tangents_at(here)))
-        entries.append(
-                MenuEntry(text=STR.MENU_GRID_ADD.format(kind=STR.LINE_KIND_DC), slot=lambda: grid.start_add(here)))
+                            STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_DC),
+                            lambda: self.mark_grid_tangents_at(here)))
+        entries.append(MenuEntry(STR.MENU_GRID_ADD.format(kind=STR.LINE_KIND_DC), lambda: grid.start_add(here)))
 
         entries.append(
                 MenuEntry(
-                        text=STR.MENU_REMOVE_LINE.format(line=STR.LINE_DC),
-                        slot=self.clear_load_line,
+                        STR.MENU_REMOVE_LINE.format(line=STR.LINE_DC),
+                        self.clear_load_line,
                         enabled=not tool.operating_locked()))
         entries.append(None)
         entries.append(self._visibility_entry(section=Section.DC, global_pos=global_pos))
@@ -955,13 +951,12 @@ class GraphMode(EmptyMode):
         tool = self.load_lines
         operating: list[MenuEntry | None] = []
         if tool.operating_chosen() and not tool.operating_locked():
-            operating.append(MenuEntry(text=STR.MENU_OPERATING_SET, slot=lambda: tool.set_operating_here(here)))
+            operating.append(MenuEntry(STR.MENU_OPERATING_SET, lambda: tool.set_operating_here(here)))
             if tool.maximum_swing_V() is not None:
-                operating.append(
-                        MenuEntry(text=STR.MENU_OPERATING_MAX_SWING, slot=self.set_operating_point_for_maximum_swing))
+                operating.append(MenuEntry(STR.MENU_OPERATING_MAX_SWING, self.set_operating_point_for_maximum_swing))
             if operating_params.may_be_defined(self.host.doc.load_line):
-                operating.append(MenuEntry(text=STR.MENU_OPERATING_EDIT, slot=self.set_operating_point_by_parameters))
-            operating.append(MenuEntry(text=STR.MENU_OPERATING_REMOVE, slot=self.remove_operating_point))
+                operating.append(MenuEntry(STR.MENU_OPERATING_EDIT, self.set_operating_point_by_parameters))
+            operating.append(MenuEntry(STR.MENU_OPERATING_REMOVE, self.remove_operating_point))
 
         return self._both_lines_entries(here=here, global_pos=global_pos, operating=operating)
 
@@ -982,27 +977,27 @@ class GraphMode(EmptyMode):
         if not line.grid_tangents:
             dc.append(
                     MenuEntry(
-                            text=STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_DC),
-                            slot=lambda: self.mark_grid_tangents_at(here)))
-        dc.append(MenuEntry(text=STR.MENU_GRID_ADD.format(kind=STR.LINE_KIND_DC), slot=lambda: grid.start_add(here)))
+                            STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_DC),
+                            lambda: self.mark_grid_tangents_at(here)))
+        dc.append(MenuEntry(STR.MENU_GRID_ADD.format(kind=STR.LINE_KIND_DC), lambda: grid.start_add(here)))
 
         if not tool.operating_locked():
-            dc.append(MenuEntry(text=STR.MENU_REMOVE_LINE.format(line=STR.LINE_DC), slot=self.clear_load_line))
+            dc.append(MenuEntry(STR.MENU_REMOVE_LINE.format(line=STR.LINE_DC), self.clear_load_line))
         ac: list[MenuEntry | None] = []
 
         if line.ac_load is None:
-            ac.append(MenuEntry(text=STR.MENU_AC_LOAD, slot=self.set_ac_load_line))
+            ac.append(MenuEntry(STR.MENU_AC_LOAD, self.set_ac_load_line))
         else:
             if not tool.ac_tangents():
                 ac.append(
                         MenuEntry(
-                                text=STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_AC),
-                                slot=lambda: self.mark_ac_grid_tangents_at(here)))
+                                STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_AC),
+                                lambda: self.mark_ac_grid_tangents_at(here)))
             ac.append(
                     MenuEntry(
-                            text=STR.MENU_GRID_ADD.format(kind=STR.LINE_KIND_AC),
-                            slot=lambda: grid.start_add(here=here, kind=LineKind.AC)))
-            ac.append(MenuEntry(text=STR.MENU_REMOVE_LINE.format(line=STR.LINE_AC), slot=self.remove_ac_load_line))
+                            STR.MENU_GRID_ADD.format(kind=STR.LINE_KIND_AC),
+                            lambda: grid.start_add(here=here, kind=LineKind.AC)))
+            ac.append(MenuEntry(STR.MENU_REMOVE_LINE.format(line=STR.LINE_AC), self.remove_ac_load_line))
 
         entries: list[MenuEntry | None] = []
         for group in (operating, dc, ac, [self._visibility_entry(section=Section.LOAD_LINES, global_pos=global_pos)]):
@@ -1019,13 +1014,13 @@ class GraphMode(EmptyMode):
         if not self.load_lines.ac_tangents():  # (marking replaces points, so only if none)
             entries.append(
                     MenuEntry(
-                            text=STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_AC),
-                            slot=lambda: self.mark_ac_grid_tangents_at(here)))
+                            STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_AC),
+                            lambda: self.mark_ac_grid_tangents_at(here)))
         entries.append(
                 MenuEntry(
-                        text=STR.MENU_GRID_ADD.format(kind=STR.LINE_KIND_AC),
-                        slot=lambda: grid.start_add(here=here, kind=LineKind.AC)))
-        entries.append(MenuEntry(text=STR.MENU_REMOVE_LINE.format(line=STR.LINE_AC), slot=self.remove_ac_load_line))
+                        STR.MENU_GRID_ADD.format(kind=STR.LINE_KIND_AC),
+                        lambda: grid.start_add(here=here, kind=LineKind.AC)))
+        entries.append(MenuEntry(STR.MENU_REMOVE_LINE.format(line=STR.LINE_AC), self.remove_ac_load_line))
         entries.append(None)
         entries.append(self._visibility_entry(section=Section.AC, global_pos=global_pos))
         return entries

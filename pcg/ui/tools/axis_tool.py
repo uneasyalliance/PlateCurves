@@ -568,7 +568,7 @@ class AxisTool:
         radius of the blue circle shown at a point (NEAR_RADIUS screen pixels, whatever the zoom)."""
         axes = self.host.doc.axes
         assert axes is not None
-        points = {name: self.view.viewport_point(x=x, y=y) for name, (x, y) in axes.axis_points().items()}
+        points = {name: self.view.viewport_point(x, y) for name, (x, y) in axes.axis_points().items()}
         return nearest_axis_point(
                 points=points,
                 x=here[0],
@@ -670,6 +670,6 @@ class AxisTool:
         When picking, or without axes, the circle is taken away."""
         host = self.host
         if self._active is None and host.doc.axes is not None and host.image is not None:
-            self.set_near(self._point_at(self.view.viewport_point(x=scene_pt.x(), y=scene_pt.y())))
+            self.set_near(self._point_at(self.view.viewport_point(scene_pt.x(), scene_pt.y())))
         else:
             self.set_near(None)

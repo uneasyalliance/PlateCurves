@@ -233,8 +233,8 @@ class GridTool:
                 cx, cy = axes.to_image(volts=point.plate_V, ma=line.current_at(point.plate_V))
                 ux, uy = tangent_direction(axes=axes, slope_mA_per_V=point.slope_mA_per_V)
                 view = self.host.view
-                x1, y1 = view.viewport_point(x=cx - ux * half, y=cy - uy * half)
-                x2, y2 = view.viewport_point(x=cx + ux * half, y=cy + uy * half)
+                x1, y1 = view.viewport_point(cx - ux * half, cy - uy * half)
+                x2, y2 = view.viewport_point(cx + ux * half, cy + uy * half)
                 distance = point_segment_distance(point=here, start=(x1, y1), end=(x2, y2))
                 if distance <= GRID_HIT_PIXELS and (best is None or distance < best.distance):
                     best = NearestHit(distance=distance, tangent=TangentHit(kind=line.kind, number=index))
@@ -693,7 +693,7 @@ class GridTool:
                 parent=self.host,
                 title=STR.GRID_POPUP_TITLE,
                 fields=[NumberField(label=STR.GRID_VOLTAGE_FIELD.format(unit=STR.UNIT_VOLT), text=default)],
-                near=self.host.view.global_point(x=x, y=y),
+                near=self.host.view.global_point(x, y),
                 clearance=GRID_POPUP_CLEARANCE,
                 check=problem,
                 extra_button=extra_button)

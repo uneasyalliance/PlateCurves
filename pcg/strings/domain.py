@@ -180,19 +180,19 @@ def quantity(number: float | str, unit: str) -> str:
 
 
 def volts(number: float) -> str:
-    return scaled(number=number, unit=UNIT_VOLT)
+    return scaled(number, UNIT_VOLT)
 
 
 def milliamps(number: float) -> str:
-    return scaled(number=number, unit=UNIT_MILLIAMP)
+    return scaled(number, UNIT_MILLIAMP)
 
 
 def watts(number: float) -> str:
-    return scaled(number=number, unit=UNIT_WATT)
+    return scaled(number, UNIT_WATT)
 
 
 def kilohms(number: float) -> str:
-    return scaled(number=number, unit=UNIT_KILOHM)
+    return scaled(number, UNIT_KILOHM)
 
 
 def significant(number: float) -> str:
@@ -219,19 +219,19 @@ def scaled(number: float, unit: str) -> str:
     zero) is as given."""
     rounded = float(format(number, ".3g"))
     steps, shown = _ladder_step(rounded=rounded, unit=unit)
-    return quantity(number=significant(rounded / 1000 ** steps), unit=shown)
+    return quantity(significant(rounded / 1000 ** steps), shown)
 
 
 def given(number: float, unit: str) -> str:
     """A calculated number in the unit it was calculated in (3 significant figures): the operands of a formula."""
-    return quantity(number=significant(number), unit=unit)
+    return quantity(significant(number), unit)
 
 
 def both_units(number: float, unit: str) -> str:
     """A calculated number as in a formula's result: in the unit it was calculated in and, if another unit shows it
     better, that too: "0.375 kohm (375 ohm)"."""
-    same = given(number=number, unit=unit)
-    better = scaled(number=number, unit=unit)
+    same = given(number, unit)
+    better = scaled(number, unit)
     if better == same:
         return same
 
@@ -250,7 +250,7 @@ def gain(ratio: float) -> str:
 def percent(fraction: float) -> str:
     """A part (0.0052 is 0.52 %) as a percentage with two significant figures, without an exponent: 0.52 %, 12 %."""
     rounded = _Decimal(format(100 * fraction, ".2g"))
-    return quantity(number="0" if rounded == 0 else format(rounded, "f"), unit=UNIT_PERCENT)
+    return quantity("0" if rounded == 0 else format(rounded, "f"), UNIT_PERCENT)
 
 
 def exact(number: float) -> str:

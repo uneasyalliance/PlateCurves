@@ -117,10 +117,10 @@ class Group:
 def _limit_leaves(limit: ElectricalLimit, doc: Document) -> tuple[Leaf, Leaf]:
     """A limit is one item (its line or curve), with its label below it."""
     defined = limit.defined(doc) is not None
-    line = Key(part=Part.LIMIT_LINE, limit=limit.key)
+    line = Key(Part.LIMIT_LINE, limit.key)
     return (Leaf(key=line, text=limit.description, settable=defined),
             Leaf(
-                    key=Key(part=Part.LIMIT_LABEL, limit=limit.key),
+                    key=Key(Part.LIMIT_LABEL, limit.key),
                     text=STR.LABEL_NAME_FREE,
                     settable=defined,
                     needs=(line,),
@@ -193,7 +193,7 @@ class Row(NamedTuple):
 
 def rows(tree: Group) -> list[Row]:
     """The lines of the popup, top to bottom."""
-    result = [Row(node=tree, depth=0)]
+    result = [Row(tree, 0)]
     _add_rows(group=tree, depth=0, result=result)
     return result
 
@@ -202,10 +202,10 @@ def _add_rows(group: Group, depth: int, result: list[Row]) -> None:
     """The rows of what is in `group` (which is at `depth`), the groups in it with their own."""
     for child in group.children:
         if isinstance(child, Group):
-            result.append(Row(node=child, depth=depth + 1))
+            result.append(Row(child, depth + 1))
             _add_rows(group=child, depth=depth + 1, result=result)
         else:
-            result.append(Row(node=child, depth=depth + 1 + child.indent))
+            result.append(Row(child, depth + 1 + child.indent))
 
 
 def leaves(node: Leaf | Group) -> list[Leaf]:
@@ -227,9 +227,9 @@ def _read(doc: Document) -> dict[Key, bool]:
     for limit in ELECTRICAL_LIMITS:
         defined = limit.defined(doc)
         if defined is not None:  # (a hidden limit forgets its label's setting: the label comes back with it)
-            states[Key(part=Part.LIMIT_LINE, limit=limit.key)] = defined.display.visibility.element_shown()
+            states[Key(Part.LIMIT_LINE, limit.key)] = defined.display.visibility.element_shown()
             label_shown = defined.display.visibility is not Visibility.LABEL_HIDDEN
-            states[Key(part=Part.LIMIT_LABEL, limit=limit.key)] = label_shown
+            states[Key(Part.LIMIT_LABEL, limit.key)] = label_shown
     line = doc.load_line
     if line is not None:
         states.update({KEY_LOAD_LINE: line.line_visible,
@@ -311,9 +311,9 @@ class VisibilityModel:
             if defined is None:
                 continue
 
-            if not s[Key(part=Part.LIMIT_LINE, limit=limit.key)]:
+            if not s[Key(Part.LIMIT_LINE, limit.key)]:
                 visibility = Visibility.HIDDEN
-            elif s[Key(part=Part.LIMIT_LABEL, limit=limit.key)]:
+            elif s[Key(Part.LIMIT_LABEL, limit.key)]:
                 visibility = Visibility.SHOWN
             else:
                 visibility = Visibility.LABEL_HIDDEN
