@@ -304,6 +304,7 @@ assert len(using_windows) == 1, using_windows
 guide_view = using_windows[0].findChild(QTextBrowser)
 assert guide_view is not None and "Getting started" in guide_view.toPlainText(), "the guide's text is shown"
 assert "{" not in guide_view.toPlainText(), "no token is left in the shown guide"
+assert "background-color" in guide_view.styleSheet(), "the guide has its own colors (light or dark mode)"
 assert guide_view.document().firstBlock().blockFormat().headingLevel() == 1, "the first line is a heading"
 using_windows[0].close()
 settle()

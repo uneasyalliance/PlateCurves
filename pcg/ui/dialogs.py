@@ -25,7 +25,7 @@ from collections.abc import Callable, Sequence
 from typing import NamedTuple
 
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QFontDatabase, QImage, QPixmap, QValidator
+from PySide6.QtGui import QFontDatabase, QImage, QPalette, QPixmap, QValidator
 from PySide6.QtWidgets import (
         QApplication,
         QButtonGroup,
@@ -50,7 +50,7 @@ from ..core.aliases import Rect
 from ..core.constants import WINDOW_FRAME_HEIGHT
 from ..core.geometry import popup_position, entered_number_allowed
 from ..presentation.help_text import HelpHeading, HelpRow
-from .style import HINT_STYLE, WARNING_STYLE
+from .style import GUIDE_DARK_STYLE, GUIDE_LIGHT_STYLE, HINT_STYLE, WARNING_STYLE
 
 
 CHOICE_PICTURE_WIDTH = 640  # screen pixels: the most the picture in ask_choice takes
@@ -764,15 +764,21 @@ def show_text(parent: QWidget, title: str, text: str) -> None:
     dialog.show()
 
 
+DARK_LIGHTNESS = 128  # a window color darker than this (0 black to 255 white) means the system is in dark mode
+
+
 def show_markdown(parent: QWidget, title: str, text: str) -> None:
     """A window with Markdown text shown formatted (headings, lists, links...), not modal; Esc (or Close) closes it.
-    A link to the web opens in the browser."""
+    A link to the web opens in the browser. It is dark text on a pale blue-gray, or white on black when the system is in
+    dark mode (see `style.GUIDE_*_STYLE`)."""
     dialog = QDialog(parent)
     dialog.setWindowTitle(title)
     dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
 
     view = QTextBrowser()
     view.setOpenExternalLinks(True)
+    dark = view.palette().color(QPalette.ColorRole.Window).lightness() < DARK_LIGHTNESS  # (the system is in dark mode)
+    view.setStyleSheet(GUIDE_DARK_STYLE if dark else GUIDE_LIGHT_STYLE)
     view.setMarkdown(text)
 
     buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)

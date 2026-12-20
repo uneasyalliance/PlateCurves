@@ -97,6 +97,8 @@ Z_GUIDE = 4  # guide lines while picking a point
 Z_MARKER = 5  # the circle with cross-hairs at a picked point
 
 HINT_STYLE = f"color: {HINT_COLOR.name()};"  # style sheet of the range hints beside a popup's boxes
+GUIDE_LIGHT_STYLE = "QTextBrowser { background-color: #f2f6fa; color: #222222; }"  # the user guide: pale blue-gray
+GUIDE_DARK_STYLE = "QTextBrowser { background-color: #000000; color: #ffffff; }"  # ... and white on black in dark mode
 WARNING_STYLE = f"color: {WARNING_COLOR.name()};"  # style sheet of the red warning in a popup and in the status bar
 
 
