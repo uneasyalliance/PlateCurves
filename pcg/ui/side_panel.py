@@ -95,7 +95,7 @@ class _ShowHideWatcher(QObject):
     """Calls `on_change` when the widget it is installed on is shown or hidden."""
 
     def __init__(self, on_change: Callable[[], None]) -> None:
-        super().__init__()
+        super().__init__()  # RI#23 TBD: no Qt parent (kept alive by the side panel that holds it)
         self._on_change = on_change
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
@@ -149,7 +149,9 @@ class SidePanel(QWidget):
         self._instructions.addStretch(1)
 
         self._outer = outer
-        self._sections = [_section("readout", readout_body), _section("instructions", self._instructions_body)]
+        self._sections = [
+                _section(name="readout", body=readout_body),
+                _section(name="instructions", body=self._instructions_body)]
         outer.addWidget(self._sections[0], 1)  # (the readout takes all the room the instructions don't need)
         outer.addWidget(self._sections[1], 0)
 
@@ -187,7 +189,7 @@ class SidePanel(QWidget):
         if groups == self._groups and info == self._info and warned == self._warned:
             return
 
-        same_rows = self._same_rows(groups, info)
+        same_rows = self._same_rows(groups=groups, info=info)
         self._groups = [Group(heading=group.heading, rows=list(group.rows)) for group in groups]
         self._info = dict(info)
         self._warned = warned
@@ -256,7 +258,7 @@ class SidePanel(QWidget):
 
                 rows_layout.addLayout(row)
                 labels = RowLabels(name=name_label, value=value_label)
-                self._paint(labels, name in warned)
+                self._paint(labels=labels, warned=name in warned)
                 cells.append(labels)
             stack.addWidget(table)
             layout.addWidget(group)
@@ -270,7 +272,8 @@ class SidePanel(QWidget):
         def shape(these: Groups, explained: Info) -> list[tuple[str, list[tuple[str, bool]]]]:
             return [(heading, [(name, name in explained) for name, _ in rows]) for heading, rows in these]
 
-        return bool(self._tables) and shape(groups, info) == shape(self._groups, self._info)
+        return (bool(self._tables)
+                and shape(these=groups, explained=info) == shape(these=self._groups, explained=self._info))
 
     def _update_in_place(self) -> None:
         """Put the new values and explanations into the labels and icons that are there."""
@@ -279,7 +282,7 @@ class SidePanel(QWidget):
             for (name, value), labels in zip(rows, table.rows):
                 if labels.value.text() != value:
                     labels.value.setText(value)
-                self._paint(labels, name in self._warned)
+                self._paint(labels=labels, warned=name in self._warned)
                 if name in self._info:
                     next(icons).text = self._info[name]
 

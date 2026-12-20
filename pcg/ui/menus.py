@@ -136,6 +136,7 @@ class AppMenus:
             self._open_acts.append(open_act)
 
         self._recent_menu = file_menu.addMenu(STR.MENU_OPEN_RECENT)
+        self._busy = False  # grid tangents are being marked (RI#16: Open Recent stays off then, and while it is empty)
         self._save_act = self._add(
                 menu=file_menu,
                 text=STR.MENU_SAVE,
@@ -296,7 +297,7 @@ class AppMenus:
         windows = list(self.window.windows)
         texts = window_item_texts([win.window_name() for win in windows])
         for win, text in zip(windows, texts):
-            act = QAction(text.replace("&", "&&"), self.window)
+            act = QAction(text.replace("&", "&&"), menu)  # RI#14: owned by the menu, so clear() deletes it
             act.setCheckable(True)
             act.setChecked(win is self.window)
             act.triggered.connect(lambda _checked=False, target=win: target.bring_forward())
@@ -307,17 +308,17 @@ class AppMenus:
         w = self.window
         self._recent_menu.clear()
         for p in paths:
-            act = QAction(os.path.basename(p).replace("&", "&&"), w)
+            act = QAction(os.path.basename(p).replace("&", "&&"), self._recent_menu)  # RI#14: clear() deletes it
             act.setStatusTip(p)
             act.setToolTip(p)
             act.triggered.connect(lambda _checked=False, path=p: w.open_recent(path))
             self._recent_menu.addAction(act)
         if paths:
             self._recent_menu.addSeparator()
-            clear_act = QAction(STR.MENU_CLEAR_RECENT, w)
+            clear_act = QAction(STR.MENU_CLEAR_RECENT, self._recent_menu)  # RI#14
             clear_act.triggered.connect(lambda _checked=False: w.clear_recent())
             self._recent_menu.addAction(clear_act)
-        self._recent_menu.setEnabled(bool(paths))
+        self._update_recent_enabled()
 
     def update(
             self,
@@ -374,8 +375,14 @@ class AppMenus:
         """While grid tangents are marked only Quit is left in the File menu, and the Graph menu is off."""
         for act in self._open_acts:
             act.setEnabled(not busy)
-        self._recent_menu.menuAction().setEnabled(not busy)
+        self._busy = busy
+        self._update_recent_enabled()
         self._graph_menu.menuAction().setEnabled(not busy)
+
+    def _update_recent_enabled(self) -> None:
+        """RI#16: Open Recent is on when it has files and grid tangents are not being marked. (Its item in the File
+        menu is the menu's action, which is what is turned on and off; the menu itself stays enabled.)"""
+        self._recent_menu.menuAction().setEnabled(not self._busy and bool(self._recent_menu.actions()))
 
     def _fill_graph_menu(self, entries: list[MenuEntry | None]) -> None:
         menu = self._graph_menu

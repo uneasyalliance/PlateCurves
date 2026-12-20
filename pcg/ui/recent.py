@@ -50,6 +50,7 @@ class RecentFiles:
         self._save()
 
     def remove(self, path: str) -> None:
+        path = os.path.abspath(path)  # RI#16: as `add` stores it
         self.paths = [p for p in self.paths if p != path]
         self._save()
 

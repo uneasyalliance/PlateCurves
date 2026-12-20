@@ -84,6 +84,7 @@ def make_window(mode_id=S.GRAPH, axes=cal, **doc_kw):
     w.scene = types.SimpleNamespace(clear=lambda: None, setSceneRect=lambda r: None)
     w.view = types.SimpleNamespace(
         hide_tip=lambda: f.calls.append("hide_tip"),
+        stop_animation=lambda: f.calls.append("stop_animation"),
         show_tip=lambda **k: f.calls.append(("tip", k["text"])),
         viewport_point=lambda x, y: (x, y), viewport_extent=lambda: (900, 600),
         viewport_point_of_global=lambda pos: (-1000, -1000),
@@ -352,7 +353,7 @@ w = make_window(S.GRAPH, modified=False, title_name="g.png")
 w._maybe_save = lambda: True
 w.close_file()
 assert w.mode_id == S.EMPTY and w.doc == Document() and w.image is None and w.f.status[-1] == STR.MSG_EMPTY
-assert ("cancel", None) in w.f.calls and "forget" in w.f.calls
+assert ("cancel", None) in w.f.calls and "forget" in w.f.calls and "stop_animation" in w.f.calls  # (RI#15)
 w = make_window(S.EMPTY, axes=None)
 w.close_file()  # nothing open: nothing happens
 assert w.f.status == []
@@ -360,6 +361,40 @@ w = make_window(S.GRAPH)
 w._maybe_save = lambda: False
 w.close_file()
 assert w.mode_id == S.GRAPH
+
+
+# RI#12: closing the window drops a session in progress only on the way out: before saving and when it closes, not
+# when the answer is Cancel
+class Event:
+    def __init__(self):
+        self.result = None
+
+    def accept(self):
+        self.result = "accepted"
+
+    def ignore(self):
+        self.result = "ignored"
+
+
+for answer, saved_ok, expected_resets, expected in (
+        (Btn.Cancel, False, [], "ignored"),
+        (Btn.Discard, False, ["reset"], "accepted"),
+        (Btn.Save, True, ["reset", "save", "reset"], "accepted"),
+        (Btn.Save, False, ["reset", "save"], "ignored")):  # (the save failed: the window stays, the session is gone)
+    w = make_window(S.GRAPH, modified=True)
+    happened = []
+    w.mode.reset = lambda: happened.append("reset")
+    w.save = lambda ok=saved_ok: happened.append("save") or setattr(w.doc, "modified", not ok)
+    QMessageBox.question = staticmethod(lambda *a, answer=answer, **k: answer)
+    event = Event()
+    w.closeEvent(event)
+    assert (happened, event.result) == (expected_resets, expected), (answer, happened, event.result)
+w = make_window(S.GRAPH, modified=False)  # nothing to save: the session is dropped and the window closes
+happened = []
+w.mode.reset = lambda: happened.append("reset")
+event = Event()
+w.closeEvent(event)
+assert (happened, event.result) == (["reset"], "accepted")
 print("close: ok")
 
 # ================================================================ the hint for what to do next
@@ -437,6 +472,7 @@ class Menu:
     def addSeparator(self): self.items.append("--")
     def isEmpty(self): return not self.items
     def exec(self, pos): pass
+    def deleteLater(self): self.deleted = True  # (RI#14)
 
 
 mw.QMenu = Menu

@@ -786,6 +786,7 @@ assert win.menus._save_template_act.isEnabled()
 print("save template: ok")
 
 win2 = main_window.MainWindow()
+assert win2.recent is win.recent  # RI#16: one list of recent files for all the windows
 win2.show()
 win2.open_file(TEMPLATE_FILE, template_path)
 settle()

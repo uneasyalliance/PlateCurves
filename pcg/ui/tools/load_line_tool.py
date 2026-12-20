@@ -156,7 +156,7 @@ class LoadLineTool:
         NEAR_LINE_PIXELS of the part of it that is drawn (the part inside the plot rectangle; a hidden line is not there
         to point at). Where both do, the one that is nearer, or both when neither is nearer by SAME_PLACE_PIXELS. So
         the result is empty, the DC line, the AC line, or the DC and the AC line."""
-        distances = {kind: self._distance_to(kind, here) for kind in (LineKind.DC, LineKind.AC)}
+        distances = {kind: self._distance_to(kind=kind, here=here) for kind in (LineKind.DC, LineKind.AC)}
         near = {kind: distance for kind, distance in distances.items() if distance is not None
                 and distance <= NEAR_LINE_PIXELS}
         if len(near) < 2:
@@ -187,7 +187,7 @@ class LoadLineTool:
         if line is None:
             return None
 
-        return self.snapped_on(tangent_lines(line)[0], here)
+        return self.snapped_on(line=tangent_lines(line)[0], here=here)
 
     def snapped_on(self, line: TangentLine, here: Point) -> float | None:
         """The plate voltage of the point of the visible part of this line (the DC or the AC load line) nearest to
@@ -199,6 +199,14 @@ class LoadLineTool:
         fraction = segment_fraction(point=here, start=ends[0], end=ends[1])
         return line.volts_at_fraction(axes=axes, fraction=fraction)
 
+    def _on_dot(self, here: Point, line: LoadLine, plate_V: float) -> bool:
+        """RI#22: True if the viewport position `here` is within OPERATING_HIT_PIXELS (across and up or down) of where
+        the operating point's dot is drawn at `plate_V` on `line` (the one test of both hit tests below)."""
+        axes = self.host.doc.axes
+        assert axes is not None
+        dot = self.host.view.viewport_point(*axes.to_image(volts=plate_V, ma=line.current_at(plate_V)))
+        return abs(here[0] - dot[0]) <= OPERATING_HIT_PIXELS and abs(here[1] - dot[1]) <= OPERATING_HIT_PIXELS
+
     def near_operating_point(self, here: Point) -> bool:
         """True if the viewport position `here` is within OPERATING_HIT_PIXELS of the operating point's dot."""
         line, axes = self._line(), self.host.doc.axes
@@ -206,8 +214,7 @@ class LoadLineTool:
         if line is None or plate_V is None or axes is None or not line.operating_point_visible:
             return False
 
-        dot = self.host.view.viewport_point(*axes.to_image(volts=plate_V, ma=line.current_at(plate_V)))
-        return abs(here[0] - dot[0]) <= OPERATING_HIT_PIXELS and abs(here[1] - dot[1]) <= OPERATING_HIT_PIXELS
+        return self._on_dot(here=here, line=line, plate_V=plate_V)  # RI#22
 
     def on_operating_point(self, here: Point) -> bool:
         """True if the viewport position `here` is on the operating point's dot (see near_operating_point), or, with
@@ -225,8 +232,7 @@ class LoadLineTool:
         if axes is None or plate_V is None:
             return False
 
-        dot = self.host.view.viewport_point(*axes.to_image(volts=plate_V, ma=line.current_at(plate_V)))
-        return abs(here[0] - dot[0]) <= OPERATING_HIT_PIXELS and abs(here[1] - dot[1]) <= OPERATING_HIT_PIXELS
+        return self._on_dot(here=here, line=line, plate_V=plate_V)  # RI#22
 
     def operating_tooltip(self, here: Point) -> str | None:
         """The readout shown while the pointer is on the operating point's dot (None elsewhere)."""
@@ -235,7 +241,7 @@ class LoadLineTool:
         if line is None or plate_V is None or axes is None or not self.near_operating_point(here):
             return None
 
-        grid_V = operating_params.grid_bias_at(line, plate_V)
+        grid_V = operating_params.grid_bias_at(line=line, plate_V=plate_V)
         if grid_V is None and line.has_cathode_resistor():
             grid_V = -line.rk_kohm * line.current_at(plate_V)
         text = STR.OPERATING_TOOLTIP.format(reading=line.text(plate_V=plate_V))
@@ -298,7 +304,7 @@ class LoadLineTool:
     def _plate_V_too_low(self, plate_V: float) -> bool:
         """True (after saying why in a notice) if the operating point can't go at this plate voltage: its grid voltage
         would not be negative."""
-        if not operating_params.plate_V_too_low(self._line(), plate_V):
+        if not operating_params.plate_V_too_low(line=self._line(), plate_V=plate_V):
             return False
 
         show_notice(parent=self.host, title=STR.GRID_POPUP_TITLE, message=STR.OPERATING_GRID_NEGATIVE)
@@ -320,13 +326,13 @@ class LoadLineTool:
         if plate_V is None:
             return None
 
-        return operating_params.allowed_plate_V(line, plate_V)
+        return operating_params.allowed_plate_V(line=line, plate_V=plate_V)
 
     def set_operating_for_maximum_swing(self) -> None:
         """Put the operating point where the swing is largest (the same as choosing it there)."""
         plate_V = self.maximum_swing_V()
         if plate_V is not None:
-            self.set_operating_point(plate_V, message=STR.OPERATING_MSG_MAX_SWING)
+            self.set_operating_point(plate_V=plate_V, message=STR.OPERATING_MSG_MAX_SWING)
 
     def distortion_available(self) -> bool:
         """True if the distortion can be estimated (the grid tangents of the dynamic line, and the operating point)."""
@@ -345,7 +351,7 @@ class LoadLineTool:
                 title=STR.DIST_TITLE,
                 note=STR.DIST_NOTE,
                 start=doc.distortion_level,
-                describe=lambda level: distortion_data.level_boxes(distortion_estimate(doc, level=level)))
+                describe=lambda level: distortion_data.level_boxes(distortion_estimate(doc=doc, level=level)))
         if answer is None or answer.level == doc.distortion_level:
             return
 
@@ -388,14 +394,14 @@ class LoadLineTool:
             if operating_params.plate_V_for(line=line, parameter=item.parameter, value=value) is not None:
                 return None
 
-            span = operating_params.value_range(line, item.parameter)
+            span = operating_params.value_range(line=line, parameter=item.parameter)
             assert span is not None
-            return STR.OPERATING_PARAM_OUTSIDE.format(range=self._range_hint(span, item.show))
+            return STR.OPERATING_PARAM_OUTSIDE.format(range=self._range_hint(span=span, show=item.show))
 
         def results(index: int, value: float) -> list[str]:
             """What every box would show if box `index` had this value."""
             plate_V = operating_params.plate_V_for(line=line, parameter=parameters[index].parameter, value=value)
-            grid_V = None if plate_V is None else operating_params.grid_bias_at(line, plate_V)
+            grid_V = None if plate_V is None else operating_params.grid_bias_at(line=line, plate_V=plate_V)
             if plate_V is None or grid_V is None:
                 return [field.start for field in fields]
 
@@ -406,7 +412,7 @@ class LoadLineTool:
 
         present = None
         if line.operating_point_plate_V is not None:
-            present = small_signal(line, line.operating_point_plate_V)
+            present = small_signal(line=line, plate_V=line.operating_point_plate_V)
 
         parameters = [
                 OperatingParameter(
@@ -429,10 +435,10 @@ class LoadLineTool:
                         present=None if present is None else present.grid_bias_V)]
         fields = []
         for item in parameters:
-            span = operating_params.value_range(line, item.parameter)
+            span = operating_params.value_range(line=line, parameter=item.parameter)
             hint = ""
             if span is not None:
-                hint = self._range_hint(span, item.show)
+                hint = self._range_hint(span=span, show=item.show)
 
             start = ""
             if item.present is not None:
@@ -474,7 +480,7 @@ class LoadLineTool:
         negative."""
         plate_V = self.snapped(here)
         if plate_V is not None:
-            self._set_preview(operating_params.allowed_plate_V(self._line(), plate_V))
+            self._set_preview(operating_params.allowed_plate_V(line=self._line(), plate_V=plate_V))
 
     def finish_drag(self) -> None:
         """The button was released: the point stays where the dot is."""

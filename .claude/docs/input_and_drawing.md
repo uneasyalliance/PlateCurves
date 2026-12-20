@@ -1,6 +1,6 @@
 # Input behavior (native feel on macOS, Linux, Windows)
 - Wheel / trackpad swipe: scroll. Shift+wheel: horizontal. Ctrl+wheel (Cmd on macOS) and
-  trackpad pinch: zoom (Space+wheel: turns the tangent gauge in a grid voltage tangent session; with Shift ten times as fast), limited to 1/4 to 10 times the baseline size. Arrow keys / Page keys
+  trackpad pinch: zoom (one pinch event shrinks by `PINCH_MIN_FACTOR` at most, RI#13; Space+wheel: turns the tangent gauge in a grid voltage tangent session; with Shift ten times as fast), limited to 1/4 to 10 times the baseline size. Arrow keys / Page keys
   scroll (except during a grid tangent session). Pan by grabbing only with Space+drag; dragging without Space does
   not pan. Qt maps the Mac Cmd key to `ControlModifier` (physical Ctrl is `MetaModifier`).
 - A plain click picks points while a multi-step operation (defining axes) asks for them.

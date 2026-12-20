@@ -330,9 +330,12 @@ pointer(h2, 40, 30)
 h2.mode.on_click(PF(40, 30))
 assert h2.doc.load_line.current_at(5.0) == 5.0 and 0 <= h2.doc.load_line.operating_point_plate_V <= 400
 
-# deleting the line ends picking and takes the point away
+# while the point is picked the mode refuses to delete the line (RI#10: as the menu does); the tool itself, deleting
+# the line, ends picking and takes the point away
 mode.select_operating_point()
 mode.clear_load_line()
+assert tool.picking and h.doc.load_line is not None
+tool.clear()
 assert not tool.picking and h.doc.load_line is None and h.picking_calls[-1] == (False, False)
 mode.select_operating_point()  # no line: nothing to pick on
 assert not tool.picking

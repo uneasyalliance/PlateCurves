@@ -63,7 +63,9 @@ def normalize(theta: float) -> float:
 
 
 def graph_angle(axes: AxisCalibration, theta: float) -> float:
-    """The angle of the line from the volts axis toward the milliamps axis, in the axes' own frame, in (-90, 90]."""
+    """The angle of the line from the volts axis toward the milliamps axis, in the axes' own frame, in (-90, 90].
+    RI#21: projecting on the two axis directions is right because the axes are always at right angles (they are one
+    angle, `angle_deg`, not two; there is no skew), so this and `from_graph_angle` undo each other."""
     (ux, uy), (vx, vy) = axes.directions()
     dx, dy = math.cos(math.radians(theta)), math.sin(math.radians(theta))
     return normalize(math.degrees(math.atan2(dx * vx + dy * vy, dx * ux + dy * uy)))
@@ -78,28 +80,30 @@ def from_graph_angle(axes: AxisCalibration, phi: float) -> float:
 
 def clamp(axes: AxisCalibration, theta: float) -> float:
     """`theta`, turned back if needed so that the line stays within GAUGE_LIMIT degrees of the volts axis."""
-    phi = graph_angle(axes, theta)
+    phi = graph_angle(axes=axes, theta=theta)
     if abs(phi) <= GAUGE_LIMIT:
         return normalize(theta)
 
-    return from_graph_angle(axes, math.copysign(GAUGE_LIMIT, phi))
+    return from_graph_angle(axes=axes, phi=math.copysign(GAUGE_LIMIT, phi))
 
 
 def _scales(axes: AxisCalibration) -> Point:
     """Screen pixels per volt and per milliamp along the two axes (signed)."""
+    # RI#21: axes are validated (`AxisCalibration.validate`): different values at the two ends and lengths above zero
+    assert axes.x1_V != axes.x0_V and axes.y1_mA != axes.y0_mA and axes.x_len_px != 0 and axes.y_len_px != 0
     return axes.x_len_px / (axes.x1_V - axes.x0_V), axes.y_len_px / (axes.y1_mA - axes.y0_mA)
 
 
 def slope_of(axes: AxisCalibration, theta: float) -> float:
     """The slope, in milliamps per volt, of a line at picture angle `theta` (which must be within the limit)."""
     kx, ky = _scales(axes)
-    return math.tan(math.radians(graph_angle(axes, theta))) * kx / ky
+    return math.tan(math.radians(graph_angle(axes=axes, theta=theta))) * kx / ky
 
 
 def theta_of(axes: AxisCalibration, slope_ma_per_v: float) -> float:
     """The picture angle of a line with this slope in milliamps per volt."""
     kx, ky = _scales(axes)
-    return clamp(axes, from_graph_angle(axes, math.degrees(math.atan(slope_ma_per_v * ky / kx))))
+    return clamp(axes=axes, theta=from_graph_angle(axes=axes, phi=math.degrees(math.atan(slope_ma_per_v * ky / kx))))
 
 
 def perpendicular(direction: Point) -> float:

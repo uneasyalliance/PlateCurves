@@ -105,6 +105,9 @@ class ElementDisplay:
 
     @classmethod
     def from_dict(cls, data: JsonDict) -> ElementDisplay:
+        # RI#23: `data` is never None: it is the element's own saved object (a limit, the AC load line), which the
+        # callers have found present (null there means the element is not defined). Placement.from_dict and
+        # LabelDisplay.from_dict take None because a label's placement may be left out of a file.
         return cls(
                 visibility=Visibility(data.get("visibility", Visibility.SHOWN.value)),
                 label=Placement.from_dict(data.get("label")))
@@ -132,4 +135,5 @@ class LabelDisplay:
         if data is None:
             return cls()
 
+        # RI#23 TBD: `visible` is taken as it is, without bool(...) (validation has checked it is true or false)
         return cls(visible=data.get("visible", True), placement=Placement.from_dict(data))

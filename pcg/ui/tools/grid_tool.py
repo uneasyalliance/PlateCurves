@@ -233,8 +233,8 @@ class GridTool:
                 cx, cy = axes.to_image(volts=point.plate_V, ma=line.current_at(point.plate_V))
                 ux, uy = tangent_direction(axes=axes, slope_mA_per_V=point.slope_mA_per_V)
                 view = self.host.view
-                x1, y1 = view.viewport_point(cx - ux * half, cy - uy * half)
-                x2, y2 = view.viewport_point(cx + ux * half, cy + uy * half)
+                x1, y1 = view.viewport_point(x=cx - ux * half, y=cy - uy * half)
+                x2, y2 = view.viewport_point(x=cx + ux * half, y=cy + uy * half)
                 distance = point_segment_distance(point=here, start=(x1, y1), end=(x2, y2))
                 if distance <= GRID_HIT_PIXELS and (best is None or distance < best.distance):
                     best = NearestHit(distance=distance, tangent=TangentHit(kind=line.kind, number=index))
@@ -260,7 +260,7 @@ class GridTool:
         line.set_tangents([])
         self.state = GridState.MARKING
         self._reset_gauge()
-        clicked = None if here is None else self.line_tool.snapped_on(line, here)
+        clicked = None if here is None else self.line_tool.snapped_on(line=line, here=here)
         if clicked is None:
             self.center = self._next_center()
             self._show_center()
@@ -297,7 +297,7 @@ class GridTool:
                     self.finish,
                     self.accept,
                     self._panel_step)
-        self._panel.show_panel(0, kind)
+        self._panel.show_panel(count=0, kind=kind)
         self.host.view.focus_view()  # (a menu item or a popup may have left the keyboard somewhere else)
 
     def on_click(self, here: Point) -> None:
@@ -311,7 +311,7 @@ class GridTool:
 
     def pin(self, here: Point) -> None:
         if self.active:
-            self._set_center(self.line_tool.snapped_on(self._target(), here))
+            self._set_center(self.line_tool.snapped_on(line=self._target(), here=here))
 
     def position_problem(self) -> str | None:
         """What is wrong with the place of the gauge now (the text for the popup), or None if the place is fine."""
@@ -324,7 +324,7 @@ class GridTool:
             if points and plate_V <= points[-1].plate_V:
                 return STR.GRID_RIGHT_OF_LAST
 
-            if points and self._crowded(plate_V, points[-1:]):
+            if points and self._crowded(plate_V=plate_V, others=points[-1:]):
                 return STR.GRID_TOO_CLOSE
 
         elif self.state is GridState.ADJUSTING:
@@ -335,14 +335,14 @@ class GridTool:
             if rules.insert_index(points=points, plate_V=plate_V, skip=index) != index:
                 return STR.GRID_BETWEEN_NEIGHBOURS
 
-            if self._crowded(plate_V, [other for i, other in enumerate(points) if i != index]):
+            if self._crowded(plate_V=plate_V, others=[other for i, other in enumerate(points) if i != index]):
                 return STR.GRID_TOO_CLOSE
 
         elif self.state is GridState.ADDING:
             if rules.same_place(points=points, plate_V=plate_V):
                 return STR.GRID_SAME_PLACE
 
-            if self._crowded(plate_V, points):
+            if self._crowded(plate_V=plate_V, others=points):
                 return STR.GRID_TOO_CLOSE
 
         return None
@@ -481,7 +481,7 @@ class GridTool:
         """The user turned the gauge: that makes the angle one to store."""
         axes = self.host.doc.axes
         assert axes is not None
-        theta = gauge_math.clamp(axes, theta)
+        theta = gauge_math.clamp(axes=axes, theta=theta)
         changed = theta != self._theta or not self._adjusted
         self._adjusted = True
         self._theta = theta
@@ -493,7 +493,7 @@ class GridTool:
         ends = self.line_tool.ends_on(self._target())
         if self.center is None and ends is not None:
             middle = ((ends[0][0] + ends[1][0]) / 2, (ends[0][1] + ends[1][1]) / 2)
-            self._set_center(self.line_tool.snapped_on(self._target(), middle), by_user=False)
+            self._set_center(center=self.line_tool.snapped_on(line=self._target(), here=middle), by_user=False)
 
     def slide(self, pixels: float) -> None:
         """Move the center along the load line, `pixels` to the right on the screen (negative: to the left)."""
@@ -503,8 +503,8 @@ class GridTool:
             return
 
         x, y = self._center_screen()
-        self._set_center(
-                self.line_tool.snapped_on(self._target(), (x + pixels * direction[0], y + pixels * direction[1])))
+        here = (x + pixels * direction[0], y + pixels * direction[1])
+        self._set_center(self.line_tool.snapped_on(line=self._target(), here=here))
 
     def rotate(self, degrees_ccw: float) -> None:
         """Turn the gauge counterclockwise (on the screen) by this many degrees (negative: clockwise)."""
@@ -551,7 +551,7 @@ class GridTool:
         if theta is None or axes is None:
             return None
 
-        return gauge_math.slope_of(axes, theta)
+        return gauge_math.slope_of(axes=axes, theta=theta)
 
     def _after_placing(self, show: bool = True) -> None:
         """The next crossing starts from this angle, but it is not stored for that one until adjusted. The view slides
@@ -693,7 +693,7 @@ class GridTool:
                 parent=self.host,
                 title=STR.GRID_POPUP_TITLE,
                 fields=[NumberField(label=STR.GRID_VOLTAGE_FIELD.format(unit=STR.UNIT_VOLT), text=default)],
-                near=self.host.view.global_point(x, y),
+                near=self.host.view.global_point(x=x, y=y),
                 clearance=GRID_POPUP_CLEARANCE,
                 check=problem,
                 extra_button=extra_button)
@@ -773,7 +773,7 @@ class GridTool:
         self._adjusted = False
         self._moved = False
         self._taken_back = None
-        self._theta = gauge_math.theta_of(axes, points[-1].slope_mA_per_V) if points else None
+        self._theta = gauge_math.theta_of(axes=axes, slope_ma_per_v=points[-1].slope_mA_per_V) if points else None
         self.center = self._next_center()
         self._show_center()
         self._update()
@@ -786,7 +786,7 @@ class GridTool:
         assert axes is not None
         last = self._points().pop()
         self.center = last.plate_V
-        self._theta = gauge_math.theta_of(axes, last.slope_mA_per_V)
+        self._theta = gauge_math.theta_of(axes=axes, slope_ma_per_v=last.slope_mA_per_V)
         self._moved = True
         self._adjusted = True
         self._taken_back = f"{last.grid_V:g}"
@@ -832,6 +832,7 @@ class GridTool:
 
         self._restore()
         self.state = GridState.IDLE
+        self.target = None  # RI#11: no line is being marked any more (`hidden_kind`)
         self._reset_gauge()
         self._saved = None
         self.host.view.set_picking(on=False)
@@ -886,7 +887,7 @@ class GridTool:
         old = points[index]
         self.center = old.plate_V
         if axes is not None:
-            self._theta = gauge_math.theta_of(axes, old.slope_mA_per_V)
+            self._theta = gauge_math.theta_of(axes=axes, slope_ma_per_v=old.slope_mA_per_V)
         self.host.view.set_picking(on=True, arrow_cursor=True)
         self._show_panel(kind=ADJUST)
         self.host.redraw_overlays()
@@ -962,7 +963,7 @@ class GridTool:
 
     def remove_point(self, index: int, kind: LineKind = LineKind.DC) -> None:
         line = self.line_of(kind)
-        if line is None or not 0 <= index < len(line.tangents()):
+        if line is None or self.state is not GridState.IDLE or not 0 <= index < len(line.tangents()):  # RI#11
             return
 
         del line.tangents()[index]
@@ -977,7 +978,7 @@ class GridTool:
         if line is None or self.state is not GridState.IDLE:
             return
 
-        plate_V = self.line_tool.snapped_on(line, here)
+        plate_V = self.line_tool.snapped_on(line=line, here=here)
         if plate_V is None:
             return
 

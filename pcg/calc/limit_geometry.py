@@ -44,6 +44,10 @@ def limit_segments(limit: ElectricalLimit, value: float, axes: AxisCalibration) 
         for i in range(POWER_CURVE_SAMPLES + 1):
             v = x_lo + (x_hi - x_lo) * i / POWER_CURVE_SAMPLES
             points.append((v, 1000.0 * value / v) if v > 0 else None)
+        # RI#21: where the samples cross 0 V (an X axis starting at or below 0 V), the piece from 0 V to the first
+        # sample above it is left out: the curve there runs off to infinity, usually above the plot, but with a small
+        # power it can come into the plot within that first sample step. The drawn curve (overlay) has it; only this
+        # hit-test misses it, over one step (1 / POWER_CURVE_SAMPLES of the range) at most.
 
         pieces = []
         for a, b in zip(points, points[1:]):
@@ -110,6 +114,10 @@ def on_axes(
     without limit: `here` is on them if it is within `tolerance` (viewport pixels) of either, or on the far side of
     either (left of the Y axis, below the X axis). Past the ends of the axes it is not. Whether the axis lines (or
     anything else of the axes) are shown does not matter."""
+    # RI#21: the docstring and the code below disagree past the ends of the axes. The code counts every point that is
+    # not inside the quadrant of positive values (beyond tolerance): left of the Y axis or below the X axis, however far
+    # along the axes, so also past their ends (beyond the X end and below the X axis, say); only past the ends inside
+    # the quadrant is it not. Which is wanted is not decided yet.
     axes = doc.axes
     if axes is None:
         return False

@@ -45,7 +45,7 @@ def tangent_length(image_height: float) -> float:
 def tangent_direction(axes: AxisCalibration, slope_mA_per_V: float) -> Point:
     """The unit vector from the middle of a grid voltage tangent to its upper end (the end that points up the screen;
     the right-hand one if it is level), for a tangent of this slope in milliamps per volt."""
-    theta = math.radians(theta_of(axes, slope_mA_per_V))
+    theta = math.radians(theta_of(axes=axes, slope_ma_per_v=slope_mA_per_V))
     px, py = math.cos(theta), math.sin(theta)
     if py > 0 or (py == 0 and px < 0):
         px, py = -px, -py
@@ -66,6 +66,8 @@ def label_style(outward: Point) -> LabelStyle:
     either way, and never upside down), and whether the text ends at the tick (True when the tick leans to the
     left, so the text reads toward it) instead of starting there."""
     ux, uy = outward
+    # RI#21: a tick within rounding of vertical (ux about 0) can come out on either side of this test, so the label
+    # may sit left of the tick at one place and right of it at the next; MAX_LABEL_TILT keeps it readable either way
     ends_at_anchor = ux < 0
     if ends_at_anchor:
         ux, uy = -ux, -uy  # the text reads from the far end toward the tick (rightward, never upside down)

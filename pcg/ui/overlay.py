@@ -299,7 +299,7 @@ class OverlayRenderer:
                 if dc_shown and (load_line_forced or line.interpolated_tangent_visible):
                     self._draw_interpolated_tangent(plate_V=plate_V, labels=labels)
                 if load_line_forced or line.operating_point_visible:
-                    self._draw_operating_point(plate_V, marking=gauge is not None)
+                    self._draw_operating_point(plate_V=plate_V, marking=gauge is not None)
                 if (line.ac_load is not None and hidden_line is not LineKind.AC
                         and (load_line_forced or line.ac_load.display.visibility.element_shown())):
                     self._draw_ac_load_line(plate_V)
@@ -682,7 +682,7 @@ class OverlayRenderer:
                     text=f"{point.grid_V:g}" if labels else None)
 
         if gauge is not None:
-            self._draw_gauge(gauge, line)
+            self._draw_gauge(gauge=gauge, line=line)
 
     def _draw_interpolated_tangent(self, plate_V: float, labels: bool) -> None:
         """The tangent of the plate curve through the operating point, as interpolated between the two grid voltage
@@ -872,6 +872,7 @@ class OverlayRenderer:
         # Sample along the X axis about every half image pixel. Near 0 V the curve runs off to
         # infinity; keep it within a limited distance of the plot.
         limit = 20.0 * max(w, h)
+        assert a.y_len_px != 0  # RI#21: validated axes have a Y axis of some length (`AxisCalibration.validate`)
         reach = limit * abs(a.y1_mA - a.y0_mA) / abs(a.y_len_px)  # mA that is `limit` pixels along the Y axis
         steps = max(2, math.ceil(a.x_len_px / 0.5))
         path = QPainterPath()
@@ -931,8 +932,8 @@ class OverlayRenderer:
         if not x_lo <= volts <= x_hi:
             return  # not on the graph (the axes were changed after the value was set)
 
-        q1 = a.to_image(volts, y_lo)
-        q2 = a.to_image(volts, y_hi)
+        q1 = a.to_image(volts=volts, ma=y_lo)
+        q2 = a.to_image(volts=volts, ma=y_hi)
         self._add_limit_stroke(make_child=lambda parent: QGraphicsLineItem(QLineF(QPointF(*q1), QPointF(*q2)), parent))
         if display.visibility.label_shown():
             self._limit_label(
@@ -953,8 +954,8 @@ class OverlayRenderer:
         if not y_lo <= ma <= y_hi:
             return
 
-        q1 = a.to_image(x_lo, ma)
-        q2 = a.to_image(x_hi, ma)
+        q1 = a.to_image(volts=x_lo, ma=ma)
+        q2 = a.to_image(volts=x_hi, ma=ma)
         self._add_limit_stroke(make_child=lambda parent: QGraphicsLineItem(QLineF(QPointF(*q1), QPointF(*q2)), parent))
         if display.visibility.label_shown():
             self._limit_label(
@@ -970,7 +971,7 @@ class OverlayRenderer:
     def label_at(self, scene_point: Point) -> LabelRef | None:
         """The label drawn at this scene position (x, y), if any (the one on top if they overlap); a little
         margin around the text counts, as far as the background reaches."""
-        pad = self._font_px() * LABEL_BACKGROUND_PAD
+        pad = self.label_pad()  # RI#22
         point = QPointF(*scene_point)
         for label in reversed(self._labels):
             if label.item.boundingRect().adjusted(-pad, -pad, pad, pad).contains(label.item.mapFromScene(point)):

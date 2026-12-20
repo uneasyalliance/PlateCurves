@@ -62,7 +62,8 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   combined menu (operating items, separator, tangent items). Load Line > "Remove grid tangents".
 - While a session runs (marking, moving or adding) only View, Help, Done / Cancel (as the rule above allows) and Quit work (Quit cancels first),
   and the right-click menu is off. `MenuState.busy` makes `AppMenus._set_busy` gray out File (except Quit), Open Recent
-  and the Graph menu.
+  and the Graph menu. The load line commands of `GraphMode` check `allowed_operations().load_line_commands` themselves
+  too (RI#10), and `GridTool.remove_point` does nothing during a session (RI#11).
 - Marking does not zoom or move the view; the user zooms with the View commands. While a tangent is marked, added or moved, the menu and keyboard zoom keep the gauge's pin still on the screen (`GridTool.zoom_pivot` -> `MainWindow.zoom_in/out` -> `GraphView.zoom_by(pivot=...)`; a pin out of view is first brought to the middle). The wheel and pinch zoom about the pointer as always; Fit to window is unchanged. Other modes have no pivot (`EmptyMode.zoom_pivot` is None): their candidate is the pointer. A toggle or other aid for seeing the
   labels while zoomed in is still open. The pointer is the standard arrow (`set_picking(arrow_cursor=True)`).
 

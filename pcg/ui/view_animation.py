@@ -90,6 +90,7 @@ class ViewAnimator:
         start_scale = view.zoom_scale()
         start_center = view.mapToScene(view.viewport().rect().center())
         start = (start_center.x(), start_center.y())
+        assert magnification > 0  # RI#21: the callers zoom by fixed factors above zero
         end_scale = fit * magnification
         end_x = anchored_center(
                 low=bounds.left(),

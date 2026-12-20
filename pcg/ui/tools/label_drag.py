@@ -61,7 +61,7 @@ class Timer(Protocol):
 
 def qt_timer(callback: Callable[[], None]) -> Timer:
     """A one-shot timer that calls `callback` HOLD_MS after start()."""
-    timer = QTimer()
+    timer = QTimer()  # RI#23 TBD: no Qt parent (kept alive by its owner, LabelDrag / OperatingDrag)
     timer.setSingleShot(True)
     timer.setInterval(HOLD_MS)
     timer.timeout.connect(callback)
@@ -222,6 +222,8 @@ class LabelDrag:
         image = self.host.image
         assert image is not None
         left, top, right, bottom = self._bounds
+        # RI#21: a label larger than the image (not met: labels are small next to a scan) can't stay on it; the
+        # limits then cross and it is held at the far edge instead
         dx = min(max(scene_pt[0] - self._pressed_at[0], -left), image.width() - right)
         dy = min(max(scene_pt[1] - self._pressed_at[1], -top), image.height() - bottom)
         self._shift = (dx, dy)

@@ -208,6 +208,9 @@ r.add(os.path.join(tmp, "f5.png"))  # a repeat moves to the top, without a dupli
 assert r.paths[0].endswith("f5.png") and len(set(r.paths)) == len(r.paths)
 r.remove(r.paths[0])
 assert not any(p.endswith("f5.png") for p in r.paths)
+r.add("rel2.png")
+r.remove("rel2.png")  # RI#16: a path is removed in the form it was added in (absolute)
+assert os.path.abspath("rel2.png") not in r.paths
 Settings.store = {"recentFiles": "only.png"}  # a single string (how some platforms store one entry)
 assert recent.RecentFiles(lambda: None).paths == ["only.png"]
 Settings.store = {"recentFiles": [str(i) for i in range(20)]}
@@ -365,6 +368,9 @@ present(ModeId.GRAPH, axes=True)
 assert m._clear_load_line_act.enabled is False
 assert not any(a.enabled for a in operating_acts)
 # grid tangents being marked: only Quit is left in the File menu, the Graph menu is off, Done is shown
+present(ModeId.GRAPH, axes=True, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0))
+assert not m._recent_menu.act.enabled  # RI#16: no recent files, so Open Recent is off (busy or not)
+m._recent_menu.actions = lambda: ["a recent file"]
 present(ModeId.GRAPH, axes=True, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0))
 assert (m._mark_grid_act.visible, m._done_grid_act.visible) == (True, False)
 assert all(act.enabled for act in m._open_acts) and m._recent_menu.act.enabled and m._graph_menu.act.enabled

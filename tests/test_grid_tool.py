@@ -339,6 +339,7 @@ answers[:] = [(-1.0, False)]
 click(h, 150.0)
 h.mode.reset()
 check(grid(h) == [(0.0, 80.0)] and h.mode.grid_tool.state is gt.GridState.IDLE and not h.panels[0].shown, "reset")
+check(h.mode.grid_tool.hidden_kind() is None, "RI#11: after a reset no line is hidden any more")
 
 # ---- moving a point
 base = [(0.0, 100.0), (-2.0, 150.0), (-4.0, 200.0)]
@@ -380,6 +381,8 @@ check(h.mode.grid_tool.state is gt.GridState.IDLE, "no such point")
 h.mode.grid_tool.start_adjust(0)
 h.mode.grid_tool.start_marking()  # not while moving
 check(h.mode.grid_tool.state is gt.GridState.ADJUSTING, "one session at a time")
+h.mode.grid_tool.remove_point(1)  # RI#11: not during a session either
+check(len(grid(h)) == 3, "no removing while moving a point")
 h.mode.grid_tool.reset()
 
 # ---- removing points

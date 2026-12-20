@@ -487,7 +487,7 @@ def ask_one_of(
             "updating": False}
 
     for number, edit in enumerate(edits):
-        edit.textChanged.connect(lambda text, n=number: edited(n, text))
+        edit.textChanged.connect(lambda text, n=number: edited(index=n, text=text))
     refresh()
 
     buttons.accepted.connect(on_accept)

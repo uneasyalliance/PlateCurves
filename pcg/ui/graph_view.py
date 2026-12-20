@@ -59,6 +59,7 @@ if TYPE_CHECKING:
     from .tools.operating_drag import OperatingDrag
 
 WHEEL_ZOOM_STEP = 1.15  # zoom factor of one wheel notch (Ctrl/Cmd + wheel)
+PINCH_MIN_FACTOR = 0.5  # RI#13: one pinch event shrinks the view by at most this much (it is a few % usually)
 ZOOM_MAX = 10.0  # zoom in up to 10 times the baseline size (original size, or the fitted size)
 ZOOM_MIN = 0.25  # zoom out to 1/4 of the baseline size
 
@@ -242,7 +243,8 @@ class GraphView(QGraphicsView):
             self.viewport_exited.emit()
         elif (event.type() == QEvent.Type.NativeGesture
               and gesture.gestureType() == Qt.NativeGestureType.ZoomNativeGesture):
-            self.zoom_by(1.0 + gesture.value())  # trackpad pinch
+            # trackpad pinch; RI#13: a very fast pinch could give -1 or less, a scale of zero or below
+            self.zoom_by(max(PINCH_MIN_FACTOR, 1.0 + gesture.value()))
             event.accept()
             return True
 
@@ -332,7 +334,7 @@ class GraphView(QGraphicsView):
             # the fingers lift is ignored
             momentum = event.phase() == Qt.ScrollPhase.ScrollMomentum
             fast = bool(modifiers & Qt.KeyboardModifier.ShiftModifier)
-            if self.gauge_input.gauge_wheel(0.0 if momentum else (delta.y() or delta.x()) / 120, fast):
+            if self.gauge_input.gauge_wheel(notches=0.0 if momentum else (delta.y() or delta.x()) / 120, fast=fast):
                 event.accept()
                 return
 
@@ -419,7 +421,7 @@ class GraphView(QGraphicsView):
         drag = self.label_drag
         if left and not self._picking and drag is not None:
             pos = event.position().toPoint()
-            if drag.on_press(self.scene_pos(pos), (pos.x(), pos.y())):
+            if drag.on_press(scene_pt=self.scene_pos(pos), viewport_pt=(pos.x(), pos.y())):
                 self.pointer_exited.emit()  # hide the readout
                 event.accept()
                 return
@@ -471,7 +473,7 @@ class GraphView(QGraphicsView):
 
         drag = self.label_drag
         if drag is not None and drag.active:
-            if drag.on_move(self.scene_pos(pos), (pos.x(), pos.y())):
+            if drag.on_move(scene_pt=self.scene_pos(pos), viewport_pt=(pos.x(), pos.y())):
                 event.accept()
                 return
 

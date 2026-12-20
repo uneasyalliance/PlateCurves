@@ -74,6 +74,8 @@ STEP_COLUMNS = [
                 [(STR.U_TURN_ANTICLOCKWISE, "rotate", 1), (STR.U_TURN_CLOCKWISE, "rotate", -1)],
                 (STR.U_ARROW_UP, STR.U_ARROW_DOWN),
                 STR.GRID_PANEL_TURN_MOUSE)]
+# RI#23 TBD: fixed dark text colors (reported as a dark mode problem; the panel sits in the side panel's cream section,
+# which has a fixed light background, so they read well in either mode)
 PANEL_STYLE = (
         "QLabel#help { color: #222222; }"
         "QLabel#keys { color: #555555; font-size: 11px; }"

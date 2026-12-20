@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import os
 import sys
+from collections.abc import Callable
 
 from PySide6.QtCore import (
         QPoint,
@@ -110,6 +111,7 @@ def instruction_texts() -> list[str]:
 
 class MainWindow(QMainWindow):
     windows: list[MainWindow] = []  # every open window (each has its own graph); keeps them alive
+    shared_recent: RecentFiles | None = None  # RI#16: one list of recent files for all the windows
 
     def __init__(self) -> None:
         super().__init__()
@@ -145,7 +147,9 @@ class MainWindow(QMainWindow):
         self.view.setFocus()
         self.view.context_requested.connect(self._show_context_menu)
 
-        self.recent = RecentFiles(self._recent_changed)  # remembered between runs
+        if MainWindow.shared_recent is None:
+            MainWindow.shared_recent = RecentFiles(MainWindow.refresh_recent_menus)  # remembered between runs
+        self.recent = MainWindow.shared_recent
         self.menus = AppMenus(self)
         self.menus.rebuild_recent(self.recent.paths)
         self.update_menus()  # also decides which menus are on the menu bar
@@ -153,6 +157,16 @@ class MainWindow(QMainWindow):
         self._update_title()
         self._update_side_panel()
         MainWindow.refresh_window_menus()  # (the Window menu appears with the second window)
+
+    @staticmethod
+    def refresh_recent_menus() -> None:
+        """RI#16: the recent files changed: rebuild File > Open Recent in every window."""
+        recent = MainWindow.shared_recent
+        assert recent is not None
+        for win in MainWindow.windows:
+            menus = getattr(win, "menus", None)
+            if menus is not None:
+                menus.rebuild_recent(recent.paths)
 
     @staticmethod
     def refresh_window_menus() -> None:
@@ -290,9 +304,6 @@ class MainWindow(QMainWindow):
                 can_save=self._can_save(),
                 can_save_as=self._can_save_as())
 
-    def _recent_changed(self) -> None:
-        self.menus.rebuild_recent(self.recent.paths)
-
     def clear_recent(self) -> None:
         self.recent.clear()
 
@@ -340,6 +351,7 @@ class MainWindow(QMainWindow):
         self.mode.reset()
         self.label_drag.cancel()
         self.operating_drag.cancel()
+        self.view.stop_animation()  # RI#15: a zoom or pan under way would go on with the old graph's targets
         self.overlay.forget()
         self.scene.clear()
         self.scene.setSceneRect(QRectF())
@@ -360,7 +372,7 @@ class MainWindow(QMainWindow):
     def set_mode(self, mode_id: ModeId) -> None:
         self.mode.leave()
         self.clear_prompt()
-        self.mode = mode_for(mode_id, self)
+        self.mode = mode_for(mode_id=mode_id, host=self)
         self.update_menus()
         self._update_side_panel()
 
@@ -376,9 +388,10 @@ class MainWindow(QMainWindow):
         suffix = STR.TITLE_MODIFIED if self.doc.modified else ""
         self.setWindowTitle(STR.APP_TITLE.format(app=STR.APP_NAME, name=name, suffix=suffix))
 
-    def _maybe_save(self) -> bool:
+    def _maybe_save(self, before_save: Callable[[], None] | None = None) -> bool:
         """If the loaded file has unsaved changes, ask what to do.
-        Returns True if it is OK to continue (saved, discarded, or nothing to save)."""
+        Returns True if it is OK to continue (saved, discarded, or nothing to save). `before_save` is called just
+        before saving, when the answer is Save."""
         if not self.doc.modified:
             return True
 
@@ -395,6 +408,8 @@ class MainWindow(QMainWindow):
             return False
 
         if answer == QMessageBox.StandardButton.Save:
+            if before_save is not None:
+                before_save()
             self.save()
             return not self.doc.modified  # still modified => save was cancelled or failed
 
@@ -413,8 +428,10 @@ class MainWindow(QMainWindow):
         self.setGeometry(QRect(left, top, w, h))
 
     def closeEvent(self, event: QCloseEvent) -> None:
-        self.mode.reset()  # grid tangents being marked are dropped first
-        if self._maybe_save():
+        # RI#12: a session in progress (grid tangents being marked, a point being picked) is dropped only on the way
+        # out: before saving, so that it is not saved half done, and when the window closes. Cancel keeps it.
+        if self._maybe_save(before_save=self.mode.reset):
+            self.mode.reset()
             if self in MainWindow.windows:
                 MainWindow.windows.remove(self)
             MainWindow.refresh_window_menus()
@@ -426,7 +443,7 @@ class MainWindow(QMainWindow):
         return self.mode.gauge_step(kind=kind, direction=direction, fast=fast)
 
     def gauge_wheel(self, notches: float, fast: bool = False) -> bool:
-        return self.mode.gauge_wheel(notches, fast)
+        return self.mode.gauge_wheel(notches=notches, fast=fast)
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         escape_used = event.key() == Qt.Key.Key_Escape and (
@@ -448,10 +465,10 @@ class MainWindow(QMainWindow):
             self.view.fit_item(self.image_item)
 
     def zoom_in(self) -> None:
-        self.view.zoom_by(MENU_ZOOM_STEP, pivot=self.mode.zoom_pivot())
+        self.view.zoom_by(factor=MENU_ZOOM_STEP, pivot=self.mode.zoom_pivot())
 
     def zoom_out(self) -> None:
-        self.view.zoom_by(1 / MENU_ZOOM_STEP, pivot=self.mode.zoom_pivot())
+        self.view.zoom_by(factor=1 / MENU_ZOOM_STEP, pivot=self.mode.zoom_pivot())
 
     def show_using(self) -> None:
         """Help > Using Plate Curve Grapher: the user guide (help/using.md), in a window of its own."""
@@ -504,6 +521,7 @@ class MainWindow(QMainWindow):
         self.mode.reset()
         self.label_drag.cancel()
         self.operating_drag.cancel()
+        self.view.stop_animation()  # RI#15
         self.overlay.forget()
         self.scene.clear()
 
@@ -759,9 +777,10 @@ class MainWindow(QMainWindow):
             return
 
         menu = QMenu(self)
-        add_entries(parent=self, menu=menu, entries=entries)
+        add_entries(parent=menu, menu=menu, entries=entries)  # RI#14: the actions go with the menu
         self._menu_open = True  # the pointer may "leave" the view while the menu is open
         try:
             menu.exec(global_pos)
         finally:
             self._menu_open = False
+            menu.deleteLater()  # RI#14: a new menu is made for every right-click

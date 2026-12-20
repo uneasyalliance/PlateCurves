@@ -65,7 +65,7 @@ class Document:
     modified: bool = False  # True if the file has unsaved changes
     # Where each kind of file was last opened from / saved to (FileKind.key -> path); used as
     # the default name in the save dialogs
-    file_paths: dict = field(default_factory=dict)
+    file_paths: dict = field(default_factory=dict)  # RI#23 TBD: untyped (dict[str, str]?)
 
     def grid_current_onset_V(self) -> float:
         """The grid voltage where grid current starts: the entered one, or the default."""
@@ -106,7 +106,7 @@ class Document:
         data: JsonDict = {
                 "format": kind.format,
                 "version": VERSION,
-                "image_path": stored_form(self.image_path, IMAGE_FILE.key),
+                "image_path": stored_form(path=self.image_path, kind_key=IMAGE_FILE.key),
                 "image_sha256": self.image_sha256,
                 "graph_type": None if self.graph_type is None else self.graph_type.value,
                 "axes": self.axes.to_dict() if self.axes else None}
@@ -152,10 +152,10 @@ class Document:
             distortion_level = SignalLevel.from_dict(level)
 
         return cls(
-                image_path=resolve(data["image_path"], IMAGE_FILE.key),
+                image_path=resolve(stored=data["image_path"], kind_key=IMAGE_FILE.key),
                 image_sha256=data["image_sha256"],
                 graph_type=GraphType(data["graph_type"]),
-                screen_grid_V=data.get("screen_grid_V"),
+                screen_grid_V=data.get("screen_grid_V"),  # RI#23 TBD: no float(...) as the other numbers have
                 grid_current_V=grid_current_V,
                 distortion_level=distortion_level,
                 axes=axes,

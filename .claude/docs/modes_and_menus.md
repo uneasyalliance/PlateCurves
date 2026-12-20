@@ -37,14 +37,21 @@
   enabled when the graph has axes and no grid tangent session runs. Opening a template starts an untitled graph;
   a changed freshly imported image is also "(Untitled)" (`GraphMode.document_modified`). Save writes silently once
   the file has a name; Save As warns before replacing an existing file. Closing or quitting with unsaved changes asks
-  first (Save / Discard / Cancel); drawing a load line never asks anything.
+  first (Save / Discard / Cancel); drawing a load line never asks anything. Closing a window while something is in
+  progress (grid tangents being marked, a point being picked) drops it only on the way out: just before saving (so it
+  is not saved half done, `_maybe_save(before_save=)`) and when the window closes; Cancel leaves it as it was (RI#12).
+  Close (`close_file`) and opening another image stop a zoom or pan animation under way (RI#15).
 - Several windows: every window is a `MainWindow` with its own graph (`MainWindow.windows` lists them). Opening an image,
   template or graph (also from Open Recent) fills the current window if it is empty and otherwise opens a new window
   (`_graph_window`, moved `NEW_WINDOW_OFFSET` pixels right and down), so nothing is replaced and nothing is asked about
   saving. A saved graph file that is already open in a window is not opened again: that window is brought forward,
   and the window the attempt came from is closed if it is empty (`_window_with_file`; templates are always new graphs). New Window opens an empty window. Close empties one window;
   closing a window asks about that window's changes only; Quit (`quit_all`) closes every window, each asking for its
-  own; the program ends with the last window. The recent-files list is shared. The Window menu (between View and Help,
+  own; the program ends with the last window. The recent-files list is shared: one `RecentFiles`
+  (`MainWindow.shared_recent`), and every change rebuilds Open Recent in every window (`refresh_recent_menus`, RI#16).
+  Open Recent is off while it is empty and during a grid tangent session (`AppMenus._update_recent_enabled`). The
+  actions of the Window and Open Recent menus belong to their menu, and a right-click menu is deleted after use
+  (RI#14). The Window menu (between View and Help,
   `AppMenus.refresh_window_menu`) is on the menu bar only while there are several windows; it lists them (`MainWindow.window_name`,
   numbered when names repeat, `presentation/window_names.py`), the window it belongs to checked, and choosing one brings it forward.
 - Activity (`pcg/core/activity.py`, Qt-free): `Activity` is IDLE, PICKING_AXES, CHOOSING_OPERATING_POINT, GRID_SESSION or
