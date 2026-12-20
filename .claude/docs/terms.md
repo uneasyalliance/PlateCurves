@@ -76,6 +76,9 @@ supply_V = HT
   in `FIXED` and its token.
 - The product and file kind names (Plate Curve Grapher, Plate Curve Graph, Plate Graph Template) keep their words.
   Identifiers (`plate_V`), comments, docstrings and `.claude/docs/` keep "plate" (they are not shown to the user).
+- **The user guide** (`help/using.md`, Help > Using Plate Curve Grapher) is not a wording module, but is written with the
+  same tokens: `help_text.using_guide` reads it and calls `terms.resolve`, so the user's terms show in it.
+  `tests/test_using_guide.py` fails on a default word or symbol written as it is, and on a token left over.
 - **Saved files** hold no term: their keys are the code names (`plate_V`, `grid_V`, `rk_kohm`...) and the
   `format` and `graph_type` values are fixed identifiers, so a file opens the same with any terms.
 - Not covered: the spelling of other words (bypass / decouple).

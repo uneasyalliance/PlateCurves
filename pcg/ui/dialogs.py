@@ -41,6 +41,7 @@ from PySide6.QtWidgets import (
         QMessageBox,
         QPlainTextEdit,
         QRadioButton,
+        QTextBrowser,
         QVBoxLayout,
         QWidget)
 
@@ -760,4 +761,25 @@ def show_text(parent: QWidget, title: str, text: str) -> None:
     layout.addWidget(view)
     layout.addWidget(buttons)
     dialog.resize(view.fontMetrics().averageCharWidth() * 90, 520)
+    dialog.show()
+
+
+def show_markdown(parent: QWidget, title: str, text: str) -> None:
+    """A window with Markdown text shown formatted (headings, lists, links...), not modal; Esc (or Close) closes it.
+    A link to the web opens in the browser."""
+    dialog = QDialog(parent)
+    dialog.setWindowTitle(title)
+    dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+
+    view = QTextBrowser()
+    view.setOpenExternalLinks(True)
+    view.setMarkdown(text)
+
+    buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+    buttons.rejected.connect(dialog.close)
+
+    layout = QVBoxLayout(dialog)
+    layout.addWidget(view)
+    layout.addWidget(buttons)
+    dialog.resize(view.fontMetrics().averageCharWidth() * 90, 560)
     dialog.show()

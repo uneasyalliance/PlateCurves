@@ -24,7 +24,7 @@ from PySide6.QtGui import QColor, QEnterEvent, QFocusEvent, QImage, QWheelEvent 
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import (  # noqa: E402
     QApplication, QCheckBox, QDialogButtonBox, QGraphicsEllipseItem, QGraphicsRectItem, QGraphicsSimpleTextItem, QLabel,
-    QGridLayout, QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QPushButton,
+    QGridLayout, QLineEdit, QMenu, QMessageBox, QPlainTextEdit, QPushButton, QTextBrowser,
     QRadioButton)
 
 from helpers import limit_text  # noqa: E402
@@ -297,10 +297,14 @@ settle()
 assert not shown_with_title(STR.LICENSE_TITLE) and not shown_with_title(STR.MENU_ABOUT)
 print("about and license: ok")
 
-win.show_using()  # Help > Using Plate Curve Grapher: a window with the (so far placeholder) guide
+win.show_using()  # Help > Using Plate Curve Grapher: help/using.md shown as formatted Markdown
 settle()
 using_windows = shown_with_title(STR.MENU_USING)
-assert len(using_windows) == 1 and using_windows[0].findChild(QPlainTextEdit).toPlainText() == STR.USING_TEXT
+assert len(using_windows) == 1, using_windows
+guide_view = using_windows[0].findChild(QTextBrowser)
+assert guide_view is not None and "Getting started" in guide_view.toPlainText(), "the guide's text is shown"
+assert "{" not in guide_view.toPlainText(), "no token is left in the shown guide"
+assert guide_view.document().firstBlock().blockFormat().headingLevel() == 1, "the first line is a heading"
 using_windows[0].close()
 settle()
 assert [a.text() for a in win.menus._help_menu.actions()][0] == STR.MENU_USING

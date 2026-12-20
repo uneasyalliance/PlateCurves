@@ -35,6 +35,7 @@ import os
 
 APP_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # (this is pcg/core/)
 DATA_DIR = "data"
+HELP_PATH = os.path.join(APP_DIR, "help", "using.md")  # the user guide (Markdown), shown from the Help menu
 LICENSE_PATH = os.path.join(APP_DIR, "LICENSE")  # the license text (plain text), shown from the About box
 FOLDERS = {
         "image": "images",

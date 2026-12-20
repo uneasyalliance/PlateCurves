@@ -51,7 +51,7 @@ from .. import strings as STR
 
 from ..core import grid_rules
 from ..core.constants import WINDOW_FRAME_HEIGHT
-from ..core.data_paths import LICENSE_PATH, existing_folder
+from ..core.data_paths import HELP_PATH, LICENSE_PATH, existing_folder
 from ..core.document import Document
 from ..core.version import VERSION
 from ..core.electrical_limits import ElectricalLimit
@@ -68,7 +68,7 @@ from ..core.filekinds import (
         kind_for_path)
 
 from ..presentation.graph_data import graph_data_groups, readout_info, readout_warnings, warning_summary
-from ..presentation.help_text import keyboard_help_rows, mouse_help_rows
+from ..presentation.help_text import keyboard_help_rows, mouse_help_rows, using_guide
 from ..presentation.idle_hint import IDLE_HINTS, idle_hint
 
 from .graph_view import GraphView
@@ -82,7 +82,15 @@ from .recent import RecentFiles
 from .grid_panel import GridPanel
 from .side_panel import SIDE_PANEL_WIDTH, SidePanel, with_side_panel
 from .style import WARNING_STYLE, Z_IMAGE
-from .dialogs import ChoiceNumber, ask_anyway, ask_choice, show_about, show_help_table, show_notice, show_text
+from .dialogs import (
+        ChoiceNumber,
+        ask_anyway,
+        ask_choice,
+        show_about,
+        show_help_table,
+        show_markdown,
+        show_notice,
+        show_text)
 from .files import (
     ask_save_path,
     load_image_document,
@@ -445,8 +453,14 @@ class MainWindow(QMainWindow):
         self.view.zoom_by(1 / MENU_ZOOM_STEP, pivot=self.mode.zoom_pivot())
 
     def show_using(self) -> None:
-        """Help > Using Plate Curve Grapher: the user guide, in a window of its own."""
-        show_text(parent=self, title=STR.MENU_USING, text=STR.USING_TEXT)
+        """Help > Using Plate Curve Grapher: the user guide (help/using.md), in a window of its own."""
+        try:
+            text = using_guide(HELP_PATH)
+        except OSError as error:
+            show_notice(self, STR.MENU_USING, STR.USING_UNREADABLE.format(path=HELP_PATH, error=error))
+            return
+
+        show_markdown(parent=self, title=STR.MENU_USING, text=text)
 
     def show_about(self) -> None:
         show_about(

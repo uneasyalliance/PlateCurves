@@ -223,4 +223,5 @@ the end. (Older scripts still stop at their first failed `assert`.)
 - `.claude/docs/swing_limits.md`: the swing limits of the dynamic load line (cutoff, grid current onset, maximum swing and input), the "No load" AC line.
 - `.claude/docs/distortion.md`: the distortion estimate (polynomial through the grid voltage tangents, harmonics, THD), the test level and its popup.
 - `.claude/docs/warnings.md`: settings outside a limit are warnings, not refusals: the red status bar label, red readout rows, which cases.
+- `help/using.md`: the user guide (Help menu), Markdown with the term tokens (see `.claude/docs/terms.md`); not a doc for development.
 - `.claude/docs/grid_tangents.md`: grid tangents: data and rules, sessions, the panel, the gauge and its controls, drawing, code.

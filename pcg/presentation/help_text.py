@@ -23,6 +23,7 @@ from collections.abc import Callable, Iterable
 from typing import NamedTuple
 
 from .. import strings as STR
+from ..strings import terms
 from ..core.filekinds import OPEN_KINDS
 from ..core.shortcuts import (
         SC_CLOSE,
@@ -34,6 +35,13 @@ from ..core.shortcuts import (
         SC_ZOOM_IN,
         SC_ZOOM_OUT,
         Shortcut)
+
+
+def using_guide(path: str) -> str:
+    """The text of the user guide (a Markdown file), with the tokens in it ({anode}, {sym_anode_V}...) replaced by the
+    words and symbols the user has chosen. Raises OSError if the file cannot be read."""
+    with open(path, encoding="utf-8", errors="replace") as file:
+        return terms.resolve(file.read())
 
 
 class HelpRow(NamedTuple):
