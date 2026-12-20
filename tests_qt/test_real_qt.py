@@ -59,6 +59,7 @@ import pcg.ui.main_window as main_window  # noqa: E402
 import pcg.ui.tools.modes as modes  # noqa: E402
 import pcg.ui.recent as recent  # noqa: E402
 from pcg.core.activity import Activity  # noqa: E402
+from pcg.core.data_paths import HELP_PATH  # noqa: E402
 from pcg.core.axis_calibration import AXIS_POINT_NAMES  # noqa: E402
 from pcg.core.electrical_limits import CURRENT, POWER, VOLTAGE  # noqa: E402
 from pcg.core.display import Background  # noqa: E402
@@ -302,7 +303,8 @@ settle()
 using_windows = shown_with_title(STR.MENU_USING)
 assert len(using_windows) == 1, using_windows
 guide_view = using_windows[0].findChild(QTextBrowser)
-assert guide_view is not None and "Getting started" in guide_view.toPlainText(), "the guide's text is shown"
+guide_title = open(HELP_PATH, encoding="utf-8").readline().lstrip("# ").strip()  # (whatever the guide's title is)
+assert guide_view is not None and guide_title in guide_view.toPlainText(), "the guide's text is shown"
 assert "{" not in guide_view.toPlainText(), "no token is left in the shown guide"
 assert "background-color" in guide_view.styleSheet(), "the guide has its own colors (light or dark mode)"
 assert guide_view.document().firstBlock().blockFormat().headingLevel() == 1, "the first line is a heading"
