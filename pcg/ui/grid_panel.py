@@ -64,14 +64,14 @@ STEP_WIDTH = 34  # of a step button, and of the cell for its key under it (so th
 STEP_SPACING = 6  # between the step buttons, and between the key cells
 # The table's columns: (head, step buttons (glyph, kind, direction), the key of each button, mouse)
 STEP_COLUMNS = [
-        (STR.GRID_PANEL_SLIDE,
-         [(STR.U_TRIANGLE_LEFT, "slide", -1), (STR.U_TRIANGLE_RIGHT, "slide", 1)],
-         (STR.U_ARROW_LEFT, STR.U_ARROW_RIGHT),
-         STR.GRID_PANEL_SLIDE_MOUSE),
-        (STR.GRID_PANEL_TURN,
-         [(STR.U_TURN_ANTICLOCKWISE, "rotate", 1), (STR.U_TURN_CLOCKWISE, "rotate", -1)],
-         (STR.U_ARROW_UP, STR.U_ARROW_DOWN),
-         STR.GRID_PANEL_TURN_MOUSE)]
+        ( STR.GRID_PANEL_SLIDE,
+          [ (STR.U_TRIANGLE_LEFT, "slide", -1), (STR.U_TRIANGLE_RIGHT, "slide", 1) ],
+          (STR.U_ARROW_LEFT, STR.U_ARROW_RIGHT),
+          STR.GRID_PANEL_SLIDE_MOUSE ),
+        ( STR.GRID_PANEL_TURN,
+          [ (STR.U_TURN_ANTICLOCKWISE, "rotate", 1), (STR.U_TURN_CLOCKWISE, "rotate", -1) ],
+          (STR.U_ARROW_UP, STR.U_ARROW_DOWN),
+          STR.GRID_PANEL_TURN_MOUSE) ]
 # RI#23 TBD: fixed dark text colors (reported as a dark mode problem; the panel sits in the side panel's cream section,
 # which has a fixed light background, so they read well in either mode)
 PANEL_STYLE = (
