@@ -41,6 +41,8 @@ U_OHM = "\u03a9"  # Greek capital letter omega: the unit of resistance
 APP_NAME = "Plate Curve Grapher"
 APP_TITLE = "{app}{name}{suffix}"  # window title: program name, " - file name" with the em dash, " (modified)"
 MENU_ABOUT = "About Plate Curve Grapher"
+MENU_USING = "Using Plate Curve Grapher"  # Help menu, first item: the user guide
+USING_TEXT = "TODO"  # (the user guide has not been written yet)
 ABOUT_TEXT = (
         "Plate Curve Grapher {version}\n\n"
         "Allows drawing load-lines on a scan of printed {Anode} curves. "

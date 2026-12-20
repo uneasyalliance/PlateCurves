@@ -110,7 +110,7 @@ class AppMenus:
     clear_load_line, select_operating_point, set_operating_point_by_parameters, remove_operating_point,
     remove_grid_tangents, mark_grid_tangents, mark_ac_grid_tangents, remove_ac_grid_tangents, finish_marking_grid,
     cancel_marking_grid, zoom_in, zoom_out,
-    fit_to_window, show_about, show_mouse_help, show_keyboard_help (the Graph menu's items call
+    fit_to_window, show_using, show_about, show_mouse_help, show_keyboard_help (the Graph menu's items call
     whatever its entries say).
     Which menus and items are on or enabled is decided by the modes (modes.MenuState), not here."""
 
@@ -254,6 +254,7 @@ class AppMenus:
                 shortcut=SC_FIT)
 
         self._help_menu = help_menu = mb.addMenu(STR.MENU_HELP)
+        self._add(menu=help_menu, text=STR.MENU_USING, slot=w.show_using)
         self._add(menu=help_menu, text=STR.MENU_ABOUT, slot=w.show_about)
         self._add(menu=help_menu, text=STR.MOUSE, slot=w.show_mouse_help)
         self._add(menu=help_menu, text=STR.KEYBOARD, slot=w.show_keyboard_help)

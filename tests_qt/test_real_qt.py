@@ -297,6 +297,15 @@ settle()
 assert not shown_with_title(STR.LICENSE_TITLE) and not shown_with_title(STR.MENU_ABOUT)
 print("about and license: ok")
 
+win.show_using()  # Help > Using Plate Curve Grapher: a window with the (so far placeholder) guide
+settle()
+using_windows = shown_with_title(STR.MENU_USING)
+assert len(using_windows) == 1 and using_windows[0].findChild(QPlainTextEdit).toPlainText() == STR.USING_TEXT
+using_windows[0].close()
+settle()
+assert [a.text() for a in win.menus._help_menu.actions()][0] == STR.MENU_USING
+print("using: ok")
+
 open_image(win, image_path, choice=None)  # cancelling the type popup: nothing is imported
 settle()
 assert win.mode_id == ModeId.EMPTY and getattr(win, "image_item", None) is None and win.doc.graph_type is None

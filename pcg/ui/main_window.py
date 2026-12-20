@@ -444,6 +444,10 @@ class MainWindow(QMainWindow):
     def zoom_out(self) -> None:
         self.view.zoom_by(1 / MENU_ZOOM_STEP, pivot=self.mode.zoom_pivot())
 
+    def show_using(self) -> None:
+        """Help > Using Plate Curve Grapher: the user guide, in a window of its own."""
+        show_text(parent=self, title=STR.MENU_USING, text=STR.USING_TEXT)
+
     def show_about(self) -> None:
         show_about(
                 parent=self,
