@@ -17,7 +17,7 @@
   available once an operating point exists (see `.claude/docs/operating_point.md`). Its grid voltage tangents have their own
   Load Line items, "Mark AC grid voltage tangents..." (visible while nothing is being marked and it has none; enabled with an AC load line;
   `MenuState.mark_ac_grid`) and "Remove AC grid voltage tangents" (`remove_ac_grid_tangents`), and a right-click menu of the
-  AC line (nearer to it than to the DC line, `LoadLineTool.ac_line_nearer`; `GraphMode._ac_load_line_entries`): Mark AC grid
+  AC line (where it alone is under the pointer, see "a load line" below; `GraphMode._ac_load_line_entries`): Mark AC grid
   voltage tangents... (only while it has none, starting at the click), Add AC grid voltage tangent here, Remove AC load line,
   then a separator and "Visibility..." (see below). An AC tangent has the usual Edit grid voltage / Adjust / Remove entries (`GridTool.nearest_point` returns a
   `TangentHit`: which line, and the number). "Draw DC Load Line" is off (`AllowedOperations.draw_load_line`, `MenuState.can_draw`) while a DC load line exists (with it its AC load line). See `.claude/docs/grid_tangents.md` > AC load line. Wording that exists for both lines is one text with a parameter (`strings/domain.py`): `MENU_REMOVE_LINE` / `LINE_MSG_REMOVED` / `LABEL_NAME_LINE` take `line` (`LINE_DC` = "DC load line", `LINE_AC`); `MENU_GRID_MARK` / `MENU_GRID_ADD` / `MENU_GRID_REMOVE_ALL` take `kind` (`LINE_KIND_DC` = "DC", `LINE_KIND_AC`). The tests build the texts in `tests/helpers.py`. Things are "removed", never "deleted", in the user's wording.
@@ -86,8 +86,11 @@
   2. a **label** (`OverlayRenderer.label_at`, which uses the `LabelRef` recorded for each label drawn);
   3. a **grid tangent tick** (see `.claude/docs/grid_tangents.md`);
   4. an **axis point** (`NEAR_RADIUS`): "Edit <point>", "Select new <point>", a separator and "Visibility..." (Axes);
-  5. a **load line**: within `NEAR_LINE_PIXELS` (5 screen pixels, as far as the glow reaches) of the drawn line
-     (`LoadLineTool.near`); the AC line when it is strictly nearer, else the DC line;
+  5. a **load line**: `LoadLineTool.lines_at`: a line counts when the pointer is within `NEAR_LINE_PIXELS` (5 screen
+     pixels, as far as the glow reaches) of its drawn part; where both do, the nearer one, or both when neither is nearer
+     by `SAME_PLACE_PIXELS` (a line width: they are drawn on top of each other there, as with similar slopes near the
+     operating point). The DC line's menu, the AC line's menu, or for both one menu of both lines'
+     commands (`_both_lines_entries`, the operating point menu without its operating point group);
   6. the **axes** (`limit_geometry.on_axes`: the axes are taken to run from the origin through their end points and on
      without limit: within `NEAR_LIMIT_PIXELS` of either, or left of the Y axis or below the X axis, but not in the
      rest of the quadrant they bound, past their ends included; whether or not the axis items are shown):
@@ -144,7 +147,9 @@
   steps back (the gauge, then the last point) and finally cancels; choosing the operating point is cancelled; picking
   axes steps back or cancels; otherwise nothing (the Help text says: "Cancel current operation (or go back one step in
   a multi-step operation)").
-- While the pointer is within the load line distance the load line gets a soft glow: 8 stacked translucent lines of the
-  same blue under it, 10 down to 3 screen pixels wide, reaching `LOAD_LINE_GLOW_REACH` (2 line widths) beyond each edge
-  (`LOAD_LINE_GLOW_*` in `style.py`; `LoadLineTool.update_near`, `OverlayRenderer.redraw(load_line_highlighted=)`).
+- A load line the pointer is on (`LoadLineTool.lines_at`, so the lines the right-click menu would be for; both when they
+  overlap) gets a soft glow: 8 stacked translucent lines of its own color under it (`DC_LOAD_GLOW_COLOR`,
+  `AC_LOAD_GLOW_COLOR`), 10 down to 3 screen pixels wide, reaching `LOAD_LINE_GLOW_REACH` (2 line widths) beyond each edge
+  (`LOAD_LINE_GLOW_*` in `style.py`; `LoadLineTool.update_near`, `OverlayRenderer.redraw(load_line_highlighted=,
+  ac_line_highlighted=)`).
 - There is deliberately **no command to remove the axes** (to start over, re-import the image).

@@ -33,6 +33,7 @@ LABEL_BORDER_COLOR =        QColor(0, 0, 0)  # the border some labels have
 MARKER_COLOR =              QColor(0, 120, 255)  # blue: the picked-point marker, and the outline of a label being moved
 AC_LOAD_COLOR =             QColor(20, 160, 80)  # emerald green: the AC load line (solid) and its label
 DC_LOAD_COLOR =             QColor(30, 115, 255)  # bright blue: the DC load line, and its label
+AC_LOAD_GLOW_COLOR =        QColor(20, 160, 80, 30)  # the AC load line's green, translucent like DC_LOAD_GLOW_COLOR
 DC_LOAD_GLOW_COLOR =        QColor(30, 115, 255, 30)  # the load line's blue; 4th value is alpha (0-255), per layer
 OPERATING_BAND_COLOR =      QColor(255, 170, 90, 90)  # a pale orange (the gauge is orange, the load line blue)
 OPERATING_BAND_HALO_COLOR = QColor(255, 255, 255, 110)  # a pale layer under it so that it shows on dark and light scans

@@ -106,6 +106,7 @@ from .style import (
         LABEL_SIZE_SCALE,
         LIMIT_WIDTH,
         DC_LOAD_COLOR,
+        AC_LOAD_GLOW_COLOR,
         DC_LOAD_GLOW_COLOR,
         LOAD_LINE_GLOW_WIDTHS,
         LOAD_LINE_WIDTH,
@@ -176,6 +177,7 @@ class OverlayRenderer:
         # The labels among them, drawn last on top: which label, its text item, and where it would be unmoved
         self._labels: list[DrawnLabel] = []
         self._load_line_highlighted = False
+        self._ac_line_highlighted = False
         self._fit_scale = 1.0  # the zoom at which the whole image fits the view (set by redraw)
         self._limit_drawers: dict[str, Callable[[float, ElementDisplay, LabelRef | None], None]] = {
                 POWER.key: self._draw_power_curve,
@@ -233,6 +235,7 @@ class OverlayRenderer:
             image: QImage | None,
             axes_forced: bool,
             load_line_highlighted: bool = False,
+            ac_line_highlighted: bool = False,
             operating_preview: float | None = None,
             grid_labels_forced: bool = False,
             gauge: Gauge | None = None,
@@ -241,7 +244,8 @@ class OverlayRenderer:
             hidden_line: LineKind | None = None) -> None:
         """Rebuild every overlay from the document. The axes are drawn when they are visible, or
         when `axes_forced` (the pointer is near an axis point). The load line is brighter when
-        `load_line_highlighted` (the pointer is on it). The operating point dot is drawn at `operating_preview`
+        `load_line_highlighted` (the pointer is on it), and so is the AC load line when `ac_line_highlighted`. The
+        operating point dot is drawn at `operating_preview`
         (where the point would go if the pointer clicked now) instead of at the load line's operating point. The grid
         voltage tangent labels are drawn when the load
         line says so, or when `grid_labels_forced`. While a grid tangent is being picked, the tangent `gauge` is
@@ -253,6 +257,7 @@ class OverlayRenderer:
         self.doc, self.image = doc, image
         self._fit_scale = fit_scale if fit_scale > 0 else 1.0
         self._load_line_highlighted = load_line_highlighted
+        self._ac_line_highlighted = ac_line_highlighted
         for it in self._items:
             if it.scene() is not None:
                 self.scene.removeItem(it)
@@ -530,6 +535,16 @@ class OverlayRenderer:
         Load lines and max power curves are clipped to it."""
         return QPolygonF([QPointF(x, y) for x, y in self._axes().corners()])
 
+    def _draw_glow(self, p1: QPointF, p2: QPointF, color: QColor) -> None:
+        """The pointer is on a load line (from `p1` to `p2`, scene points): a soft glow of `color` around it, clipped
+        to the plot rectangle, widest layer first."""
+        for width in LOAD_LINE_GLOW_WIDTHS:
+            self._add_clipped(
+                    clip=self._plot_clip_polygon(),
+                    z=Z_LOAD_LINE_GLOW,
+                    make_child=lambda parent: QGraphicsLineItem(QLineF(p1, p2), parent),
+                    pen=cosmetic_pen(color=color, width=width))
+
     def _draw_dc_load_line(self, line: bool = True, band: bool = True) -> None:
         """Draw the DC load line (with `line`), clipped to the plot rectangle, and its label (by the line, lifted clear
         of where grid tangents will go: `_label_lift`; no line, no label), and (with `band`) the band where the
@@ -540,13 +555,8 @@ class OverlayRenderer:
         (v1, i1), (v2, i2) = ll.data_ends(a)
         p1 = QPointF(*a.to_image(volts=v1, ma=i1))
         p2 = QPointF(*a.to_image(volts=v2, ma=i2))
-        if line and self._load_line_highlighted:  # the pointer is on the line: a soft glow, widest layer first
-            for width in LOAD_LINE_GLOW_WIDTHS:
-                self._add_clipped(
-                        clip=self._plot_clip_polygon(),
-                        z=Z_LOAD_LINE_GLOW,
-                        make_child=lambda parent: QGraphicsLineItem(QLineF(p1, p2), parent),
-                        pen=cosmetic_pen(color=DC_LOAD_GLOW_COLOR, width=width))
+        if line and self._load_line_highlighted:
+            self._draw_glow(p1=p1, p2=p2, color=DC_LOAD_GLOW_COLOR)
         span = possible_plate_V_span(ll)
         if band and span is not None:  # the operating point will be on this part: a wide pale stroke
             band_start = QPointF(*a.to_image(volts=span.low, ma=ll.current_at(span.low)))
@@ -615,6 +625,8 @@ class OverlayRenderer:
 
         p1 = QPointF(*a.to_image(*part[0]))
         p2 = QPointF(*a.to_image(*part[1]))
+        if self._ac_line_highlighted:
+            self._draw_glow(p1=p1, p2=p2, color=AC_LOAD_GLOW_COLOR)
         halo_width = AC_LOAD_WIDTH + LIMIT_HALO_EXTRA
         for color, width, z in (
                 (LIMIT_HALO_COLOR, halo_width, Z_LINE - 0.01),
@@ -829,14 +841,14 @@ class OverlayRenderer:
     def _draw_operating_point(self, plate_V: float, marking: bool = False) -> None:
         """The operating point: an orange dot, the same size on the screen at any zoom. While grid
         tangents are being marked (`marking`) it is the load line's blue instead. While the load line is
-        highlighted it has a white ring so that it still shows."""
+        highlighted (either one) it has a white ring so that it still shows."""
         r = OPERATING_DOT_DIAMETER / 2  # screen pixels
         dot = QGraphicsEllipseItem(-r, -r, 2 * r, 2 * r)
         dot.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
         ll = self.doc.load_line
         assert ll is not None
         dot.setPos(QPointF(*self._axes().to_image(volts=plate_V, ma=ll.current_at(plate_V))))
-        if self._load_line_highlighted:
+        if self._load_line_highlighted or self._ac_line_highlighted:
             dot.setPen(cosmetic_pen(color=OPERATING_DOT_RING_COLOR, width=OPERATING_DOT_RING_WIDTH))
         else:
             dot.setPen(QPen(Qt.PenStyle.NoPen))

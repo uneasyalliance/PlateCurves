@@ -37,6 +37,7 @@ from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.document import Document
 from pcg.core.load_line_model import GridTangent, LoadLine
 from pcg.core.mode_id import ModeId
+from pcg.core.tangent_line import LineKind
 from pcg.ui.tools.modes import mode_for
 
 check = Checks()
@@ -583,9 +584,9 @@ check(hit_index(tool.nearest_point(at(104.0))) == 0 and tool.nearest_point(at(30
 # hidden things are not there to point at (a session shows them)
 line = h.doc.load_line
 lines = h.mode.load_lines
-check(lines.near(at(200.0)) and lines.near_operating_point(at(150.0)), "the line and the dot can be pointed at")
+check(LineKind.DC in lines.lines_at(at(200.0)) and lines.near_operating_point(at(150.0)), "the line and the dot can be pointed at")
 line.line_visible = False
-check(not lines.near(at(200.0)) and lines.near_operating_point(at(150.0)), "a hidden line: not near")
+check(not lines.lines_at(at(200.0)) and lines.near_operating_point(at(150.0)), "a hidden line: not near")
 line.operating_point_visible = False
 check(not lines.near_operating_point(at(150.0)), "a hidden dot: not near")
 line.grid_tangents_visible = False

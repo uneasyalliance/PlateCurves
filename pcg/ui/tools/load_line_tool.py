@@ -59,6 +59,10 @@ if TYPE_CHECKING:
 # as far as the glow shown around the line reaches
 NEAR_LINE_PIXELS = LOAD_LINE_WIDTH / 2 + LOAD_LINE_GLOW_REACH
 
+# Where the DC and the AC line are both within NEAR_LINE_PIXELS of the pointer, and their distances from it differ by
+# less than this (the width of a line), they are drawn on top of each other there: the pointer is on both
+SAME_PLACE_PIXELS = LOAD_LINE_WIDTH
+
 
 class OperatingParameter(NamedTuple):
     """One of the things the operating point can be set by, with how its popup box is written."""
@@ -72,7 +76,8 @@ class OperatingParameter(NamedTuple):
 class LoadLineTool:
     def __init__(self, host: MainWindow) -> None:
         self.host = host
-        self.highlighted = False  # the pointer is on the load line: it is drawn brighter
+        self.highlighted = False  # the pointer is on the DC load line: it is drawn brighter
+        self.ac_highlighted = False  # the pointer is on the AC load line
         self.picking = False  # the operating point is being chosen with the pointer
         self.preview: float | None = None  # plate voltage where a click would put the operating point
 
@@ -100,7 +105,7 @@ class LoadLineTool:
             self.host.update_menus()
 
     def clear(self) -> None:
-        self.highlighted = False
+        self.highlighted = self.ac_highlighted = False
         self.reset()
         self.host.doc.load_line = None
         self.host.commit(message=STR.LINE_MSG_REMOVED.format(line=STR.LINE_DC))
@@ -108,11 +113,12 @@ class LoadLineTool:
     # ---- the pointer and the line
     def update_near(self, here: Point | None) -> None:
         """The pointer moved to viewport position `here` ((x, y) in pixels; None = it left the view):
-        show the glow around the load line while it is within NEAR_LINE_PIXELS of it, which is also when the
-        right-click menu is the load line's."""
-        on_line = here is not None and self.near(here)
-        if on_line != self.highlighted:
-            self.highlighted = on_line
+        show the glow around the load line (or lines: `lines_at`) the pointer is on, which are also the lines the
+        right-click menu is for."""
+        on_lines = () if here is None else self.lines_at(here)
+        dc, ac = LineKind.DC in on_lines, LineKind.AC in on_lines
+        if (dc, ac) != (self.highlighted, self.ac_highlighted):
+            self.highlighted, self.ac_highlighted = dc, ac
             self.host.redraw_overlays()
 
     def _viewport_part(self) -> Segment | None:
@@ -145,11 +151,21 @@ class LoadLineTool:
         """The ends, in viewport pixels, of the part of the load line inside the plot rectangle (None if none)."""
         return self._viewport_part()
 
-    def near(self, here: Point) -> bool:
-        """True if the viewport position `here` ((x, y) in pixels) is within NEAR_LINE_PIXELS of the part
-        of the load line that is drawn (the part inside the plot rectangle); a hidden line is not there to point at."""
-        distance = self._distance_to(LineKind.DC, here)
-        return distance is not None and distance <= NEAR_LINE_PIXELS
+    def lines_at(self, here: Point) -> tuple[LineKind, ...]:
+        """The load lines the viewport position `here` ((x, y) in pixels) is on: a line counts when `here` is within
+        NEAR_LINE_PIXELS of the part of it that is drawn (the part inside the plot rectangle; a hidden line is not there
+        to point at). Where both do, the one that is nearer, or both when neither is nearer by SAME_PLACE_PIXELS. So
+        the result is empty, the DC line, the AC line, or the DC and the AC line."""
+        distances = {kind: self._distance_to(kind, here) for kind in (LineKind.DC, LineKind.AC)}
+        near = {kind: distance for kind, distance in distances.items() if distance is not None
+                and distance <= NEAR_LINE_PIXELS}
+        if len(near) < 2:
+            return tuple(near)
+
+        if abs(near[LineKind.DC] - near[LineKind.AC]) < SAME_PLACE_PIXELS:
+            return (LineKind.DC, LineKind.AC)
+
+        return (min(near, key=lambda kind: near[kind]),)
 
     def _distance_to(self, kind: LineKind, here: Point) -> float | None:
         """How far (viewport pixels) `here` is from the drawn part of the DC or the AC line (None: not drawn)."""
@@ -162,16 +178,6 @@ class LoadLineTool:
             return None
 
         return point_segment_distance(point=here, start=ends.start, end=ends.end)
-
-    def ac_line_nearer(self, here: Point) -> bool:
-        """True if `here` is near the AC load line and nearer to it than to the DC line (they meet at the operating
-        point, where the DC line's menu is the one wanted)."""
-        ac = self._distance_to(LineKind.AC, here)
-        if ac is None or ac > NEAR_LINE_PIXELS:
-            return False
-
-        dc = self._distance_to(LineKind.DC, here)
-        return dc is None or dc > NEAR_LINE_PIXELS or ac < dc
 
     # ---- the operating point
     def snapped(self, here: Point) -> float | None:
@@ -243,7 +249,7 @@ class LoadLineTool:
             return  # no load line, none of it is in the plot, its operating point is calculated, or it is locked
 
         self.picking = True
-        self.highlighted = False
+        self.highlighted = self.ac_highlighted = False
         self.host.view.set_picking(on=True, small_cursor=True)
         self.host.show_prompt(STR.OPERATING_PICK_PROMPT)
         self.host.update_menus()

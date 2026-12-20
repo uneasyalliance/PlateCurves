@@ -98,7 +98,7 @@
   stops at that limit; the popup's ranges and checks start there. A saved file whose point is already
   there loads as it is. Tangents that don't reach 0 V refuse nothing.
   A point between the onset of grid current and 0 V, or outside the tangents, is allowed and warned about (`.claude/docs/warnings.md`).
-- Drawing: an orange dot (`OPERATING_DOT_COLOR` = the gauge orange; a white ring `OPERATING_DOT_RING_*` while the load line is highlighted), `OPERATING_DOT_DIAMETER` (3 line widths) screen pixels, `Z_OPERATING_POINT`
+- Drawing: an orange dot (`OPERATING_DOT_COLOR` = the gauge orange; a white ring `OPERATING_DOT_RING_*` while a load line is highlighted), `OPERATING_DOT_DIAMETER` (3 line widths) screen pixels, `Z_OPERATING_POINT`
   (`OverlayRenderer._draw_operating_point`, `redraw(operating_preview=)`; while grid tangents are being marked the dot is the
   load line's blue). The rows `Eb` | `... V` and `Ib` | `... mA` (Ib has an info icon) are the "Operating Point" table of the data readout of the side panel (see
   `.claude/docs/side_panel.md`), always present; the same text with the preview while picking. Hovering within `OPERATING_HIT_PIXELS` of the dot

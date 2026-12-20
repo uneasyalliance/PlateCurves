@@ -233,6 +233,7 @@ class MainWindow(QMainWindow):
                 image=self.image,
                 axes_forced=self.mode.axes_forced(),
                 load_line_highlighted=self.mode.load_line_highlighted(),
+                ac_line_highlighted=self.mode.ac_line_highlighted(),
                 operating_preview=preview,
                 grid_labels_forced=self.mode.grid_labels_forced(),
                 gauge=self.mode.grid_gauge(),

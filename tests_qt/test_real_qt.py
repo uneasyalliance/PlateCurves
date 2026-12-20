@@ -820,6 +820,7 @@ assert win2.mode.load_line_highlighted() is False
 win2.mode.hover(QPointF(*on_line))
 win2.mode.pointer_exited_viewport()
 assert win2.mode.load_line_highlighted() is False
+assert win2.mode.ac_line_highlighted() is False  # (no AC load line)
 far = win2.view.viewport().mapToGlobal(win2.view.mapFromScene(QPointF(on_line[0] - 60, on_line[1] + 60)))
 win2._show_context_menu(far)
 assert STR.LIMITS_EDIT in menus_seen[-1] and REMOVE_DC_LINE not in menus_seen[-1], menus_seen

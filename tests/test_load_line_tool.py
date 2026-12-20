@@ -36,6 +36,7 @@ from pcg.core.document import Document
 from pcg.core.load_line_model import GridTangent, LoadLine
 from pcg.ui.tools.modes import mode_for
 from pcg.core.mode_id import ModeId
+from pcg.core.tangent_line import LineKind
 
 S = ModeId
 cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
@@ -218,13 +219,48 @@ h.doc.load_line.ac_load = AcLoad(rl_kohm=20.0, display=ElementDisplay(Visibility
 assert not mode.load_lines.on_operating_point(at_dot)
 h.doc.load_line.ac_load = AcLoad(rl_kohm=20.0)
 h.doc.load_line.operating_point_visible = True
-locked_entries = mode.context_menu_entries(far_end)  # elsewhere on the line: the line's own menu says why
-assert [e.enabled for e in locked_entries if e and e.text == STR.MENU_OPERATING_LOCKED] == [False]
+
+
+def texts(entries):
+    return [e.text for e in entries if e is not None]
+
+
+# where the two lines are on top of each other (here along the whole line) the pointer is on both: one combined menu,
+# and both are highlighted
+assert mode.load_lines.lines_at(far_end) == (LineKind.DC, LineKind.AC)
+assert texts(mode.context_menu_entries(far_end)) == locked
+mode.hover(PF(*far_end))
+assert mode.load_line_highlighted() is True and mode.ac_line_highlighted() is True
+mode.pointer_exited_viewport()
+assert mode.load_line_highlighted() is False and mode.ac_line_highlighted() is False
+# which lines the pointer is on, from how far it is from each (NEAR_LINE_PIXELS = 5, SAME_PLACE_PIXELS = 2)
+tool_class = llt.LoadLineTool
+real_distance = tool_class._distance_to
+for dc, ac, expected in (
+        (None, None, ()), (4.0, None, (LineKind.DC,)), (None, 4.0, (LineKind.AC,)), (6.0, 4.0, (LineKind.AC,)),
+        (4.0, 6.0, (LineKind.DC,)), (6.0, 7.0, ()), (1.0, 4.0, (LineKind.DC,)), (4.0, 1.0, (LineKind.AC,)),
+        (3.0, 4.0, (LineKind.DC, LineKind.AC)), (2.0, 4.0, (LineKind.DC,)),
+        (0.0, 0.0, (LineKind.DC, LineKind.AC))):
+    tool_class._distance_to = lambda self, kind, here: dc if kind is LineKind.DC else ac
+    assert mode.load_lines.lines_at((0, 0)) == expected, (dc, ac, expected)
+tool_class._distance_to = real_distance
+# the right-click menu and the highlight follow it: on the AC line alone its own menu, on the DC line alone its own
+tool_class._distance_to = lambda self, kind, here: 4.0 if kind is LineKind.DC else 0.5
+assert texts(mode.context_menu_entries(far_end)) == [AC_GRID_MARK, AC_GRID_ADD, REMOVE_AC_LINE, STR.VISIBILITY_MENU]
+mode.hover(PF(*far_end))
+assert mode.load_line_highlighted() is False and mode.ac_line_highlighted() is True
+tool_class._distance_to = lambda self, kind, here: 0.5 if kind is LineKind.DC else 4.0
+dc_only = texts(mode.context_menu_entries(far_end))
+assert STR.MENU_OPERATING_LOCKED in dc_only and REMOVE_AC_LINE not in dc_only, dc_only
+mode.hover(PF(*far_end))
+assert mode.load_line_highlighted() is True and mode.ac_line_highlighted() is False
 # the DC line can't be deleted while the AC load line is there: the menu item is off, the right-click one is
 # disabled (the AC load line's removal is in its own right-click menu and the Load Line menu, not here)
 assert not mode.menu_state().clear_load_line and mode.menu_state().remove_ac_load
 on_line = {e.text: e for e in mode.context_menu_entries(far_end) if e is not None}
 assert not on_line[REMOVE_DC_LINE].enabled and REMOVE_AC_LINE not in on_line, on_line.keys()
+tool_class._distance_to = real_distance
+mode.pointer_exited_viewport()
 mode.clear_load_line()
 assert h.doc.load_line is not None, "not deleted"
 h.doc.load_line.ac_load = None

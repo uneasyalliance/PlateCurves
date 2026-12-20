@@ -32,7 +32,7 @@ The host is the main window. The modes use its attributes doc, image, view and s
 set_modified(modified) and commit(message=)."""
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, NamedTuple
 
@@ -158,7 +158,11 @@ class EmptyMode:
         return False
 
     def load_line_highlighted(self) -> bool:
-        """True if the load line is to be drawn brighter (the pointer is on it)."""
+        """True if the DC load line is to be drawn brighter (the pointer is on it)."""
+        return False
+
+    def ac_line_highlighted(self) -> bool:
+        """True if the AC load line is to be drawn brighter (the pointer is on it)."""
         return False
 
     def operating_preview(self) -> float | None:
@@ -488,10 +492,17 @@ class GraphMode(EmptyMode):
         if entries is not None:
             return entries
 
-        if self.load_lines.ac_line_nearer(here):
+        lines = self.load_lines.lines_at(here)
+        if len(lines) == 2:  # (the lines are drawn on top of each other here)
+            return self._both_lines_entries(here=here, global_pos=global_pos)
+
+        if lines == (LineKind.AC,):
             return self._ac_load_line_entries(here=here, global_pos=global_pos)
 
-        return self._load_line_entries(here=here, global_pos=global_pos)
+        if lines == (LineKind.DC,):
+            return self._load_line_entries(here=here, global_pos=global_pos)
+
+        return None
 
     def _axis_point_entries(self, global_pos: QPoint) -> list[MenuEntry | None] | None:
         """On an axis point: only the commands for that point."""
@@ -824,6 +835,9 @@ class GraphMode(EmptyMode):
     def load_line_highlighted(self) -> bool:
         return self.load_lines.highlighted
 
+    def ac_line_highlighted(self) -> bool:
+        return self.load_lines.ac_highlighted
+
     def operating_preview(self) -> float | None:
         return self.load_lines.preview
 
@@ -895,14 +909,11 @@ class GraphMode(EmptyMode):
                 MenuEntry(STR.MENU_GRID_REMOVE, lambda: grid.remove_point(tick.number, kind=tick.kind))]
         return entries
 
-    def _load_line_entries(self, here: Point, global_pos: QPoint) -> list[MenuEntry | None] | None:
-        """On the load line: set the operating point there, remove it (on the operating point), show or hide the line's
-        label, remove the line."""
+    def _load_line_entries(self, here: Point, global_pos: QPoint) -> list[MenuEntry | None]:
+        """On the DC load line: set the operating point there, remove it (on the operating point), show or hide the
+        line's label, remove the line."""
         tool = self.load_lines
         grid = self.grid_tool
-        if not tool.near(here):
-            return None
-
         entries: list[MenuEntry | None] = []
         if tool.operating_chosen() and tool.operating_locked():
             entries.append(MenuEntry(STR.MENU_OPERATING_LOCKED, lambda: None, enabled=False))
@@ -935,10 +946,9 @@ class GraphMode(EmptyMode):
         return entries
 
     def _operating_point_entries(self, here: Point, global_pos: QPoint) -> list[MenuEntry | None]:
-        """On the operating point: the commands of both load lines in one menu, in groups (the operating point, the
-        DC load line, the AC load line) with what could not be done left out, and one "Visibility..." for both lines."""
+        """On the operating point: the operating point's commands, then those of both load lines
+        (`_both_lines_entries`)."""
         tool = self.load_lines
-        grid = self.grid_tool
         operating: list[MenuEntry | None] = []
         if tool.operating_chosen() and not tool.operating_locked():
             operating.append(MenuEntry(STR.MENU_OPERATING_SET, lambda: tool.set_operating_here(here)))
@@ -947,6 +957,19 @@ class GraphMode(EmptyMode):
             if operating_params.may_be_defined(self.host.doc.load_line):
                 operating.append(MenuEntry(STR.MENU_OPERATING_EDIT, self.set_operating_point_by_parameters))
             operating.append(MenuEntry(STR.MENU_OPERATING_REMOVE, self.remove_operating_point))
+
+        return self._both_lines_entries(here=here, global_pos=global_pos, operating=operating)
+
+    def _both_lines_entries(
+            self,
+            here: Point,
+            global_pos: QPoint,
+            operating: Sequence[MenuEntry | None] = ()) -> list[MenuEntry | None]:
+        """The commands of both load lines in one menu, in groups (`operating`, the DC load line, the AC load line) with
+        what could not be done left out, and one "Visibility..." for both lines. Used on the operating point and where
+        the two lines are drawn on top of each other."""
+        tool = self.load_lines
+        grid = self.grid_tool
         dc: list[MenuEntry | None] = []
         if not self.host.doc.load_line or not self.host.doc.load_line.grid_tangents:
             dc.append(

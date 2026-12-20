@@ -29,6 +29,7 @@ from dataclasses import replace
 from helpers import limits
 
 import pcg.ui.overlay as ov
+from pcg.core.ac_load import AcLoad
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg import strings as STR
 from pcg.core.document import Document
@@ -269,6 +270,18 @@ assert r._load_line_highlighted is True and sum(1 for c, w in pens if c is ov.DC
 pens.clear()
 r.redraw(doc=doc, image=r.image, axes_forced=False)
 assert r._load_line_highlighted is False and not any(c is ov.DC_LOAD_GLOW_COLOR for c, w in pens)
+# the AC load line has its own glow (its green), drawn when the pointer is on it
+ac_line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
+ac_line.operating_point_plate_V = 150.0
+ac_line.ac_load = AcLoad(rl_kohm=20.0)
+ac_doc = Document(axes=level, load_line=ac_line)
+for ac_on in (False, True):
+    r._ac_line_highlighted = ac_on
+    pens.clear()
+    drawn(r._draw_ac_load_line, ac_doc, 150.0)
+    glow = [w for c, w in pens if c is ov.AC_LOAD_GLOW_COLOR]
+    assert glow == (list(ov.LOAD_LINE_GLOW_WIDTHS) if ac_on else []), (ac_on, pens)
+r._ac_line_highlighted = False
 # the band the operating point of a line with a cathode resistor must be in, under the line, only while it is unknown
 band_line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0, rk_kohm=0.1)
 band_doc = Document(axes=level, load_line=band_line)
