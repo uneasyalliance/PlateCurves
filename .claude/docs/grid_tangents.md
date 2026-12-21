@@ -77,14 +77,14 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   property, with `host.side_panel.instructions_parent()` as its parent, added with `add_instructions`), so opening graph
   after graph leaves one panel, not one per `GridTool`, and a window that never marks a tangent has none. Each tool
   makes the panel act for it with `bind(on_cancel, on_done, on_accept, on_step)` when its first session starts (until
-  then the buttons do nothing). `show_panel(count, kind)` also measures the panel's height for that kind of session (once
+  then the buttons do nothing). `show_panel(kind)` also measures the panel's height for that kind of session (once
   per kind, remembered) and passes it to `set_height` (`SidePanel.set_panel_height`) before it shows. It no longer
   floats over the graph, so it needs no placement code. It still passes the keyboard to the view (`view` is its focus
   proxy and its buttons take no focus). The old status line prompts for marking are gone: the panel carries them.
-  `show_panel(count, kind)` with the session's `GridTanSessionKind` sets its own title and help text from
+  `show_panel(kind)` with the session's `GridTanSessionKind` sets its own title and help text from
   `PANEL_SETUPS[kind]`, a list of `PanelSetup` records (`kind`, `help`, `note`, and the property `marking`: Done, the count and the hint show) indexed by the kind (MARKING, ADDING, ADJUSTING are 0, 1, 2;
   `test_grid_tool.py` checks each record sits at its kind's index); marking has Done
-  (`set_done(enabled, hint)`: enabled from 1 point on, counting an adjusted gauge), Cancel (always enabled), Accept, the "Points marked" count and a hint line ("Done will place this tangent." for an adjusted gauge, "Done will skip this tangent." for a first guess, "Done needs a tangent adjusted to a curve" while Done is disabled), then, always, the rule for the calculations on a second line (`STR.GRID_PANEL_REQUIREMENT`; the panel's notes above keep only Shift, Accept and Done); adding and moving have only Cancel and Accept. The gauge is drawn dashed (even dashes) while it is only a guess and solid once adjusted (`Gauge.adjusted`).
+  (`set_done_button(enabled, hint)`: enabled from 1 point on, counting an adjusted gauge), Cancel (always enabled), Accept, the "Points marked" count and a hint line ("Done will place this tangent." for an adjusted gauge, "Done will skip this tangent." for a first guess, "Done needs a tangent adjusted to a curve" while Done is disabled), then, always, the rule for the calculations on a second line (`STR.GRID_PANEL_REQUIREMENT`; the panel's notes above keep only Shift, Accept and Done); adding and moving have only Cancel and Accept. The gauge is drawn dashed (even dashes) while it is only a guess and solid once adjusted (`Gauge.adjusted`).
 - The panel is a table: columns Slide | Turn; rows (step buttons, with no row head), Keys (each arrow centered under the button it matches: `STEP_WIDTH`, `STEP_SPACING`), Mouse ("click or drag" | "hold Space,
   scroll"). The vertical spacing is tight: none between the table's rows, the notes sit 2 px under the table, and the hint right under the count. Accept is the default button and is always enabled (problems are shown in popups, see ACCEPT below). Look: no frame or title bar (the section behind it is the background), system buttons (a
   stylesheet on a button flattens it). Its height is whatever the layout needs; the instructions section scrolls if it

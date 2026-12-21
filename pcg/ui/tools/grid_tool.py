@@ -88,13 +88,13 @@ StepHandler = Callable[[str, int, bool], None]  # (kind "slide" or "rotate", dir
 
 
 class Panel(Protocol):
-    def show_panel(self, count: int, kind: GridTanSessionKind) -> None: ...
+    def show_panel(self, kind: GridTanSessionKind) -> None: ...
 
     def hide_panel(self) -> None: ...
 
-    def set_count(self, count: int) -> None: ...
+    def set_tangent_count(self, tangent_count: int) -> None: ...
 
-    def set_done(self, enabled: bool, hint: str) -> None: ...
+    def set_done_button(self, enabled: bool, hint: str) -> None: ...
 
 
 class GridAnswer(NamedTuple):
@@ -312,7 +312,7 @@ class GridTool:
                     self.finish,
                     self.accept,
                     self._panel_step)
-        self._panel.show_panel(count=0, kind=self._current.kind)
+        self._panel.show_panel(self._current.kind)
         self.host.view.focus_view()  # (a menu item or a popup may have left the keyboard somewhere else)
 
     def on_click(self, here: Point) -> None:
@@ -399,7 +399,7 @@ class GridTool:
             hint = STR.GRID_HINT_DONE_NEEDS
         else:
             hint = STR.GRID_HINT_DONE_PLACES if self.touched() else STR.GRID_HINT_DONE_SKIPS
-        self._panel.set_done(enabled=enabled, hint=hint)
+        self._panel.set_done_button(enabled=enabled, hint=hint)
         if enabled != self._current.done_shown:
             self._current.done_shown = enabled
             self.host.update_menus()
@@ -680,7 +680,7 @@ class GridTool:
         self._after_placing(show=not done)
         self.host.redraw_overlays()
         if self._panel is not None:
-            self._panel.set_count(len(points))
+            self._panel.set_tangent_count(len(points))
 
         self.host.update_menus()
         if done:
@@ -814,7 +814,7 @@ class GridTool:
         session.taken_back = f"{last.grid_V:g}"
         self._show_center()
         if self._panel is not None:
-            self._panel.set_count(len(self._points()))
+            self._panel.set_tangent_count(len(self._points()))
 
         self._update()
         self.host.show_status_message(STR.GRID_MSG_TAKEN_BACK)

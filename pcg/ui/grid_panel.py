@@ -144,7 +144,7 @@ class GridTangentPanel(QFrame):
 
         steps_and_notes = QVBoxLayout()  # (the notes sit close under the table)
         steps_and_notes.setSpacing(0)
-        steps_and_notes.addLayout(self._slide_turn_table())
+        steps_and_notes.addLayout(self._movement_table())
 
         self._notes = QLabel(PANEL_SETUPS[GridTanSessionKind.MARKING].note)
         self._notes.setObjectName("keys")
@@ -191,9 +191,8 @@ class GridTangentPanel(QFrame):
         outer.addWidget(body)
         self.hide()
 
-    # TODO: rename _movement_table
-    def _slide_turn_table(self) -> QGridLayout:
-        """The Slide / Turn table: the heads, the buttons, then the rows Keys and Mouse."""
+    def _movement_table(self) -> QGridLayout:
+        """The movement table (Slide and Turn columns): the heads, the buttons, then the rows Keys and Mouse."""
         table = QGridLayout()
         table.setHorizontalSpacing(10)
         table.setVerticalSpacing(0)  # (the rows sit close: the panel has to be short)
@@ -289,11 +288,10 @@ class GridTangentPanel(QFrame):
     def _shift_held() -> bool:
         return bool(QApplication.keyboardModifiers() & Qt.KeyboardModifier.ShiftModifier)
 
-    # TODO rename count to tangent_count (if that's correct)
-    def show_panel(self, count: int, kind: GridTanSessionKind) -> None:
+    def show_panel(self, kind: GridTanSessionKind) -> None:
         """Show the panel for this kind of session (MARKING, ADDING or ADJUSTING; `PANEL_SETUPS`): its texts and
         buttons differ (adding or moving one grid tangent has only Cancel and Accept, and no count or hint; marking has
-        Done too, enabled by `set_done`). Cancel is always enabled."""
+        Done too, enabled by `set_done_button`). The count starts at 0. Cancel is always enabled."""
         setup = PANEL_SETUPS[kind]
         self._help.setText(setup.help)
         self._notes.setText(setup.note)
@@ -302,19 +300,17 @@ class GridTangentPanel(QFrame):
         self._hint.setVisible(setup.marking)
         self._cancel.setEnabled(True)
         self._done.setEnabled(False)
-        self.set_count(count)
+        self.set_tangent_count(0)
         self._set_height(self._height_for(kind))  # (before the show: the side panel fits its section when it shows)
         self.show()
 
     def hide_panel(self) -> None:
         self.hide()
 
-    # TODO rename set_count to set_tangent_count (if that's correct)
-    def set_count(self, count: int) -> None:
-        self._count.setText(STR.GRID_PANEL_TANGENTS.format(count=count))
+    def set_tangent_count(self, tangent_count: int) -> None:
+        self._count.setText(STR.GRID_PANEL_TANGENTS.format(count=tangent_count))
 
-    # TODO rename set_done_button
-    def set_done(self, enabled: bool, hint: str) -> None:
+    def set_done_button(self, enabled: bool, hint: str) -> None:
         """Done is on or off (it needs 2 points, counting the line if it was adjusted), and `hint` says what it will do
         with the line; the rule for the calculations is written under it."""
         self._done.setEnabled(enabled)

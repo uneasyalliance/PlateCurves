@@ -65,11 +65,11 @@ class Panel:
         self.shown, self.count, self.kind = False, None, None
         self.done_enabled, self.hint = None, None
 
-    def show_panel(self, count, kind): self.shown, self.count, self.kind = True, count, kind
+    def show_panel(self, kind): self.shown, self.count, self.kind = True, 0, kind
     def hide_panel(self): self.shown = False
-    def set_count(self, count): self.count = count
+    def set_tangent_count(self, tangent_count): self.count = tangent_count
 
-    def set_done(self, enabled, hint): self.done_enabled, self.hint = enabled, hint
+    def set_done_button(self, enabled, hint): self.done_enabled, self.hint = enabled, hint
 
 
 def at(volts):
