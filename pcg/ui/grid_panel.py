@@ -260,6 +260,12 @@ class GridTangentPanel(QFrame):
         """The height the panel needs for this kind of session at the width it gets (the setup's texts and buttons
         are already in place). Marking is measured with the longest hint under Done and the widest count, since both
         change while it runs (the texts are put back afterwards). Measured once for each kind, then remembered."""
+        # Remembering the height is safe because it depends only on things that do not change while the program runs:
+        # the kind's texts and buttons (fixed at start-up: the strings, the terms file and `PANEL_SETUPS`), the width
+        # (`INSTRUCTIONS_INNER_WIDTH`, the side panel's fixed width), the panel's style sheet, and the longest hint and
+        # widest count for marking (the only texts that change during a session, and they are measured at their
+        # longest). Each window has its own panel and cache. It would go stale if the language, the terms, the
+        # application font or the side panel's width could be changed while running; none can today.
         height = self._heights[kind]
         if height is not None:
             return height
