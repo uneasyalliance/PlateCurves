@@ -58,7 +58,7 @@ class PanelSetup(NamedTuple):
     kind: GridTanSessionKind  # the session this is for (its index in PANEL_SETUPS; a test checks they agree)
     help: str  # the instructions at the top
     note: str  # the keys, under the step buttons
-    marking: bool  # Done, the count and the hint are shown (marking several tangents, not placing one)
+    marking: bool  # TODO: why is this not a property or getter reading kind? Done, the count and the hint are shown (marking several tangents, not placing one)
 
 
 # One per kind of session, indexed by its GridTanSessionKind (MARKING, ADDING, ADJUSTING are 0, 1, 2)

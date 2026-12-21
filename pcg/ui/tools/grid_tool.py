@@ -140,6 +140,7 @@ class GridTanSession:
     done_shown: bool | None = None  # whether the panel's Done is enabled now
 
 
+# TODO comment, include what lifetime instances of this class have in practice.
 class GridTool:
     def __init__(
             self,
