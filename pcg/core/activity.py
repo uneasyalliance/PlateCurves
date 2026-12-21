@@ -46,8 +46,8 @@ class Activity(Enum):
 
 
 class GridState(IntEnum):
-    """What the grid tangent tool is doing. The three sessions are numbered from 0 because they index the grid tangent
-    panel's `PANEL_SETUPS` (in `grid_panel`), in this order; IDLE, which has no panel, comes last."""
+    """What the grid tangent tool is doing. indexes the grid tangent
+    panel's `PANEL_SETUPS` (in `grid_panel`); IDLE has no panel."""
 
     MARKING = 0  # picking the grid tangents one after the other
     ADDING = 1  # waiting for the click that places a grid tangent added from the right-click menu
