@@ -11,9 +11,11 @@
 
 ## Coordinate frames
 
-A position is one of three `NamedTuple`s in `pcg/core/aliases.py` (they unpack and index like `(x, y)`); the type says
+A position is one of four `NamedTuple`s in `pcg/core/aliases.py` (they unpack and index like `(x, y)`); the type says
 which frame it is in, and a function takes and returns the frame it works in (`FramePoint` is a type variable over
-them, for the helpers that work in any one: `point_segment_distance`, `nearest_axis_point`, `Segment[...]`).
+them, for the helpers that work in any one: `point_segment_distance`, `segment_fraction`, `nearest_axis_point`, `clip_segment`,
+`Segment[...]`, `Rect[...]`). Those helpers also call `assert_same_frame`, a run-time check of what mypy checks before it:
+as plain tuples, points of different frames compare equal, so a mix would otherwise go unnoticed (tests pass typed points).
 - `ImagePoint(x, y)`: image pixels, x right and y down from the scan's top left corner (pixel i spans i..i+1). These are
   also the scene's coordinates, and the frame the axis points are saved in. It does not change with zoom or pan.
 - `ViewportPoint(x, y)`: pixels in the graph view's drawing area (top left is (0, 0)) as zoomed and panned now,
@@ -22,7 +24,11 @@ them, for the helpers that work in any one: `point_segment_distance`, `nearest_a
 - `DataPoint(x, y)`: the graph's data units along its X and Y axes (now plate volts and plate milliamps). The data
   models (`LoadLine`, the limits, `tube_calc`) keep their own V and mA names and make a `DataPoint` at the edge.
 - `Point` is for what is not a position: unit vectors (`Directions`), sizes (`viewport_extent`), offsets.
-- A global desktop position stays Qt's `QPoint` (popups, right-click); it never leaves `GraphView` and the popup code.
+- `GlobalPoint(x, y)`: global desktop (screen) coordinates, Qt's `QPoint` frame. It is used where it is computed with
+  (`popup_position`, with a monitor's available area as a `Rect[GlobalPoint]`); the right-click and popup anchors stay
+  `QPoint`, and `GraphView` converts between them and the frames above.
+- `Segment[F]` is a piece between two points of one frame (it replaces the old `Line`, which was always image pixels);
+  `Rect[F]` is two corners (`top_left`, `bottom_right`, with `left` / `top` / `right` / `bottom` as properties).
 
 The only ways across frames: `AxisCalibration.to_image(DataPoint) -> ImagePoint` and
 `to_data(ImagePoint) -> DataPoint`; `GraphView.viewport_point(ImagePoint) -> ViewportPoint`, `scene_point_of_global`
@@ -31,7 +37,7 @@ of a load line is a `Segment[DataPoint]`; `limit_segments` gives `Segment[ImageP
 `Segment[ViewportPoint]`.
 
 The Qt side: `pcg/ui/qt_points.py` makes Qt's points from ours and back (`qpointf(ImagePoint)`, `image_point_of(QPointF)`,
-`viewport_point_of(QPoint | QPointF)`). Qt points are made only where something is drawn (the overlay, the markers) or a Qt
+`viewport_point_of(QPoint | QPointF)`, `image_rect_of`, `global_point_of`, `global_rect_of`). Qt points are made only where something is drawn (the overlay, the markers) or a Qt
 event is read (`GraphView`); everything else, including the signals `GraphView.clicked`, `dragged` (an `ImagePoint`) and
 `hovered` (an `ImagePoint` and a `ViewportPoint`, declared `Signal(object)`), the modes and the drags, handles `ImagePoint`
 and `ViewportPoint` and reads `.x` / `.y`, not `.x()` / `.y()`.

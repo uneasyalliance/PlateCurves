@@ -44,7 +44,7 @@ from PySide6.QtWidgets import QApplication, QGraphicsRectItem, QGraphicsSimpleTe
 from ...core import labels
 from ...core.aliases import ImagePoint, Point, Rect, ViewportPoint
 from ...core.labels import LabelRef
-from ..qt_points import image_point_of
+from ..qt_points import image_point_of, image_rect_of
 from ..style import MARKER_COLOR, Z_MARKER, cosmetic_pen
 
 if TYPE_CHECKING:
@@ -92,11 +92,8 @@ class LabelDrag:
         self._item: QGraphicsSimpleTextItem | None = None  # the text item being moved
         self._start_pos = ImagePoint(x=0.0, y=0.0)  # where it was when armed
         self._default = ImagePoint(x=0.0, y=0.0)  # where it would be unmoved
-        self._bounds = Rect(
-                left=0.0,
-                top=0.0,
-                right=0.0,
-                bottom=0.0)  # its scene rectangle when armed
+        # its rectangle when armed
+        self._bounds = Rect(top_left=ImagePoint(x=0.0, y=0.0), bottom_right=ImagePoint(x=0.0, y=0.0))
         self._shift: Point = (0.0, 0.0)  # how far it has been moved (after keeping it on the image)
         self._outline: QGraphicsRectItem | None = None  # the outline item in the scene
 
@@ -189,11 +186,7 @@ class LabelDrag:
         self._item = item
         self._start_pos = image_point_of(item.pos())
         rect = item.sceneBoundingRect()
-        self._bounds = Rect(
-                left=rect.left(),
-                top=rect.top(),
-                right=rect.right(),
-                bottom=rect.bottom())
+        self._bounds = image_rect_of(rect)
         self._shift = (0.0, 0.0)
         self.state = DragState.ARMED
         outline = self.host.scene.addRect(self._outline_rect(dx=0.0, dy=0.0), self._dashed_pen())
@@ -209,23 +202,23 @@ class LabelDrag:
 
     def _outline_rect(self, dx: float, dy: float) -> QRectF:
         """The outline around the label, moved by (dx, dy): a little beyond the text, as far as the background."""
-        left, top, right, bottom = self._bounds
+        bounds = self._bounds
         pad = self.host.overlay.label_pad()
         return QRectF(
-                left + dx - pad,
-                top + dy - pad,
-                right - left + 2 * pad,
-                bottom - top + 2 * pad)
+                bounds.left + dx - pad,
+                bounds.top + dy - pad,
+                bounds.right - bounds.left + 2 * pad,
+                bounds.bottom - bounds.top + 2 * pad)
 
     def _move_to(self, scene_pt: ImagePoint) -> None:
         """Move the label with the pointer, keeping it on the image."""
         image = self.host.image
         assert image is not None
-        left, top, right, bottom = self._bounds
+        bounds = self._bounds
         # RI#21: a label larger than the image (not met: labels are small next to a scan) can't stay on it; the
         # limits then cross and it is held at the far edge instead
-        dx = min(max(scene_pt.x - self._pressed_at.x, -left), image.width() - right)
-        dy = min(max(scene_pt.y - self._pressed_at.y, -top), image.height() - bottom)
+        dx = min(max(scene_pt.x - self._pressed_at.x, -bounds.left), image.width() - bounds.right)
+        dy = min(max(scene_pt.y - self._pressed_at.y, -bounds.top), image.height() - bounds.bottom)
         self._shift = (dx, dy)
         if self._item is not None and self._outline is not None:
             self._item.setPos(self._start_pos.x + dx, self._start_pos.y + dy)

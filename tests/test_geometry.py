@@ -26,6 +26,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from pcg.core import geometry  # noqa: E402
+from pcg.core.aliases import DataPoint, GlobalPoint, ImagePoint, Rect, Segment  # noqa: E402
 
 
 def close(a, b, tol=1e-9):
@@ -36,8 +37,14 @@ def close(a, b, tol=1e-9):
 assert geometry.tick_values(a=0, b=400) == [0, 50, 100, 150, 200, 250, 300, 350, 400]
 assert geometry.tick_values(a=5, b=5) == []
 assert geometry.nice_step(0.0) == 1.0 and geometry.nice_step(float("nan")) == 1.0  # (no span: no step of its own)
-assert geometry.clip_segment(x1=-10, y1=5, x2=10, y2=5, left=0, top=0, right=8, bottom=8) == (0.0, 5.0, 8.0, 5.0)
-assert geometry.clip_segment(x1=-10, y1=-5, x2=-1, y2=-1, left=0, top=0, right=8, bottom=8) is None
+square = Rect(top_left=ImagePoint(0, 0), bottom_right=ImagePoint(8, 8))
+clipped = geometry.clip_segment(segment=Segment(start=ImagePoint(-10, 5), end=ImagePoint(10, 5)), area=square)
+assert clipped == Segment(start=ImagePoint(0.0, 5.0), end=ImagePoint(8.0, 5.0)) and type(clipped.start) is ImagePoint
+assert geometry.clip_segment(segment=Segment(start=ImagePoint(-10, -5), end=ImagePoint(-1, -1)), area=square) is None
+data_clipped = geometry.clip_segment(
+        segment=Segment(start=DataPoint(-10, 5), end=DataPoint(10, 5)),
+        area=Rect(top_left=DataPoint(0, 0), bottom_right=DataPoint(8, 8)))
+assert data_clipped is not None and type(data_clipped.end) is DataPoint  # the result stays in its frame
 assert geometry.anchored_center(low=0, high=100, half=10, where="low") == 10
 assert geometry.anchored_center(low=0, high=100, half=10, where="high") == 90
 assert geometry.anchored_center(low=0, high=100, half=10, where=3) == 10  # kept inside the range
@@ -52,16 +59,22 @@ w, h = geometry.default_window_size(available_width=3000, available_height=1032,
 assert (w, h) == (1333 + 340, 1000), (w, h)  # the graph area keeps its size: the window grows by the side panel
 w, h = geometry.default_window_size(available_width=1000, available_height=1000, side_width=340)
 assert (w, h) == (1000, 495), (w, h)  # no room for both: the graph gets narrower (660 wide, 4:3), the panel stays
-x, y = geometry.popup_position(point=(500, 500), size=(100, 50), area=(0, 0, 1000, 1000), clearance=20)
+monitor = Rect(top_left=GlobalPoint(0, 0), bottom_right=GlobalPoint(1000, 1000))
+x, y = geometry.popup_position(point=GlobalPoint(500, 500), size=(100, 50), area=monitor, clearance=20)
 assert (x, y) == (520, 430)  # above and to the right
-x, y = geometry.popup_position(point=(950, 20), size=(100, 50), area=(0, 0, 1000, 1000), clearance=20)
+x, y = geometry.popup_position(point=GlobalPoint(950, 20), size=(100, 50), area=monitor, clearance=20)
 assert (x, y) == (830, 40)  # no room to the right or above: left and below
 d = geometry.point_segment_distance
-assert close(d(point=(5, 3), start=(0, 0), end=(10, 0)), 3)  # beside the segment
-assert close(d(point=(-3, 4), start=(0, 0), end=(10, 0)), 5)  # beyond the start: distance to the start
-assert close(d(point=(13, 4), start=(0, 0), end=(10, 0)), 5)  # beyond the end
-assert close(d(point=(3, 4), start=(0, 0), end=(0, 0)), 5)  # a zero length segment is a point
-assert close(d(point=(0, 10), start=(0, 0), end=(10, 10)), 10 / 2 ** 0.5)  # a sloping segment
+assert close(d(point=ImagePoint(5, 3), start=ImagePoint(0, 0), end=ImagePoint(10, 0)), 3)  # beside the segment
+assert close(d(point=ImagePoint(-3, 4), start=ImagePoint(0, 0), end=ImagePoint(10, 0)), 5)  # beyond the start: distance to the start
+assert close(d(point=ImagePoint(13, 4), start=ImagePoint(0, 0), end=ImagePoint(10, 0)), 5)  # beyond the end
+assert close(d(point=ImagePoint(3, 4), start=ImagePoint(0, 0), end=ImagePoint(0, 0)), 5)  # a zero length segment is a point
+assert close(d(point=ImagePoint(0, 10), start=ImagePoint(0, 0), end=ImagePoint(10, 10)), 10 / 2 ** 0.5)  # a sloping segment
+try:
+    d(point=ImagePoint(1, 1), start=DataPoint(0, 0), end=DataPoint(1, 1))
+    raise SystemExit("a mix of frames was not refused")
+except AssertionError:
+    pass
 print("geometry: ok")
 
 # entered numbers: at most 3 significant figures

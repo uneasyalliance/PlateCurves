@@ -23,9 +23,9 @@ Everything above `GraphView` uses `ImagePoint` and `ViewportPoint`; Qt's `QPoint
 something is drawn or a Qt event is read, and a global desktop position stays a `QPoint` (it is Qt's own frame)."""
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, QPointF
+from PySide6.QtCore import QPoint, QPointF, QRect, QRectF
 
-from ..core.aliases import ImagePoint, ViewportPoint
+from ..core.aliases import GlobalPoint, ImagePoint, Rect, ViewportPoint
 
 
 def qpointf(point: ImagePoint) -> QPointF:
@@ -41,3 +41,22 @@ def image_point_of(qpoint: QPointF) -> ImagePoint:
 def viewport_point_of(qpoint: QPoint | QPointF) -> ViewportPoint:
     """A position in the viewport's own coordinates (an event's position, `mapFromGlobal`) as a viewport position."""
     return ViewportPoint(x=qpoint.x(), y=qpoint.y())
+
+
+def image_rect_of(qrect: QRectF) -> Rect[ImagePoint]:
+    """A rectangle in the scene (`sceneBoundingRect()`) as a rectangle in image pixels."""
+    return Rect(
+            top_left=ImagePoint(x=qrect.left(), y=qrect.top()),
+            bottom_right=ImagePoint(x=qrect.right(), y=qrect.bottom()))
+
+
+def global_point_of(qpoint: QPoint) -> GlobalPoint:
+    """A global desktop position as a `GlobalPoint`."""
+    return GlobalPoint(x=qpoint.x(), y=qpoint.y())
+
+
+def global_rect_of(qrect: QRect) -> Rect[GlobalPoint]:
+    """A rectangle in global desktop coordinates (a monitor's `availableGeometry()`)."""
+    return Rect(
+            top_left=GlobalPoint(x=qrect.left(), y=qrect.top()),
+            bottom_right=GlobalPoint(x=qrect.right(), y=qrect.bottom()))

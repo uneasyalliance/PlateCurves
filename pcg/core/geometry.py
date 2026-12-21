@@ -24,7 +24,7 @@ import math
 import re
 from typing import NamedTuple
 
-from .aliases import Anchor, FramePoint, ImagePoint, Line, Point, Rect
+from .aliases import Anchor, FramePoint, GlobalPoint, ImagePoint, Rect, Segment, assert_same_frame
 from .constants import WINDOW_FRAME_HEIGHT
 
 
@@ -76,25 +76,18 @@ def entered_number_allowed(text: str) -> bool:
     return _ENTERED_NUMBER.fullmatch(text) is not None and significant_digits(text) <= MAX_ENTERED_DIGITS
 
 
-def clip_segment(
-        x1: float,
-        y1: float,
-        x2: float,
-        y2: float,
-        left: float,  # the rectangle to clip to
-        top: float,
-        right: float,
-        bottom: float) -> Line | None:
-    """Liang-Barsky: the part of segment (x1,y1)-(x2,y2) inside the rectangle, as
-    (x1, y1, x2, y2), or None if none of it is inside."""
-
+def clip_segment(segment: Segment[FramePoint], area: Rect[FramePoint]) -> Segment[FramePoint] | None:
+    """Liang-Barsky: the part of `segment` inside the rectangle `area` (all in the same frame), or None if none of it
+    is inside."""
+    assert_same_frame(segment.start, segment.end, area.top_left, area.bottom_right)
+    (x1, y1), (x2, y2) = segment
     dx, dy = x2 - x1, y2 - y1
     t0, t1 = 0.0, 1.0
     for p, q in (
-            (-dx, x1 - left),
-            (dx, right - x1),
-            (-dy, y1 - top),
-            (dy, bottom - y1)):
+            (-dx, x1 - area.left),
+            (dx, area.right - x1),
+            (-dy, y1 - area.top),
+            (dy, area.bottom - y1)):
         if p == 0:
             if q < 0:
                 return None
@@ -113,15 +106,16 @@ def clip_segment(
 
             t1 = min(t1, r)
 
-    return Line(x1=x1 + t0 * dx,
-                y1=y1 + t0 * dy,
-                x2=x1 + t1 * dx,
-                y2=y1 + t1 * dy)
+    point_type = type(segment.start)
+    return Segment(
+            start=point_type(x1 + t0 * dx, y1 + t0 * dy),
+            end=point_type(x1 + t1 * dx, y1 + t1 * dy))
 
 
 def segment_fraction(point: FramePoint, start: FramePoint, end: FramePoint) -> float:
     """How far along the line segment from `start` to `end` (all in the same frame) the point nearest to `point`
     is: 0 at `start`, 1 at `end`, never outside 0..1."""
+    assert_same_frame(point, start, end)
     px, py = point
     x1, y1 = start
     x2, y2 = end
@@ -135,6 +129,7 @@ def segment_fraction(point: FramePoint, start: FramePoint, end: FramePoint) -> f
 
 def point_segment_distance(point: FramePoint, start: FramePoint, end: FramePoint) -> float:
     """The distance from `point` to the line segment from `start` to `end` (all in the same frame)."""
+    assert_same_frame(point, start, end)
     t = segment_fraction(point=point, start=start, end=end)
     x = start[0] + t * (end[0] - start[0])
     y = start[1] + t * (end[1] - start[1])
@@ -142,16 +137,16 @@ def point_segment_distance(point: FramePoint, start: FramePoint, end: FramePoint
 
 
 def popup_position(
-        point: Point,
+        point: GlobalPoint,
         size: tuple[int, int],
-        area: Rect,
-        clearance: float) -> Point:
+        area: Rect[GlobalPoint],
+        clearance: float) -> GlobalPoint:
     """Top left corner for a popup of `size` (width, height, title bar included) that stays out
-    of the way of `point` (x, y), inside `area` (left, top, right, bottom): above and to the
+    of the way of `point`, inside `area` (a monitor's available geometry): above and to the
     right of the point, `clearance` away from it; moved to the other side of the point if
     there is no room on that side."""
     width, height = size
-    left, top, right, bottom = area
+    left, top, right, bottom = area.left, area.top, area.right, area.bottom
     px, py = point
     x = px + clearance
     if x + width > right:
@@ -161,7 +156,7 @@ def popup_position(
         y = py + clearance  # no room above: put it below
     x = max(left, min(x, right - width))
     y = max(top, min(y, bottom - height))
-    return x, y
+    return GlobalPoint(x=x, y=y)
 
 
 class ViewState(NamedTuple):

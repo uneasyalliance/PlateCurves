@@ -42,7 +42,7 @@ from PySide6.QtWidgets import (
         QMessageBox)
 
 from ... import strings as STR
-from ...core.aliases import Anchor, ImagePoint, ViewportPoint
+from ...core.aliases import Anchor, ImagePoint, Rect, Segment, ViewportPoint
 from ...core.axis_calibration import (
         AXIS_POINT_NAMES,
         MIN_AXIS_FRACTION,
@@ -544,18 +544,14 @@ class AxisTool:
         w, h = image.width(), image.height()
         reach = 3 * math.hypot(w, h)
         seg = clip_segment(
-                x1=x - reach * dx,
-                y1=y - reach * dy,
-                x2=x + reach * dx,
-                y2=y + reach * dy,
-                left=0,
-                top=0,
-                right=w,
-                bottom=h)
+                segment=Segment(
+                        start=ImagePoint(x=x - reach * dx, y=y - reach * dy),
+                        end=ImagePoint(x=x + reach * dx, y=y + reach * dy)),
+                area=Rect(top_left=ImagePoint(x=0, y=0), bottom_right=ImagePoint(x=w, y=h)))
         if seg is None:
             return None
 
-        return QLineF(*seg)
+        return QLineF(qpointf(seg.start), qpointf(seg.end))
 
     def axis_point_position(self, which: str) -> ImagePoint:
         """Scene position of the "origin", "x" or "y" axis point."""

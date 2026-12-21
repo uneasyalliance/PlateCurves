@@ -49,32 +49,54 @@ class DataPoint(NamedTuple):
     y: float
 
 
-# For code that works in any one frame (`point_segment_distance`, `nearest_axis_point`, `Segment`). It is constrained to
-# exactly the three position types, not bound to `tuple`: within one call or one `Segment[...]` it is solved to a single
-# one of them, so mypy rejects mixing frames, which as plain tuples would compare equal and pass.
-FramePoint = TypeVar("FramePoint", ImagePoint, ViewportPoint, DataPoint)
+class GlobalPoint(NamedTuple):
+    """A position in global desktop (screen) coordinates, where the monitors are laid out: a popup's place, a
+    right-click's place, a monitor's available area. It is Qt's `QPoint` frame, kept as our type only where it is
+    computed with (`popup_position`)."""
+    x: float
+    y: float
 
 
-class Rect(NamedTuple):
-    """A rectangle."""
-    left: float
-    top: float
-    right: float
-    bottom: float
+# For code that works in any one frame (`point_segment_distance`, `nearest_axis_point`, `Segment`, `Rect`). It is
+# constrained to exactly the four position types, not bound to `tuple`: within one call or one `Segment[...]` it is
+# solved to a single one of them, so mypy rejects mixing frames, which as plain tuples would compare equal and pass.
+FramePoint = TypeVar("FramePoint", ImagePoint, ViewportPoint, DataPoint, GlobalPoint)
 
 
-class Line(NamedTuple):
-    """A straight line from (x1, y1) to (x2, y2)."""
-    x1: float
-    y1: float
-    x2: float
-    y2: float
+def assert_same_frame(*points: tuple[float, float]) -> None:
+    """The check at run time for what mypy checks before it: all `points` are of one frame type (they compare equal as
+    plain tuples whatever their frame, so a mix would otherwise go unnoticed). For the helpers that take any frame."""
+    assert len({type(point) for point in points}) == 1, points
 
 
 class Segment(NamedTuple, Generic[FramePoint]):
     """A straight piece between two points of the same frame, `Segment[ImagePoint]` for example."""
     start: FramePoint
     end: FramePoint
+
+
+class Rect(NamedTuple, Generic[FramePoint]):
+    """A rectangle between two corners of the same frame, `Rect[ImagePoint]` for example. `top_left` holds `left` and
+    `top`, `bottom_right` holds `right` and `bottom`, numerically `left <= right` and `top <= bottom` (so in the data
+    frame `top` is the lower current)."""
+    top_left: FramePoint
+    bottom_right: FramePoint
+
+    @property
+    def left(self) -> float:
+        return self.top_left[0]
+
+    @property
+    def top(self) -> float:
+        return self.top_left[1]
+
+    @property
+    def right(self) -> float:
+        return self.bottom_right[0]
+
+    @property
+    def bottom(self) -> float:
+        return self.bottom_right[1]
 
 
 class Directions(NamedTuple):

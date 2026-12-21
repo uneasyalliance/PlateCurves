@@ -115,21 +115,21 @@ identity = lambda point: ViewportPoint(*point)
 doc = Document(axes=replace(cal), limits=limits(voltage=200.0, current=50.0, power=5.0))
 v_x = cal.to_image(DataPoint(x=200.0, y=0.0))[0]
 c_y = cal.to_image(DataPoint(x=0.0, y=50.0))[1]
-assert nearest_limit(doc, identity, (v_x + 2, 20.0), 5.0) is VOLTAGE
-assert nearest_limit(doc, identity, (v_x + 8, 20.0), 5.0) is None
-assert nearest_limit(doc, identity, (20.0, c_y - 2), 5.0) is CURRENT
+assert nearest_limit(doc, identity, ViewportPoint(v_x + 2, 20.0), 5.0) is VOLTAGE
+assert nearest_limit(doc, identity, ViewportPoint(v_x + 8, 20.0), 5.0) is None
+assert nearest_limit(doc, identity, ViewportPoint(20.0, c_y - 2), 5.0) is CURRENT
 px, py = cal.to_image(DataPoint(x=100.0, y=50.0))  # where the max power curve crosses the max current line
-assert nearest_limit(doc, identity, (px + 1, py + 1), 5.0) in (POWER, CURRENT)
+assert nearest_limit(doc, identity, ViewportPoint(px + 1, py + 1), 5.0) in (POWER, CURRENT)
 on_curve = cal.to_image(DataPoint(x=250.0, y=20.0))  # the max power curve at 250 V
-assert nearest_limit(doc, identity, (on_curve[0], on_curve[1] + 1), 5.0) is POWER
-assert nearest_limit(Document(axes=None), identity, (0.0, 0.0), 5.0) is None
+assert nearest_limit(doc, identity, ViewportPoint(on_curve[0], on_curve[1] + 1), 5.0) is POWER
+assert nearest_limit(Document(axes=None), identity, ViewportPoint(0.0, 0.0), 5.0) is None
 doc.limits["voltage"] = DefinedLimit(200.0, ElementDisplay(Visibility.HIDDEN))  # a hidden line can't be hit
-assert nearest_limit(doc, identity, (v_x, 20.0), 5.0) is None
+assert nearest_limit(doc, identity, ViewportPoint(v_x, 20.0), 5.0) is None
 doc.limits["voltage"] = DefinedLimit(200.0, ElementDisplay(Visibility.LABEL_HIDDEN))
-assert nearest_limit(doc, identity, (v_x, 20.0), 5.0) is VOLTAGE
+assert nearest_limit(doc, identity, ViewportPoint(v_x, 20.0), 5.0) is VOLTAGE
 zoomed = lambda point: ViewportPoint(x=2 * point.x, y=2 * point.y)  # the tolerance is in viewport pixels
-assert nearest_limit(doc, zoomed, (2 * v_x + 4, 40.0), 5.0) is VOLTAGE
-assert nearest_limit(doc, zoomed, (2 * v_x + 7, 40.0), 5.0) is None
+assert nearest_limit(doc, zoomed, ViewportPoint(2 * v_x + 4, 40.0), 5.0) is VOLTAGE
+assert nearest_limit(doc, zoomed, ViewportPoint(2 * v_x + 7, 40.0), 5.0) is None
 
 # ---------------------------------------------------------------- the axes under a pointer
 ox, oy = cal.origin_x_px, cal.origin_y_px

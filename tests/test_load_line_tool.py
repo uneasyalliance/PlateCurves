@@ -228,7 +228,7 @@ def texts(entries):
 
 # where the two lines are on top of each other (here along the whole line) the pointer is on both: one combined menu,
 # and both are highlighted
-assert mode.load_lines.lines_at(far_end) == (LineKind.DC, LineKind.AC)
+assert mode.load_lines.lines_at(ViewportPoint(*far_end)) == (LineKind.DC, LineKind.AC)
 assert texts(mode.context_menu_entries(far_end)) == locked
 mode.hover(ImagePoint(*far_end))
 assert mode.load_line_highlighted() is True and mode.ac_line_highlighted() is True
@@ -243,7 +243,7 @@ for dc, ac, expected in (
         (3.0, 4.0, (LineKind.DC, LineKind.AC)), (2.0, 4.0, (LineKind.DC,)),
         (0.0, 0.0, (LineKind.DC, LineKind.AC))):
     tool_class._distance_to = lambda self, kind, here: dc if kind is LineKind.DC else ac
-    assert mode.load_lines.lines_at((0, 0)) == expected, (dc, ac, expected)
+    assert mode.load_lines.lines_at(ViewportPoint(0, 0)) == expected, (dc, ac, expected)
 tool_class._distance_to = real_distance
 # the right-click menu and the highlight follow it: on the AC line alone its own menu, on the DC line alone its own
 tool_class._distance_to = lambda self, kind, here: 4.0 if kind is LineKind.DC else 0.5
@@ -382,9 +382,9 @@ line.grid_tangents = [GridTangent(grid_V=0.0, plate_V=120.0, slope_mA_per_V=0.2)
 h = operating_host(line)
 tool = h.mode.load_lines
 tool.snapped = lambda here: float(here[0])  # (the pointer's x is the plate voltage)
-tool.set_operating_here((100.0, 0.0))
+tool.set_operating_here(ViewportPoint(100.0, 0.0))
 assert line.operating_point_plate_V is None and notices[-1]["message"] == STR.OPERATING_GRID_NEGATIVE
-tool.set_operating_here((150.0, 0.0))
+tool.set_operating_here(ViewportPoint(150.0, 0.0))
 assert line.operating_point_plate_V == 150.0
 h.mode.select_operating_point()
 tool.on_pick_click((110.0, 0.0))  # refused: still choosing

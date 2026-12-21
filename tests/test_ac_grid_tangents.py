@@ -340,7 +340,7 @@ h = make(points=[(0.0, 100.0), (-2.0, 200.0)], operating=150.0, ac_points=[(0.0,
 tool = h.mode.grid_tool
 h.doc.load_line.grid_tangents_visible = True
 answers[:] = [(-3.0, False)]
-tool.start_add(at_ac(170.0), kind=LineKind.AC)
+tool.start_add(ViewportPoint(*at_ac(170.0)), kind=LineKind.AC)
 check(kind_of(tool) is gt.AddingSession and tool.hidden_kind() is LineKind.DC, "adding on the AC line")
 tool.accept()
 check(ac_grid(h) == [(0.0, 130.0), (-3.0, 170.0)] and h.doc.load_line.grid_tangents_visible,
@@ -356,12 +356,12 @@ check(h.mode.grid_hidden_line() is None, "and shows it again")
 # ---- pointing at tangents on either line: kind and place
 h = make(points=[(0.0, 60.0), (-2.0, 100.0)], operating=150.0, ac_points=[(0.0, 140.0), (-2.0, 180.0)])
 tool = h.mode.grid_tool
-hit = tool.nearest_point(at_ac(180.0))
+hit = tool.nearest_point(ViewportPoint(*at_ac(180.0)))
 check(hit is not None and hit.kind is LineKind.AC and hit.tangent is tan(tool, 1, kind=LineKind.AC), f"AC tangent {hit}")
-hit = tool.nearest_point(at(100.0))
+hit = tool.nearest_point(ViewportPoint(*at(100.0)))
 check(hit is not None and hit.kind is LineKind.DC and hit.tangent is tan(tool, 1), f"DC tangent {hit}")
 h.doc.load_line.ac_load.grid_tangents_visible = False
-check(tool.nearest_point(at_ac(180.0)) is None, "hidden AC tangents are not there to point at")
+check(tool.nearest_point(ViewportPoint(*at_ac(180.0))) is None, "hidden AC tangents are not there to point at")
 h.doc.load_line.ac_load.grid_tangents_visible = True
 
 # ---- move and remove one AC tangent

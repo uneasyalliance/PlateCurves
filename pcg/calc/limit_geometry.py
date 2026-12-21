@@ -39,6 +39,7 @@ def limit_segments(limit: ElectricalLimit, value: float, axes: AxisCalibration) 
     rectangle, so a piece that leaves it (the power curve runs off the top near 0 V) reaches the edge, as the drawn
     curve does, instead of stopping at the last sample inside."""
     x_lo, y_lo, x_hi, y_hi = axes.data_range()
+    plot = axes.data_rect()
     if limit is POWER:
         points: list[DataPoint | None] = []
         for i in range(POWER_CURVE_SAMPLES + 1):
@@ -54,19 +55,9 @@ def limit_segments(limit: ElectricalLimit, value: float, axes: AxisCalibration) 
             if a is None or b is None:
                 continue
 
-            inside = clip_segment(
-                    x1=a.x,
-                    y1=a.y,
-                    x2=b.x,
-                    y2=b.y,
-                    left=x_lo,
-                    top=y_lo,
-                    right=x_hi,
-                    bottom=y_hi)
+            inside = clip_segment(segment=Segment(start=a, end=b), area=plot)
             if inside is not None:
-                pieces.append(Segment(
-                        start=axes.to_image(DataPoint(x=inside.x1, y=inside.y1)),
-                        end=axes.to_image(DataPoint(x=inside.x2, y=inside.y2))))
+                pieces.append(Segment(start=axes.to_image(inside.start), end=axes.to_image(inside.end)))
 
         return pieces
 

@@ -478,9 +478,9 @@ def hit_index(hit):
     return next(i for i, point in enumerate(tool.line_of(hit.kind).tangents()) if point is hit.tangent)
 
 
-check(hit_index(tool.nearest_point((x + ux * reach, y + uy * reach))) == 0, "near its end, along the tangent")
-check(tool.nearest_point((x - uy * 20, y + ux * 20)) is None, "20 px to the side: not on it")
-check(tool.nearest_point((x + ux * (half + 10), y + uy * (half + 10))) is None, "past its end")
+check(hit_index(tool.nearest_point(ViewportPoint(x + ux * reach, y + uy * reach))) == 0, "near its end, along the tangent")
+check(tool.nearest_point(ViewportPoint(x - uy * 20, y + ux * 20)) is None, "20 px to the side: not on it")
+check(tool.nearest_point(ViewportPoint(x + ux * (half + 10), y + uy * (half + 10))) is None, "past its end")
 
 # ---- the tangent gauge: the center follows the pointer; nothing is drawn unless a crossing is being picked
 h = make(points=base)
@@ -587,24 +587,24 @@ check(added.slope_mA_per_V != 0.25, "the added tangent has its own slope")
 
 answers[:] = [None]
 n = len(h.committed)
-tool.start_add(at(260.0))
+tool.start_add(ViewportPoint(*at(260.0)))
 click(h, 260.0)
 check(len(h.committed) == n and len(grid(h)) == 4, "a cancelled popup adds nothing")
 check(kind_of(tool) is gt.AddingSession, "and the session goes on")
 check(h.mode.handle_escape() is True and tool.session is None and len(grid(h)) == 4, "Esc cancels")
 check(not h.panels[0].shown, "and the panel goes")
-tool.start_add(at(260.0))
+tool.start_add(ViewportPoint(*at(260.0)))
 click(h, 150.0)
 check(notices[-1][1] == STR.GRID_SAME_PLACE, "same place")
 click(h, 150.0 + TOO_NEAR)
 check(notices[-1][1] == STR.GRID_TOO_CLOSE, "too close")
 tool.cancel()
 tool.start_adjust(tan(tool, 1))
-tool.start_add(at(260.0))
+tool.start_add(ViewportPoint(*at(260.0)))
 check(kind_of(tool) is gt.AdjustingSession, "not while moving")
 tool.reset()
 h = make(points=[])
-h.mode.grid_tool.start_add(at(125.0))
+h.mode.grid_tool.start_add(ViewportPoint(*at(125.0)))
 check(kind_of(h.mode.grid_tool) is gt.AddingSession, "(the tool itself does not need other points)")
 h.mode.grid_tool.reset()
 
@@ -620,25 +620,25 @@ check([e.text for e in tick_only] == [STR.MENU_GRID_EDIT_VOLTAGE, STR.MENU_GRID_
       "tick only")
 operating_only = h.mode.context_menu_entries(at(125.0))
 check(STR.MENU_OPERATING_REMOVE not in [e.text for e in operating_only if e], "the operating point is elsewhere")
-check(hit_index(tool.nearest_point((at(150.0)[0] + 1, at(150.0)[1] + 1))) == 1, "near a tick")
-check(tool.nearest_point((at(150.0)[0] + 12, at(150.0)[1])) is None, "far from every tick")
-check(hit_index(tool.nearest_point(at(104.0))) == 0 and tool.nearest_point(at(300.0)) is None, "nearest")
+check(hit_index(tool.nearest_point(ViewportPoint(at(150.0)[0] + 1, at(150.0)[1] + 1))) == 1, "near a tick")
+check(tool.nearest_point(ViewportPoint(at(150.0)[0] + 12, at(150.0)[1])) is None, "far from every tick")
+check(hit_index(tool.nearest_point(ViewportPoint(*at(104.0)))) == 0 and tool.nearest_point(ViewportPoint(*at(300.0))) is None, "nearest")
 # hidden things are not there to point at (a session shows them)
 line = h.doc.load_line
 lines = h.mode.load_lines
-check(LineKind.DC in lines.lines_at(at(200.0)) and lines.near_operating_point(at(150.0)), "the line and the dot can be pointed at")
+check(LineKind.DC in lines.lines_at(ViewportPoint(*at(200.0))) and lines.near_operating_point(ViewportPoint(*at(150.0))), "the line and the dot can be pointed at")
 line.line_visible = False
-check(not lines.lines_at(at(200.0)) and lines.near_operating_point(at(150.0)), "a hidden line: not near")
+check(not lines.lines_at(ViewportPoint(*at(200.0))) and lines.near_operating_point(ViewportPoint(*at(150.0))), "a hidden line: not near")
 line.operating_point_visible = False
-check(not lines.near_operating_point(at(150.0)), "a hidden dot: not near")
+check(not lines.near_operating_point(ViewportPoint(*at(150.0))), "a hidden dot: not near")
 line.grid_tangents_visible = False
-check(tool.nearest_point(at(104.0)) is None, "hidden tangents: not hit")
+check(tool.nearest_point(ViewportPoint(*at(104.0))) is None, "hidden tangents: not hit")
 tool.session = gt.MarkingSession(tool=tool, target=DcTangentLine(line), saved=gt.SavedGrid(tangents=[], labels_shown=True))
-check(hit_index(tool.nearest_point(at(104.0))) == 0, "while tangents are marked they show, and can be hit")
+check(hit_index(tool.nearest_point(ViewportPoint(*at(104.0)))) == 0, "while tangents are marked they show, and can be hit")
 tool.session = None
 line.line_visible = line.operating_point_visible = line.grid_tangents_visible = True
 h.doc.load_line = None
-check(tool.nearest_point(at(150.0)) is None, "no load line")
+check(tool.nearest_point(ViewportPoint(*at(150.0))) is None, "no load line")
 
 
 # ---- the tangent gauge: turning it, sliding it, and the slope stored with a crossing

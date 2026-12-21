@@ -285,7 +285,7 @@ before = line.operating_point_plate_V
 h.mode.remove_operating_point()
 check(line.operating_point_plate_V == before and line.ac_load is not None, "not removed")
 tool.set_operating_point(before + 10.0)
-tool.set_operating_here((0.0, 0.0))
+tool.set_operating_here(ViewportPoint(0.0, 0.0))
 tool.start_pick()
 check(line.operating_point_plate_V == before and not tool.picking, "not moved or picked again")
 tool.ask_operating_by_parameters()

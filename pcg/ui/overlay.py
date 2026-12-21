@@ -50,7 +50,7 @@ from PySide6.QtWidgets import (
         QGraphicsSimpleTextItem)
 
 from .. import strings as STR
-from ..core.aliases import DataPoint, ImagePoint, Line, Point
+from ..core.aliases import DataPoint, ImagePoint, Point, Segment
 from ..core.axis_calibration import AxisCalibration
 from ..core.display import ElementDisplay, Placement
 from ..core.document import Document
@@ -142,7 +142,7 @@ class LabelPlace(NamedTuple):
 
 class TickGeometry(NamedTuple):
     """Where a tick and its number label go."""
-    line: Line
+    line: Segment[ImagePoint]
     label_at: ImagePoint
 
 
@@ -214,14 +214,8 @@ class OverlayRenderer:
         self._items.append(t)
         return t
 
-    def _overlay_line(
-            self,
-            x1: float,  # scene coordinates (image pixels)
-            y1: float,
-            x2: float,
-            y2: float,
-            pen: QPen) -> QGraphicsLineItem:
-        item = self.scene.addLine(x1, y1, x2, y2, pen)
+    def _overlay_line(self, line: Segment[ImagePoint], pen: QPen) -> QGraphicsLineItem:
+        item = self.scene.addLine(line.start.x, line.start.y, line.end.x, line.end.y, pen)
         item.setZValue(Z_LINE)
         self._items.append(item)
         return item
@@ -328,11 +322,7 @@ class OverlayRenderer:
             """Tick line and label position for data value `v`; `br` is the label's bounding rectangle."""
             x, y = a.to_image(DataPoint(x=v, y=a.y0_mA))
             lx, ly = x + (tick + pad) * xo, y + (tick + pad) * yo
-            line = Line(
-                    x1=x,
-                    y1=y,
-                    x2=x + tick * xo,
-                    y2=y + tick * yo)
+            line = Segment(start=ImagePoint(x=x, y=y), end=ImagePoint(x=x + tick * xo, y=y + tick * yo))
             return TickGeometry(
                     line=line,
                     label_at=ImagePoint(x=lx - br.width() / 2, y=ly if yo >= 0 else ly - br.height()))
@@ -341,11 +331,7 @@ class OverlayRenderer:
             """Tick line and label position for data value `v`; `br` is the label's bounding rectangle."""
             x, y = a.to_image(DataPoint(x=a.x0_V, y=v))
             lx, ly = x - (tick + pad) * ux, y - (tick + pad) * uy
-            line = Line(
-                    x1=x,
-                    y1=y,
-                    x2=x - tick * ux,
-                    y2=y - tick * uy)
+            line = Segment(start=ImagePoint(x=x, y=y), end=ImagePoint(x=x - tick * ux, y=y - tick * uy))
             return TickGeometry(line=line, label_at=ImagePoint(x=lx - br.width(), y=ly - br.height() / 2))
 
         a = self._axes()
@@ -354,18 +340,8 @@ class OverlayRenderer:
         ex, ey = a.x_end()
         fx, fy = a.y_end()
         if lines:
-            self._overlay_line(
-                    x1=a.origin_x_px,
-                    y1=a.origin_y_px,
-                    x2=ex,
-                    y2=ey,
-                    pen=pen)
-            self._overlay_line(
-                    x1=a.origin_x_px,
-                    y1=a.origin_y_px,
-                    x2=fx,
-                    y2=fy,
-                    pen=pen)
+            self._overlay_line(line=Segment(start=a.origin(), end=a.x_end()), pen=pen)
+            self._overlay_line(line=Segment(start=a.origin(), end=a.y_end()), pen=pen)
 
         fpx = self._font_px()
         tick = fpx * 0.45
@@ -528,7 +504,7 @@ class OverlayRenderer:
             br = t.boundingRect()
             tick = geometry(v, br)
             if lines:
-                self._overlay_line(*tick.line, pen)
+                self._overlay_line(line=tick.line, pen=pen)
             t.setPos(*tick.label_at)
             t.setVisible(numbers)
             biggest = max(biggest, extent(br))

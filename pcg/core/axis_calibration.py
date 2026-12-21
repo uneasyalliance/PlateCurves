@@ -26,7 +26,7 @@ import math
 from dataclasses import dataclass, replace
 
 from .. import strings as STR
-from .aliases import DataPoint, DataRange, Directions, FramePoint, ImagePoint, JsonDict
+from .aliases import DataPoint, DataRange, Directions, FramePoint, ImagePoint, JsonDict, Rect, assert_same_frame
 from .display import Placement
 
 # Shortest allowed axis, as a fraction of the image width (X axis) or height (Y axis): short
@@ -170,6 +170,11 @@ class AxisCalibration:
                 x_high=x_hi,
                 y_high=y_hi)
 
+    def data_rect(self) -> Rect[DataPoint]:
+        """The plot rectangle in data units (the same as `data_range`)."""
+        x_lo, y_lo, x_hi, y_hi = self.data_range()
+        return Rect(top_left=DataPoint(x=x_lo, y=y_lo), bottom_right=DataPoint(x=x_hi, y=y_hi))
+
     # data -> image pixels
     def to_image(self, point: DataPoint) -> ImagePoint:
         """The image position of a data point."""
@@ -238,6 +243,7 @@ def nearest_axis_point(
         radius: float) -> str | None:  # in that frame's units
     """Which of the named points (AxisCalibration.axis_points(), perhaps converted to another frame) is nearest
     `point`, if one is within `radius` of it (the edge counts); else None."""
+    assert_same_frame(point, *points.values())
     best, best_distance = None, None
     for name, (px, py) in points.items():
         distance = math.hypot(point.x - px, point.y - py)

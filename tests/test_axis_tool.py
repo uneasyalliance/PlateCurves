@@ -39,7 +39,8 @@ log = []
 
 # Names the tool draws with, replaced by fakes
 at.QPointF = PF
-at.QLineF = lambda *a: tuple(a)
+at.QLineF = lambda *a: tuple(a) if len(a) != 2 else (*a[0], *a[1])
+at.qpointf = lambda point: point
 at.QGraphicsLineItem = type("FakeLine", (FakeItem,), {})
 at.QGraphicsEllipseItem = FakeItem
 at.cosmetic_pen = lambda color, width: ("pen", width)

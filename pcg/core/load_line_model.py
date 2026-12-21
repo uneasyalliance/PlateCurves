@@ -51,21 +51,7 @@ VISIBLE_FIELDS = (
 
 def _clipped_to_plot(segment: Segment[DataPoint], axes: AxisCalibration) -> Segment[DataPoint] | None:
     """RI#8: the part of `segment` ((volts, mA) points) inside the plot rectangle, or None if none of it is."""
-    (v1, i1), (v2, i2) = segment
-    x_lo, y_lo, x_hi, y_hi = axes.data_range()
-    seg = clip_segment(
-            x1=v1,
-            y1=i1,
-            x2=v2,
-            y2=i2,
-            left=x_lo,
-            top=y_lo,
-            right=x_hi,
-            bottom=y_hi)
-    if seg is None:
-        return None
-
-    return Segment(start=DataPoint(x=seg.x1, y=seg.y1), end=DataPoint(x=seg.x2, y=seg.y2))
+    return clip_segment(segment=segment, area=axes.data_rect())
 
 
 @dataclass
