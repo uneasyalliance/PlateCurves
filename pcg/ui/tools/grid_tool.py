@@ -661,6 +661,7 @@ class GridTool:
 
         return LineKind.AC if self.session.target.kind is LineKind.DC else LineKind.DC
 
+    # TODO a better name for this method
     def screen(self, plate_V: float) -> Point:
         """Where the point of the line being marked at plate voltage `plate_V` is in the viewport (pixels)."""
         axes = self.host.doc.axes
