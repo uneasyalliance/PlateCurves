@@ -17,6 +17,9 @@
   `hover`); a click is projected onto the guide, the marker and popup go to the snapped
   point, and `y_len_px` is the signed distance along it. Both lines are temp items (removed with the
   markers).
+- What the steps have picked is kept in `DefineAxesTool.origin` (`PickedOrigin`: the point and the values there) and
+  `x_axis` (`PickedXAxis`: tilt, length, volts); the Y point's click builds the `AxisCalibration` from them and its own
+  length and value.
 - Minimum axis length: `MIN_AXIS_FRACTION` = 20% of the image width (X) or height (Y). The cursor
   cannot be stopped, so over a too-short spot the picking cursor becomes the "not allowed" pointer
   (`GraphView.set_blocked`), and a click shows `AXIS_TOO_SHORT` and picks nothing. The limit is

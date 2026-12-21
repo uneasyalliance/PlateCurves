@@ -94,11 +94,6 @@ class AxisCalibration:
         return data
 
     @classmethod
-    def from_numbers(cls, numbers: dict[str, float]) -> AxisCalibration:
-        """From the nine numbers by name (the settings and titles are the defaults)."""
-        return cls(**{name: float(numbers[name]) for name in AXIS_FIELDS})  # type: ignore[arg-type]
-
-    @classmethod
     def from_dict(cls, data: JsonDict) -> AxisCalibration:
         """From the saved form (the data must already have passed validate_document())."""
         return cls(

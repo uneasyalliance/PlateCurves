@@ -87,6 +87,20 @@ class SnappedPoint(NamedTuple):
     length: float  # its distance from the origin along its axis (signed for the Y axis)
 
 
+class PickedOrigin(NamedTuple):
+    """What the origin step of defining axes gave."""
+    point: ImagePoint
+    x0_V: float  # the volts at the origin
+    y0_mA: float  # the milliamps at the origin
+
+
+class PickedXAxis(NamedTuple):
+    """What the X point step of defining axes gave."""
+    angle_deg: float  # the tilt of the X axis (it sets the tilt of the whole rectangle)
+    x_len_px: float  # the distance from the origin to the X point, in image pixels
+    x1_V: float  # the volts at the X point
+
+
 class PopupAnchor(NamedTuple):
     """Where a popup has to stay clear of."""
     near: GlobalPoint  # the screen position of the point
@@ -152,16 +166,29 @@ class DefineAxesTool:
     def __init__(self, owner: AxisTool) -> None:
         self.owner = owner  # the AxisTool: view, host, items, popup_anchor(), image_line(), cancel()
         self.step: int | None = None
-        self.pending: dict[str, float] = {}  # what has been picked so far
+        self.origin: PickedOrigin | None = None  # what has been picked so far: after step 0
+        self.x_axis: PickedXAxis | None = None  # after step 1 (the Y point completes the axes)
         self.snap_cross: QGraphicsLineItem | None = None  # line across the snap guide that follows the pointer
 
     def reset(self) -> None:
         self.step = None
-        self.pending = {}
+        self.origin = None
+        self.x_axis = None
         self.snap_cross = None
 
+    def _origin(self) -> PickedOrigin:
+        """The origin picked in step 0 (the steps after it need it)."""
+        assert self.origin is not None
+        return self.origin
+
+    def _x_axis(self) -> PickedXAxis:
+        """The X point picked in step 1 (step 2 needs it)."""
+        assert self.x_axis is not None
+        return self.x_axis
+
     def begin(self) -> None:
-        self.pending = {}
+        self.origin = None
+        self.x_axis = None
         self.step = 0
         self.owner.view.set_picking(True)
         self.owner.host.show_prompt(DEFINE_PROMPTS[0])
@@ -181,9 +208,9 @@ class DefineAxesTool:
         if step == 0:
             x, y = "low", "high"
         elif step == 1:
-            x, y = "high", self.pending["origin_y_px"]
+            x, y = "high", self._origin().point.y
         else:
-            x, y = self.pending["origin_x_px"], "low"
+            x, y = self._origin().point.x, "low"
 
         self.owner.view.animate_to(
                 x=x,
@@ -195,14 +222,14 @@ class DefineAxesTool:
         """The point picked for step 1 or 2 as it will be used, and its distance from the origin
         along its axis (signed for the Y axis). The X point is used as clicked. The Y point is
         snapped onto the line through the origin at right angles to the X axis."""
-        p = self.pending
-        dx, dy = pt.x - p["origin_x_px"], pt.y - p["origin_y_px"]
+        origin = self._origin().point
+        away = origin.vector_to(pt)
         if step == 1:
-            return SnappedPoint(point=pt, length=math.hypot(dx, dy))
+            return SnappedPoint(point=pt, length=away.length)
 
-        v = axis_directions(p["angle_deg"]).y
-        d = dx * v.x + dy * v.y
-        return SnappedPoint(point=ImagePoint(x=p["origin_x_px"] + d * v.x, y=p["origin_y_px"] + d * v.y), length=d)
+        v = axis_directions(self._x_axis().angle_deg).y
+        d = away.x * v.x + away.y * v.y
+        return SnappedPoint(point=origin.moved(vector=v, factor=d), length=d)
 
     def _min_axis_length(self, step: int) -> float:
         """Shortest allowed axis for step 1 (X, against the image width) or 2 (Y, height)."""
@@ -213,11 +240,11 @@ class DefineAxesTool:
     def _start_snap_guide(self) -> None:
         """For the Y point: draw the line it snaps to (through the origin, at right angles to the
         X axis, as long as the image) and a line across it that follows the pointer."""
-        p = self.pending
-        v = axis_directions(p["angle_deg"]).y
+        origin = self._origin().point
+        v = axis_directions(self._x_axis().angle_deg).y
         guide = self.owner.image_line(
-                x=p["origin_x_px"],
-                y=p["origin_y_px"],
+                x=origin.x,
+                y=origin.y,
                 dx=v.x,
                 dy=v.y)
         if guide is not None:
@@ -234,7 +261,7 @@ class DefineAxesTool:
         pt, length = self._snap_axis_point(step=step, pt=scene_pt)
         self.owner.view.set_blocked(abs(length) < self._min_axis_length(step))
         if step == 2 and self.snap_cross is not None:
-            u = axis_directions(self.pending["angle_deg"]).x
+            u = axis_directions(self._x_axis().angle_deg).x
             line = self.owner.image_line(
                     x=pt.x,
                     y=pt.y,
@@ -249,7 +276,6 @@ class DefineAxesTool:
         owner, host = self.owner, self.owner.host
         step = self.step
         assert step is not None
-        p = self.pending
         if step > 0:
             pt, length = self._snap_axis_point(step=step, pt=pt)
             if abs(length) < self._min_axis_length(step):
@@ -271,11 +297,7 @@ class DefineAxesTool:
                 owner.items.drop(marker)  # stay on this step; click again
                 return
 
-            p.update(
-                    origin_x_px=pt.x,
-                    origin_y_px=pt.y,
-                    x0_V=vals[0],
-                    y0_mA=vals[1])
+            self.origin = PickedOrigin(point=pt, x0_V=vals[0], y0_mA=vals[1])
         else:  # steps 1 and 2: the X and Y axis reference points
             title, units = AXIS_POINT_STEPS[step - 1]
             vals = ask_numbers(
@@ -288,7 +310,9 @@ class DefineAxesTool:
                 owner.items.drop(marker)  # stay on this step; click again
                 return
 
-            if vals[0] == p["x0_V" if step == 1 else "y0_mA"]:
+            origin = self._origin()
+            origin_value = origin.x0_V if step == 1 else origin.y0_mA
+            if vals[0] == origin_value:
                 QMessageBox.warning(
                         host,
                         STR.AXES_DEFINE,
@@ -298,10 +322,8 @@ class DefineAxesTool:
 
             if step == 1:
                 # The X axis sets the tilt of the whole rectangle
-                angle = math.degrees(math.atan2(p["origin_y_px"] - pt.y, pt.x - p["origin_x_px"]))
-                p.update(angle_deg=angle, x_len_px=length, x1_V=vals[0])
-            else:
-                p.update(y_len_px=length, y1_mA=vals[0])
+                angle = math.degrees(math.atan2(origin.point.y - pt.y, pt.x - origin.point.x))
+                self.x_axis = PickedXAxis(angle_deg=angle, x_len_px=length, x1_V=vals[0])
 
         if step < 2:
             self.step = step + 1
@@ -311,11 +333,21 @@ class DefineAxesTool:
             self.show_expected_point(step=step + 1)
             return
 
-        # All three points collected
+        # All three points collected: this click is the Y point, so `length` and `vals[0]` are its own
+        origin, x_axis = self._origin(), self._x_axis()
+        cal = AxisCalibration(
+                origin_x_px=origin.point.x,
+                origin_y_px=origin.point.y,
+                angle_deg=x_axis.angle_deg,
+                x_len_px=x_axis.x_len_px,
+                y_len_px=length,
+                x0_V=origin.x0_V,
+                y0_mA=origin.y0_mA,
+                x1_V=x_axis.x1_V,
+                y1_mA=vals[0])
         try:
-            cal = AxisCalibration.from_numbers(p)
             cal.validate()
-        except (TypeError, ValueError) as exc:
+        except ValueError as exc:
             owner.cancel(message=None)
             QMessageBox.warning(host, STR.AXES_DEFINE, STR.AXES_DEFINE_FAILED.format(detail=exc))
             return

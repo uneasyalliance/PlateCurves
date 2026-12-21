@@ -126,7 +126,7 @@ tool._active = tool.define
 tool.define.step = 0  # the origin popup asks for two values
 answer = [0.0, 0.0]
 tool.on_click(ImagePoint(50, 400))
-assert tool.define.pending == dict(origin_x_px=50.0, origin_y_px=400.0, x0_V=0.0, y0_mA=0.0) and tool.define.step == 1
+assert tool.define.origin == at.PickedOrigin(point=ImagePoint(50.0, 400.0), x0_V=0.0, y0_mA=0.0) and tool.define.step == 1
 assert asked[-1][0] == STR.AXIS_ORIGIN_TITLE and asked[-1][1] == [("Plate Volts:", "0.0"), ("Plate milliamps:", "0.0")]
 tool.define.snap_cross = None
 
@@ -140,18 +140,18 @@ assert log == [("blocked", True), ("blocked", False)], log
 asked.clear()
 _, msgs = click(1, 60, 400, 300.0)
 assert msgs == [(STR.AXES_DEFINE, STR.AXIS_TOO_SHORT)], msgs
-assert tool.define.step == 1 and "angle_deg" not in tool.define.pending and not asked
+assert tool.define.step == 1 and tool.define.x_axis is None and not asked
 _, msgs = click(1, 350, 380, 0.0)  # same value as the origin's
 assert msgs == [(STR.AXES_DEFINE, STR.AXIS_SAME_VALUE)], msgs
 lg, msgs = click(1, 350, 380, 300.0)
 assert not msgs and tool.define.step == 2, (lg, msgs)
-p = tool.define.pending
-assert close(p["angle_deg"], math.degrees(math.atan2(20, 300))) and close(p["x_len_px"], math.hypot(300, 20)), p
-assert p["x1_V"] == 300.0, p
+p = tool.define.x_axis
+assert close(p.angle_deg, math.degrees(math.atan2(20, 300))) and close(p.x_len_px, math.hypot(300, 20)), p
+assert p.x1_V == 300.0, p
 assert tool.define.snap_cross is not None and tool.define.snap_cross.visible is False
 
 # the guide goes through the origin at right angles to the X axis, across the whole image
-_, (vx, vy) = axis_directions(p["angle_deg"])
+_, (vx, vy) = axis_directions(p.angle_deg)
 guides = [i for i in tool.items.items if getattr(i, "line", None) is not None and i is not tool.define.snap_cross]
 assert len(guides) == 1
 gx1, gy1, gx2, gy2 = guides[0].line
@@ -163,7 +163,7 @@ log.clear()
 tool.on_pick_hover(ImagePoint(90, 100))
 assert tool.define.snap_cross.visible and log == [("blocked", False)], log
 cx1, cy1, cx2, cy2 = tool.define.snap_cross.line
-(ux, uy), _ = axis_directions(p["angle_deg"])
+(ux, uy), _ = axis_directions(p.angle_deg)
 assert close((cx2 - cx1) * vx + (cy2 - cy1) * vy, 0.0, tol=1e-6)
 d = (90 - 50) * vx + (100 - 400) * vy
 sx, sy = 50 + d * vx, 400 + d * vy  # the snapped point lies on the cross line
@@ -177,7 +177,7 @@ assert msgs == [(STR.AXES_DEFINE, STR.AXIS_TOO_SHORT)] and tool.define.step == 2
 lg, msgs = click(2, 90, 100, 100.0)  # a good click far off the guide snaps onto it
 assert not msgs and ("commit", STR.AXES_MSG_DEFINED) in lg and "fit" in lg, (lg, msgs)
 cal = host.doc.axes
-assert close(cal.y_len_px, d) and cal.lines_visible and not tool.picking and tool.define.pending == {}
+assert close(cal.y_len_px, d) and cal.lines_visible and not tool.picking and tool.define.origin is None and tool.define.x_axis is None
 fx, fy = cal.y_end()
 assert close(fx, sx) and close(fy, sy)
 (ux, uy), _ = cal.directions()
@@ -187,8 +187,8 @@ assert close(vv[0], 0.0, tol=1e-6) and close(vv[1], 100.0)
 
 # clicking on the other side of the X axis gives a negative Y length
 host.doc = Document()
-tool.define.pending = dict(origin_x_px=50.0, origin_y_px=100.0, x0_V=0.0, y0_mA=0.0, angle_deg=0.0, x_len_px=300.0,
-        x1_V=300.0)
+tool.define.origin = at.PickedOrigin(point=ImagePoint(50.0, 100.0), x0_V=0.0, y0_mA=0.0)
+tool.define.x_axis = at.PickedXAxis(angle_deg=0.0, x_len_px=300.0, x1_V=300.0)
 tool.define.snap_cross = None
 click(2, 70, 300, 50.0)
 assert host.doc.axes.y_len_px < 0 and close(host.doc.axes.y_len_px, -200.0), host.doc.axes
@@ -361,7 +361,7 @@ assert host.doc.axes == hidden_level and ("status", STR.NO_CHANGE) in log
 assert not committed() and not tool.picking
 start("x")
 tool.on_click(ImagePoint(345, 380))
-assert tool.define.pending == {} and tool.select_new.which is None
+assert tool.define.origin is None and tool.define.x_axis is None and tool.select_new.which is None
 assert tool.select_new.cross is None and tool.select_new.guide is None
 print("select new position: ok")
 
