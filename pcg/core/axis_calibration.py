@@ -26,7 +26,7 @@ import math
 from dataclasses import dataclass, replace
 
 from .. import strings as STR
-from .aliases import DataPoint, DataRange, Directions, FramePoint, ImagePoint, JsonDict, Rect, assert_same_frame
+from .aliases import DataPoint, Directions, FramePoint, ImagePoint, JsonDict, Rect, assert_same_frame
 from .display import Placement
 
 # Shortest allowed axis, as a fraction of the image width (X axis) or height (Y axis): short
@@ -160,19 +160,11 @@ class AxisCalibration:
                 ImagePoint(x=fx, y=fy),
                 self.y_end()]
 
-    def data_range(self) -> DataRange:
-        """(x_low, y_low, x_high, y_high): the data covered by the plot rectangle."""
+    def data_rect(self) -> Rect[DataPoint]:
+        """The data covered by the plot rectangle: `left` / `right` are the lower and upper X value, `top` / `bottom`
+        the lower and upper Y value (so `top` is the lower current)."""
         x_lo, x_hi = sorted((self.x0_V, self.x1_V))
         y_lo, y_hi = sorted((self.y0_mA, self.y1_mA))
-        return DataRange(
-                x_low=x_lo,
-                y_low=y_lo,
-                x_high=x_hi,
-                y_high=y_hi)
-
-    def data_rect(self) -> Rect[DataPoint]:
-        """The plot rectangle in data units (the same as `data_range`)."""
-        x_lo, y_lo, x_hi, y_hi = self.data_range()
         return Rect(top_left=DataPoint(x=x_lo, y=y_lo), bottom_right=DataPoint(x=x_hi, y=y_hi))
 
     # data -> image pixels

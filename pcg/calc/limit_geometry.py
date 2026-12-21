@@ -38,12 +38,11 @@ def limit_segments(limit: ElectricalLimit, value: float, axes: AxisCalibration) 
     is followed by POWER_CURVE_SAMPLES pieces at most; a limit off the graph has none. Each piece is clipped to the
     rectangle, so a piece that leaves it (the power curve runs off the top near 0 V) reaches the edge, as the drawn
     curve does, instead of stopping at the last sample inside."""
-    x_lo, y_lo, x_hi, y_hi = axes.data_range()
     plot = axes.data_rect()
     if limit is POWER:
         points: list[DataPoint | None] = []
         for i in range(POWER_CURVE_SAMPLES + 1):
-            v = x_lo + (x_hi - x_lo) * i / POWER_CURVE_SAMPLES
+            v = plot.left + (plot.right - plot.left) * i / POWER_CURVE_SAMPLES
             points.append(DataPoint(x=v, y=1000.0 * value / v) if v > 0 else None)
         # RI#21: where the samples cross 0 V (an X axis starting at or below 0 V), the piece from 0 V to the first
         # sample above it is left out: the curve there runs off to infinity, usually above the plot, but with a small
@@ -62,19 +61,19 @@ def limit_segments(limit: ElectricalLimit, value: float, axes: AxisCalibration) 
         return pieces
 
     if limit is VOLTAGE:
-        if not x_lo <= value <= x_hi:
+        if not plot.left <= value <= plot.right:
             return []
 
         return [Segment(
-                start=axes.to_image(DataPoint(x=value, y=y_lo)),
-                end=axes.to_image(DataPoint(x=value, y=y_hi)))]
+                start=axes.to_image(DataPoint(x=value, y=plot.top)),
+                end=axes.to_image(DataPoint(x=value, y=plot.bottom)))]
 
-    if not y_lo <= value <= y_hi:
+    if not plot.top <= value <= plot.bottom:
         return []
 
     return [Segment(
-            start=axes.to_image(DataPoint(x=x_lo, y=value)),
-            end=axes.to_image(DataPoint(x=x_hi, y=value)))]
+            start=axes.to_image(DataPoint(x=plot.left, y=value)),
+            end=axes.to_image(DataPoint(x=plot.right, y=value)))]
 
 
 def nearest_limit(

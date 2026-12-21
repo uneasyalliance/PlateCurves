@@ -83,7 +83,8 @@ for ref in (limit_label("power"), LOAD_LINE_LABEL, X_TITLE_LABEL):
 assert nothing.limits == {} and nothing.load_line is None and nothing.axes is None
 
 # ---------------------------------------------------------------- where the limits are
-x_lo, y_lo, x_hi, y_hi = cal.data_range()
+x_lo, y_lo, x_hi, y_hi = (cal.data_rect().left, cal.data_rect().top, cal.data_rect().right,
+                          cal.data_rect().bottom)
 volts = limit_segments(VOLTAGE, 200.0, cal)
 assert volts == [(cal.to_image(DataPoint(x=200.0, y=0.0)), cal.to_image(DataPoint(x=200.0, y=100.0)))]
 assert limit_segments(VOLTAGE, 401.0, cal) == [] and limit_segments(VOLTAGE, -1.0, cal) == []

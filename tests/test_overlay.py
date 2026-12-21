@@ -344,7 +344,8 @@ print("operating point dot: ok")
 
 # the max voltage and max current lines: drawn clipped to the plot, labeled, and skipped when off the plot
 for label, cal in [("level", level), ("tilted", tilted), ("rotated", rotated), ("mirrored", mirrored)]:
-    x_lo, y_lo, x_hi, y_hi = cal.data_range()
+    x_lo, y_lo, x_hi, y_hi = (cal.data_rect().left, cal.data_rect().top, cal.data_rect().right,
+                              cal.data_rect().bottom)
     mid_v, mid_ma = (x_lo + x_hi) / 2, (y_lo + y_hi) / 2
     labels.clear()
     r._overlay_label = lambda text, color, position, placement=None, ref=None: labels.append(text)

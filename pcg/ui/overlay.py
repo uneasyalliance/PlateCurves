@@ -847,7 +847,7 @@ class OverlayRenderer:
         when `display` hides it)."""
         a = self._axes()
         w, h = self._image_size()
-        x_lo, y_lo, x_hi, y_hi = a.data_range()
+        plot = a.data_rect()
 
         # Sample along the X axis about every half image pixel. Near 0 V the curve runs off to
         # infinity; keep it within a limited distance of the plot.
@@ -859,7 +859,7 @@ class OverlayRenderer:
         started = False
         last_visible = None
         for i in range(steps + 1):
-            v = x_lo + (x_hi - x_lo) * i / steps
+            v = plot.left + (plot.right - plot.left) * i / steps
             if v > 0:
                 ma = 1000.0 * watts / v
                 x, y = a.to_image(DataPoint(x=v, y=max(a.y0_mA - reach, min(a.y0_mA + reach, ma))))
@@ -869,7 +869,7 @@ class OverlayRenderer:
                 else:
                     path.lineTo(x, y)
 
-                if y_lo <= ma <= y_hi:
+                if plot.top <= ma <= plot.bottom:
                     last_visible = (x, y)
             else:
                 started = False
@@ -908,12 +908,12 @@ class OverlayRenderer:
         """A vertical line at `volts`, clipped to the plot rectangle and labeled at its top end (the label is left
         out when `display` hides it)."""
         a = self._axes()
-        x_lo, y_lo, x_hi, y_hi = a.data_range()
-        if not x_lo <= volts <= x_hi:
+        plot = a.data_rect()
+        if not plot.left <= volts <= plot.right:
             return  # not on the graph (the axes were changed after the value was set)
 
-        q1 = a.to_image(DataPoint(x=volts, y=y_lo))
-        q2 = a.to_image(DataPoint(x=volts, y=y_hi))
+        q1 = a.to_image(DataPoint(x=volts, y=plot.top))
+        q2 = a.to_image(DataPoint(x=volts, y=plot.bottom))
         self._add_limit_stroke(make_child=lambda parent: QGraphicsLineItem(QLineF(qpointf(q1), qpointf(q2)), parent))
         if display.visibility.label_shown():
             self._limit_label(
@@ -930,12 +930,12 @@ class OverlayRenderer:
         """A horizontal line at `ma`, clipped to the plot rectangle and labeled above its left end (the label is left
         out when `display` hides it)."""
         a = self._axes()
-        x_lo, y_lo, x_hi, y_hi = a.data_range()
-        if not y_lo <= ma <= y_hi:
+        plot = a.data_rect()
+        if not plot.top <= ma <= plot.bottom:
             return
 
-        q1 = a.to_image(DataPoint(x=x_lo, y=ma))
-        q2 = a.to_image(DataPoint(x=x_hi, y=ma))
+        q1 = a.to_image(DataPoint(x=plot.left, y=ma))
+        q2 = a.to_image(DataPoint(x=plot.right, y=ma))
         self._add_limit_stroke(make_child=lambda parent: QGraphicsLineItem(QLineF(qpointf(q1), qpointf(q2)), parent))
         if display.visibility.label_shown():
             self._limit_label(

@@ -61,15 +61,15 @@ def _power_off_graph(axes: AxisCalibration, watts: float) -> str | None:
     the right edge is not above the top and its value at the left edge (infinite at 0 V) is not below
     the bottom."""
     assert watts > 0  # RI#31: a limit is above zero (the define popup asks for it, file validation checks it, RI#2)
-    x_lo, y_lo, x_hi, y_hi = axes.data_range()
+    plot = axes.data_rect()
     message = STR.LIMIT_POWER_OFF_GRAPH
-    if x_hi <= 0:
+    if plot.right <= 0:
         return message
 
-    if 1000.0 * watts / x_hi > y_hi:
+    if 1000.0 * watts / plot.right > plot.bottom:
         return message
 
-    if x_lo > 0 and 1000.0 * watts / x_lo < y_lo:
+    if plot.left > 0 and 1000.0 * watts / plot.left < plot.top:
         return message
 
     return None
@@ -176,8 +176,8 @@ VOLTAGE = ElectricalLimit(
         file_key="max_voltage",
         value_key="value_V",
         off_graph=_outside_range(
-                low=lambda a: a.data_range().x_low,
-                high=lambda a: a.data_range().x_high,
+                low=lambda a: a.data_rect().left,
+                high=lambda a: a.data_rect().right,
                 unit=STR.UNIT_VOLT))
 CURRENT = ElectricalLimit(
         key="current",
@@ -188,8 +188,8 @@ CURRENT = ElectricalLimit(
         file_key="max_current",
         value_key="value_mA",
         off_graph=_outside_range(
-                low=lambda a: a.data_range().y_low,
-                high=lambda a: a.data_range().y_high,
+                low=lambda a: a.data_rect().top,
+                high=lambda a: a.data_rect().bottom,
                 unit=STR.UNIT_MILLIAMP))
 
 ELECTRICAL_LIMITS = (POWER, VOLTAGE, CURRENT)  # the order of the menus

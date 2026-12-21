@@ -573,8 +573,8 @@ class LoadLineTool:
             return None
 
         if line.is_constant_current():
-            _, low, _, high = axes.data_range()
-            return STR.LOAD_LINE_OFF_GRAPH_CURRENT.format(low=STR.milliamps(low), high=STR.milliamps(high))
+            plot = axes.data_rect()
+            return STR.LOAD_LINE_OFF_GRAPH_CURRENT.format(low=STR.milliamps(plot.top), high=STR.milliamps(plot.bottom))
 
         return STR.LOAD_LINE_OFF_GRAPH
 

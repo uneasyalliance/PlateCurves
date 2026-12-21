@@ -213,11 +213,11 @@ class LoadLine:
         if rac is None or plate_V is None:
             return None
 
-        x_lo, _, x_hi, _ = axes.data_range()
+        plot = axes.data_rect()
         ma = self.current_at(plate_V)
         return Segment(
-                start=DataPoint(x=x_lo, y=ma - (x_lo - plate_V) / rac),
-                end=DataPoint(x=x_hi, y=ma - (x_hi - plate_V) / rac))
+                start=DataPoint(x=plot.left, y=ma - (plot.left - plate_V) / rac),
+                end=DataPoint(x=plot.right, y=ma - (plot.right - plate_V) / rac))
 
     def ac_visible_part(self, axes: AxisCalibration, plate_V: float | None = None) -> Segment[DataPoint] | None:
         """The part of the AC load line inside the plot rectangle as two (volts, mA) points (None if none of it)."""
@@ -249,8 +249,8 @@ class LoadLine:
                     start=DataPoint(x=0.0, y=self.b_plus_V / self.dc_kohm()),
                     end=DataPoint(x=self.b_plus_V, y=0.0))
 
-        x_lo, _, x_hi, _ = axes.data_range()
-        return Segment(start=DataPoint(x=x_lo, y=self.current_mA), end=DataPoint(x=x_hi, y=self.current_mA))
+        plot = axes.data_rect()
+        return Segment(start=DataPoint(x=plot.left, y=self.current_mA), end=DataPoint(x=plot.right, y=self.current_mA))
 
     def visible_part(self, axes: AxisCalibration) -> Segment[DataPoint] | None:
         """The part of the line inside the plot rectangle as two (volts, mA) points, or None if none
@@ -270,8 +270,8 @@ class LoadLine:
         if math.hypot(x2 - x1, y2 - y1) < MIN_VISIBLE_PIXELS:
             return False
 
-        x_lo, y_lo, x_hi, y_hi = axes.data_range()
-        return x_lo < (v1 + v2) / 2 < x_hi and y_lo < (i1 + i2) / 2 < y_hi
+        plot = axes.data_rect()
+        return plot.left < (v1 + v2) / 2 < plot.right and plot.top < (i1 + i2) / 2 < plot.bottom
 
     def volts_at_fraction(self, axes: AxisCalibration, fraction: float) -> float | None:
         """The plate voltage `fraction` (0..1) of the way along the visible part of the line, from the first of

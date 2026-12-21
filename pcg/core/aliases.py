@@ -105,13 +105,5 @@ class Directions(NamedTuple):
     y: Point
 
 
-class DataRange(NamedTuple):
-    """The data covered by the plot rectangle."""
-    x_low: float
-    y_low: float
-    x_high: float
-    y_high: float
-
-
 JsonDict = dict[str, Any]  # the contents of a JSON file
 Anchor = float | Literal["low", "high"]  # a scene coordinate, or the low / high end of the range
