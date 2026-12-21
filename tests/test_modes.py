@@ -93,7 +93,7 @@ for mode_id, can_save_as in [(S.EMPTY, False), (S.GRAPH, True)]:
 assert make_host(S.GRAPH, axes=None).mode.can_save_as() is False  # a file needs its axes
 assert make_host(S.GRAPH).mode.can_save_as() is True  # ... but not a load line
 h = make_host(S.GRAPH)
-h.mode.grid_tool.session = MarkingSession(target=None, saved=SavedGrid(tangents=[], labels_shown=True))  # (target: not used)
+h.mode.grid_tool.session = MarkingSession(tool=h.mode.grid_tool, target=None, saved=SavedGrid(tangents=[], labels_shown=True))  # (target: not used)
 assert h.mode.can_save_as() is False  # not while grid tangents are marked
 assert make_host(S.GRAPH).mode.allowed_operations().draw_load_line is True
 assert make_host(S.GRAPH, axes=None).mode.allowed_operations().draw_load_line is False  # drawing needs axes
@@ -457,6 +457,7 @@ assert line_tool_calls == []
 for busy_name, set_busy in (("axes", lambda h: setattr(h.mode.axis_tool, "picking", True)),
                             ("operating point", lambda h: setattr(h.mode.load_lines, "picking", True)),
                             ("grid", lambda h: setattr(h.mode.grid_tool, "session", MarkingSession(
+                                    tool=h.mode.grid_tool,
                                     target=DcTangentLine(h.doc.load_line),
                                     saved=SavedGrid(tangents=[], labels_shown=True))))):
     line_tool_calls.clear()

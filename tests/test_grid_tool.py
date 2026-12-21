@@ -633,7 +633,7 @@ line.operating_point_visible = False
 check(not lines.near_operating_point(at(150.0)), "a hidden dot: not near")
 line.grid_tangents_visible = False
 check(tool.nearest_point(at(104.0)) is None, "hidden tangents: not hit")
-tool.session = gt.MarkingSession(target=DcTangentLine(line), saved=gt.SavedGrid(tangents=[], labels_shown=True))
+tool.session = gt.MarkingSession(tool=tool, target=DcTangentLine(line), saved=gt.SavedGrid(tangents=[], labels_shown=True))
 check(hit_index(tool.nearest_point(at(104.0))) == 0, "while tangents are marked they show, and can be hit")
 tool.session = None
 line.line_visible = line.operating_point_visible = line.grid_tangents_visible = True
@@ -917,15 +917,15 @@ click(h, 150.0)
 click(h, 200.0)
 slide_to(h, 260.0)
 tool.rotate(30.0)
-turned = tool._current_theta()
+turned = tool.current_theta()
 h.status.clear()
 check(h.mode.handle_escape() is True and not tool.touched() and len(grid(h)) == 2, "Esc 1: the adjusted gauge is reset")
 last_slope = h.doc.load_line.grid_tangents[-1].slope_mA_per_V
-check(h.status[-1] == STR.GRID_MSG_GAUGE_RESET and abs(tool._current_theta() - gg.theta_of(cal, last_slope)) < 1e-6,
+check(h.status[-1] == STR.GRID_MSG_GAUGE_RESET and abs(tool.current_theta() - gg.theta_of(cal, last_slope)) < 1e-6,
       "back at the angle of the last point")
-check(tool.session.center == tool._next_center(), "and at the guess")
+check(tool.session.center == tool.session.next_center(), "and at the guess")
 check(h.panels[0].hint == STR.GRID_HINT_DONE_SKIPS and h.panels[0].done_enabled is True, "panel follows the reset")
-check(turned != tool._current_theta(), "the turn was thrown away")
+check(turned != tool.current_theta(), "the turn was thrown away")
 check(h.mode.handle_escape() is True and len(grid(h)) == 1 and tool.touched(), "Esc 2: the last point is taken back")
 check(abs(tool.session.center - 200.0) < 0.01 and h.status[-1] == STR.GRID_MSG_TAKEN_BACK, "it is the gauge now, in its place")
 check(h.panels[0].count == 1 and tool.gauge().adjusted is True, "the count and the look follow")
@@ -1020,7 +1020,7 @@ check({cls.__name__: setup.marking for cls, setup in setups.items()} == {
 
 # what each kind of session decides for itself
 line_for_sessions = DcTangentLine(LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0))
-marking = gt.MarkingSession(target=line_for_sessions, saved=gt.SavedGrid(tangents=[], labels_shown=True))
+marking = gt.MarkingSession(tool=tool, target=line_for_sessions, saved=gt.SavedGrid(tangents=[], labels_shown=True))
 check(marking.was_empty and not marking.touched(), "a marking session of a line with no tangents: empty, untouched")
 check(marking.adjust_warning() == STR.GRID_WARN_NEITHER, "neither moved nor turned")
 marking.center_set_by_user()
@@ -1028,13 +1028,15 @@ check(marking.touched() and marking.adjust_warning() == STR.GRID_WARN_NOT_TURNED
 marking.adjusted, marking.moved = True, False
 check(marking.adjust_warning() == STR.GRID_WARN_NOT_MOVED, "turned, not moved")
 check(not gt.MarkingSession(
+        tool=tool,
         target=line_for_sessions,
         saved=gt.SavedGrid(tangents=[GridTangent(0.0, 80.0, 0.25)], labels_shown=True)).was_empty, "had tangents")
-adding = gt.AddingSession(target=line_for_sessions)
+adding = gt.AddingSession(tool=tool, target=line_for_sessions)
 adding.center_set_by_user()
 check(not adding.touched() and adding.adjust_warning() == STR.GRID_WARN_NOT_TURNED, "adding: only the turn counts")
 adding.adjusted = True
 check(adding.touched() and adding.adjust_warning() is None, "adding, turned")
+check(not adding.can_finish() and not adding.can_cancel() and marking.can_cancel(), "only marking has Done and Cancel")
 
 
 # the window's one panel is bound to the tool that starts a session (a later tool binds it again)

@@ -1063,7 +1063,7 @@ def accept_at(win, x, y):
 assert circles(win3) == 1
 win3.mark_grid_tangents()
 settle()
-panel = win3.mode.grid_tool._panel
+panel = win3.mode.grid_tool.panel
 assert panel is win3.grid_panel and win3.side_panel._panels == [panel]  # the window's one panel, never a second
 assert panel.isVisible() and circles(win3) == 1  # the panel is shown, the operating dot stays
 assert win3.view.viewport().cursor().shape() == Qt.CursorShape.ArrowCursor  # (the tick shows the target)
