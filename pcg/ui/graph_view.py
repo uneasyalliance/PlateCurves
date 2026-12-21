@@ -51,7 +51,7 @@ from PySide6.QtWidgets import (
         QLabel)
 
 from ..calc.gauge_geometry import StepKind
-from ..core.aliases import Anchor, GlobalPoint, ImagePoint, Point, ViewportPoint
+from ..core.aliases import Anchor, GlobalPoint, ImagePoint, ViewportPoint, ViewportSize
 from .qt_points import global_point_of, image_point_of, qpoint_of, qpointf, viewport_point_of
 from .style import PICK_CURSOR_SIZE
 from .view_animation import ViewAnimator
@@ -175,10 +175,10 @@ class GraphView(QGraphicsView):
         super().resizeEvent(event)
         self.resized.emit()
 
-    def viewport_extent(self) -> Point:
-        """The size of the viewport in pixels, as (width, height)."""
+    def viewport_extent(self) -> ViewportSize:
+        """The size of the viewport in pixels."""
         size = self.viewport().size()
-        return float(size.width()), float(size.height())
+        return ViewportSize(width=float(size.width()), height=float(size.height()))
 
     def visible_scene_rect(self) -> QRectF:
         """The part of the scene now shown in the view."""

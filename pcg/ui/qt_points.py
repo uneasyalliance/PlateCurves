@@ -25,13 +25,19 @@ something is drawn or a Qt event is read, and a `GlobalPoint` is turned back int
 from __future__ import annotations
 
 from PySide6.QtCore import QPoint, QPointF, QRect, QRectF
+from PySide6.QtGui import QImage
 
-from ..core.aliases import GlobalPoint, ImagePoint, Rect, ViewportPoint
+from ..core.aliases import GlobalPoint, ImagePoint, ImageSize, Rect, ViewportPoint
 
 
 def qpointf(point: ImagePoint) -> QPointF:
     """A scene position (image pixels) as the QPointF Qt's scene items and view take."""
     return QPointF(point.x, point.y)
+
+
+def image_size_of(image: QImage) -> ImageSize:
+    """The size of an image, in image pixels."""
+    return ImageSize(width=image.width(), height=image.height())
 
 
 def image_point_of(qpoint: QPointF) -> ImagePoint:

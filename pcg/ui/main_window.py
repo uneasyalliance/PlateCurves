@@ -267,11 +267,11 @@ class MainWindow(QMainWindow):
         if image is None or image.width() <= 0 or image.height() <= 0:
             return 1.0
 
-        width, height = self.view.viewport_extent()
-        if width <= 0 or height <= 0:
+        extent = self.view.viewport_extent()
+        if extent.width <= 0 or extent.height <= 0:
             return 1.0
 
-        return min(width / image.width(), height / image.height())
+        return min(extent.width / image.width(), extent.height / image.height())
 
     def center_view_on(self, scene_point: ImagePoint) -> None:
         """Smoothly pan, keeping the zoom, to put this scene point in the middle of the view (as far as the image
@@ -280,11 +280,11 @@ class MainWindow(QMainWindow):
             return
 
         bounds = self.image_item.sceneBoundingRect()
-        width, height = self.view.viewport_extent()
-        if bounds.isEmpty() or width <= 0 or height <= 0:
+        extent = self.view.viewport_extent()
+        if bounds.isEmpty() or extent.width <= 0 or extent.height <= 0:
             return
 
-        fit = min(width / bounds.width(), height / bounds.height())
+        fit = min(extent.width / bounds.width(), extent.height / bounds.height())
         self.view.animate_to(
                 x=scene_point.x,
                 y=scene_point.y,

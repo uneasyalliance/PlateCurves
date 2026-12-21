@@ -30,6 +30,7 @@ from qt_stubs import FakeImage
 import pcg.ui.main_window as mw
 from pcg import strings as STR
 from pcg.ui.dialogs import ChoiceAnswer
+from pcg.core.aliases import ViewportSize
 from pcg.core.filekinds import IMAGE_FILE
 from pcg.core.graph_type import GraphType
 from pcg.core.mode_id import ModeId
@@ -52,7 +53,7 @@ w.scene = type("S", (), {
         "I", (), {"setTransformationMode": lambda s, m: None, "setZValue": lambda s, z: None})()})()
 w.view = type("V", (), {"resetTransform": lambda s: None, "fit_item": lambda s, i: None, "hide_tip": lambda s: None,
                           "stop_animation": lambda s: None,
-                          "viewport_extent": lambda s: (900, 600), "set_picking": lambda s, on: None})()
+                          "viewport_extent": lambda s: ViewportSize(900, 600), "set_picking": lambda s, on: None})()
 w.overlay.scene = w.scene
 mw.QRectF = lambda *a: a
 

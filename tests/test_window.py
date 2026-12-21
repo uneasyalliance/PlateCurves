@@ -30,7 +30,7 @@ from helpers import limits
 from qt_stubs import MSGS, FakeImage, QFileDialog, QMessageBox
 
 import pcg.ui.main_window as mw
-from pcg.core.aliases import GlobalPoint, ImagePoint, ViewportPoint
+from pcg.core.aliases import GlobalPoint, ImagePoint, ViewportPoint, ViewportSize
 from pcg.core.tangent_line import DcTangentLine
 from pcg.ui.tools.grid_tool import MarkingSession, SavedGrid
 from pcg import strings as STR
@@ -89,7 +89,7 @@ def make_window(mode_id=S.GRAPH, axes=cal, **doc_kw):
         hide_tip=lambda: f.calls.append("hide_tip"),
         stop_animation=lambda: f.calls.append("stop_animation"),
         show_tip=lambda **k: f.calls.append(("tip", k["text"])),
-        viewport_point=lambda point: ViewportPoint(*point), viewport_extent=lambda: (900, 600),
+        viewport_point=lambda point: ViewportPoint(*point), viewport_extent=lambda: ViewportSize(900, 600),
         viewport_point_of_global=lambda pos: ViewportPoint(x=-1000, y=-1000),
         scene_point_of_global=lambda pos: ImagePoint(x=-1000, y=-1000))
     w._set_image = lambda img: f.calls.append(("set_image", w.doc.title_name))

@@ -810,13 +810,13 @@ class GridTool:
         if session.center is None or theta is None:
             return None
 
-        width, height = self.host.view.viewport_extent()
+        extent = self.host.view.viewport_extent()
         return Gauge(
                 center_plate_V=session.center,
                 theta=theta,
                 length=gauge_math.gauge_length(
-                        width=width,
-                        height=height,
+                        width=extent.width,
+                        height=extent.height,
                         fraction=GAUGE_FRACTION,
                         least=GAUGE_LEAST),
                 adjusted=self.touched(),

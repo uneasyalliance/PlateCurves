@@ -50,7 +50,7 @@ from PySide6.QtWidgets import (
         QGraphicsSimpleTextItem)
 
 from .. import strings as STR
-from ..core.aliases import DataPoint, ImagePoint, ImageVector, Segment
+from ..core.aliases import DataPoint, ImagePoint, ImageSize, ImageVector, Segment
 from ..core.axis_calibration import AxisCalibration
 from ..core.display import ElementDisplay, Placement
 from ..core.document import Document
@@ -70,7 +70,7 @@ from ..core.labels import (
 from ..core.load_line_model import LoadLine
 from ..core.tangent_line import LineKind, TangentLine, tangent_lines
 from ..core.operating_params import possible_plate_V_span
-from .qt_points import qpointf
+from .qt_points import image_size_of, qpointf
 from .style import (
         AXIS_COLOR,
         AXIS_WIDTH,
@@ -191,10 +191,10 @@ class OverlayRenderer:
         assert axes is not None
         return axes
 
-    def _image_size(self) -> tuple[int, int]:
+    def _image_size(self) -> ImageSize:
         image = self.image
         assert image is not None
-        return image.width(), image.height()
+        return image_size_of(image)
 
     def _font_px(self) -> int:
         """The text height of every label (image pixels): LABEL_SIZE_FRACTION of the image's smaller side times
@@ -477,9 +477,9 @@ class OverlayRenderer:
         t = self._overlay_text(text=text, color=color)
         br = t.boundingRect()
         default = position(br)
-        w, h = self._image_size()
+        size = self._image_size()
         x, y = default.moved(vector=placement.offset)
-        t.setPos(max(0.0, min(x, w - br.width())), max(0.0, min(y, h - br.height())))
+        t.setPos(max(0.0, min(x, size.width - br.width())), max(0.0, min(y, size.height - br.height())))
         self._add_background(item=t, placement=placement)
         if ref is not None:
             self._labels.append(DrawnLabel(ref=ref, item=t, default=default))
@@ -845,12 +845,12 @@ class OverlayRenderer:
         """Draw I(mA) = 1000 * P / V, clipped to the plot rectangle (the label is not clipped, and is left out
         when `display` hides it)."""
         a = self._axes()
-        w, h = self._image_size()
+        size = self._image_size()
         plot = a.data_rect()
 
         # Sample along the X axis about every half image pixel. Near 0 V the curve runs off to
         # infinity; keep it within a limited distance of the plot.
-        limit = 20.0 * max(w, h)
+        limit = 20.0 * max(size.width, size.height)
         assert a.y_len_px != 0  # RI#21: validated axes have a Y axis of some length (`AxisCalibration.validate`)
         reach = limit * abs(a.y1_mA - a.y0_mA) / abs(a.y_len_px)  # mA that is `limit` pixels along the Y axis
         steps = max(2, math.ceil(a.x_len_px / 0.5))

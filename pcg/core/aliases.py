@@ -24,7 +24,17 @@ from __future__ import annotations
 import math
 from typing import Any, Generic, Literal, NamedTuple, TypeVar
 
-Point = tuple[float, float]  # (x, y): a size in pixels (positions and vectors have the types below)
+
+class ViewportSize(NamedTuple):
+    """The size of the graph view's viewport, in screen pixels (not a position or a vector)."""
+    width: float
+    height: float
+
+
+class ImageSize(NamedTuple):
+    """The size of the imported image, in image pixels (not a position or a vector)."""
+    width: int
+    height: int
 
 
 # A vector is a displacement or a direction: the difference of two positions of one frame, or a unit vector along a
