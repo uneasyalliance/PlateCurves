@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import NamedTuple
 
 from ..core.signal_level import LevelSide, SignalLevel
 from .swing_limits import DynamicLine, input_at, output_at, swing_limits
@@ -56,6 +57,16 @@ class Transfer:
     degree: int
     input_V: float  # the input voltage at the operating point
     plate_V: float  # the plate voltage at the operating point (plate to cathode)
+
+
+class Component(NamedTuple):
+    """One harmonic of the output: the sine and cosine parts of its wave, in volts."""
+    sine: float
+    cosine: float
+
+    @property
+    def peak(self) -> float:
+        return math.hypot(self.sine, self.cosine)
 
 
 @dataclass(frozen=True)
@@ -140,36 +151,39 @@ def transfer(dynamic: DynamicLine, plate_V: float) -> Transfer | None:
     return Transfer(coefficients=tuple(coefficients), degree=degree, input_V=here, plate_V=plate_V)
 
 
-def _components(curve: Transfer, input_peak_V: float) -> list[tuple[float, float]]:
-    """The (sine, cosine) parts of the output's harmonics 1 to the degree for a sine wave of this input peak."""
+def _components(curve: Transfer, input_peak_V: float) -> list[Component]:
+    """The parts of the output's harmonics 1 to the degree for a sine wave of this input peak."""
     angles = [2.0 * math.pi * n / SAMPLES for n in range(SAMPLES)]
     outputs = []
     for angle in angles:
         x = input_peak_V * math.sin(angle)
         outputs.append(sum(c * x ** k for k, c in enumerate(curve.coefficients)))
-    return [(2.0 / SAMPLES * sum(y * math.sin(order * a) for y, a in zip(outputs, angles)),
-             2.0 / SAMPLES * sum(y * math.cos(order * a) for y, a in zip(outputs, angles)))
-            for order in range(1, curve.degree + 1)]
+    parts = []
+    for order in range(1, curve.degree + 1):
+        sine = 2.0 / SAMPLES * sum(y * math.sin(order * a) for y, a in zip(outputs, angles))
+        cosine = 2.0 / SAMPLES * sum(y * math.cos(order * a) for y, a in zip(outputs, angles))
+        parts.append(Component(sine=sine, cosine=cosine))
+
+    return parts
 
 
 def fundamental_V(curve: Transfer, input_peak_V: float) -> float:
     """The peak of the output's fundamental for a sine wave at the input of this peak."""
-    sine, cosine = _components(curve, input_peak_V)[0]
-    return math.hypot(sine, cosine)
+    return _components(curve, input_peak_V)[0].peak
 
 
 def analyze(curve: Transfer, input_peak_V: float) -> Distortion | None:
     """The distortion for a sine wave at the input of this peak (None if there is no output)."""
     parts = _components(curve, input_peak_V)
-    first = math.hypot(*parts[0])
+    first = parts[0].peak
     if input_peak_V <= 0 or first <= 0:
         return None
 
-    harmonics = tuple(math.hypot(*part) / first for part in parts[1:])
+    harmonics = tuple(part.peak / first for part in parts[1:])
     return Distortion(
             input_peak_V=input_peak_V,
             output_peak_V=first,
-            gain=parts[0][0] / input_peak_V,
+            gain=parts[0].sine / input_peak_V,
             harmonics=harmonics,
             thd=math.sqrt(sum(h * h for h in harmonics)))
 

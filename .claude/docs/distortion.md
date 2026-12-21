@@ -17,7 +17,7 @@ fitted through them: degree = the number of points - 1, at most `MAX_DEGREE` = 4
 no others, so the harmonics the tangents can't show are left out of the readout, not shown as zero.
 
 The sine wave (`analyze`): a sine wave of a given input peak is put through the polynomial at `SAMPLES` points per
-period and split into harmonics (a sine and a cosine part each: even harmonics come out as cosines). The output level is
+period and split into harmonics (a sine and a cosine part each, a `Component` with its `peak`: even harmonics come out as cosines). The output level is
 the peak of the FUNDAMENTAL; the large-signal gain is the fundamental over the input peak (signed: minus = inverting).
 The input peak is the stage's input (`swing_limits.input_at`: the grid voltage plus the voltage across a cathode
 resistor that is not bypassed), so with such a resistor this gain stays below the small-signal value of
