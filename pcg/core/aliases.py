@@ -49,7 +49,10 @@ class DataPoint(NamedTuple):
     y: float
 
 
-FramePoint = TypeVar("FramePoint", ImagePoint, ViewportPoint, DataPoint)  # one of the frames, the same one throughout
+# For code that works in any one frame (`point_segment_distance`, `nearest_axis_point`, `Segment`). It is constrained to
+# exactly the three position types, not bound to `tuple`: within one call or one `Segment[...]` it is solved to a single
+# one of them, so mypy rejects mixing frames, which as plain tuples would compare equal and pass.
+FramePoint = TypeVar("FramePoint", ImagePoint, ViewportPoint, DataPoint)
 
 
 class Rect(NamedTuple):
