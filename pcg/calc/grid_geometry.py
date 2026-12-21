@@ -43,8 +43,8 @@ def tangent_length(image_height: float) -> float:
 
 
 def tangent_direction(axes: AxisCalibration, slope_mA_per_V: float) -> Point:
-    """The unit vector from the middle of a grid voltage tangent to its upper end (the end that points up the screen;
-    the right-hand one if it is level), for a tangent of this slope in milliamps per volt."""
+    """The unit vector from the middle of a grid voltage tangent to its upper end (the end that points up the
+    screen; the right-hand one if it is level), for a tangent of this slope in milliamps per volt."""
     theta = math.radians(theta_of(axes=axes, slope_ma_per_v=slope_mA_per_V))
     px, py = math.cos(theta), math.sin(theta)
     if py > 0 or (py == 0 and px < 0):

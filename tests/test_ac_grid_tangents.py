@@ -82,7 +82,7 @@ class Panel:
 
 
 def at(volts):
-    """The screen position of the load line (Ra = 2 k, B+ = 300 V) at this plate voltage."""
+    """The viewport position of the load line (Ra = 2 k, B+ = 300 V) at this plate voltage."""
     return cal.to_image(volts=volts, ma=(300.0 - volts) / 2.0)
 
 
@@ -197,7 +197,7 @@ def grid(h):
 
 
 def at_ac(volts):
-    """The screen position of the AC load line (through the operating point at 150 V, 75 mA, slope -1 mA/V)."""
+    """The viewport position of the AC load line (through the operating point at 150 V, 75 mA, slope -1 mA/V)."""
     return cal.to_image(volts=volts, ma=225.0 - volts)
 
 
@@ -293,7 +293,7 @@ check(h.doc.load_line.grid_tangents_visible, "(only for display: no flag is chan
 slide_ac(h, 140.0)
 gauge = tool.gauge()
 check(gauge is not None and gauge.line is LineKind.AC, "the gauge sits on the AC line")
-check(abs(tool._center_screen()[1] - at_ac(140.0)[1]) < 1e-6, "the pin is on the AC line")
+check(abs(tool._center_in_viewport()[1] - at_ac(140.0)[1]) < 1e-6, "the pin is on the AC line")
 tool.accept()
 click_ac(h, 180.0)
 check(ac_grid(h) == [(0.0, 140.0), (-2.0, 180.0)], f"two AC tangents {ac_grid(h)}")

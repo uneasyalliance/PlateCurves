@@ -124,7 +124,7 @@ def warning_style(widget: QWidget) -> str:
 def cosmetic_pen(color: QColor, width: float) -> QPen:
     """A pen `width` screen pixels wide at any zoom."""
     pen = QPen(color)
-    pen.setCosmetic(True)  # constant on-screen width at any zoom
+    pen.setCosmetic(True)  # constant width on the screen at any zoom
     pen.setWidthF(width)
     pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
     pen.setCapStyle(Qt.PenCapStyle.RoundCap)

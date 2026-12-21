@@ -232,7 +232,7 @@ def nearest_axis_point(
         x: float,
         y: float,
         radius: float) -> str | None:  # same units as the points
-    """Which of the named points ({name: (x, y)}, e.g. AxisCalibration.axis_points() in screen pixels)
+    """Which of the named points ({name: (x, y)}, e.g. AxisCalibration.axis_points() in image pixels)
     is nearest position (x, y), if one is within `radius` of it (the edge counts); else None."""
     best, best_distance = None, None
     for name, (px, py) in points.items():

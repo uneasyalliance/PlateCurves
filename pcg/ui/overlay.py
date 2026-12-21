@@ -652,9 +652,9 @@ class OverlayRenderer:
 
     def _label_lift(self, d: Point) -> Point:
         """How far the load line label's default place is moved off the line (line direction `d`, rightward): straight
-        to its upper side (the normal pointing up the screen), by half a tangent plus a grid label's height, so that
-        it is clear of any tangent and its label wherever one is marked later. The label's height is a size on the
-        screen, so it is taken as when the whole image fits the window (`fit_scale`)."""
+        to its upper side (the normal pointing up the screen), by half a tangent plus a grid label's height, so
+        that it is clear of any tangent and its label wherever one is marked later. The label's height is a size on
+        the screen, so it is taken as when the whole image fits the window (`fit_scale`)."""
         assert self.image is not None
         away = tangent_length(self.image.height()) / 2 + GRID_LABEL_PIXELS / self._fit_scale
         return (d[1] * away, -d[0] * away)

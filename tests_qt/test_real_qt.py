@@ -433,9 +433,9 @@ click = QPoint(120, 140)
 win.mode.edit_visibility(section=Section.AXES, near=click)
 page = vis_tool._popup
 assert [node.text for box, node in page.boxes] == [STR.AXES_MENU, STR.AXES_LINES, STR.AXES_NUMBERS, STR.AXES_LABELS]
-screen = page.screen().availableGeometry()
-assert page.x() >= screen.left() and page.y() >= screen.top() and page.x() + page.width() <= screen.right() + 1
-assert abs(page.x() - click.x()) < 5 or page.x() + page.width() >= screen.right() - 1, "its corner is at the click"
+display = page.screen().availableGeometry()
+assert page.x() >= display.left() and page.y() >= display.top() and page.x() + page.width() <= display.right() + 1
+assert abs(page.x() - click.x()) < 5 or page.x() + page.width() >= display.right() - 1, "its corner is at the click"
 page.cancel_button.click()
 assert not vis_tool.active
 print("visibility panel: ok")

@@ -13,7 +13,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   never stored) ordered by increasing plate voltage, and `grid_labels_visible` (default True; a saved value is respected, an absent one means True). Saved in `load_line` as
   `grid_tangents` only when there are points and `grid_labels_visible` only when false. They are valid for that line only, so they go with
   it (no warning). Validation: every point on the line (`spans`), plate voltages strictly increase, grid voltages
-  strictly decrease are the rules marking and adding keep. A file is refused when the plate voltages do not increase or a tangent is off the line (`grid_rules.plate_order_problem`); grid voltages out of order are accepted (a user edit may have saved them, see "Editing a grid voltage"). The minimum screen spacing is not checked when reading a file.
+  strictly decrease are the rules marking and adding keep. A file is refused when the plate voltages do not increase or a tangent is off the line (`grid_rules.plate_order_problem`); grid voltages out of order are accepted (a user edit may have saved them, see "Editing a grid voltage"). The minimum spacing on the screen is not checked when reading a file.
 - Rule (`grid_rules`, Qt-free): going right along a load line the grid voltage falls, so grid voltages strictly decrease
   as plate voltages increase; `allowed_range` / `grid_problem` (text like "Must be between -2 V and -4 V.") /
   `same_place` / `suggested_grid_V` / `with_point`. `skip` leaves out the point being moved.
@@ -26,15 +26,15 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   own rules and flow: `position_problem`, `touched`, `adjust_warning`, `restore`, `accept` (the shared checks, then the
   kind's `_place`: ask the grid voltage and store the tangent), `escape`, `request_cancel`, `enter`, and marking's own
   `finish`, `can_finish`, `can_cancel`, `refresh_done`, `next_center`. `GridTool` keeps the gauge (slide, turn, step,
-  wheel, drawing), the popups' helpers (`ask_voltage`, `slope`, `current_theta`, `screen`, `show_center`, `update`,
-  `end_session`, `panel`, which the sessions use), the hit test, editing and removing, and forwards `accept`, `finish`,
+  wheel, drawing), the popups' helpers (`ask_voltage`, `slope`, `current_theta`, `show_center`, `update`,
+  `end_session`, `panel`, which the sessions use; `GridTanSession.viewport_point(plate_V)` is the session's own), the hit test, editing and removing, and forwards `accept`, `finish`,
   `request_cancel`, `can_finish`, `can_cancel`, `handle_escape` and `handle_enter` to the session; it asks no session
   what kind it is, except `GridTool.marking` (an `isinstance`, for the menus). The class is the kind, and nothing
   stores the kind a second time. Whether the line had no tangents before is not stored either: marking derives it from
   `saved`, adding reads its points before it stores the new one. `GridTool.session` holds it while it runs and is None
   otherwise (there is no idle state), so a new session always starts from nothing: no field of the last one is left.
 - Menu bar rule: Load Line shows "Mark ... grid voltage tangents..." only while the line has none and "Remove ... grid voltage tangents" only while it has some (`MenuState.has_grid_tangents` / `has_ac_grid_tangents`); changing them is remove and mark again (see `.claude/docs/modes_and_menus.md`).
-- Load Line > "Mark grid tangents..." (a load line exists) becomes "Done marking grid tangents" while marking. Marking picks points left to right, at least `GRID_MIN_SPACING` (1 screen pixel, `grid_tool.py`) apart on the screen. Each accept opens
+- Load Line > "Mark grid tangents..." (a load line exists) becomes "Done marking grid tangents" while marking. Marking picks points left to right, at least `GRID_MIN_SPACING` (1 screen pixel, `grid_tool.py`) apart in the viewport. Each accept opens
   a popup up and to the right of the point (empty box for the first two points, then the last step is pre-filled;
   buttons OK, "Done selecting grid tangents", Cancel). Ctrl/Cmd + Enter or Done keeps the session's points (a new session replaces the old points) and the view zooms smoothly back to the whole image (`host.animate_to_fit()`, at the end of `GridTool.finish()`: the DC and the AC load line alike; Cancel, moving and adding leave the zoom alone).
   The requirement (user's rule, `grid_rules`): calculations need at least `MIN_TANGENTS` = 2 grid voltage tangents with
@@ -146,7 +146,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
 - `OverlayRenderer._draw_grid_tangents`, `redraw(grid_labels_forced=)`: each tangent is a line along its stored
   slope (`grid_geometry.tangent_direction`), through its place on the load line, `tangent_length(image
   height)` = `TANGENT_FRACTION` (8%) of the image height, in IMAGE pixels (it scales with the zoom like the axes
-  and the load line; the line is a cosmetic pen, the same width at any zoom), `Z_GRID_TICK`. A label (value only, `{:g}`, `GRID_LABEL_PIXELS` = 20 screen px, load line color,
+  and the load line; the line is a cosmetic pen, the same width at any zoom), `Z_GRID_TICK`. A label (value only, `{:g}`, `GRID_LABEL_PIXELS` = 20 viewport px, load line color,
   transparent, not movable, not hit-tested, not a `LabelRef`) placed at the tangent's upper end (the end that points up the screen) and moved out by `GRID_LABEL_GAP` screen pixels, along the tangent but tilted at
   most `MAX_LABEL_TILT` (67.5 degrees; a constant current line gets north-northeast text); `grid_geometry` does the
   directions.

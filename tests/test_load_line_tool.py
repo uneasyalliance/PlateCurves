@@ -48,7 +48,7 @@ def make_host(mode_id=S.GRAPH, axes=cal, **doc_kw):
         set_picking=lambda on, small_cursor=False: h.picking_calls.append((on, small_cursor)),
         viewport_point=lambda x, y: (x, y), viewport_point_of_global=lambda pos: pos,
         focus_view=lambda: None,
-        scene_point_of_global=lambda pos: pos)  # the screen is the image
+        scene_point_of_global=lambda pos: pos)  # the viewport is the image
     h.label_under = None  # the label the pointer is on
     h.overlay = types.SimpleNamespace(label_at=lambda pt: h.label_under)
     h.prompts = []  # what the instructions section shows over time ("" = nothing)
@@ -145,7 +145,7 @@ def operating_host(line):
 
 
 def pointer(h, x, y):
-    """The pointer at image (x, y) (the screen is the image): the tooltip the mode answers."""
+    """The pointer at image (x, y) (the viewport is the image): the tooltip the mode answers."""
     return h.mode.hover(PF(x, y))
 
 

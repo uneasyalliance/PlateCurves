@@ -4,7 +4,7 @@
 - `AxisCalibration` (Qt-free) stores, all in **image pixels** (scene coordinates: 1 unit = 1 pixel
   of the image as loaded, x right, y down, pixel i spans i..i+1; never screen pixels, never
   dependent on zoom or window): origin `origin_x_px, origin_y_px`; `angle_deg` (degrees, X axis direction,
-  counterclockwise as seen on screen, 0 = right, so a scan whose X axis climbs to the right is
+  counterclockwise as seen on the screen, 0 = right, so a scan whose X axis climbs to the right is
   positive); `x_len_px` (> 0, origin to X reference point); `y_len_px` (signed, origin to Y reference
   point along the Y axis = X axis turned 90 degrees counterclockwise; negative = other side);
   and the data values `x0_V, y0_mA` (at the origin), `x1_V` (at the X point), `y1_mA` (at the Y point).

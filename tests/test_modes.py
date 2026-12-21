@@ -57,7 +57,7 @@ def make_host(mode_id=S.GRAPH, axes=cal, axes_visible=True, **doc_kw):
             set_picking=lambda on, small_cursor=False: None, viewport_point=lambda x, y: (x, y),
             focus_view=lambda: None,
             viewport_point_of_global=lambda pos: pos,
-            scene_point_of_global=lambda pos: pos))  # the screen is the image, unzoomed
+            scene_point_of_global=lambda pos: pos))  # the viewport is the image, unzoomed
     h.redraws = []
     h.label_under = None  # the label the pointer is on
     h.overlay = types.SimpleNamespace(label_at=lambda pt: h.label_under)
@@ -224,7 +224,7 @@ print("pointer: ok")
 
 
 # ---------------------------------------------------------------- the right-click menu entries
-FAR = (400.0, 400.0)  # a screen position away from everything on the graph (outside the plot rectangle)
+FAR = (400.0, 400.0)  # a viewport position away from everything on the graph (outside the plot rectangle)
 INSIDE = (30.0, 55.0)  # inside the plot rectangle, away from its edges and from everything drawn
 
 

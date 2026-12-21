@@ -19,7 +19,7 @@
 #
 
 """Tests of marking, moving, adding and removing grid tangents (pcg/ui/tools/grid_tool.py) through the Load Line
-mode, with a fake host, view, popup and panel. The screen is the image, unzoomed (1 pixel = 1 image pixel)."""
+mode, with a fake host, view, popup and panel. The viewport is the image, unzoomed (1 pixel = 1 image pixel)."""
 import math
 import types
 from dataclasses import replace
@@ -81,7 +81,7 @@ class Panel:
 
 
 def at(volts):
-    """The screen position of the load line (Ra = 2 k, B+ = 300 V) at this plate voltage."""
+    """The viewport position of the load line (Ra = 2 k, B+ = 300 V) at this plate voltage."""
     return cal.to_image(volts=volts, ma=(300.0 - volts) / 2.0)
 
 
@@ -719,12 +719,12 @@ check(h.mode.grid_tool.step(StepKind.SLIDE, 1, False) is False and h.mode.handle
 # sliding: by a step it moves along the line
 h, tool = start()
 hover(h, 150.0)
-x0, y0 = tool._center_screen()
+x0, y0 = tool._center_in_viewport()
 tool.step(StepKind.SLIDE, 1, False)
-x1, y1 = tool._center_screen()
+x1, y1 = tool._center_in_viewport()
 check(abs(math.hypot(x1 - x0, y1 - y0) - gt.STEP_PIXELS) < 1e-6 and x1 > x0, "half a pixel to the right")
 tool.step(StepKind.SLIDE, -1, True)
-x2, y2 = tool._center_screen()
+x2, y2 = tool._center_in_viewport()
 check(abs(math.hypot(x2 - x1, y2 - y1) - 10 * gt.STEP_PIXELS) < 1e-6 and x2 < x1, "Shift: ten steps, to the left")
 
 # the mouse: a press pins the gauge on the line (and a drag slides it), plain movement does nothing, the wheel turns it

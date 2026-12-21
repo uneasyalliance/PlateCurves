@@ -153,6 +153,12 @@ class GridTanSession(ABC):
         """The tangents of the line the session works on (the list itself)."""
         return self.target.tangents()
 
+    def viewport_point(self, plate_V: float) -> Point:
+        """Where the point of the line the session works on at plate voltage `plate_V` is in the viewport (pixels)."""
+        axes = self.tool.host.doc.axes
+        assert axes is not None
+        return self.tool.host.view.viewport_point(*axes.to_image(volts=plate_V, ma=self.target.current_at(plate_V)))
+
     @abstractmethod
     def position_problem(self, points: list[GridTangent], plate_V: float, crowded: Crowded) -> str | None:
         """What is wrong with putting the gauge at `plate_V` among the tangents `points` (the text for the popup), or
@@ -314,8 +320,8 @@ class MarkingSession(GridTanSession):
         else:
             gap = (high - low) * FIRST_GAP
 
-        x1, y1 = self.tool.screen(low)
-        x2, y2 = self.tool.screen(high)
+        x1, y1 = self.viewport_point(low)
+        x2, y2 = self.viewport_point(high)
         pixels_per_volt = math.hypot(x2 - x1, y2 - y1) / (high - low)
         if pixels_per_volt > 0:
             gap = max(gap, MIN_GAP_PIXELS / pixels_per_volt)
@@ -661,18 +667,12 @@ class GridTool:
 
         return LineKind.AC if self.session.target.kind is LineKind.DC else LineKind.DC
 
-    # TODO a better name for this method
-    def screen(self, plate_V: float) -> Point:
-        """Where the point of the line being marked at plate voltage `plate_V` is in the viewport (pixels)."""
-        axes = self.host.doc.axes
-        assert axes is not None
-        return self.host.view.viewport_point(*axes.to_image(volts=plate_V, ma=self._target().current_at(plate_V)))
-
     def _crowded(self, plate_V: float, others: list[GridTangent]) -> bool:
         """True if a point here would be closer than GRID_MIN_SPACING (on the screen) to one of `others`."""
-        here = self.screen(plate_V)
+        session = self._current
+        here = session.viewport_point(plate_V)
         for other in others:
-            x, y = self.screen(other.plate_V)
+            x, y = session.viewport_point(other.plate_V)
             if math.hypot(x - here[0], y - here[1]) < GRID_MIN_SPACING:
                 return True
 
@@ -857,10 +857,10 @@ class GridTool:
 
         return gauge_math.perpendicular(direction)
 
-    def _center_screen(self) -> Point:
+    def _center_in_viewport(self) -> Point:
         center = self._current.center
         assert center is not None
-        return self.screen(center)
+        return self._current.viewport_point(center)
 
     def _set_center(self, center: float | None, by_user: bool = True) -> None:
         session = self._current
@@ -896,7 +896,7 @@ class GridTool:
         if self._current.center is None or direction is None:
             return
 
-        x, y = self._center_screen()
+        x, y = self._center_in_viewport()
         here = (x + pixels * direction[0], y + pixels * direction[1])
         self._set_center(self.line_tool.snapped_on(line=self._target(), here=here))
 
