@@ -44,7 +44,7 @@ from ...core.display import ElementDisplay
 from ...core.geometry import point_segment_distance, segment_fraction
 from ...core.load_line_model import LoadLine
 from ...core.operating_params import Span
-from ...core.tangent_line import LineKind, TangentLine, tangent_lines
+from ...core.tangent_line import LineKind, TangentLine, tangent_line_of, tangent_lines
 from ...calc.swing_limits import dynamic_line, maximum_swing_plate_V
 from ...calc.tube_calc import small_signal
 from ...presentation import distortion_data
@@ -169,7 +169,7 @@ class LoadLineTool:
 
     def _distance_to(self, kind: LineKind, here: Point) -> float | None:
         """How far (viewport pixels) `here` is from the drawn part of the DC or the AC line (None: not drawn)."""
-        line = next((each for each in tangent_lines(self._line()) if each.kind is kind), None)
+        line = tangent_line_of(line=self._line(), kind=kind)
         if line is None or not line.line_visible():
             return None
 
@@ -557,7 +557,7 @@ class LoadLineTool:
 
     def remove_grid_tangents(self, kind: LineKind = LineKind.DC) -> None:
         """Remove every grid tangent of the DC (or the AC) load line."""
-        line = next((each for each in tangent_lines(self._line()) if each.kind is kind), None)
+        line = tangent_line_of(line=self._line(), kind=kind)
         if line is None or not line.tangents():
             return
 

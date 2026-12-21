@@ -62,16 +62,41 @@ class PanelSetup(NamedTuple):
 
 STEP_WIDTH = 34  # of a step button, and of the cell for its key under it (so the keys sit under their buttons)
 STEP_SPACING = 6  # between the step buttons, and between the key cells
-# The table's columns: (head, step buttons (glyph, kind, direction), the key of each button, mouse)
+
+
+class StepBtnDefn(NamedTuple):
+    """A step button of the movement table, and the key under it."""
+
+    glyph: str  # on the button
+    key: str  # the keyboard key that does the same, shown under the button
+    direction: int  # as `GridTool.step` takes it: slide +1 is right, turn +1 is counterclockwise
+
+
+class StepColumn(NamedTuple):
+    """A column of the movement table."""
+
+    head: str
+    kind: str  # what its buttons do, as `GridTool.step` takes it (`grid_tool.SLIDE` or `TURN`)
+    btn_defns: list[StepBtnDefn]
+    mouse: str  # what the mouse does for the same
+
+
+# The table's columns, left to right
 STEP_COLUMNS = [
-        ( STR.GRID_PANEL_SLIDE,
-          [ (STR.U_TRIANGLE_LEFT, "slide", -1), (STR.U_TRIANGLE_RIGHT, "slide", 1) ],
-          (STR.U_ARROW_LEFT, STR.U_ARROW_RIGHT),
-          STR.GRID_PANEL_SLIDE_MOUSE ),
-        ( STR.GRID_PANEL_TURN,
-          [ (STR.U_TURN_ANTICLOCKWISE, "rotate", 1), (STR.U_TURN_CLOCKWISE, "rotate", -1) ],
-          (STR.U_ARROW_UP, STR.U_ARROW_DOWN),
-          STR.GRID_PANEL_TURN_MOUSE) ]
+        StepColumn(
+                head=STR.GRID_PANEL_SLIDE,
+                kind="slide",
+                btn_defns=[
+                        StepBtnDefn(glyph=STR.U_TRIANGLE_LEFT, key=STR.U_ARROW_LEFT, direction=-1),
+                        StepBtnDefn(glyph=STR.U_TRIANGLE_RIGHT, key=STR.U_ARROW_RIGHT, direction=1)],
+                mouse=STR.GRID_PANEL_SLIDE_MOUSE),
+        StepColumn(
+                head=STR.GRID_PANEL_TURN,
+                kind="rotate",
+                btn_defns=[
+                        StepBtnDefn(glyph=STR.U_TURN_ANTICLOCKWISE, key=STR.U_ARROW_UP, direction=1),
+                        StepBtnDefn(glyph=STR.U_TURN_CLOCKWISE, key=STR.U_ARROW_DOWN, direction=-1)],
+                mouse=STR.GRID_PANEL_TURN_MOUSE)]
 # RI#23: fixed dark text colors (reported as a dark mode problem; the panel sits in the side panel's cream section,
 # which has a fixed light background, so they read well in either mode)
 PANEL_STYLE = (
@@ -174,26 +199,21 @@ class GridTangentPanel(QFrame):
         table = QGridLayout()
         table.setHorizontalSpacing(10)
         table.setVerticalSpacing(0)  # (the rows sit close: the panel has to be short)
-        for column, (
-                head,
-                buttons,
-                keys,
-                mouse) in enumerate(STEP_COLUMNS, start=1):
-
-            heading = QLabel(head)
+        for column, step_column in enumerate(STEP_COLUMNS, start=1):
+            heading = QLabel(step_column.head)
             heading.setObjectName("column")
             table.addWidget(heading, 0, column)
 
             steps = QHBoxLayout()
             steps.setSpacing(STEP_SPACING)
-            for glyph, kind, direction in buttons:
-                step = QPushButton(glyph)
+            for btn_defn in step_column.btn_defns:
+                step = QPushButton(btn_defn.glyph)
                 step.setFixedWidth(STEP_WIDTH)
                 step.setAutoRepeat(True)  # held down, it keeps stepping
                 step.setFocusPolicy(Qt.FocusPolicy.NoFocus)
                 step.setFocusProxy(self._view)
                 step.clicked.connect(
-                    lambda _checked=False, k=kind, d=direction: self._pressed(
+                    lambda _checked=False, k=step_column.kind, d=btn_defn.direction: self._pressed(
                             lambda *args: self._on_step(*args),
                             k,
                             d,
@@ -205,15 +225,15 @@ class GridTangentPanel(QFrame):
 
             key_cells = QHBoxLayout()
             key_cells.setSpacing(STEP_SPACING)
-            for key in keys:
-                cell = QLabel(key)
+            for btn_defn in step_column.btn_defns:
+                cell = QLabel(btn_defn.key)
                 cell.setFixedWidth(STEP_WIDTH)
                 cell.setAlignment(Qt.AlignmentFlag.AlignCenter)
                 key_cells.addWidget(cell)
             key_cells.addStretch(1)
 
             table.addLayout(key_cells, 2, column)
-            table.addWidget(QLabel(mouse), 3, column)
+            table.addWidget(QLabel(step_column.mouse), 3, column)
 
         for row, name in enumerate((STR.GRID_PANEL_ROW_KEYS, STR.MOUSE), start=2):  # (the buttons row has no head)
             label = QLabel(name)

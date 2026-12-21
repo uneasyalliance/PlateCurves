@@ -209,3 +209,8 @@ def tangent_lines(line: LoadLine | None) -> list[TangentLine]:
     if line.ac_load is not None and line.operating_V() is not None:
         lines.append(AcTangentLine(line))
     return lines
+
+
+def tangent_line_of(line: LoadLine | None, kind: LineKind) -> TangentLine | None:
+    """The DC or the AC line of this load line (None if it has no such line that can have tangents now)."""
+    return next((each for each in tangent_lines(line) if each.kind is kind), None)

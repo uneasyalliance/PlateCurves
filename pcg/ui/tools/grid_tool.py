@@ -64,7 +64,7 @@ from ..grid_panel import COMMAND_KEY, PanelSetup
 from ...core.geometry import point_segment_distance
 from ...calc.gauge_geometry import Gauge
 from ...core.grid_tangent import GridTangent
-from ...core.tangent_line import LineKind, TangentLine, tangent_lines
+from ...core.tangent_line import LineKind, TangentLine, tangent_line_of, tangent_lines
 from .load_line_tool import LoadLineTool
 from ...calc.grid_geometry import tangent_direction, tangent_length
 from ..style import GRID_HIT_PIXELS, GRID_POPUP_CLEARANCE
@@ -341,7 +341,7 @@ class GridTool:
 
     def line_of(self, kind: LineKind) -> TangentLine | None:
         """The line of this kind that can have tangents now (None if there is none: no load line, or no AC load)."""
-        return next((line for line in tangent_lines(self.host.doc.load_line) if line.kind is kind), None)
+        return tangent_line_of(line=self.host.doc.load_line, kind=kind)
 
     def hidden_kind(self) -> LineKind | None:
         """While a session runs, the kind of line that is hidden (with its tangents and labels) so that the one being

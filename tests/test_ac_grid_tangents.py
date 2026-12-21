@@ -39,7 +39,7 @@ from pcg.core.ac_load import AcLoad
 from pcg.core.file_validation import validate_document
 from pcg.core.filekinds import GRAPH_FILE
 from pcg.core.load_line_model import GridTangent, LoadLine
-from pcg.core.tangent_line import AcTangentLine, DcTangentLine, LineKind, tangent_lines
+from pcg.core.tangent_line import AcTangentLine, DcTangentLine, LineKind, tangent_line_of, tangent_lines
 from pcg.core.mode_id import ModeId
 from pcg.ui.tools.modes import mode_for
 
@@ -236,11 +236,15 @@ check(AcLoad.from_dict(plain) == AcLoad(rl_kohm=2.0) and AcLoad.from_dict(plain)
 # ---- the two lines as one interface
 h = make(operating=150.0)
 check([line.kind for line in tangent_lines(h.doc.load_line)] == [LineKind.DC], "no AC load: only the DC line")
+check(tangent_line_of(h.doc.load_line, LineKind.AC) is None, "no AC load: no AC line")
 h = make(operating=None, ac_points=[])
 check([line.kind for line in tangent_lines(h.doc.load_line)] == [LineKind.DC], "no operating point: only the DC line")
 h = make(operating=150.0, ac_points=[(0.0, 140.0)])
 dc, ac_line = tangent_lines(h.doc.load_line)
 check(isinstance(dc, DcTangentLine) and isinstance(ac_line, AcTangentLine), "both lines")
+check(tangent_line_of(h.doc.load_line, LineKind.DC).kind is LineKind.DC and
+      tangent_line_of(h.doc.load_line, LineKind.AC).kind is LineKind.AC, "each line by its kind")
+check(tangent_line_of(None, LineKind.DC) is None, "no load line")
 check(abs(ac_line.current_at(140.0) - 85.0) < 1e-9 and ac_line.spans(200.0) and not ac_line.spans(230.0), "AC spans")
 check(ac_line.spans(0.0) and not ac_line.spans(-1.0), "AC from 0 V on")
 check(ac_line.needs_operating_between() and dc.needs_operating_between(), "both lines need the point between")
