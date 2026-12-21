@@ -67,12 +67,24 @@ class NumberField(NamedTuple):
     below_zero: bool = False  # (ask_optional_numbers) the number entered must be zero or below, not above zero
 
 
+class NumberBox(NamedTuple):
+    """A number box on screen: what it asks, and its text edit."""
+    field: NumberField
+    edit: QLineEdit
+
+
 class OneOfField(NamedTuple):
     """One text box of ask_one_of."""
     label: str
     hint: str  # written beside the box
     usable: bool  # False: the box is always grayed out
     start: str  # what the box starts with
+
+
+class OneOfBox(NamedTuple):
+    """A box of ask_one_of on screen: what it asks, and its text edit."""
+    field: OneOfField
+    edit: QLineEdit
 
 
 class OneOfAnswer(NamedTuple):
@@ -229,6 +241,18 @@ def place_popup(dlg: QDialog, near: GlobalPoint | None, clearance: int) -> None:
     dlg.move(round(x), round(y))
 
 
+def number_boxes(form: QFormLayout, fields: list[NumberField]) -> list[NumberBox]:
+    """Add one text box per field to `form`, in order."""
+    boxes = []
+    for field in fields:
+        edit = number_edit(field.text)
+        edit.setMinimumWidth(180)
+        form.addRow(field.label, edit)
+        boxes.append(NumberBox(field=field, edit=edit))
+
+    return boxes
+
+
 def ask_numbers(
         parent: QWidget,
         title: str,
@@ -284,18 +308,17 @@ def ask_numbers_or_extra(
         """True for the first box while the checkbox is ticked."""
         return index == 0 and toggle_box is not None and toggle_box.isChecked()
 
-    def box_number(index: int, field: NumberField, edit: QLineEdit) -> float | None:
+    def box_number(index: int, box: NumberBox) -> float | None:
         """The number in one box: 0 for an empty optional box or a skipped one, None if it is not a number."""
-        if skipped(index) or (field.optional and not edit.text().strip()):
+        if skipped(index) or (box.field.optional and not box.edit.text().strip()):
             return 0.0
 
-        return number_in(edit)
+        return number_in(box.edit)
 
     def current_answer() -> list[float] | None:
         """The numbers now in the boxes (0 for an empty optional box or a skipped one), or None if any box is not a
         number."""
-        values = [box_number(index=index, field=field, edit=edit)
-                for index, (field, edit) in enumerate(zip(fields, edits))]
+        values = [box_number(index=index, box=box) for index, box in enumerate(boxes)]
         if None in values:
             return None
 
@@ -306,8 +329,8 @@ def ask_numbers_or_extra(
         if check is None or values is None:
             return None
 
-        if positive and any(v <= 0 for index, (v, field) in enumerate(zip(values, fields))
-                            if not field.optional and not skipped(index)):
+        if positive and any(v <= 0 for index, (v, box) in enumerate(zip(values, boxes))
+                            if not box.field.optional and not skipped(index)):
             return None
 
         return check(values)
@@ -321,16 +344,16 @@ def ask_numbers_or_extra(
 
     def on_accept() -> None:
         values = []
-        for index, (field, edit) in enumerate(zip(fields, edits)):
-            if skipped(index) or (field.optional and not edit.text().strip()):
+        for index, box in enumerate(boxes):
+            if skipped(index) or (box.field.optional and not box.edit.text().strip()):
                 values.append(0.0)
                 continue
 
             v = accepted_number(
                     dlg=dlg,
                     title=title,
-                    label=field.label,
-                    edit=edit,
+                    label=box.field.label,
+                    edit=box.edit,
                     positive=positive)
             if v is None:
                 return
@@ -345,7 +368,7 @@ def ask_numbers_or_extra(
     def on_toggle() -> None:
         """The checkbox was ticked or cleared: the first box is not asked for while it is ticked."""
         assert toggle_box is not None
-        edits[0].setEnabled(not toggle_box.isChecked())
+        boxes[0].edit.setEnabled(not toggle_box.isChecked())
         show_warning()
 
     def on_extra() -> None:
@@ -356,13 +379,7 @@ def ask_numbers_or_extra(
 
     dlg, form = new_popup(parent=parent, title=title, note=note)
 
-    edits = []
-    for field in fields:
-        edit = number_edit(field.text)
-        edit.setMinimumWidth(180)
-        form.addRow(field.label, edit)
-        edits.append(edit)
-
+    boxes = number_boxes(form=form, fields=fields)
     toggle_box: QCheckBox | None = None
     if toggle is not None:
         toggle_box = QCheckBox(toggle)
@@ -379,16 +396,16 @@ def ask_numbers_or_extra(
 
     result: list[float] = []
     used_extra = [False]
-    for edit in edits:
-        edit.textChanged.connect(lambda _text: show_warning())
+    for box in boxes:
+        box.edit.textChanged.connect(lambda _text: show_warning())
     if toggle_box is not None:
         toggle_box.toggled.connect(lambda _checked: on_toggle())
-        edits[0].setEnabled(not toggled)
+        boxes[0].edit.setEnabled(not toggled)
     show_warning()
     if extra is not None:
         extra.clicked.connect(on_extra)
-    edits[0].setFocus()
-    edits[0].selectAll()
+    boxes[0].edit.setFocus()
+    boxes[0].edit.selectAll()
     place_popup(dlg=dlg, near=near, clearance=clearance)
     if dlg.exec() == QDialog.DialogCode.Accepted:
         return NumbersAnswer(
@@ -419,7 +436,7 @@ def ask_one_of(
         if not isinstance(index, int):
             return None
 
-        value = number_in(edits[index])
+        value = number_in(boxes[index].edit)
         if value is None:
             return None
 
@@ -427,15 +444,15 @@ def ask_one_of(
 
     def show_texts(texts: list[str]) -> None:
         state["updating"] = True
-        for index, edit in enumerate(edits):
-            if index not in (state["changed"], state["last"]) and edit.text() != texts[index]:
-                edit.setText(texts[index])
+        for index, box in enumerate(boxes):
+            if index not in (state["changed"], state["last"]) and box.edit.text() != texts[index]:
+                box.edit.setText(texts[index])
         state["updating"] = False
 
     def refresh() -> None:
         changed = state["changed"]
-        for index, edit in enumerate(edits):
-            edit.setEnabled(fields[index].usable and (changed is None or changed == index))
+        for index, box in enumerate(boxes):
+            box.edit.setEnabled(box.field.usable and (changed is None or changed == index))
 
         entry = current_answer()
         problem = None if entry is None else check(entry.box, entry.value)
@@ -443,7 +460,7 @@ def ask_one_of(
         if entry is not None and problem is None:
             show_texts(others(entry.box, entry.value))
         else:
-            show_texts([field.start for field in fields])
+            show_texts([box.field.start for box in boxes])
         ok_button.setEnabled(entry is not None and problem is None)
 
     def edited(index: int, text: str) -> None:
@@ -451,7 +468,7 @@ def ask_one_of(
             return
 
         state["last"] = index  # (the box being edited keeps what is entered, whatever the others show)
-        if text.strip() == fields[index].start.strip() or not text.strip():
+        if text.strip() == boxes[index].field.start.strip() or not text.strip():
             if state["changed"] == index:
                 state["changed"] = None  # (changed back, or cleared: the others come back)
         else:
@@ -463,18 +480,18 @@ def ask_one_of(
             dlg.accept()
 
     dlg, form = new_popup(parent=parent, title=title, note=note)
-    edits = []
-    for label, hint, usable, start in fields:
-        edit = number_edit(start)
+    boxes = []
+    for field in fields:
+        edit = number_edit(field.start)
         edit.setMinimumWidth(100)
-        edit.setEnabled(usable)
-        hint_label = QLabel(hint)
+        edit.setEnabled(field.usable)
+        hint_label = QLabel(field.hint)
         hint_label.setStyleSheet(HINT_STYLE)
         row = QHBoxLayout()
         row.addWidget(edit)
         row.addWidget(hint_label)
-        form.addRow(label, row)
-        edits.append(edit)
+        form.addRow(field.label, row)
+        boxes.append(OneOfBox(field=field, edit=edit))
     buttons, warning = add_footer(dlg=dlg, form=form, with_warning=True)
     ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
     state: dict[str, int | bool | None] = {
@@ -482,12 +499,12 @@ def ask_one_of(
             "last": None,
             "updating": False}
 
-    for number, edit in enumerate(edits):
-        edit.textChanged.connect(lambda text, n=number: edited(index=n, text=text))
+    for number, box in enumerate(boxes):
+        box.edit.textChanged.connect(lambda text, n=number: edited(index=n, text=text))
     refresh()
 
     buttons.accepted.connect(on_accept)
-    first_usable = next((edit for edit, field in zip(edits, fields) if field.usable), edits[0])
+    first_usable = next((box.edit for box in boxes if box.field.usable), boxes[0].edit)
     first_usable.setFocus()
     first_usable.selectAll()
     if dlg.exec() == QDialog.DialogCode.Accepted:
@@ -507,18 +524,18 @@ def ask_optional_numbers(
 
     def on_accept() -> None:
         values: list[float | None] = []
-        for field, edit in zip(fields, edits):
-            if not edit.text().strip():
+        for box in boxes:
+            if not box.edit.text().strip():
                 values.append(None)
                 continue
 
             v = accepted_number(
                     dlg=dlg,
                     title=title,
-                    label=field.label,
-                    edit=edit,
-                    positive=not field.below_zero,
-                    below_zero=field.below_zero)
+                    label=box.field.label,
+                    edit=box.edit,
+                    positive=not box.field.below_zero,
+                    below_zero=box.field.below_zero)
             if v is None:
                 return
 
@@ -527,18 +544,12 @@ def ask_optional_numbers(
         dlg.accept()
 
     dlg, form = new_popup(parent=parent, title=title, note=note)
-    edits = []
-    for field in fields:
-        edit = number_edit(field.text)
-        edit.setMinimumWidth(180)
-        form.addRow(field.label, edit)
-        edits.append(edit)
-
+    boxes = number_boxes(form=form, fields=fields)
     buttons, _ = add_footer(dlg=dlg, form=form, with_warning=False)
     result: list[float | None] = []
     buttons.accepted.connect(on_accept)
-    edits[0].setFocus()
-    edits[0].selectAll()
+    boxes[0].edit.setFocus()
+    boxes[0].edit.selectAll()
     if dlg.exec() == QDialog.DialogCode.Accepted:
         return list(result)
 
