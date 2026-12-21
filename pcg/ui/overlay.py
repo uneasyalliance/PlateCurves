@@ -321,22 +321,22 @@ class OverlayRenderer:
         def x_geometry(v: float, br: QRectF) -> TickGeometry:
             """Tick line and label position for data value `v`; `br` is the label's bounding rectangle."""
             x, y = a.to_image(DataPoint(x=v, y=a.y0_mA))
-            lx, ly = x + (tick + pad) * xo, y + (tick + pad) * yo
-            line = Segment(start=ImagePoint(x=x, y=y), end=ImagePoint(x=x + tick * xo, y=y + tick * yo))
+            lx, ly = x + (tick + pad) * x_out.x, y + (tick + pad) * x_out.y
+            line = Segment(start=ImagePoint(x=x, y=y), end=ImagePoint(x=x + tick * x_out.x, y=y + tick * x_out.y))
             return TickGeometry(
                     line=line,
-                    label_at=ImagePoint(x=lx - br.width() / 2, y=ly if yo >= 0 else ly - br.height()))
+                    label_at=ImagePoint(x=lx - br.width() / 2, y=ly if x_out.y >= 0 else ly - br.height()))
 
         def y_geometry(v: float, br: QRectF) -> TickGeometry:
             """Tick line and label position for data value `v`; `br` is the label's bounding rectangle."""
             x, y = a.to_image(DataPoint(x=a.x0_V, y=v))
-            lx, ly = x - (tick + pad) * ux, y - (tick + pad) * uy
-            line = Segment(start=ImagePoint(x=x, y=y), end=ImagePoint(x=x - tick * ux, y=y - tick * uy))
+            lx, ly = x - (tick + pad) * u.x, y - (tick + pad) * u.y
+            line = Segment(start=ImagePoint(x=x, y=y), end=ImagePoint(x=x - tick * u.x, y=y - tick * u.y))
             return TickGeometry(line=line, label_at=ImagePoint(x=lx - br.width(), y=ly - br.height() / 2))
 
         a = self._axes()
         pen = cosmetic_pen(color=AXIS_COLOR, width=AXIS_WIDTH)
-        (ux, uy), (vx, vy) = a.directions()
+        u, v = a.directions()
         if lines:
             self._overlay_line(line=Segment(start=a.origin(), end=a.x_end()), pen=pen)
             self._overlay_line(line=Segment(start=a.origin(), end=a.y_end()), pen=pen)
@@ -349,7 +349,7 @@ class OverlayRenderer:
         # scan), labels centered beyond them; Y ticks stick out to the left, labels right-aligned
         # against them. Labels stay upright however the scan is tilted.
         side = -1.0 if a.y_len_px > 0 else 1.0
-        xo, yo = side * vx, side * vy  # unit vector pointing away from the plot, from the X axis
+        x_out = v.scaled(side)  # unit vector pointing away from the plot, from the X axis
 
         x_label_h = self._draw_ticks(
                 values=tick_values(a=a.x0_V, b=a.x1_V),
@@ -374,7 +374,7 @@ class OverlayRenderer:
         self._draw_axis_title(
                 text=STR.AXIS_X_UNITS,
                 end=a.x_end(),
-                out=ImageVector(x=xo, y=yo),
+                out=x_out,
                 clearance=tick + pad + x_label_h + pad,
                 angle=-a.angle_deg,
                 placement=a.x_title,
@@ -382,7 +382,7 @@ class OverlayRenderer:
         self._draw_axis_title(
                 text=STR.AXIS_Y_UNITS,
                 end=a.y_end(),
-                out=ImageVector(x=-ux, y=-uy),
+                out=u.scaled(-1.0),
                 clearance=tick + pad + y_label_w + pad,
                 angle=-(90 + a.angle_deg),
                 placement=a.y_title,

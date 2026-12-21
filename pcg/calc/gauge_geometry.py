@@ -76,16 +76,16 @@ def graph_angle(axes: AxisCalibration, theta: float) -> float:
     """The angle of the line from the volts axis toward the milliamps axis, in the axes' own frame, in (-90, 90].
     RI#21: projecting on the two axis directions is right because the axes are always at right angles (they are one
     angle, `angle_deg`, not two; there is no skew), so this and `from_graph_angle` undo each other."""
-    (ux, uy), (vx, vy) = axes.directions()
+    u, v = axes.directions()
     dx, dy = math.cos(math.radians(theta)), math.sin(math.radians(theta))
-    return normalize(math.degrees(math.atan2(dx * vx + dy * vy, dx * ux + dy * uy)))
+    return normalize(math.degrees(math.atan2(dx * v.x + dy * v.y, dx * u.x + dy * u.y)))
 
 
 def from_graph_angle(axes: AxisCalibration, phi: float) -> float:
     """The picture angle `theta` of the line whose angle in the axes' frame is `phi` (see graph_angle)."""
-    (ux, uy), (vx, vy) = axes.directions()
+    u, v = axes.directions()
     c, s = math.cos(math.radians(phi)), math.sin(math.radians(phi))
-    return normalize(math.degrees(math.atan2(c * uy + s * vy, c * ux + s * vx)))
+    return normalize(math.degrees(math.atan2(c * u.y + s * v.y, c * u.x + s * v.x)))
 
 
 def clamp(axes: AxisCalibration, theta: float) -> float:

@@ -150,12 +150,11 @@ class AxisCalibration:
 
     def corners(self) -> list[ImagePoint]:
         """The four corners of the plot rectangle (origin, X end, far corner, Y end)."""
-        (ux, uy), (vx, vy) = self.directions()
-        fx = self.origin_x_px + self.x_len_px * ux + self.y_len_px * vx
-        fy = self.origin_y_px + self.x_len_px * uy + self.y_len_px * vy
+        u, v = self.directions()
+        far = self.origin().moved(vector=u, factor=self.x_len_px).moved(vector=v, factor=self.y_len_px)
         return [self.origin(),
                 self.x_end(),
-                ImagePoint(x=fx, y=fy),
+                far,
                 self.y_end()]
 
     def data_rect(self) -> Rect[DataPoint]:
@@ -176,20 +175,20 @@ class AxisCalibration:
     # image pixels -> data (use these for any later point/line/curve tools)
     def to_data(self, point: ImagePoint) -> DataPoint:
         """The data point at an image position."""
-        (ux, uy), (vx, vy) = self.directions()
+        u, v = self.directions()
         dx, dy = point.x - self.origin_x_px, point.y - self.origin_y_px
-        s = dx * ux + dy * uy
-        t = dx * vx + dy * vy
+        s = dx * u.x + dy * u.y
+        t = dx * v.x + dy * v.y
         return DataPoint(
                 x=self.x0_V + s / self.x_len_px * (self.x1_V - self.x0_V),
                 y=self.y0_mA + t / self.y_len_px * (self.y1_mA - self.y0_mA))
 
     def contains(self, point: ImagePoint) -> bool:
         """True if the image position is inside the plot rectangle."""
-        (ux, uy), (vx, vy) = self.directions()
+        u, v = self.directions()
         dx, dy = point.x - self.origin_x_px, point.y - self.origin_y_px
-        s = dx * ux + dy * uy
-        t = dx * vx + dy * vy
+        s = dx * u.x + dy * u.y
+        t = dx * v.x + dy * v.y
         return 0 <= s <= self.x_len_px and min(0.0, self.y_len_px) <= t <= max(0.0, self.y_len_px)
 
     # Moving a point. Each returns a changed copy. `point` is the new image position of the point.

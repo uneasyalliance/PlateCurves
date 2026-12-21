@@ -200,9 +200,9 @@ class DefineAxesTool:
         if step == 1:
             return SnappedPoint(point=pt, length=math.hypot(dx, dy))
 
-        _, (vx, vy) = axis_directions(p["angle_deg"])
-        d = dx * vx + dy * vy
-        return SnappedPoint(point=ImagePoint(x=p["origin_x_px"] + d * vx, y=p["origin_y_px"] + d * vy), length=d)
+        v = axis_directions(p["angle_deg"]).y
+        d = dx * v.x + dy * v.y
+        return SnappedPoint(point=ImagePoint(x=p["origin_x_px"] + d * v.x, y=p["origin_y_px"] + d * v.y), length=d)
 
     def _min_axis_length(self, step: int) -> float:
         """Shortest allowed axis for step 1 (X, against the image width) or 2 (Y, height)."""
@@ -214,12 +214,12 @@ class DefineAxesTool:
         """For the Y point: draw the line it snaps to (through the origin, at right angles to the
         X axis, as long as the image) and a line across it that follows the pointer."""
         p = self.pending
-        _, (vx, vy) = axis_directions(p["angle_deg"])
+        v = axis_directions(p["angle_deg"]).y
         guide = self.owner.image_line(
                 x=p["origin_x_px"],
                 y=p["origin_y_px"],
-                dx=vx,
-                dy=vy)
+                dx=v.x,
+                dy=v.y)
         if guide is not None:
             self.owner.items.guide_line(width=1, line=guide)
         self.snap_cross = self.owner.items.guide_line(width=2)  # shown when the pointer moves
@@ -234,12 +234,12 @@ class DefineAxesTool:
         pt, length = self._snap_axis_point(step=step, pt=scene_pt)
         self.owner.view.set_blocked(abs(length) < self._min_axis_length(step))
         if step == 2 and self.snap_cross is not None:
-            (ux, uy), _ = axis_directions(self.pending["angle_deg"])
+            u = axis_directions(self.pending["angle_deg"]).x
             line = self.owner.image_line(
                     x=pt.x,
                     y=pt.y,
-                    dx=ux,
-                    dy=uy)
+                    dx=u.x,
+                    dy=u.y)
             self.snap_cross.setVisible(line is not None)
             if line is not None:
                 self.snap_cross.setLine(line)
@@ -402,12 +402,12 @@ class SelectNewTool:
             return
 
         # the other point and the direction of the axis being moved, after the move
-        (ux, uy), (vx, vy) = candidate.directions()
+        u, v = candidate.directions()
         ox, oy = candidate.origin_x_px, candidate.origin_y_px
         if self.which == "x":
-            other, along, across = candidate.y_end(), (vx, vy), (ux, uy)
+            other, along, across = candidate.y_end(), v, u
         else:
-            other, along, across = candidate.x_end(), (ux, uy), (vx, vy)
+            other, along, across = candidate.x_end(), u, v
 
         for item, (x, y), (dx, dy) in ((guide, (ox, oy), along), (cross, other, across)):
             line = self.owner.image_line(
