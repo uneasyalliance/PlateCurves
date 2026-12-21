@@ -71,8 +71,16 @@ PANEL_SETUPS = [
                 kind=GridTanSessionKind.MARKING,
                 help=STR.GRID_PANEL_HELP_MARK,
                 note=STR.GRID_PANEL_NOTE_MARK.format(key=COMMAND_KEY)),
-        PanelSetup(kind=GridTanSessionKind.ADDING, help=STR.GRID_PANEL_HELP_ADD, note=STR.GRID_PANEL_NOTE),
-        PanelSetup(kind=GridTanSessionKind.ADJUSTING, help=STR.GRID_PANEL_HELP_ADJUST, note=STR.GRID_PANEL_NOTE)]
+        PanelSetup(
+                kind=GridTanSessionKind.ADDING,
+                help=STR.GRID_PANEL_HELP_ADD,
+                note=STR.GRID_PANEL_NOTE),
+        PanelSetup(
+                kind=GridTanSessionKind.ADJUSTING,
+                help=STR.GRID_PANEL_HELP_ADJUST,
+                note=STR.GRID_PANEL_NOTE)
+        ]
+
 STEP_WIDTH = 34  # of a step button, and of the cell for its key under it (so the keys sit under their buttons)
 STEP_SPACING = 6  # between the step buttons, and between the key cells
 # The table's columns: (head, step buttons (glyph, kind, direction), the key of each button, mouse)
@@ -190,9 +198,11 @@ class GridTangentPanel(QFrame):
                 buttons,
                 keys,
                 mouse) in enumerate(STEP_COLUMNS, start=1):
+
             heading = QLabel(head)
             heading.setObjectName("column")
             table.addWidget(heading, 0, column)
+
             steps = QHBoxLayout()
             steps.setSpacing(STEP_SPACING)
             for glyph, kind, direction in buttons:
@@ -211,6 +221,7 @@ class GridTangentPanel(QFrame):
 
             steps.addStretch(1)
             table.addLayout(steps, 1, column)
+
             key_cells = QHBoxLayout()
             key_cells.setSpacing(STEP_SPACING)
             for key in keys:
@@ -218,8 +229,8 @@ class GridTangentPanel(QFrame):
                 cell.setFixedWidth(STEP_WIDTH)
                 cell.setAlignment(Qt.AlignmentFlag.AlignCenter)
                 key_cells.addWidget(cell)
-
             key_cells.addStretch(1)
+
             table.addLayout(key_cells, 2, column)
             table.addWidget(QLabel(mouse), 3, column)
 
@@ -251,13 +262,16 @@ class GridTangentPanel(QFrame):
         self._notes.setText(PANEL_SETUPS[GridTanSessionKind.MARKING].note)
         self._hint.setText(STR.GRID_PANEL_HINT.format(hint=longest, requirement=STR.GRID_PANEL_REQUIREMENT))
         self._count.setText(STR.GRID_PANEL_TANGENTS.format(count=99))
+
         layout = self.layout()
         assert layout is not None
         height = int(layout.totalHeightForWidth(width))
+
         self._help.setText(saved[0])
         self._notes.setText(saved[1])
         self._hint.setText(saved[2])
         self._count.setText(saved[3])
+
         return height
 
     def _pressed(self, action: Callable[..., None], *args: object) -> None:
