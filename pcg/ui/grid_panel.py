@@ -44,6 +44,7 @@ from PySide6.QtWidgets import (
         QWidget)
 
 from .. import strings as STR
+from ..calc.gauge_geometry import StepKind
 from .side_panel import INSTRUCTIONS_INNER_WIDTH
 
 if TYPE_CHECKING:
@@ -59,6 +60,8 @@ class PanelSetup(NamedTuple):
     note: str  # the keys, under the step buttons
     marking: bool  # Done, the count and the hint are shown (marking several tangents, not placing one)
 
+
+StepHandler = Callable[[StepKind, int, bool], None]  # (what to do, direction +1 / -1, Shift held)
 
 STEP_WIDTH = 34  # of a step button, and of the cell for its key under it (so the keys sit under their buttons)
 STEP_SPACING = 6  # between the step buttons, and between the key cells
@@ -76,7 +79,7 @@ class StepColumn(NamedTuple):
     """A column of the movement table."""
 
     head: str
-    kind: str  # what its buttons do, as `GridTool.step` takes it (`grid_tool.SLIDE` or `TURN`)
+    kind: StepKind  # what its buttons do
     btn_defns: list[StepBtnDefn]
     mouse: str  # what the mouse does for the same
 
@@ -85,14 +88,14 @@ class StepColumn(NamedTuple):
 STEP_COLUMNS = [
         StepColumn(
                 head=STR.GRID_PANEL_SLIDE,
-                kind="slide",
+                kind=StepKind.SLIDE,
                 btn_defns=[
                         StepBtnDefn(glyph=STR.U_TRIANGLE_LEFT, key=STR.U_ARROW_LEFT, direction=-1),
                         StepBtnDefn(glyph=STR.U_TRIANGLE_RIGHT, key=STR.U_ARROW_RIGHT, direction=1)],
                 mouse=STR.GRID_PANEL_SLIDE_MOUSE),
         StepColumn(
                 head=STR.GRID_PANEL_TURN,
-                kind="rotate",
+                kind=StepKind.TURN,
                 btn_defns=[
                         StepBtnDefn(glyph=STR.U_TURN_ANTICLOCKWISE, key=STR.U_ARROW_UP, direction=1),
                         StepBtnDefn(glyph=STR.U_TURN_CLOCKWISE, key=STR.U_ARROW_DOWN, direction=-1)],
@@ -111,7 +114,7 @@ def _nothing() -> None:
     """What a button does before a tool has bound the panel."""
 
 
-def _no_step(kind: str, direction: int, fast: bool) -> None:
+def _no_step(kind: StepKind, direction: int, fast: bool) -> None:
     """What a step button does before a tool has bound the panel."""
 
 
@@ -126,7 +129,7 @@ class GridTangentPanel(QFrame):
         self._on_cancel: Callable[[], None] = _nothing
         self._on_done: Callable[[], None] = _nothing
         self._on_accept: Callable[[], None] = _nothing
-        self._on_step: Callable[[str, int, bool], None] = _no_step
+        self._on_step: StepHandler = _no_step
         self.setFocusProxy(view)  # whatever would take the keyboard here passes it to the view
         self.setStyleSheet(PANEL_STYLE)
 
@@ -247,7 +250,7 @@ class GridTangentPanel(QFrame):
             on_cancel: Callable[[], None],
             on_done: Callable[[], None],
             on_accept: Callable[[], None],
-            on_step: Callable[[str, int, bool], None]) -> None:
+            on_step: StepHandler) -> None:
         """Make the buttons act for this tool (the panel is made once, by the window; each GridTool binds it)."""
         self._on_cancel = on_cancel
         self._on_done = on_done

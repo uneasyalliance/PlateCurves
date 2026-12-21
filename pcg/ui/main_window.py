@@ -50,6 +50,7 @@ from PySide6.QtWidgets import (
 
 from .. import strings as STR
 
+from ..calc.gauge_geometry import StepKind
 from ..core import grid_rules
 from ..core.constants import WINDOW_FRAME_HEIGHT
 from ..core.data_paths import HELP_PATH, LICENSE_PATH, existing_folder
@@ -445,7 +446,7 @@ class MainWindow(QMainWindow):
         else:
             event.ignore()
 
-    def gauge_step(self, kind: str, direction: int, fast: bool) -> bool:
+    def gauge_step(self, kind: StepKind, direction: int, fast: bool) -> bool:
         return self.mode.gauge_step(kind=kind, direction=direction, fast=fast)
 
     def gauge_wheel(self, notches: float, fast: bool = False) -> bool:

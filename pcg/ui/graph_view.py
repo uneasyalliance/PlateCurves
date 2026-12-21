@@ -50,6 +50,7 @@ from PySide6.QtWidgets import (
         QGraphicsView,
         QLabel)
 
+from ..calc.gauge_geometry import StepKind
 from ..core.aliases import Anchor, Point
 from .style import PICK_CURSOR_SIZE
 from .view_animation import ViewAnimator
@@ -68,16 +69,16 @@ class GaugeInput(Protocol):
     """Who takes the keys and the wheel that turn or slide the tangent gauge; each answers True if it used the event
     (it does so only while a grid tangent is being picked)."""
 
-    def gauge_step(self, kind: str, direction: int, fast: bool) -> bool: ...
+    def gauge_step(self, kind: StepKind, direction: int, fast: bool) -> bool: ...
 
     def gauge_wheel(self, notches: float, fast: bool = False) -> bool: ...
 
 
 GAUGE_KEYS = {
-        Qt.Key.Key_Left.value: ("slide", -1),
-        Qt.Key.Key_Right.value: ("slide", 1),
-        Qt.Key.Key_Up.value: ("rotate", 1),
-        Qt.Key.Key_Down.value: ("rotate", -1)}
+        Qt.Key.Key_Left.value: (StepKind.SLIDE, -1),
+        Qt.Key.Key_Right.value: (StepKind.SLIDE, 1),
+        Qt.Key.Key_Up.value: (StepKind.TURN, 1),
+        Qt.Key.Key_Down.value: (StepKind.TURN, -1)}
 
 
 class GraphView(QGraphicsView):

@@ -31,6 +31,7 @@ from helpers import Checks, DC_GRID_ADD, DC_GRID_MARK
 from pcg import strings as STR
 from pcg.calc.grid_geometry import tangent_direction, tangent_length
 import pcg.calc.gauge_geometry as gg
+from pcg.calc.gauge_geometry import StepKind
 import pcg.ui.tools.grid_tool as gt
 from pcg.ui.dialogs import NumbersAnswer
 from pcg.core.axis_calibration import AxisCalibration as AC
@@ -653,7 +654,7 @@ def hover(h, volts):
 
 h, tool = start()
 check(tool.session.center is not None and abs(tool.session.center - 110.0) < 1e-9, f"the first pin starts at 5%: {tool.session.center}")
-check(tool.step("slide", 1, False) and tool.session.center is not None, "a step")
+check(tool.step(StepKind.SLIDE, 1, False) and tool.session.center is not None, "a step")
 mid = tool.session.center
 hover(h, 150.0)
 first = tool.gauge().theta
@@ -675,19 +676,19 @@ anyway_answers[:] = [False]
 click_raw(h, 200.0)
 check(warnings[-1][1] == STR.GRID_WARN_NOT_TURNED and len(grid(h)) == 1, "but that start does not count as turned")
 half = tool.gauge().length / 2
-check(tool.step("rotate", 1, False) is True, "arrow up")
+check(tool.step(StepKind.TURN, 1, False) is True, "arrow up")
 one = gt.STEP_PIXELS * gg.end_step(half)
 check(abs(tool.gauge().theta - (carried - one)) < 1e-9, "one step moves the end of the line by half a pixel")
-check(tool.step("rotate", -1, False) and abs(tool.gauge().theta - carried) < 1e-9, "arrow down turns it back")
-tool.step("rotate", 1, True)
+check(tool.step(StepKind.TURN, -1, False) and abs(tool.gauge().theta - carried) < 1e-9, "arrow down turns it back")
+tool.step(StepKind.TURN, 1, True)
 check(abs(tool.gauge().theta - (carried - 10 * gt.STEP_PIXELS * gg.end_step(half))) < 1e-9, "Shift: ten")
-tool.step("rotate", -1, True)
-check(h.mode.gauge_step("rotate", 1, False) is True, "through the mode")
+tool.step(StepKind.TURN, -1, True)
+check(h.mode.gauge_step(StepKind.TURN, 1, False) is True, "through the mode")
 tool.rotate(-(carried - tool.gauge().theta))  # (back to `carried` exactly)
 check(h.panels[0].on_step is not None, "the panel is given a step handler")
-h.panels[0].on_step("rotate", 1, False)
+h.panels[0].on_step(StepKind.TURN, 1, False)
 check(abs(tool.gauge().theta - (carried - gt.STEP_PIXELS * gg.end_step(half))) < 1e-9, "a panel button turns it too")
-h.panels[0].on_step("rotate", -1, False)
+h.panels[0].on_step(StepKind.TURN, -1, False)
 
 # the slope is stored once the angle was adjusted, in data units
 tool.rotate(20.0)
@@ -704,25 +705,25 @@ check(warnings[-1][1] == STR.GRID_WARN_NOT_TURNED and len(grid(h)) == 2, "carrie
 
 # the limit: never vertical in the data
 for _ in range(40):
-    tool.step("rotate", 1, True)
+    tool.step(StepKind.TURN, 1, True)
 check(abs(gg.graph_angle(cal, tool.gauge().theta)) <= gg.GAUGE_LIMIT + 1e-9, "the angle is limited")
 for _ in range(80):
-    tool.step("rotate", -1, True)
+    tool.step(StepKind.TURN, -1, True)
 check(abs(gg.graph_angle(cal, tool.gauge().theta)) <= gg.GAUGE_LIMIT + 1e-9, "and in the other direction")
 
 # idle: nothing is used
 h = make(points=base)
-check(h.mode.gauge_step("rotate", 1, False) is False and h.mode.gauge_wheel(1.0) is False, "idle: not used")
-check(h.mode.grid_tool.step("slide", 1, False) is False and h.mode.handle_enter() is False, "idle: not used either")
+check(h.mode.gauge_step(StepKind.TURN, 1, False) is False and h.mode.gauge_wheel(1.0) is False, "idle: not used")
+check(h.mode.grid_tool.step(StepKind.SLIDE, 1, False) is False and h.mode.handle_enter() is False, "idle: not used either")
 
 # sliding: by a step it moves along the line
 h, tool = start()
 hover(h, 150.0)
 x0, y0 = tool._center_screen()
-tool.step("slide", 1, False)
+tool.step(StepKind.SLIDE, 1, False)
 x1, y1 = tool._center_screen()
 check(abs(math.hypot(x1 - x0, y1 - y0) - gt.STEP_PIXELS) < 1e-6 and x1 > x0, "half a pixel to the right")
-tool.step("slide", -1, True)
+tool.step(StepKind.SLIDE, -1, True)
 x2, y2 = tool._center_screen()
 check(abs(math.hypot(x2 - x1, y2 - y1) - 10 * gt.STEP_PIXELS) < 1e-6 and x2 < x1, "Shift: ten steps, to the left")
 

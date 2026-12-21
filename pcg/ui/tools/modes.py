@@ -50,7 +50,7 @@ from ...core.electrical_limits import ELECTRICAL_LIMITS, ElectricalLimit
 from ... import strings as STR
 from ...core import labels, operating_params
 from ...core.aliases import Point
-from ...calc.gauge_geometry import Gauge
+from ...calc.gauge_geometry import Gauge, StepKind
 from .grid_tool import GridTool, TangentHit
 from ...core.labels import AC_LOAD_LABEL, LOAD_LINE_LABEL, LabelKind, LabelRef
 from ...core.tangent_line import LineKind
@@ -206,7 +206,7 @@ class EmptyMode:
         """The tangent gauge to draw (None when no grid tangent is being picked)."""
         return None
 
-    def gauge_step(self, kind: str, direction: int, fast: bool) -> bool:
+    def gauge_step(self, kind: StepKind, direction: int, fast: bool) -> bool:
         """An arrow key or panel button that slides or turns the tangent gauge. Returns True if it was used."""
         return False
 
@@ -883,7 +883,7 @@ class GraphMode(EmptyMode):
     def grid_gauge(self) -> Gauge | None:
         return self.grid_tool.gauge()
 
-    def gauge_step(self, kind: str, direction: int, fast: bool) -> bool:
+    def gauge_step(self, kind: StepKind, direction: int, fast: bool) -> bool:
         return self.grid_tool.step(kind=kind, direction=direction, fast=fast)
 
     def gauge_wheel(self, notches: float, fast: bool = False) -> bool:

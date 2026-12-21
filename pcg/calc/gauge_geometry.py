@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from enum import Enum, auto
 
 from ..core.aliases import Point
 from ..core.axis_calibration import AxisCalibration
@@ -37,6 +38,14 @@ from ..core.tangent_line import LineKind
 
 GAUGE_LIMIT = 89.0  # degrees from the volts axis (in the axes' frame) the gauge may be turned to, at most
 AIM_MIN_DISTANCE = 6.0  # screen pixels: nearer to the center than this, the pointer gives no direction
+
+
+class StepKind(Enum):
+    """What an arrow key or a step button does to the gauge (with a direction: +1 is to the right for a slide,
+    counterclockwise for a turn)."""
+
+    SLIDE = auto()  # along the load line
+    TURN = auto()  # about the gauge's center
 
 
 @dataclass(frozen=True)

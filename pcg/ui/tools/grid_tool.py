@@ -60,9 +60,9 @@ from ...core import grid_rules as rules
 from ... import strings as STR
 from ...core.aliases import Point
 from ..dialogs import NumberField, ask_anyway, ask_numbers_or_extra, show_notice
-from ..grid_panel import COMMAND_KEY, PanelSetup
+from ..grid_panel import COMMAND_KEY, PanelSetup, StepHandler
 from ...core.geometry import point_segment_distance
-from ...calc.gauge_geometry import Gauge
+from ...calc.gauge_geometry import Gauge, StepKind
 from ...core.grid_tangent import GridTangent
 from ...core.tangent_line import LineKind, TangentLine, tangent_line_of, tangent_lines
 from .load_line_tool import LoadLineTool
@@ -77,16 +77,11 @@ GAUGE_LEAST = 84.0  # ... but at least this many screen pixels
 STEP_PIXELS = 0.5  # one step: screen pixels along the load line for a slide, and at the line's ends for a turn
 FAST = 10  # Shift: this many steps at once
 WHEEL_DEGREES = 0.25  # one notch of the wheel turns the gauge this much (FAST times as much with Shift)
-SLIDE = "slide"  # the kinds of `step`
-TURN = "rotate"
 FIRST_GUESS = 0.05  # the first pin of a marking session starts this far along the visible load line (fraction) ...
 FIRST_GAP = 0.075  # ... the second this much (fraction of the visible line) to the right of the first ...
 GAP_SHRINK = 0.9  # ... and each later one this many times the last gap to the right of the last (curves bunch up)
 GRID_MIN_SPACING = 1  # screen pixels: no two tangents nearer than this on the load line
 MIN_GAP_PIXELS = 11.0  # but a point placed for the user is never nearer than this to the last (screen pixels)
-
-
-StepHandler = Callable[[str, int, bool], None]  # (kind "slide" or "rotate", direction +1 / -1, Shift held)
 
 
 class Panel(Protocol):
@@ -647,14 +642,14 @@ class GridTool:
         if self._current.center is not None and theta is not None:
             self._set_theta(theta - degrees_ccw)
 
-    def step(self, kind: str, direction: int, fast: bool) -> bool:
-        """One arrow key or panel button press: kind SLIDE (direction +1 is to the right) or TURN (+1 is
-        counterclockwise); `fast` (Shift) makes it FAST steps. Returns False if no crossing is being picked."""
+    def step(self, kind: StepKind, direction: int, fast: bool) -> bool:
+        """One arrow key or panel button press: `kind` (direction +1 is to the right for a slide, counterclockwise for a
+        turn); `fast` (Shift) makes it FAST steps. Returns False if no crossing is being picked."""
         if not self.active:
             return False
 
         times = FAST if fast else 1
-        if kind == SLIDE:
+        if kind is StepKind.SLIDE:
             self.slide(direction * times * STEP_PIXELS)
         else:
             gauge = self.gauge()
@@ -674,7 +669,7 @@ class GridTool:
 
         return True
 
-    def _panel_step(self, kind: str, direction: int, fast: bool) -> None:
+    def _panel_step(self, kind: StepKind, direction: int, fast: bool) -> None:
         self.step(kind=kind, direction=direction, fast=fast)
 
     def _slope(self) -> float | None:

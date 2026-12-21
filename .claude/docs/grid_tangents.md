@@ -111,7 +111,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
 - Controls (user's choices): a mouse press on the view puts the pin at the nearest point of the load line and dragging
   slides it (`GraphView.clicked` / `dragged` -> `mode.on_click / on_drag` -> `GridTool.pin`); Space + scroll turns the
   line about the pin (`GraphView.wheelEvent` while `_space_down`, `WHEEL_DEGREES` = 0.25 per notch, Shift: `FAST` = 10
-  times as much, trackpad momentum ignored; Space + drag still pans); the arrow keys (left / right slide, up / down turn) and the panel's step buttons
+  times as much, trackpad momentum ignored; Space + drag still pans); the arrow keys (left / right slide, up / down turn: `gauge_geometry.StepKind`, the one place the two kinds are named, used by `GAUGE_KEYS`, `STEP_COLUMNS` and `GridTool.step`) and the panel's step buttons
   (held down they repeat) move it in steps of `STEP_PIXELS` = 0.5 screen pixels (a turn step moves the line's ends that
   far, `gauge_geometry.end_step`), Shift = `FAST` (10) times. `GraphView.viewport_point` uses the float
   `viewportTransform`, not `mapFromScene`, because half-pixel steps must not round away. Plain pointer movement does

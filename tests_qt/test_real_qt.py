@@ -54,6 +54,7 @@ import pcg.ui.dialogs as dialogs  # noqa: E402
 import pcg.ui.tools.grid_tool as grid_tool  # noqa: E402
 import pcg.ui.tools.label_drag as label_drag  # noqa: E402,F401  (used by the disabled label drag test)
 import pcg.ui.tools.load_line_tool as load_line_tool  # noqa: E402
+from pcg.calc.gauge_geometry import StepKind  # noqa: E402
 from pcg.core.load_line_model import LoadLine  # noqa: E402
 import pcg.ui.main_window as main_window  # noqa: E402
 import pcg.ui.tools.modes as modes  # noqa: E402
@@ -1054,7 +1055,7 @@ def accept_at(win, x, y):
     tool = win.mode.grid_tool
     click_scene(win, x, y)
     if not tool.session.adjusted:
-        win.mode.gauge_step("rotate", 1, False)
+        win.mode.gauge_step(StepKind.TURN, 1, False)
     QTest.keyClick(win, Qt.Key.Key_Return)
     settle()
 
@@ -1103,17 +1104,17 @@ top = panel.pos().y()
 gt = win3.mode.grid_tool
 for direction in (1, -1, 1, -1):  # both slide directions move the pin, one half pixel at a time
     before = gt.session.center
-    win3.gauge_step(grid_tool.SLIDE, direction, False)
+    win3.gauge_step(StepKind.SLIDE, direction, False)
     assert gt.session.center != before and (gt.session.center > before) == (direction > 0), (direction, before, gt.session.center)
 
 anyway_answers[:] = [False]
 QTest.keyClick(win3, Qt.Key.Key_Return)
 assert not line.grid_tangents  # (the line was moved but not turned: the question, answered "Keep adjusting")
 assert grid_warnings == [STR.GRID_WARN_NOT_TURNED] and QApplication.focusWidget() is win3.view
-win3.gauge_step(grid_tool.TURN, 1, False)  # turning does not move the panel
+win3.gauge_step(StepKind.TURN, 1, False)  # turning does not move the panel
 settle()
 assert panel.pos().y() == top, (panel.pos(), top)
-win3.gauge_step(grid_tool.TURN, 1, False)
+win3.gauge_step(StepKind.TURN, 1, False)
 settle()
 assert panel.pos().y() == top
 accept_at(win3, *spot_xy[0])
