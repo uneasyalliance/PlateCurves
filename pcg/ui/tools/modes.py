@@ -901,9 +901,9 @@ class GraphMode(EmptyMode):
                 and self.load_lines.near_operating_point(here)):
             entries += [MenuEntry(STR.MENU_OPERATING_REMOVE, self.remove_operating_point), None]
         entries += [
-                MenuEntry(STR.MENU_GRID_EDIT_VOLTAGE, lambda: grid.edit_voltage(index=tick.number, kind=tick.kind)),
-                MenuEntry(STR.MENU_GRID_ADJUST, lambda: grid.start_adjust(index=tick.number, kind=tick.kind)),
-                MenuEntry(STR.MENU_GRID_REMOVE, lambda: grid.remove_point(index=tick.number, kind=tick.kind))]
+                MenuEntry(STR.MENU_GRID_EDIT_VOLTAGE, lambda: grid.edit_voltage(tangent=tick.tangent, kind=tick.kind)),
+                MenuEntry(STR.MENU_GRID_ADJUST, lambda: grid.start_adjust(tangent=tick.tangent, kind=tick.kind)),
+                MenuEntry(STR.MENU_GRID_REMOVE, lambda: grid.remove_point(tangent=tick.tangent, kind=tick.kind))]
         return entries
 
     def _load_line_entries(self, here: Point, global_pos: QPoint) -> list[MenuEntry | None]:

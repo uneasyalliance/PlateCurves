@@ -42,6 +42,14 @@ from pcg.core.tangent_line import DcTangentLine
 from pcg.ui.tools.modes import mode_for
 
 
+def tan(tool, number, kind=LineKind.DC):
+    """The grid tangent in this place of the line's list (the commands take the tangent itself)."""
+    return tool.line_of(kind).tangents()[number]
+
+
+missing = GridTangent(grid_V=-9.0, plate_V=1.0, slope_mA_per_V=0.1)  # (in no line)
+
+
 def kind_of(tool):
     """The kind (class) of grid tangent session that runs (None: none)."""
     return None if tool.session is None else type(tool.session)
@@ -390,16 +398,16 @@ check(0.0 < abs(h.doc.load_line.grid_tangents[1].slope_mA_per_V - 0.25) < 0.01, 
 check(h.mode.handle_escape() is False, "nothing left to cancel")
 
 h = make(points=base)
-h.mode.grid_tool.start_adjust(0)
+h.mode.grid_tool.start_adjust(tan(h.mode.grid_tool, 0))
 check(h.mode.handle_escape() is True and grid(h) == [(0.0, 100.0), (-2.0, 150.0), (-4.0, 200.0)], "Esc while moving")
 check(not h.committed and h.mode.grid_tool.session is None, "nothing changed")
 check(h.status[-1] == STR.GRID_MSG_CANCELLED, "cancelled")
-h.mode.grid_tool.start_adjust(7)
+h.mode.grid_tool.start_adjust(missing)
 check(h.mode.grid_tool.session is None, "no such point")
-h.mode.grid_tool.start_adjust(0)
+h.mode.grid_tool.start_adjust(tan(h.mode.grid_tool, 0))
 h.mode.grid_tool.start_marking()  # not while moving
 check(kind_of(h.mode.grid_tool) is gt.AdjustingSession, "one session at a time")
-h.mode.grid_tool.remove_point(1)  # RI#11: not during a session either
+h.mode.grid_tool.remove_point(tan(h.mode.grid_tool, 1))  # RI#11: not during a session either
 check(len(grid(h)) == 3, "no removing while moving a point")
 h.mode.grid_tool.reset()
 
@@ -407,11 +415,20 @@ h.mode.grid_tool.reset()
 h = make(points=base, labels_shown=True)
 h.mode.context_menu_entries(at(150.0))[2].slot()
 check(grid(h) == [(0.0, 100.0), (-4.0, 200.0)] and h.committed[-1] == STR.GRID_MSG_REMOVED_ONE, "removed one")
-h.mode.grid_tool.remove_point(5)
+h.mode.grid_tool.remove_point(missing)
 check(len(h.committed) == 1, "no such point")
-h.mode.grid_tool.remove_point(0)
+h.mode.grid_tool.remove_point(replace(tan(h.mode.grid_tool, 0)))
+check(len(grid(h)) == 2, "a tangent equal to one of the line but not that one is not found: nothing removed")
+stale = tan(h.mode.grid_tool, 0)
+h.mode.grid_tool.remove_point(tan(h.mode.grid_tool, 0))
 check(h.doc.load_line.grid_labels_visible is True, "labels flag stays while points remain")
-h.mode.grid_tool.remove_point(0)
+committed = len(h.committed)
+h.mode.grid_tool.remove_point(stale)
+h.mode.grid_tool.edit_voltage(stale)
+h.mode.grid_tool.start_adjust(stale)
+check(len(grid(h)) == 1 and len(h.committed) == committed and h.mode.grid_tool.session is None,
+      "a hit that is out of date finds nothing: no command acts on it")
+h.mode.grid_tool.remove_point(tan(h.mode.grid_tool, 0))
 check(grid(h) == [] and h.doc.load_line.grid_labels_visible is True, "none left: back to the default (shown)")
 
 # ---- a new tangent: the view slides to put the first guess in the middle (at its zoom)
@@ -453,7 +470,10 @@ reach = half - 1
 
 def hit_index(hit):
     """The place in the line's list of a grid tangent hit (None: no hit)."""
-    return None if hit is None else hit.number
+    if hit is None:
+        return None
+
+    return next(i for i, point in enumerate(tool.line_of(hit.kind).tangents()) if point is hit.tangent)
 
 
 check(hit_index(tool.nearest_point((x + ux * reach, y + uy * reach))) == 0, "near its end, along the tangent")
@@ -467,7 +487,7 @@ check(h.mode.grid_gauge() is None, "no gauge when idle")
 h.mode.hover(PF(*at(120.0)))
 check(h.mode.grid_gauge() is None, "still none: nothing is being picked")
 check(h.mode.zoom_pivot() is None, "no pivot when idle: the menu zoom uses the pointer")
-tool.start_adjust(1)
+tool.start_adjust(tan(tool, 1))
 check(h.mode.grid_gauge().center_plate_V == base_points_center(h, 1), "a move starts at the point")
 pivot = h.mode.zoom_pivot()
 check(pivot is not None and pivot == h.doc.axes.to_image(
@@ -578,7 +598,7 @@ check(notices[-1][1] == STR.GRID_SAME_PLACE, "same place")
 click(h, 150.0 + TOO_NEAR)
 check(notices[-1][1] == STR.GRID_TOO_CLOSE, "too close")
 tool.cancel()
-tool.start_adjust(1)
+tool.start_adjust(tan(tool, 1))
 tool.start_add(at(260.0))
 check(kind_of(tool) is gt.AdjustingSession, "not while moving")
 tool.reset()
@@ -766,7 +786,7 @@ check(tool.position_problem() == STR.GRID_RIGHT_OF_LAST, "left of the last")
 # the panel goes with the points: Accept in a move or an add is off the same way
 h = make(points=base)
 tool = h.mode.grid_tool
-tool.start_adjust(1)
+tool.start_adjust(tan(tool, 1))
 check(tool.adjust_warning() == STR.GRID_WARN_NOT_TURNED, "a move asks for a turn only, not for a move")
 slide_to(h, 100.0)
 check(tool.position_problem() == STR.GRID_SAME_PLACE, "same place")
@@ -784,7 +804,7 @@ check(h.mode.grid_tool.session is None, "idle: no drag")
 h = make(points=base)
 h.doc.load_line.grid_tangents[1] = replace(h.doc.load_line.grid_tangents[1], slope_mA_per_V=0.4)
 tool = h.mode.grid_tool
-tool.start_adjust(1)
+tool.start_adjust(tan(tool, 1))
 check(abs(tool.gauge().theta - gg.theta_of(cal, 0.4)) < 1e-9, "the gauge starts at the stored tangent")
 anyway_answers[:] = [False]
 click_raw(h, 170.0)
@@ -799,7 +819,7 @@ check(len(warnings) == shown, "turned: no warning")
 moved = h.doc.load_line.grid_tangents[1]
 expected = gg.slope_of(cal, gg.theta_of(cal, 0.4) - 5.0)
 check(abs(moved.slope_mA_per_V - expected) < 1e-9 and abs(moved.plate_V - 160.0) < 1e-9, "turned: the new tangent")
-tool.start_adjust(0)
+tool.start_adjust(tan(tool, 0))
 check(abs(tool.gauge().theta - gg.theta_of(cal, 0.25)) < 1e-9, "each starts at its own tangent")
 tool.cancel()
 

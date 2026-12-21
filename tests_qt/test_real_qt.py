@@ -1183,7 +1183,7 @@ assert win3.menus._remove_grid_act.isVisible() and not win3.menus._mark_grid_act
 grid_pos = global_of(win3, *spot_xy[0])
 win3._show_context_menu(grid_pos)
 assert menus_seen[-1] == [STR.MENU_GRID_EDIT_VOLTAGE, STR.MENU_GRID_ADJUST, STR.MENU_GRID_REMOVE], menus_seen[-1]
-win3.mode.grid_tool.start_adjust(0)
+win3.mode.grid_tool.start_adjust(line.grid_tangents[0])
 settle()
 adjust_section = win3.side_panel._sections[1]  # (the section is as tall as an adjusting session needs, no taller)
 assert adjust_section.maximumHeight() == win3.side_panel._panel_height <= marking_height

@@ -112,15 +112,27 @@ class SavedGrid(NamedTuple):
 
 
 class TangentHit(NamedTuple):
-    """A grid tangent: on which line, and its index there."""
+    """A grid tangent: on which line, and the tangent itself (the commands find it again by identity, so a hit that is
+    out of date, after the tangent was replaced or removed, finds nothing)."""
     kind: LineKind
-    number: int  # its place in the line's list of tangents
+    tangent: GridTangent
 
 
 class NearestHit(NamedTuple):
     """The grid tangent nearest to the pointer so far."""
     distance: float  # viewport pixels
-    tangent: TangentHit
+    hit: TangentHit
+
+
+class Located(NamedTuple):
+    """A grid tangent found in its line."""
+    line: TangentLine
+    position: int  # its place in the line's list of tangents
+
+
+def _position(points: list[GridTangent], tangent: GridTangent) -> int | None:
+    """The place of `tangent` in `points`: the very object, not one equal to it. None if it is not there."""
+    return next((index for index, point in enumerate(points) if point is tangent), None)
 
 
 # True if a point at the place being checked is too close to one of these tangents
@@ -231,10 +243,18 @@ class AdjustingSession(GridTanSession):
     """Waiting for the click that gives one grid tangent its new place and angle."""
 
     panel_setup = PanelSetup(help=STR.GRID_PANEL_HELP_ADJUST, note=STR.GRID_PANEL_NOTE, marking=False)
-    adjusting: int  # the index of the tangent being moved
+    adjusting: GridTangent  # the tangent being moved (as it is until the click replaces it)
+
+    def position(self, points: list[GridTangent]) -> int:
+        """The place of the tangent being moved in `points`, the tangents of the line (nothing changes them while the
+        session runs)."""
+        index = _position(points, self.adjusting)
+        assert index is not None
+
+        return index
 
     def position_problem(self, points: list[GridTangent], plate_V: float, crowded: Crowded) -> str | None:
-        index = self.adjusting
+        index = self.position(points)
         if rules.same_place(points=points, plate_V=plate_V, skip=index):
             return STR.GRID_SAME_PLACE
 
@@ -360,7 +380,7 @@ class GridTool:
             if not line.tangents_visible() and self.session is None:
                 continue  # hidden tangents are not there to point at (a session shows them)
 
-            for index, point in enumerate(line.tangents()):
+            for point in line.tangents():
                 cx, cy = axes.to_image(volts=point.plate_V, ma=line.current_at(point.plate_V))
                 ux, uy = tangent_direction(axes=axes, slope_mA_per_V=point.slope_mA_per_V)
                 view = self.host.view
@@ -368,12 +388,25 @@ class GridTool:
                 x2, y2 = view.viewport_point(cx + ux * half, cy + uy * half)
                 distance = point_segment_distance(point=here, start=(x1, y1), end=(x2, y2))
                 if distance <= GRID_HIT_PIXELS and (best is None or distance < best.distance):
-                    best = NearestHit(distance=distance, tangent=TangentHit(kind=line.kind, number=index))
+                    best = NearestHit(distance=distance, hit=TangentHit(kind=line.kind, tangent=point))
 
         if best is None:
             return None
 
-        return best.tangent
+        return best.hit
+
+    def _locate(self, tangent: GridTangent, kind: LineKind) -> Located | None:
+        """The tangent in the line of this kind, if it can be changed now: None if the line is gone, a session runs
+        (RI#11) or the tangent is not there any more."""
+        line = self.line_of(kind)
+        if line is None or self.session is not None:
+            return None
+
+        position = _position(line.tangents(), tangent)
+        if position is None:
+            return None
+
+        return Located(line=line, position=position)
 
     # ---- marking
     def start_marking(self, here: Point | None = None, kind: LineKind = LineKind.DC) -> None:
@@ -960,22 +993,21 @@ class GridTool:
         return True
 
     # ---- one point at a time
-    def start_adjust(self, index: int, kind: LineKind = LineKind.DC) -> None:
-        """Adjust this grid tangent (number `index` of the line of this kind): wait for the click that gives it its new
-        place and angle (the view stays as it is); it keeps its grid voltage, which is not asked again."""
-        line = self.line_of(kind)
-        if line is None or self.session is not None or not 0 <= index < len(line.tangents()):
+    def start_adjust(self, tangent: GridTangent, kind: LineKind = LineKind.DC) -> None:
+        """Adjust this grid tangent (one of the line of this kind): wait for the click that gives it its new place and
+        angle (the view stays as it is); it keeps its grid voltage, which is not asked again."""
+        located = self._locate(tangent=tangent, kind=kind)
+        if located is None:
             return
 
-        old = line.tangents()[index]
         session = AdjustingSession(
-                target=line,
-                adjusting=index,
-                center=old.plate_V)
+                target=located.line,
+                adjusting=tangent,
+                center=tangent.plate_V)
         self.session = session
         axes = self.host.doc.axes
         if axes is not None:
-            session.theta = gauge_math.theta_of(axes=axes, slope_ma_per_v=old.slope_mA_per_V)
+            session.theta = gauge_math.theta_of(axes=axes, slope_ma_per_v=tangent.slope_mA_per_V)
         self.host.view.set_picking(on=True, arrow_cursor=True)
         self._show_panel()
         self.host.redraw_overlays()
@@ -984,29 +1016,28 @@ class GridTool:
     def _adjust_to(self, session: AdjustingSession) -> None:
         plate_V, slope = session.center, self._slope()
         assert plate_V is not None and slope is not None
-        points, index = self._points(), session.adjusting
-        points[index] = replace(
-                points[index],
+        points = self._points()
+        points[session.position(points)] = replace(
+                session.adjusting,
                 plate_V=plate_V,
                 slope_mA_per_V=slope)  # (a tangent fitted at the old place doesn't hold at the new one)
         self._end_session()
         self.host.commit(message=STR.GRID_MSG_ADJUSTED)
 
-    def edit_voltage(self, index: int, kind: LineKind = LineKind.DC) -> None:
+    def edit_voltage(self, tangent: GridTangent, kind: LineKind = LineKind.DC) -> None:
         """Edit the grid voltage of this tangent: the popup starts with the voltage it has. Any number is accepted;
         if the grid voltages are then not in order (see grid_rules) the user is warned and can keep it or edit again,
         and whatever calculates from the tangents is off until the order is right."""
-        line = self.line_of(kind)
-        if line is None or self.session is not None or not 0 <= index < len(line.tangents()):
+        located = self._locate(tangent=tangent, kind=kind)
+        if located is None:
             return
 
-        points = line.tangents()
-        old = points[index]
-        default = STR.significant(old.grid_V)
+        line, points = located.line, located.line.tangents()
+        default = STR.significant(tangent.grid_V)
         while True:
             answer = self._ask_voltage(
                     line=line,
-                    plate_V=old.plate_V,
+                    plate_V=tangent.plate_V,
                     points=points,
                     default=default,
                     extra_button=None,
@@ -1014,7 +1045,8 @@ class GridTool:
             if answer is None:
                 return
 
-            changed = [*points[:index], replace(old, grid_V=answer.grid_V), *points[index + 1:]]
+            changed = list(points)
+            changed[located.position] = replace(tangent, grid_V=answer.grid_V)
             problem = rules.grid_order_problem(changed)
             if problem is None or ask_anyway(
                     parent=self.host,
@@ -1029,12 +1061,13 @@ class GridTool:
         self.host.view.focus_view()
         self.host.commit(message=STR.GRID_MSG_VOLTAGE_EDITED)
 
-    def remove_point(self, index: int, kind: LineKind = LineKind.DC) -> None:
-        line = self.line_of(kind)
-        if line is None or self.session is not None or not 0 <= index < len(line.tangents()):  # RI#11
+    def remove_point(self, tangent: GridTangent, kind: LineKind = LineKind.DC) -> None:
+        located = self._locate(tangent=tangent, kind=kind)
+        if located is None:
             return
 
-        del line.tangents()[index]
+        line = located.line
+        del line.tangents()[located.position]
         if not line.tangents():
             line.set_labels_visible(True)  # (back to the default)
         self.host.commit(message=STR.GRID_MSG_REMOVED_ONE)

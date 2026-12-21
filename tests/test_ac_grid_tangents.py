@@ -44,6 +44,14 @@ from pcg.core.mode_id import ModeId
 from pcg.ui.tools.modes import mode_for
 
 
+def tan(tool, number, kind=LineKind.DC):
+    """The grid tangent in this place of the line's list (the commands take the tangent itself)."""
+    return tool.line_of(kind).tangents()[number]
+
+
+missing = GridTangent(grid_V=-9.0, plate_V=1.0, slope_mA_per_V=0.1)  # (in no line)
+
+
 def kind_of(tool):
     """The kind (class) of grid tangent session that runs (None: none)."""
     return None if tool.session is None else type(tool.session)
@@ -344,23 +352,23 @@ check(h.mode.grid_hidden_line() is None, "and shows it again")
 h = make(points=[(0.0, 60.0), (-2.0, 100.0)], operating=150.0, ac_points=[(0.0, 140.0), (-2.0, 180.0)])
 tool = h.mode.grid_tool
 hit = tool.nearest_point(at_ac(180.0))
-check(hit is not None and hit.kind is LineKind.AC and hit.number == 1, f"AC tangent {hit}")
+check(hit is not None and hit.kind is LineKind.AC and hit.tangent is tan(tool, 1, kind=LineKind.AC), f"AC tangent {hit}")
 hit = tool.nearest_point(at(100.0))
-check(hit is not None and hit.kind is LineKind.DC and hit.number == 1, f"DC tangent {hit}")
+check(hit is not None and hit.kind is LineKind.DC and hit.tangent is tan(tool, 1), f"DC tangent {hit}")
 h.doc.load_line.ac_load.grid_tangents_visible = False
 check(tool.nearest_point(at_ac(180.0)) is None, "hidden AC tangents are not there to point at")
 h.doc.load_line.ac_load.grid_tangents_visible = True
 
 # ---- move and remove one AC tangent
 answers[:] = []
-tool.start_adjust(1, kind=LineKind.AC)
+tool.start_adjust(tan(tool, 1, kind=LineKind.AC), kind=LineKind.AC)
 check(kind_of(tool) is gt.AdjustingSession and tool.session.target.kind is LineKind.AC, "moving an AC tangent")
 slide_ac(h, 190.0)
 tool.accept()
 check(ac_grid(h) == [(0.0, 140.0), (-2.0, 190.0)] and len(h.doc.load_line.grid_tangents) == 2, f"moved {ac_grid(h)}")
-tool.remove_point(0, kind=LineKind.AC)
+tool.remove_point(tan(tool, 0, kind=LineKind.AC), kind=LineKind.AC)
 check(ac_grid(h) == [(-2.0, 190.0)], "removed")
-tool.remove_point(0, kind=LineKind.AC)
+tool.remove_point(tan(tool, 0, kind=LineKind.AC), kind=LineKind.AC)
 check(ac_grid(h) == [] and h.doc.load_line.ac_load.grid_labels_visible, "the last one: labels back to the default")
 check(len(h.doc.load_line.grid_tangents) == 2, "the DC tangents were not touched")
 
@@ -406,14 +414,14 @@ h = make(points=[(0.0, 100.0), (-2.0, 150.0), (-4.0, 200.0)], operating=150.0, a
 tool = h.mode.grid_tool
 warnings.clear()
 answers[:] = [(-3.0, False)]
-tool.edit_voltage(1)
+tool.edit_voltage(tan(tool, 1))
 check(asked[-1][0] == "-2" and [p.grid_V for p in h.doc.load_line.grid_tangents] == [0.0, -3.0, -4.0]
       and not warnings and h.committed[-1] == STR.GRID_MSG_VOLTAGE_EDITED, "edited in order: no warning")
 check(tool.session is None and tool.session is None, "no session was left")
 check(asked[-1][1]([5.0]) is None, "the popup does not refuse a voltage")
 anyway_answers[:] = [False, True]
 answers[:] = [(1.0, False), (-9.0, False)]
-tool.edit_voltage(1)  # 1 V after 0 V is out of order: "Edit again"; then -9 V (before -4 V) is out of order too
+tool.edit_voltage(tan(tool, 1))  # 1 V after 0 V is out of order: "Edit again"; then -9 V (before -4 V) is out of order too
 check(len(warnings) == 2 and warnings[0][2] == STR.GRID_EDIT_KEEP and warnings[0][3] == STR.GRID_EDIT_AGAIN, "warned")
 check(asked[-1][0] == "1", "the popup came back with what was entered")
 check([p.grid_V for p in h.doc.load_line.grid_tangents] == [0.0, -9.0, -4.0], "kept after the warning")
@@ -429,20 +437,20 @@ check(validate_document(json.loads(json.dumps(Document(
     load_line=h.doc.load_line).to_dict(GRAPH_FILE))), GRAPH_FILE) == [], "such a file still loads")
 anyway_answers[:] = []
 answers[:] = [(-6.0, False)]
-tool.edit_voltage(1)
+tool.edit_voltage(tan(tool, 1))
 check(grid_rules.grid_ordered(h.doc.load_line.grid_tangents) is False, "-6 after 0 and before -4: still wrong")
 answers[:] = [(-2.0, False)]
-tool.edit_voltage(1)
+tool.edit_voltage(tan(tool, 1))
 check(grid_rules.grid_ordered(h.doc.load_line.grid_tangents) and small_signal(h.doc.load_line, 150.0) is not None,
       "put right: calculations are back")
 answers[:] = [(-5.0, False)]
-tool.edit_voltage(0, kind=LineKind.AC)
+tool.edit_voltage(tan(tool, 0, kind=LineKind.AC), kind=LineKind.AC)
 check([p.grid_V for p in h.doc.load_line.ac_load.grid_tangents] == [-5.0, -2.0] and len(warnings) >= 3,
       "an AC tangent: the same, the DC ones untouched")
 check(warnings[-1][1] == STR.GRID_UNORDERED.format(lines=STR.LINE_AC), "the warning names the AC line")
 answers[:] = [None]
 before = list(h.doc.load_line.grid_tangents)
-tool.edit_voltage(0)
+tool.edit_voltage(tan(tool, 0))
 check(h.doc.load_line.grid_tangents == before, "cancelled")
 
 check.finish()

@@ -22,7 +22,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
 - A session (marking, adding, or moving one tangent) is a `MarkingSession`, `AddingSession` or `AdjustingSession`
   (`grid_tool.py`, dataclasses on the base `GridTanSession`): the base holds the line it works on and the gauge (center,
   angle, adjusted) and answers as the simplest kind does; each kind adds only what it needs (marking: the tangents from
-  before, `moved`, `taken_back`, `done_shown`; moving: the index) and its own rules (`position_problem`, `touched`,
+  before, `moved`, `taken_back`, `done_shown`; moving: the tangent being moved) and its own rules (`position_problem`, `touched`,
   `adjust_warning`, `restore`). The class is the kind: `GridTool.marking` and `_marking()` use `isinstance`, and nothing
   stores the kind a second time. Whether the line had no tangents before is not stored either: marking derives it from
   `saved`, adding reads its points before it stores the new one. `GridTool.session` holds it while it runs and is None
@@ -59,7 +59,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   zoom, to put the first guess in the middle (`GridTool._show_center` -> `MainWindow.center_view_on`; the image
   limits how far it can pan). Moving or adding one does not do this.
 - Afterwards: right-click a tangent = "Edit grid voltage..." (below), "Adjust this grid voltage tangent" (a one-click
-  session, `GridTool.start_adjust`, kind ADJUSTING: the gauge starts at the stored tangent and has to be turned again;
+  session, `GridTool.start_adjust`, an `AdjustingSession`: the gauge starts at the stored tangent and has to be turned again;
   it slides, turns or both, and no voltage popup follows; the point stays between its neighbours and keeps its voltage;
   this replaces the old "Move") and "Remove this
   grid tangent". Right-click the load line = "Mark grid tangents..." while there are no grid tangents (the session starts at the clicked
@@ -72,6 +72,11 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   and the right-click menu is off. `MenuState.busy` makes `AppMenus._set_busy` gray out File (except Quit), Open Recent
   and the Graph menu. The load line commands of `GraphMode` check `allowed_operations().load_line_commands` themselves
   too (RI#10), and `GridTool.remove_point` does nothing during a session (RI#11).
+- The commands on one tangent (`start_adjust`, `edit_voltage`, `remove_point`) take the `GridTangent` itself (with the kind of
+  line), from a `TangentHit`, not a place in the list. `GridTool._locate` finds it again by identity (`is`, not equality), so
+  a hit that is out of date (the tangent was removed, or replaced by an adjustment or a voltage edit) finds nothing and the
+  command does nothing, and an equal copy is not that tangent. Only `grid_rules` (`skip`, `insert_index`) and the code
+  that changes the list speak in places; `AdjustingSession.position` gives the place of the tangent being moved.
 - Marking does not zoom or move the view; the user zooms with the View commands. While a tangent is marked, added or moved, the menu and keyboard zoom keep the gauge's pin still on the screen (`GridTool.zoom_pivot` -> `MainWindow.zoom_in/out` -> `GraphView.zoom_by(pivot=...)`; a pin out of view is first brought to the middle). The wheel and pinch zoom about the pointer as always; Fit to window is unchanged. Other modes have no pivot (`EmptyMode.zoom_pivot` is None): their candidate is the pointer. A toggle or other aid for seeing the
   labels while zoomed in is still open. The pointer is the standard arrow (`set_picking(arrow_cursor=True)`).
 
