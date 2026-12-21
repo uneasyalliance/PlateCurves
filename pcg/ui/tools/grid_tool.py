@@ -814,11 +814,7 @@ class GridTool:
         return Gauge(
                 center_plate_V=session.center,
                 theta=theta,
-                length=gauge_math.gauge_length(
-                        width=extent.width,
-                        height=extent.height,
-                        fraction=GAUGE_FRACTION,
-                        least=GAUGE_LEAST),
+                length=gauge_math.gauge_length(view=extent, fraction=GAUGE_FRACTION, least=GAUGE_LEAST),
                 adjusted=self.touched(),
                 line=self._target().kind)
 

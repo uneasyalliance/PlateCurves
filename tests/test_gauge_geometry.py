@@ -25,7 +25,7 @@ import math
 from helpers import Checks
 
 import pcg.calc.gauge_geometry as gg
-from pcg.core.aliases import DataPoint, ImageVector, ViewportPoint
+from pcg.core.aliases import DataPoint, ImageVector, ViewportPoint, ViewportSize
 from pcg.core.axis_calibration import AxisCalibration as AC
 
 check = Checks()
@@ -84,7 +84,7 @@ check(near(gg.aim(ViewportPoint(10.0, 10.0), ViewportPoint(110.0, 10.0)), 0.0) a
 check(near(gg.aim(ViewportPoint(10.0, 10.0), ViewportPoint(-90.0, 10.0)), 0.0), "aim to the left")
 check(near(gg.aim(ViewportPoint(10.0, 10.0), ViewportPoint(60.0, -40.0)), -45.0), "aim up and right")
 check(near(math.tan(math.radians(gg.end_step(150.0))) * 150.0, 1.0), "a step moves the end by a pixel")
-check(near(gg.gauge_length(1000.0, 500.0, 0.4, 120.0), 200.0), "length from the shorter side")
-check(near(gg.gauge_length(200.0, 100.0, 0.4, 120.0), 120.0), "least length")
+check(near(gg.gauge_length(ViewportSize(1000.0, 500.0), 0.4, 120.0), 200.0), "length from the shorter side")
+check(near(gg.gauge_length(ViewportSize(200.0, 100.0), 0.4, 120.0), 120.0), "least length")
 
 check.finish()

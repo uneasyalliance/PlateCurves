@@ -31,6 +31,12 @@ class ViewportSize(NamedTuple):
     height: float
 
 
+class GlobalSize(NamedTuple):
+    """The size of a popup in screen pixels, as it is placed among the monitors with `GlobalPoint`s."""
+    width: float
+    height: float
+
+
 class ImageSize(NamedTuple):
     """The size of the imported image, in image pixels (not a position or a vector)."""
     width: int

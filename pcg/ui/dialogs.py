@@ -46,7 +46,7 @@ from PySide6.QtWidgets import (
         QWidget)
 
 from .. import strings as STR
-from ..core.aliases import GlobalPoint
+from ..core.aliases import GlobalPoint, GlobalSize
 from ..core.constants import WINDOW_FRAME_HEIGHT
 from ..core.geometry import popup_position, entered_number_allowed
 from ..presentation.help_text import HelpHeading, HelpRow, heading_slug
@@ -223,7 +223,7 @@ def place_popup(dlg: QDialog, near: GlobalPoint | None, clearance: int) -> None:
     screen = QApplication.screenAt(qpoint_of(near)) or QApplication.primaryScreen()
     x, y = popup_position(
             point=near,
-            size=(dlg.width(), dlg.height() + WINDOW_FRAME_HEIGHT),
+            size=GlobalSize(width=dlg.width(), height=dlg.height() + WINDOW_FRAME_HEIGHT),
             area=global_rect_of(screen.availableGeometry()),
             clearance=clearance)
     dlg.move(round(x), round(y))

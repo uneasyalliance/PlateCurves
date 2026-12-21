@@ -33,7 +33,7 @@ from dataclasses import dataclass
 from enum import Enum, auto
 from typing import NamedTuple
 
-from ..core.aliases import FrameVector, ViewportPoint
+from ..core.aliases import FrameVector, ViewportPoint, ViewportSize
 from ..core.axis_calibration import AxisCalibration
 from ..core.tangent_line import LineKind
 
@@ -144,10 +144,6 @@ def end_step(half_length: float) -> float:
     return math.degrees(math.atan2(1.0, half_length))
 
 
-def gauge_length(
-        width: float,
-        height: float,
-        fraction: float,
-        least: float) -> float:
+def gauge_length(view: ViewportSize, fraction: float, least: float) -> float:
     """The length (pixels) of the gauge in a view of this size: `fraction` of the shorter side, but at least `least`."""
-    return max(least, fraction * min(width, height))
+    return max(least, fraction * min(view.width, view.height))

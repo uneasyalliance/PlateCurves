@@ -24,7 +24,7 @@ import math
 import re
 from typing import NamedTuple
 
-from .aliases import Anchor, FramePoint, GlobalPoint, ImagePoint, Rect, Segment, assert_same_frame
+from .aliases import Anchor, FramePoint, GlobalPoint, GlobalSize, ImagePoint, Rect, Segment, assert_same_frame
 from .constants import WINDOW_FRAME_HEIGHT
 
 
@@ -138,14 +138,14 @@ def point_segment_distance(point: FramePoint, start: FramePoint, end: FramePoint
 
 def popup_position(
         point: GlobalPoint,
-        size: tuple[int, int],
+        size: GlobalSize,
         area: Rect[GlobalPoint],
         clearance: float) -> GlobalPoint:
     """Top left corner for a popup of `size` (width, height, title bar included) that stays out
     of the way of `point`, inside `area` (a monitor's available geometry): above and to the
     right of the point, `clearance` away from it; moved to the other side of the point if
     there is no room on that side."""
-    width, height = size
+    width, height = size.width, size.height
     left, top, right, bottom = area.left, area.top, area.right, area.bottom
     px, py = point
     x = px + clearance

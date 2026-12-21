@@ -31,7 +31,8 @@ as plain tuples, points of different frames compare equal, so a mix would otherw
   is a type variable over the two, for `perpendicular`. The stored `dx_px` / `dy_px` of a label stay as they are in
   the files (`Placement.offset` reads them as a vector).
 - A size is not a position or a vector, and has its own type: `ViewportSize(width, height)` (`GraphView.viewport_extent()`, screen
-  pixels) and `ImageSize(width, height)` (`qt_points.image_size_of(image)`, image pixels). `Point` no longer exists.
+  pixels) and `ImageSize(width, height)` (`qt_points.image_size_of(image)`, image pixels) and `GlobalSize(width, height)` (a popup's size
+  among the monitors: `popup_position`). `gauge_length` takes the `ViewportSize` of the view. `Point` no longer exists.
 - `gauge_geometry.Scales` (image pixels per volt, per milliamp) is a conversion between frames, not a vector.
 - `GlobalPoint(x, y)`: global desktop (screen) coordinates, Qt's `QPoint` frame. A right-click's place
   (`GraphView.context_requested`), a popup's anchor (`near`, `PopupAnchor`), the `global_pos` of the right-click menus

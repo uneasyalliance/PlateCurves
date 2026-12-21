@@ -26,7 +26,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from pcg.core import geometry  # noqa: E402
-from pcg.core.aliases import DataPoint, GlobalPoint, ImagePoint, Rect, Segment  # noqa: E402
+from pcg.core.aliases import DataPoint, GlobalPoint, GlobalSize, ImagePoint, Rect, Segment  # noqa: E402
 
 
 def close(a, b, tol=1e-9):
@@ -60,9 +60,9 @@ assert (w, h) == (1333 + 340, 1000), (w, h)  # the graph area keeps its size: th
 w, h = geometry.default_window_size(available_width=1000, available_height=1000, side_width=340)
 assert (w, h) == (1000, 495), (w, h)  # no room for both: the graph gets narrower (660 wide, 4:3), the panel stays
 monitor = Rect(top_left=GlobalPoint(0, 0), bottom_right=GlobalPoint(1000, 1000))
-x, y = geometry.popup_position(point=GlobalPoint(500, 500), size=(100, 50), area=monitor, clearance=20)
+x, y = geometry.popup_position(point=GlobalPoint(500, 500), size=GlobalSize(100, 50), area=monitor, clearance=20)
 assert (x, y) == (520, 430)  # above and to the right
-x, y = geometry.popup_position(point=GlobalPoint(950, 20), size=(100, 50), area=monitor, clearance=20)
+x, y = geometry.popup_position(point=GlobalPoint(950, 20), size=GlobalSize(100, 50), area=monitor, clearance=20)
 assert (x, y) == (830, 40)  # no room to the right or above: left and below
 d = geometry.point_segment_distance
 assert close(d(point=ImagePoint(5, 3), start=ImagePoint(0, 0), end=ImagePoint(10, 0)), 3)  # beside the segment
