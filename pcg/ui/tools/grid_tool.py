@@ -147,7 +147,8 @@ class GridTool:
     opens another graph, closes its file or closes. During that time it runs any number of sessions, one at a time,
     each a `GridTanSession` that exists only while it runs (`session` is None between them). What needs no session
     (the tick hit test, editing a voltage, removing a tangent) works without one. The panel is the window's own
-    (`MainWindow.grid_panel`, made once); the tool binds its buttons to itself when its first session starts."""
+    (`MainWindow.grid_panel`, made by the window when the first session needs it); the tool binds its buttons to
+    itself when its first session starts."""
 
     def __init__(
             self,

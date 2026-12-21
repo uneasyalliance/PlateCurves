@@ -72,11 +72,13 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   labels while zoomed in is still open. The pointer is the standard arrow (`set_picking(arrow_cursor=True)`).
 
 ## The panel (`grid_panel.py`)
-- `GridTangentPanel(parent, view)` lives in the instructions section of the side panel (`.claude/docs/side_panel.md`): the
-  window makes it once (`MainWindow.grid_panel`, with `host.side_panel.instructions_parent()` as its parent, added with
-  `add_instructions`), so opening graph after graph leaves one panel, not one per `GridTool`. Each tool makes the panel
-  act for it with `bind(on_cancel, on_done, on_accept, on_step)` when its first session starts (until then the
-  buttons do nothing). It no longer
+- `GridTangentPanel(parent, view, set_height)` lives in the instructions section of the side panel
+  (`.claude/docs/side_panel.md`): the window makes it once, when the first session needs it (the `MainWindow.grid_panel`
+  property, with `host.side_panel.instructions_parent()` as its parent, added with `add_instructions`), so opening graph
+  after graph leaves one panel, not one per `GridTool`, and a window that never marks a tangent has none. Each tool
+  makes the panel act for it with `bind(on_cancel, on_done, on_accept, on_step)` when its first session starts (until
+  then the buttons do nothing). `show_panel(count, kind)` also measures the panel's height for that kind of session (once
+  per kind, remembered) and passes it to `set_height` (`SidePanel.set_panel_height`) before it shows. It no longer
   floats over the graph, so it needs no placement code. It still passes the keyboard to the view (`view` is its focus
   proxy and its buttons take no focus). The old status line prompts for marking are gone: the panel carries them.
   `show_panel(count, kind)` with the session's `GridTanSessionKind` sets its own title and help text from

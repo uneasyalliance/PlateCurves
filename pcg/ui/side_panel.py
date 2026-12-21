@@ -51,6 +51,8 @@ SIDE_PANEL_WIDTH = 340
 SECTION_MARGIN = 8
 SECTION_BORDER = 1  # the border of a section (see SIDE_STYLE)
 OUTER_MARGIN = 4  # around the two sections
+INSTRUCTIONS_INNER_WIDTH = SIDE_PANEL_WIDTH - 2 * (OUTER_MARGIN + SECTION_BORDER + SECTION_MARGIN)  # (a panel's)
+INSTRUCTIONS_FRAME = 2 * (SECTION_MARGIN + SECTION_BORDER)  # the margins and borders around it, top and bottom
 ROW_SPACING = 2  # between the rows of a table, and between a heading and its table
 HEADING_COLOR = "#1f3a6e"  # dark blue
 BACKGROUND = "#fbf6e9"  # pale warm cream (both sections)
@@ -109,7 +111,7 @@ class SidePanel(QWidget):
     def __init__(self) -> None:
         super().__init__()
         self._idle_height = 0  # the height of the instructions section for the longest hint or prompt
-        self._panel_height = 0  # ... and while a tool's own panel is showing
+        self._panel_height = 0  # ... and while a tool's own panel is showing (set by it for each session)
         self._panels: list[QWidget] = []  # the tools' panels (see add_instructions)
         self.setFixedWidth(SIDE_PANEL_WIDTH)
         self.setStyleSheet(SIDE_STYLE)
@@ -154,23 +156,25 @@ class SidePanel(QWidget):
         outer.addWidget(self._sections[0], 1)  # (the readout takes all the room the instructions don't need)
         outer.addWidget(self._sections[1], 0)
 
-    def fit_instructions(self, panel_height: Callable[[int], int], texts: list[str]) -> None:
-        """Set the heights of the instructions section: just enough for the longest of `texts` (the hints and prompts)
-        normally, and for a tool's own panel while it is showing (`panel_height(width)` is the height that panel needs
-        at the width it gets)."""
-        inner = SIDE_PANEL_WIDTH - 2 * (OUTER_MARGIN + SECTION_BORDER + SECTION_MARGIN)
-        frame = 2 * (SECTION_MARGIN + SECTION_BORDER)
+    def fit_instructions(self, texts: list[str]) -> None:
+        """Set the height of the instructions section for when no tool's panel is showing: just enough for the longest
+        of `texts` (the hints and prompts). A tool's own panel sets its height when it is shown (`set_panel_height`)."""
         measure = QLabel(self._instructions_body)  # (like the prompt and the hint)
         measure.setObjectName("prompt")
         measure.setWordWrap(True)
         tallest = 0
         for text in texts:
             measure.setText(text)
-            tallest = max(tallest, int(measure.heightForWidth(inner)))
+            tallest = max(tallest, int(measure.heightForWidth(INSTRUCTIONS_INNER_WIDTH)))
 
         measure.deleteLater()
-        self._idle_height = tallest + frame
-        self._panel_height = max(int(panel_height(inner)) + frame, self._idle_height)
+        self._idle_height = tallest + INSTRUCTIONS_FRAME
+        self._fit()
+
+    def set_panel_height(self, height: int) -> None:
+        """The height a tool's own panel needs (at `INSTRUCTIONS_INNER_WIDTH`) for the session it is about to be shown
+        for: the section gets it while the panel is showing, and never less than the idle height."""
+        self._panel_height = max(height + INSTRUCTIONS_FRAME, self._idle_height)
         self._fit()
 
     def _fit(self) -> None:

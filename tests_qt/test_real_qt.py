@@ -995,9 +995,11 @@ settle()
 # assert load_line_tag(win3).pos() == placed and not win3.label_drag.active
 # print("label drag: ok")
 
-# the instructions section is sized for the longest hint when the grid tangent panel is not showing
+# the instructions section is sized for the longest hint when the grid tangent panel is not showing, and the panel is
+# not made until a session needs it
 side = win3.side_panel
-assert side._sections[1].maximumHeight() == side._idle_height < side._panel_height
+assert side._sections[1].maximumHeight() == side._idle_height
+assert win3._grid_panel is None and side._panels == []
 # grid voltage tangents: one for each, labels shown by default, and the menu items that go with them
 line = win3.doc.load_line
 spots = sorted(line.volts_at_fraction(axes=win3.doc.axes, fraction=f) for f in (0.3, 0.6))
@@ -1084,6 +1086,8 @@ assert win3.side_panel.prompt() == ""  # (the panel carries the instructions)
 instructions_section = win3.side_panel._sections[1]
 assert instructions_section.verticalScrollBar().maximum() == 0, "the grid tangent panel fits without scrolling"
 assert instructions_section.minimumHeight() == instructions_section.maximumHeight() == win3.side_panel._panel_height
+marking_height = win3.side_panel._panel_height
+assert marking_height > win3.side_panel._idle_height  # (marking, with the longest hint, is the tallest case)
 for _ in range(2):  # panning and zooming the picture (as the automatic zoom does) must not take the panel along
     win3.view.centerOn(QPointF(*spot_xy[1]))
     win3.view.horizontalScrollBar().setValue(win3.view.horizontalScrollBar().minimum())
@@ -1181,6 +1185,9 @@ win3._show_context_menu(grid_pos)
 assert menus_seen[-1] == [STR.MENU_GRID_EDIT_VOLTAGE, STR.MENU_GRID_ADJUST, STR.MENU_GRID_REMOVE], menus_seen[-1]
 win3.mode.grid_tool.start_adjust(0)
 settle()
+adjust_section = win3.side_panel._sections[1]  # (the section is as tall as an adjusting session needs, no taller)
+assert adjust_section.maximumHeight() == win3.side_panel._panel_height <= marking_height
+assert adjust_section.verticalScrollBar().maximum() == 0
 assert kind_of(win3.mode.grid_tool) is grid_tool.GridTanSessionKind.ADJUSTING and "-1" in label_texts(win3)
 assert panel.isVisible() and not panel.findChild(QPushButton, "done").isVisible()  # a move: Cancel and Accept only
 assert panel.findChild(QPushButton, "accept").isVisible() and panel.findChild(QPushButton, "cancel").isVisible()

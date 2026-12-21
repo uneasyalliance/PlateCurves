@@ -129,9 +129,7 @@ class MainWindow(QMainWindow):
         self.side_panel = SidePanel()  # the data readout and the instructions, right of the graph
         self.view.setMinimumWidth(MIN_GRAPH_WIDTH)
         self.setCentralWidget(with_side_panel(view=self.view, side=self.side_panel))
-        # the one grid tangent panel, in the instructions section: every GridTool (one per opened graph) binds it
-        self.grid_panel = GridTangentPanel(parent=self.side_panel.instructions_parent(), view=self.view)
-        self.side_panel.add_instructions(self.grid_panel)
+        self._grid_panel: GridTangentPanel | None = None  # made when the first session needs it (`grid_panel`)
         self._fit_instructions()
         self.warning_label = QLabel()  # at the right of the status bar: what is outside a limit, in red
         self.warning_label.setStyleSheet(warning_style(self))  # RI#38
@@ -206,10 +204,23 @@ class MainWindow(QMainWindow):
     def clear_prompt(self) -> None:
         self.side_panel.clear_prompt()
 
+    @property
+    def grid_panel(self) -> GridTangentPanel:
+        """The window's one grid tangent panel, in the instructions section: made when the first session needs it, then
+        used by every GridTool (one per opened graph), each binding its buttons to itself."""
+        if self._grid_panel is None:
+            self._grid_panel = GridTangentPanel(
+                    parent=self.side_panel.instructions_parent(),
+                    view=self.view,
+                    set_height=self.side_panel.set_panel_height)
+            self.side_panel.add_instructions(self._grid_panel)
+
+        return self._grid_panel
+
     def _fit_instructions(self) -> None:
-        """Set the heights of the side panel's instructions section: for the longest hint or prompt, and for the grid
-        tangent panel while that is showing."""
-        self.side_panel.fit_instructions(panel_height=self.grid_panel.tallest_height, texts=instruction_texts())
+        """Set the height of the side panel's instructions section for the longest hint or prompt (a tool's own panel
+        sets its height when it is shown)."""
+        self.side_panel.fit_instructions(instruction_texts())
 
     def commit(self, message: str | None = None) -> None:
         """Finish an edit command: redraw the overlays, mark the document modified, and show

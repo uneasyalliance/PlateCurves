@@ -35,7 +35,6 @@ from pcg.core.graph_type import GraphType
 from pcg.core.mode_id import ModeId
 
 mw.MainWindow._set_default_window = lambda self: None  # needs a real screen
-mw.SidePanel.add_instructions = lambda self, panel: None  # (the stand-in layout cannot count its items)
 w = mw.MainWindow()
 assert w.mode_id == ModeId.EMPTY and w.overlay.scene is w.scene and w.recent.paths == []
 

@@ -6,13 +6,15 @@
   window as much wider as the panel, so the graph area keeps its 4:3 size (on a screen too narrow for both, the graph
   gets narrower).
 - Two sections, no labels, each a scroll area (so neither asks for more room) on the same pale cream background
-  (`BACKGROUND`). The lower (instructions) section has a fixed height, one of two (`SidePanel.fit_instructions`, called by
-  `MainWindow._fit_instructions`): while a tool's own panel is showing (the grid tangent panel while marking, found by a
-  show / hide event filter on the panels added with `add_instructions`) the height that panel needs
-  (`GridTangentPanel.tallest_height(width)`, measured on the window's own grid panel, hidden or not, with the longest hint under Done);
-  otherwise the height of the longest hint or prompt (`idle_hint.IDLE_HINTS`, `axis_tool.all_prompts()`,
-  `OPERATING_PICK_PROMPT`: `main_window.instruction_texts()`), so it does not change between hints. Both are measured
-  once at start-up. The upper (readout) section takes all the rest of the height. Both have the same side margins
+  (`BACKGROUND`). The lower (instructions) section has a fixed height, so it does not change while a hint, prompt or session runs: while a
+  tool's own panel is showing (the grid tangent panel during a session, found by a show / hide event filter on the panels
+  added with `add_instructions`) the height that panel needs for that session; otherwise the height of the longest hint
+  or prompt (`idle_hint.IDLE_HINTS`, `axis_tool.all_prompts()`, `OPERATING_PICK_PROMPT`: `main_window.instruction_texts()`),
+  measured once at start-up by `SidePanel.fit_instructions` (called by `MainWindow._fit_instructions`). The panel's height
+  is set by the panel itself: `GridTangentPanel.show_panel(count, kind)` measures the kind of session it is shown for
+  (marking with the longest hint under Done and the widest count; adding and moving have no count or hint, so they are
+  shorter), remembers it for that kind, and calls `SidePanel.set_panel_height` before it shows, so the section changes
+  height only when a session starts and ends. The width is `INSTRUCTIONS_INNER_WIDTH`. The upper (readout) section takes all the rest of the height. Both have the same side margins
   (`SECTION_MARGIN`, 8 px):
   - **Data readout** (top): its first group is the graph type ("Triode Plate Curves" / "Pentode Plate Curves", from
     `Document.graph_type`; `graph_data._graph_type_rows`; the heading alone for a triode, and for a pentode the row

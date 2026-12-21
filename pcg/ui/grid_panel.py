@@ -45,6 +45,7 @@ from PySide6.QtWidgets import (
 
 from .. import strings as STR
 from ..core.activity import GridTanSessionKind
+from .side_panel import INSTRUCTIONS_INNER_WIDTH
 
 if TYPE_CHECKING:
     from .graph_view import GraphView
@@ -113,9 +114,11 @@ def _no_step(kind: str, direction: int, fast: bool) -> None:
 
 # Panel for instructions and controls to adjust grid tangents on a load line
 class GridTangentPanel(QFrame):
-    def __init__(self, parent: QWidget, view: GraphView) -> None:
+    def __init__(self, parent: QWidget, view: GraphView, set_height: Callable[[int], None]) -> None:
         super().__init__(parent)
         self._view = view
+        self._set_height = set_height  # tells the side panel how tall the panel is for the session it is shown for
+        self._heights: list[int | None] = [None] * len(PANEL_SETUPS)  # measured at first use, by kind (PANEL_SETUPS)
         # what the buttons do: set by `bind` for the tool that uses the panel (one panel serves every GridTool)
         self._on_cancel: Callable[[], None] = _nothing
         self._on_done: Callable[[], None] = _nothing
@@ -253,24 +256,26 @@ class GridTangentPanel(QFrame):
         self._on_accept = on_accept
         self._on_step = on_step
 
-    def tallest_height(self, width: int) -> int:
-        """The height the panel needs at this width when it is the tallest it gets: marking, with the longest hint
-        under the Done button (the texts are put back afterwards)."""
-        saved = (self._help.text(), self._notes.text(), self._hint.text(), self._count.text())
-        longest = max((STR.GRID_HINT_DONE_PLACES, STR.GRID_HINT_DONE_SKIPS, STR.GRID_HINT_DONE_NEEDS), key=len)
-        self._help.setText(PANEL_SETUPS[GridTanSessionKind.MARKING].help)
-        self._notes.setText(PANEL_SETUPS[GridTanSessionKind.MARKING].note)
-        self._hint.setText(STR.GRID_PANEL_HINT.format(hint=longest, requirement=STR.GRID_PANEL_REQUIREMENT))
-        self._count.setText(STR.GRID_PANEL_TANGENTS.format(count=99))
+    def _height_for(self, kind: GridTanSessionKind) -> int:
+        """The height the panel needs for this kind of session at the width it gets (the setup's texts and buttons
+        are already in place). Marking is measured with the longest hint under Done and the widest count, since both
+        change while it runs (the texts are put back afterwards). Measured once for each kind, then remembered."""
+        height = self._heights[kind]
+        if height is not None:
+            return height
+
+        saved = (self._hint.text(), self._count.text())
+        if PANEL_SETUPS[kind].marking:
+            longest = max((STR.GRID_HINT_DONE_PLACES, STR.GRID_HINT_DONE_SKIPS, STR.GRID_HINT_DONE_NEEDS), key=len)
+            self._hint.setText(STR.GRID_PANEL_HINT.format(hint=longest, requirement=STR.GRID_PANEL_REQUIREMENT))
+            self._count.setText(STR.GRID_PANEL_TANGENTS.format(count=99))
 
         layout = self.layout()
         assert layout is not None
-        height = int(layout.totalHeightForWidth(width))
-
-        self._help.setText(saved[0])
-        self._notes.setText(saved[1])
-        self._hint.setText(saved[2])
-        self._count.setText(saved[3])
+        height = int(layout.totalHeightForWidth(INSTRUCTIONS_INNER_WIDTH))
+        self._hint.setText(saved[0])
+        self._count.setText(saved[1])
+        self._heights[kind] = height
 
         return height
 
@@ -296,6 +301,7 @@ class GridTangentPanel(QFrame):
         self._cancel.setEnabled(True)
         self._done.setEnabled(False)
         self.set_count(count)
+        self._set_height(self._height_for(kind))  # (before the show: the side panel fits its section when it shows)
         self.show()
 
     def hide_panel(self) -> None:
