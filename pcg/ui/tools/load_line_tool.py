@@ -37,7 +37,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from ... import strings as STR
 from ...core import grid_rules, operating_params
-from ...core.aliases import Point, Segment
+from ...core.aliases import DataPoint, Segment, ViewportPoint
 from ...core.ac_load import AcLoad
 from ..dialogs import NumberField, OneOfField, ask_numbers, ask_numbers_or_extra, ask_one_of, show_notice
 from ...core.display import ElementDisplay
@@ -111,7 +111,7 @@ class LoadLineTool:
         self.host.commit(message=STR.LINE_MSG_REMOVED.format(line=STR.LINE_DC))
 
     # ---- the pointer and the line
-    def update_near(self, here: Point | None) -> None:
+    def update_near(self, here: ViewportPoint | None) -> None:
         """The pointer moved to viewport position `here` ((x, y) in pixels; None = it left the view):
         show the glow around the load line (or lines: `lines_at`) the pointer is on, which are also the lines the
         right-click menu is for."""
@@ -121,7 +121,7 @@ class LoadLineTool:
             self.highlighted, self.ac_highlighted = dc, ac
             self.host.redraw_overlays()
 
-    def _viewport_part(self) -> Segment | None:
+    def _viewport_part(self) -> Segment[ViewportPoint] | None:
         """The ends, in viewport pixels, of the part of the load line inside the plot rectangle (None if the
         line is not there or none of it is inside)."""
         line = self._line()
@@ -130,7 +130,7 @@ class LoadLineTool:
 
         return self.ends_on(tangent_lines(line)[0])
 
-    def ends_on(self, line: TangentLine) -> Segment | None:
+    def ends_on(self, line: TangentLine) -> Segment[ViewportPoint] | None:
         """The ends, in viewport pixels, of the part of this line (the DC or the AC load line) inside the plot
         rectangle (None if none of it is inside)."""
         doc, view = self.host.doc, self.host.view
@@ -142,16 +142,15 @@ class LoadLineTool:
         if part is None:
             return None
 
-        (v1, i1), (v2, i2) = part
         return Segment(
-                start=view.viewport_point(*axes.to_image(volts=v1, ma=i1)),
-                end=view.viewport_point(*axes.to_image(volts=v2, ma=i2)))
+                start=view.viewport_point(axes.to_image(part.start)),
+                end=view.viewport_point(axes.to_image(part.end)))
 
-    def viewport_ends(self) -> Segment | None:
+    def viewport_ends(self) -> Segment[ViewportPoint] | None:
         """The ends, in viewport pixels, of the part of the load line inside the plot rectangle (None if none)."""
         return self._viewport_part()
 
-    def lines_at(self, here: Point) -> tuple[LineKind, ...]:
+    def lines_at(self, here: ViewportPoint) -> tuple[LineKind, ...]:
         """The load lines the viewport position `here` ((x, y) in pixels) is on: a line counts when `here` is within
         NEAR_LINE_PIXELS of the part of it that is drawn (the part inside the plot rectangle; a hidden line is not there
         to point at). Where both do, the one that is nearer, or both when neither is nearer by SAME_PLACE_PIXELS. So
@@ -167,7 +166,7 @@ class LoadLineTool:
 
         return (min(near, key=lambda kind: near[kind]),)
 
-    def _distance_to(self, kind: LineKind, here: Point) -> float | None:
+    def _distance_to(self, kind: LineKind, here: ViewportPoint) -> float | None:
         """How far (viewport pixels) `here` is from the drawn part of the DC or the AC line (None: not drawn)."""
         line = tangent_line_of(line=self._line(), kind=kind)
         if line is None or not line.line_visible():
@@ -180,7 +179,7 @@ class LoadLineTool:
         return point_segment_distance(point=here, start=ends.start, end=ends.end)
 
     # ---- the operating point
-    def snapped(self, here: Point) -> float | None:
+    def snapped(self, here: ViewportPoint) -> float | None:
         """The plate voltage of the point of the visible part of the load line nearest to the viewport position
         `here`."""
         line = self._line()
@@ -189,7 +188,7 @@ class LoadLineTool:
 
         return self.snapped_on(line=tangent_lines(line)[0], here=here)
 
-    def snapped_on(self, line: TangentLine, here: Point) -> float | None:
+    def snapped_on(self, line: TangentLine, here: ViewportPoint) -> float | None:
         """The plate voltage of the point of the visible part of this line (the DC or the AC load line) nearest to
         the viewport position `here`."""
         ends, axes = self.ends_on(line), self.host.doc.axes
@@ -199,15 +198,15 @@ class LoadLineTool:
         fraction = segment_fraction(point=here, start=ends[0], end=ends[1])
         return line.volts_at_fraction(axes=axes, fraction=fraction)
 
-    def _on_dot(self, here: Point, line: LoadLine, plate_V: float) -> bool:
+    def _on_dot(self, here: ViewportPoint, line: LoadLine, plate_V: float) -> bool:
         """RI#22: True if the viewport position `here` is within OPERATING_HIT_PIXELS (across and up or down) of where
         the operating point's dot is drawn at `plate_V` on `line` (the one test of both hit tests below)."""
         axes = self.host.doc.axes
         assert axes is not None
-        dot = self.host.view.viewport_point(*axes.to_image(volts=plate_V, ma=line.current_at(plate_V)))
+        dot = self.host.view.viewport_point(axes.to_image(DataPoint(x=plate_V, y=line.current_at(plate_V))))
         return abs(here[0] - dot[0]) <= OPERATING_HIT_PIXELS and abs(here[1] - dot[1]) <= OPERATING_HIT_PIXELS
 
-    def near_operating_point(self, here: Point) -> bool:
+    def near_operating_point(self, here: ViewportPoint) -> bool:
         """True if the viewport position `here` is within OPERATING_HIT_PIXELS of the operating point's dot."""
         line, axes = self._line(), self.host.doc.axes
         plate_V = None if line is None else line.operating_V()
@@ -216,7 +215,7 @@ class LoadLineTool:
 
         return self._on_dot(here=here, line=line, plate_V=plate_V)  # RI#22
 
-    def on_operating_point(self, here: Point) -> bool:
+    def on_operating_point(self, here: ViewportPoint) -> bool:
         """True if the viewport position `here` is on the operating point's dot (see near_operating_point), or, with
         the dot hidden, where it would be while both the DC and the AC load line are shown (the point is then the
         place where they cross, and still has its menu)."""
@@ -234,7 +233,7 @@ class LoadLineTool:
 
         return self._on_dot(here=here, line=line, plate_V=plate_V)  # RI#22
 
-    def operating_tooltip(self, here: Point) -> str | None:
+    def operating_tooltip(self, here: ViewportPoint) -> str | None:
         """The readout shown while the pointer is on the operating point's dot (None elsewhere)."""
         line, axes = self._line(), self.host.doc.axes
         plate_V = line.operating_V() if line is not None else None
@@ -271,7 +270,7 @@ class LoadLineTool:
             self.host.show_status_message(message)
         return True
 
-    def on_pick_hover(self, here: Point) -> None:
+    def on_pick_hover(self, here: ViewportPoint) -> None:
         """The pointer moved while picking: show where the point would go."""
         self._set_preview(self.snapped(here))
 
@@ -285,7 +284,7 @@ class LoadLineTool:
             self.preview = preview
             self.host.redraw_overlays()
 
-    def on_pick_click(self, here: Point) -> None:
+    def on_pick_click(self, here: ViewportPoint) -> None:
         """A click at viewport position `here` while picking: the operating point goes to the nearest point of the
         line."""
         plate_V = self.snapped(here)
@@ -295,7 +294,7 @@ class LoadLineTool:
         self.reset()
         self.set_operating_point(plate_V)
 
-    def set_operating_here(self, here: Point) -> None:
+    def set_operating_here(self, here: ViewportPoint) -> None:
         """Right-click menu: the operating point goes to the point of the line nearest to viewport position `here`."""
         plate_V = self.snapped(here)
         if plate_V is not None and not self._plate_V_too_low(plate_V):
@@ -475,7 +474,7 @@ class LoadLineTool:
         return STR.OPERATING_PARAM_RANGE.format(low=show(span.low), high=show(span.high))
 
     # ---- dragging the operating point (press-and-hold on its dot, see operating_drag.py)
-    def drag_to(self, here: Point) -> None:
+    def drag_to(self, here: ViewportPoint) -> None:
         """While the dot is dragged: it follows the pointer along the line, staying where the grid voltage is
         negative."""
         plate_V = self.snapped(here)

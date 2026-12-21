@@ -26,7 +26,7 @@ import math
 from dataclasses import dataclass, replace
 
 from .. import strings as STR
-from .aliases import DataRange, Directions, JsonDict, Point
+from .aliases import DataPoint, DataRange, Directions, FramePoint, ImagePoint, JsonDict
 from .display import Placement
 
 # Shortest allowed axis, as a fraction of the image width (X axis) or height (Y axis): short
@@ -130,30 +130,34 @@ class AxisCalibration:
         """Unit vectors of the X axis and of the Y axis (see axis_directions)."""
         return axis_directions(self.angle_deg)
 
-    def x_end(self) -> Point:
-        """The X reference point, (x, y) in image pixels."""
+    def origin(self) -> ImagePoint:
+        """The origin."""
+        return ImagePoint(x=self.origin_x_px, y=self.origin_y_px)
+
+    def x_end(self) -> ImagePoint:
+        """The X reference point."""
         (ux, uy), _ = self.directions()
-        return self.origin_x_px + self.x_len_px * ux, self.origin_y_px + self.x_len_px * uy
+        return ImagePoint(x=self.origin_x_px + self.x_len_px * ux, y=self.origin_y_px + self.x_len_px * uy)
 
-    def y_end(self) -> Point:
-        """The Y reference point, (x, y) in image pixels."""
+    def y_end(self) -> ImagePoint:
+        """The Y reference point."""
         _, (vx, vy) = self.directions()
-        return self.origin_x_px + self.y_len_px * vx, self.origin_y_px + self.y_len_px * vy
+        return ImagePoint(x=self.origin_x_px + self.y_len_px * vx, y=self.origin_y_px + self.y_len_px * vy)
 
-    def axis_points(self) -> dict[str, Point]:
-        """The three axis points by name ("origin", "x", "y"), each (x, y) in image pixels."""
-        return {"origin": (self.origin_x_px, self.origin_y_px),
+    def axis_points(self) -> dict[str, ImagePoint]:
+        """The three axis points by name ("origin", "x", "y")."""
+        return {"origin": self.origin(),
                 "x": self.x_end(),
                 "y": self.y_end()}
 
-    def corners(self) -> list[Point]:
-        """The four corners of the plot rectangle (origin, X end, far corner, Y end), (x, y) each."""
+    def corners(self) -> list[ImagePoint]:
+        """The four corners of the plot rectangle (origin, X end, far corner, Y end)."""
         (ux, uy), (vx, vy) = self.directions()
         fx = self.origin_x_px + self.x_len_px * ux + self.y_len_px * vx
         fy = self.origin_y_px + self.x_len_px * uy + self.y_len_px * vy
-        return [(self.origin_x_px, self.origin_y_px),
+        return [self.origin(),
                 self.x_end(),
-                (fx, fy),
+                ImagePoint(x=fx, y=fy),
                 self.y_end()]
 
     def data_range(self) -> DataRange:
@@ -167,48 +171,49 @@ class AxisCalibration:
                 y_high=y_hi)
 
     # data -> image pixels
-    def to_image(self, volts: float, ma: float) -> Point:
-        """Image position (x, y) of a data point."""
+    def to_image(self, point: DataPoint) -> ImagePoint:
+        """The image position of a data point."""
         (ux, uy), (vx, vy) = self.directions()
-        s = (volts - self.x0_V) / (self.x1_V - self.x0_V) * self.x_len_px  # distance along the X axis
-        t = (ma - self.y0_mA) / (self.y1_mA - self.y0_mA) * self.y_len_px  # distance along the Y axis
-        return self.origin_x_px + s * ux + t * vx, self.origin_y_px + s * uy + t * vy
+        s = (point.x - self.x0_V) / (self.x1_V - self.x0_V) * self.x_len_px  # distance along the X axis
+        t = (point.y - self.y0_mA) / (self.y1_mA - self.y0_mA) * self.y_len_px  # distance along the Y axis
+        return ImagePoint(x=self.origin_x_px + s * ux + t * vx, y=self.origin_y_px + s * uy + t * vy)
 
     # image pixels -> data (use these for any later point/line/curve tools)
-    def to_data(self, px: float, py: float) -> Point:
-        """Data point (volts, mA) at an image position."""
+    def to_data(self, point: ImagePoint) -> DataPoint:
+        """The data point at an image position."""
         (ux, uy), (vx, vy) = self.directions()
-        dx, dy = px - self.origin_x_px, py - self.origin_y_px
+        dx, dy = point.x - self.origin_x_px, point.y - self.origin_y_px
         s = dx * ux + dy * uy
         t = dx * vx + dy * vy
-        return (self.x0_V + s / self.x_len_px * (self.x1_V - self.x0_V),
-                self.y0_mA + t / self.y_len_px * (self.y1_mA - self.y0_mA))
+        return DataPoint(
+                x=self.x0_V + s / self.x_len_px * (self.x1_V - self.x0_V),
+                y=self.y0_mA + t / self.y_len_px * (self.y1_mA - self.y0_mA))
 
-    def contains(self, px: float, py: float) -> bool:
+    def contains(self, point: ImagePoint) -> bool:
         """True if the image position is inside the plot rectangle."""
         (ux, uy), (vx, vy) = self.directions()
-        dx, dy = px - self.origin_x_px, py - self.origin_y_px
+        dx, dy = point.x - self.origin_x_px, point.y - self.origin_y_px
         s = dx * ux + dy * uy
         t = dx * vx + dy * vy
         return 0 <= s <= self.x_len_px and min(0.0, self.y_len_px) <= t <= max(0.0, self.y_len_px)
 
-    # Moving a point. Each returns a changed copy. (x, y) is the new image position of the point.
-    def with_origin_at(self, x: float, y: float) -> AxisCalibration:
-        """The whole rectangle moved so that the origin is at (x, y) (angle and lengths stay)."""
-        return replace(self, origin_x_px=x, origin_y_px=y)
+    # Moving a point. Each returns a changed copy. `point` is the new image position of the point.
+    def with_origin_at(self, point: ImagePoint) -> AxisCalibration:
+        """The whole rectangle moved so that the origin is at `point` (angle and lengths stay)."""
+        return replace(self, origin_x_px=point.x, origin_y_px=point.y)
 
-    def with_x_end_at(self, x: float, y: float) -> AxisCalibration:
-        """The X reference point moved to (x, y): the angle and X length follow it, and the Y axis
+    def with_x_end_at(self, point: ImagePoint) -> AxisCalibration:
+        """The X reference point moved to `point`: the angle and X length follow it, and the Y axis
         turns with the X axis, keeping its length."""
         return replace(
                 self,
-                angle_deg=math.degrees(math.atan2(self.origin_y_px - y, x - self.origin_x_px)),
-                x_len_px=math.hypot(x - self.origin_x_px, y - self.origin_y_px))
+                angle_deg=math.degrees(math.atan2(self.origin_y_px - point.y, point.x - self.origin_x_px)),
+                x_len_px=math.hypot(point.x - self.origin_x_px, point.y - self.origin_y_px))
 
-    def with_y_end_at(self, x: float, y: float) -> AxisCalibration:
-        """The Y reference point moved to (x, y): the Y axis (and so the angle) and Y length follow
+    def with_y_end_at(self, point: ImagePoint) -> AxisCalibration:
+        """The Y reference point moved to `point`: the Y axis (and so the angle) and Y length follow
         it, and the X axis turns with the Y axis, keeping its length and its side."""
-        dx, dy = x - self.origin_x_px, y - self.origin_y_px
+        dx, dy = point.x - self.origin_x_px, point.y - self.origin_y_px
         length = math.hypot(dx, dy)
         if length < 1e-9:
             return self  # no direction; validate() or the caller's checks refuse the move
@@ -228,15 +233,14 @@ AXIS_POINT_NAMES = {
 
 
 def nearest_axis_point(
-        points: dict[str, Point],
-        x: float,
-        y: float,
-        radius: float) -> str | None:  # same units as the points
-    """Which of the named points ({name: (x, y)}, e.g. AxisCalibration.axis_points() in image pixels)
-    is nearest position (x, y), if one is within `radius` of it (the edge counts); else None."""
+        points: dict[str, FramePoint],
+        point: FramePoint,  # in the same frame as `points`
+        radius: float) -> str | None:  # in that frame's units
+    """Which of the named points (AxisCalibration.axis_points(), perhaps converted to another frame) is nearest
+    `point`, if one is within `radius` of it (the edge counts); else None."""
     best, best_distance = None, None
     for name, (px, py) in points.items():
-        distance = math.hypot(x - px, y - py)
+        distance = math.hypot(point.x - px, point.y - py)
         if distance <= radius and (best_distance is None or distance < best_distance):
             best, best_distance = name, distance
     return best
@@ -254,7 +258,7 @@ def axes_acceptable(
     except ValueError:
         return False
 
-    for x, y in ((axes.origin_x_px, axes.origin_y_px), axes.x_end(), axes.y_end()):
+    for x, y in axes.axis_points().values():
         if not (0 <= x <= width and 0 <= y <= height):
             return False
 

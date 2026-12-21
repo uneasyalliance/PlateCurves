@@ -28,6 +28,7 @@ from dataclasses import replace
 from qt_stubs import MSGS, FakeItem, FakeScene, FakeImage, PF, close  # noqa: F401
 
 import pcg.ui.tools.axis_tool as at
+from pcg.core.aliases import ImagePoint, ViewportPoint
 from pcg import strings as STR
 from pcg.core.axis_calibration import AxisCalibration as AC, axis_directions
 from pcg.core.document import Document
@@ -62,8 +63,8 @@ view = types.SimpleNamespace(
     animate_to=lambda **k: log.append(("zoom", k.get("x"), k.get("y"), k.get("magnification"))),
     viewport=lambda: types.SimpleNamespace(mapToGlobal=lambda p: ("global", p), mapFromGlobal=lambda pos: pos),
     mapFromScene=lambda pt: (pt.x(), pt.y()),
-    viewport_point=lambda x, y: (x, y),  # the viewport is the image, unzoomed
-    viewport_point_of_global=lambda pos: clicked[0],
+    viewport_point=lambda point: ViewportPoint(*point),  # the viewport is the image, unzoomed
+    viewport_point_of_global=lambda pos: ViewportPoint(*clicked[0]),
     mapToScene=lambda p: PF(*clicked[0]))
 clicked = [(0.0, 0.0)]
 scene = FakeScene()
@@ -180,7 +181,7 @@ fx, fy = cal.y_end()
 assert close(fx, sx) and close(fy, sy)
 (ux, uy), _ = cal.directions()
 assert close((fx - cal.origin_x_px) * ux + (fy - cal.origin_y_px) * uy, 0.0, tol=1e-6)  # exactly at right angles
-vv = cal.to_data(px=fx, py=fy)
+vv = cal.to_data(ImagePoint(x=fx, y=fy))
 assert close(vv[0], 0.0, tol=1e-6) and close(vv[1], 100.0)
 
 # clicking on the other side of the X axis gives a negative Y length
@@ -287,7 +288,7 @@ assert not tool.picking and ("status", STR.AXES_MSG_SELECT_CANCELLED) in log
 tool.image_line = lambda x, y, dx, dy: (x, y, dx, dy)
 start("x")
 tool.on_pick_hover(PF(345, 380))
-cand = level.with_x_end_at(345, 380)
+cand = level.with_x_end_at(ImagePoint(x=345, y=380))
 (ux, uy), (vx, vy) = cand.directions()
 guide, cross = tool.select_new.guide.line, tool.select_new.cross.line
 assert guide[:2] == (50, 400) and close(guide[2], vx) and close(guide[3], vy)
@@ -296,7 +297,7 @@ assert close(cross[2], ux) and close(cross[3], uy)
 assert log[-1] == ("blocked", False)
 start("y")  # moving Y: the mirror image
 tool.on_pick_hover(PF(40, 70))
-cand = level.with_y_end_at(40, 70)
+cand = level.with_y_end_at(ImagePoint(x=40, y=70))
 (ux, uy), (vx, vy) = cand.directions()
 guide, cross = tool.select_new.guide.line, tool.select_new.cross.line
 assert close(guide[2], ux) and close(guide[3], uy) and close(cross[2], vx) and close(cross[3], vy)

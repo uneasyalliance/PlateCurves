@@ -51,7 +51,7 @@ from PySide6.QtWidgets import (
         QLabel)
 
 from ..calc.gauge_geometry import StepKind
-from ..core.aliases import Anchor, Point
+from ..core.aliases import Anchor, ImagePoint, Point, ViewportPoint
 from .style import PICK_CURSOR_SIZE
 from .view_animation import ViewAnimator
 
@@ -183,24 +183,24 @@ class GraphView(QGraphicsView):
         """The part of the scene now shown in the view."""
         return self.mapToScene(self.viewport().rect()).boundingRect()
 
-    def global_point(self, x: float, y: float) -> QPoint:
-        """The screen position of the scene point (x, y)."""
-        return self.viewport().mapToGlobal(self.mapFromScene(QPointF(x, y)))
+    def global_point(self, point: ImagePoint) -> QPoint:
+        """The screen position of an image position."""
+        return self.viewport().mapToGlobal(self.mapFromScene(QPointF(*point)))
 
-    def viewport_point(self, x: float, y: float) -> Point:
-        """Where the scene point (x, y) is in the viewport, as (x, y) in viewport pixels."""
-        p = self.viewportTransform().map(QPointF(x, y))  # (not mapFromScene: that rounds to whole pixels, and the
-        return p.x(), p.y()  # gauge's half-pixel steps would be lost)
+    def viewport_point(self, point: ImagePoint) -> ViewportPoint:
+        """Where an image position is in the viewport."""
+        p = self.viewportTransform().map(QPointF(*point))  # (not mapFromScene: that rounds to whole pixels, and the
+        return ViewportPoint(x=p.x(), y=p.y())  # gauge's half-pixel steps would be lost)
 
-    def scene_point_of_global(self, global_pos: QPoint) -> Point:
-        """A screen position in scene coordinates (image pixels), as (x, y)."""
+    def scene_point_of_global(self, global_pos: QPoint) -> ImagePoint:
+        """A screen position as an image position."""
         p = self.mapToScene(self.viewport().mapFromGlobal(global_pos))
-        return p.x(), p.y()
+        return ImagePoint(x=p.x(), y=p.y())
 
-    def viewport_point_of_global(self, global_pos: QPoint) -> Point:
-        """A screen position in viewport pixels, as (x, y)."""
+    def viewport_point_of_global(self, global_pos: QPoint) -> ViewportPoint:
+        """A screen position as a viewport position."""
         p = self.viewport().mapFromGlobal(global_pos)
-        return p.x(), p.y()
+        return ViewportPoint(x=p.x(), y=p.y())
 
     def _crosshair_cursor(self) -> QCursor:
         """A large crosshair: a thin dark line with a light edge so it shows on any background.
@@ -255,7 +255,7 @@ class GraphView(QGraphicsView):
         """Current zoom relative to the original image size (1.0 = original pixels)."""
         return self.transform().m11()
 
-    def zoom_by(self, factor: float, pivot: Point | None = None) -> None:
+    def zoom_by(self, factor: float, pivot: ImagePoint | None = None) -> None:
         """Zoom by a factor. The zoom limits are ZOOM_MIN .. ZOOM_MAX times the baseline size.
         A step that crosses a limit is applied in full, but once a limit has been exceeded
         no further zooming in that direction is allowed. With a `pivot` (a scene point) that spot stays where it is on
@@ -413,7 +413,7 @@ class GraphView(QGraphicsView):
         dot_drag = self.operating_drag
         if left and not self._picking and dot_drag is not None:
             pos = event.position().toPoint()
-            if dot_drag.on_press((pos.x(), pos.y())):
+            if dot_drag.on_press(ViewportPoint(x=pos.x(), y=pos.y())):
                 self.pointer_exited.emit()  # hide the readout
                 event.accept()
                 return
@@ -421,7 +421,7 @@ class GraphView(QGraphicsView):
         drag = self.label_drag
         if left and not self._picking and drag is not None:
             pos = event.position().toPoint()
-            if drag.on_press(scene_pt=self.scene_pos(pos), viewport_pt=(pos.x(), pos.y())):
+            if drag.on_press(scene_pt=self.scene_pos(pos), viewport_pt=ViewportPoint(x=pos.x(), y=pos.y())):
                 self.pointer_exited.emit()  # hide the readout
                 event.accept()
                 return
@@ -442,9 +442,9 @@ class GraphView(QGraphicsView):
         """Take the keyboard focus (the arrow keys, Space and Enter of a grid tangent session need it here)."""
         self.setFocus(Qt.FocusReason.OtherFocusReason)
 
-    def scene_pos(self, viewport_pos: QPoint) -> Point:
+    def scene_pos(self, viewport_pos: QPoint) -> ImagePoint:
         p = self.mapToScene(viewport_pos)
-        return p.x(), p.y()
+        return ImagePoint(x=p.x(), y=p.y())
 
     def contextMenuEvent(self, event: QContextMenuEvent) -> None:
         drag = self.label_drag
@@ -467,13 +467,13 @@ class GraphView(QGraphicsView):
 
         dot_drag = self.operating_drag
         if dot_drag is not None and dot_drag.active:
-            if dot_drag.on_move((pos.x(), pos.y())):
+            if dot_drag.on_move(ViewportPoint(x=pos.x(), y=pos.y())):
                 event.accept()
                 return
 
         drag = self.label_drag
         if drag is not None and drag.active:
-            if drag.on_move(scene_pt=self.scene_pos(pos), viewport_pt=(pos.x(), pos.y())):
+            if drag.on_move(scene_pt=self.scene_pos(pos), viewport_pt=ViewportPoint(x=pos.x(), y=pos.y())):
                 event.accept()
                 return
 
@@ -490,7 +490,7 @@ class GraphView(QGraphicsView):
         dot_drag = self.operating_drag
         if event.button() == Qt.MouseButton.LeftButton and dot_drag is not None and dot_drag.active:
             release = event.position().toPoint()
-            dot_drag.on_release((release.x(), release.y()))
+            dot_drag.on_release(ViewportPoint(x=release.x(), y=release.y()))
             event.accept()
             return
 

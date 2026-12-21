@@ -29,6 +29,7 @@ from dataclasses import replace
 from helpers import limits
 
 import pcg.ui.overlay as ov
+from pcg.core.aliases import DataPoint
 from pcg.core.ac_load import AcLoad
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg import strings as STR
@@ -574,7 +575,7 @@ assert tuple(round(v, 6) for v in tick.a) == (-half, 0.0, half, 0.0), tick.a
 assert texts[0].transform.calls[1] == ("rotate", 0.0) and texts[0].transform.calls[0][1] == ov.GRID_LABEL_GAP
 assert texts[0].transform.calls[0][2] == 0.0
 assert texts[0].transform.calls[2] == ("translate", 0.0, -5.0)  # (the text starts at its left edge, centered)
-x0, y0 = level.to_image(volts=100.0, ma=5.0)
+x0, y0 = level.to_image(DataPoint(x=100.0, y=5.0))
 assert texts[0].pos == (round(x0 + half, 2), round(y0, 2))  # (at the tangent's end, in image pixels)
 # a tangent with a slope is drawn along it
 (ux, uy) = tangent_direction(level, 0.5)
@@ -603,7 +604,7 @@ inner, outer = ov.GAUGE_GAP / 2, 100.0
 want = sorted(
     tuple(round(v, 3) for v in (k * inner * c, k * inner * s, k * outer * c, k * outer * s)) for k in (-1.0, 1.0))
 assert ends == want, (ends, want)
-assert all(arm.pos == tuple(round(v, 2) for v in level.to_image(volts=150.0, ma=5.0)) for arm in arms)
+assert all(arm.pos == tuple(round(v, 2) for v in level.to_image(DataPoint(x=150.0, y=5.0))) for arm in arms)
 assert [arm.pen[0] for arm in arms] == ["pen", "pen"], "an adjusted gauge is solid"
 guess, _ = ticks_and_labels(doc, gauge=Gauge(center_plate_V=150.0, theta=-30.0, length=200.0, adjusted=False))
 assert [arm.pen for arm in guess] == [("dashed pen", ov.GAUGE_WIDTH, ov.EVEN_DASH)] * 2, [arm.pen for arm in guess]
@@ -618,7 +619,7 @@ flat.grid_labels_visible = False
 grid_ticks, texts = ticks_and_labels(doc)
 slope = 0.3  # (halfway between the two tangents' slopes)
 ux, uy = tangent_direction(level, slope)
-middle = [t for t in grid_ticks if t.pos == tuple(round(v, 2) for v in level.to_image(volts=150.0, ma=5.0))]
+middle = [t for t in grid_ticks if t.pos == tuple(round(v, 2) for v in level.to_image(DataPoint(x=150.0, y=5.0)))]
 assert len(grid_ticks) == 3 and len(middle) == 1 and texts == [], (len(grid_ticks), len(middle))
 assert middle[0].pen == ("dashed pen", ov.LOAD_LINE_WIDTH, ov.EVEN_DASH), middle[0].pen  # (equal dashes and gaps)
 assert ov.EVEN_DASH[0] == ov.EVEN_DASH[1] and [t.pen[0] for t in grid_ticks if t is not middle[0]] == ["pen", "pen"]

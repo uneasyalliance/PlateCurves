@@ -42,7 +42,7 @@ from PySide6.QtWidgets import (
         QMessageBox)
 
 from ... import strings as STR
-from ...core.aliases import Anchor, Point
+from ...core.aliases import Anchor, ImagePoint, ViewportPoint
 from ...core.axis_calibration import (
         AXIS_POINT_NAMES,
         MIN_AXIS_FRACTION,
@@ -374,7 +374,7 @@ class SelectNewTool:
         move = {"origin": original.with_origin_at,
                 "x": original.with_x_end_at,
                 "y": original.with_y_end_at}[which]
-        return move(pt.x(), pt.y())
+        return move(ImagePoint(x=pt.x(), y=pt.y()))
 
     def _acceptable(self, candidate: AxisCalibration) -> bool:
         image = self.owner.host.image
@@ -563,16 +563,15 @@ class AxisTool:
         x, y = a.axis_points()[which]
         return QPointF(x, y)
 
-    def _point_at(self, here: Point) -> str | None:
+    def _point_at(self, here: ViewportPoint) -> str | None:
         """Which axis point (if any) the viewport position `here` ((x, y) in pixels) is on: within the
         radius of the blue circle shown at a point (NEAR_RADIUS screen pixels, whatever the zoom)."""
         axes = self.host.doc.axes
         assert axes is not None
-        points = {name: self.view.viewport_point(x, y) for name, (x, y) in axes.axis_points().items()}
+        points = {name: self.view.viewport_point(point) for name, point in axes.axis_points().items()}
         return nearest_axis_point(
                 points=points,
-                x=here[0],
-                y=here[1],
+                point=here,
                 radius=NEAR_RADIUS)
 
     # --------------------------------------------- Editing the axes (right-click menu)
@@ -670,6 +669,6 @@ class AxisTool:
         When picking, or without axes, the circle is taken away."""
         host = self.host
         if self._active is None and host.doc.axes is not None and host.image is not None:
-            self.set_near(self._point_at(self.view.viewport_point(scene_pt.x(), scene_pt.y())))
+            self.set_near(self._point_at(self.view.viewport_point(ImagePoint(x=scene_pt.x(), y=scene_pt.y()))))
         else:
             self.set_near(None)

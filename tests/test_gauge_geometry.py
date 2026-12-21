@@ -25,6 +25,7 @@ import math
 from helpers import Checks
 
 import pcg.calc.gauge_geometry as gg
+from pcg.core.aliases import DataPoint
 from pcg.core.axis_calibration import AxisCalibration as AC
 
 check = Checks()
@@ -39,8 +40,8 @@ CALIBRATIONS = {
 
 def picture_angle(axes, slope):
     """The angle of a line of this slope, found by mapping two data points to the picture."""
-    x0, y0 = axes.to_image(volts=100.0, ma=20.0)
-    x1, y1 = axes.to_image(volts=110.0, ma=20.0 + 10.0 * slope)
+    x0, y0 = axes.to_image(DataPoint(x=100.0, y=20.0))
+    x1, y1 = axes.to_image(DataPoint(x=110.0, y=20.0 + 10.0 * slope))
     return gg.normalize(math.degrees(math.atan2(y1 - y0, x1 - x0)))
 
 

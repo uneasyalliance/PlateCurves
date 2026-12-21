@@ -29,8 +29,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   the approved keeps: `message=` for `AxisTool.cancel()` and `commit()`, `step=` for
   `_show_expected_point`, `key=` for `keyboard_help_rows`. Qt/library calls stay positional
   (so `GraphView(self.scene)`). These calls stay positional too, because names add nothing to them: interchangeable
-  parameters (`parallel(ra_kohm, rl_kohm)`); a lone point given as two coordinates whose arguments name x and y
-  (`viewport_point(pt.x(), pt.y())`); a number with a `UNIT_` constant (`STR.scaled(v, STR.UNIT_VOLT)`, also `given`,
+  parameters (`parallel(ra_kohm, rl_kohm)`); a number with a `UNIT_` constant (`STR.scaled(v, STR.UNIT_VOLT)`, also `given`,
   `both_units`, `quantity`); a `MenuEntry`'s text and slot (its other fields stay named: `enabled=`, `checked=`,
   `items=`); `_explained(STR.READOUT_INFO_..., numbers)`; `_optional(value, formatter)`; `Key(Part.X, limit.key)`
   and `Row(node, depth)`.
@@ -91,7 +90,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
     the nested functions use are declared after them (they are looked up when the function
     is called). `tests/test_nested_first.py` checks this on `pcg/`.
 - **Type hints** on every function in `pcg/` (parameters and return, `-> None` included; `mypy.ini` enforces it), in the
-  `X | None` style (not `Optional`; ruff `UP007` / `UP045` enforce it). Shared shapes are in `pcg/core/aliases.py`: the aliases `Point`, `Anchor`, `JsonDict` and the `NamedTuple`s `Rect`, `Line`, `Segment`, `Directions`, `DataRange`. A group of values that travels together (a popup's answer, a loaded file, a table row's labels) is a `NamedTuple` defined next to the code that makes it, not a bare tuple. Qt-facing modules
+  `X | None` style (not `Optional`; ruff `UP007` / `UP045` enforce it). Shared shapes are in `pcg/core/aliases.py`: the aliases `Point` (a vector, size or offset, not a position), `Anchor`, `JsonDict`, the position types `ImagePoint`, `ViewportPoint`, `DataPoint` (the coordinate frames, see `.claude/docs/architecture.md`: a position is always one of them, and a function takes and returns the frame it works in, so mypy refuses a mix-up), and the `NamedTuple`s `Rect`, `Line`, `Segment` (generic: `Segment[ImagePoint]`), `Directions`, `DataRange`. A group of values that travels together (a popup's answer, a loaded file, a table row's labels) is a `NamedTuple` defined next to the code that makes it, not a bare tuple. Qt-facing modules
   use `from __future__ import annotations` and import `MainWindow` / `GraphView` only under `TYPE_CHECKING`. An
   attribute that starts as `None` is declared (`self.step: int | None = None`); where code relies on a value being
   set, use a local `assert x is not None` rather than a cast.

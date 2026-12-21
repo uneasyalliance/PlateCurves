@@ -33,6 +33,7 @@ from helpers import Checks
 from qt_stubs import FakeImage
 
 import pcg.ui.tools.load_line_tool as llt
+from pcg.core.aliases import ViewportPoint
 from pcg import strings as STR
 from pcg.calc.swing_limits import Limit, bounds, dynamic_line, grid_at, maximum_swing_plate_V, swing_limits
 from pcg.core.ac_load import AcLoad, plate_load_kohm, rac_kohm
@@ -259,7 +260,7 @@ check(validate_document(data, GRAPH_FILE) == [STR.FILE_AC_NO_LOAD_CURRENT], "a c
 
 def make_host(**doc_kw):
     h = types.SimpleNamespace(doc=Document(axes=cal, **doc_kw), status=[], scene=None, redraws=0)
-    h.view = types.SimpleNamespace(set_picking=lambda on, small_cursor=False: None, viewport_point=lambda x, y: (x, y),
+    h.view = types.SimpleNamespace(set_picking=lambda on, small_cursor=False: None, viewport_point=lambda point: ViewportPoint(*point),
                                    focus_view=lambda: None)
     h.overlay = types.SimpleNamespace(label_at=lambda pt: None)
     h.show_status_message = h.status.append

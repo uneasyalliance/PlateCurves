@@ -36,7 +36,7 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtWidgets import QApplication
 
-from ...core.aliases import Point
+from ...core.aliases import ViewportPoint
 from .label_drag import DragState, Timer, qt_timer
 
 if TYPE_CHECKING:
@@ -53,7 +53,7 @@ class OperatingDrag:
         self.state = DragState.IDLE
         self._drag_distance = drag_distance
         self._timer = make_timer(self._held)
-        self._pressed_in_viewport: Point = (0.0, 0.0)
+        self._pressed_in_viewport = ViewportPoint(x=0.0, y=0.0)
 
     @property
     def active(self) -> bool:
@@ -61,7 +61,7 @@ class OperatingDrag:
         return self.state is not DragState.IDLE
 
     # ---- the mouse
-    def on_press(self, viewport_pt: Point) -> bool:
+    def on_press(self, viewport_pt: ViewportPoint) -> bool:
         host = self.host
         if self.active:
             return True  # (a second button pressed meanwhile)
@@ -74,7 +74,7 @@ class OperatingDrag:
         self._timer.start()
         return True
 
-    def on_move(self, viewport_pt: Point) -> bool:
+    def on_move(self, viewport_pt: ViewportPoint) -> bool:
         if self.state is DragState.PENDING:
             moved = max(
                     abs(viewport_pt[0] - self._pressed_in_viewport[0]),
@@ -93,7 +93,7 @@ class OperatingDrag:
 
         return False
 
-    def on_release(self, viewport_pt: Point) -> bool:
+    def on_release(self, viewport_pt: ViewportPoint) -> bool:
         state = self.state
         if state is DragState.IDLE:
             return False

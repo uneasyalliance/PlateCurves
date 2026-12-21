@@ -46,6 +46,7 @@ def _qt_message(kind, context, message):
 qInstallMessageHandler(_qt_message)
 
 import pcg.ui.tools.axis_tool as axis_tool  # noqa: E402
+from pcg.core.aliases import DataPoint, ImagePoint
 from pcg import strings as STR  # noqa: E402
 DC_GRID_ADD = STR.MENU_GRID_ADD.format(kind=STR.LINE_KIND_DC)
 DC_GRID_MARK = STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_DC)
@@ -353,8 +354,7 @@ print("define axes: ok")
 
 # ================================================================ hover circle and the right-click menu
 before = circles(win)
-origin_vp = win.view.viewport_point(a.origin_x_px,
-        a.origin_y_px)  # on the screen, the blue circle has a radius of 24.5 pixels
+origin_vp = win.view.viewport_point(a.origin())  # on the screen, the blue circle has a radius of 24.5 pixels
 win.mode.axis_tool.update_near(win.view.mapToScene(round(origin_vp[0]) + 20, round(origin_vp[1])))
 assert win.mode.axis_tool.near_point == "origin" and circles(win) == before + 1
 win.mode.axis_tool.update_near(win.view.mapToScene(round(origin_vp[0]) + 30, round(origin_vp[1])))
@@ -506,7 +506,7 @@ label_names.set_shown(win.doc, limit_label("voltage"), False)  # hide the label 
 win.redraw_overlays()
 assert STR.LIMIT_TAG_VOLTAGE.format(volts=STR.volts(150)) not in label_texts(win) and VOLTAGE.visible(win.doc)
 ax = win.doc.axes
-line_x, line_y = ax.to_image(volts=150.0, ma=(ax.y0_mA + ax.y1_mA) / 2)
+line_x, line_y = ax.to_image(DataPoint(x=150.0, y=(ax.y0_mA + ax.y1_mA) / 2))
 on_line = global_of(win, line_x, line_y)
 win._show_context_menu(on_line)
 assert menus_seen[-1] == [limit_text("remove", "voltage"), STR.VISIBILITY_MENU], menus_seen[-1]
@@ -815,7 +815,7 @@ win2.save_as()
 assert os.path.isfile(graph_path) and "g.pcg" in win2.windowTitle()
 
 # the right-click menu near the load line is the load line's
-on_line = a2.to_image(volts=250, ma=25)
+on_line = a2.to_image(DataPoint(x=250, y=25))
 near_line = win2.view.viewport().mapToGlobal(win2.view.mapFromScene(QPointF(*on_line)))
 win2._show_context_menu(near_line)
 assert menus_seen[-1] == [
@@ -900,7 +900,7 @@ print("warnings: ok")
 assert win2.side_panel.prompt() == ""  # (the prompt went when the point was set)
 assert win2.view.geometry().right() < win2.side_panel.geometry().left()  # the panel is right of the graph
 assert not any(i.text().startswith("Vp") for i in win2.scene.items() if isinstance(i, QGraphicsSimpleTextItem))
-readout = win2.mode.hover(QPointF(*a2.to_image(volts=operating, ma=line2.current_at(operating))))
+readout = win2.mode.hover(QPointF(*a2.to_image(DataPoint(x=operating, y=line2.current_at(operating)))))
 assert readout.startswith("Operating point:\n" + line2.text(operating))
 win2.mode.hover(QPointF(*on_line))
 win2.set_operating_point_by_parameters()  # (no grid tangents: nothing happens)
@@ -1046,7 +1046,7 @@ def fake_anyway(parent, title, message, anyway, keep):
 grid_tool.ask_anyway = fake_anyway
 axes = win3.doc.axes
 spots = sorted(line.volts_at_fraction(axes=axes, fraction=f) for f in (0.25, 0.75))
-spot_xy = [axes.to_image(volts=v, ma=line.current_at(v)) for v in spots]
+spot_xy = [axes.to_image(DataPoint(x=v, y=line.current_at(v))) for v in spots]
 
 
 def accept_at(win, x, y):
@@ -1199,7 +1199,7 @@ for label in panel.findChildren(QLabel):  # (the texts fit here too)
     assert label.heightForWidth(label.width()) <= label.height(), (label.text(), label.height())
 midway = line.volts_at_fraction(axes=axes, fraction=0.45)
 assert midway is not None
-accept_at(win3, *axes.to_image(volts=midway, ma=line.current_at(midway)))
+accept_at(win3, *axes.to_image(DataPoint(x=midway, y=line.current_at(midway))))
 assert win3.mode.grid_tool.session is None and not panel.isVisible()
 # (the click is on a whole pixel of the fitted view, so the new place is only near the one aimed at)
 assert abs(line.grid_tangents[0].plate_V - midway) < 0.02 * abs(axes.x1_V - axes.x0_V)
@@ -1320,7 +1320,7 @@ spot = (picture.left() + picture.width() * 0.3, picture.top() + picture.height()
 win4.view.scale(6.0, 6.0)  # zoomed in so the picture overflows the view: a small picture is centered, not scrolled
 win4.view.centerOn(_QPointF(*spot))
 before = win4.view.viewportTransform().map(_QPointF(*spot))
-win4.view.zoom_by(1.25, pivot=spot)
+win4.view.zoom_by(1.25, pivot=ImagePoint(*spot))
 after = win4.view.viewportTransform().map(_QPointF(*spot))
 moved = abs(after.x() - before.x()), abs(after.y() - before.y())
 assert max(moved) < 1.5, (before, after, win4.view.viewport().size(), picture)

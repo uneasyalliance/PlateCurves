@@ -29,6 +29,7 @@ from qt_stubs import PF, FakeImage  # noqa: F401  (installs the fake PySide6)
 
 from helpers import Checks, AC_GRID_ADD, AC_GRID_MARK, DC_GRID_ADD, REMOVE_AC_LINE
 
+from pcg.core.aliases import DataPoint, ImagePoint, ViewportPoint
 from pcg import strings as STR
 import pcg.ui.tools.grid_tool as gt
 from pcg.ui.dialogs import NumbersAnswer
@@ -83,7 +84,7 @@ class Panel:
 
 def at(volts):
     """The viewport position of the load line (Ra = 2 k, B+ = 300 V) at this plate voltage."""
-    return cal.to_image(volts=volts, ma=(300.0 - volts) / 2.0)
+    return cal.to_image(DataPoint(x=volts, y=(300.0 - volts) / 2.0))
 
 
 def make(points=(), labels_shown=True, operating=None, ac_points=None):
@@ -99,8 +100,8 @@ def make(points=(), labels_shown=True, operating=None, ac_points=None):
     h.view = types.SimpleNamespace(
         set_picking=lambda on, arrow_cursor=False: h.log.append(("picking", on, arrow_cursor)),
         focus_view=lambda: h.log.append(("focus",)),
-        viewport_point=lambda x, y: (x, y), viewport_point_of_global=lambda pos: pos,
-        scene_point_of_global=lambda pos: pos, global_point=lambda x, y: (x, y),
+        viewport_point=lambda point: ViewportPoint(*point), viewport_point_of_global=lambda pos: ViewportPoint(*pos),
+        scene_point_of_global=lambda pos: ImagePoint(*pos), global_point=lambda point: tuple(point),
         visible_scene_rect=lambda: Rect(40.0),
         viewport_extent=lambda: (600.0, 400.0),
         animate_to=lambda x, y, bounds, magnification: h.log.append(("zoom", round(x, 1), round(y, 1), magnification)))
@@ -198,7 +199,7 @@ def grid(h):
 
 def at_ac(volts):
     """The viewport position of the AC load line (through the operating point at 150 V, 75 mA, slope -1 mA/V)."""
-    return cal.to_image(volts=volts, ma=225.0 - volts)
+    return cal.to_image(DataPoint(x=volts, y=225.0 - volts))
 
 
 def slide_ac(h, volts):

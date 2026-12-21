@@ -19,9 +19,37 @@
 #
 
 """Type aliases shared by the modules."""
-from typing import Any, Literal, NamedTuple
+from typing import Any, Generic, Literal, NamedTuple, TypeVar
 
-Point = tuple[float, float]  # (x, y)
+Point = tuple[float, float]  # (x, y): a vector, a size or an offset; a position is one of the three frame types below
+
+
+# The frames a position can be in. They are told apart by type, so that mypy refuses a position given in the wrong
+# frame; each frame has its own conversions (`AxisCalibration.to_image` / `to_data`, `GraphView.viewport_point`, ...).
+class ImagePoint(NamedTuple):
+    """A position in image pixels: the pixels of the loaded scan, x to the right and y down from its top left
+    corner (pixel i spans i..i+1). These are also the scene's coordinates, and the frame the axis points are saved
+    in. It does not change with the zoom or pan."""
+    x: float
+    y: float
+
+
+class ViewportPoint(NamedTuple):
+    """A position in viewport pixels: the pixels of the graph view's drawing area (its top left corner is (0, 0)),
+    as it is now zoomed and panned. The pointer, the sizes measured in pixels (hit distances, minimum spacing) and
+    the gauge's steps are in this frame. Not rounded to whole pixels."""
+    x: float
+    y: float
+
+
+class DataPoint(NamedTuple):
+    """A position in the graph's data units: `x` along its X axis, `y` along its Y axis (now plate volts and plate
+    milliamps), as read off the calibrated axes. `AxisCalibration` converts it to and from image pixels."""
+    x: float
+    y: float
+
+
+FramePoint = TypeVar("FramePoint", ImagePoint, ViewportPoint, DataPoint)  # one of the frames, the same one throughout
 
 
 class Rect(NamedTuple):
@@ -40,10 +68,10 @@ class Line(NamedTuple):
     y2: float
 
 
-class Segment(NamedTuple):
-    """A straight piece between two points."""
-    start: Point
-    end: Point
+class Segment(NamedTuple, Generic[FramePoint]):
+    """A straight piece between two points of the same frame, `Segment[ImagePoint]` for example."""
+    start: FramePoint
+    end: FramePoint
 
 
 class Directions(NamedTuple):

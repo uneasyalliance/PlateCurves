@@ -32,7 +32,7 @@ from PySide6.QtCore import (
         QVariantAnimation)
 from PySide6.QtGui import QTransform
 
-from ..core.aliases import Anchor
+from ..core.aliases import Anchor, ImagePoint
 from ..core.geometry import anchored_center, blend_view
 
 if TYPE_CHECKING:
@@ -89,7 +89,7 @@ class ViewAnimator:
         fit = min(size.width() / bounds.width(), size.height() / bounds.height())
         start_scale = view.zoom_scale()
         start_center = view.mapToScene(view.viewport().rect().center())
-        start = (start_center.x(), start_center.y())
+        start = ImagePoint(x=start_center.x(), y=start_center.y())
         assert magnification > 0  # RI#21: the callers zoom by fixed factors above zero
         end_scale = fit * magnification
         end_x = anchored_center(
@@ -102,7 +102,7 @@ class ViewAnimator:
                 high=bounds.bottom(),
                 half=size.height() / 2 / end_scale,
                 where=y)
-        end = (end_x, end_y)
+        end = ImagePoint(x=end_x, y=end_y)
 
         animation = QVariantAnimation(view)
         animation.setStartValue(0.0)

@@ -33,6 +33,7 @@ from helpers import Checks
 from qt_stubs import FakeImage
 
 import pcg.ui.tools.load_line_tool as llt
+from pcg.core.aliases import ViewportPoint
 from pcg import strings as STR
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.document import Document
@@ -287,7 +288,7 @@ check(validate_document(data, GRAPH_FILE) == [], "absent: none")
 # ---- the command, with a fake host
 def make_host(**doc_kw):
     h = types.SimpleNamespace(doc=Document(axes=cal, **doc_kw), status=[], scene=None, redraws=0)
-    h.view = types.SimpleNamespace(set_picking=lambda on, small_cursor=False: None, viewport_point=lambda x, y: (x, y),
+    h.view = types.SimpleNamespace(set_picking=lambda on, small_cursor=False: None, viewport_point=lambda point: ViewportPoint(*point),
                                    focus_view=lambda: None)
     h.overlay = types.SimpleNamespace(label_at=lambda pt: None)
     h.show_status_message = h.status.append

@@ -8,7 +8,7 @@
   positive); `x_len_px` (> 0, origin to X reference point); `y_len_px` (signed, origin to Y reference
   point along the Y axis = X axis turned 90 degrees counterclockwise; negative = other side);
   and the data values `x0_V, y0_mA` (at the origin), `x1_V` (at the X point), `y1_mA` (at the Y point).
-- All later calculations go through `to_image(volts, ma)` and `to_data(px, py)` (plus `corners`,
+- All later calculations go through `to_image(DataPoint)` and `to_data(ImagePoint)` (plus `corners`,
   `data_range`, `contains`). Load line and power curve are stored in data units and follow the
   calibration. Clipping to the plot is done with a polygon of the four corners, and in data units
   where the visible part of a line is needed.

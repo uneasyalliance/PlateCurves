@@ -98,6 +98,7 @@ for file, path in python_files():
 # identifier-like name has to be added here on purpose.
 WHOLE_FILES = {"style.py", "shortcuts.py"}  # colors and key codes
 EXCEPTIONS = {
+    "aliases.py": {"FramePoint"},  # (the name of a type variable)
     "dialogs.py": {"color: #b00020;"},
     "file_validation.py": {
         "axes x_title", "axes y_title", "load_line label", " label", ": visible", ": border",

@@ -28,6 +28,7 @@ from helpers import Checks, AC_LABEL_NAME, LINE_REMOVED_AC
 from qt_stubs import FakeImage
 
 import pcg.ui.tools.load_line_tool as llt
+from pcg.core.aliases import ViewportPoint
 from pcg.core.graph_type import GraphType
 from pcg import strings as STR
 from pcg.core.ac_load import AcLoad, plate_load_kohm, rac_kohm, swing
@@ -230,7 +231,7 @@ S = ModeId
 
 def make_host(**doc_kw):
     h = types.SimpleNamespace(doc=Document(axes=cal, **doc_kw), status=[], scene=None, redraws=0)
-    h.view = types.SimpleNamespace(set_picking=lambda on, small_cursor=False: None, viewport_point=lambda x, y: (x, y),
+    h.view = types.SimpleNamespace(set_picking=lambda on, small_cursor=False: None, viewport_point=lambda point: ViewportPoint(*point),
                                    focus_view=lambda: None)
     h.overlay = types.SimpleNamespace(label_at=lambda pt: None)
     h.show_status_message = h.status.append

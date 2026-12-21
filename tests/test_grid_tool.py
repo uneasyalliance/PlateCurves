@@ -28,6 +28,7 @@ from qt_stubs import PF, FakeImage  # noqa: F401  (installs the fake PySide6)
 
 from helpers import Checks, DC_GRID_ADD, DC_GRID_MARK
 
+from pcg.core.aliases import DataPoint, ImagePoint, ViewportPoint
 from pcg import strings as STR
 from pcg.calc.grid_geometry import tangent_direction, tangent_length
 import pcg.calc.gauge_geometry as gg
@@ -82,7 +83,7 @@ class Panel:
 
 def at(volts):
     """The viewport position of the load line (Ra = 2 k, B+ = 300 V) at this plate voltage."""
-    return cal.to_image(volts=volts, ma=(300.0 - volts) / 2.0)
+    return cal.to_image(DataPoint(x=volts, y=(300.0 - volts) / 2.0))
 
 
 def volts_for(pixels):
@@ -103,8 +104,8 @@ def make(points=(), labels_shown=True, operating=None):
     h.view = types.SimpleNamespace(
         set_picking=lambda on, arrow_cursor=False: h.log.append(("picking", on, arrow_cursor)),
         focus_view=lambda: h.log.append(("focus",)),
-        viewport_point=lambda x, y: (x, y), viewport_point_of_global=lambda pos: pos,
-        scene_point_of_global=lambda pos: pos, global_point=lambda x, y: (x, y),
+        viewport_point=lambda point: ViewportPoint(*point), viewport_point_of_global=lambda pos: ViewportPoint(*pos),
+        scene_point_of_global=lambda pos: ImagePoint(*pos), global_point=lambda point: tuple(point),
         visible_scene_rect=lambda: Rect(40.0),
         viewport_extent=lambda: (600.0, 400.0),
         animate_to=lambda x, y, bounds, magnification: h.log.append(("zoom", round(x, 1), round(y, 1), magnification)))
@@ -228,7 +229,7 @@ check(grid(h) == [(-1.0, 150.0), (-2.0, 200.0)] and h.panels[0].count == 2, f"tw
 check(asked[0][0] == "" and asked[1][0] == "", "no suggestion for the first two")
 check(asked[0][2] == STR.GRID_DONE_SELECTING == asked[1][2], "the Done button, from the first point on")
 check(asked[0][5] == STR.GRID_POPUP_TITLE, "the title")
-check(asked[0][4] == 24 and asked[0][3] == cal.to_image(volts=150.0, ma=75.0), "popup near the point")
+check(asked[0][4] == 24 and asked[0][3] == cal.to_image(DataPoint(x=150.0, y=75.0)), "popup near the point")
 check(not any(e[0] == "zoom" for e in h.log if isinstance(e, tuple)), "the view doesn't move after a point")
 click(h, 250.0)
 check(asked[2][0] == "-3", f"the step is continued: {asked[2][0]!r}")
@@ -491,8 +492,7 @@ check(h.mode.zoom_pivot() is None, "no pivot when idle: the menu zoom uses the p
 tool.start_adjust(tan(tool, 1))
 check(h.mode.grid_gauge().center_plate_V == base_points_center(h, 1), "a move starts at the point")
 pivot = h.mode.zoom_pivot()
-check(pivot is not None and pivot == h.doc.axes.to_image(
-        volts=tool.session.center, ma=h.doc.load_line.current_at(tool.session.center)), "menu zoom pivots on the pin")
+check(pivot is not None and pivot == h.doc.axes.to_image(DataPoint(x=tool.session.center, y=h.doc.load_line.current_at(tool.session.center))), "menu zoom pivots on the pin")
 redraws = h.redraws
 h.mode.hover(PF(*at(170.0)))
 check(abs(h.mode.grid_gauge().center_plate_V - 150.0) < 0.01 and h.redraws == redraws, "no engage key: no effect")
@@ -756,8 +756,8 @@ check(len(grid(h)) == 1, "(nothing else happened)")
 # the pin starts a rough guess to the right of the last point
 h, tool = start()
 low, high = 100.0, 300.0
-ppv = math.hypot(*(a - b for a, b in zip(cal.to_image(volts=high, ma=(300 - high) / 2),
-                                         cal.to_image(volts=low, ma=(300 - low) / 2)))) / (high - low)
+ppv = math.hypot(*(a - b for a, b in zip(cal.to_image(DataPoint(x=high, y=(300 - high) / 2)),
+                                         cal.to_image(DataPoint(x=low, y=(300 - low) / 2))))) / (high - low)
 least = gt.MIN_GAP_PIXELS / ppv
 answers[:] = [(-1.0, False), (-2.0, False), (-3.0, False), (-4.0, False)]
 click(h, 150.0)

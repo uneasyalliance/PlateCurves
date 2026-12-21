@@ -27,6 +27,7 @@ from qt_stubs import FakeImage, PF
 from helpers import (
     AC_GRID_ADD, AC_GRID_MARK, DC_GRID_ADD, DC_GRID_MARK, LINE_REMOVED_DC, REMOVE_AC_LINE, REMOVE_DC_LINE)
 import pcg.ui.tools.load_line_tool as llt
+from pcg.core.aliases import DataPoint, ImagePoint, ViewportPoint
 from pcg.ui.dialogs import OneOfAnswer
 from pcg import strings as STR
 from pcg.core.ac_load import AcLoad
@@ -46,9 +47,9 @@ def make_host(mode_id=S.GRAPH, axes=cal, **doc_kw):
     h = types.SimpleNamespace(doc=Document(axes=axes, **doc_kw), status=[], scene=None, picking_calls=[], redraws=0)
     h.view = types.SimpleNamespace(
         set_picking=lambda on, small_cursor=False: h.picking_calls.append((on, small_cursor)),
-        viewport_point=lambda x, y: (x, y), viewport_point_of_global=lambda pos: pos,
+        viewport_point=lambda point: ViewportPoint(*point), viewport_point_of_global=lambda pos: ViewportPoint(*pos),
         focus_view=lambda: None,
-        scene_point_of_global=lambda pos: pos)  # the viewport is the image
+        scene_point_of_global=lambda pos: ImagePoint(*pos))  # the viewport is the image
     h.label_under = None  # the label the pointer is on
     h.overlay = types.SimpleNamespace(label_at=lambda pt: h.label_under)
     h.prompts = []  # what the instructions section shows over time ("" = nothing)
@@ -182,7 +183,7 @@ mode.on_click(PF(60, 60))  # not picking: a click does nothing
 assert h.doc.load_line.operating_point_plate_V == point
 
 # the readout while the pointer is on the dot; the dot is on the line, so the line is highlighted too
-dot = h.view.viewport_point(*cal.to_image(volts=point, ma=res.current_at(point)))
+dot = h.view.viewport_point(cal.to_image(DataPoint(x=point, y=res.current_at(point))))
 readout = "Operating point:\n" + res.text(point)
 assert pointer(h, dot[0] + 2, dot[1]) == readout
 assert pointer(h, dot[0] + 20, dot[1] + 20) != readout
@@ -391,7 +392,7 @@ assert tool.picking and line.operating_point_plate_V == 150.0 and len(notices) =
 tool.on_pick_click((180.0, 0.0))
 assert not tool.picking and line.operating_point_plate_V == 180.0
 
-assert h.mode.can_drag_operating(h.view.viewport_point(*h.doc.axes.to_image(volts=180.0, ma=60.0)))
+assert h.mode.can_drag_operating(h.view.viewport_point(h.doc.axes.to_image(DataPoint(x=180.0, y=60.0))))
 tool.drag_to((100.0, 0.0))  # dragged past the 0 V place: stops just past it
 assert abs(h.mode.operating_preview() - 120.1) < 1e-9, h.mode.operating_preview()
 tool.drag_to((160.0, 0.0))
@@ -474,7 +475,7 @@ tool.set_operating_point(150.0)
 assert line.operating_point_plate_V is None and line.operating_V() == bias, "a chosen point is refused"
 assert h.mode.can_drag_operating((0.0, 0.0)) is False
 assert STR.MENU_OPERATING_SET not in [e.text for e in h.mode.context_menu_entries(h.view.viewport_point(
-        *cal.to_image(volts=200.0, ma=line.current_at(200.0)))) if e]
+        cal.to_image(DataPoint(x=200.0, y=line.current_at(200.0))))) if e]
 assert h.mode.operating_preview() is None
 line.grid_tangents[0] = GridTangent(grid_V=-3.0, plate_V=100.0, slope_mA_per_V=0.1)
 assert line.operating_V() != bias, "the point follows the tangents"

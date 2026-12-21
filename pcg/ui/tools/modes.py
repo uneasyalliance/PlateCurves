@@ -49,7 +49,7 @@ from ...core.free_label import FreeLabel
 from ...core.electrical_limits import ELECTRICAL_LIMITS, ElectricalLimit
 from ... import strings as STR
 from ...core import labels, operating_params
-from ...core.aliases import Point
+from ...core.aliases import ImagePoint, Point, ViewportPoint
 from ...calc.gauge_geometry import Gauge, StepKind
 from .grid_tool import GridTool, TangentHit
 from ...core.labels import AC_LOAD_LABEL, LOAD_LINE_LABEL, LabelKind, LabelRef
@@ -169,11 +169,11 @@ class EmptyMode:
         """Where the operating point would go if the pointer clicked now (None when no point is being chosen)."""
         return None
 
-    def can_drag_operating(self, viewport_pt: Point) -> bool:
+    def can_drag_operating(self, viewport_pt: ViewportPoint) -> bool:
         """True if a press at this viewport position can start dragging the operating point."""
         return False
 
-    def drag_operating_to(self, viewport_pt: Point) -> None:
+    def drag_operating_to(self, viewport_pt: ViewportPoint) -> None:
         pass
 
     def finish_operating_drag(self) -> None:
@@ -214,7 +214,7 @@ class EmptyMode:
         """Space + scroll: turns the tangent gauge. Returns True if it was used."""
         return False
 
-    def zoom_pivot(self) -> Point | None:
+    def zoom_pivot(self) -> ImagePoint | None:
         """The scene point the menu and keyboard zoom commands keep still (None: the pointer, as for the wheel)."""
         return None
 
@@ -412,15 +412,15 @@ class GraphMode(EmptyMode):
         if a is None or self.host.image is None:
             return None
 
-        sx, sy = scene_pt.x(), scene_pt.y()
-        if not a.contains(px=sx, py=sy):
+        at = ImagePoint(x=scene_pt.x(), y=scene_pt.y())
+        if not a.contains(at):
             return None
 
-        volts, ma = a.to_data(px=sx, py=sy)
+        volts, ma = a.to_data(at)
         return STR.POINT_READING.format(volts=STR.volts(volts), ma=STR.milliamps(ma))
 
     def hover(self, scene_pt: QPointF) -> str | None:
-        here = self.host.view.viewport_point(scene_pt.x(), scene_pt.y())
+        here = self.host.view.viewport_point(ImagePoint(x=scene_pt.x(), y=scene_pt.y()))
         activity = self.activity()
         if activity is Activity.EDITING_VISIBILITY:
             return None
@@ -806,10 +806,10 @@ class GraphMode(EmptyMode):
     # ---- the pointer
     def on_drag(self, pt: QPointF) -> None:
         if self.grid_tool.active:
-            self.grid_tool.on_drag(self.host.view.viewport_point(pt.x(), pt.y()))
+            self.grid_tool.on_drag(self.host.view.viewport_point(ImagePoint(x=pt.x(), y=pt.y())))
 
     def on_click(self, pt: QPointF) -> None:
-        here = self.host.view.viewport_point(pt.x(), pt.y())
+        here = self.host.view.viewport_point(ImagePoint(x=pt.x(), y=pt.y()))
         activity = self.activity()
         if activity is Activity.EDITING_VISIBILITY:
             return
@@ -838,12 +838,12 @@ class GraphMode(EmptyMode):
     def operating_preview(self) -> float | None:
         return self.load_lines.preview
 
-    def can_drag_operating(self, viewport_pt: Point) -> bool:
+    def can_drag_operating(self, viewport_pt: ViewportPoint) -> bool:
         return (self.allowed_operations().context_menu and not self.load_lines.picking
                 and self.load_lines.operating_chosen() and not self.load_lines.operating_locked()
                 and self.load_lines.near_operating_point(viewport_pt))
 
-    def drag_operating_to(self, viewport_pt: Point) -> None:
+    def drag_operating_to(self, viewport_pt: ViewportPoint) -> None:
         self.load_lines.drag_to(viewport_pt)
 
     def finish_operating_drag(self) -> None:
@@ -889,11 +889,11 @@ class GraphMode(EmptyMode):
     def gauge_wheel(self, notches: float, fast: bool = False) -> bool:
         return self.grid_tool.wheel(notches=notches, fast=fast)
 
-    def zoom_pivot(self) -> Point | None:
+    def zoom_pivot(self) -> ImagePoint | None:
         return self.grid_tool.zoom_pivot()
 
     # ---- the load line and what hangs on it
-    def _grid_tangent_entries(self, here: Point, tick: TangentHit) -> list[MenuEntry | None]:
+    def _grid_tangent_entries(self, here: ViewportPoint, tick: TangentHit) -> list[MenuEntry | None]:
         """On a grid tangent: its commands (and the operating point's, if it is there too)."""
         grid = self.grid_tool
         entries: list[MenuEntry | None] = []
@@ -906,7 +906,7 @@ class GraphMode(EmptyMode):
                 MenuEntry(STR.MENU_GRID_REMOVE, lambda: grid.remove_point(tangent=tick.tangent, kind=tick.kind))]
         return entries
 
-    def _load_line_entries(self, here: Point, global_pos: QPoint) -> list[MenuEntry | None]:
+    def _load_line_entries(self, here: ViewportPoint, global_pos: QPoint) -> list[MenuEntry | None]:
         """On the DC load line: set the operating point there, remove it (on the operating point), show or hide the
         line's label, remove the line."""
         tool = self.load_lines
@@ -942,7 +942,7 @@ class GraphMode(EmptyMode):
         entries.append(self._visibility_entry(section=Section.DC, global_pos=global_pos))
         return entries
 
-    def _operating_point_entries(self, here: Point, global_pos: QPoint) -> list[MenuEntry | None]:
+    def _operating_point_entries(self, here: ViewportPoint, global_pos: QPoint) -> list[MenuEntry | None]:
         """On the operating point: the operating point's commands, then those of both load lines
         (`_both_lines_entries`)."""
         tool = self.load_lines
@@ -959,7 +959,7 @@ class GraphMode(EmptyMode):
 
     def _both_lines_entries(
             self,
-            here: Point,
+            here: ViewportPoint,
             global_pos: QPoint,
             operating: Sequence[MenuEntry | None] = ()) -> list[MenuEntry | None]:
         """The commands of both load lines in one menu, in groups (`operating`, the DC load line, the AC load line) with
@@ -1004,7 +1004,7 @@ class GraphMode(EmptyMode):
                 entries.extend(group)
         return entries
 
-    def _ac_load_line_entries(self, here: Point, global_pos: QPoint) -> list[MenuEntry | None]:
+    def _ac_load_line_entries(self, here: ViewportPoint, global_pos: QPoint) -> list[MenuEntry | None]:
         """On the AC load line: mark or add its grid tangents, show or hide its label, remove it (with its tangents)."""
         grid = self.grid_tool
         entries: list[MenuEntry | None] = []
@@ -1030,7 +1030,7 @@ class GraphMode(EmptyMode):
         if self.allowed_operations().load_line_commands:
             self.grid_tool.start_marking(kind=LineKind.AC)
 
-    def mark_ac_grid_tangents_at(self, here: Point) -> None:
+    def mark_ac_grid_tangents_at(self, here: ViewportPoint) -> None:
         """Mark AC grid tangents... chosen from the right-click menu: the first pin starts where the click was."""
         if self.allowed_operations().load_line_commands:
             self.grid_tool.start_marking(here=here, kind=LineKind.AC)
@@ -1039,7 +1039,7 @@ class GraphMode(EmptyMode):
         if self.allowed_operations().load_line_commands:
             self.load_lines.remove_grid_tangents(kind=LineKind.AC)
 
-    def mark_grid_tangents_at(self, here: Point) -> None:
+    def mark_grid_tangents_at(self, here: ViewportPoint) -> None:
         """Mark grid tangents... chosen from the right-click menu: the first pin starts where the click was."""
         if self.allowed_operations().load_line_commands:
             self.grid_tool.start_marking(here=here)

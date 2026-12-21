@@ -58,7 +58,7 @@ from typing import TYPE_CHECKING, ClassVar, NamedTuple, Protocol
 from ...calc import gauge_geometry as gauge_math
 from ...core import grid_rules as rules
 from ... import strings as STR
-from ...core.aliases import Point
+from ...core.aliases import DataPoint, ImagePoint, Point, ViewportPoint
 from ..dialogs import NumberField, ask_anyway, ask_numbers_or_extra, show_notice
 from ..grid_panel import COMMAND_KEY, PanelSetup, StepHandler
 from ...core.geometry import point_segment_distance
@@ -153,11 +153,12 @@ class GridTanSession(ABC):
         """The tangents of the line the session works on (the list itself)."""
         return self.target.tangents()
 
-    def viewport_point(self, plate_V: float) -> Point:
+    def viewport_point(self, plate_V: float) -> ViewportPoint:
         """Where the point of the line the session works on at plate voltage `plate_V` is in the viewport (pixels)."""
         axes = self.tool.host.doc.axes
         assert axes is not None
-        return self.tool.host.view.viewport_point(*axes.to_image(volts=plate_V, ma=self.target.current_at(plate_V)))
+        at = axes.to_image(DataPoint(x=plate_V, y=self.target.current_at(plate_V)))
+        return self.tool.host.view.viewport_point(at)
 
     @abstractmethod
     def position_problem(self, points: list[GridTangent], plate_V: float, crowded: Crowded) -> str | None:
@@ -678,7 +679,7 @@ class GridTool:
 
         return False
 
-    def nearest_point(self, here: Point) -> TangentHit | None:
+    def nearest_point(self, here: ViewportPoint) -> TangentHit | None:
         """The grid tangent (on either line) whose line (along its slope, `tangent_length` long in image pixels) is
         within GRID_HIT_PIXELS (screen) of the viewport position `here` (the nearest one), if any."""
         axes, image = self.host.doc.axes, self.host.image
@@ -692,12 +693,12 @@ class GridTool:
                 continue  # hidden tangents are not there to point at (a session shows them)
 
             for point in line.tangents():
-                cx, cy = axes.to_image(volts=point.plate_V, ma=line.current_at(point.plate_V))
+                center = axes.to_image(DataPoint(x=point.plate_V, y=line.current_at(point.plate_V)))
                 ux, uy = tangent_direction(axes=axes, slope_mA_per_V=point.slope_mA_per_V)
                 view = self.host.view
-                x1, y1 = view.viewport_point(cx - ux * half, cy - uy * half)
-                x2, y2 = view.viewport_point(cx + ux * half, cy + uy * half)
-                distance = point_segment_distance(point=here, start=(x1, y1), end=(x2, y2))
+                start = view.viewport_point(ImagePoint(x=center.x - ux * half, y=center.y - uy * half))
+                end = view.viewport_point(ImagePoint(x=center.x + ux * half, y=center.y + uy * half))
+                distance = point_segment_distance(point=here, start=start, end=end)
                 if distance <= GRID_HIT_PIXELS and (best is None or distance < best.distance):
                     best = NearestHit(distance=distance, hit=TangentHit(kind=line.kind, tangent=point))
 
@@ -720,7 +721,7 @@ class GridTool:
         return Located(line=line, position=position)
 
     # ---- marking
-    def start_marking(self, here: Point | None = None, kind: LineKind = LineKind.DC) -> None:
+    def start_marking(self, here: ViewportPoint | None = None, kind: LineKind = LineKind.DC) -> None:
         """Mark grid tangents...: take clicks (the view stays as it is) until Done or Cancel. With `here` (the
         viewport position of the right-click that brought up the menu) the first pin starts at the nearest point of
         the line and the view stays where it is; otherwise it starts at the first guess, which the view slides
@@ -760,16 +761,16 @@ class GridTool:
         self.panel.show_panel(self._current.panel_setup)
         self.host.view.focus_view()  # (a menu item or a popup may have left the keyboard somewhere else)
 
-    def on_click(self, here: Point) -> None:
+    def on_click(self, here: ViewportPoint) -> None:
         """A mouse press at viewport position `here` while a session runs: the pin goes to the nearest point of the
         load line."""
         self.pin(here)
 
-    def on_drag(self, here: Point) -> None:
+    def on_drag(self, here: ViewportPoint) -> None:
         """The pointer moved with the button down: the pin follows it along the load line."""
         self.pin(here)
 
-    def pin(self, here: Point) -> None:
+    def pin(self, here: ViewportPoint) -> None:
         if self.active:
             self._set_center(self.line_tool.snapped_on(line=self._target(), here=here))
 
@@ -857,7 +858,7 @@ class GridTool:
 
         return gauge_math.perpendicular(direction)
 
-    def _center_in_viewport(self) -> Point:
+    def _center_in_viewport(self) -> ViewportPoint:
         center = self._current.center
         assert center is not None
         return self._current.viewport_point(center)
@@ -886,7 +887,7 @@ class GridTool:
         """A gauge to work on when the pointer has not been over the view: the middle of the visible load line."""
         ends = self.line_tool.ends_on(self._target())
         if self._current.center is None and ends is not None:
-            middle = ((ends[0][0] + ends[1][0]) / 2, (ends[0][1] + ends[1][1]) / 2)
+            middle = ViewportPoint(x=(ends.start.x + ends.end.x) / 2, y=(ends.start.y + ends.end.y) / 2)
             self._set_center(center=self.line_tool.snapped_on(line=self._target(), here=middle), by_user=False)
 
     def slide(self, pixels: float) -> None:
@@ -897,7 +898,7 @@ class GridTool:
             return
 
         x, y = self._center_in_viewport()
-        here = (x + pixels * direction[0], y + pixels * direction[1])
+        here = ViewportPoint(x=x + pixels * direction[0], y=y + pixels * direction[1])
         self._set_center(self.line_tool.snapped_on(line=self._target(), here=here))
 
     def rotate(self, degrees_ccw: float) -> None:
@@ -953,15 +954,15 @@ class GridTool:
         if spot is not None:
             self.host.center_view_on(spot)
 
-    def center_in_scene(self) -> Point | None:
+    def center_in_scene(self) -> ImagePoint | None:
         """The gauge's pin on the image (None when there is no gauge position)."""
         axes, session = self.host.doc.axes, self.session
         if session is None or session.center is None or axes is None:
             return None
 
-        return axes.to_image(volts=session.center, ma=session.target.current_at(session.center))
+        return axes.to_image(DataPoint(x=session.center, y=session.target.current_at(session.center)))
 
-    def zoom_pivot(self) -> Point | None:
+    def zoom_pivot(self) -> ImagePoint | None:
         """What the menu zoom commands keep still: the gauge's pin while a tangent is being marked, added or moved."""
         if not self.active:
             return None
@@ -988,12 +989,12 @@ class GridTool:
 
         axes = self.host.doc.axes
         assert axes is not None
-        x, y = axes.to_image(volts=plate_V, ma=line.current_at(plate_V))
+        at = axes.to_image(DataPoint(x=plate_V, y=line.current_at(plate_V)))
         answer = ask_numbers_or_extra(
                 parent=self.host,
                 title=STR.GRID_POPUP_TITLE,
                 fields=[NumberField(label=STR.GRID_VOLTAGE_FIELD.format(unit=STR.UNIT_VOLT), text=default)],
-                near=self.host.view.global_point(x, y),
+                near=self.host.view.global_point(at),
                 clearance=GRID_POPUP_CLEARANCE,
                 check=problem,
                 extra_button=extra_button)
@@ -1143,7 +1144,7 @@ class GridTool:
             line.set_labels_visible(True)  # (back to the default)
         self.host.commit(message=STR.GRID_MSG_REMOVED_ONE)
 
-    def start_add(self, here: Point, kind: LineKind = LineKind.DC) -> None:
+    def start_add(self, here: ViewportPoint, kind: LineKind = LineKind.DC) -> None:
         """Add grid tangent here: wait for the click that places it (the gauge starts at viewport position `here` on
         the line of this kind); the popup for its grid voltage follows the click."""
         line = self.line_of(kind)

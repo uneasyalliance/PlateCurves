@@ -32,7 +32,7 @@ import math
 from dataclasses import dataclass
 from enum import Enum, auto
 
-from ..core.aliases import Point
+from ..core.aliases import Point, ViewportPoint
 from ..core.axis_calibration import AxisCalibration
 from ..core.tangent_line import LineKind
 
@@ -97,7 +97,7 @@ def clamp(axes: AxisCalibration, theta: float) -> float:
 
 
 def _scales(axes: AxisCalibration) -> Point:
-    """Screen pixels per volt and per milliamp along the two axes (signed)."""
+    """Image pixels per volt and per milliamp along the two axes (signed)."""
     # RI#21: axes are validated (`AxisCalibration.validate`): different values at the two ends and lengths above zero
     assert axes.x1_V != axes.x0_V and axes.y1_mA != axes.y0_mA and axes.x_len_px != 0 and axes.y_len_px != 0
     return axes.x_len_px / (axes.x1_V - axes.x0_V), axes.y_len_px / (axes.y1_mA - axes.y0_mA)
@@ -120,7 +120,7 @@ def perpendicular(direction: Point) -> float:
     return normalize(math.degrees(math.atan2(direction[1], direction[0])) + 90.0)
 
 
-def aim(center: Point, pointer: Point) -> float | None:
+def aim(center: ViewportPoint, pointer: ViewportPoint) -> float | None:
     """The picture angle of the line from `center` toward `pointer`, or None if the pointer is too near."""
     dx, dy = pointer[0] - center[0], pointer[1] - center[1]
     if math.hypot(dx, dy) < AIM_MIN_DISTANCE:

@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 
 from .. import strings as STR
 from .ac_load import AcLoad, AcSwing, rac_kohm, swing
-from .aliases import JsonDict, Segment
+from .aliases import DataPoint, JsonDict, Segment
 from .axis_calibration import AxisCalibration
 from .display import LabelDisplay
 from .grid_tangent import GridTangent
@@ -49,7 +49,7 @@ VISIBLE_FIELDS = (
         "grid_labels_visible")
 
 
-def _clipped_to_plot(segment: Segment, axes: AxisCalibration) -> Segment | None:
+def _clipped_to_plot(segment: Segment[DataPoint], axes: AxisCalibration) -> Segment[DataPoint] | None:
     """RI#8: the part of `segment` ((volts, mA) points) inside the plot rectangle, or None if none of it is."""
     (v1, i1), (v2, i2) = segment
     x_lo, y_lo, x_hi, y_hi = axes.data_range()
@@ -65,7 +65,7 @@ def _clipped_to_plot(segment: Segment, axes: AxisCalibration) -> Segment | None:
     if seg is None:
         return None
 
-    return Segment(start=(seg.x1, seg.y1), end=(seg.x2, seg.y2))
+    return Segment(start=DataPoint(x=seg.x1, y=seg.y1), end=DataPoint(x=seg.x2, y=seg.y2))
 
 
 @dataclass
@@ -219,7 +219,7 @@ class LoadLine:
 
         return self.current_at(oper_plate_V) - (plate_V - oper_plate_V) / rac
 
-    def ac_data_ends(self, axes: AxisCalibration, plate_V: float | None = None) -> Segment | None:
+    def ac_data_ends(self, axes: AxisCalibration, plate_V: float | None = None) -> Segment[DataPoint] | None:
         """Endpoints (volts, mA) of the AC load line across the whole plot, before it is clipped (None unless there is
         an AC load and an operating point; `plate_V` is a plate voltage to use instead of the operating point's)."""
         rac = self.ac_rac_kohm()
@@ -230,10 +230,10 @@ class LoadLine:
         x_lo, _, x_hi, _ = axes.data_range()
         ma = self.current_at(plate_V)
         return Segment(
-                start=(x_lo, ma - (x_lo - plate_V) / rac),
-                end=(x_hi, ma - (x_hi - plate_V) / rac))
+                start=DataPoint(x=x_lo, y=ma - (x_lo - plate_V) / rac),
+                end=DataPoint(x=x_hi, y=ma - (x_hi - plate_V) / rac))
 
-    def ac_visible_part(self, axes: AxisCalibration, plate_V: float | None = None) -> Segment | None:
+    def ac_visible_part(self, axes: AxisCalibration, plate_V: float | None = None) -> Segment[DataPoint] | None:
         """The part of the AC load line inside the plot rectangle as two (volts, mA) points (None if none of it)."""
         ends = self.ac_data_ends(axes=axes, plate_V=plate_V)
         if ends is None:
@@ -255,16 +255,18 @@ class LoadLine:
                 rac=rac,
                 rk_kohm=0.0 if self.ac_load.rk_bypassed else self.rk_kohm)
 
-    def data_ends(self, axes: AxisCalibration) -> Segment:
+    def data_ends(self, axes: AxisCalibration) -> Segment[DataPoint]:
         """Endpoints (volts, mA) of the line, before it is clipped to the plot: a resistor line runs
         from (0 V, B+/(Ra + Rk) mA) to (B+ V, 0 mA); a constant current line goes across the whole plot."""
         if not self.is_constant_current():
-            return Segment(start=(0.0, self.b_plus_V / self.dc_kohm()), end=(self.b_plus_V, 0.0))
+            return Segment(
+                    start=DataPoint(x=0.0, y=self.b_plus_V / self.dc_kohm()),
+                    end=DataPoint(x=self.b_plus_V, y=0.0))
 
         x_lo, _, x_hi, _ = axes.data_range()
-        return Segment(start=(x_lo, self.current_mA), end=(x_hi, self.current_mA))
+        return Segment(start=DataPoint(x=x_lo, y=self.current_mA), end=DataPoint(x=x_hi, y=self.current_mA))
 
-    def visible_part(self, axes: AxisCalibration) -> Segment | None:
+    def visible_part(self, axes: AxisCalibration) -> Segment[DataPoint] | None:
         """The part of the line inside the plot rectangle as two (volts, mA) points, or None if none
         of it is inside."""
         return _clipped_to_plot(segment=self.data_ends(axes), axes=axes)  # RI#8
@@ -277,8 +279,8 @@ class LoadLine:
             return False
 
         (v1, i1), (v2, i2) = part
-        x1, y1 = axes.to_image(volts=v1, ma=i1)
-        x2, y2 = axes.to_image(volts=v2, ma=i2)
+        x1, y1 = axes.to_image(part.start)
+        x2, y2 = axes.to_image(part.end)
         if math.hypot(x2 - x1, y2 - y1) < MIN_VISIBLE_PIXELS:
             return False
 

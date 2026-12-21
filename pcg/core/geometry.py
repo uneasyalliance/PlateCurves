@@ -24,7 +24,7 @@ import math
 import re
 from typing import NamedTuple
 
-from .aliases import Anchor, Line, Point, Rect
+from .aliases import Anchor, FramePoint, ImagePoint, Line, Point, Rect
 from .constants import WINDOW_FRAME_HEIGHT
 
 
@@ -119,8 +119,8 @@ def clip_segment(
                 y2=y1 + t1 * dy)
 
 
-def segment_fraction(point: Point, start: Point, end: Point) -> float:
-    """How far along the line segment from `start` to `end` (all (x, y) pairs) the point nearest to `point`
+def segment_fraction(point: FramePoint, start: FramePoint, end: FramePoint) -> float:
+    """How far along the line segment from `start` to `end` (all in the same frame) the point nearest to `point`
     is: 0 at `start`, 1 at `end`, never outside 0..1."""
     px, py = point
     x1, y1 = start
@@ -133,8 +133,8 @@ def segment_fraction(point: Point, start: Point, end: Point) -> float:
     return max(0.0, min(1.0, ((px - x1) * dx + (py - y1) * dy) / length_sq))
 
 
-def point_segment_distance(point: Point, start: Point, end: Point) -> float:
-    """The distance from `point` to the line segment from `start` to `end` (all (x, y) pairs)."""
+def point_segment_distance(point: FramePoint, start: FramePoint, end: FramePoint) -> float:
+    """The distance from `point` to the line segment from `start` to `end` (all in the same frame)."""
     t = segment_fraction(point=point, start=start, end=end)
     x = start[0] + t * (end[0] - start[0])
     y = start[1] + t * (end[1] - start[1])
@@ -174,8 +174,8 @@ class ViewState(NamedTuple):
 def blend_view(
         start_scale: float,
         end_scale: float,
-        start_center: Point,
-        end_center: Point,
+        start_center: ImagePoint,
+        end_center: ImagePoint,
         t: float) -> ViewState:
     """The view part of the way (t = 0..1) from one zoom and center to another.
     The zoom changes by the same factor in equal times, so it looks even."""

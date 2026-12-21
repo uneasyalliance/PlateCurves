@@ -30,7 +30,7 @@ import math
 from enum import Enum, auto
 from typing import Protocol
 
-from .aliases import Segment
+from .aliases import DataPoint, Segment
 from .axis_calibration import AxisCalibration
 from .grid_tangent import GridTangent
 from .load_line_model import LoadLine
@@ -68,7 +68,7 @@ class TangentLine(Protocol):
         """True if the line has a place at this plate voltage."""
         ...
 
-    def visible_part(self, axes: AxisCalibration) -> Segment | None: ...
+    def visible_part(self, axes: AxisCalibration) -> Segment[DataPoint] | None: ...
 
     def volts_at_fraction(self, axes: AxisCalibration, fraction: float) -> float | None:
         """The plate voltage `fraction` (0..1) of the way along the visible part, from its first end."""
@@ -83,7 +83,7 @@ class TangentLine(Protocol):
         ...
 
 
-def _fraction_volts(part: Segment | None, fraction: float) -> float | None:
+def _fraction_volts(part: Segment[DataPoint] | None, fraction: float) -> float | None:
     if part is None:
         return None
 
@@ -125,7 +125,7 @@ class DcTangentLine:
     def spans(self, plate_V: float) -> bool:
         return self._line.spans(plate_V)
 
-    def visible_part(self, axes: AxisCalibration) -> Segment | None:
+    def visible_part(self, axes: AxisCalibration) -> Segment[DataPoint] | None:
         return self._line.visible_part(axes)
 
     def volts_at_fraction(self, axes: AxisCalibration, fraction: float) -> float | None:
@@ -187,7 +187,7 @@ class AcTangentLine:
         current = self._line.ac_current_at(plate_V)
         return current is not None and current >= 0
 
-    def visible_part(self, axes: AxisCalibration) -> Segment | None:
+    def visible_part(self, axes: AxisCalibration) -> Segment[DataPoint] | None:
         return self._line.ac_visible_part(axes)
 
     def volts_at_fraction(self, axes: AxisCalibration, fraction: float) -> float | None:

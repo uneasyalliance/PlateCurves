@@ -50,7 +50,7 @@ from PySide6.QtWidgets import (
         QGraphicsSimpleTextItem)
 
 from .. import strings as STR
-from ..core.aliases import Line, Point
+from ..core.aliases import DataPoint, Line, Point
 from ..core.axis_calibration import AxisCalibration
 from ..core.display import ElementDisplay, Placement
 from ..core.document import Document
@@ -325,7 +325,7 @@ class OverlayRenderer:
 
         def x_geometry(v: float, br: QRectF) -> TickGeometry:
             """Tick line and label position for data value `v`; `br` is the label's bounding rectangle."""
-            x, y = a.to_image(volts=v, ma=a.y0_mA)
+            x, y = a.to_image(DataPoint(x=v, y=a.y0_mA))
             lx, ly = x + (tick + pad) * xo, y + (tick + pad) * yo
             line = Line(
                     x1=x,
@@ -336,7 +336,7 @@ class OverlayRenderer:
 
         def y_geometry(v: float, br: QRectF) -> TickGeometry:
             """Tick line and label position for data value `v`; `br` is the label's bounding rectangle."""
-            x, y = a.to_image(volts=a.x0_V, ma=v)
+            x, y = a.to_image(DataPoint(x=a.x0_V, y=v))
             lx, ly = x - (tick + pad) * ux, y - (tick + pad) * uy
             line = Line(
                     x1=x,
@@ -554,14 +554,14 @@ class OverlayRenderer:
         ll = self.doc.load_line
         assert ll is not None
         (v1, i1), (v2, i2) = ll.data_ends(a)
-        p1 = QPointF(*a.to_image(volts=v1, ma=i1))
-        p2 = QPointF(*a.to_image(volts=v2, ma=i2))
+        p1 = QPointF(*a.to_image(DataPoint(x=v1, y=i1)))
+        p2 = QPointF(*a.to_image(DataPoint(x=v2, y=i2)))
         if line and self._load_line_highlighted:
             self._draw_glow(p1=p1, p2=p2, color=DC_LOAD_GLOW_COLOR)
         span = possible_plate_V_span(ll)
         if band and span is not None:  # the operating point will be on this part: a wide pale stroke
-            band_start = QPointF(*a.to_image(volts=span.low, ma=ll.current_at(span.low)))
-            band_end = QPointF(*a.to_image(volts=span.high, ma=ll.current_at(span.high)))
+            band_start = QPointF(*a.to_image(DataPoint(x=span.low, y=ll.current_at(span.low))))
+            band_end = QPointF(*a.to_image(DataPoint(x=span.high, y=ll.current_at(span.high))))
             for color, width in ((OPERATING_BAND_HALO_COLOR, OPERATING_BAND_WIDTH + OPERATING_BAND_HALO_EXTRA),
                                  (OPERATING_BAND_COLOR, OPERATING_BAND_WIDTH)):
                 self._add_clipped(
@@ -587,7 +587,7 @@ class OverlayRenderer:
         if not ll.label.visible:
             return
 
-        q1, q2 = sorted((a.to_image(*part[0]), a.to_image(*part[1])))  # (left to right)
+        q1, q2 = sorted((a.to_image(part.start), a.to_image(part.end)))  # (left to right)
         pad = self._font_px() * 0.3
         length = math.hypot(q2[0] - q1[0], q2[1] - q1[1])
         d = ((q2[0] - q1[0]) / length, (q2[1] - q1[1]) / length) if length > 0 else (1.0, 0.0)
@@ -624,8 +624,8 @@ class OverlayRenderer:
         if part is None:
             return
 
-        p1 = QPointF(*a.to_image(*part[0]))
-        p2 = QPointF(*a.to_image(*part[1]))
+        p1 = QPointF(*a.to_image(part.start))
+        p2 = QPointF(*a.to_image(part.end))
         if self._ac_line_highlighted:
             self._draw_glow(p1=p1, p2=p2, color=AC_LOAD_GLOW_COLOR)
         halo_width = AC_LOAD_WIDTH + LIMIT_HALO_EXTRA
@@ -673,7 +673,7 @@ class OverlayRenderer:
         length = tangent_length(self.image.height())
         color = AC_LOAD_COLOR if line.kind is LineKind.AC else DC_LOAD_COLOR
         for point in line.tangents() if tangents else []:
-            at = QPointF(*a.to_image(volts=point.plate_V, ma=line.current_at(point.plate_V)))
+            at = QPointF(*a.to_image(DataPoint(x=point.plate_V, y=line.current_at(point.plate_V))))
             ux, uy = tangent_direction(axes=a, slope_mA_per_V=point.slope_mA_per_V)
             self._draw_tangent(
                     at=at,
@@ -701,7 +701,7 @@ class OverlayRenderer:
 
         a = self._axes()
         length = tangent_length(self.image.height())
-        at = QPointF(*a.to_image(volts=plate_V, ma=ll.current_at(plate_V)))
+        at = QPointF(*a.to_image(DataPoint(x=plate_V, y=ll.current_at(plate_V))))
         ux, uy = tangent_direction(axes=a, slope_mA_per_V=values.slope_mA_per_V)
         self._draw_tangent(
                 at=at,
@@ -716,7 +716,7 @@ class OverlayRenderer:
         `gauge.theta`, with a small gap in the middle so that the curve under the center shows. A gauge that was
         not adjusted yet is dashed (with even dashes), an adjusted one is solid."""
         a = self._axes()
-        at = QPointF(*a.to_image(volts=gauge.center_plate_V, ma=line.current_at(gauge.center_plate_V)))
+        at = QPointF(*a.to_image(DataPoint(x=gauge.center_plate_V, y=line.current_at(gauge.center_plate_V))))
         ux, uy = math.cos(math.radians(gauge.theta)), math.sin(math.radians(gauge.theta))
         near, far = GAUGE_GAP / 2, gauge.length / 2
         for side in (-1.0, 1.0):
@@ -848,7 +848,7 @@ class OverlayRenderer:
         dot.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
         ll = self.doc.load_line
         assert ll is not None
-        dot.setPos(QPointF(*self._axes().to_image(volts=plate_V, ma=ll.current_at(plate_V))))
+        dot.setPos(QPointF(*self._axes().to_image(DataPoint(x=plate_V, y=ll.current_at(plate_V)))))
         if self._load_line_highlighted or self._ac_line_highlighted:
             dot.setPen(cosmetic_pen(color=OPERATING_DOT_RING_COLOR, width=OPERATING_DOT_RING_WIDTH))
         else:
@@ -883,7 +883,7 @@ class OverlayRenderer:
             v = x_lo + (x_hi - x_lo) * i / steps
             if v > 0:
                 ma = 1000.0 * watts / v
-                x, y = a.to_image(volts=v, ma=max(a.y0_mA - reach, min(a.y0_mA + reach, ma)))
+                x, y = a.to_image(DataPoint(x=v, y=max(a.y0_mA - reach, min(a.y0_mA + reach, ma))))
                 if not started:
                     path.moveTo(x, y)
                     started = True
@@ -933,8 +933,8 @@ class OverlayRenderer:
         if not x_lo <= volts <= x_hi:
             return  # not on the graph (the axes were changed after the value was set)
 
-        q1 = a.to_image(volts=volts, ma=y_lo)
-        q2 = a.to_image(volts=volts, ma=y_hi)
+        q1 = a.to_image(DataPoint(x=volts, y=y_lo))
+        q2 = a.to_image(DataPoint(x=volts, y=y_hi))
         self._add_limit_stroke(make_child=lambda parent: QGraphicsLineItem(QLineF(QPointF(*q1), QPointF(*q2)), parent))
         if display.visibility.label_shown():
             self._limit_label(
@@ -955,8 +955,8 @@ class OverlayRenderer:
         if not y_lo <= ma <= y_hi:
             return
 
-        q1 = a.to_image(volts=x_lo, ma=ma)
-        q2 = a.to_image(volts=x_hi, ma=ma)
+        q1 = a.to_image(DataPoint(x=x_lo, y=ma))
+        q2 = a.to_image(DataPoint(x=x_hi, y=ma))
         self._add_limit_stroke(make_child=lambda parent: QGraphicsLineItem(QLineF(QPointF(*q1), QPointF(*q2)), parent))
         if display.visibility.label_shown():
             self._limit_label(

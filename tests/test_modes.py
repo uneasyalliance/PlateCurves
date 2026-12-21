@@ -28,6 +28,7 @@ from qt_stubs import FakeImage, PF, QMessageBox
 from helpers import limits, limit_text, DC_GRID_ADD, DC_GRID_MARK, LINE_REMOVED_DC, REMOVE_DC_LINE
 
 import pcg.ui.tools.modes as modes
+from pcg.core.aliases import DataPoint, ImagePoint, ViewportPoint
 from pcg import strings as STR
 from pcg.core.axis_calibration import AXIS_POINT_NAMES, AxisCalibration as AC
 from pcg.core.constants import DEFAULT_GRID_CURRENT_V
@@ -54,10 +55,10 @@ def make_host(mode_id=S.GRAPH, axes=cal, axes_visible=True, **doc_kw):
             axes, lines_visible=axes_visible, numbers_visible=axes_visible, titles_visible=axes_visible), **doc_kw),
         calls=calls, committed=[], scene=None,
         view=types.SimpleNamespace(
-            set_picking=lambda on, small_cursor=False: None, viewport_point=lambda x, y: (x, y),
+            set_picking=lambda on, small_cursor=False: None, viewport_point=lambda point: ViewportPoint(*point),
             focus_view=lambda: None,
-            viewport_point_of_global=lambda pos: pos,
-            scene_point_of_global=lambda pos: pos))  # the viewport is the image, unzoomed
+            viewport_point_of_global=lambda pos: ViewportPoint(*pos),
+            scene_point_of_global=lambda pos: ImagePoint(*pos)))  # the viewport is the image, unzoomed
     h.redraws = []
     h.label_under = None  # the label the pointer is on
     h.overlay = types.SimpleNamespace(label_at=lambda pt: h.label_under)
@@ -272,7 +273,7 @@ h.mode.start_define_axes()
 assert picked == [] and h.mode.axis_tool.picking is False
 # on the load line: set the operating point there, delete the line
 line = LoadLine.constant_current(current_mA=50.0)
-on_line = cal.to_image(volts=200, ma=50)
+on_line = cal.to_image(DataPoint(x=200, y=50))
 h = make_host(S.GRAPH, load_line=line)
 ON_LINE_MENU = [
     STR.MENU_OPERATING_SET, DC_GRID_MARK, DC_GRID_ADD, REMOVE_DC_LINE, "--", STR.VISIBILITY_MENU]
@@ -378,7 +379,7 @@ entries[0].items[2].slot()  # (transparent already: nothing)
 assert h.committed == []
 
 # limit curves and lines: the pointer on one gets its menu, after the labels, axis points, load line and axes
-volts_line = cal.to_image(volts=200, ma=0)  # the max voltage line is vertical here
+volts_line = cal.to_image(DataPoint(x=200, y=0))  # the max voltage line is vertical here
 h = labeled(limits=limits(voltage=200.0, current=50.0))
 shown = []
 h.mode.visibility.start = lambda section=None, near=None: shown.append((section, near))
@@ -389,7 +390,7 @@ entries[-1].slot()
 assert shown == [(Section.LIMITS, on_voltage)], shown
 far_menu = h.mode.context_menu_entries((volts_line[0] + 12, 20.0))  # too far from the line: the general menu
 assert [e.text if e else None for e in far_menu][:2] == [STR.VISIBILITY_MENU, STR.LIMITS_EDIT]
-on_current = (30.0, cal.to_image(volts=0, ma=50)[1] - 2)
+on_current = (30.0, cal.to_image(DataPoint(x=0, y=50))[1] - 2)
 assert texts(h.mode.context_menu_entries(on_current)) == [limit_text("remove", "current"), "--", STR.VISIBILITY_MENU]
 h.mode.context_menu_entries(on_voltage)[0].slot()
 assert VOLTAGE.value(h.doc) is None and h.committed[-1] == "Max plate voltage line removed."
@@ -404,7 +405,7 @@ assert texts(h.mode.context_menu_entries(on_voltage))[0] == limit_text("remove",
 h.mode.axis_tool.axis_point_near = lambda pos: "x"  # an axis point wins over a limit line
 assert texts(h.mode.context_menu_entries(on_voltage)) == [
     f"Edit {name}", f"Select new {name}", "--", STR.VISIBILITY_MENU]
-power_curve = cal.to_image(volts=200, ma=1000.0 * 5.0 / 200)  # the max power curve passes here
+power_curve = cal.to_image(DataPoint(x=200, y=1000.0 * 5.0 / 200))  # the max power curve passes here
 h = labeled(limits=limits(power=5.0))
 assert texts(h.mode.context_menu_entries((power_curve[0], power_curve[1] + 2)))[0] == limit_text("remove", "power")
 
@@ -417,7 +418,7 @@ assert texts(h.mode.context_menu_entries((cal.origin_x_px + 20, cal.origin_y_px 
 assert texts(h.mode.context_menu_entries((cal.origin_x_px - 8, 30.0))) == AXES_MENU  # left of it
 assert texts(h.mode.context_menu_entries((300.0, 300.0))) == AXES_MENU  # far outside
 h = labeled(load_line=LoadLine.constant_current(current_mA=1.0))  # the load line (at the bottom edge) wins on the axis
-assert texts(h.mode.context_menu_entries((cal.origin_x_px + 20, cal.to_image(volts=0, ma=1.0)[1]))) == ON_LINE_MENU
+assert texts(h.mode.context_menu_entries((cal.origin_x_px + 20, cal.to_image(DataPoint(x=0, y=1.0))[1]))) == ON_LINE_MENU
 
 print("label menus: ok")
 

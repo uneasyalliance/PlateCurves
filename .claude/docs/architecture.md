@@ -8,3 +8,24 @@
   `from pcg import ui` counts as importing `ui` (RI#39).
 - `ui` and `ui.tools` may import everything. `ui.tools` imports `MainWindow` and `GraphView` only under
   `TYPE_CHECKING`: the window creates the mode, and the mode and its tools call the window back (`host`).
+
+## Coordinate frames
+
+A position is one of three `NamedTuple`s in `pcg/core/aliases.py` (they unpack and index like `(x, y)`); the type says
+which frame it is in, and a function takes and returns the frame it works in (`FramePoint` is a type variable over
+them, for the helpers that work in any one: `point_segment_distance`, `nearest_axis_point`, `Segment[...]`).
+- `ImagePoint(x, y)`: image pixels, x right and y down from the scan's top left corner (pixel i spans i..i+1). These are
+  also the scene's coordinates, and the frame the axis points are saved in. It does not change with zoom or pan.
+- `ViewportPoint(x, y)`: pixels in the graph view's drawing area (top left is (0, 0)) as zoomed and panned now,
+  not rounded. The pointer, the hit distances (`GRID_HIT_PIXELS`, `NEAR_RADIUS`), the minimum spacing and the gauge's
+  steps are in this frame.
+- `DataPoint(x, y)`: the graph's data units along its X and Y axes (now plate volts and plate milliamps). The data
+  models (`LoadLine`, the limits, `tube_calc`) keep their own V and mA names and make a `DataPoint` at the edge.
+- `Point` is for what is not a position: unit vectors (`Directions`), sizes (`viewport_extent`), offsets.
+- A global desktop position stays Qt's `QPoint` (popups, right-click); it never leaves `GraphView` and the popup code.
+
+The only ways across frames: `AxisCalibration.to_image(DataPoint) -> ImagePoint` and
+`to_data(ImagePoint) -> DataPoint`; `GraphView.viewport_point(ImagePoint) -> ViewportPoint`, `scene_point_of_global`
+(to `ImagePoint`), `viewport_point_of_global` (to `ViewportPoint`), `global_point(ImagePoint) -> QPoint`. A visible part
+of a load line is a `Segment[DataPoint]`; `limit_segments` gives `Segment[ImagePoint]`; `LoadLineTool.ends_on` gives
+`Segment[ViewportPoint]`.
