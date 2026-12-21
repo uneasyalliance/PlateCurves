@@ -23,7 +23,8 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   (`grid_tool.py`, dataclasses on the base `GridTanSession`): the base holds the tool that runs it (`tool`), the line it
   works on and the gauge (center, angle, adjusted), and answers as the simplest kind does; each kind adds only what it
   needs (marking: the tangents from before, `moved`, `taken_back`, `done_shown`; moving: the tangent being moved) and its
-  own rules and flow: `position_problem`, `touched`, `adjust_warning`, `restore`, `accept` (the shared checks, then the
+  own rules and flow: `position_problem` (the base's `crowded(plate_V, others)` says whether a point is nearer than
+  `GRID_MIN_SPACING` screen pixels to one of `others`), `touched`, `adjust_warning`, `restore`, `accept` (the shared checks, then the
   kind's `_place`: ask the grid voltage and store the tangent), `escape`, `request_cancel`, `enter`, and marking's own
   `finish`, `can_finish`, `can_cancel`, `refresh_done`, `next_center`. `GridTool` keeps the gauge (slide, turn, step,
   wheel, drawing), the popups' helpers (`ask_voltage`, `slope`, `current_theta`, `show_center`, `update`,

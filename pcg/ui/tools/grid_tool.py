@@ -130,10 +130,6 @@ def _position(points: list[GridTangent], tangent: GridTangent) -> int | None:
     return next((index for index, point in enumerate(points) if point is tangent), None)
 
 
-# True if a point at the place being checked is too close to one of these tangents
-Crowded = Callable[[list[GridTangent]], bool]
-
-
 @dataclass
 class GridTanSession(ABC):
     """A marking, adding or adjusting session: made when it starts and dropped when it ends, so nothing of one is left
@@ -160,10 +156,19 @@ class GridTanSession(ABC):
         at = axes.to_image(DataPoint(x=plate_V, y=self.target.current_at(plate_V)))
         return self.tool.host.view.viewport_point(at)
 
+    def crowded(self, plate_V: float, others: list[GridTangent]) -> bool:
+        """True if a point at `plate_V` would be closer than GRID_MIN_SPACING (on the screen) to one of `others`."""
+        here = self.viewport_point(plate_V)
+        for other in others:
+            if here.vector_to(self.viewport_point(other.plate_V)).length < GRID_MIN_SPACING:
+                return True
+
+        return False
+
     @abstractmethod
-    def position_problem(self, points: list[GridTangent], plate_V: float, crowded: Crowded) -> str | None:
+    def position_problem(self, points: list[GridTangent], plate_V: float) -> str | None:
         """What is wrong with putting the gauge at `plate_V` among the tangents `points` (the text for the popup), or
-        None if the place is fine. `crowded(others)` says whether a point there is too close to one of `others`."""
+        None if the place is fine."""
 
     def touched(self) -> bool:
         """True if the gauge was adjusted. Done places such a gauge; an untouched one is only a first guess."""
@@ -265,11 +270,11 @@ class MarkingSession(GridTanSession):
         """The target had no tangents when the session began."""
         return not self.saved.tangents
 
-    def position_problem(self, points: list[GridTangent], plate_V: float, crowded: Crowded) -> str | None:
+    def position_problem(self, points: list[GridTangent], plate_V: float) -> str | None:
         if points and plate_V <= points[-1].plate_V:
             return STR.GRID_RIGHT_OF_LAST
 
-        if points and crowded(points[-1:]):
+        if points and self.crowded(plate_V=plate_V, others=points[-1:]):
             return STR.GRID_TOO_CLOSE
 
         return None
@@ -520,11 +525,11 @@ class AddingSession(GridTanSession):
 
     panel_setup = PanelSetup(help=STR.GRID_PANEL_HELP_ADD, note=STR.GRID_PANEL_NOTE, marking=False)
 
-    def position_problem(self, points: list[GridTangent], plate_V: float, crowded: Crowded) -> str | None:
+    def position_problem(self, points: list[GridTangent], plate_V: float) -> str | None:
         if rules.same_place(points=points, plate_V=plate_V):
             return STR.GRID_SAME_PLACE
 
-        if crowded(points):
+        if self.crowded(plate_V=plate_V, others=points):
             return STR.GRID_TOO_CLOSE
 
         return None
@@ -567,7 +572,7 @@ class AdjustingSession(GridTanSession):
 
         return index
 
-    def position_problem(self, points: list[GridTangent], plate_V: float, crowded: Crowded) -> str | None:
+    def position_problem(self, points: list[GridTangent], plate_V: float) -> str | None:
         index = self.position(points)
         if rules.same_place(points=points, plate_V=plate_V, skip=index):
             return STR.GRID_SAME_PLACE
@@ -575,7 +580,7 @@ class AdjustingSession(GridTanSession):
         if rules.insert_index(points=points, plate_V=plate_V, skip=index) != index:
             return STR.GRID_BETWEEN_NEIGHBOURS
 
-        if crowded([other for i, other in enumerate(points) if i != index]):
+        if self.crowded(plate_V=plate_V, others=[other for i, other in enumerate(points) if i != index]):
             return STR.GRID_TOO_CLOSE
 
         return None
@@ -667,17 +672,6 @@ class GridTool:
             return None
 
         return LineKind.AC if self.session.target.kind is LineKind.DC else LineKind.DC
-
-    def _crowded(self, plate_V: float, others: list[GridTangent]) -> bool:
-        """True if a point here would be closer than GRID_MIN_SPACING (on the screen) to one of `others`."""
-        session = self._current
-        here = session.viewport_point(plate_V)
-        for other in others:
-            x, y = session.viewport_point(other.plate_V)
-            if math.hypot(x - here[0], y - here[1]) < GRID_MIN_SPACING:
-                return True
-
-        return False
 
     def nearest_point(self, here: ViewportPoint) -> TangentHit | None:
         """The grid tangent (on either line) whose line (along its slope, `tangent_length` long in image pixels) is
@@ -781,10 +775,7 @@ class GridTool:
             return None
 
         plate_V = session.center
-        return session.position_problem(
-                points=session.points(),
-                plate_V=plate_V,
-                crowded=lambda others: self._crowded(plate_V=plate_V, others=others))
+        return session.position_problem(points=session.points(), plate_V=plate_V)
 
     def adjust_warning(self) -> str | None:
         """The warning for a gauge that was not adjusted (marking: moved and turned; adding, moving: turned), or
