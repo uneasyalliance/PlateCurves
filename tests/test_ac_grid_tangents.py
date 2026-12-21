@@ -43,6 +43,12 @@ from pcg.core.tangent_line import AcTangentLine, DcTangentLine, LineKind, tangen
 from pcg.core.mode_id import ModeId
 from pcg.ui.tools.modes import mode_for
 
+
+def kind_of(tool):
+    """The kind of grid tangent session that runs (None: none)."""
+    return None if tool.session is None else tool.session.kind
+
+
 check = Checks()
 cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400,
         y1_mA=100)  # 0.2 pixel per V, 0.65 per mA
@@ -57,10 +63,10 @@ class Rect:
 class Panel:
     def __init__(self, on_cancel, on_done, on_accept, on_step):
         self.on_cancel, self.on_done, self.on_accept, self.on_step = on_cancel, on_done, on_accept, on_step
-        self.shown, self.count, self.state = False, None, None
+        self.shown, self.count, self.kind = False, None, None
         self.done_enabled, self.hint = None, None
 
-    def show_panel(self, count, state): self.shown, self.count, self.state = True, count, state
+    def show_panel(self, count, kind): self.shown, self.count, self.kind = True, count, kind
     def hide_panel(self): self.shown = False
     def set_count(self, count): self.count = count
 
@@ -169,7 +175,7 @@ def click(h, volts):
     """The same after turning the gauge a little (every grid tangent has to be turned)."""
     slide_to(h, volts)
     tool = h.mode.grid_tool
-    if not tool._adjusted:
+    if not tool.session.adjusted:
         tool.rotate(0.01)
     tool.accept()
 
@@ -194,7 +200,7 @@ def slide_ac(h, volts):
 def click_ac(h, volts):
     slide_ac(h, volts)
     tool = h.mode.grid_tool
-    if not tool._adjusted:
+    if not tool.session.adjusted:
         tool.rotate(0.01)
     tool.accept()
 
@@ -268,7 +274,7 @@ h = make(points=[(0.0, 100.0), (-2.0, 200.0)], operating=150.0, ac_points=[])
 tool = h.mode.grid_tool
 check(h.mode.menu_state().mark_ac_grid and not h.mode.menu_state().remove_ac_grid_tangents, "menu: mark only")
 h.mode.mark_ac_grid_tangents()
-check(tool.state is gt.GridState.MARKING and tool.target.kind is LineKind.AC and tool.hidden_kind() is LineKind.DC,
+check(kind_of(tool) is gt.GridTanSessionKind.MARKING and tool.session.target.kind is LineKind.AC and tool.hidden_kind() is LineKind.DC,
       "an AC session hides the DC line")
 check(h.mode.grid_hidden_line() is LineKind.DC, "the mode tells the overlay")
 check(h.doc.load_line.grid_tangents_visible, "(only for display: no flag is changed)")
@@ -281,7 +287,7 @@ click_ac(h, 180.0)
 check(ac_grid(h) == [(0.0, 140.0), (-2.0, 180.0)], f"two AC tangents {ac_grid(h)}")
 warnings.clear()
 h.mode.finish_marking_grid()
-check(tool.state is gt.GridState.IDLE and tool.target is None and not warnings,
+check(tool.session is None and tool.session is None and not warnings,
       "done: the operating point is between the two AC tangents, so no question")
 check(h.committed[-1] == STR.GRID_MSG_MARKED.format(count=2), "committed")
 check(h.log.count("fit") == 1, "done on the AC load line zooms back to the whole image too")
@@ -302,10 +308,10 @@ anyway_answers[:] = [False]
 h.mode.finish_marking_grid()
 check(warnings == [(STR.GRID_POPUP_TITLE, STR.GRID_OPERATING_BETWEEN, STR.BTN_DONE, STR.GRID_CONTINUE_ADDING)],
       f"the question is asked for the AC line too {warnings}")
-check(tool.state is gt.GridState.MARKING and not h.committed, "Continue adding: the AC session goes on")
+check(kind_of(tool) is gt.GridTanSessionKind.MARKING and not h.committed, "Continue adding: the AC session goes on")
 anyway_answers[:] = [True]
 h.mode.finish_marking_grid()
-check(tool.state is gt.GridState.IDLE and h.committed[-1] == STR.GRID_MSG_MARKED.format(count=2), "Done anyway")
+check(tool.session is None and h.committed[-1] == STR.GRID_MSG_MARKED.format(count=2), "Done anyway")
 
 # ---- Cancel: back as it was, the DC tangents stay shown
 h = make(points=[(0.0, 100.0), (-2.0, 200.0)], operating=150.0, ac_points=[(0.0, 130.0)])
@@ -313,7 +319,7 @@ tool = h.mode.grid_tool
 h.mode.mark_ac_grid_tangents()
 click_ac(h, 160.0)
 tool.cancel()
-check(ac_grid(h) == [(0.0, 130.0)] and h.doc.load_line.grid_tangents_visible and tool.target is None,
+check(ac_grid(h) == [(0.0, 130.0)] and h.doc.load_line.grid_tangents_visible and tool.session is None,
       "cancelled: the old AC tangents are back")
 
 # ---- the second set does not hide the DC tangents again (the user may have shown them)
@@ -322,7 +328,7 @@ tool = h.mode.grid_tool
 h.doc.load_line.grid_tangents_visible = True
 answers[:] = [(-3.0, False)]
 tool.start_add(at_ac(170.0), kind=LineKind.AC)
-check(tool.state is gt.GridState.ADDING and tool.hidden_kind() is LineKind.DC, "adding on the AC line")
+check(kind_of(tool) is gt.GridTanSessionKind.ADDING and tool.hidden_kind() is LineKind.DC, "adding on the AC line")
 tool.accept()
 check(ac_grid(h) == [(0.0, 130.0), (-3.0, 170.0)] and h.doc.load_line.grid_tangents_visible,
       f"added: {ac_grid(h)}; the DC tangents stay as they are")
@@ -348,7 +354,7 @@ h.doc.load_line.ac_load.grid_tangents_visible = True
 # ---- move and remove one AC tangent
 answers[:] = []
 tool.start_adjust(1, kind=LineKind.AC)
-check(tool.state is gt.GridState.ADJUSTING and tool.target.kind is LineKind.AC, "moving an AC tangent")
+check(kind_of(tool) is gt.GridTanSessionKind.ADJUSTING and tool.session.target.kind is LineKind.AC, "moving an AC tangent")
 slide_ac(h, 190.0)
 tool.accept()
 check(ac_grid(h) == [(0.0, 140.0), (-2.0, 190.0)] and len(h.doc.load_line.grid_tangents) == 2, f"moved {ac_grid(h)}")
@@ -395,6 +401,7 @@ from pcg.core import grid_rules  # noqa: E402
 from pcg.core import operating_params  # noqa: E402
 from pcg.presentation.idle_hint import idle_hint  # noqa: E402
 
+
 h = make(points=[(0.0, 100.0), (-2.0, 150.0), (-4.0, 200.0)], operating=150.0, ac_points=[(0.0, 140.0), (-2.0, 180.0)])
 tool = h.mode.grid_tool
 warnings.clear()
@@ -402,7 +409,7 @@ answers[:] = [(-3.0, False)]
 tool.edit_voltage(1)
 check(asked[-1][0] == "-2" and [p.grid_V for p in h.doc.load_line.grid_tangents] == [0.0, -3.0, -4.0]
       and not warnings and h.committed[-1] == STR.GRID_MSG_VOLTAGE_EDITED, "edited in order: no warning")
-check(tool.target is None and tool.state is gt.GridState.IDLE, "no session was left")
+check(tool.session is None and tool.session is None, "no session was left")
 check(asked[-1][1]([5.0]) is None, "the popup does not refuse a voltage")
 anyway_answers[:] = [False, True]
 answers[:] = [(1.0, False), (-9.0, False)]

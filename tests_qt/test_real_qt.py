@@ -910,6 +910,12 @@ assert line2.current_at(line2.operating_point_plate_V) == 40.0 and line2.operati
 # load line is there), has a label and a readout group
 from pcg.core.ac_load import AcLoad  # noqa: E402
 
+
+def kind_of(tool):
+    """The kind of grid tangent session that runs (None: none)."""
+    return None if tool.session is None else tool.session.kind
+
+
 win2.mode.load_lines.remove_ac_load()
 assert line2.ac_load is None
 line2.ac_load = AcLoad(rl_kohm=line2.ra_kohm)
@@ -1045,7 +1051,7 @@ def accept_at(win, x, y):
     accept it with the Enter key."""
     tool = win.mode.grid_tool
     click_scene(win, x, y)
-    if not tool._adjusted:
+    if not tool.session.adjusted:
         win.mode.gauge_step("rotate", 1, False)
     QTest.keyClick(win, Qt.Key.Key_Return)
     settle()
@@ -1091,9 +1097,9 @@ assert not line.grid_tangents  # (a click only pins the gauge)
 top = panel.pos().y()
 gt = win3.mode.grid_tool
 for direction in (1, -1, 1, -1):  # both slide directions move the pin, one half pixel at a time
-    before = gt.center
+    before = gt.session.center
     win3.gauge_step(grid_tool.SLIDE, direction, False)
-    assert gt.center != before and (gt.center > before) == (direction > 0), (direction, before, gt.center)
+    assert gt.session.center != before and (gt.session.center > before) == (direction > 0), (direction, before, gt.session.center)
 
 anyway_answers[:] = [False]
 QTest.keyClick(win3, Qt.Key.Key_Return)
@@ -1118,10 +1124,10 @@ theta0 = gauge_tool.gauge().theta
 QTest.keyClick(win3.view, Qt.Key.Key_Up)  # the arrow keys turn and slide it, instead of scrolling the view
 settle()
 assert gauge_tool.gauge().theta < theta0 and len(grid_ticks(win3)) == 3  # (counterclockwise)
-center0 = gauge_tool.center
+center0 = gauge_tool.session.center
 QTest.keyClick(win3.view, Qt.Key.Key_Right, Qt.KeyboardModifier.ShiftModifier)
 settle()
-assert gauge_tool.center != center0
+assert gauge_tool.session.center != center0
 step_buttons = {b.text(): b for b in panel.findChildren(QPushButton)}
 theta1 = gauge_tool.gauge().theta
 step_buttons["\u21bb"].click()  # clockwise
@@ -1137,9 +1143,9 @@ assert abs(gauge_tool.gauge().theta - (theta2 - grid_tool.WHEEL_DEGREES)) < 1e-6
 theta3 = gauge_tool.gauge().theta
 QApplication.sendEvent(win3.view.viewport(), wheel)  # without Space the view scrolls, as always
 assert abs(gauge_tool.gauge().theta - theta3) < 1e-6
-center1 = gauge_tool.center
+center1 = gauge_tool.session.center
 win3.view.dragged.emit(QPointF(*spot_xy[1]))  # a drag with the button down slides the pin
-assert gauge_tool.center != center1
+assert gauge_tool.session.center != center1
 QTest.keyClick(win3.view, Qt.Key.Key_Down, Qt.KeyboardModifier.ControlModifier)  # (not ours: the view may scroll)
 assert abs(gauge_tool.gauge().theta - theta3) < 1e-6
 # one point placed and the gauge moved and turned: that makes 2, so Done is enabled (and Cancel always is)
@@ -1174,7 +1180,7 @@ win3._show_context_menu(grid_pos)
 assert menus_seen[-1] == [STR.MENU_GRID_EDIT_VOLTAGE, STR.MENU_GRID_ADJUST, STR.MENU_GRID_REMOVE], menus_seen[-1]
 win3.mode.grid_tool.start_adjust(0)
 settle()
-assert win3.mode.grid_tool.state is grid_tool.GridState.ADJUSTING and "-1" in label_texts(win3)
+assert kind_of(win3.mode.grid_tool) is grid_tool.GridTanSessionKind.ADJUSTING and "-1" in label_texts(win3)
 assert panel.isVisible() and not panel.findChild(QPushButton, "done").isVisible()  # a move: Cancel and Accept only
 assert panel.findChild(QPushButton, "accept").isVisible() and panel.findChild(QPushButton, "cancel").isVisible()
 for step_button in (panel.findChild(QPushButton, "accept"), panel.findChild(QPushButton, "cancel")):
@@ -1185,7 +1191,7 @@ for label in panel.findChildren(QLabel):  # (the texts fit here too)
 midway = line.volts_at_fraction(axes=axes, fraction=0.45)
 assert midway is not None
 accept_at(win3, *axes.to_image(volts=midway, ma=line.current_at(midway)))
-assert win3.mode.grid_tool.state is grid_tool.GridState.IDLE and not panel.isVisible()
+assert win3.mode.grid_tool.session is None and not panel.isVisible()
 # (the click is on a whole pixel of the fitted view, so the new place is only near the one aimed at)
 assert abs(line.grid_tangents[0].plate_V - midway) < 0.02 * abs(axes.x1_V - axes.x0_V)
 assert line.grid_tangents[0].plate_V != spots[0] and line.spans(line.grid_tangents[0].plate_V)
@@ -1295,6 +1301,7 @@ print("close: ok")
 
 # menu zoom keeps a scene point still on the screen
 from PySide6.QtCore import QPointF as _QPointF
+
 
 win4.show()
 open_image(win4, image_path)  # (the window was emptied above)

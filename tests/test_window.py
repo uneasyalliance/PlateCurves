@@ -30,6 +30,9 @@ from helpers import limits
 from qt_stubs import MSGS, FakeImage, PF, QFileDialog, QMessageBox
 
 import pcg.ui.main_window as mw
+from pcg.core.activity import GridTanSessionKind
+from pcg.core.tangent_line import DcTangentLine
+from pcg.ui.tools.grid_tool import GridTanSession
 from pcg import strings as STR
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.load_line_model import LoadLine
@@ -417,10 +420,10 @@ assert w.f.hints[-1] == STR.HINT_AXES
 w.doc.load_line = LoadLine.constant_current(current_mA=3.0)
 w.redraw_overlays()
 assert w.f.hints[-1] == STR.HINT_LOAD_LINE
-w.mode.grid_tool.state = w.mode.grid_tool.state.__class__.MARKING  # the grid tangent panel carries the instructions
+w.mode.grid_tool.session = GridTanSession(kind=GridTanSessionKind.MARKING, target=DcTangentLine(w.doc.load_line), was_empty=False)  # the grid tangent panel carries the instructions
 w.redraw_overlays()
 assert w.f.hints[-1] == ""
-w.mode.grid_tool.state = w.mode.grid_tool.state.__class__.IDLE
+w.mode.grid_tool.session = None
 w.mode.axis_tool.picking = True  # nothing shows the hint while anything is under way
 w.redraw_overlays()
 assert w.f.hints[-1] == ""

@@ -19,6 +19,10 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   `same_place` / `suggested_grid_V` / `with_point`. `skip` leaves out the point being moved.
 
 ## Sessions and menus
+- A session (marking, adding, or moving one tangent) is a `GridTanSession` (`grid_tool.py`, a dataclass): its kind
+  (`GridTanSessionKind` MARKING / ADDING / ADJUSTING, in `core/activity.py`), the line it works on, the gauge (center,
+  angle, adjusted, moved) and, for marking, the tangents from before. `GridTool.session` holds it while it runs and is
+  None otherwise (there is no idle state), so a new session always starts from nothing: no field of the last one is left.
 - Menu bar rule: Load Line shows "Mark ... grid voltage tangents..." only while the line has none and "Remove ... grid voltage tangents" only while it has some (`MenuState.has_grid_tangents` / `has_ac_grid_tangents`); changing them is remove and mark again (see `.claude/docs/modes_and_menus.md`).
 - Load Line > "Mark grid tangents..." (a load line exists) becomes "Done marking grid tangents" while marking. Marking picks points left to right, at least `GRID_MIN_SPACING` (1 screen pixel, `grid_tool.py`) apart on the screen. Each accept opens
   a popup up and to the right of the point (empty box for the first two points, then the last step is pre-filled;
@@ -51,7 +55,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   zoom, to put the first guess in the middle (`GridTool._show_center` -> `MainWindow.center_view_on`; the image
   limits how far it can pan). Moving or adding one does not do this.
 - Afterwards: right-click a tangent = "Edit grid voltage..." (below), "Adjust this grid voltage tangent" (a one-click
-  session, `GridTool.start_adjust`, state ADJUSTING: the gauge starts at the stored tangent and has to be turned again;
+  session, `GridTool.start_adjust`, kind ADJUSTING: the gauge starts at the stored tangent and has to be turned again;
   it slides, turns or both, and no voltage popup follows; the point stays between its neighbours and keeps its voltage;
   this replaces the old "Move") and "Remove this
   grid tangent". Right-click the load line = "Mark grid tangents..." while there are no grid tangents (the session starts at the clicked
@@ -72,9 +76,9 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   makes it with `host.side_panel.instructions_parent()` as its parent and adds it with `add_instructions`. It no longer
   floats over the graph, so it needs no placement code. It still passes the keyboard to the view (`view` is its focus
   proxy and its buttons take no focus). The old status line prompts for marking are gone: the panel carries them.
-  `show_panel(count, state)` with the session's `GridState` (`MARKING` / `ADDING` / `ADJUSTING`, in
-  `core/activity.py`) sets its own title and help text from `PANEL_SETUPS[state]`, a list of `PanelSetup` records
-  indexed by the state (the three sessions are 0, 1, 2 and IDLE is last; `test_grid_tool.py` checks the order); marking has Done
+  `show_panel(count, kind)` with the session's `GridTanSessionKind` sets its own title and help text from
+  `PANEL_SETUPS[kind]`, a list of `PanelSetup` records indexed by the kind (MARKING, ADDING, ADJUSTING are 0, 1, 2;
+  `test_grid_tool.py` checks each record sits at its kind's index); marking has Done
   (`set_done(enabled, hint)`: enabled from 1 point on, counting an adjusted gauge), Cancel (always enabled), Accept, the "Points marked" count and a hint line ("Done will place this tangent." for an adjusted gauge, "Done will skip this tangent." for a first guess, "Done needs a tangent adjusted to a curve" while Done is disabled), then, always, the rule for the calculations on a second line (`STR.GRID_PANEL_REQUIREMENT`; the panel's notes above keep only Shift, Accept and Done); adding and moving have only Cancel and Accept. The gauge is drawn dashed (even dashes) while it is only a guess and solid once adjusted (`Gauge.adjusted`).
 - The panel is a table: columns Slide | Turn; rows (step buttons, with no row head), Keys (each arrow centered under the button it matches: `STEP_WIDTH`, `STEP_SPACING`), Mouse ("click or drag" | "hold Space,
   scroll"). The vertical spacing is tight: none between the table's rows, the notes sit 2 px under the table, and the hint right under the count. Accept is the default button and is always enabled (problems are shown in popups, see ACCEPT below). Look: no frame or title bar (the section behind it is the background), system buttons (a

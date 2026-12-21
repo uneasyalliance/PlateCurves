@@ -38,7 +38,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from PySide6.QtCore import QPoint, QPointF
 
-from ...core.activity import Activity, AllowedOperations, GridState, allowed_operations
+from ...core.activity import Activity, AllowedOperations, allowed_operations
 from ...core.axis_calibration import AXIS_POINT_NAMES
 from ...core.constants import DEFAULT_GRID_CURRENT_V
 from .axis_tool import AxisTool
@@ -386,7 +386,7 @@ class GraphMode(EmptyMode):
                 mark_ac_grid=commands and has_ac,
                 has_ac_grid_tangents=ac_tangents,
                 remove_ac_grid_tangents=commands and ac_tangents,
-                marking_grid=self.grid_tool.state is GridState.MARKING,
+                marking_grid=self.grid_tool.marking,
                 done_grid=self.grid_tool.can_finish(),
                 cancel_grid=self.grid_tool.can_cancel(),
                 busy=busy,
