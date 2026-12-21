@@ -425,13 +425,13 @@ class MainWindow(QMainWindow):
         """The window is always opened as a 4:3 window, as tall as the main screen allows, in
         the middle of it."""
         screen = QApplication.primaryScreen().availableGeometry()
-        w, h = default_window_size(
+        size = default_window_size(
                 available_width=screen.width(),
                 available_height=screen.height(),
                 side_width=SIDE_PANEL_WIDTH)
-        left = screen.x() + (screen.width() - w) // 2
-        top = screen.y() + WINDOW_FRAME_HEIGHT + (screen.height() - WINDOW_FRAME_HEIGHT - h) // 2
-        self.setGeometry(QRect(left, top, w, h))
+        left = screen.x() + (screen.width() - size.width) // 2
+        top = screen.y() + WINDOW_FRAME_HEIGHT + (screen.height() - WINDOW_FRAME_HEIGHT - size.height) // 2
+        self.setGeometry(QRect(left, top, round(size.width), round(size.height)))
 
     def closeEvent(self, event: QCloseEvent) -> None:
         # RI#12: a session in progress (grid tangents being marked, a point being picked) is dropped only on the way

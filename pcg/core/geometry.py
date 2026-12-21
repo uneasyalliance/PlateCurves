@@ -181,7 +181,7 @@ def blend_view(
     return ViewState(scale=scale, x=x, y=y)
 
 
-def default_window_size(available_width: int, available_height: int, side_width: int = 0) -> tuple[int, int]:
+def default_window_size(available_width: int, available_height: int, side_width: int = 0) -> GlobalSize:
     """Width and height of the first window's contents: the graph area is 4:3 and as tall as the screen's usable
     area allows (leaving room for the title bar), with the side panel (`side_width`) beside it. If graph and panel
     together are wider than the usable area, the graph gets narrower (and shorter, to stay 4:3)."""
@@ -191,7 +191,7 @@ def default_window_size(available_width: int, available_height: int, side_width:
     if width + side_width > available_width:
         width = max(available_width - side_width, 0)
         height = width * 3 // 4
-    return width + side_width, height
+    return GlobalSize(width=width + side_width, height=height)
 
 
 def anchored_center(

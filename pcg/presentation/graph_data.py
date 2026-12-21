@@ -238,7 +238,13 @@ def _ac_rows(doc: Document, operating_preview: float | None) -> Rows:
     return rows
 
 
-def _dynamic(doc: Document, operating_preview: float | None) -> tuple[DynamicLine, float] | None:
+class DynamicOperatingPoint(NamedTuple):
+    """The operating point on the dynamic load line."""
+    line: DynamicLine
+    plate_V: float  # the plate voltage of the operating point
+
+
+def _dynamic_operating_point(doc: Document, operating_preview: float | None) -> DynamicOperatingPoint | None:
     """The dynamic load line (the AC load line if there is one, else the DC line) and the plate voltage of the
     operating point on it, or None where there is none of them."""
     line = doc.load_line
@@ -252,22 +258,22 @@ def _dynamic(doc: Document, operating_preview: float | None) -> tuple[DynamicLin
     if plate_V is None:
         return None
 
-    return (dynamic, plate_V)
+    return DynamicOperatingPoint(line=dynamic, plate_V=plate_V)
 
 
 def _swing(doc: Document, operating_preview: float | None) -> SwingLimits | None:
     """The swing limits of the dynamic load line at the operating point, or None where they can't be calculated."""
-    found = _dynamic(doc=doc, operating_preview=operating_preview)
+    found = _dynamic_operating_point(doc=doc, operating_preview=operating_preview)
     if found is None:
         return None
 
-    return swing_limits(dynamic=found[0], plate_V=found[1], onset_V=doc.grid_current_onset_V())
+    return swing_limits(dynamic=found.line, plate_V=found.plate_V, onset_V=doc.grid_current_onset_V())
 
 
 def distortion_possible(doc: Document, operating_preview: float | None = None) -> bool:
     """True if the distortion could be estimated for some test level (there is no level unless the user sets one)."""
-    found = _dynamic(doc=doc, operating_preview=operating_preview)
-    return found is not None and possible(dynamic=found[0], plate_V=found[1], onset_V=doc.grid_current_onset_V())
+    found = _dynamic_operating_point(doc=doc, operating_preview=operating_preview)
+    return found is not None and possible(dynamic=found.line, plate_V=found.plate_V, onset_V=doc.grid_current_onset_V())
 
 
 def distortion_estimate(
@@ -276,23 +282,23 @@ def distortion_estimate(
         level: SignalLevel | None = None) -> Estimate | None:
     """The distortion estimate at the operating point for the test level `level` (None: the document's), or None where
     it can't be made: no test level was set, or see calc/distortion.py."""
-    found = _dynamic(doc=doc, operating_preview=operating_preview)
+    found = _dynamic_operating_point(doc=doc, operating_preview=operating_preview)
     chosen = level or doc.distortion_level
     if found is None or chosen is None:
         return None
 
-    return estimate(dynamic=found[0], plate_V=found[1], onset_V=doc.grid_current_onset_V(), level=chosen)
+    return estimate(dynamic=found.line, plate_V=found.plate_V, onset_V=doc.grid_current_onset_V(), level=chosen)
 
 
 def readout_warnings(doc: Document, operating_preview: float | None = None) -> list[LimitWarning]:
     """What is outside a limit now: the operating point outside the grid voltage tangents (nothing can be calculated
     from them there: more tangents put it right) or past the onset of grid current, and a distortion test level beyond
     the swing limits. It follows the same operating point as `graph_data_groups`."""
-    found = _dynamic(doc=doc, operating_preview=operating_preview)
+    found = _dynamic_operating_point(doc=doc, operating_preview=operating_preview)
     if found is None:
         return []
 
-    dynamic, plate_V = found
+    dynamic, plate_V = found.line, found.plate_V
     if not dynamic.tangents[0].plate_V <= plate_V <= dynamic.tangents[-1].plate_V:
         return [LimitWarning(text=STR.WARN_OUTSIDE_TANGENTS, row=None, explanation="")]
 
@@ -727,10 +733,10 @@ def readout_info(doc: Document, operating_preview: float | None = None) -> Info:
             graph_type=_graph_type(doc),
             with_peak=_swing(doc=doc, operating_preview=operating_preview) is None))
     info.update(_swing_info(doc=doc, operating_preview=operating_preview))
-    found = _dynamic(doc=doc, operating_preview=operating_preview)
+    found = _dynamic_operating_point(doc=doc, operating_preview=operating_preview)
     values_distortion = distortion_estimate(doc=doc, operating_preview=operating_preview)
     if found is not None and values_distortion is not None:
-        info.update(distortion_data.info(estimate=values_distortion, tangents=len(found[0].tangents)))
+        info.update(distortion_data.info(estimate=values_distortion, tangents=len(found.line.tangents)))
     for warning in readout_warnings(doc=doc, operating_preview=operating_preview):
         if warning.row is not None and warning.explanation:
             explained = info.get(warning.row)
