@@ -24,20 +24,22 @@ as plain tuples, points of different frames compare equal, so a mix would otherw
 - `DataPoint(x, y)`: the graph's data units along its X and Y axes (now plate volts and plate milliamps). The data
   models (`LoadLine`, the limits, `tube_calc`) keep their own V and mA names and make a `DataPoint` at the edge.
 - `Point` is for what is not a position: unit vectors (`Directions`), sizes (`viewport_extent`), offsets.
-- `GlobalPoint(x, y)`: global desktop (screen) coordinates, Qt's `QPoint` frame. It is used where it is computed with
-  (`popup_position`, with a monitor's available area as a `Rect[GlobalPoint]`); the right-click and popup anchors stay
-  `QPoint`, and `GraphView` converts between them and the frames above.
+- `GlobalPoint(x, y)`: global desktop (screen) coordinates, Qt's `QPoint` frame. A right-click's place
+  (`GraphView.context_requested`), a popup's anchor (`near`, `PopupAnchor`), the `global_pos` of the right-click menus
+  and a monitor's available area (`Rect[GlobalPoint]`, `popup_position`) are `GlobalPoint`s; a `QPoint` is made from
+  one only for Qt (`qpoint_of`: `menu.exec`, `mapFromGlobal`, `screenAt`). Widget code that places itself from
+  `mapToGlobal` (the info popup) keeps Qt's points.
 - `Segment[F]` is a piece between two points of one frame (it replaces the old `Line`, which was always image pixels);
   `Rect[F]` is two corners (`top_left`, `bottom_right`, with `left` / `top` / `right` / `bottom` as properties).
 
 The only ways across frames: `AxisCalibration.to_image(DataPoint) -> ImagePoint` and
 `to_data(ImagePoint) -> DataPoint`; `GraphView.viewport_point(ImagePoint) -> ViewportPoint`, `scene_point_of_global`
-(to `ImagePoint`), `viewport_point_of_global` (to `ViewportPoint`), `global_point(ImagePoint) -> QPoint`. A visible part
+(to `ImagePoint`), `viewport_point_of_global` (to `ViewportPoint`), `global_point(ImagePoint) -> GlobalPoint`. A visible part
 of a load line is a `Segment[DataPoint]`; `limit_segments` gives `Segment[ImagePoint]`; `LoadLineTool.ends_on` gives
 `Segment[ViewportPoint]`.
 
 The Qt side: `pcg/ui/qt_points.py` makes Qt's points from ours and back (`qpointf(ImagePoint)`, `image_point_of(QPointF)`,
-`viewport_point_of(QPoint | QPointF)`, `image_rect_of`, `global_point_of`, `global_rect_of`). Qt points are made only where something is drawn (the overlay, the markers) or a Qt
-event is read (`GraphView`); everything else, including the signals `GraphView.clicked`, `dragged` (an `ImagePoint`) and
+`viewport_point_of(QPoint | QPointF)`, `image_rect_of`, `global_point_of`, `global_rect_of`, and `qpoint_of(GlobalPoint)`). Qt points are made only where
+something is drawn (the overlay, the markers) or a Qt event is read (`GraphView`); everything else, including the signals `GraphView.clicked`, `dragged` (an `ImagePoint`) and
 `hovered` (an `ImagePoint` and a `ViewportPoint`, declared `Signal(object)`), the modes and the drags, handles `ImagePoint`
 and `ViewportPoint` and reads `.x` / `.y`, not `.x()` / `.y()`.

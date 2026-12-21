@@ -20,7 +20,8 @@
 
 """The Qt side of the coordinate frames (see .claude/docs/architecture.md): our position types to and from Qt's points.
 Everything above `GraphView` uses `ImagePoint` and `ViewportPoint`; Qt's `QPointF` / `QPoint` are made here, where
-something is drawn or a Qt event is read, and a global desktop position stays a `QPoint` (it is Qt's own frame)."""
+something is drawn or a Qt event is read, and a `GlobalPoint` is turned back into a `QPoint` only for Qt
+(`menu.exec`, `mapFromGlobal`, `screenAt`)."""
 from __future__ import annotations
 
 from PySide6.QtCore import QPoint, QPointF, QRect, QRectF
@@ -50,9 +51,14 @@ def image_rect_of(qrect: QRectF) -> Rect[ImagePoint]:
             bottom_right=ImagePoint(x=qrect.right(), y=qrect.bottom()))
 
 
-def global_point_of(qpoint: QPoint) -> GlobalPoint:
-    """A global desktop position as a `GlobalPoint`."""
+def global_point_of(qpoint: QPoint | QPointF) -> GlobalPoint:
+    """A global desktop position (`globalPos()`, `mapToGlobal`) as a `GlobalPoint`."""
     return GlobalPoint(x=qpoint.x(), y=qpoint.y())
+
+
+def qpoint_of(point: GlobalPoint) -> QPoint:
+    """A `GlobalPoint` as Qt's `QPoint`, rounded to whole pixels."""
+    return QPoint(round(point.x), round(point.y))
 
 
 def global_rect_of(qrect: QRect) -> Rect[GlobalPoint]:

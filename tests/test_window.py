@@ -30,7 +30,7 @@ from helpers import limits
 from qt_stubs import MSGS, FakeImage, QFileDialog, QMessageBox
 
 import pcg.ui.main_window as mw
-from pcg.core.aliases import ImagePoint, ViewportPoint
+from pcg.core.aliases import GlobalPoint, ImagePoint, ViewportPoint
 from pcg.core.tangent_line import DcTangentLine
 from pcg.ui.tools.grid_tool import MarkingSession, SavedGrid
 from pcg import strings as STR
@@ -498,7 +498,7 @@ def menu(mode_id, axes, pw=False, at=(200, 200), axes_visible=True, power_visibl
     w.f.axis_tool.axis_point_near = lambda pos: near
     w.view.viewport_point_of_global = lambda pos: ViewportPoint(*at)  # (where the click is, in the stub's one-to-one viewport)
     Menu.last = None
-    w._show_context_menu("pos")
+    w._show_context_menu(GlobalPoint(0, 0))
     return Menu.last.items if Menu.last else None
 
 

@@ -36,7 +36,6 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, NamedTuple
 
-from PySide6.QtCore import QPoint
 
 from ...core.activity import Activity, AllowedOperations, allowed_operations
 from ...core.axis_calibration import AXIS_POINT_NAMES
@@ -49,7 +48,7 @@ from ...core.free_label import FreeLabel
 from ...core.electrical_limits import ELECTRICAL_LIMITS, ElectricalLimit
 from ... import strings as STR
 from ...core import labels, operating_params
-from ...core.aliases import ImagePoint, Point, ViewportPoint
+from ...core.aliases import GlobalPoint, ImagePoint, Point, ViewportPoint
 from ...calc.gauge_geometry import Gauge, StepKind
 from .grid_tool import GridTool, TangentHit
 from ...core.labels import AC_LOAD_LABEL, LOAD_LINE_LABEL, LabelKind, LabelRef
@@ -227,7 +226,7 @@ class EmptyMode:
         list, with `add_label` (Add label here...) above the label backgrounds."""
         return []
 
-    def context_menu_entries(self, global_pos: QPoint) -> list[MenuEntry | None]:
+    def context_menu_entries(self, global_pos: GlobalPoint) -> list[MenuEntry | None]:
         """The right-click menu as a list of MenuEntry, with None for a separator."""
         return []
 
@@ -235,7 +234,7 @@ class EmptyMode:
     def start_define_axes(self) -> None:
         pass
 
-    def edit_visibility(self, section: Section | None = None, near: QPoint | None = None) -> None:
+    def edit_visibility(self, section: Section | None = None, near: GlobalPoint | None = None) -> None:
         pass
 
     def edit_limits(self) -> None:
@@ -477,7 +476,7 @@ class GraphMode(EmptyMode):
     def can_edit_labels(self) -> bool:
         return self.allowed_operations().context_menu
 
-    def _element_menu_entries(self, global_pos: QPoint) -> list[MenuEntry | None] | None:
+    def _element_menu_entries(self, global_pos: GlobalPoint) -> list[MenuEntry | None] | None:
         """The right-click menu of the element under the pointer (an axis point, a grid tangent, the load line), or
         None if there is none there."""
         here = self.host.view.viewport_point_of_global(global_pos)
@@ -501,7 +500,7 @@ class GraphMode(EmptyMode):
 
         return None
 
-    def _axis_point_entries(self, global_pos: QPoint) -> list[MenuEntry | None] | None:
+    def _axis_point_entries(self, global_pos: GlobalPoint) -> list[MenuEntry | None] | None:
         """On an axis point: only the commands for that point."""
         tool = self.axis_tool
         near = tool.axis_point_near(global_pos) if self.host.doc.axes is not None else None
@@ -531,7 +530,7 @@ class GraphMode(EmptyMode):
         if not self._axis_points_locked():
             self.axis_tool.select_new_axis_point(index)
 
-    def _limit_at(self, global_pos: QPoint) -> ElectricalLimit | None:
+    def _limit_at(self, global_pos: GlobalPoint) -> ElectricalLimit | None:
         """The shown limit curve / line the screen position is on, if any."""
         view = self.host.view
         return nearest_limit(
@@ -540,7 +539,7 @@ class GraphMode(EmptyMode):
                 here=view.viewport_point_of_global(global_pos),
                 tolerance=NEAR_LIMIT_PIXELS)
 
-    def context_menu_entries(self, global_pos: QPoint) -> list[MenuEntry | None]:
+    def context_menu_entries(self, global_pos: GlobalPoint) -> list[MenuEntry | None]:
         """The right-click menu, by what is under the pointer. First match wins: the operating point (the commands of
         both load lines), a label, an element of the mode
         (a grid tangent, an axis point, a load line), the axes (on an axis line or outside the plot rectangle), a limit
@@ -581,7 +580,7 @@ class GraphMode(EmptyMode):
 
         return self.graph_menu_entries(add_label=add_label)
 
-    def label_menu_entries(self, ref: LabelRef, global_pos: QPoint) -> list[MenuEntry | None]:
+    def label_menu_entries(self, ref: LabelRef, global_pos: GlobalPoint) -> list[MenuEntry | None]:
         """The menu of a label: edit its text or remove it (a label of the user's own), choose its background and
         border, and (not for the user's own labels) "Visibility..." for the group it belongs to."""
         entries: list[MenuEntry | None] = []
@@ -632,13 +631,13 @@ class GraphMode(EmptyMode):
                 lambda: self.set_label_background(ref=ref, background=background),
                 checked=background is current)
 
-    def limit_menu_entries(self, limit: ElectricalLimit, global_pos: QPoint) -> list[MenuEntry | None]:
+    def limit_menu_entries(self, limit: ElectricalLimit, global_pos: GlobalPoint) -> list[MenuEntry | None]:
         """The menu of a limit curve / line: remove it, and "Visibility..." for the limits."""
         return [MenuEntry(limit.remove_text, lambda: self.remove_limit(limit)),
                 None,
                 self._visibility_entry(section=Section.LIMITS, global_pos=global_pos)]
 
-    def edit_visibility(self, section: Section | None = None, near: QPoint | None = None) -> None:
+    def edit_visibility(self, section: Section | None = None, near: GlobalPoint | None = None) -> None:
         """Open the visibility popup (see visibility_tool.py): show or hide groups and items of the overlay, live. From
         a right-click menu it has only `section` (the axes, the DC or the AC load line), near the click."""
         if self.host.doc.axes is None or not self.allowed_operations().context_menu:
@@ -646,7 +645,7 @@ class GraphMode(EmptyMode):
 
         self.visibility.start(section=section, near=near)
 
-    def _visibility_entry(self, section: Section, global_pos: QPoint) -> MenuEntry:
+    def _visibility_entry(self, section: Section, global_pos: GlobalPoint) -> MenuEntry:
         """The right-click item that opens the popup for one section, near the click."""
         return MenuEntry(STR.VISIBILITY_MENU, lambda: self.edit_visibility(section=section, near=global_pos))
 
@@ -905,7 +904,7 @@ class GraphMode(EmptyMode):
                 MenuEntry(STR.MENU_GRID_REMOVE, lambda: grid.remove_point(tangent=tick.tangent, kind=tick.kind))]
         return entries
 
-    def _load_line_entries(self, here: ViewportPoint, global_pos: QPoint) -> list[MenuEntry | None]:
+    def _load_line_entries(self, here: ViewportPoint, global_pos: GlobalPoint) -> list[MenuEntry | None]:
         """On the DC load line: set the operating point there, remove it (on the operating point), show or hide the
         line's label, remove the line."""
         tool = self.load_lines
@@ -941,7 +940,7 @@ class GraphMode(EmptyMode):
         entries.append(self._visibility_entry(section=Section.DC, global_pos=global_pos))
         return entries
 
-    def _operating_point_entries(self, here: ViewportPoint, global_pos: QPoint) -> list[MenuEntry | None]:
+    def _operating_point_entries(self, here: ViewportPoint, global_pos: GlobalPoint) -> list[MenuEntry | None]:
         """On the operating point: the operating point's commands, then those of both load lines
         (`_both_lines_entries`)."""
         tool = self.load_lines
@@ -959,7 +958,7 @@ class GraphMode(EmptyMode):
     def _both_lines_entries(
             self,
             here: ViewportPoint,
-            global_pos: QPoint,
+            global_pos: GlobalPoint,
             operating: Sequence[MenuEntry | None] = ()) -> list[MenuEntry | None]:
         """The commands of both load lines in one menu, in groups (`operating`, the DC load line, the AC load line) with
         what could not be done left out, and one "Visibility..." for both lines. Used on the operating point and where
@@ -1003,7 +1002,7 @@ class GraphMode(EmptyMode):
                 entries.extend(group)
         return entries
 
-    def _ac_load_line_entries(self, here: ViewportPoint, global_pos: QPoint) -> list[MenuEntry | None]:
+    def _ac_load_line_entries(self, here: ViewportPoint, global_pos: GlobalPoint) -> list[MenuEntry | None]:
         """On the AC load line: mark or add its grid tangents, show or hide its label, remove it (with its tangents)."""
         grid = self.grid_tool
         entries: list[MenuEntry | None] = []

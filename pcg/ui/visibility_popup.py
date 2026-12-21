@@ -43,7 +43,9 @@ from PySide6.QtWidgets import (
         QWidget)
 
 from .. import strings as STR
+from ..core.aliases import GlobalPoint
 from ..presentation.visibility_items import Check, Group, Leaf, VisibilityModel, leaves, rows
+from .qt_points import global_point_of
 
 if TYPE_CHECKING:
     from .main_window import MainWindow
@@ -69,7 +71,7 @@ class VisibilityPopup(QDialog):
             on_change: Callable[[], None],
             on_ok: Callable[[], None],
             on_cancel: Callable[[], None],
-            near: QPoint | None = None) -> None:
+            near: GlobalPoint | None = None) -> None:
         super().__init__(window)
         self.setWindowFlag(Qt.WindowType.Tool, True)  # (stays in front of its window; hides with the app)
         self.setWindowTitle(STR.VISIBILITY_TITLE)
@@ -151,10 +153,10 @@ class VisibilityPopup(QDialog):
         """Over the side panel: its left edge at the side panel's left edge and its top at the side panel's top (kept
         on the screen). The graph stays uncovered. Opened from a right-click menu: its corner at the click (kept on the
         screen)."""
-        corner = self._near or self._window.side_panel.mapToGlobal(QPoint(0, 0))
-        x = max(available.left(), min(corner.x(), available.right() - self.width()))
-        y = max(available.top(), min(corner.y(), available.bottom() - self.height()))
-        self.move(x, y)
+        corner = self._near or global_point_of(self._window.side_panel.mapToGlobal(QPoint(0, 0)))
+        x = max(available.left(), min(corner.x, available.right() - self.width()))
+        y = max(available.top(), min(corner.y, available.bottom() - self.height()))
+        self.move(round(x), round(y))
 
     def _refresh(self) -> None:
         """Show the model's states in the boxes."""

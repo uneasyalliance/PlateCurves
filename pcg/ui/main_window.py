@@ -27,7 +27,6 @@ import sys
 from collections.abc import Callable
 
 from PySide6.QtCore import (
-        QPoint,
         QRect,
         QRectF,
         Qt)
@@ -58,7 +57,7 @@ from ..core.version import VERSION
 from ..core.electrical_limits import ElectricalLimit
 from ..core.geometry import default_window_size
 from ..core.graph_type import GraphType
-from ..core.aliases import ImagePoint, ViewportPoint
+from ..core.aliases import GlobalPoint, ImagePoint, ViewportPoint
 from ..core.activity import Activity
 from ..core.mode_id import ModeId
 from ..core.filekinds import (
@@ -82,6 +81,7 @@ from .overlay import OverlayRenderer
 from .recent import RecentFiles
 from .grid_panel import GridTangentPanel
 from .side_panel import SIDE_PANEL_WIDTH, SidePanel, with_side_panel
+from .qt_points import qpoint_of
 from .style import Z_IMAGE, warning_style
 from .dialogs import (
         ChoiceNumber,
@@ -776,7 +776,7 @@ class MainWindow(QMainWindow):
     def cancel_marking_grid(self) -> None:
         self.mode.cancel_marking_grid()
 
-    def _show_context_menu(self, global_pos: QPoint) -> None:
+    def _show_context_menu(self, global_pos: GlobalPoint) -> None:
         """Right-click menu, available anywhere on the image; the mode says what is in it."""
         entries = self.mode.context_menu_entries(global_pos)
         if not entries:
@@ -786,7 +786,7 @@ class MainWindow(QMainWindow):
         add_entries(parent=menu, menu=menu, entries=entries)  # RI#14: the actions go with the menu
         self._menu_open = True  # the pointer may "leave" the view while the menu is open
         try:
-            menu.exec(global_pos)
+            menu.exec(qpoint_of(global_pos))
         finally:
             self._menu_open = False
             menu.deleteLater()  # RI#14: a new menu is made for every right-click

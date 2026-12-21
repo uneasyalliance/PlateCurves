@@ -24,7 +24,7 @@ import math
 from collections.abc import Callable, Sequence
 from typing import NamedTuple
 
-from PySide6.QtCore import QPoint, Qt, QUrl
+from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices, QFontDatabase, QImage, QPixmap, QTextCursor, QValidator
 from PySide6.QtWidgets import (
         QApplication,
@@ -46,10 +46,11 @@ from PySide6.QtWidgets import (
         QWidget)
 
 from .. import strings as STR
+from ..core.aliases import GlobalPoint
 from ..core.constants import WINDOW_FRAME_HEIGHT
 from ..core.geometry import popup_position, entered_number_allowed
 from ..presentation.help_text import HelpHeading, HelpRow, heading_slug
-from .qt_points import global_point_of, global_rect_of
+from .qt_points import global_rect_of, qpoint_of
 from .style import GUIDE_DARK_STYLE, GUIDE_LIGHT_STYLE, HINT_STYLE, dark_mode, warning_style
 
 
@@ -212,16 +213,16 @@ def accepted_number(
     return None
 
 
-def place_popup(dlg: QDialog, near: QPoint | None, clearance: int) -> None:
+def place_popup(dlg: QDialog, near: GlobalPoint | None, clearance: int) -> None:
     """Move a popup so that it does not cover the screen position `near` (see popup_position);
     nothing is done if `near` is None."""
     if near is None:
         return
 
     dlg.adjustSize()
-    screen = QApplication.screenAt(near) or QApplication.primaryScreen()
+    screen = QApplication.screenAt(qpoint_of(near)) or QApplication.primaryScreen()
     x, y = popup_position(
-            point=global_point_of(near),
+            point=near,
             size=(dlg.width(), dlg.height() + WINDOW_FRAME_HEIGHT),
             area=global_rect_of(screen.availableGeometry()),
             clearance=clearance)
@@ -233,7 +234,7 @@ def ask_numbers(
         title: str,
         fields: list[NumberField],
         positive: bool = False,  # every number must be above zero
-        near: QPoint | None = None,  # screen position the popup keeps clear of
+        near: GlobalPoint | None = None,  # screen position the popup keeps clear of
         clearance: int = 0,  # pixels to keep away from `near`
         check: Callable[[list[float]], str | None] | None = None,  # numbers -> warning or None
         note: str | None = None) -> list[float] | None:  # a line above the boxes
@@ -267,7 +268,7 @@ def ask_numbers_or_extra(
         title: str,
         fields: list[NumberField],
         positive: bool = False,
-        near: QPoint | None = None,
+        near: GlobalPoint | None = None,
         clearance: int = 0,
         check: Callable[[list[float]], str | None] | None = None,
         extra_button: str | None = None,

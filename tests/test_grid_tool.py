@@ -28,7 +28,7 @@ from qt_stubs import PF, FakeImage  # noqa: F401  (installs the fake PySide6)
 
 from helpers import Checks, DC_GRID_ADD, DC_GRID_MARK
 
-from pcg.core.aliases import DataPoint, ImagePoint, ViewportPoint
+from pcg.core.aliases import DataPoint, GlobalPoint, ImagePoint, ViewportPoint
 from pcg import strings as STR
 from pcg.calc.grid_geometry import tangent_direction, tangent_length
 import pcg.calc.gauge_geometry as gg
@@ -105,7 +105,7 @@ def make(points=(), labels_shown=True, operating=None):
         set_picking=lambda on, arrow_cursor=False: h.log.append(("picking", on, arrow_cursor)),
         focus_view=lambda: h.log.append(("focus",)),
         viewport_point=lambda point: ViewportPoint(*point), viewport_point_of_global=lambda pos: ViewportPoint(*pos),
-        scene_point_of_global=lambda pos: ImagePoint(*pos), global_point=lambda point: tuple(point),
+        scene_point_of_global=lambda pos: ImagePoint(*pos), global_point=lambda point: GlobalPoint(*point),
         visible_scene_rect=lambda: Rect(40.0),
         viewport_extent=lambda: (600.0, 400.0),
         animate_to=lambda x, y, bounds, magnification: h.log.append(("zoom", round(x, 1), round(y, 1), magnification)))

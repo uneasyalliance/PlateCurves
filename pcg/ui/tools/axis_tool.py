@@ -33,7 +33,7 @@ import math
 from dataclasses import replace
 from typing import TYPE_CHECKING, NamedTuple
 
-from PySide6.QtCore import QLineF, QPoint
+from PySide6.QtCore import QLineF
 from PySide6.QtWidgets import (
         QGraphicsEllipseItem,
         QGraphicsItem,
@@ -42,7 +42,7 @@ from PySide6.QtWidgets import (
         QMessageBox)
 
 from ... import strings as STR
-from ...core.aliases import Anchor, ImagePoint, Rect, Segment, ViewportPoint
+from ...core.aliases import Anchor, GlobalPoint, ImagePoint, Rect, Segment, ViewportPoint
 from ...core.axis_calibration import (
         AXIS_POINT_NAMES,
         MIN_AXIS_FRACTION,
@@ -89,7 +89,7 @@ class SnappedPoint(NamedTuple):
 
 class PopupAnchor(NamedTuple):
     """Where a popup has to stay clear of."""
-    near: QPoint  # the screen position of the point
+    near: GlobalPoint  # the screen position of the point
     clearance: int  # pixels
 
 
@@ -574,7 +574,7 @@ class AxisTool:
     def can_edit(self) -> bool:
         return self.host.doc.axes is not None and self.host.image is not None and self._active is None
 
-    def axis_point_near(self, global_pos: QPoint) -> str | None:
+    def axis_point_near(self, global_pos: GlobalPoint) -> str | None:
         """Which axis point (if any) a right click at this screen position is on."""
         return self._point_at(self.view.viewport_point_of_global(global_pos))
 

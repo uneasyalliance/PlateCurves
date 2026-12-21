@@ -30,8 +30,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Protocol
 
-from PySide6.QtCore import QPoint
 
+from ...core.aliases import GlobalPoint
 from ...presentation.visibility_items import Section, VisibilityModel
 from ..visibility_popup import VisibilityPopup
 
@@ -48,7 +48,7 @@ class VisibilityTool:
             self,
             host: MainWindow,
             make_popup: Callable[
-                    [VisibilityModel, Callable[[], None], Callable[[], None], Callable[[], None], QPoint | None],
+                    [VisibilityModel, Callable[[], None], Callable[[], None], Callable[[], None], GlobalPoint | None],
                     Page] | None = None) -> None:
         self.host = host
         self._make_popup = make_popup or self._qt_popup
@@ -62,7 +62,7 @@ class VisibilityTool:
             on_change: Callable[[], None],
             on_ok: Callable[[], None],
             on_cancel: Callable[[], None],
-            near: QPoint | None) -> Page:
+            near: GlobalPoint | None) -> Page:
         return VisibilityPopup(
                 window=self.host,
                 model=model,
@@ -75,7 +75,7 @@ class VisibilityTool:
     def active(self) -> bool:
         return self._popup is not None
 
-    def start(self, section: Section | None = None, near: QPoint | None = None) -> None:
+    def start(self, section: Section | None = None, near: GlobalPoint | None = None) -> None:
         """Open the popup on the document's settings: all of them over the side panel, or (from a right-click menu)
         only `section`, near the screen position `near`."""
         if self.active:

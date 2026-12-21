@@ -46,8 +46,8 @@ def _qt_message(kind, context, message):
 qInstallMessageHandler(_qt_message)
 
 import pcg.ui.tools.axis_tool as axis_tool  # noqa: E402
-from pcg.core.aliases import DataPoint, ImagePoint
-from pcg.ui.qt_points import image_point_of  # noqa: E402
+from pcg.core.aliases import DataPoint, GlobalPoint, ImagePoint
+from pcg.ui.qt_points import global_point_of, image_point_of  # noqa: E402
 from pcg import strings as STR  # noqa: E402
 DC_GRID_ADD = STR.MENU_GRID_ADD.format(kind=STR.LINE_KIND_DC)
 DC_GRID_MARK = STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_DC)
@@ -364,11 +364,11 @@ win.mode.axis_tool.update_near(image_point_of(win.view.mapToScene(round(origin_v
 assert win.mode.axis_tool.near_point == "origin" and circles(win) == before + 1
 win.mode.axis_tool.update_near(ImagePoint(200, 200))
 assert win.mode.axis_tool.near_point is None and circles(win) == before
-global_pos = win.view.viewport().mapToGlobal(win.view.mapFromScene(QPointF(a.origin_x_px, a.origin_y_px)))
+global_pos = global_point_of(win.view.viewport().mapToGlobal(win.view.mapFromScene(QPointF(a.origin_x_px, a.origin_y_px))))
 win._show_context_menu(global_pos)
 # (30 pixels off the axis line, which has a menu of its own)
-far_pos = win.view.viewport().mapToGlobal(
-        win.view.mapFromScene(QPointF(a.origin_x_px, a.origin_y_px)) + QPoint(30, -30))
+far_pos = global_point_of(win.view.viewport().mapToGlobal(
+        win.view.mapFromScene(QPointF(a.origin_x_px, a.origin_y_px)) + QPoint(30, -30)))
 name = AXIS_POINT_NAMES["origin"]
 # only the point's commands (and the axes' "Visibility...")
 assert menus_seen[-1] == [f"Edit {name}", f"Select new {name}", STR.VISIBILITY_MENU], menus_seen
@@ -388,7 +388,7 @@ assert page.parent() is win and not page.isModal(), "a popup of the window that 
 assert all(section.isVisible() for section in side._sections), "the readout stays"
 assert page.windowTitle() == STR.VISIBILITY_TITLE and all(box.isVisible() for box, _node in page.boxes), "all rows"
 assert not win.menus._graph_menu.menuAction().isEnabled() and not win.menus._open_acts[0].isEnabled(), "busy menus"
-assert win.mode.context_menu_entries((0, 0)) == [], "no right-click menus while it is open"
+assert win.mode.context_menu_entries(GlobalPoint(0, 0)) == [], "no right-click menus while it is open"
 vboxes = {node.text: box for box, node in page.boxes}
 assert page.ok_button.isVisible() and page.cancel_button.isVisible()
 all_box = page.boxes[0][0]
@@ -430,7 +430,7 @@ vis_tool._popup.close()
 settle()
 assert not vis_tool.active and win.doc.axes.numbers_visible
 # from a right-click menu: only one group, its corner at the click (kept on the screen)
-click = QPoint(120, 140)
+click = GlobalPoint(120, 140)
 win.mode.edit_visibility(section=Section.AXES, near=click)
 page = vis_tool._popup
 assert [node.text for box, node in page.boxes] == [STR.AXES_MENU, STR.AXES_LINES, STR.AXES_NUMBERS, STR.AXES_LABELS]
@@ -491,7 +491,7 @@ assert backgrounds(win) == 0
 
 def global_of(win, x, y):
     """The screen position of the scene position (x, y)."""
-    return win.view.viewport().mapToGlobal(win.view.mapFromScene(QPointF(x, y)))
+    return global_point_of(win.view.viewport().mapToGlobal(win.view.mapFromScene(QPointF(x, y))))
 
 
 # right-click menus by what is under the pointer: a label, then a limit line, else the general menu
@@ -817,7 +817,7 @@ assert os.path.isfile(graph_path) and "g.pcg" in win2.windowTitle()
 
 # the right-click menu near the load line is the load line's
 on_line = a2.to_image(DataPoint(x=250, y=25))
-near_line = win2.view.viewport().mapToGlobal(win2.view.mapFromScene(QPointF(*on_line)))
+near_line = global_point_of(win2.view.viewport().mapToGlobal(win2.view.mapFromScene(QPointF(*on_line))))
 win2._show_context_menu(near_line)
 assert menus_seen[-1] == [
     STR.MENU_OPERATING_SET, DC_GRID_MARK, DC_GRID_ADD,
@@ -830,7 +830,7 @@ win2.mode.hover(ImagePoint(*on_line))
 win2.mode.pointer_exited_viewport()
 assert win2.mode.load_line_highlighted() is False
 assert win2.mode.ac_line_highlighted() is False  # (no AC load line)
-far = win2.view.viewport().mapToGlobal(win2.view.mapFromScene(QPointF(on_line[0] - 60, on_line[1] + 60)))
+far = global_point_of(win2.view.viewport().mapToGlobal(win2.view.mapFromScene(QPointF(on_line[0] - 60, on_line[1] + 60))))
 win2._show_context_menu(far)
 assert STR.LIMITS_EDIT in menus_seen[-1] and REMOVE_DC_LINE not in menus_seen[-1], menus_seen
 
@@ -1242,7 +1242,7 @@ print("save after template: ok")
 # anything under way makes the other menus busy; Esc ends it
 win.mode.select_operating_point()
 assert win.mode.activity() is Activity.CHOOSING_OPERATING_POINT and win.mode.menu_state().busy
-assert not win.mode.can_save_as() and win.mode.context_menu_entries(QPoint(5, 5)) == []
+assert not win.mode.can_save_as() and win.mode.context_menu_entries(GlobalPoint(5, 5)) == []
 assert not win.side_panel._hint.isVisible()
 assert win.mode.handle_escape()
 assert win.mode.activity() is Activity.IDLE and not win.mode.menu_state().busy

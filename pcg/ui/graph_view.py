@@ -51,8 +51,8 @@ from PySide6.QtWidgets import (
         QLabel)
 
 from ..calc.gauge_geometry import StepKind
-from ..core.aliases import Anchor, ImagePoint, Point, ViewportPoint
-from .qt_points import image_point_of, qpointf, viewport_point_of
+from ..core.aliases import Anchor, GlobalPoint, ImagePoint, Point, ViewportPoint
+from .qt_points import global_point_of, image_point_of, qpoint_of, qpointf, viewport_point_of
 from .style import PICK_CURSOR_SIZE
 from .view_animation import ViewAnimator
 
@@ -88,7 +88,7 @@ class GraphView(QGraphicsView):
     hovered = Signal(object, object)  # an ImagePoint and a ViewportPoint (not emitted while panning)
     viewport_exited = Signal()  # pointer left the viewport (not emitted for the other reasons below)
     pointer_exited = Signal()  # pointer left the viewport, or a pan started
-    context_requested = Signal(object)  # right click: global screen QPoint (not while picking)
+    context_requested = Signal(object)  # right click: a GlobalPoint (not while picking)
     resized = Signal()  # the view changed size
 
     def __init__(self, scene: QGraphicsScene) -> None:
@@ -184,22 +184,22 @@ class GraphView(QGraphicsView):
         """The part of the scene now shown in the view."""
         return self.mapToScene(self.viewport().rect()).boundingRect()
 
-    def global_point(self, point: ImagePoint) -> QPoint:
+    def global_point(self, point: ImagePoint) -> GlobalPoint:
         """The screen position of an image position."""
-        return self.viewport().mapToGlobal(self.mapFromScene(qpointf(point)))
+        return global_point_of(self.viewport().mapToGlobal(self.mapFromScene(qpointf(point))))
 
     def viewport_point(self, point: ImagePoint) -> ViewportPoint:
         """Where an image position is in the viewport."""
         p = self.viewportTransform().map(qpointf(point))  # (not mapFromScene: that rounds to whole pixels, and the
         return viewport_point_of(p)  # gauge's half-pixel steps would be lost)
 
-    def scene_point_of_global(self, global_pos: QPoint) -> ImagePoint:
+    def scene_point_of_global(self, global_pos: GlobalPoint) -> ImagePoint:
         """A screen position as an image position."""
-        return image_point_of(self.mapToScene(self.viewport().mapFromGlobal(global_pos)))
+        return image_point_of(self.mapToScene(self.viewport().mapFromGlobal(qpoint_of(global_pos))))
 
-    def viewport_point_of_global(self, global_pos: QPoint) -> ViewportPoint:
+    def viewport_point_of_global(self, global_pos: GlobalPoint) -> ViewportPoint:
         """A screen position as a viewport position."""
-        return viewport_point_of(self.viewport().mapFromGlobal(global_pos))
+        return viewport_point_of(self.viewport().mapFromGlobal(qpoint_of(global_pos)))
 
     def _crosshair_cursor(self) -> QCursor:
         """A large crosshair: a thin dark line with a light edge so it shows on any background.
@@ -450,7 +450,7 @@ class GraphView(QGraphicsView):
         moving = (drag is not None and drag.active) or (dot_drag is not None and dot_drag.active)
         if not self._picking and not moving:
             self.pointer_exited.emit()  # hide the readout while the menu is open
-            self.context_requested.emit(event.globalPos())
+            self.context_requested.emit(global_point_of(event.globalPos()))
         event.accept()
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
