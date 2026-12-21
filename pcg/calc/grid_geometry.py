@@ -29,7 +29,7 @@ from __future__ import annotations
 import math
 from typing import NamedTuple
 
-from ..core.aliases import Point
+from ..core.aliases import ImageVector
 from ..core.axis_calibration import AxisCalibration
 from .gauge_geometry import theta_of
 
@@ -42,7 +42,7 @@ def tangent_length(image_height: float) -> float:
     return TANGENT_FRACTION * image_height
 
 
-def tangent_direction(axes: AxisCalibration, slope_mA_per_V: float) -> Point:
+def tangent_direction(axes: AxisCalibration, slope_mA_per_V: float) -> ImageVector:
     """The unit vector from the middle of a grid voltage tangent to its upper end (the end that points up the
     screen; the right-hand one if it is level), for a tangent of this slope in milliamps per volt."""
     theta = math.radians(theta_of(axes=axes, slope_ma_per_v=slope_mA_per_V))
@@ -51,7 +51,7 @@ def tangent_direction(axes: AxisCalibration, slope_mA_per_V: float) -> Point:
         px, py = -px, -py
 
     # (-0.0 is made 0.0)
-    return px + 0.0, py + 0.0
+    return ImageVector(x=px + 0.0, y=py + 0.0)
 
 
 class LabelStyle(NamedTuple):
@@ -60,7 +60,7 @@ class LabelStyle(NamedTuple):
     ends_at_anchor: bool
 
 
-def label_style(outward: Point) -> LabelStyle:
+def label_style(outward: ImageVector) -> LabelStyle:
     """The tilt and where the text ends, for a label at the upper end of a tick that points along `outward`:
     the angle the text is turned counterclockwise as the reader sees it, in degrees (never beyond MAX_LABEL_TILT
     either way, and never upside down), and whether the text ends at the tick (True when the tick leans to the

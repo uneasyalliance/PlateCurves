@@ -26,7 +26,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from enum import Enum
 
-from .aliases import JsonDict
+from .aliases import ImageVector, JsonDict
 
 
 class Background(Enum):
@@ -64,6 +64,14 @@ class Placement:
     dy_px: float = 0.0
     background: Background = DEFAULT_BACKGROUND
     border: bool = False  # a thin black border around the label
+
+    @property
+    def offset(self) -> ImageVector:
+        """How far the label has been moved from its default place, in image pixels."""
+        return ImageVector(x=self.dx_px, y=self.dy_px)
+
+    def with_offset(self, offset: ImageVector) -> Placement:
+        return replace(self, dx_px=offset.x, dy_px=offset.y)
 
     def with_background(self, background: Background) -> Placement:
         return replace(self, background=background)

@@ -23,7 +23,15 @@ as plain tuples, points of different frames compare equal, so a mix would otherw
   steps are in this frame.
 - `DataPoint(x, y)`: the graph's data units along its X and Y axes (now plate volts and plate milliamps). The data
   models (`LoadLine`, the limits, `tube_calc`) keep their own V and mA names and make a `DataPoint` at the edge.
-- `Point` is for what is not a position: unit vectors (`Directions`), sizes (`viewport_extent`), offsets.
+- A vector (a displacement or a direction: the difference of two positions of one frame, or a unit vector along a
+  line) has a type for the frames that use them: `ImageVector` (the axes' `Directions`, a grid tangent's
+  `tangent_direction`, a label's `Placement.offset`, `LabelDrag._shift`) and `ViewportVector` (the load line's
+  direction on the screen). Both have `scaled(factor)` and `length`; a position has `moved(vector, factor)` and
+  `vector_to(other)`, and no operators are overloaded (they would change the tuple's own `+` and `*`). `FrameVector`
+  is a type variable over the two, for `perpendicular`. The stored `dx_px` / `dy_px` of a label stay as they are in
+  the files (`Placement.offset` reads them as a vector).
+- `Point` is left for a size in pixels (`viewport_extent`); it is not a position or a vector.
+- `gauge_geometry.Scales` (image pixels per volt, per milliamp) is a conversion between frames, not a vector.
 - `GlobalPoint(x, y)`: global desktop (screen) coordinates, Qt's `QPoint` frame. A right-click's place
   (`GraphView.context_requested`), a popup's anchor (`near`, `PopupAnchor`), the `global_pos` of the right-click menus
   and a monitor's available area (`Rect[GlobalPoint]`, `popup_position`) are `GlobalPoint`s; a `QPoint` is made from

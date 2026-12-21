@@ -26,7 +26,7 @@ import math
 from dataclasses import dataclass, replace
 
 from .. import strings as STR
-from .aliases import DataPoint, Directions, FramePoint, ImagePoint, JsonDict, Rect, assert_same_frame
+from .aliases import DataPoint, Directions, FramePoint, ImagePoint, ImageVector, JsonDict, Rect, assert_same_frame
 from .display import Placement
 
 # Shortest allowed axis, as a fraction of the image width (X axis) or height (Y axis): short
@@ -40,7 +40,7 @@ def axis_directions(angle: float) -> Directions:
     Y axis is the X axis turned 90 degrees counterclockwise: straight up when angle is 0."""
     a = math.radians(angle)
     ux, uy = math.cos(a), -math.sin(a)
-    return Directions(x=(ux, uy), y=(uy, -ux))
+    return Directions(x=ImageVector(x=ux, y=uy), y=ImageVector(x=uy, y=-ux))
 
 
 @dataclass
@@ -136,13 +136,11 @@ class AxisCalibration:
 
     def x_end(self) -> ImagePoint:
         """The X reference point."""
-        (ux, uy), _ = self.directions()
-        return ImagePoint(x=self.origin_x_px + self.x_len_px * ux, y=self.origin_y_px + self.x_len_px * uy)
+        return self.origin().moved(vector=self.directions().x, factor=self.x_len_px)
 
     def y_end(self) -> ImagePoint:
         """The Y reference point."""
-        _, (vx, vy) = self.directions()
-        return ImagePoint(x=self.origin_x_px + self.y_len_px * vx, y=self.origin_y_px + self.y_len_px * vy)
+        return self.origin().moved(vector=self.directions().y, factor=self.y_len_px)
 
     def axis_points(self) -> dict[str, ImagePoint]:
         """The three axis points by name ("origin", "x", "y")."""
@@ -170,10 +168,10 @@ class AxisCalibration:
     # data -> image pixels
     def to_image(self, point: DataPoint) -> ImagePoint:
         """The image position of a data point."""
-        (ux, uy), (vx, vy) = self.directions()
+        u, v = self.directions()
         s = (point.x - self.x0_V) / (self.x1_V - self.x0_V) * self.x_len_px  # distance along the X axis
         t = (point.y - self.y0_mA) / (self.y1_mA - self.y0_mA) * self.y_len_px  # distance along the Y axis
-        return ImagePoint(x=self.origin_x_px + s * ux + t * vx, y=self.origin_y_px + s * uy + t * vy)
+        return self.origin().moved(vector=u, factor=s).moved(vector=v, factor=t)
 
     # image pixels -> data (use these for any later point/line/curve tools)
     def to_data(self, point: ImagePoint) -> DataPoint:

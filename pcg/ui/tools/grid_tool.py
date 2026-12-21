@@ -58,7 +58,7 @@ from typing import TYPE_CHECKING, ClassVar, NamedTuple, Protocol
 from ...calc import gauge_geometry as gauge_math
 from ...core import grid_rules as rules
 from ... import strings as STR
-from ...core.aliases import DataPoint, ImagePoint, Point, ViewportPoint
+from ...core.aliases import DataPoint, ImagePoint, ViewportPoint, ViewportVector
 from ..dialogs import NumberField, ask_anyway, ask_numbers_or_extra, show_notice
 from ..grid_panel import COMMAND_KEY, PanelSetup, StepHandler
 from ...core.geometry import point_segment_distance
@@ -831,22 +831,21 @@ class GridTool:
                 adjusted=self.touched(),
                 line=self._target().kind)
 
-    def _line_direction(self) -> Point | None:
+    def _line_direction(self) -> ViewportVector | None:
         """A unit vector along the visible load line on the screen, pointing to the right."""
         ends = self.line_tool.ends_on(self._target())
         if ends is None:
             return None
 
-        dx, dy = ends[1][0] - ends[0][0], ends[1][1] - ends[0][1]
-        size = math.hypot(dx, dy)
-        if size == 0.0:
+        along = ends.start.vector_to(ends.end)
+        if along.length == 0.0:
             return None
 
         sign = 1.0
-        if dx < 0 or (dx == 0 and dy < 0):
+        if along.x < 0 or (along.x == 0 and along.y < 0):
             sign = -1.0
 
-        return sign * dx / size, sign * dy / size
+        return along.scaled(sign / along.length)
 
     def current_theta(self) -> float | None:
         if self._current.theta is not None:
@@ -897,8 +896,7 @@ class GridTool:
         if self._current.center is None or direction is None:
             return
 
-        x, y = self._center_in_viewport()
-        here = ViewportPoint(x=x + pixels * direction[0], y=y + pixels * direction[1])
+        here = self._center_in_viewport().moved(vector=direction, factor=pixels)
         self._set_center(self.line_tool.snapped_on(line=self._target(), here=here))
 
     def rotate(self, degrees_ccw: float) -> None:

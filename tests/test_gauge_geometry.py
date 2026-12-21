@@ -25,7 +25,7 @@ import math
 from helpers import Checks
 
 import pcg.calc.gauge_geometry as gg
-from pcg.core.aliases import DataPoint
+from pcg.core.aliases import DataPoint, ImageVector, ViewportPoint
 from pcg.core.axis_calibration import AxisCalibration as AC
 
 check = Checks()
@@ -77,12 +77,12 @@ for name, axes in CALIBRATIONS.items():
     check(near(abs(gg.graph_angle(axes, huge)), gg.GAUGE_LIMIT, 1e-7), f"{name}: a huge slope is limited")
 
 # ---- perpendicular, aiming, step, length
-check(near(gg.perpendicular((1.0, 0.0)), 90.0) and near(gg.perpendicular((0.0, 1.0)), 0.0), "perpendicular")
-check(near(gg.perpendicular((1.0, 1.0)), -45.0) and near(gg.perpendicular((-1.0, 1.0)), 45.0), "perpendicular, slanted")
-check(gg.aim((10.0, 10.0), (12.0, 11.0)) is None, "too near to aim")
-check(near(gg.aim((10.0, 10.0), (110.0, 10.0)), 0.0) and near(gg.aim((10.0, 10.0), (10.0, 110.0)), 90.0), "aim")
-check(near(gg.aim((10.0, 10.0), (-90.0, 10.0)), 0.0), "aim to the left")
-check(near(gg.aim((10.0, 10.0), (60.0, -40.0)), -45.0), "aim up and right")
+check(near(gg.perpendicular(ImageVector(1.0, 0.0)), 90.0) and near(gg.perpendicular(ImageVector(0.0, 1.0)), 0.0), "perpendicular")
+check(near(gg.perpendicular(ImageVector(1.0, 1.0)), -45.0) and near(gg.perpendicular(ImageVector(-1.0, 1.0)), 45.0), "perpendicular, slanted")
+check(gg.aim(ViewportPoint(10.0, 10.0), ViewportPoint(12.0, 11.0)) is None, "too near to aim")
+check(near(gg.aim(ViewportPoint(10.0, 10.0), ViewportPoint(110.0, 10.0)), 0.0) and near(gg.aim(ViewportPoint(10.0, 10.0), ViewportPoint(10.0, 110.0)), 90.0), "aim")
+check(near(gg.aim(ViewportPoint(10.0, 10.0), ViewportPoint(-90.0, 10.0)), 0.0), "aim to the left")
+check(near(gg.aim(ViewportPoint(10.0, 10.0), ViewportPoint(60.0, -40.0)), -45.0), "aim up and right")
 check(near(math.tan(math.radians(gg.end_step(150.0))) * 150.0, 1.0), "a step moves the end by a pixel")
 check(near(gg.gauge_length(1000.0, 500.0, 0.4, 120.0), 200.0), "length from the shorter side")
 check(near(gg.gauge_length(200.0, 100.0, 0.4, 120.0), 120.0), "least length")

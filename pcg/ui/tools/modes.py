@@ -48,7 +48,7 @@ from ...core.free_label import FreeLabel
 from ...core.electrical_limits import ELECTRICAL_LIMITS, ElectricalLimit
 from ... import strings as STR
 from ...core import labels, operating_params
-from ...core.aliases import GlobalPoint, ImagePoint, Point, ViewportPoint
+from ...core.aliases import GlobalPoint, ImagePoint, ViewportPoint
 from ...calc.gauge_geometry import Gauge, StepKind
 from .grid_tool import GridTool, TangentHit
 from ...core.labels import AC_LOAD_LABEL, LOAD_LINE_LABEL, LabelKind, LabelRef
@@ -719,7 +719,7 @@ class GraphMode(EmptyMode):
         limit.remove(host.doc)
         host.commit(message=STR.LIMIT_MSG_REMOVED.format(description=limit.description))
 
-    def add_label(self, at: Point) -> None:
+    def add_label(self, at: ImagePoint) -> None:
         """Add a label of the user's own, starting at this place on the image (the text is asked for)."""
         host = self.host
         if host.doc.axes is None or not self.allowed_operations().context_menu:
@@ -729,7 +729,7 @@ class GraphMode(EmptyMode):
         if text is None:
             return
 
-        host.doc.free_labels.append(FreeLabel(text=text, x_px=at[0], y_px=at[1]))
+        host.doc.free_labels.append(FreeLabel(text=text, x_px=at.x, y_px=at.y))
         host.commit()
 
     def edit_label_text(self, ref: LabelRef) -> None:

@@ -19,9 +19,44 @@
 #
 
 """Type aliases shared by the modules."""
+from __future__ import annotations
+
+import math
 from typing import Any, Generic, Literal, NamedTuple, TypeVar
 
-Point = tuple[float, float]  # (x, y): a vector, a size or an offset; a position is one of the three frame types below
+Point = tuple[float, float]  # (x, y): a size in pixels (positions and vectors have the types below)
+
+
+# A vector is a displacement or a direction: the difference of two positions of one frame, or a unit vector along a
+# line. It depends on the frame's axes and scale, so it has its own type for each frame that has them in use.
+class ImageVector(NamedTuple):
+    """A displacement or direction in image pixels (x to the right, y down), in the scan's orientation: the unit
+    vectors along the axes, the direction of a grid tangent, a label's offset."""
+    x: float
+    y: float
+
+    def scaled(self, factor: float) -> ImageVector:
+        """This vector `factor` times as long."""
+        return ImageVector(x=self.x * factor, y=self.y * factor)
+
+    @property
+    def length(self) -> float:
+        return math.hypot(self.x, self.y)
+
+
+class ViewportVector(NamedTuple):
+    """A displacement or direction in viewport pixels, as the view is now zoomed and panned: the direction of a load
+    line as it looks on the screen, the pointer's distance from the gauge's center."""
+    x: float
+    y: float
+
+    def scaled(self, factor: float) -> ViewportVector:
+        """This vector `factor` times as long."""
+        return ViewportVector(x=self.x * factor, y=self.y * factor)
+
+    @property
+    def length(self) -> float:
+        return math.hypot(self.x, self.y)
 
 
 # The frames a position can be in. They are told apart by type, so that mypy refuses a position given in the wrong
@@ -33,6 +68,14 @@ class ImagePoint(NamedTuple):
     x: float
     y: float
 
+    def moved(self, vector: ImageVector, factor: float = 1.0) -> ImagePoint:
+        """The position `factor` times `vector` away from this one."""
+        return ImagePoint(x=self.x + factor * vector.x, y=self.y + factor * vector.y)
+
+    def vector_to(self, other: ImagePoint) -> ImageVector:
+        """The displacement from this position to `other`."""
+        return ImageVector(x=other.x - self.x, y=other.y - self.y)
+
 
 class ViewportPoint(NamedTuple):
     """A position in viewport pixels: the pixels of the graph view's drawing area (its top left corner is (0, 0)),
@@ -40,6 +83,14 @@ class ViewportPoint(NamedTuple):
     the gauge's steps are in this frame. Not rounded to whole pixels."""
     x: float
     y: float
+
+    def moved(self, vector: ViewportVector, factor: float = 1.0) -> ViewportPoint:
+        """The position `factor` times `vector` away from this one."""
+        return ViewportPoint(x=self.x + factor * vector.x, y=self.y + factor * vector.y)
+
+    def vector_to(self, other: ViewportPoint) -> ViewportVector:
+        """The displacement from this position to `other`."""
+        return ViewportVector(x=other.x - self.x, y=other.y - self.y)
 
 
 class DataPoint(NamedTuple):
@@ -61,6 +112,10 @@ class GlobalPoint(NamedTuple):
 # constrained to exactly the four position types, not bound to `tuple`: within one call or one `Segment[...]` it is
 # solved to a single one of them, so mypy rejects mixing frames, which as plain tuples would compare equal and pass.
 FramePoint = TypeVar("FramePoint", ImagePoint, ViewportPoint, DataPoint, GlobalPoint)
+
+
+# For code that works with a vector of either frame (`perpendicular`: the picture angle at right angles to it).
+FrameVector = TypeVar("FrameVector", ImageVector, ViewportVector)
 
 
 def assert_same_frame(*points: tuple[float, float]) -> None:
@@ -101,8 +156,8 @@ class Rect(NamedTuple, Generic[FramePoint]):
 
 class Directions(NamedTuple):
     """The unit vectors along the X axis and along the Y axis."""
-    x: Point
-    y: Point
+    x: ImageVector
+    y: ImageVector
 
 
 JsonDict = dict[str, Any]  # the contents of a JSON file

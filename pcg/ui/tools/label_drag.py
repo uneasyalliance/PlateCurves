@@ -33,7 +33,6 @@ releases, as scene and viewport positions (x, y); each method answers True if th
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import replace
 from enum import Enum, auto
 from typing import TYPE_CHECKING, Protocol
 
@@ -42,7 +41,7 @@ from PySide6.QtGui import QPen
 from PySide6.QtWidgets import QApplication, QGraphicsRectItem, QGraphicsSimpleTextItem
 
 from ...core import labels
-from ...core.aliases import ImagePoint, Point, Rect, ViewportPoint
+from ...core.aliases import ImagePoint, ImageVector, Rect, ViewportPoint
 from ...core.labels import LabelRef
 from ..qt_points import image_point_of, image_rect_of
 from ..style import MARKER_COLOR, Z_MARKER, cosmetic_pen
@@ -94,7 +93,7 @@ class LabelDrag:
         self._default = ImagePoint(x=0.0, y=0.0)  # where it would be unmoved
         # its rectangle when armed
         self._bounds = Rect(top_left=ImagePoint(x=0.0, y=0.0), bottom_right=ImagePoint(x=0.0, y=0.0))
-        self._shift: Point = (0.0, 0.0)  # how far it has been moved (after keeping it on the image)
+        self._shift = ImageVector(x=0.0, y=0.0)  # how far it has been moved (after keeping it on the image)
         self._outline: QGraphicsRectItem | None = None  # the outline item in the scene
 
     @property
@@ -187,7 +186,7 @@ class LabelDrag:
         self._start_pos = image_point_of(item.pos())
         rect = item.sceneBoundingRect()
         self._bounds = image_rect_of(rect)
-        self._shift = (0.0, 0.0)
+        self._shift = ImageVector(x=0.0, y=0.0)
         self.state = DragState.ARMED
         outline = self.host.scene.addRect(self._outline_rect(dx=0.0, dy=0.0), self._dashed_pen())
         outline.setZValue(Z_MARKER)
@@ -219,7 +218,7 @@ class LabelDrag:
         # limits then cross and it is held at the far edge instead
         dx = min(max(scene_pt.x - self._pressed_at.x, -bounds.left), image.width() - bounds.right)
         dy = min(max(scene_pt.y - self._pressed_at.y, -bounds.top), image.height() - bounds.bottom)
-        self._shift = (dx, dy)
+        self._shift = ImageVector(x=dx, y=dy)
         if self._item is not None and self._outline is not None:
             self._item.setPos(self._start_pos.x + dx, self._start_pos.y + dy)
             self._outline.setRect(self._outline_rect(dx=dx, dy=dy))
@@ -227,18 +226,18 @@ class LabelDrag:
     def _finish(self) -> None:
         """The button was released after a drag: the label keeps its new place."""
         ref = self._ref
-        dx, dy = self._shift
-        offset = (self._start_pos.x + dx - self._default.x, self._start_pos.y + dy - self._default.y)
+        shift = self._shift
+        offset = self._default.vector_to(self._start_pos.moved(vector=shift))
         self._end()
         host = self.host
-        if ref is None or (dx, dy) == (0.0, 0.0):
+        if ref is None or shift == ImageVector(x=0.0, y=0.0):
             return
 
         current = labels.placement(doc=host.doc, ref=ref)
         labels.set_placement(
                 doc=host.doc,
                 ref=ref,
-                new=replace(current, dx_px=offset[0], dy_px=offset[1]))
+                new=current.with_offset(offset))
         host.commit()
 
     def _end(self) -> None:

@@ -29,7 +29,7 @@ from dataclasses import replace
 from helpers import limits
 
 import pcg.ui.overlay as ov
-from pcg.core.aliases import DataPoint
+from pcg.core.aliases import DataPoint, ImageVector
 from pcg.core.ac_load import AcLoad
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg import strings as STR
@@ -681,7 +681,7 @@ line.grid_tangents = []
 # lifted straight off the line to its upper side, by half a tangent and a label height as when the image fits
 ux, uy = 100.0, 350.0  # (the direction of the line from its left end, in the drawing)
 real_lift = r._label_lift
-r._label_lift = lambda d: (0.0, 0.0)
+r._label_lift = lambda d: ImageVector(0.0, 0.0)
 plain = texts_drawn(doc)[tag]  # (the place by the line without the lift)
 del r._label_lift
 for fit in (1.0, 0.5):

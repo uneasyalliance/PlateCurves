@@ -1271,7 +1271,7 @@ try:
     _InputDialog.getMultiLineText = staticmethod(lambda parent, title, prompt, text="": ("x", False))
     assert dialogs.ask_text(win, "t", "p") is None  # cancelled
     _InputDialog.getMultiLineText = staticmethod(lambda parent, title, prompt, text="": ("Class A\nstage", True))
-    win.mode.add_label((120.0, 90.0))
+    win.mode.add_label(ImagePoint(120.0, 90.0))
     settle()
     assert [(item.x_px, item.y_px, item.text) for item in win.doc.free_labels] == [(120.0, 90.0, "Class A\nstage")]
     assert any(isinstance(i, _Text) and i.text() == "Class A\nstage" for i in win.scene.items())

@@ -50,7 +50,7 @@ from PySide6.QtWidgets import (
         QGraphicsSimpleTextItem)
 
 from .. import strings as STR
-from ..core.aliases import DataPoint, ImagePoint, Point, Segment
+from ..core.aliases import DataPoint, ImagePoint, ImageVector, Segment
 from ..core.axis_calibration import AxisCalibration
 from ..core.display import ElementDisplay, Placement
 from ..core.document import Document
@@ -337,8 +337,6 @@ class OverlayRenderer:
         a = self._axes()
         pen = cosmetic_pen(color=AXIS_COLOR, width=AXIS_WIDTH)
         (ux, uy), (vx, vy) = a.directions()
-        ex, ey = a.x_end()
-        fx, fy = a.y_end()
         if lines:
             self._overlay_line(line=Segment(start=a.origin(), end=a.x_end()), pen=pen)
             self._overlay_line(line=Segment(start=a.origin(), end=a.y_end()), pen=pen)
@@ -375,16 +373,16 @@ class OverlayRenderer:
         # to run along its axis.
         self._draw_axis_title(
                 text=STR.AXIS_X_UNITS,
-                end=(ex, ey),
-                out=(xo, yo),
+                end=a.x_end(),
+                out=ImageVector(x=xo, y=yo),
                 clearance=tick + pad + x_label_h + pad,
                 angle=-a.angle_deg,
                 placement=a.x_title,
                 ref=X_TITLE_LABEL)
         self._draw_axis_title(
                 text=STR.AXIS_Y_UNITS,
-                end=(fx, fy),
-                out=(-ux, -uy),
+                end=a.y_end(),
+                out=ImageVector(x=-ux, y=-uy),
                 clearance=tick + pad + y_label_w + pad,
                 angle=-(90 + a.angle_deg),
                 placement=a.y_title,
@@ -393,8 +391,8 @@ class OverlayRenderer:
     def _draw_axis_title(
             self,
             text: str,
-            end: Point,  # the far end of the axis, in image pixels
-            out: Point,  # the unit vector pointing away from the plot, from the axis
+            end: ImagePoint,  # the far end of the axis
+            out: ImageVector,  # the unit vector pointing away from the plot, from the axis
             clearance: float,  # image pixels from the axis to the near edge of the title (ticks and their labels)
             angle: float,  # degrees counterclockwise, to run along the axis
             placement: Placement,
@@ -404,11 +402,11 @@ class OverlayRenderer:
         t = self._overlay_text(text=text, color=TEXT_LABEL_COLOR)
         br = t.boundingRect()
         gap = clearance + br.height() / 2
-        cx, cy = (a.origin_x_px + end[0]) / 2 + gap * out[0], (a.origin_y_px + end[1]) / 2 + gap * out[1]
+        cx, cy = (a.origin_x_px + end.x) / 2 + gap * out.x, (a.origin_y_px + end.y) / 2 + gap * out.y
         t.setTransformOriginPoint(br.center())  # turn about the middle of the text
         t.setRotation(angle)
         default = ImagePoint(x=cx - br.center().x(), y=cy - br.center().y())
-        t.setPos(default.x + placement.dx_px, default.y + placement.dy_px)
+        t.setPos(qpointf(default.moved(vector=placement.offset)))
         self._add_background(item=t, placement=placement)
         self._labels.append(DrawnLabel(ref=ref, item=t, default=default))
 
@@ -480,7 +478,7 @@ class OverlayRenderer:
         br = t.boundingRect()
         default = position(br)
         w, h = self._image_size()
-        x, y = default.x + placement.dx_px, default.y + placement.dy_px
+        x, y = default.moved(vector=placement.offset)
         t.setPos(max(0.0, min(x, w - br.width())), max(0.0, min(y, h - br.height())))
         self._add_background(item=t, placement=placement)
         if ref is not None:
@@ -568,8 +566,11 @@ class OverlayRenderer:
 
         q1, q2 = sorted((a.to_image(part.start), a.to_image(part.end)))  # (left to right)
         pad = self._font_px() * 0.3
-        length = math.hypot(q2[0] - q1[0], q2[1] - q1[1])
-        d = ((q2[0] - q1[0]) / length, (q2[1] - q1[1]) / length) if length > 0 else (1.0, 0.0)
+        along = q1.vector_to(q2)
+        if along.length > 0:
+            d = along.scaled(1 / along.length)
+        else:
+            d = ImageVector(x=1.0, y=0.0)
 
         lift = self._label_lift(d)
         if not ll.is_constant_current():
@@ -578,8 +579,8 @@ class OverlayRenderer:
                     text=resistor_tag(ll),
                     color=DC_LOAD_COLOR,
                     position=lambda br: ImagePoint(
-                            x=(q1[0] + q2[0]) / 2 + pad + lift[0],
-                            y=(q1[1] + q2[1]) / 2 - pad - br.height() + lift[1]),
+                            x=(q1[0] + q2[0]) / 2 + pad + lift.x,
+                            y=(q1[1] + q2[1]) / 2 - pad - br.height() + lift.y),
                     placement=ll.label.placement,
                     ref=LOAD_LINE_LABEL)
         else:
@@ -588,8 +589,8 @@ class OverlayRenderer:
                     text=STR.LOAD_LINE_TAG_CURRENT.format(current=STR.milliamps(ll.current_mA)),
                     color=DC_LOAD_COLOR,
                     position=lambda br: ImagePoint(
-                            x=q2[0] - br.width() - pad + lift[0],
-                            y=q2[1] - pad - br.height() + lift[1]),
+                            x=q2[0] - br.width() - pad + lift.x,
+                            y=q2[1] - pad - br.height() + lift.y),
                     placement=ll.label.placement,
                     ref=LOAD_LINE_LABEL)
 
@@ -629,14 +630,14 @@ class OverlayRenderer:
                 placement=ll.ac_load.display.label,
                 ref=AC_LOAD_LABEL)
 
-    def _label_lift(self, d: Point) -> Point:
+    def _label_lift(self, d: ImageVector) -> ImageVector:
         """How far the load line label's default place is moved off the line (line direction `d`, rightward): straight
         to its upper side (the normal pointing up the screen), by half a tangent plus a grid label's height, so
         that it is clear of any tangent and its label wherever one is marked later. The label's height is a size on
         the screen, so it is taken as when the whole image fits the window (`fit_scale`)."""
         assert self.image is not None
         away = tangent_length(self.image.height()) / 2 + GRID_LABEL_PIXELS / self._fit_scale
-        return (d[1] * away, -d[0] * away)
+        return ImageVector(x=d.y * away, y=-d.x * away)
 
     def _draw_grid_tangents(self, line: TangentLine, labels: bool, gauge: Gauge | None, tangents: bool = True) -> None:
         """The grid voltage tangents of the DC or the AC load line: a short line at each, along its slope (the same
@@ -653,10 +654,9 @@ class OverlayRenderer:
         color = AC_LOAD_COLOR if line.kind is LineKind.AC else DC_LOAD_COLOR
         for point in line.tangents() if tangents else []:
             at = a.to_image(DataPoint(x=point.plate_V, y=line.current_at(point.plate_V)))
-            ux, uy = tangent_direction(axes=a, slope_mA_per_V=point.slope_mA_per_V)
             self._draw_tangent(
                     at=at,
-                    direction=(ux, uy),
+                    direction=tangent_direction(axes=a, slope_mA_per_V=point.slope_mA_per_V),
                     length=length,
                     color=color,
                     text=f"{point.grid_V:g}" if labels else None)
@@ -681,10 +681,9 @@ class OverlayRenderer:
         a = self._axes()
         length = tangent_length(self.image.height())
         at = a.to_image(DataPoint(x=plate_V, y=ll.current_at(plate_V)))
-        ux, uy = tangent_direction(axes=a, slope_mA_per_V=values.slope_mA_per_V)
         self._draw_tangent(
                 at=at,
-                direction=(ux, uy),
+                direction=tangent_direction(axes=a, slope_mA_per_V=values.slope_mA_per_V),
                 length=length,
                 color=DC_LOAD_COLOR,
                 text=STR.significant(values.grid_bias_V) if labels else None,
@@ -737,7 +736,7 @@ class OverlayRenderer:
     def _draw_tangent(
             self,
             at: ImagePoint,
-            direction: Point,
+            direction: ImageVector,
             length: float,
             color: QColor,
             text: str | None,
@@ -756,7 +755,7 @@ class OverlayRenderer:
         tilt, ends_at_anchor = label_style(direction)
         self._draw_grid_label(
                 text=text,
-                at=ImagePoint(x=at.x + direction[0] * length / 2, y=at.y + direction[1] * length / 2),
+                at=at.moved(vector=direction, factor=length / 2),
                 outward=direction,
                 tilt=tilt,
                 ends_at_anchor=ends_at_anchor,
@@ -765,7 +764,7 @@ class OverlayRenderer:
     def _draw_tick(
             self,
             at: ImagePoint,
-            direction: Point,
+            direction: ImageVector,
             length: float,
             color: QColor,
             dashed: bool = False) -> None:
@@ -775,10 +774,10 @@ class OverlayRenderer:
         for layer_color, extra, z in ((GRID_HALO_COLOR, GRID_HALO_EXTRA, Z_GRID_HALO), (color, 0.0, Z_GRID_TICK)):
             # (a pale layer, a little wider, under the line, so that it shows against the dark grid curves)
             self._add_line_item(
-                    x1=-half * direction[0],
-                    y1=-half * direction[1],
-                    x2=half * direction[0],
-                    y2=half * direction[1],
+                    x1=-half * direction.x,
+                    y1=-half * direction.y,
+                    x2=half * direction.x,
+                    y2=half * direction.y,
                     at=at,
                     pen=_layer_pen(color=layer_color, width=LOAD_LINE_WIDTH + extra, dashed=dashed),
                     z=z)
@@ -787,7 +786,7 @@ class OverlayRenderer:
             self,
             text: str,
             at: ImagePoint,  # the upper end of the tangent
-            outward: Point,  # from the middle of the tangent to its upper end
+            outward: ImageVector,  # from the middle of the tangent to its upper end
             tilt: float,  # degrees counterclockwise
             ends_at_anchor: bool,
             color: QColor = DC_LOAD_COLOR) -> None:
@@ -809,7 +808,7 @@ class OverlayRenderer:
             edge_x = br.width() if ends_at_anchor else 0.0  # the middle of the text's edge that faces the tick
             # (the item's own transform applies even though it ignores the view's: local units are screen pixels)
             transform = QTransform()
-            transform.translate(outward[0] * reach, outward[1] * reach)
+            transform.translate(outward.x * reach, outward.y * reach)
             transform.rotate(-tilt)
             transform.translate(-edge_x, -br.height() / 2)
             label.setTransform(transform)

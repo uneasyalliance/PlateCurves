@@ -28,7 +28,7 @@ from qt_stubs import PF, FakeImage  # noqa: F401  (installs the fake PySide6)
 
 from helpers import Checks, DC_GRID_ADD, DC_GRID_MARK
 
-from pcg.core.aliases import DataPoint, GlobalPoint, ImagePoint, ViewportPoint
+from pcg.core.aliases import DataPoint, GlobalPoint, ImagePoint, ViewportPoint, ViewportVector
 from pcg import strings as STR
 from pcg.calc.grid_geometry import tangent_direction, tangent_length
 import pcg.calc.gauge_geometry as gg
@@ -500,7 +500,7 @@ slide_to(h, 170.0)
 gauge = h.mode.grid_gauge()
 check(gauge is not None and abs(gauge.center_plate_V - 170.0) < 0.01, f"gauge {gauge}")
 check(abs(gauge.length - 112.0) < 1e-9, f"28% of the shorter side: {gauge.length}")
-line_dir = (0.2, 0.325)  # the load line on the screen: 0.2 px per V to the right, 0.325 px per V down
+line_dir = ViewportVector(0.2, 0.325)  # the load line on the screen: 0.2 px per V to the right, 0.325 px per V down
 check(abs(gauge.theta - gg.theta_of(cal, 0.25)) < 1e-9, "a move starts at the stored tangent")
 slide_to(h, 170.0)
 check(h.redraws == redraws + 1, "redrawn only when the gauge changes")

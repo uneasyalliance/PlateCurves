@@ -31,8 +31,9 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from enum import Enum, auto
+from typing import NamedTuple
 
-from ..core.aliases import Point, ViewportPoint
+from ..core.aliases import FrameVector, ViewportPoint
 from ..core.axis_calibration import AxisCalibration
 from ..core.tangent_line import LineKind
 
@@ -96,11 +97,19 @@ def clamp(axes: AxisCalibration, theta: float) -> float:
     return from_graph_angle(axes=axes, phi=math.copysign(GAUGE_LIMIT, phi))
 
 
-def _scales(axes: AxisCalibration) -> Point:
+class Scales(NamedTuple):
+    """Image pixels per volt along the X axis and per milliamp along the Y axis (signed)."""
+    per_volt: float
+    per_milliamp: float
+
+
+def _scales(axes: AxisCalibration) -> Scales:
     """Image pixels per volt and per milliamp along the two axes (signed)."""
     # RI#21: axes are validated (`AxisCalibration.validate`): different values at the two ends and lengths above zero
     assert axes.x1_V != axes.x0_V and axes.y1_mA != axes.y0_mA and axes.x_len_px != 0 and axes.y_len_px != 0
-    return axes.x_len_px / (axes.x1_V - axes.x0_V), axes.y_len_px / (axes.y1_mA - axes.y0_mA)
+    return Scales(
+            per_volt=axes.x_len_px / (axes.x1_V - axes.x0_V),
+            per_milliamp=axes.y_len_px / (axes.y1_mA - axes.y0_mA))
 
 
 def slope_of(axes: AxisCalibration, theta: float) -> float:
@@ -115,18 +124,19 @@ def theta_of(axes: AxisCalibration, slope_ma_per_v: float) -> float:
     return clamp(axes=axes, theta=from_graph_angle(axes=axes, phi=math.degrees(math.atan(slope_ma_per_v * ky / kx))))
 
 
-def perpendicular(direction: Point) -> float:
-    """The picture angle of the line at right angles to the vector `direction` (x, y)."""
-    return normalize(math.degrees(math.atan2(direction[1], direction[0])) + 90.0)
+def perpendicular(direction: FrameVector) -> float:
+    """The picture angle of the line at right angles to the vector `direction` (the same on the image and on the
+    screen: the view only scales)."""
+    return normalize(math.degrees(math.atan2(direction.y, direction.x)) + 90.0)
 
 
 def aim(center: ViewportPoint, pointer: ViewportPoint) -> float | None:
     """The picture angle of the line from `center` toward `pointer`, or None if the pointer is too near."""
-    dx, dy = pointer[0] - center[0], pointer[1] - center[1]
-    if math.hypot(dx, dy) < AIM_MIN_DISTANCE:
+    toward = center.vector_to(pointer)
+    if toward.length < AIM_MIN_DISTANCE:
         return None
 
-    return normalize(math.degrees(math.atan2(dy, dx)))
+    return normalize(math.degrees(math.atan2(toward.y, toward.x)))
 
 
 def end_step(half_length: float) -> float:
