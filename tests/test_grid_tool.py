@@ -175,7 +175,7 @@ gt.ask_anyway = fake_anyway
 
 def slide_to(h, volts):
     """Press the mouse on the load line at this plate voltage: the pin goes there."""
-    h.mode.on_click(PF(*at(volts)))
+    h.mode.on_click(ImagePoint(*at(volts)))
 
 
 def click_raw(h, volts):
@@ -216,7 +216,7 @@ check(state.busy and state.marking_grid and not state.mark_grid and not state.cl
 check(h.mode.grid_labels_forced(), "labels forced")
 check(not h.mode.can_save_as() and not h.mode.can_edit_labels(), "no saving or label moving")
 check(h.mode.context_menu_entries(at(200.0)) == [], "no right-click menu")
-check(h.mode.hover(PF(*at(200.0))) is None, "no tooltips")
+check(h.mode.hover(ImagePoint(*at(200.0))) is None, "no tooltips")
 h.mode.mark_grid_tangents()  # again: nothing
 check(len(h.panels) == 1 and h.mode.grid_tool.session.saved == ([GridTangent(0.0, 80.0, 0.25)], True), "saved the old points")
 
@@ -486,7 +486,7 @@ check(tool.nearest_point((x + ux * (half + 10), y + uy * (half + 10))) is None, 
 h = make(points=base)
 tool = h.mode.grid_tool
 check(h.mode.grid_gauge() is None, "no gauge when idle")
-h.mode.hover(PF(*at(120.0)))
+h.mode.hover(ImagePoint(*at(120.0)))
 check(h.mode.grid_gauge() is None, "still none: nothing is being picked")
 check(h.mode.zoom_pivot() is None, "no pivot when idle: the menu zoom uses the pointer")
 tool.start_adjust(tan(tool, 1))
@@ -494,7 +494,7 @@ check(h.mode.grid_gauge().center_plate_V == base_points_center(h, 1), "a move st
 pivot = h.mode.zoom_pivot()
 check(pivot is not None and pivot == h.doc.axes.to_image(DataPoint(x=tool.session.center, y=h.doc.load_line.current_at(tool.session.center))), "menu zoom pivots on the pin")
 redraws = h.redraws
-h.mode.hover(PF(*at(170.0)))
+h.mode.hover(ImagePoint(*at(170.0)))
 check(abs(h.mode.grid_gauge().center_plate_V - 150.0) < 0.01 and h.redraws == redraws, "no engage key: no effect")
 slide_to(h, 170.0)
 gauge = h.mode.grid_gauge()
@@ -733,11 +733,11 @@ h, tool = start()
 slide_to(h, 150.0)
 center, theta = tool.session.center, tool.gauge().theta
 check(abs(center - 150.0) < 1e-6 and not grid(h), "a press pins it, nothing is accepted")
-h.mode.hover(PF(*at(250.0)))
+h.mode.hover(ImagePoint(*at(250.0)))
 check(tool.session.center == center and tool.gauge().theta == theta, "plain pointer movement does nothing")
-h.mode.on_drag(PF(*at(220.0)))
+h.mode.on_drag(ImagePoint(*at(220.0)))
 check(abs(tool.session.center - 220.0) < 1e-6, "a drag slides the pin along the line")
-h.mode.on_drag(PF(at(250.0)[0], at(250.0)[1] - 40.0))
+h.mode.on_drag(ImagePoint(at(250.0)[0], at(250.0)[1] - 40.0))
 check(100.0 <= tool.session.center <= 300.0 and tool.gauge().theta == theta, "off the line: the nearest point of it")
 check(h.mode.gauge_wheel(0.0) is True and tool.session.adjusted is False and tool.gauge().theta == theta, "no scroll: no turn")
 check(h.mode.gauge_wheel(2.0) is True and abs(tool.gauge().theta - (theta - 2 * gt.WHEEL_DEGREES)) < 1e-9, "the wheel")
@@ -745,12 +745,12 @@ check(tool.session.adjusted and tool.adjust_warning() is None and tool.position_
       "moved and turned: no warning")
 check(tool.gauge().center_plate_V == tool.session.center, "turned about the pin")
 answers[:] = [(-1.0, False)]
-h.mode.on_click(PF(5.0, 5.0))
+h.mode.on_click(ImagePoint(5.0, 5.0))
 check(grid(h) == [], "a click only pins it")
 tool.session.center = 250.0
 h.mode.handle_enter()
 check(grid(h) == [(-1.0, 250.0)], "Enter accepts at the pin")
-h.mode.on_drag(PF(0.0, 0.0))
+h.mode.on_drag(ImagePoint(0.0, 0.0))
 check(len(grid(h)) == 1, "(nothing else happened)")
 
 # the pin starts a rough guess to the right of the last point
@@ -798,7 +798,7 @@ tool.cancel()
 # the wheel and a drag are not ours when nothing is being picked
 h = make(points=base)
 check(h.mode.gauge_wheel(1.0) is False, "idle: no wheel")
-h.mode.on_drag(PF(*at(200.0)))
+h.mode.on_drag(ImagePoint(*at(200.0)))
 check(h.mode.grid_tool.session is None, "idle: no drag")
 
 # moving a crossing: it starts at its tangent, and has to be turned again

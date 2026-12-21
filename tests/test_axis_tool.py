@@ -62,10 +62,10 @@ view = types.SimpleNamespace(
     set_blocked=lambda b: log.append(("blocked", b)),
     animate_to=lambda **k: log.append(("zoom", k.get("x"), k.get("y"), k.get("magnification"))),
     viewport=lambda: types.SimpleNamespace(mapToGlobal=lambda p: ("global", p), mapFromGlobal=lambda pos: pos),
-    mapFromScene=lambda pt: (pt.x(), pt.y()),
+    mapFromScene=lambda pt: (pt.x, pt.y),
     viewport_point=lambda point: ViewportPoint(*point),  # the viewport is the image, unzoomed
     viewport_point_of_global=lambda pos: ViewportPoint(*clicked[0]),
-    mapToScene=lambda p: PF(*clicked[0]))
+    mapToScene=lambda p: ImagePoint(*clicked[0]))
 clicked = [(0.0, 0.0)]
 scene = FakeScene()
 tool = at.AxisTool(view=view, scene=scene, host=host)
@@ -99,7 +99,7 @@ def click(step, x, y, value):
     tool.define.step = step
     log.clear()
     MSGS.clear()
-    tool.on_click(PF(x, y))
+    tool.on_click(ImagePoint(x, y))
     return list(log), list(MSGS)
 
 
@@ -117,22 +117,22 @@ assert tool.handle_escape() is False  # nothing to cancel
 
 # the origin step, then X and Y by hand
 reset()
-tool.items.marker = lambda pt: ("marker", pt.x(), pt.y())
+tool.items.marker = lambda pt: ("marker", pt.x, pt.y)
 tool.items.drop = lambda marker: log.append("drop")
 tool.popup_anchor = lambda pt: (None, 0)
 tool.define.show_expected_point = lambda step: None
 tool._active = tool.define
 tool.define.step = 0  # the origin popup asks for two values
 answer = [0.0, 0.0]
-tool.on_click(PF(50, 400))
+tool.on_click(ImagePoint(50, 400))
 assert tool.define.pending == dict(origin_x_px=50.0, origin_y_px=400.0, x0_V=0.0, y0_mA=0.0) and tool.define.step == 1
 assert asked[-1][0] == STR.AXIS_ORIGIN_TITLE and asked[-1][1] == [("Plate Volts:", "0.0"), ("Plate milliamps:", "0.0")]
 tool.define.snap_cross = None
 
 # hovering while picking the X point: too close to the origin is "not allowed", far away is fine
 log.clear()
-tool.on_pick_hover(PF(60, 400))
-tool.on_pick_hover(PF(350, 380))
+tool.on_pick_hover(ImagePoint(60, 400))
+tool.on_pick_hover(ImagePoint(350, 380))
 assert log == [("blocked", True), ("blocked", False)], log
 
 # an X point too short (10 px < 20% of 450 = 90 px) is refused with the message, nothing stored
@@ -159,7 +159,7 @@ assert [round(g, 6) for g in sorted((gy1, gy2))] == [0.0, 450.0], (gy1, gy2)
 
 # hovering over the Y step: the crossing line follows the snapped point, parallel to the X axis
 log.clear()
-tool.on_pick_hover(PF(90, 100))
+tool.on_pick_hover(ImagePoint(90, 100))
 assert tool.define.snap_cross.visible and log == [("blocked", False)], log
 cx1, cy1, cx2, cy2 = tool.define.snap_cross.line
 (ux, uy), _ = axis_directions(p["angle_deg"])
@@ -168,7 +168,7 @@ d = (90 - 50) * vx + (100 - 400) * vy
 sx, sy = 50 + d * vx, 400 + d * vy  # the snapped point lies on the cross line
 assert abs((sx - cx1) * uy - (sy - cy1) * ux) < 1e-6
 log.clear()
-tool.on_pick_hover(PF(48, 380))  # too near the X axis: not allowed
+tool.on_pick_hover(ImagePoint(48, 380))  # too near the X axis: not allowed
 assert log == [("blocked", True)], log
 
 _, msgs = click(2, 48, 380, 100.0)
@@ -201,7 +201,7 @@ print("define axes: ok")
 # ================================================================ Edit (the definition popup, filled in)
 del tool.items.marker, tool.items.drop, tool.popup_anchor, tool.define.show_expected_point
 markers = []
-tool.items.marker = lambda pt: markers.append(("marker", pt.x(), pt.y())) or "m"
+tool.items.marker = lambda pt: markers.append(("marker", pt.x, pt.y)) or "m"
 tool.items.drop = lambda marker: markers.append("dropped")
 tool.popup_anchor = lambda pt: ("near", 49)
 
@@ -256,7 +256,7 @@ def start(which, axes=level, visible=False):
 
 def pick(which, pos, axes=level, visible=False):
     start(which, axes, visible)
-    tool.on_click(PF(*pos))
+    tool.on_click(ImagePoint(*pos))
 
 
 def committed():
@@ -287,7 +287,7 @@ assert not tool.picking and ("status", STR.AXES_MSG_SELECT_CANCELLED) in log
 # axis, and a line across it, parallel to the X axis, at the new Y point.
 tool.image_line = lambda x, y, dx, dy: (x, y, dx, dy)
 start("x")
-tool.on_pick_hover(PF(345, 380))
+tool.on_pick_hover(ImagePoint(345, 380))
 cand = level.with_x_end_at(ImagePoint(x=345, y=380))
 (ux, uy), (vx, vy) = cand.directions()
 guide, cross = tool.select_new.guide.line, tool.select_new.cross.line
@@ -296,7 +296,7 @@ assert close(cross[0], cand.y_end()[0]) and close(cross[1], cand.y_end()[1])
 assert close(cross[2], ux) and close(cross[3], uy)
 assert log[-1] == ("blocked", False)
 start("y")  # moving Y: the mirror image
-tool.on_pick_hover(PF(40, 70))
+tool.on_pick_hover(ImagePoint(40, 70))
 cand = level.with_y_end_at(ImagePoint(x=40, y=70))
 (ux, uy), (vx, vy) = cand.directions()
 guide, cross = tool.select_new.guide.line, tool.select_new.cross.line
@@ -306,7 +306,7 @@ assert close(cross[0], cand.x_end()[0]) and close(cross[1], cand.x_end()[1])
 for which, pos, expect in (("x", (60, 400), True), ("x", (500, 400), True), ("x", (345, 380), False),
                            ("origin", (-5, 400), True), ("origin", (60, 390), False), ("y", (50, 399), True)):
     start(which)
-    tool.on_pick_hover(PF(*pos))
+    tool.on_pick_hover(ImagePoint(*pos))
     assert log[-1] == ("blocked", expect), (which, pos, log[-1])
 
 # a click: the value popup (filled in) comes up; accepting it keeps the move, and the view zooms back out
@@ -359,7 +359,7 @@ pick("origin", (50, 400))  # the same place: no change
 assert host.doc.axes == hidden_level and ("status", STR.NO_CHANGE) in log
 assert not committed() and not tool.picking
 start("x")
-tool.on_click(PF(345, 380))
+tool.on_click(ImagePoint(345, 380))
 assert tool.define.pending == {} and tool.select_new.which is None
 assert tool.select_new.cross is None and tool.select_new.guide is None
 print("select new position: ok")
@@ -367,14 +367,14 @@ print("select new position: ok")
 # ================================================================ the circle near an axis point
 del tool.items.marker, tool.items.drop
 made, dropped = [], []
-tool.items.marker = lambda pt: made.append((pt.x(), pt.y())) or ("marker", len(made))
+tool.items.marker = lambda pt: made.append((pt.x, pt.y)) or ("marker", len(made))
 tool.items.drop = lambda m: dropped.append(m)
 
 
 def hover(x, y, visible=True, axes=level):
     host.doc.axes = None if axes is None else replace(
         axes, lines_visible=visible, numbers_visible=visible, titles_visible=visible)
-    tool.update_near(PF(x, y))
+    tool.update_near(ImagePoint(x, y))
 
 
 reset(axes=level)
@@ -408,7 +408,7 @@ hover(200, 200, visible=False)
 assert log == [("redraw", False), ("redraw", False)] and tool.near_point is None
 hover(60, 390)  # not without axes, not while picking
 host.doc.axes = None
-tool.update_near(PF(60, 390))
+tool.update_near(ImagePoint(60, 390))
 assert tool.near_point is None
 hover(60, 390)
 assert tool.near_point == "origin"

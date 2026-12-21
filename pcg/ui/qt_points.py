@@ -1,0 +1,43 @@
+#
+#  qt_points.py
+#  Copyright (C) John Fetkovich 2026
+#
+#  This file is part of Plate Curve Grapher.
+#
+#  Plate Curve Grapher is free software: you can redistribute it and/or modify
+#  it under the terms of the GNU General Public License as published by
+#  the Free Software Foundation, either version 3 of the License, or
+#  (at your option) any later version.
+#
+#  Plate Curve Grapher is distributed in the hope that it will be useful,
+#  but WITHOUT ANY WARRANTY; without even the implied warranty of
+#  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+#  GNU General Public License for more details.
+#
+#  You should have received a copy of the GNU General Public License
+#  along with Plate Curve Grapher. If not, see <http://www.gnu.org/licenses/>.
+#
+
+"""The Qt side of the coordinate frames (see .claude/docs/architecture.md): our position types to and from Qt's points.
+Everything above `GraphView` uses `ImagePoint` and `ViewportPoint`; Qt's `QPointF` / `QPoint` are made here, where
+something is drawn or a Qt event is read, and a global desktop position stays a `QPoint` (it is Qt's own frame)."""
+from __future__ import annotations
+
+from PySide6.QtCore import QPoint, QPointF
+
+from ..core.aliases import ImagePoint, ViewportPoint
+
+
+def qpointf(point: ImagePoint) -> QPointF:
+    """A scene position (image pixels) as the QPointF Qt's scene items and view take."""
+    return QPointF(point.x, point.y)
+
+
+def image_point_of(qpoint: QPointF) -> ImagePoint:
+    """A scene QPointF (what Qt's `mapToScene` gives) as an image position."""
+    return ImagePoint(x=qpoint.x(), y=qpoint.y())
+
+
+def viewport_point_of(qpoint: QPoint | QPointF) -> ViewportPoint:
+    """A position in the viewport's own coordinates (an event's position, `mapFromGlobal`) as a viewport position."""
+    return ViewportPoint(x=qpoint.x(), y=qpoint.y())

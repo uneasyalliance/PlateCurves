@@ -171,7 +171,7 @@ gt.ask_anyway = fake_anyway
 
 def slide_to(h, volts):
     """Press the mouse on the load line at this plate voltage: the pin goes there."""
-    h.mode.on_click(PF(*at(volts)))
+    h.mode.on_click(ImagePoint(*at(volts)))
 
 
 def click_raw(h, volts):
@@ -203,7 +203,7 @@ def at_ac(volts):
 
 
 def slide_ac(h, volts):
-    h.mode.on_click(PF(*at_ac(volts)))
+    h.mode.on_click(ImagePoint(*at_ac(volts)))
 
 
 def click_ac(h, volts):

@@ -50,7 +50,7 @@ from PySide6.QtWidgets import (
         QGraphicsSimpleTextItem)
 
 from .. import strings as STR
-from ..core.aliases import DataPoint, Line, Point
+from ..core.aliases import DataPoint, ImagePoint, Line, Point
 from ..core.axis_calibration import AxisCalibration
 from ..core.display import ElementDisplay, Placement
 from ..core.document import Document
@@ -70,6 +70,7 @@ from ..core.labels import (
 from ..core.load_line_model import LoadLine
 from ..core.tangent_line import LineKind, TangentLine, tangent_lines
 from ..core.operating_params import possible_plate_V_span
+from .qt_points import qpointf
 from .style import (
         AXIS_COLOR,
         AXIS_WIDTH,
@@ -130,19 +131,19 @@ class DrawnLabel(NamedTuple):
     """A label among the overlay items."""
     ref: LabelRef
     item: QGraphicsSimpleTextItem
-    default: Point  # where it would be unmoved
+    default: ImagePoint  # where it would be unmoved
 
 
 class LabelPlace(NamedTuple):
     """A drawn label's text item and where it would be unmoved."""
     item: QGraphicsSimpleTextItem
-    default: Point
+    default: ImagePoint
 
 
 class TickGeometry(NamedTuple):
     """Where a tick and its number label go."""
     line: Line
-    label_at: Point
+    label_at: ImagePoint
 
 
 def label_font(pixel_size: float) -> QFont:
@@ -309,7 +310,7 @@ class OverlayRenderer:
             self._overlay_label(
                     text=text_label.text,
                     color=TEXT_LABEL_COLOR,
-                    position=lambda br: (text_label.x_px, text_label.y_px), # (a free label starts at a fixed place, whatever its size)
+                    position=lambda br: ImagePoint(x=text_label.x_px, y=text_label.y_px),  # (a free label starts at a fixed place, whatever its size)
                     placement=text_label.placement,
                     ref=free_label(index))
 
@@ -332,7 +333,9 @@ class OverlayRenderer:
                     y1=y,
                     x2=x + tick * xo,
                     y2=y + tick * yo)
-            return TickGeometry(line=line, label_at=(lx - br.width() / 2, ly if yo >= 0 else ly - br.height()))
+            return TickGeometry(
+                    line=line,
+                    label_at=ImagePoint(x=lx - br.width() / 2, y=ly if yo >= 0 else ly - br.height()))
 
         def y_geometry(v: float, br: QRectF) -> TickGeometry:
             """Tick line and label position for data value `v`; `br` is the label's bounding rectangle."""
@@ -343,7 +346,7 @@ class OverlayRenderer:
                     y1=y,
                     x2=x - tick * ux,
                     y2=y - tick * uy)
-            return TickGeometry(line=line, label_at=(lx - br.width(), ly - br.height() / 2))
+            return TickGeometry(line=line, label_at=ImagePoint(x=lx - br.width(), y=ly - br.height() / 2))
 
         a = self._axes()
         pen = cosmetic_pen(color=AXIS_COLOR, width=AXIS_WIDTH)
@@ -428,8 +431,8 @@ class OverlayRenderer:
         cx, cy = (a.origin_x_px + end[0]) / 2 + gap * out[0], (a.origin_y_px + end[1]) / 2 + gap * out[1]
         t.setTransformOriginPoint(br.center())  # turn about the middle of the text
         t.setRotation(angle)
-        default = (cx - br.center().x(), cy - br.center().y())
-        t.setPos(default[0] + placement.dx_px, default[1] + placement.dy_px)
+        default = ImagePoint(x=cx - br.center().x(), y=cy - br.center().y())
+        t.setPos(default.x + placement.dx_px, default.y + placement.dy_px)
         self._add_background(item=t, placement=placement)
         self._labels.append(DrawnLabel(ref=ref, item=t, default=default))
 
@@ -491,7 +494,7 @@ class OverlayRenderer:
             self,
             text: str,
             color: QColor,
-            position: Callable[[QRectF], Point],
+            position: Callable[[QRectF], ImagePoint],
             placement: Placement = Placement(),
             ref: LabelRef | None = None) -> QGraphicsSimpleTextItem:
         """Add a text label with the background of `placement`, at position(label_rect) -> (x, y) moved by the
@@ -501,7 +504,7 @@ class OverlayRenderer:
         br = t.boundingRect()
         default = position(br)
         w, h = self._image_size()
-        x, y = default[0] + placement.dx_px, default[1] + placement.dy_px
+        x, y = default.x + placement.dx_px, default.y + placement.dy_px
         t.setPos(max(0.0, min(x, w - br.width())), max(0.0, min(y, h - br.height())))
         self._add_background(item=t, placement=placement)
         if ref is not None:
@@ -534,7 +537,7 @@ class OverlayRenderer:
     def _plot_clip_polygon(self) -> QPolygonF:
         """The plot rectangle (a tilted scan makes it a tilted rectangle), found from the axes.
         Load lines and max power curves are clipped to it."""
-        return QPolygonF([QPointF(x, y) for x, y in self._axes().corners()])
+        return QPolygonF([qpointf(corner) for corner in self._axes().corners()])
 
     def _draw_glow(self, p1: QPointF, p2: QPointF, color: QColor) -> None:
         """The pointer is on a load line (from `p1` to `p2`, scene points): a soft glow of `color` around it, clipped
@@ -554,14 +557,14 @@ class OverlayRenderer:
         ll = self.doc.load_line
         assert ll is not None
         (v1, i1), (v2, i2) = ll.data_ends(a)
-        p1 = QPointF(*a.to_image(DataPoint(x=v1, y=i1)))
-        p2 = QPointF(*a.to_image(DataPoint(x=v2, y=i2)))
+        p1 = qpointf(a.to_image(DataPoint(x=v1, y=i1)))
+        p2 = qpointf(a.to_image(DataPoint(x=v2, y=i2)))
         if line and self._load_line_highlighted:
             self._draw_glow(p1=p1, p2=p2, color=DC_LOAD_GLOW_COLOR)
         span = possible_plate_V_span(ll)
         if band and span is not None:  # the operating point will be on this part: a wide pale stroke
-            band_start = QPointF(*a.to_image(DataPoint(x=span.low, y=ll.current_at(span.low))))
-            band_end = QPointF(*a.to_image(DataPoint(x=span.high, y=ll.current_at(span.high))))
+            band_start = qpointf(a.to_image(DataPoint(x=span.low, y=ll.current_at(span.low))))
+            band_end = qpointf(a.to_image(DataPoint(x=span.high, y=ll.current_at(span.high))))
             for color, width in ((OPERATING_BAND_HALO_COLOR, OPERATING_BAND_WIDTH + OPERATING_BAND_HALO_EXTRA),
                                  (OPERATING_BAND_COLOR, OPERATING_BAND_WIDTH)):
                 self._add_clipped(
@@ -598,9 +601,9 @@ class OverlayRenderer:
             self._overlay_label(
                     text=resistor_tag(ll),
                     color=DC_LOAD_COLOR,
-                    position=lambda br: (
-                            (q1[0] + q2[0]) / 2 + pad + lift[0],
-                            (q1[1] + q2[1]) / 2 - pad - br.height() + lift[1]),
+                    position=lambda br: ImagePoint(
+                            x=(q1[0] + q2[0]) / 2 + pad + lift[0],
+                            y=(q1[1] + q2[1]) / 2 - pad - br.height() + lift[1]),
                     placement=ll.label.placement,
                     ref=LOAD_LINE_LABEL)
         else:
@@ -608,9 +611,9 @@ class OverlayRenderer:
             self._overlay_label(
                     text=STR.LOAD_LINE_TAG_CURRENT.format(current=STR.milliamps(ll.current_mA)),
                     color=DC_LOAD_COLOR,
-                    position=lambda br: (
-                            q2[0] - br.width() - pad + lift[0],
-                            q2[1] - pad - br.height() + lift[1]),
+                    position=lambda br: ImagePoint(
+                            x=q2[0] - br.width() - pad + lift[0],
+                            y=q2[1] - pad - br.height() + lift[1]),
                     placement=ll.label.placement,
                     ref=LOAD_LINE_LABEL)
 
@@ -624,8 +627,8 @@ class OverlayRenderer:
         if part is None:
             return
 
-        p1 = QPointF(*a.to_image(part.start))
-        p2 = QPointF(*a.to_image(part.end))
+        p1 = qpointf(a.to_image(part.start))
+        p2 = qpointf(a.to_image(part.end))
         if self._ac_line_highlighted:
             self._draw_glow(p1=p1, p2=p2, color=AC_LOAD_GLOW_COLOR)
         halo_width = AC_LOAD_WIDTH + LIMIT_HALO_EXTRA
@@ -646,7 +649,7 @@ class OverlayRenderer:
         self._overlay_label(
                 text=STR.AC_LOAD_TAG.format(rac=STR.kilohms(rac)),
                 color=AC_LOAD_COLOR,
-                position=lambda br: (q2[0] - br.width() - pad, q2[1] - pad - br.height()),
+                position=lambda br: ImagePoint(x=q2[0] - br.width() - pad, y=q2[1] - pad - br.height()),
                 placement=ll.ac_load.display.label,
                 ref=AC_LOAD_LABEL)
 
@@ -673,7 +676,7 @@ class OverlayRenderer:
         length = tangent_length(self.image.height())
         color = AC_LOAD_COLOR if line.kind is LineKind.AC else DC_LOAD_COLOR
         for point in line.tangents() if tangents else []:
-            at = QPointF(*a.to_image(DataPoint(x=point.plate_V, y=line.current_at(point.plate_V))))
+            at = a.to_image(DataPoint(x=point.plate_V, y=line.current_at(point.plate_V)))
             ux, uy = tangent_direction(axes=a, slope_mA_per_V=point.slope_mA_per_V)
             self._draw_tangent(
                     at=at,
@@ -701,7 +704,7 @@ class OverlayRenderer:
 
         a = self._axes()
         length = tangent_length(self.image.height())
-        at = QPointF(*a.to_image(DataPoint(x=plate_V, y=ll.current_at(plate_V))))
+        at = a.to_image(DataPoint(x=plate_V, y=ll.current_at(plate_V)))
         ux, uy = tangent_direction(axes=a, slope_mA_per_V=values.slope_mA_per_V)
         self._draw_tangent(
                 at=at,
@@ -716,7 +719,7 @@ class OverlayRenderer:
         `gauge.theta`, with a small gap in the middle so that the curve under the center shows. A gauge that was
         not adjusted yet is dashed (with even dashes), an adjusted one is solid."""
         a = self._axes()
-        at = QPointF(*a.to_image(DataPoint(x=gauge.center_plate_V, y=line.current_at(gauge.center_plate_V))))
+        at = a.to_image(DataPoint(x=gauge.center_plate_V, y=line.current_at(gauge.center_plate_V)))
         ux, uy = math.cos(math.radians(gauge.theta)), math.sin(math.radians(gauge.theta))
         near, far = GAUGE_GAP / 2, gauge.length / 2
         for side in (-1.0, 1.0):
@@ -739,7 +742,7 @@ class OverlayRenderer:
             y1: float,
             x2: float,
             y2: float,
-            at: QPointF,
+            at: ImagePoint,
             pen: QPen,
             z: float,
             screen_size: bool = False) -> None:
@@ -750,14 +753,14 @@ class OverlayRenderer:
             item.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
 
         item.setPen(pen)
-        item.setPos(at)
+        item.setPos(qpointf(at))
         item.setZValue(z)
         self.scene.addItem(item)
         self._items.append(item)
 
     def _draw_tangent(
             self,
-            at: QPointF,
+            at: ImagePoint,
             direction: Point,
             length: float,
             color: QColor,
@@ -777,7 +780,7 @@ class OverlayRenderer:
         tilt, ends_at_anchor = label_style(direction)
         self._draw_grid_label(
                 text=text,
-                at=QPointF(at.x() + direction[0] * length / 2, at.y() + direction[1] * length / 2),
+                at=ImagePoint(x=at.x + direction[0] * length / 2, y=at.y + direction[1] * length / 2),
                 outward=direction,
                 tilt=tilt,
                 ends_at_anchor=ends_at_anchor,
@@ -785,7 +788,7 @@ class OverlayRenderer:
 
     def _draw_tick(
             self,
-            at: QPointF,
+            at: ImagePoint,
             direction: Point,
             length: float,
             color: QColor,
@@ -807,7 +810,7 @@ class OverlayRenderer:
     def _draw_grid_label(
             self,
             text: str,
-            at: QPointF,  # the upper end of the tangent
+            at: ImagePoint,  # the upper end of the tangent
             outward: Point,  # from the middle of the tangent to its upper end
             tilt: float,  # degrees counterclockwise
             ends_at_anchor: bool,
@@ -834,7 +837,7 @@ class OverlayRenderer:
             transform.rotate(-tilt)
             transform.translate(-edge_x, -br.height() / 2)
             label.setTransform(transform)
-            label.setPos(at)
+            label.setPos(qpointf(at))
             label.setZValue(z)
             self.scene.addItem(label)
             self._items.append(label)
@@ -848,7 +851,7 @@ class OverlayRenderer:
         dot.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
         ll = self.doc.load_line
         assert ll is not None
-        dot.setPos(QPointF(*self._axes().to_image(DataPoint(x=plate_V, y=ll.current_at(plate_V)))))
+        dot.setPos(qpointf(self._axes().to_image(DataPoint(x=plate_V, y=ll.current_at(plate_V)))))
         if self._load_line_highlighted or self._ac_line_highlighted:
             dot.setPen(cosmetic_pen(color=OPERATING_DOT_RING_COLOR, width=OPERATING_DOT_RING_WIDTH))
         else:
@@ -900,14 +903,14 @@ class OverlayRenderer:
         if last_visible is not None and display.visibility.label_shown():
             self._limit_label(
                     text=STR.LIMIT_TAG_POWER.format(watts=STR.watts(watts)),
-                    position=lambda br, pad: (last_visible[0] - br.width() - pad, last_visible[1] + pad),
+                    position=lambda br, pad: ImagePoint(x=last_visible[0] - br.width() - pad, y=last_visible[1] + pad),
                     display=display,
                     ref=ref)
 
     def _limit_label(
             self,
             text: str,
-            position: Callable[[QRectF, float], tuple[float, float]],
+            position: Callable[[QRectF, float], ImagePoint],
             display: ElementDisplay,
             ref: LabelRef | None) -> None:
         """The label of an electrical limit, in LIMIT_COLOR (the caller checks that `display` shows it).
@@ -935,11 +938,11 @@ class OverlayRenderer:
 
         q1 = a.to_image(DataPoint(x=volts, y=y_lo))
         q2 = a.to_image(DataPoint(x=volts, y=y_hi))
-        self._add_limit_stroke(make_child=lambda parent: QGraphicsLineItem(QLineF(QPointF(*q1), QPointF(*q2)), parent))
+        self._add_limit_stroke(make_child=lambda parent: QGraphicsLineItem(QLineF(qpointf(q1), qpointf(q2)), parent))
         if display.visibility.label_shown():
             self._limit_label(
                     text=STR.LIMIT_TAG_VOLTAGE.format(volts=STR.volts(volts)),
-                    position=lambda br, pad: (q2[0] - br.width() - pad, q2[1] + pad),
+                    position=lambda br, pad: ImagePoint(x=q2[0] - br.width() - pad, y=q2[1] + pad),
                     display=display,
                     ref=ref)
 
@@ -957,11 +960,11 @@ class OverlayRenderer:
 
         q1 = a.to_image(DataPoint(x=x_lo, y=ma))
         q2 = a.to_image(DataPoint(x=x_hi, y=ma))
-        self._add_limit_stroke(make_child=lambda parent: QGraphicsLineItem(QLineF(QPointF(*q1), QPointF(*q2)), parent))
+        self._add_limit_stroke(make_child=lambda parent: QGraphicsLineItem(QLineF(qpointf(q1), qpointf(q2)), parent))
         if display.visibility.label_shown():
             self._limit_label(
                     text=STR.LIMIT_TAG_CURRENT.format(ma=STR.milliamps(ma)),
-                    position=lambda br, pad: (q1[0] + pad, q1[1] - pad - br.height()),
+                    position=lambda br, pad: ImagePoint(x=q1[0] + pad, y=q1[1] - pad - br.height()),
                     display=display,
                     ref=ref)
 
@@ -969,11 +972,11 @@ class OverlayRenderer:
         """How far the background of a label reaches beyond its text (image pixels)."""
         return self._font_px() * LABEL_BACKGROUND_PAD
 
-    def label_at(self, scene_point: Point) -> LabelRef | None:
+    def label_at(self, scene_point: ImagePoint) -> LabelRef | None:
         """The label drawn at this scene position (x, y), if any (the one on top if they overlap); a little
         margin around the text counts, as far as the background reaches."""
         pad = self.label_pad()  # RI#22
-        point = QPointF(*scene_point)
+        point = qpointf(scene_point)
         for label in reversed(self._labels):
             if label.item.boundingRect().adjusted(-pad, -pad, pad, pad).contains(label.item.mapFromScene(point)):
                 return label.ref

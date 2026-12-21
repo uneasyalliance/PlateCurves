@@ -52,6 +52,7 @@ from PySide6.QtWidgets import (
 
 from ..calc.gauge_geometry import StepKind
 from ..core.aliases import Anchor, ImagePoint, Point, ViewportPoint
+from .qt_points import image_point_of, qpointf, viewport_point_of
 from .style import PICK_CURSOR_SIZE
 from .view_animation import ViewAnimator
 
@@ -82,9 +83,9 @@ GAUGE_KEYS = {
 
 
 class GraphView(QGraphicsView):
-    clicked = Signal(QPointF)  # scene coordinates, emitted only while picking
-    dragged = Signal(QPointF)  # scene coordinates: the pointer moved while picking with the left button down
-    hovered = Signal(QPointF, object)  # scene point, viewport QPoint (not emitted while panning)
+    clicked = Signal(object)  # an ImagePoint, emitted only while picking
+    dragged = Signal(object)  # an ImagePoint: the pointer moved while picking with the left button down
+    hovered = Signal(object, object)  # an ImagePoint and a ViewportPoint (not emitted while panning)
     viewport_exited = Signal()  # pointer left the viewport (not emitted for the other reasons below)
     pointer_exited = Signal()  # pointer left the viewport, or a pan started
     context_requested = Signal(object)  # right click: global screen QPoint (not while picking)
@@ -185,22 +186,20 @@ class GraphView(QGraphicsView):
 
     def global_point(self, point: ImagePoint) -> QPoint:
         """The screen position of an image position."""
-        return self.viewport().mapToGlobal(self.mapFromScene(QPointF(*point)))
+        return self.viewport().mapToGlobal(self.mapFromScene(qpointf(point)))
 
     def viewport_point(self, point: ImagePoint) -> ViewportPoint:
         """Where an image position is in the viewport."""
-        p = self.viewportTransform().map(QPointF(*point))  # (not mapFromScene: that rounds to whole pixels, and the
-        return ViewportPoint(x=p.x(), y=p.y())  # gauge's half-pixel steps would be lost)
+        p = self.viewportTransform().map(qpointf(point))  # (not mapFromScene: that rounds to whole pixels, and the
+        return viewport_point_of(p)  # gauge's half-pixel steps would be lost)
 
     def scene_point_of_global(self, global_pos: QPoint) -> ImagePoint:
         """A screen position as an image position."""
-        p = self.mapToScene(self.viewport().mapFromGlobal(global_pos))
-        return ImagePoint(x=p.x(), y=p.y())
+        return image_point_of(self.mapToScene(self.viewport().mapFromGlobal(global_pos)))
 
     def viewport_point_of_global(self, global_pos: QPoint) -> ViewportPoint:
         """A screen position as a viewport position."""
-        p = self.viewport().mapFromGlobal(global_pos)
-        return ViewportPoint(x=p.x(), y=p.y())
+        return viewport_point_of(self.viewport().mapFromGlobal(global_pos))
 
     def _crosshair_cursor(self) -> QCursor:
         """A large crosshair: a thin dark line with a light edge so it shows on any background.
@@ -221,13 +220,13 @@ class GraphView(QGraphicsView):
         painter.end()
         return QCursor(pixmap)
 
-    def show_tip(self, text: str, vp_pos: QPoint) -> None:
+    def show_tip(self, text: str, vp_pos: ViewportPoint) -> None:
         """Show the tooltip `text` next to viewport position `vp_pos`."""
         self._tip.setText(text)
         self._tip.adjustSize()
         w, h = self._tip.width(), self._tip.height()
-        x = vp_pos.x() + 14
-        y = vp_pos.y() - h - 6
+        x = int(vp_pos.x) + 14
+        y = int(vp_pos.y) - h - 6
         x = max(0, min(x, self.viewport().width() - w))
         y = max(0, min(y, self.viewport().height() - h))
         self._tip.move(x, y)
@@ -277,7 +276,7 @@ class GraphView(QGraphicsView):
             self.scale(factor, factor)
             return
 
-        spot = QPointF(pivot[0], pivot[1])
+        spot = qpointf(pivot)
         if not self.viewport().rect().contains(self.mapFromScene(spot)):
             self.centerOn(spot)
 
@@ -413,7 +412,7 @@ class GraphView(QGraphicsView):
         dot_drag = self.operating_drag
         if left and not self._picking and dot_drag is not None:
             pos = event.position().toPoint()
-            if dot_drag.on_press(ViewportPoint(x=pos.x(), y=pos.y())):
+            if dot_drag.on_press(viewport_point_of(pos)):
                 self.pointer_exited.emit()  # hide the readout
                 event.accept()
                 return
@@ -421,7 +420,7 @@ class GraphView(QGraphicsView):
         drag = self.label_drag
         if left and not self._picking and drag is not None:
             pos = event.position().toPoint()
-            if drag.on_press(scene_pt=self.scene_pos(pos), viewport_pt=ViewportPoint(x=pos.x(), y=pos.y())):
+            if drag.on_press(scene_pt=self.scene_pos(pos), viewport_pt=viewport_point_of(pos)):
                 self.pointer_exited.emit()  # hide the readout
                 event.accept()
                 return
@@ -432,7 +431,7 @@ class GraphView(QGraphicsView):
                 return
 
             self._press_picked = True  # (dragging goes on telling where the pointer is, see mouseMoveEvent)
-            self.clicked.emit(self.mapToScene(event.position().toPoint()))
+            self.clicked.emit(self.scene_pos(event.position().toPoint()))
             event.accept()
             return
 
@@ -443,8 +442,7 @@ class GraphView(QGraphicsView):
         self.setFocus(Qt.FocusReason.OtherFocusReason)
 
     def scene_pos(self, viewport_pos: QPoint) -> ImagePoint:
-        p = self.mapToScene(viewport_pos)
-        return ImagePoint(x=p.x(), y=p.y())
+        return image_point_of(self.mapToScene(viewport_pos))
 
     def contextMenuEvent(self, event: QContextMenuEvent) -> None:
         drag = self.label_drag
@@ -467,22 +465,22 @@ class GraphView(QGraphicsView):
 
         dot_drag = self.operating_drag
         if dot_drag is not None and dot_drag.active:
-            if dot_drag.on_move(ViewportPoint(x=pos.x(), y=pos.y())):
+            if dot_drag.on_move(viewport_point_of(pos)):
                 event.accept()
                 return
 
         drag = self.label_drag
         if drag is not None and drag.active:
-            if drag.on_move(scene_pt=self.scene_pos(pos), viewport_pt=ViewportPoint(x=pos.x(), y=pos.y())):
+            if drag.on_move(scene_pt=self.scene_pos(pos), viewport_pt=viewport_point_of(pos)):
                 event.accept()
                 return
 
         if self._press_picked and self._picking and event.buttons() & Qt.MouseButton.LeftButton:
-            self.dragged.emit(self.mapToScene(pos))
+            self.dragged.emit(self.scene_pos(pos))
             event.accept()
             return
 
-        self.hovered.emit(self.mapToScene(pos), pos)
+        self.hovered.emit(self.scene_pos(pos), viewport_point_of(pos))
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
@@ -490,7 +488,7 @@ class GraphView(QGraphicsView):
         dot_drag = self.operating_drag
         if event.button() == Qt.MouseButton.LeftButton and dot_drag is not None and dot_drag.active:
             release = event.position().toPoint()
-            dot_drag.on_release(ViewportPoint(x=release.x(), y=release.y()))
+            dot_drag.on_release(viewport_point_of(release))
             event.accept()
             return
 

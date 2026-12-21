@@ -28,7 +28,6 @@ from collections.abc import Callable
 
 from PySide6.QtCore import (
         QPoint,
-        QPointF,
         QRect,
         QRectF,
         Qt)
@@ -59,7 +58,7 @@ from ..core.version import VERSION
 from ..core.electrical_limits import ElectricalLimit
 from ..core.geometry import default_window_size
 from ..core.graph_type import GraphType
-from ..core.aliases import Point
+from ..core.aliases import ImagePoint, ViewportPoint
 from ..core.activity import Activity
 from ..core.mode_id import ModeId
 from ..core.filekinds import (
@@ -274,7 +273,7 @@ class MainWindow(QMainWindow):
 
         return min(width / image.width(), height / image.height())
 
-    def center_view_on(self, scene_point: Point) -> None:
+    def center_view_on(self, scene_point: ImagePoint) -> None:
         """Smoothly pan, keeping the zoom, to put this scene point in the middle of the view (as far as the image
         allows)."""
         if self.image_item is None:
@@ -287,8 +286,8 @@ class MainWindow(QMainWindow):
 
         fit = min(width / bounds.width(), height / bounds.height())
         self.view.animate_to(
-                x=scene_point[0],
-                y=scene_point[1],
+                x=scene_point.x,
+                y=scene_point.y,
                 bounds=bounds,
                 magnification=self.view.zoom_scale() / fit)
 
@@ -703,13 +702,13 @@ class MainWindow(QMainWindow):
         if not self._menu_open:  # the pointer "leaves" the view while a context menu is open
             self.mode.pointer_exited_viewport()
 
-    def _on_click(self, pt: QPointF) -> None:
+    def _on_click(self, pt: ImagePoint) -> None:
         self.mode.on_click(pt)
 
-    def _on_drag(self, pt: QPointF) -> None:
+    def _on_drag(self, pt: ImagePoint) -> None:
         self.mode.on_drag(pt)
 
-    def _on_hover(self, scene_pt: QPointF, vp_pos: QPoint) -> None:
+    def _on_hover(self, scene_pt: ImagePoint, vp_pos: ViewportPoint) -> None:
         text = self.mode.hover(scene_pt)
         if text is None:
             self.view.hide_tip()

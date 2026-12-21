@@ -102,7 +102,7 @@ class Anything:
 
 
 for name, obj in dict(
-    QPointF=PF, QLineF=lambda *a: tuple(a), QPolygonF=lambda pts: list(pts), QPainterPath=Path,
+    QPointF=PF, qpointf=lambda point: PF(point[0], point[1]), QLineF=lambda *a: tuple(a), QPolygonF=lambda pts: list(pts), QPainterPath=Path,
     QGraphicsPolygonItem=type("GPoly", (FakeItem,), {}), QGraphicsLineItem=type("GLine", (FakeItem,), {}),
     QGraphicsPathItem=type("GPath", (FakeItem,), {}), QGraphicsSimpleTextItem=Text,
     QGraphicsRectItem=lambda *a: backgrounds.append(a) or FakeItem(),

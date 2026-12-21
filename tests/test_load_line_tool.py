@@ -22,7 +22,7 @@
 drawing through the graph mode."""
 import types
 
-from qt_stubs import FakeImage, PF
+from qt_stubs import FakeImage
 
 from helpers import (
     AC_GRID_ADD, AC_GRID_MARK, DC_GRID_ADD, DC_GRID_MARK, LINE_REMOVED_DC, REMOVE_AC_LINE, REMOVE_DC_LINE)
@@ -147,7 +147,7 @@ def operating_host(line):
 
 def pointer(h, x, y):
     """The pointer at image (x, y) (the viewport is the image): the tooltip the mode answers."""
-    return h.mode.hover(PF(x, y))
+    return h.mode.hover(ImagePoint(x, y))
 
 
 res = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
@@ -174,12 +174,12 @@ assert h.prompts[-1] == ""  # the prompt goes when picking ends
 
 mode.select_operating_point()
 pointer(h, 50, 40)
-mode.on_click(PF(50, 40))  # a click sets it, ends picking, and marks the document modified
+mode.on_click(ImagePoint(50, 40))  # a click sets it, ends picking, and marks the document modified
 point = h.doc.load_line.operating_point_plate_V
 assert point == preview and not tool.picking and h.picking_calls[-1] == (False, False) and h.doc.modified
 assert mode.operating_preview() is None and h.status[-1].startswith("Operating point set: ")
 assert h.prompts[-1] == ""
-mode.on_click(PF(60, 60))  # not picking: a click does nothing
+mode.on_click(ImagePoint(60, 60))  # not picking: a click does nothing
 assert h.doc.load_line.operating_point_plate_V == point
 
 # the readout while the pointer is on the dot; the dot is on the line, so the line is highlighted too
@@ -230,7 +230,7 @@ def texts(entries):
 # and both are highlighted
 assert mode.load_lines.lines_at(far_end) == (LineKind.DC, LineKind.AC)
 assert texts(mode.context_menu_entries(far_end)) == locked
-mode.hover(PF(*far_end))
+mode.hover(ImagePoint(*far_end))
 assert mode.load_line_highlighted() is True and mode.ac_line_highlighted() is True
 mode.pointer_exited_viewport()
 assert mode.load_line_highlighted() is False and mode.ac_line_highlighted() is False
@@ -248,12 +248,12 @@ tool_class._distance_to = real_distance
 # the right-click menu and the highlight follow it: on the AC line alone its own menu, on the DC line alone its own
 tool_class._distance_to = lambda self, kind, here: 4.0 if kind is LineKind.DC else 0.5
 assert texts(mode.context_menu_entries(far_end)) == [AC_GRID_MARK, AC_GRID_ADD, REMOVE_AC_LINE, STR.VISIBILITY_MENU]
-mode.hover(PF(*far_end))
+mode.hover(ImagePoint(*far_end))
 assert mode.load_line_highlighted() is False and mode.ac_line_highlighted() is True
 tool_class._distance_to = lambda self, kind, here: 0.5 if kind is LineKind.DC else 4.0
 dc_only = texts(mode.context_menu_entries(far_end))
 assert STR.MENU_OPERATING_LOCKED in dc_only and REMOVE_AC_LINE not in dc_only, dc_only
-mode.hover(PF(*far_end))
+mode.hover(ImagePoint(*far_end))
 assert mode.load_line_highlighted() is True and mode.ac_line_highlighted() is False
 # the DC line can't be deleted while the AC load line is there: the menu item is off, the right-click one is
 # disabled (the AC load line's removal is in its own right-click menu and the Load Line menu, not here)
@@ -328,7 +328,7 @@ llt.ask_one_of = lambda **k: None
 # a constant current line: the point slides along it in volts
 h2.mode.select_operating_point()
 pointer(h2, 40, 30)
-h2.mode.on_click(PF(40, 30))
+h2.mode.on_click(ImagePoint(40, 30))
 assert h2.doc.load_line.current_at(5.0) == 5.0 and 0 <= h2.doc.load_line.operating_point_plate_V <= 400
 
 # while the point is picked the mode refuses to delete the line (RI#10: as the menu does); the tool itself, deleting

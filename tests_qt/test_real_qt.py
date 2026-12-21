@@ -47,6 +47,7 @@ qInstallMessageHandler(_qt_message)
 
 import pcg.ui.tools.axis_tool as axis_tool  # noqa: E402
 from pcg.core.aliases import DataPoint, ImagePoint
+from pcg.ui.qt_points import image_point_of  # noqa: E402
 from pcg import strings as STR  # noqa: E402
 DC_GRID_ADD = STR.MENU_GRID_ADD.format(kind=STR.LINE_KIND_DC)
 DC_GRID_MARK = STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_DC)
@@ -355,13 +356,13 @@ print("define axes: ok")
 # ================================================================ hover circle and the right-click menu
 before = circles(win)
 origin_vp = win.view.viewport_point(a.origin())  # on the screen, the blue circle has a radius of 24.5 pixels
-win.mode.axis_tool.update_near(win.view.mapToScene(round(origin_vp[0]) + 20, round(origin_vp[1])))
+win.mode.axis_tool.update_near(image_point_of(win.view.mapToScene(round(origin_vp[0]) + 20, round(origin_vp[1]))))
 assert win.mode.axis_tool.near_point == "origin" and circles(win) == before + 1
-win.mode.axis_tool.update_near(win.view.mapToScene(round(origin_vp[0]) + 30, round(origin_vp[1])))
+win.mode.axis_tool.update_near(image_point_of(win.view.mapToScene(round(origin_vp[0]) + 30, round(origin_vp[1]))))
 assert win.mode.axis_tool.near_point is None and circles(win) == before
-win.mode.axis_tool.update_near(win.view.mapToScene(round(origin_vp[0]) + 10, round(origin_vp[1]) - 10))
+win.mode.axis_tool.update_near(image_point_of(win.view.mapToScene(round(origin_vp[0]) + 10, round(origin_vp[1]) - 10)))
 assert win.mode.axis_tool.near_point == "origin" and circles(win) == before + 1
-win.mode.axis_tool.update_near(QPointF(200, 200))
+win.mode.axis_tool.update_near(ImagePoint(200, 200))
 assert win.mode.axis_tool.near_point is None and circles(win) == before
 global_pos = win.view.viewport().mapToGlobal(win.view.mapFromScene(QPointF(a.origin_x_px, a.origin_y_px)))
 win._show_context_menu(global_pos)
@@ -443,7 +444,7 @@ print("visibility panel: ok")
 # ================================================================ Select new (X point), with a real click
 win.mode.axis_tool.select_new_axis_point("x")
 assert win.mode.axis_tool.picking and win.mode.axis_tool.near_point is None
-win.mode.axis_tool.on_pick_hover(QPointF(360, 380))
+win.mode.axis_tool.on_pick_hover(ImagePoint(360, 380))
 answers[:] = [[300.0]]  # the popup with the point's value (filled in) comes up; OK
 click_scene(win, 360, 380)
 assert not answers
@@ -821,11 +822,11 @@ win2._show_context_menu(near_line)
 assert menus_seen[-1] == [
     STR.MENU_OPERATING_SET, DC_GRID_MARK, DC_GRID_ADD,
     REMOVE_DC_LINE, STR.VISIBILITY_MENU], menus_seen
-win2.mode.hover(QPointF(*on_line))  # the pointer on the line: drawn brighter
+win2.mode.hover(ImagePoint(*on_line))  # the pointer on the line: drawn brighter
 assert win2.mode.load_line_highlighted() is True
-win2.mode.hover(QPointF(on_line[0] - 60, on_line[1] + 60))
+win2.mode.hover(ImagePoint(on_line[0] - 60, on_line[1] + 60))
 assert win2.mode.load_line_highlighted() is False
-win2.mode.hover(QPointF(*on_line))
+win2.mode.hover(ImagePoint(*on_line))
 win2.mode.pointer_exited_viewport()
 assert win2.mode.load_line_highlighted() is False
 assert win2.mode.ac_line_highlighted() is False  # (no AC load line)
@@ -843,7 +844,7 @@ assert win2.side_panel.prompt() == ""
 win2.select_operating_point()
 assert win2.view.viewport().cursor().shape() == Qt.CursorShape.CrossCursor
 assert win2.side_panel.prompt() == STR.OPERATING_PICK_PROMPT  # the instructions, not the status line
-win2.mode.hover(QPointF(*on_line))
+win2.mode.hover(ImagePoint(*on_line))
 assert len(operating_readout(win2)) == 2  # where it would go
 assert circles(win2) == 1  # the preview dot
 win2.mode.handle_escape()  # Esc cancels
@@ -900,9 +901,9 @@ print("warnings: ok")
 assert win2.side_panel.prompt() == ""  # (the prompt went when the point was set)
 assert win2.view.geometry().right() < win2.side_panel.geometry().left()  # the panel is right of the graph
 assert not any(i.text().startswith("Vp") for i in win2.scene.items() if isinstance(i, QGraphicsSimpleTextItem))
-readout = win2.mode.hover(QPointF(*a2.to_image(DataPoint(x=operating, y=line2.current_at(operating)))))
+readout = win2.mode.hover(a2.to_image(DataPoint(x=operating, y=line2.current_at(operating))))
 assert readout.startswith("Operating point:\n" + line2.text(operating))
-win2.mode.hover(QPointF(*on_line))
+win2.mode.hover(ImagePoint(*on_line))
 win2.set_operating_point_by_parameters()  # (no grid tangents: nothing happens)
 assert line2.operating_point_plate_V == operating
 win2.mode.load_lines.set_operating_point(220.0)
@@ -1121,7 +1122,7 @@ accept_at(win3, *spot_xy[0])
 assert QApplication.focusWidget() is win3.view
 assert len(line.grid_tangents) == 1 and "-1" in label_texts(win3)  # (the labels are shown while marking)
 assert len(grid_ticks(win3)) == 3  # the tick and the two arms of the gauge (turning it gave it a center)
-win3.mode.hover(QPointF(*spot_xy[1]))  # (the pointer alone does nothing)
+win3.mode.hover(ImagePoint(*spot_xy[1]))  # (the pointer alone does nothing)
 assert len(grid_ticks(win3)) == 3
 win3.mode.pointer_exited_viewport()
 assert len(grid_ticks(win3)) == 3  # it stays when the pointer leaves
@@ -1150,7 +1151,7 @@ theta3 = gauge_tool.gauge().theta
 QApplication.sendEvent(win3.view.viewport(), wheel)  # without Space the view scrolls, as always
 assert abs(gauge_tool.gauge().theta - theta3) < 1e-6
 center1 = gauge_tool.session.center
-win3.view.dragged.emit(QPointF(*spot_xy[1]))  # a drag with the button down slides the pin
+win3.view.dragged.emit(ImagePoint(*spot_xy[1]))  # a drag with the button down slides the pin
 assert gauge_tool.session.center != center1
 QTest.keyClick(win3.view, Qt.Key.Key_Down, Qt.KeyboardModifier.ControlModifier)  # (not ours: the view may scroll)
 assert abs(gauge_tool.gauge().theta - theta3) < 1e-6

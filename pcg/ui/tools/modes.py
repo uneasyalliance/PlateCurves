@@ -36,7 +36,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, NamedTuple
 
-from PySide6.QtCore import QPoint, QPointF
+from PySide6.QtCore import QPoint
 
 from ...core.activity import Activity, AllowedOperations, allowed_operations
 from ...core.axis_calibration import AXIS_POINT_NAMES
@@ -144,10 +144,10 @@ class EmptyMode:
         """The document was just marked as modified."""
 
     # ---- input
-    def on_click(self, pt: QPointF) -> None:
+    def on_click(self, pt: ImagePoint) -> None:
         """A click on the image at scene position `pt` (sent only while a point is being picked)."""
 
-    def on_drag(self, pt: QPointF) -> None:
+    def on_drag(self, pt: ImagePoint) -> None:
         """The pointer moved to scene position `pt` with the left button down after such a click."""
 
     def pointer_exited_viewport(self) -> None:
@@ -218,7 +218,7 @@ class EmptyMode:
         """The scene point the menu and keyboard zoom commands keep still (None: the pointer, as for the wheel)."""
         return None
 
-    def hover(self, scene_pt: QPointF) -> str | None:
+    def hover(self, scene_pt: ImagePoint) -> str | None:
         """The pointer moved over the image. Returns the tooltip text, or None for no tooltip."""
         return None
 
@@ -404,7 +404,7 @@ class GraphMode(EmptyMode):
             # Changes to a freshly imported image or an opened template: from now on this is an unsaved graph
             doc.title_name = STR.TITLE_UNTITLED
 
-    def _voltage_current_tooltip_text(self, scene_pt: QPointF) -> str | None:
+    def _voltage_current_tooltip_text(self, scene_pt: ImagePoint) -> str | None:
         """The tooltip text for the pointer at `scene_pt`: the graph's volts and milliamps at that
         spot, like "200.0 V,  46.2 mA". None when the pointer is not inside the plot rectangle
         or the axes are not defined yet (no tooltip then)."""
@@ -412,15 +412,14 @@ class GraphMode(EmptyMode):
         if a is None or self.host.image is None:
             return None
 
-        at = ImagePoint(x=scene_pt.x(), y=scene_pt.y())
-        if not a.contains(at):
+        if not a.contains(scene_pt):
             return None
 
-        volts, ma = a.to_data(at)
+        volts, ma = a.to_data(scene_pt)
         return STR.POINT_READING.format(volts=STR.volts(volts), ma=STR.milliamps(ma))
 
-    def hover(self, scene_pt: QPointF) -> str | None:
-        here = self.host.view.viewport_point(ImagePoint(x=scene_pt.x(), y=scene_pt.y()))
+    def hover(self, scene_pt: ImagePoint) -> str | None:
+        here = self.host.view.viewport_point(scene_pt)
         activity = self.activity()
         if activity is Activity.EDITING_VISIBILITY:
             return None
@@ -804,12 +803,12 @@ class GraphMode(EmptyMode):
             self.axis_tool.start_define()
 
     # ---- the pointer
-    def on_drag(self, pt: QPointF) -> None:
+    def on_drag(self, pt: ImagePoint) -> None:
         if self.grid_tool.active:
-            self.grid_tool.on_drag(self.host.view.viewport_point(ImagePoint(x=pt.x(), y=pt.y())))
+            self.grid_tool.on_drag(self.host.view.viewport_point(pt))
 
-    def on_click(self, pt: QPointF) -> None:
-        here = self.host.view.viewport_point(ImagePoint(x=pt.x(), y=pt.y()))
+    def on_click(self, pt: ImagePoint) -> None:
+        here = self.host.view.viewport_point(pt)
         activity = self.activity()
         if activity is Activity.EDITING_VISIBILITY:
             return

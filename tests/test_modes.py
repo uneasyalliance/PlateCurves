@@ -23,7 +23,7 @@ right-click menu entries, the pointer, Esc, and the commands."""
 import types
 from dataclasses import replace
 
-from qt_stubs import FakeImage, PF, QMessageBox
+from qt_stubs import FakeImage, QMessageBox
 
 from helpers import limits, limit_text, DC_GRID_ADD, DC_GRID_MARK, LINE_REMOVED_DC, REMOVE_DC_LINE
 
@@ -181,12 +181,12 @@ assert h.mode.axes_forced() is False
 h.mode.axis_tool.near_point = "origin"  # the pointer is near an axis point: hidden axes are drawn
 assert h.mode.axes_forced() is True
 calls.clear()
-h.mode.axis_tool.on_click = lambda pt: calls.append(("click", pt.x()))
+h.mode.axis_tool.on_click = lambda pt: calls.append(("click", pt.x))
 h.mode.axis_tool.set_near = lambda which: calls.append(("near", which))
-h.mode.on_click(PF(5, 6))
+h.mode.on_click(ImagePoint(5, 6))
 h.mode.pointer_exited_viewport()
 assert calls == [("click", 5), ("near", None)]
-make_host(S.EMPTY).mode.on_click(PF(5, 6))  # clicks and pointer moves mean nothing with nothing open
+make_host(S.EMPTY).mode.on_click(ImagePoint(5, 6))  # clicks and pointer moves mean nothing with nothing open
 make_host(S.EMPTY).mode.pointer_exited_viewport()
 h = make_host()
 calls.clear()
@@ -209,18 +209,18 @@ h.mode.leave()
 assert calls == [("cancel", None)]  # leaving drops a point being picked
 
 h = make_host()
-assert h.mode.hover(PF(50, 40)) == STR.POINT_READING.format(volts=STR.volts(200.0),
+assert h.mode.hover(ImagePoint(50, 40)) == STR.POINT_READING.format(volts=STR.volts(200.0),
         ma=STR.milliamps(46.2)) and calls == ["near"]  # the hover circle, then the readout
-assert h.mode.hover(PF(300, 300)) is None
+assert h.mode.hover(ImagePoint(300, 300)) is None
 h.mode.axis_tool.picking = True
 calls.clear()
-assert h.mode.hover(PF(50, 40)) is None and calls == ["near", "pick_hover"]  # picking: no readout
+assert h.mode.hover(ImagePoint(50, 40)) is None and calls == ["near", "pick_hover"]  # picking: no readout
 calls.clear()
 h = make_host(S.GRAPH, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0))
-assert h.mode.hover(PF(50, 40)) == STR.POINT_READING.format(volts=STR.volts(200.0),
+assert h.mode.hover(ImagePoint(50, 40)) == STR.POINT_READING.format(volts=STR.volts(200.0),
         ma=STR.milliamps(46.2)) and calls == ["near"]  # (the readout is also there with a load line)
-assert make_host(S.EMPTY).mode.hover(PF(50, 40)) is None
-assert make_host(S.GRAPH, axes=None).mode.hover(PF(50, 40)) is None  # no axes yet
+assert make_host(S.EMPTY).mode.hover(ImagePoint(50, 40)) is None
+assert make_host(S.GRAPH, axes=None).mode.hover(ImagePoint(50, 40)) is None  # no axes yet
 print("pointer: ok")
 
 
@@ -290,20 +290,20 @@ assert no_line == [*GENERAL[:-1], STR.LABEL_ADD, GENERAL[-1]]  # no line
 # the load line is brighter while the pointer is on it (the same distance as for its right-click menu)
 h = make_host(S.GRAPH, load_line=line)
 assert h.mode.load_line_highlighted() is False
-h.mode.hover(PF(on_line[0], on_line[1] + 3))
+h.mode.hover(ImagePoint(on_line[0], on_line[1] + 3))
 assert h.mode.load_line_highlighted() is True and h.redraws == [True]
-h.mode.hover(PF(on_line[0] + 10, on_line[1] + 4))  # still on it: no more redraws
+h.mode.hover(ImagePoint(on_line[0] + 10, on_line[1] + 4))  # still on it: no more redraws
 assert h.redraws == [True]
-h.mode.hover(PF(on_line[0], on_line[1] + 30))
+h.mode.hover(ImagePoint(on_line[0], on_line[1] + 30))
 assert h.mode.load_line_highlighted() is False and h.redraws == [True, False]
-h.mode.hover(PF(on_line[0], on_line[1] - 2))
+h.mode.hover(ImagePoint(on_line[0], on_line[1] - 2))
 h.mode.pointer_exited_viewport()  # leaving the view (not for a menu) puts it back
 assert h.mode.load_line_highlighted() is False and h.redraws[-2:] == [True, False]
-h.mode.hover(PF(on_line[0], on_line[1] + 3))
+h.mode.hover(ImagePoint(on_line[0], on_line[1] + 3))
 h.mode.clear_load_line()  # (the highlight goes with the line)
 assert h.mode.load_line_highlighted() is False
 h = make_host(S.GRAPH)
-h.mode.hover(PF(on_line[0], on_line[1]))  # no load line: nothing to highlight
+h.mode.hover(ImagePoint(on_line[0], on_line[1]))  # no load line: nothing to highlight
 assert h.redraws == [] and make_host(S.GRAPH).mode.load_line_highlighted() is False
 print("context menu: ok")
 

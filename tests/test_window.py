@@ -27,7 +27,7 @@ import types
 from dataclasses import replace
 
 from helpers import limits
-from qt_stubs import MSGS, FakeImage, PF, QFileDialog, QMessageBox
+from qt_stubs import MSGS, FakeImage, QFileDialog, QMessageBox
 
 import pcg.ui.main_window as mw
 from pcg.core.aliases import ImagePoint, ViewportPoint
@@ -547,20 +547,20 @@ assert ("near", None) in w.f.calls
 w.f.axis_tool.picking = True  # while picking: the tool handles it, no readout
 picked = []
 w.f.axis_tool.on_pick_hover = lambda pt: picked.append(pt)
-w._on_hover(PF(100, 200), None)
+w._on_hover(ImagePoint(100, 200), None)
 assert picked and "hide_tip" in w.f.calls
 w.f.axis_tool.picking = False
 w.f.calls.clear()
-w._on_hover(PF(50, 40), "vp")  # inside the plot: V / I readout
+w._on_hover(ImagePoint(50, 40), "vp")  # inside the plot: V / I readout
 reading = STR.POINT_READING.format(volts=STR.volts(200.0), ma=STR.milliamps(46.2))
 assert w.f.calls == [("tip", reading)], w.f.calls
 w.f.calls.clear()
-w._on_hover(PF(300, 300), "vp")  # outside the plot
+w._on_hover(ImagePoint(300, 300), "vp")  # outside the plot
 assert w.f.calls == ["hide_tip"]
-assert w.mode._voltage_current_tooltip_text(PF(50, 40)) == STR.POINT_READING.format(volts=STR.volts(200.0),
+assert w.mode._voltage_current_tooltip_text(ImagePoint(50, 40)) == STR.POINT_READING.format(volts=STR.volts(200.0),
         ma=STR.milliamps(46.2))
-assert w.mode._voltage_current_tooltip_text(PF(300, 300)) is None
-assert make_window(S.GRAPH, axes=None).mode._voltage_current_tooltip_text(PF(50, 40)) is None  # no axes yet
+assert w.mode._voltage_current_tooltip_text(ImagePoint(300, 300)) is None
+assert make_window(S.GRAPH, axes=None).mode._voltage_current_tooltip_text(ImagePoint(50, 40)) is None  # no axes yet
 print("pointer: ok")
 
 # ================================================================ the side panel: data readout and instructions

@@ -269,8 +269,8 @@ check(not (can.open_files or can.save or can.close or can.edit_graph or can.draw
 check(h.mode.context_menu_entries((0, 0)) == [], "no right-click menu")
 h.mode.edit_visibility()
 check(len(panels) == 1, "a second Visibility... does nothing")
-h.mode.on_click(types.SimpleNamespace(x=lambda: 10, y=lambda: 10))
-check(h.mode.hover(types.SimpleNamespace(x=lambda: 10, y=lambda: 10)) is None, "the pointer does nothing")
+h.mode.on_click(ImagePoint(10, 10))
+check(h.mode.hover(ImagePoint(10, 10)) is None, "the pointer does nothing")
 
 p.click(KEY_AXIS_NUMBERS, False)
 p.click(Key(Part.LIMIT_LINE, "voltage"), False)

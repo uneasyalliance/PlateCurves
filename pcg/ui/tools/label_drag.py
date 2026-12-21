@@ -42,8 +42,9 @@ from PySide6.QtGui import QPen
 from PySide6.QtWidgets import QApplication, QGraphicsRectItem, QGraphicsSimpleTextItem
 
 from ...core import labels
-from ...core.aliases import Point, Rect
+from ...core.aliases import ImagePoint, Point, Rect, ViewportPoint
 from ...core.labels import LabelRef
+from ..qt_points import image_point_of
 from ..style import MARKER_COLOR, Z_MARKER, cosmetic_pen
 
 if TYPE_CHECKING:
@@ -86,11 +87,11 @@ class LabelDrag:
         self._drag_distance = drag_distance
         self._timer = make_timer(self._held)
         self._ref: LabelRef | None = None
-        self._pressed_at: Point = (0.0, 0.0)  # scene position of the press
-        self._pressed_in_viewport: Point = (0.0, 0.0)
+        self._pressed_at = ImagePoint(x=0.0, y=0.0)  # scene position of the press
+        self._pressed_in_viewport = ViewportPoint(x=0.0, y=0.0)
         self._item: QGraphicsSimpleTextItem | None = None  # the text item being moved
-        self._start_pos: Point = (0.0, 0.0)  # where it was when armed
-        self._default: Point = (0.0, 0.0)  # where it would be unmoved
+        self._start_pos = ImagePoint(x=0.0, y=0.0)  # where it was when armed
+        self._default = ImagePoint(x=0.0, y=0.0)  # where it would be unmoved
         self._bounds = Rect(
                 left=0.0,
                 top=0.0,
@@ -105,7 +106,7 @@ class LabelDrag:
         return self.state is not DragState.IDLE
 
     # ---- the mouse
-    def on_press(self, scene_pt: Point, viewport_pt: Point) -> bool:
+    def on_press(self, scene_pt: ImagePoint, viewport_pt: ViewportPoint) -> bool:
         host = self.host
         if self.active:
             return True  # (a second button pressed meanwhile)
@@ -123,11 +124,11 @@ class LabelDrag:
         self._timer.start()
         return True
 
-    def on_move(self, scene_pt: Point, viewport_pt: Point) -> bool:
+    def on_move(self, scene_pt: ImagePoint, viewport_pt: ViewportPoint) -> bool:
         if self.state is DragState.PENDING:
             moved = max(
-                    abs(viewport_pt[0] - self._pressed_in_viewport[0]),
-                    abs(viewport_pt[1] - self._pressed_in_viewport[1]))
+                    abs(viewport_pt.x - self._pressed_in_viewport.x),
+                    abs(viewport_pt.y - self._pressed_in_viewport.y))
             if moved > self._drag_distance():  # moved away before the time was up: not a drag
                 self._end()
                 return False
@@ -142,7 +143,7 @@ class LabelDrag:
 
         return False
 
-    def on_release(self, scene_pt: Point) -> bool:
+    def on_release(self, scene_pt: ImagePoint) -> bool:
         state = self.state
         if state is DragState.IDLE:
             return False
@@ -186,8 +187,7 @@ class LabelDrag:
 
         item, self._default = found
         self._item = item
-        pos = item.pos()
-        self._start_pos = (pos.x(), pos.y())
+        self._start_pos = image_point_of(item.pos())
         rect = item.sceneBoundingRect()
         self._bounds = Rect(
                 left=rect.left(),
@@ -217,25 +217,25 @@ class LabelDrag:
                 right - left + 2 * pad,
                 bottom - top + 2 * pad)
 
-    def _move_to(self, scene_pt: Point) -> None:
+    def _move_to(self, scene_pt: ImagePoint) -> None:
         """Move the label with the pointer, keeping it on the image."""
         image = self.host.image
         assert image is not None
         left, top, right, bottom = self._bounds
         # RI#21: a label larger than the image (not met: labels are small next to a scan) can't stay on it; the
         # limits then cross and it is held at the far edge instead
-        dx = min(max(scene_pt[0] - self._pressed_at[0], -left), image.width() - right)
-        dy = min(max(scene_pt[1] - self._pressed_at[1], -top), image.height() - bottom)
+        dx = min(max(scene_pt.x - self._pressed_at.x, -left), image.width() - right)
+        dy = min(max(scene_pt.y - self._pressed_at.y, -top), image.height() - bottom)
         self._shift = (dx, dy)
         if self._item is not None and self._outline is not None:
-            self._item.setPos(self._start_pos[0] + dx, self._start_pos[1] + dy)
+            self._item.setPos(self._start_pos.x + dx, self._start_pos.y + dy)
             self._outline.setRect(self._outline_rect(dx=dx, dy=dy))
 
     def _finish(self) -> None:
         """The button was released after a drag: the label keeps its new place."""
         ref = self._ref
         dx, dy = self._shift
-        offset = (self._start_pos[0] + dx - self._default[0], self._start_pos[1] + dy - self._default[1])
+        offset = (self._start_pos.x + dx - self._default.x, self._start_pos.y + dy - self._default.y)
         self._end()
         host = self.host
         if ref is None or (dx, dy) == (0.0, 0.0):
