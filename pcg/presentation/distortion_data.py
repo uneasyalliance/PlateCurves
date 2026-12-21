@@ -71,8 +71,8 @@ def _source(estimate: Estimate) -> str:
     return STR.READOUT_INFO_DIST_SOURCE_SET.format(level=level_label(estimate.level))
 
 
-def info(estimate: Estimate, points: int) -> Info:
-    """The explanations of the rows (`points`: how many grid voltage tangents the curve was fitted through)."""
+def info(estimate: Estimate, tangents: int) -> Info:
+    """The explanations of the rows (`tangents`: how many grid voltage tangents the curve was fitted through)."""
     result = estimate.distortion
     if result is None:
         return {STR.READOUT_DIST_LEVEL: STR.READOUT_INFO_DIST_TOO_LARGE.format(
@@ -88,11 +88,11 @@ def info(estimate: Estimate, points: int) -> Info:
                     input=STR.given(result.input_peak_V, STR.UNIT_VOLT),
                     gain=STR.significant(result.gain)),
             STR.READOUT_DIST_THD: STR.READOUT_INFO_DIST_THD}
-    more = STR.READOUT_INFO_DIST_MORE.format(most=MAX_DEGREE + 1) if points - 1 < MAX_DEGREE else ""
-    degree = min(MAX_DEGREE, points - 1)
+    more = STR.READOUT_INFO_DIST_MORE.format(most=MAX_DEGREE + 1) if tangents - 1 < MAX_DEGREE else ""
+    degree = min(MAX_DEGREE, tangents - 1)
     for order, value in enumerate(result.harmonics, 2):
         name = _HARMONIC_NAMES[order]
-        text = STR.READOUT_INFO_DIST_HARMONIC.format(name=name, degree=degree, points=points) + more
+        text = STR.READOUT_INFO_DIST_HARMONIC.format(name=name, degree=degree, tangents=tangents) + more
         explained[name] = text + "\n" + STR.READOUT_INFO_DIST_HARMONIC_NUMBERS.format(
                 number=order,
                 amplitude=STR.given(value * result.output_peak_V, STR.UNIT_VOLT),

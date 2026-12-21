@@ -505,7 +505,7 @@ GRID_HINT_DONE_PLACES = "Done will place this tangent."
 GRID_HINT_DONE_SKIPS = "Done will skip this tangent."
 GRID_HINT_DONE_NEEDS = "Done needs a tangent adjusted to a curve"
 GRID_MSG_NEED_MORE = "Mark a grid voltage tangent, or cancel marking."
-GRID_MSG_MARKED = "Grid voltage tangents marked: {count} points."
+GRID_MSG_MARKED = "Grid voltage tangents marked: {count}."
 GRID_MSG_ADJUSTED = "Grid voltage tangent adjusted."
 GRID_MSG_VOLTAGE_EDITED = "Grid voltage changed."
 GRID_MSG_ADDED = "Grid voltage tangent added."
@@ -513,22 +513,22 @@ GRID_MSG_REMOVED_ONE = "Grid voltage tangent removed."
 
 # ---- Grid voltage tangents: the control panel
 GRID_PANEL_HELP_MARK = (
-        "Make the line tangent to each grid curve, left to right. Done keeps the points once 1 or more accepted. "
+        "Move and rotate the line to be tangent to each grid curve, left to right. "
         "Cancel reverts. Esc steps back.")
 GRID_PANEL_HELP_ADD = (
-        "Move and turn the line to be tangent to the grid voltage curve, then accept and enter grid voltage.")
+        "Move and rotate the line to be tangent to the grid voltage curve, then accept and enter grid voltage.")
 GRID_PANEL_HELP_ADJUST = (
-        "Slide and turn the line to be tangent to the grid voltage curve, then accept. The grid voltage is kept.")
+        "Move and rotate the line to be tangent to the grid voltage curve, then accept. The grid voltage is kept.")
 GRID_PANEL_NOTE_MARK = "Shift: 10 times as much.\nAccept: Enter or Accept. Done: {key} + Enter."
 GRID_PANEL_REQUIREMENT = "Calculations need the operating point between 2 tangents."
 GRID_PANEL_HINT = "{hint}\n{requirement}"
 GRID_PANEL_NOTE = "Shift: 10 times as much.\nAccept: Enter or Accept."
-GRID_PANEL_SLIDE = "Slide"
-GRID_PANEL_TURN = "Turn"
+GRID_PANEL_SLIDE = "Move"
+GRID_PANEL_TURN = "Rotate"
 GRID_PANEL_SLIDE_MOUSE = "click or drag"
 GRID_PANEL_TURN_MOUSE = "hold Space, scroll"
 GRID_PANEL_ROW_KEYS = "Keys"
-GRID_PANEL_POINTS = "Points marked: {count}"
+GRID_PANEL_TANGENTS = "Tangents placed: {count}"
 
 # ---- Data readout of the side panel: shared words
 POINT_READING = "{volts},  {ma}"  # a point on the graph, and the operating point
@@ -883,7 +883,7 @@ READOUT_INFO_DIST_GAIN = (
 READOUT_INFO_DIST_GAIN_NUMBERS = "A = {output} / {input} = {gain}"
 READOUT_INFO_DIST_HARMONIC = (
         "The {name} at the output as a part of the fundamental, estimated from a polynomial of degree "
-        "{degree} fitted through the {points} grid voltage tangents (two significant figures: it is an estimate).")
+        "{degree} fitted through the {tangents} grid voltage tangents (two significant figures: it is an estimate).")
 READOUT_INFO_DIST_MORE = " More tangents (up to {most}) show more harmonics."
 READOUT_DIST_RMS_VALUE = "{rms} rms ({peak} pk)"
 READOUT_INFO_DIST_HARMONIC_NUMBERS = "H{number} = {amplitude} / {fundamental} = {part}"

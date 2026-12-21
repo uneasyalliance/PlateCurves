@@ -60,7 +60,7 @@ from ...core.aliases import Point
 from ..dialogs import NumberField, ask_anyway, ask_numbers_or_extra, show_notice
 from ...core.geometry import point_segment_distance
 from ...calc.gauge_geometry import Gauge
-from ..grid_panel import ADD, MARK, ADJUST, GridPanel
+from ..grid_panel import ADD, MARK, ADJUST, GridTangentPanel
 from ...core.grid_tangent import GridTangent
 from ...core.tangent_line import LineKind, TangentLine, tangent_lines
 from .load_line_tool import LoadLineTool
@@ -157,7 +157,7 @@ class GridTool:
             on_accept: Callable[[], None],
             on_step: StepHandler) -> Panel:
         side = self.host.side_panel
-        panel = GridPanel(
+        panel = GridTangentPanel(
                 parent=side.instructions_parent(),
                 view=self.host.view,
                 on_cancel=on_cancel,

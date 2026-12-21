@@ -730,7 +730,7 @@ def readout_info(doc: Document, operating_preview: float | None = None) -> Info:
     found = _dynamic(doc=doc, operating_preview=operating_preview)
     values_distortion = distortion_estimate(doc=doc, operating_preview=operating_preview)
     if found is not None and values_distortion is not None:
-        info.update(distortion_data.info(estimate=values_distortion, points=len(found[0].tangents)))
+        info.update(distortion_data.info(estimate=values_distortion, tangents=len(found[0].tangents)))
     for warning in readout_warnings(doc=doc, operating_preview=operating_preview):
         if warning.row is not None and warning.explanation:
             explained = info.get(warning.row)

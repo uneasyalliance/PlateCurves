@@ -49,9 +49,13 @@ if TYPE_CHECKING:
     from .graph_view import GraphView
 
 COMMAND_KEY = STR.U_COMMAND_KEY if sys.platform == "darwin" else STR.KEY_CTRL  # (Cmd on a Mac)
-MARK = "mark"  # the kinds of session the panel is shown for
+
+# the kinds of session the panel is shown for
+# TODO: can this be an enum, then use as index into helps/notes (and others?)
+MARK = "mark"
 ADD = "add"
 ADJUST = "adjust"
+
 PANEL_HELPS = {
         MARK: STR.GRID_PANEL_HELP_MARK,
         ADD: STR.GRID_PANEL_HELP_ADD,
@@ -82,7 +86,8 @@ PANEL_STYLE = (
         "QLabel#count { color: #222222; font-weight: bold; }")
 
 
-class GridPanel(QFrame):
+# Panel for instructions and controls to adjust grid tangents on a load line
+class GridTangentPanel(QFrame):
     def __init__(
             self,
             parent: QWidget,
@@ -96,38 +101,49 @@ class GridPanel(QFrame):
         self._kind = MARK
         self.setFocusProxy(view)  # whatever would take the keyboard here passes it to the view
         self.setStyleSheet(PANEL_STYLE)
+
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
+
         body = QWidget()
         self._body = body
+
         layout = QVBoxLayout(body)
         layout.setContentsMargins(0, 0, 0, 0)
+
         self._help = QLabel(PANEL_HELPS[MARK])
         self._help.setObjectName("help")
         self._help.setWordWrap(True)
         layout.addWidget(self._help)
+
         steps_and_notes = QVBoxLayout()  # (the notes sit close under the table)
         steps_and_notes.setSpacing(0)
-        steps_and_notes.addLayout(self._table(on_step=on_step))
+        steps_and_notes.addLayout(self._slide_turn_table(on_step=on_step))
+
         self._notes = QLabel(PANEL_NOTES[MARK])
         self._notes.setObjectName("keys")
         self._notes.setWordWrap(True)
         self._notes.setContentsMargins(0, 2, 0, 0)
         steps_and_notes.addWidget(self._notes)
         layout.addLayout(steps_and_notes)
+
         count_and_hint = QVBoxLayout()  # (the hint sits right under the count)
         count_and_hint.setSpacing(0)
-        self._count = QLabel(STR.GRID_PANEL_POINTS.format(count=0))
+
+        self._count = QLabel(STR.GRID_PANEL_TANGENTS.format(count=0))
         self._count.setObjectName("count")
         count_and_hint.addWidget(self._count)
+
         self._hint = QLabel("")  # what Done will do with the line now on the graph
         self._hint.setObjectName("keys")
         self._hint.setWordWrap(True)
         count_and_hint.addWidget(self._hint)
+
         layout.addLayout(count_and_hint)
-        row = QHBoxLayout()
-        row.addStretch(1)
+
+        btn_row = QHBoxLayout()
+        btn_row.addStretch(1)
         for caption, slot, name in (
                 (STR.BTN_CANCEL, on_cancel, "cancel"),
                 (STR.BTN_DONE, on_done, "done"),
@@ -138,19 +154,19 @@ class GridPanel(QFrame):
             button.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # the keyboard stays with the view
             button.setFocusProxy(view)
             button.clicked.connect(lambda _checked=False, s=slot: self._pressed(s))
-            row.addWidget(button)
+            btn_row.addWidget(button)
             if name == "cancel":
                 self._cancel = button
             elif name == "done":
                 self._done = button
             elif name == "accept":
                 self._accept = button
+        layout.addLayout(btn_row)
 
-        layout.addLayout(row)
         outer.addWidget(body)
         self.hide()
 
-    def _table(self, on_step: Callable[[str, int, bool], None]) -> QGridLayout:
+    def _slide_turn_table(self, on_step: Callable[[str, int, bool], None]) -> QGridLayout:
         """The Slide / Turn table: the heads, the buttons, then the rows Keys and Mouse."""
         table = QGridLayout()
         table.setHorizontalSpacing(10)
@@ -208,7 +224,7 @@ class GridPanel(QFrame):
         self._help.setText(PANEL_HELPS[MARK])
         self._notes.setText(PANEL_NOTES[MARK])
         self._hint.setText(STR.GRID_PANEL_HINT.format(hint=longest, requirement=STR.GRID_PANEL_REQUIREMENT))
-        self._count.setText(STR.GRID_PANEL_POINTS.format(count=99))
+        self._count.setText(STR.GRID_PANEL_TANGENTS.format(count=99))
         layout = self.layout()
         assert layout is not None
         height = int(layout.totalHeightForWidth(width))
@@ -246,7 +262,7 @@ class GridPanel(QFrame):
         self.hide()
 
     def set_count(self, count: int) -> None:
-        self._count.setText(STR.GRID_PANEL_POINTS.format(count=count))
+        self._count.setText(STR.GRID_PANEL_TANGENTS.format(count=count))
 
     def set_done(self, enabled: bool, hint: str) -> None:
         """Done is on or off (it needs 2 points, counting the line if it was adjusted), and `hint` says what it will do

@@ -80,7 +80,7 @@ from .tools.modes import EmptyMode, mode_for
 from .menus import AppMenus, add_entries, qt_key_sequence
 from .overlay import OverlayRenderer
 from .recent import RecentFiles
-from .grid_panel import GridPanel
+from .grid_panel import GridTangentPanel
 from .side_panel import SIDE_PANEL_WIDTH, SidePanel, with_side_panel
 from .style import Z_IMAGE, warning_style
 from .dialogs import (
@@ -206,7 +206,7 @@ class MainWindow(QMainWindow):
     def _fit_instructions(self) -> None:
         """Set the heights of the side panel's instructions section: for the longest hint or prompt, and for the grid
         tangent panel (measured on one that is never shown) while that is showing."""
-        probe = GridPanel(
+        probe = GridTangentPanel(
                 parent=self.side_panel.instructions_parent(),
                 view=self.view,
                 on_cancel=lambda: None,
