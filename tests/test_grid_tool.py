@@ -32,7 +32,6 @@ from pcg import strings as STR
 from pcg.calc.grid_geometry import tangent_direction, tangent_length
 import pcg.calc.gauge_geometry as gg
 import pcg.ui.tools.grid_tool as gt
-from pcg.ui import grid_panel
 from pcg.ui.dialogs import NumbersAnswer
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.document import Document
@@ -44,8 +43,8 @@ from pcg.ui.tools.modes import mode_for
 
 
 def kind_of(tool):
-    """The kind of grid tangent session that runs (None: none)."""
-    return None if tool.session is None else tool.session.kind
+    """The kind (class) of grid tangent session that runs (None: none)."""
+    return None if tool.session is None else type(tool.session)
 
 
 check = Checks()
@@ -62,10 +61,10 @@ class Rect:
 class Panel:
     def __init__(self, on_cancel, on_done, on_accept, on_step):
         self.on_cancel, self.on_done, self.on_accept, self.on_step = on_cancel, on_done, on_accept, on_step
-        self.shown, self.count, self.kind = False, None, None
+        self.shown, self.count, self.setup = False, None, None
         self.done_enabled, self.hint = None, None
 
-    def show_panel(self, kind): self.shown, self.count, self.kind = True, 0, kind
+    def show_panel(self, setup): self.shown, self.count, self.setup = True, 0, setup
     def hide_panel(self): self.shown = False
     def set_tangent_count(self, tangent_count): self.count = tangent_count
 
@@ -197,10 +196,10 @@ h = make(points=[(0.0, 80.0)], labels_shown=True)
 tool = h.mode.grid_tool
 check(h.mode.menu_state().mark_grid and not h.mode.menu_state().busy, "idle menu state")
 h.mode.mark_grid_tangents()
-check(kind_of(tool) is gt.GridTanSessionKind.MARKING and tool.active and tool.busy, "marking")
+check(kind_of(tool) is gt.MarkingSession and tool.active and tool.busy, "marking")
 check(h.doc.load_line.grid_tangents == [], "the session starts empty")
 check(("picking", True, True) in h.log and h.panels[0].shown and h.panels[0].count == 0, "cross-hair and panel")
-check(h.panels[0].kind is gt.GridTanSessionKind.MARKING and not h.status, "the instructions are the panel, not the status line")
+check(h.panels[0].setup is gt.MarkingSession.panel_setup and not h.status, "the instructions are the panel, not the status line")
 check(not any(e[0] == "zoom" for e in h.log if isinstance(e, tuple)), "the view is not zoomed")
 state = h.mode.menu_state()
 check(state.busy and state.marking_grid and not state.mark_grid and not state.close, "busy menu state")
@@ -279,7 +278,7 @@ for how in ("escape", "panel"):  # Esc and the button cancel too
     click(h, 150.0)
     if how == "escape":  # one point placed: Esc takes it back, then resets the gauge, then cancels
         check(h.mode.handle_escape() is True and grid(h) == [] and tool.touched(), "Esc: the point is taken back")
-        check(h.mode.handle_escape() is True and kind_of(tool) is gt.GridTanSessionKind.MARKING and not tool.touched(),
+        check(h.mode.handle_escape() is True and kind_of(tool) is gt.MarkingSession and not tool.touched(),
               "Esc: the gauge is reset")
         check(h.mode.handle_escape() is True, "Esc used")
     else:
@@ -296,12 +295,12 @@ check(h.mode.handle_enter() is True and warnings[-1][1] == STR.GRID_WARN_NOT_TUR
       "Enter: not turned, so the warning, and Keep adjusting stores nothing")
 tool.rotate(5.0)
 answers[:] = [(-1.0, False), (-2.0, False)]
-check(h.mode.handle_enter() is True and grid(h) == [(-1.0, 150.0)] and kind_of(tool) is gt.GridTanSessionKind.MARKING, "Enter")
+check(h.mode.handle_enter() is True and grid(h) == [(-1.0, 150.0)] and kind_of(tool) is gt.MarkingSession, "Enter")
 slide_to(h, 200.0)
 tool.rotate(5.0)
 asked.clear()
 h.panels[0].on_accept()
-check(grid(h) == [(-1.0, 150.0), (-2.0, 200.0)] and kind_of(tool) is gt.GridTanSessionKind.MARKING, "the Accept button")
+check(grid(h) == [(-1.0, 150.0), (-2.0, 200.0)] and kind_of(tool) is gt.MarkingSession, "the Accept button")
 check(asked[-1][2] == STR.GRID_DONE_SELECTING, "the second point's popup has the Done button")
 state = h.mode.menu_state()
 check(state.done_grid and state.cancel_grid, "two points: Done and Cancel are both enabled")
@@ -309,7 +308,7 @@ n = len(warnings)
 anyway_answers[:] = [False]
 h.mode.cancel_marking_grid()
 check(warnings[n] == (STR.GRID_POPUP_TITLE, STR.GRID_CANCEL_DISCARD_MESSAGE, STR.GRID_CANCEL_DISCARD,
-                      STR.GRID_KEEP_MARKING) and kind_of(tool) is gt.GridTanSessionKind.MARKING and len(grid(h)) == 2,
+                      STR.GRID_KEEP_MARKING) and kind_of(tool) is gt.MarkingSession and len(grid(h)) == 2,
       "Cancel with points of its own asks, and Keep marking goes on")
 h.panels[0].on_done()
 check(tool.session is None and h.committed[-1] == STR.GRID_MSG_MARKED.format(count=2), "the Done button")
@@ -327,7 +326,7 @@ anyway_answers[:] = [False]
 h.panels[0].on_done()
 check(warnings[n] == (STR.GRID_POPUP_TITLE, STR.GRID_OPERATING_BETWEEN, STR.BTN_DONE, STR.GRID_CONTINUE_ADDING),
       "the question")
-check(kind_of(tool) is gt.GridTanSessionKind.MARKING and not h.committed, "Continue adding: marking goes on")
+check(kind_of(tool) is gt.MarkingSession and not h.committed, "Continue adding: marking goes on")
 anyway_answers[:] = [True]
 h.panels[0].on_done()
 check(tool.session is None and h.committed[-1] == STR.GRID_MSG_MARKED.format(count=2), "Done anyway")
@@ -368,12 +367,12 @@ tick = h.mode.context_menu_entries(at(150.0))
 tick_texts = [e.text for e in tick]
 check(tick_texts == [STR.MENU_GRID_EDIT_VOLTAGE, STR.MENU_GRID_ADJUST, STR.MENU_GRID_REMOVE], f"tick menu {tick_texts}")
 tick[1].slot()
-check(kind_of(tool) is gt.GridTanSessionKind.ADJUSTING and h.mode.menu_state().busy, "moving")
-check(h.panels[0].shown and h.panels[0].kind is gt.GridTanSessionKind.ADJUSTING, "the panel is shown for an adjustment")
+check(kind_of(tool) is gt.AdjustingSession and h.mode.menu_state().busy, "moving")
+check(h.panels[0].shown and h.panels[0].setup is gt.AdjustingSession.panel_setup, "the panel is shown for an adjustment")
 check(not h.mode.menu_state().marking_grid, "no Done / Cancel items when moving")
 check(not any(e[0] == "zoom" for e in h.log if isinstance(e, tuple)), "no zoom to the tick")
 click(h, 220.0)
-check(notices[-1][1] == STR.GRID_BETWEEN_NEIGHBOURS and kind_of(tool) is gt.GridTanSessionKind.ADJUSTING, "beyond the next point")
+check(notices[-1][1] == STR.GRID_BETWEEN_NEIGHBOURS and kind_of(tool) is gt.AdjustingSession, "beyond the next point")
 click(h, 90.0)  # (the line leaves the plot at 100 V, so this snaps onto the previous point)
 check(notices[-1][1] in (STR.GRID_BETWEEN_NEIGHBOURS, STR.GRID_SAME_PLACE), "beyond the previous point")
 click(h, 200.0)
@@ -399,7 +398,7 @@ h.mode.grid_tool.start_adjust(7)
 check(h.mode.grid_tool.session is None, "no such point")
 h.mode.grid_tool.start_adjust(0)
 h.mode.grid_tool.start_marking()  # not while moving
-check(kind_of(h.mode.grid_tool) is gt.GridTanSessionKind.ADJUSTING, "one session at a time")
+check(kind_of(h.mode.grid_tool) is gt.AdjustingSession, "one session at a time")
 h.mode.grid_tool.remove_point(1)  # RI#11: not during a session either
 check(len(grid(h)) == 3, "no removing while moving a point")
 h.mode.grid_tool.reset()
@@ -494,7 +493,7 @@ entries = [e.text for e in h.mode.context_menu_entries(at(125.0)) if e]
 check(DC_GRID_MARK in entries and DC_GRID_ADD in entries, f"no points yet: {entries}")
 h.log.clear()
 [e for e in h.mode.context_menu_entries(at(125.0)) if e and e.text == DC_GRID_MARK][0].slot()
-check(kind_of(h.mode.grid_tool) is gt.GridTanSessionKind.MARKING, "the menu item starts marking")
+check(kind_of(h.mode.grid_tool) is gt.MarkingSession, "the menu item starts marking")
 check(h.mode.grid_tool.session.center is not None and abs(h.mode.grid_tool.session.center - 125.0) < 0.5,
       f"at the right-click place {h.mode.grid_tool.session.center}")
 check(h.mode.grid_tool.session.moved and not any(e[0] == "center" for e in h.log if isinstance(e, tuple)),
@@ -508,7 +507,7 @@ check(h.mode.grid_tool.session.center != 125.0 and not h.mode.grid_tool.session.
 h.mode.grid_tool.cancel()
 h = make(points=[])
 [e for e in h.mode.context_menu_entries(at(125.0)) if e and e.text == DC_GRID_ADD][0].slot()
-check(kind_of(h.mode.grid_tool) is gt.GridTanSessionKind.ADDING, "one point can be added when there are none")
+check(kind_of(h.mode.grid_tool) is gt.AddingSession, "one point can be added when there are none")
 h.mode.grid_tool.cancel()
 h = make(points=[])
 h.mode.mark_grid_tangents()
@@ -544,17 +543,17 @@ def watching(**kw):
 
 gt.ask_numbers_or_extra = watching
 [e for e in entries if e and e.text == DC_GRID_ADD][0].slot()
-check(kind_of(tool) is gt.GridTanSessionKind.ADDING and tool.active, "a session starts")
-check(h.panels[0].shown and h.panels[0].kind is gt.GridTanSessionKind.ADDING, "the panel for an add")
+check(kind_of(tool) is gt.AddingSession and tool.active, "a session starts")
+check(h.panels[0].shown and h.panels[0].setup is gt.AddingSession.panel_setup, "the panel for an add")
 check(abs(h.mode.grid_gauge().center_plate_V - 125.0) < 0.01, "the gauge starts where it was asked for")
 check(asked == [] and h.mode.context_menu_entries(on_line) == [], "no popup yet, no right-click menu")
 anyway_answers[:] = [False]
 click_raw(h, 125.0)
-check(warnings[-1][1] == STR.GRID_WARN_NOT_TURNED and asked == [] and kind_of(tool) is gt.GridTanSessionKind.ADDING,
+check(warnings[-1][1] == STR.GRID_WARN_NOT_TURNED and asked == [] and kind_of(tool) is gt.AddingSession,
       "not turned: the warning (moving is not asked for when adding)")
 click(h, 125.0)
 gt.ask_numbers_or_extra = fake
-check(seen == [(gt.GridTanSessionKind.ADDING, True)], f"during the popup {seen}")
+check(seen == [(gt.AddingSession, True)], f"during the popup {seen}")
 check(grid(h) == [(0.0, 100.0), (-1.0, 125.0), (-2.0, 150.0), (-4.0, 200.0)], f"added in place {grid(h)}")
 check(asked[0][0] == "" and asked[0][2] is None, "empty box, no Done button")
 check(h.committed[-1] == STR.GRID_MSG_ADDED, "committed")
@@ -570,7 +569,7 @@ n = len(h.committed)
 tool.start_add(at(260.0))
 click(h, 260.0)
 check(len(h.committed) == n and len(grid(h)) == 4, "a cancelled popup adds nothing")
-check(kind_of(tool) is gt.GridTanSessionKind.ADDING, "and the session goes on")
+check(kind_of(tool) is gt.AddingSession, "and the session goes on")
 check(h.mode.handle_escape() is True and tool.session is None and len(grid(h)) == 4, "Esc cancels")
 check(not h.panels[0].shown, "and the panel goes")
 tool.start_add(at(260.0))
@@ -581,11 +580,11 @@ check(notices[-1][1] == STR.GRID_TOO_CLOSE, "too close")
 tool.cancel()
 tool.start_adjust(1)
 tool.start_add(at(260.0))
-check(kind_of(tool) is gt.GridTanSessionKind.ADJUSTING, "not while moving")
+check(kind_of(tool) is gt.AdjustingSession, "not while moving")
 tool.reset()
 h = make(points=[])
 h.mode.grid_tool.start_add(at(125.0))
-check(kind_of(h.mode.grid_tool) is gt.GridTanSessionKind.ADDING, "(the tool itself does not need other points)")
+check(kind_of(h.mode.grid_tool) is gt.AddingSession, "(the tool itself does not need other points)")
 h.mode.grid_tool.reset()
 
 # ---- ticks and the operating point: who gets the right-click
@@ -613,7 +612,7 @@ line.operating_point_visible = False
 check(not lines.near_operating_point(at(150.0)), "a hidden dot: not near")
 line.grid_tangents_visible = False
 check(tool.nearest_point(at(104.0)) is None, "hidden tangents: not hit")
-tool.session = gt.GridTanSession(kind=gt.GridTanSessionKind.MARKING, target=DcTangentLine(line), was_empty=False)
+tool.session = gt.MarkingSession(target=DcTangentLine(line), saved=gt.SavedGrid(tangents=[], labels_shown=True))
 check(hit_index(tool.nearest_point(at(104.0))) == 0, "while tangents are marked they show, and can be hit")
 tool.session = None
 line.line_visible = line.operating_point_visible = line.grid_tangents_visible = True
@@ -789,7 +788,7 @@ tool.start_adjust(1)
 check(abs(tool.gauge().theta - gg.theta_of(cal, 0.4)) < 1e-9, "the gauge starts at the stored tangent")
 anyway_answers[:] = [False]
 click_raw(h, 170.0)
-check(warnings[-1][1] == STR.GRID_WARN_NOT_TURNED and kind_of(tool) is gt.GridTanSessionKind.ADJUSTING,
+check(warnings[-1][1] == STR.GRID_WARN_NOT_TURNED and kind_of(tool) is gt.AdjustingSession,
       "moving without turning: warned, and Keep adjusting changes nothing")
 check(h.doc.load_line.grid_tangents[1].plate_V == 150.0 and h.doc.load_line.grid_tangents[1].slope_mA_per_V == 0.4,
       "and nothing changed")
@@ -820,7 +819,7 @@ check(not tool.session.moved and not tool.session.adjusted, "the next crossing s
 tool.session.center = 200.0
 anyway_answers[:] = [False]
 tool.accept()
-check(warnings[-1][1] == STR.GRID_WARN_NEITHER and len(grid(h)) == 1 and kind_of(tool) is gt.GridTanSessionKind.MARKING,
+check(warnings[-1][1] == STR.GRID_WARN_NEITHER and len(grid(h)) == 1 and kind_of(tool) is gt.MarkingSession,
       "neither moved nor turned")
 check(warnings[-1][2:] == (STR.GRID_ACCEPT_ANYWAY, STR.GRID_KEEP_ADJUSTING), "the two buttons")
 
@@ -855,7 +854,7 @@ check(h.panels[0].hint == STR.GRID_HINT_DONE_PLACES, "and Done will place it")
 asked.clear()
 answers[:] = [None]
 h.panels[0].on_done()
-check(asked[-1][2] is None and kind_of(tool) is gt.GridTanSessionKind.MARKING and grid(h) == [(-1.0, 150.0)],
+check(asked[-1][2] is None and kind_of(tool) is gt.MarkingSession and grid(h) == [(-1.0, 150.0)],
       "Done asks for the grid voltage, without a Done button; a cancelled popup goes back to the session")
 slide_to(h, 140.0)
 n = len(notices)
@@ -916,7 +915,7 @@ check(asked[-1][0] == "-2.5" and grid(h)[-1] == (-2.5, 200.0), "accepting it aga
 check(h.mode.handle_escape() is True and len(grid(h)) == 1, "Esc: taken back again")
 check(h.mode.handle_escape() is True and not tool.touched(), "Esc: reset")
 check(h.mode.handle_escape() is True and len(grid(h)) == 0 and tool.touched(), "Esc: the first point is taken back")
-check(h.mode.handle_escape() is True and not tool.touched() and kind_of(tool) is gt.GridTanSessionKind.MARKING, "Esc: reset")
+check(h.mode.handle_escape() is True and not tool.touched() and kind_of(tool) is gt.MarkingSession, "Esc: reset")
 check(h.mode.handle_escape() is True and tool.session is None and grid(h) == [(0.0, 80.0)],
       "Esc with nothing left: cancelled, the earlier points are back")
 check(h.status[-1] == STR.GRID_MSG_CANCELLED and not h.committed, "and nothing was committed")
@@ -933,7 +932,7 @@ answers[:] = [(-1.0, False)]
 click(h, 150.0)
 anyway_answers[:] = [False, True]
 h.panels[0].on_cancel()
-check(kind_of(tool) is gt.GridTanSessionKind.MARKING and grid(h) == [(-1.0, 150.0)], "Keep marking")
+check(kind_of(tool) is gt.MarkingSession and grid(h) == [(-1.0, 150.0)], "Keep marking")
 h.panels[0].on_cancel()
 check(tool.session is None and grid(h) == [(0.0, 80.0)] and not h.committed,
       "Discard: the old points are back")
@@ -973,7 +972,7 @@ tool.rotate(5.0)
 anyway_answers[:] = [False]
 h.log.clear()
 h.panels[0].on_done()
-check(kind_of(tool) is gt.GridTanSessionKind.MARKING and len(grid(h)) == 2 and slid(h),
+check(kind_of(tool) is gt.MarkingSession and len(grid(h)) == 2 and slid(h),
       "Continue adding: marking goes on, the view slides to the next place")
 
 # ---- the guess for each later pin: GAP_SHRINK times the last gap (plate curves bunch up toward the right)
@@ -989,11 +988,32 @@ check(len(grid(h)) == 2, "two tangents placed")
 check(abs(tool.session.center - (150.0 + 50.0 * gt.GAP_SHRINK)) < 1e-6 and gt.GAP_SHRINK < 1.0, f"the guess {tool.session.center}")
 tool.cancel()
 
-# the panel's setups are indexed by the kind of session: one per kind, each at its own kind's index
-check(len(grid_panel.PANEL_SETUPS) == len(gt.GridTanSessionKind), "one panel setup per kind of session")
-for kind in gt.GridTanSessionKind:
-    check(grid_panel.PANEL_SETUPS[kind].kind is kind, f"the setup at index {int(kind)} is for {kind.name}")
-check([setup.marking for setup in grid_panel.PANEL_SETUPS] == [True, False, False], "only marking shows Done")
+# each kind of session has its own panel setup, and only marking shows Done
+setups = {cls: cls.panel_setup for cls in (gt.MarkingSession, gt.AddingSession, gt.AdjustingSession)}
+check(len(set(setups.values())) == 3, "the three kinds of session have their own panel setups")
+check({cls.__name__: setup.marking for cls, setup in setups.items()} == {
+        "MarkingSession": True,
+        "AddingSession": False,
+        "AdjustingSession": False}, "only marking shows Done")
+
+
+# what each kind of session decides for itself
+line_for_sessions = DcTangentLine(LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0))
+marking = gt.MarkingSession(target=line_for_sessions, saved=gt.SavedGrid(tangents=[], labels_shown=True))
+check(marking.was_empty and not marking.touched(), "a marking session of a line with no tangents: empty, untouched")
+check(marking.adjust_warning() == STR.GRID_WARN_NEITHER, "neither moved nor turned")
+marking.center_set_by_user()
+check(marking.touched() and marking.adjust_warning() == STR.GRID_WARN_NOT_TURNED, "moved, not turned")
+marking.adjusted, marking.moved = True, False
+check(marking.adjust_warning() == STR.GRID_WARN_NOT_MOVED, "turned, not moved")
+check(not gt.MarkingSession(
+        target=line_for_sessions,
+        saved=gt.SavedGrid(tangents=[GridTangent(0.0, 80.0, 0.25)], labels_shown=True)).was_empty, "had tangents")
+adding = gt.AddingSession(target=line_for_sessions)
+adding.center_set_by_user()
+check(not adding.touched() and adding.adjust_warning() == STR.GRID_WARN_NOT_TURNED, "adding: only the turn counts")
+adding.adjusted = True
+check(adding.touched() and adding.adjust_warning() is None, "adding, turned")
 
 
 # the window's one panel is bound to the tool that starts a session (a later tool binds it again)

@@ -11,9 +11,9 @@
   added with `add_instructions`) the height that panel needs for that session; otherwise the height of the longest hint
   or prompt (`idle_hint.IDLE_HINTS`, `axis_tool.all_prompts()`, `OPERATING_PICK_PROMPT`: `main_window.instruction_texts()`),
   measured once at start-up by `SidePanel.fit_instructions` (called by `MainWindow._fit_instructions`). The panel's height
-  is set by the panel itself: `GridTangentPanel.show_panel(kind)` measures the kind of session it is shown for
+  is set by the panel itself: `GridTangentPanel.show_panel(setup)` measures the setup (kind of session) it is shown for
   (marking with the longest hint under Done and the widest count; adding and moving have no count or hint, so they are
-  shorter), remembers it for that kind, and calls `SidePanel.set_panel_height` before it shows, so the section changes
+  shorter), remembers it for that setup, and calls `SidePanel.set_panel_height` before it shows, so the section changes
   height only when a session starts and ends. The width is `INSTRUCTIONS_INNER_WIDTH`. The upper (readout) section takes all the rest of the height. Both have the same side margins
   (`SECTION_MARGIN`, 8 px):
   - **Data readout** (top): its first group is the graph type ("Triode Plate Curves" / "Pentode Plate Curves", from

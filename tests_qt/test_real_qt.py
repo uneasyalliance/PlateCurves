@@ -912,8 +912,8 @@ from pcg.core.ac_load import AcLoad  # noqa: E402
 
 
 def kind_of(tool):
-    """The kind of grid tangent session that runs (None: none)."""
-    return None if tool.session is None else tool.session.kind
+    """The kind (class) of grid tangent session that runs (None: none)."""
+    return None if tool.session is None else type(tool.session)
 
 
 win2.mode.load_lines.remove_ac_load()
@@ -1188,7 +1188,7 @@ settle()
 adjust_section = win3.side_panel._sections[1]  # (the section is as tall as an adjusting session needs, no taller)
 assert adjust_section.maximumHeight() == win3.side_panel._panel_height <= marking_height
 assert adjust_section.verticalScrollBar().maximum() == 0
-assert kind_of(win3.mode.grid_tool) is grid_tool.GridTanSessionKind.ADJUSTING and "-1" in label_texts(win3)
+assert kind_of(win3.mode.grid_tool) is grid_tool.AdjustingSession and "-1" in label_texts(win3)
 assert panel.isVisible() and not panel.findChild(QPushButton, "done").isVisible()  # a move: Cancel and Accept only
 assert panel.findChild(QPushButton, "accept").isVisible() and panel.findChild(QPushButton, "cancel").isVisible()
 for step_button in (panel.findChild(QPushButton, "accept"), panel.findChild(QPushButton, "cancel")):

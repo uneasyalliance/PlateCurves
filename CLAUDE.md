@@ -152,7 +152,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   operating point drags). They use `ui` and `ui` uses them.
 `tests/test_layers.py` enforces the direction (`core` -> nothing, `calc` -> `core`, `presentation` -> `core` and `calc`, nothing in
 `core`, `calc` or `presentation` loads Qt, and no module sits directly in `pcg/`). New modules go in one of these. Modules in `pcg/`:
-- Qt-free (tested without PySide6): `constants`, `version` (`VERSION`, the one place the program version is set; the About text and saved files use it), `mode_id` (ModeId enum: EMPTY, GRAPH), `idle_hint` (the hint for what to do next), `activity` (`Activity`, `AllowedOperations`, `allowed_operations`: what may be done now; `GridTanSessionKind`: the kind of grid tangent session that runs, an `IntEnum` that indexes the grid panel's `PANEL_SETUPS`), `data_paths` (the default data folders and the short form of paths in files), `filekinds` (FileKind table,
+- Qt-free (tested without PySide6): `constants`, `version` (`VERSION`, the one place the program version is set; the About text and saved files use it), `mode_id` (ModeId enum: EMPTY, GRAPH), `idle_hint` (the hint for what to do next), `activity` (`Activity`, `AllowedOperations`, `allowed_operations`: what may be done now; `data_paths` (the default data folders and the short form of paths in files), `filekinds` (FileKind table,
   `kind_for_path`), `axis_calibration` (`axis_directions`, `AxisCalibration` with `with_origin_at` /
   `with_x_end_at` / `with_y_end_at`, `nearest_axis_point`, `axes_acceptable`), `electrical_limits` (the
   `ELECTRICAL_LIMITS` table: max power, voltage, current), `free_label` (the user's own labels), `visibility_items` (the visibility panel's tree, rows and states, Qt-free), `visibility_popup` (its checkboxes in a popup over the side panel) and `visibility_tool` (the session: live apply, OK / Cancel), `label_drag` (press-and-hold label moving), `operating_drag` (press-and-hold dragging of the operating point's dot), `grid_rules`
@@ -176,7 +176,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   `axis_tool` (everything about axis points: `AxisTool` is the facade the window uses and owns Edit and the hover
   circle; `DefineAxesTool` and `SelectNewTool` are the two picking tools, one active at a time; `TempItems` owns the
   markers and guide lines in the scene), `load_line_tool` (`LoadLineTool`: draw / clear the DC load line, `near` =
-  pointer on the line, choose / remove the operating point), `grid_tool` (`GridTool`: marking, adjusting, adding, editing a grid voltage and
+  pointer on the line, choose / remove the operating point), `grid_tool` (`GridTool`, and its sessions `MarkingSession`, `AddingSession`, `AdjustingSession`: marking, adjusting, adding, editing a grid voltage and
   removing grid tangents), `grid_panel` (the control panel shown during those sessions: one per window, made at the first session by `MainWindow.grid_panel`, bound by each `GridTool`), `menus` (`AppMenus`: menu bar
   per mode, recent files menu), `modes` (what the program does in each mode, below).
 - `main_window` (`MainWindow`: wires the parts, title, save/open, window; forwards everything that

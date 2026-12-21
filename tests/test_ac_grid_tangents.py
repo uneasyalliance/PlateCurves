@@ -45,8 +45,8 @@ from pcg.ui.tools.modes import mode_for
 
 
 def kind_of(tool):
-    """The kind of grid tangent session that runs (None: none)."""
-    return None if tool.session is None else tool.session.kind
+    """The kind (class) of grid tangent session that runs (None: none)."""
+    return None if tool.session is None else type(tool.session)
 
 
 check = Checks()
@@ -63,10 +63,10 @@ class Rect:
 class Panel:
     def __init__(self, on_cancel, on_done, on_accept, on_step):
         self.on_cancel, self.on_done, self.on_accept, self.on_step = on_cancel, on_done, on_accept, on_step
-        self.shown, self.count, self.kind = False, None, None
+        self.shown, self.count, self.setup = False, None, None
         self.done_enabled, self.hint = None, None
 
-    def show_panel(self, kind): self.shown, self.count, self.kind = True, 0, kind
+    def show_panel(self, setup): self.shown, self.count, self.setup = True, 0, setup
     def hide_panel(self): self.shown = False
     def set_tangent_count(self, tangent_count): self.count = tangent_count
 
@@ -274,7 +274,7 @@ h = make(points=[(0.0, 100.0), (-2.0, 200.0)], operating=150.0, ac_points=[])
 tool = h.mode.grid_tool
 check(h.mode.menu_state().mark_ac_grid and not h.mode.menu_state().remove_ac_grid_tangents, "menu: mark only")
 h.mode.mark_ac_grid_tangents()
-check(kind_of(tool) is gt.GridTanSessionKind.MARKING and tool.session.target.kind is LineKind.AC and tool.hidden_kind() is LineKind.DC,
+check(kind_of(tool) is gt.MarkingSession and tool.session.target.kind is LineKind.AC and tool.hidden_kind() is LineKind.DC,
       "an AC session hides the DC line")
 check(h.mode.grid_hidden_line() is LineKind.DC, "the mode tells the overlay")
 check(h.doc.load_line.grid_tangents_visible, "(only for display: no flag is changed)")
@@ -308,7 +308,7 @@ anyway_answers[:] = [False]
 h.mode.finish_marking_grid()
 check(warnings == [(STR.GRID_POPUP_TITLE, STR.GRID_OPERATING_BETWEEN, STR.BTN_DONE, STR.GRID_CONTINUE_ADDING)],
       f"the question is asked for the AC line too {warnings}")
-check(kind_of(tool) is gt.GridTanSessionKind.MARKING and not h.committed, "Continue adding: the AC session goes on")
+check(kind_of(tool) is gt.MarkingSession and not h.committed, "Continue adding: the AC session goes on")
 anyway_answers[:] = [True]
 h.mode.finish_marking_grid()
 check(tool.session is None and h.committed[-1] == STR.GRID_MSG_MARKED.format(count=2), "Done anyway")
@@ -328,7 +328,7 @@ tool = h.mode.grid_tool
 h.doc.load_line.grid_tangents_visible = True
 answers[:] = [(-3.0, False)]
 tool.start_add(at_ac(170.0), kind=LineKind.AC)
-check(kind_of(tool) is gt.GridTanSessionKind.ADDING and tool.hidden_kind() is LineKind.DC, "adding on the AC line")
+check(kind_of(tool) is gt.AddingSession and tool.hidden_kind() is LineKind.DC, "adding on the AC line")
 tool.accept()
 check(ac_grid(h) == [(0.0, 130.0), (-3.0, 170.0)] and h.doc.load_line.grid_tangents_visible,
       f"added: {ac_grid(h)}; the DC tangents stay as they are")
@@ -354,7 +354,7 @@ h.doc.load_line.ac_load.grid_tangents_visible = True
 # ---- move and remove one AC tangent
 answers[:] = []
 tool.start_adjust(1, kind=LineKind.AC)
-check(kind_of(tool) is gt.GridTanSessionKind.ADJUSTING and tool.session.target.kind is LineKind.AC, "moving an AC tangent")
+check(kind_of(tool) is gt.AdjustingSession and tool.session.target.kind is LineKind.AC, "moving an AC tangent")
 slide_ac(h, 190.0)
 tool.accept()
 check(ac_grid(h) == [(0.0, 140.0), (-2.0, 190.0)] and len(h.doc.load_line.grid_tangents) == 2, f"moved {ac_grid(h)}")

@@ -44,7 +44,6 @@ from PySide6.QtWidgets import (
         QWidget)
 
 from .. import strings as STR
-from ..core.activity import GridTanSessionKind
 from .side_panel import INSTRUCTIONS_INNER_WIDTH
 
 if TYPE_CHECKING:
@@ -54,33 +53,12 @@ COMMAND_KEY = STR.U_COMMAND_KEY if sys.platform == "darwin" else STR.KEY_CTRL  #
 
 
 class PanelSetup(NamedTuple):
-    """What the panel shows for one kind of session."""
+    """What the panel shows for one kind of session (each session class has its own: `GridTanSession.panel_setup`)."""
 
-    kind: GridTanSessionKind  # the session this is for (its index in PANEL_SETUPS; a test checks they agree)
     help: str  # the instructions at the top
     note: str  # the keys, under the step buttons
+    marking: bool  # Done, the count and the hint are shown (marking several tangents, not placing one)
 
-    @property
-    def marking(self) -> bool:
-        """Done, the count and the hint are shown (marking several tangents, not placing one)."""
-        return self.kind is GridTanSessionKind.MARKING
-
-
-# One per kind of session, indexed by its GridTanSessionKind (MARKING, ADDING, ADJUSTING are 0, 1, 2)
-PANEL_SETUPS = [
-        PanelSetup(
-                kind=GridTanSessionKind.MARKING,
-                help=STR.GRID_PANEL_HELP_MARK,
-                note=STR.GRID_PANEL_NOTE_MARK.format(key=COMMAND_KEY)),
-        PanelSetup(
-                kind=GridTanSessionKind.ADDING,
-                help=STR.GRID_PANEL_HELP_ADD,
-                note=STR.GRID_PANEL_NOTE),
-        PanelSetup(
-                kind=GridTanSessionKind.ADJUSTING,
-                help=STR.GRID_PANEL_HELP_ADJUST,
-                note=STR.GRID_PANEL_NOTE)
-        ]
 
 STEP_WIDTH = 34  # of a step button, and of the cell for its key under it (so the keys sit under their buttons)
 STEP_SPACING = 6  # between the step buttons, and between the key cells
@@ -118,7 +96,7 @@ class GridTangentPanel(QFrame):
         super().__init__(parent)
         self._view = view
         self._set_height = set_height  # tells the side panel how tall the panel is for the session it is shown for
-        self._heights: list[int | None] = [None] * len(PANEL_SETUPS)  # measured at first use, by kind (PANEL_SETUPS)
+        self._heights: dict[PanelSetup, int] = {}  # measured at first use, for each setup
         # what the buttons do: set by `bind` for the tool that uses the panel (one panel serves every GridTool)
         self._on_cancel: Callable[[], None] = _nothing
         self._on_done: Callable[[], None] = _nothing
@@ -137,7 +115,7 @@ class GridTangentPanel(QFrame):
         layout = QVBoxLayout(body)
         layout.setContentsMargins(0, 0, 0, 0)
 
-        self._help = QLabel(PANEL_SETUPS[GridTanSessionKind.MARKING].help)
+        self._help = QLabel("")  # (`show_panel` sets the texts)
         self._help.setObjectName("help")
         self._help.setWordWrap(True)
         layout.addWidget(self._help)
@@ -146,7 +124,7 @@ class GridTangentPanel(QFrame):
         steps_and_notes.setSpacing(0)
         steps_and_notes.addLayout(self._movement_table())
 
-        self._notes = QLabel(PANEL_SETUPS[GridTanSessionKind.MARKING].note)
+        self._notes = QLabel("")
         self._notes.setObjectName("keys")
         self._notes.setWordWrap(True)
         self._notes.setContentsMargins(0, 2, 0, 0)
@@ -256,22 +234,22 @@ class GridTangentPanel(QFrame):
         self._on_accept = on_accept
         self._on_step = on_step
 
-    def _height_for(self, kind: GridTanSessionKind) -> int:
-        """The height the panel needs for this kind of session at the width it gets (the setup's texts and buttons
-        are already in place). Marking is measured with the longest hint under Done and the widest count, since both
-        change while it runs (the texts are put back afterwards). Measured once for each kind, then remembered."""
+    def _height_for(self, setup: PanelSetup) -> int:
+        """The height the panel needs for this setup at the width it gets (its texts and buttons are already in
+        place). Marking is measured with the longest hint under Done and the widest count, since both change while it
+        runs (the texts are put back afterwards). Measured once for each setup, then remembered."""
         # Remembering the height is safe because it depends only on things that do not change while the program runs:
-        # the kind's texts and buttons (fixed at start-up: the strings, the terms file and `PANEL_SETUPS`), the width
+        # the setup's texts and buttons (fixed at start-up: the strings, the terms file and the setups), the width
         # (`INSTRUCTIONS_INNER_WIDTH`, the side panel's fixed width), the panel's style sheet, and the longest hint and
         # widest count for marking (the only texts that change during a session, and they are measured at their
         # longest). Each window has its own panel and cache. It would go stale if the language, the terms, the
         # application font or the side panel's width could be changed while running; none can today.
-        height = self._heights[kind]
+        height = self._heights.get(setup)
         if height is not None:
             return height
 
         saved = (self._hint.text(), self._count.text())
-        if PANEL_SETUPS[kind].marking:
+        if setup.marking:
             longest = max((STR.GRID_HINT_DONE_PLACES, STR.GRID_HINT_DONE_SKIPS, STR.GRID_HINT_DONE_NEEDS), key=len)
             self._hint.setText(STR.GRID_PANEL_HINT.format(hint=longest, requirement=STR.GRID_PANEL_REQUIREMENT))
             self._count.setText(STR.GRID_PANEL_TANGENTS.format(count=99))
@@ -281,7 +259,7 @@ class GridTangentPanel(QFrame):
         height = int(layout.totalHeightForWidth(INSTRUCTIONS_INNER_WIDTH))
         self._hint.setText(saved[0])
         self._count.setText(saved[1])
-        self._heights[kind] = height
+        self._heights[setup] = height
 
         return height
 
@@ -294,11 +272,10 @@ class GridTangentPanel(QFrame):
     def _shift_held() -> bool:
         return bool(QApplication.keyboardModifiers() & Qt.KeyboardModifier.ShiftModifier)
 
-    def show_panel(self, kind: GridTanSessionKind) -> None:
-        """Show the panel for this kind of session (MARKING, ADDING or ADJUSTING; `PANEL_SETUPS`): its texts and
-        buttons differ (adding or moving one grid tangent has only Cancel and Accept, and no count or hint; marking has
-        Done too, enabled by `set_done_button`). The count starts at 0. Cancel is always enabled."""
-        setup = PANEL_SETUPS[kind]
+    def show_panel(self, setup: PanelSetup) -> None:
+        """Show the panel for a kind of session (its `GridTanSession.panel_setup`): its texts and buttons differ
+        (adding or moving one grid tangent has only Cancel and Accept, and no count or hint; marking has Done too,
+        enabled by `set_done_button`). The count starts at 0. Cancel is always enabled."""
         self._help.setText(setup.help)
         self._notes.setText(setup.note)
         self._done.setVisible(setup.marking)
@@ -307,7 +284,7 @@ class GridTangentPanel(QFrame):
         self._cancel.setEnabled(True)
         self._done.setEnabled(False)
         self.set_tangent_count(0)
-        self._set_height(self._height_for(kind))  # (before the show: the side panel fits its section when it shows)
+        self._set_height(self._height_for(setup))  # (before the show: the side panel fits its section when it shows)
         self.show()
 
     def hide_panel(self) -> None:

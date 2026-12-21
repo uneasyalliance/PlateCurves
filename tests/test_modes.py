@@ -39,8 +39,7 @@ from pcg.core.load_line_model import GridTangent, LoadLine
 from pcg.presentation.visibility_items import Section
 from pcg.ui.tools.modes import MenuState, mode_for
 from pcg.core.mode_id import ModeId
-from pcg.core.activity import GridTanSessionKind
-from pcg.ui.tools.grid_tool import GridTanSession
+from pcg.ui.tools.grid_tool import MarkingSession, SavedGrid
 from pcg.core.tangent_line import DcTangentLine
 
 S = ModeId
@@ -94,7 +93,7 @@ for mode_id, can_save_as in [(S.EMPTY, False), (S.GRAPH, True)]:
 assert make_host(S.GRAPH, axes=None).mode.can_save_as() is False  # a file needs its axes
 assert make_host(S.GRAPH).mode.can_save_as() is True  # ... but not a load line
 h = make_host(S.GRAPH)
-h.mode.grid_tool.session = GridTanSession(kind=GridTanSessionKind.MARKING, target=None, was_empty=False)  # (target: not used)
+h.mode.grid_tool.session = MarkingSession(target=None, saved=SavedGrid(tangents=[], labels_shown=True))  # (target: not used)
 assert h.mode.can_save_as() is False  # not while grid tangents are marked
 assert make_host(S.GRAPH).mode.allowed_operations().draw_load_line is True
 assert make_host(S.GRAPH, axes=None).mode.allowed_operations().draw_load_line is False  # drawing needs axes
@@ -457,10 +456,9 @@ assert line_tool_calls == []
 # while anything is under way, nothing else starts
 for busy_name, set_busy in (("axes", lambda h: setattr(h.mode.axis_tool, "picking", True)),
                             ("operating point", lambda h: setattr(h.mode.load_lines, "picking", True)),
-                            ("grid", lambda h: setattr(h.mode.grid_tool, "session", GridTanSession(
-                                    kind=GridTanSessionKind.MARKING,
+                            ("grid", lambda h: setattr(h.mode.grid_tool, "session", MarkingSession(
                                     target=DcTangentLine(h.doc.load_line),
-                                    was_empty=False)))):
+                                    saved=SavedGrid(tangents=[], labels_shown=True))))):
     line_tool_calls.clear()
     calls.clear()
     h = with_tools(load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0))
