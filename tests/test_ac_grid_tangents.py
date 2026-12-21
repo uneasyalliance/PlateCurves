@@ -57,10 +57,10 @@ class Rect:
 class Panel:
     def __init__(self, on_cancel, on_done, on_accept, on_step):
         self.on_cancel, self.on_done, self.on_accept, self.on_step = on_cancel, on_done, on_accept, on_step
-        self.shown, self.count, self.kind = False, None, None
+        self.shown, self.count, self.state = False, None, None
         self.done_enabled, self.hint = None, None
 
-    def show_panel(self, count, kind): self.shown, self.count, self.kind = True, count, kind
+    def show_panel(self, count, state): self.shown, self.count, self.state = True, count, state
     def hide_panel(self): self.shown = False
     def set_count(self, count): self.count = count
 

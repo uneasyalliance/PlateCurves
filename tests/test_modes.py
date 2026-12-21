@@ -39,7 +39,7 @@ from pcg.core.load_line_model import GridTangent, LoadLine
 from pcg.presentation.visibility_items import Section
 from pcg.ui.tools.modes import MenuState, mode_for
 from pcg.core.mode_id import ModeId
-from pcg.ui.tools.grid_tool import GridState
+from pcg.core.activity import GridState
 
 S = ModeId
 Btn = QMessageBox.StandardButton

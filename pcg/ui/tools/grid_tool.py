@@ -50,17 +50,17 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 from dataclasses import replace
-from enum import Enum, auto
 from typing import TYPE_CHECKING, NamedTuple, Protocol
 
 from ...calc import gauge_geometry as gauge_math
 from ...core import grid_rules as rules
 from ... import strings as STR
+from ...core.activity import GridState
 from ...core.aliases import Point
 from ..dialogs import NumberField, ask_anyway, ask_numbers_or_extra, show_notice
 from ...core.geometry import point_segment_distance
 from ...calc.gauge_geometry import Gauge
-from ..grid_panel import ADD, MARK, ADJUST, GridTangentPanel
+from ..grid_panel import GridTangentPanel
 from ...core.grid_tangent import GridTangent
 from ...core.tangent_line import LineKind, TangentLine, tangent_lines
 from .load_line_tool import LoadLineTool
@@ -88,7 +88,7 @@ StepHandler = Callable[[str, int, bool], None]  # (kind "slide" or "rotate", dir
 
 
 class Panel(Protocol):
-    def show_panel(self, count: int, kind: str) -> None: ...
+    def show_panel(self, count: int, state: GridState) -> None: ...
 
     def hide_panel(self) -> None: ...
 
@@ -119,13 +119,6 @@ class NearestHit(NamedTuple):
     """The grid tangent nearest to the pointer so far."""
     distance: float  # viewport pixels
     tangent: TangentHit
-
-
-class GridState(Enum):
-    IDLE = auto()
-    MARKING = auto()  # picking the grid tangents one after the other
-    ADJUSTING = auto()  # waiting for the click that gives a point its new place
-    ADDING = auto()  # waiting for the click that places a grid tangent added from the right-click menu
 
 
 class GridTool:
@@ -268,7 +261,7 @@ class GridTool:
             self.center = clicked
             self._moved = True  # (the user chose the place)
         self.host.view.set_picking(on=True, arrow_cursor=True)
-        self._show_panel(kind=MARK)
+        self._show_panel()
         self._refresh_done()
         self.host.redraw_overlays()
         self.host.update_menus()
@@ -289,15 +282,15 @@ class GridTool:
             line.grid_tangents_visible = False
             line.interpolated_tangent_visible = False
 
-    def _show_panel(self, kind: str) -> None:
-        """Show the panel for a session of this kind (MARK, ADD or ADJUST), making it the first time."""
+    def _show_panel(self) -> None:
+        """Show the panel for the session just started (`self.state`), making it the first time."""
         if self._panel is None:
             self._panel = self._make_panel(
                     self.request_cancel,
                     self.finish,
                     self.accept,
                     self._panel_step)
-        self._panel.show_panel(count=0, kind=kind)
+        self._panel.show_panel(count=0, state=self.state)
         self.host.view.focus_view()  # (a menu item or a popup may have left the keyboard somewhere else)
 
     def on_click(self, here: Point) -> None:
@@ -889,7 +882,7 @@ class GridTool:
         if axes is not None:
             self._theta = gauge_math.theta_of(axes=axes, slope_ma_per_v=old.slope_mA_per_V)
         self.host.view.set_picking(on=True, arrow_cursor=True)
-        self._show_panel(kind=ADJUST)
+        self._show_panel()
         self.host.redraw_overlays()
         self.host.update_menus()
 
@@ -987,7 +980,7 @@ class GridTool:
         self._reset_gauge()
         self.center = plate_V
         self.host.view.set_picking(on=True, arrow_cursor=True)
-        self._show_panel(kind=ADD)
+        self._show_panel()
         self.host.redraw_overlays()
         self.host.update_menus()
 

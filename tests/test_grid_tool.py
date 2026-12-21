@@ -32,6 +32,7 @@ from pcg import strings as STR
 from pcg.calc.grid_geometry import tangent_direction, tangent_length
 import pcg.calc.gauge_geometry as gg
 import pcg.ui.tools.grid_tool as gt
+from pcg.ui import grid_panel
 from pcg.ui.dialogs import NumbersAnswer
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.document import Document
@@ -54,10 +55,10 @@ class Rect:
 class Panel:
     def __init__(self, on_cancel, on_done, on_accept, on_step):
         self.on_cancel, self.on_done, self.on_accept, self.on_step = on_cancel, on_done, on_accept, on_step
-        self.shown, self.count, self.kind = False, None, None
+        self.shown, self.count, self.state = False, None, None
         self.done_enabled, self.hint = None, None
 
-    def show_panel(self, count, kind): self.shown, self.count, self.kind = True, count, kind
+    def show_panel(self, count, state): self.shown, self.count, self.state = True, count, state
     def hide_panel(self): self.shown = False
     def set_count(self, count): self.count = count
 
@@ -192,7 +193,7 @@ h.mode.mark_grid_tangents()
 check(tool.state is gt.GridState.MARKING and tool.active and tool.busy, "marking")
 check(h.doc.load_line.grid_tangents == [], "the session starts empty")
 check(("picking", True, True) in h.log and h.panels[0].shown and h.panels[0].count == 0, "cross-hair and panel")
-check(h.panels[0].kind == "mark" and not h.status, "the instructions are the panel, not the status line")
+check(h.panels[0].state is gt.GridState.MARKING and not h.status, "the instructions are the panel, not the status line")
 check(not any(e[0] == "zoom" for e in h.log if isinstance(e, tuple)), "the view is not zoomed")
 state = h.mode.menu_state()
 check(state.busy and state.marking_grid and not state.mark_grid and not state.close, "busy menu state")
@@ -350,7 +351,7 @@ tick_texts = [e.text for e in tick]
 check(tick_texts == [STR.MENU_GRID_EDIT_VOLTAGE, STR.MENU_GRID_ADJUST, STR.MENU_GRID_REMOVE], f"tick menu {tick_texts}")
 tick[1].slot()
 check(tool.state is gt.GridState.ADJUSTING and h.mode.menu_state().busy, "moving")
-check(h.panels[0].shown and h.panels[0].kind == "adjust", "the panel is shown for an adjustment")
+check(h.panels[0].shown and h.panels[0].state is gt.GridState.ADJUSTING, "the panel is shown for an adjustment")
 check(not h.mode.menu_state().marking_grid, "no Done / Cancel items when moving")
 check(not any(e[0] == "zoom" for e in h.log if isinstance(e, tuple)), "no zoom to the tick")
 click(h, 220.0)
@@ -526,7 +527,7 @@ def watching(**kw):
 gt.ask_numbers_or_extra = watching
 [e for e in entries if e and e.text == DC_GRID_ADD][0].slot()
 check(tool.state is gt.GridState.ADDING and tool.active, "a session starts")
-check(h.panels[0].shown and h.panels[0].kind == "add", "the panel for an add")
+check(h.panels[0].shown and h.panels[0].state is gt.GridState.ADDING, "the panel for an add")
 check(abs(h.mode.grid_gauge().center_plate_V - 125.0) < 0.01, "the gauge starts where it was asked for")
 check(asked == [] and h.mode.context_menu_entries(on_line) == [], "no popup yet, no right-click menu")
 anyway_answers[:] = [False]
@@ -969,5 +970,13 @@ for grid_V, volts in {-1.0: 100.0, -2.0: 150.0}.items():
 check(len(grid(h)) == 2, "two tangents placed")
 check(abs(tool.center - (150.0 + 50.0 * gt.GAP_SHRINK)) < 1e-6 and gt.GAP_SHRINK < 1.0, f"the guess {tool.center}")
 tool.cancel()
+
+# the panel's setups are indexed by the session's GridState: one per session, each at its own state's index
+sessions = [state for state in gt.GridState if state is not gt.GridState.IDLE]
+check(len(grid_panel.PANEL_SETUPS) == len(sessions), "one panel setup per session")
+for state in sessions:
+    check(grid_panel.PANEL_SETUPS[state].state is state, f"the setup at index {int(state)} is for {state.name}")
+check(int(gt.GridState.IDLE) == len(sessions), "IDLE comes after the sessions (it has no panel)")
+check([setup.marking for setup in grid_panel.PANEL_SETUPS] == [True, False, False], "only marking shows Done")
 
 check.finish()

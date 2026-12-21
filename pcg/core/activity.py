@@ -31,7 +31,7 @@ disagree."""
 from __future__ import annotations
 
 from dataclasses import dataclass
-from enum import Enum, auto
+from enum import Enum, IntEnum, auto
 
 from .. import strings as STR
 from .document import Document
@@ -43,6 +43,16 @@ class Activity(Enum):
     CHOOSING_OPERATING_POINT = auto()
     GRID_SESSION = auto()  # marking, moving or adding grid voltage tangents
     EDITING_VISIBILITY = auto()  # the visibility popup is open
+
+
+class GridState(IntEnum):
+    """What the grid tangent tool is doing. The three sessions are numbered from 0 because they index the grid tangent
+    panel's `PANEL_SETUPS` (in `grid_panel`), in this order; IDLE, which has no panel, comes last."""
+
+    MARKING = 0  # picking the grid tangents one after the other
+    ADDING = 1  # waiting for the click that places a grid tangent added from the right-click menu
+    ADJUSTING = 2  # waiting for the click that gives a tangent its new place
+    IDLE = 3
 
 
 @dataclass(frozen=True)

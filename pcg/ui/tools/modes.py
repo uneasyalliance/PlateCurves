@@ -38,7 +38,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from PySide6.QtCore import QPoint, QPointF
 
-from ...core.activity import Activity, AllowedOperations, allowed_operations
+from ...core.activity import Activity, AllowedOperations, GridState, allowed_operations
 from ...core.axis_calibration import AXIS_POINT_NAMES
 from ...core.constants import DEFAULT_GRID_CURRENT_V
 from .axis_tool import AxisTool
@@ -51,7 +51,7 @@ from ... import strings as STR
 from ...core import labels, operating_params
 from ...core.aliases import Point
 from ...calc.gauge_geometry import Gauge
-from .grid_tool import GridState, GridTool, TangentHit
+from .grid_tool import GridTool, TangentHit
 from ...core.labels import AC_LOAD_LABEL, LOAD_LINE_LABEL, LabelKind, LabelRef
 from ...core.tangent_line import LineKind
 from ...presentation.visibility_items import Section

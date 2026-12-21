@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Callable
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -44,26 +44,32 @@ from PySide6.QtWidgets import (
         QWidget)
 
 from .. import strings as STR
+from ..core.activity import GridState
 
 if TYPE_CHECKING:
     from .graph_view import GraphView
 
 COMMAND_KEY = STR.U_COMMAND_KEY if sys.platform == "darwin" else STR.KEY_CTRL  # (Cmd on a Mac)
 
-# the kinds of session the panel is shown for
-# TODO: can this be an enum, then use as index into helps/notes (and others?)
-MARK = "mark"
-ADD = "add"
-ADJUST = "adjust"
 
-PANEL_HELPS = {
-        MARK: STR.GRID_PANEL_HELP_MARK,
-        ADD: STR.GRID_PANEL_HELP_ADD,
-        ADJUST: STR.GRID_PANEL_HELP_ADJUST}
-PANEL_NOTES = {
-        MARK: STR.GRID_PANEL_NOTE_MARK.format(key=COMMAND_KEY),
-        ADD: STR.GRID_PANEL_NOTE,
-        ADJUST: STR.GRID_PANEL_NOTE}
+class PanelSetup(NamedTuple):
+    """What the panel shows for one kind of session."""
+
+    state: GridState  # the session this is for (its index in PANEL_SETUPS; a test checks they agree)
+    help: str  # the instructions at the top
+    note: str  # the keys, under the step buttons
+    marking: bool  # Done, the count and the hint are shown (marking several tangents, not placing one)
+
+
+# One per session, indexed by its GridState (MARKING, ADDING, ADJUSTING are 0, 1, 2)
+PANEL_SETUPS = [
+        PanelSetup(
+                state=GridState.MARKING,
+                help=STR.GRID_PANEL_HELP_MARK,
+                note=STR.GRID_PANEL_NOTE_MARK.format(key=COMMAND_KEY),
+                marking=True),
+        PanelSetup(state=GridState.ADDING, help=STR.GRID_PANEL_HELP_ADD, note=STR.GRID_PANEL_NOTE, marking=False),
+        PanelSetup(state=GridState.ADJUSTING, help=STR.GRID_PANEL_HELP_ADJUST, note=STR.GRID_PANEL_NOTE, marking=False)]
 STEP_WIDTH = 34  # of a step button, and of the cell for its key under it (so the keys sit under their buttons)
 STEP_SPACING = 6  # between the step buttons, and between the key cells
 # The table's columns: (head, step buttons (glyph, kind, direction), the key of each button, mouse)
@@ -98,7 +104,6 @@ class GridTangentPanel(QFrame):
             on_step: Callable[[str, int, bool], None]) -> None:
         super().__init__(parent)
         self._view = view
-        self._kind = MARK
         self.setFocusProxy(view)  # whatever would take the keyboard here passes it to the view
         self.setStyleSheet(PANEL_STYLE)
 
@@ -112,7 +117,7 @@ class GridTangentPanel(QFrame):
         layout = QVBoxLayout(body)
         layout.setContentsMargins(0, 0, 0, 0)
 
-        self._help = QLabel(PANEL_HELPS[MARK])
+        self._help = QLabel(PANEL_SETUPS[GridState.MARKING].help)
         self._help.setObjectName("help")
         self._help.setWordWrap(True)
         layout.addWidget(self._help)
@@ -121,7 +126,7 @@ class GridTangentPanel(QFrame):
         steps_and_notes.setSpacing(0)
         steps_and_notes.addLayout(self._slide_turn_table(on_step=on_step))
 
-        self._notes = QLabel(PANEL_NOTES[MARK])
+        self._notes = QLabel(PANEL_SETUPS[GridState.MARKING].note)
         self._notes.setObjectName("keys")
         self._notes.setWordWrap(True)
         self._notes.setContentsMargins(0, 2, 0, 0)
@@ -221,8 +226,8 @@ class GridTangentPanel(QFrame):
         under the Done button (the texts are put back afterwards)."""
         saved = (self._help.text(), self._notes.text(), self._hint.text(), self._count.text())
         longest = max((STR.GRID_HINT_DONE_PLACES, STR.GRID_HINT_DONE_SKIPS, STR.GRID_HINT_DONE_NEEDS), key=len)
-        self._help.setText(PANEL_HELPS[MARK])
-        self._notes.setText(PANEL_NOTES[MARK])
+        self._help.setText(PANEL_SETUPS[GridState.MARKING].help)
+        self._notes.setText(PANEL_SETUPS[GridState.MARKING].note)
         self._hint.setText(STR.GRID_PANEL_HINT.format(hint=longest, requirement=STR.GRID_PANEL_REQUIREMENT))
         self._count.setText(STR.GRID_PANEL_TANGENTS.format(count=99))
         layout = self.layout()
@@ -243,16 +248,16 @@ class GridTangentPanel(QFrame):
     def _shift_held() -> bool:
         return bool(QApplication.keyboardModifiers() & Qt.KeyboardModifier.ShiftModifier)
 
-    def show_panel(self, count: int, kind: str) -> None:
-        """Show the panel for a session of this kind (MARK, ADD or ADJUST): its texts and buttons differ (adding or
-        moving one grid tangent has only Cancel and Accept, and no count or hint; marking has Done too, enabled by
-        `set_done`). Cancel is always enabled."""
-        self._help.setText(PANEL_HELPS[kind])
-        self._notes.setText(PANEL_NOTES[kind])
-        self._kind = kind
-        self._done.setVisible(kind == MARK)
-        self._count.setVisible(kind == MARK)
-        self._hint.setVisible(kind == MARK)
+    def show_panel(self, count: int, state: GridState) -> None:
+        """Show the panel for this session (MARKING, ADDING or ADJUSTING; `PANEL_SETUPS`): its texts and buttons differ
+        (adding or moving one grid tangent has only Cancel and Accept, and no count or hint; marking has Done too,
+        enabled by `set_done`). Cancel is always enabled."""
+        setup = PANEL_SETUPS[state]
+        self._help.setText(setup.help)
+        self._notes.setText(setup.note)
+        self._done.setVisible(setup.marking)
+        self._count.setVisible(setup.marking)
+        self._hint.setVisible(setup.marking)
         self._cancel.setEnabled(True)
         self._done.setEnabled(False)
         self.set_count(count)
