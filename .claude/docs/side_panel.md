@@ -9,7 +9,7 @@
   (`BACKGROUND`). The lower (instructions) section has a fixed height, one of two (`SidePanel.fit_instructions`, called by
   `MainWindow._fit_instructions`): while a tool's own panel is showing (the grid tangent panel while marking, found by a
   show / hide event filter on the panels added with `add_instructions`) the height that panel needs
-  (`GridPanel.tallest_height(width)`, measured on a panel that is never shown, with the longest hint under Done);
+  (`GridTangentPanel.tallest_height(width)`, measured on the window's own grid panel, hidden or not, with the longest hint under Done);
   otherwise the height of the longest hint or prompt (`idle_hint.IDLE_HINTS`, `axis_tool.all_prompts()`,
   `OPERATING_PICK_PROMPT`: `main_window.instruction_texts()`), so it does not change between hints. Both are measured
   once at start-up. The upper (readout) section takes all the rest of the height. Both have the same side margins

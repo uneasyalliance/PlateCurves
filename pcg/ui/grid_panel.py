@@ -58,7 +58,11 @@ class PanelSetup(NamedTuple):
     kind: GridTanSessionKind  # the session this is for (its index in PANEL_SETUPS; a test checks they agree)
     help: str  # the instructions at the top
     note: str  # the keys, under the step buttons
-    marking: bool  # TODO: why is this not a property or getter reading kind? Done, the count and the hint are shown (marking several tangents, not placing one)
+
+    @property
+    def marking(self) -> bool:
+        """Done, the count and the hint are shown (marking several tangents, not placing one)."""
+        return self.kind is GridTanSessionKind.MARKING
 
 
 # One per kind of session, indexed by its GridTanSessionKind (MARKING, ADDING, ADJUSTING are 0, 1, 2)
@@ -66,18 +70,9 @@ PANEL_SETUPS = [
         PanelSetup(
                 kind=GridTanSessionKind.MARKING,
                 help=STR.GRID_PANEL_HELP_MARK,
-                note=STR.GRID_PANEL_NOTE_MARK.format(key=COMMAND_KEY),
-                marking=True),
-        PanelSetup(
-                kind=GridTanSessionKind.ADDING,
-                help=STR.GRID_PANEL_HELP_ADD,
-                note=STR.GRID_PANEL_NOTE,
-                marking=False),
-        PanelSetup(
-                kind=GridTanSessionKind.ADJUSTING,
-                help=STR.GRID_PANEL_HELP_ADJUST,
-                note=STR.GRID_PANEL_NOTE,
-                marking=False)]
+                note=STR.GRID_PANEL_NOTE_MARK.format(key=COMMAND_KEY)),
+        PanelSetup(kind=GridTanSessionKind.ADDING, help=STR.GRID_PANEL_HELP_ADD, note=STR.GRID_PANEL_NOTE),
+        PanelSetup(kind=GridTanSessionKind.ADJUSTING, help=STR.GRID_PANEL_HELP_ADJUST, note=STR.GRID_PANEL_NOTE)]
 STEP_WIDTH = 34  # of a step button, and of the cell for its key under it (so the keys sit under their buttons)
 STEP_SPACING = 6  # between the step buttons, and between the key cells
 # The table's columns: (head, step buttons (glyph, kind, direction), the key of each button, mouse)
@@ -100,18 +95,24 @@ PANEL_STYLE = (
         "QLabel#count { color: #222222; font-weight: bold; }")
 
 
+def _nothing() -> None:
+    """What a button does before a tool has bound the panel."""
+
+
+def _no_step(kind: str, direction: int, fast: bool) -> None:
+    """What a step button does before a tool has bound the panel."""
+
+
 # Panel for instructions and controls to adjust grid tangents on a load line
 class GridTangentPanel(QFrame):
-    def __init__(
-            self,
-            parent: QWidget,
-            view: GraphView,
-            on_cancel: Callable[[], None],
-            on_done: Callable[[], None],
-            on_accept: Callable[[], None],
-            on_step: Callable[[str, int, bool], None]) -> None:
+    def __init__(self, parent: QWidget, view: GraphView) -> None:
         super().__init__(parent)
         self._view = view
+        # what the buttons do: set by `bind` for the tool that uses the panel (one panel serves every GridTool)
+        self._on_cancel: Callable[[], None] = _nothing
+        self._on_done: Callable[[], None] = _nothing
+        self._on_accept: Callable[[], None] = _nothing
+        self._on_step: Callable[[str, int, bool], None] = _no_step
         self.setFocusProxy(view)  # whatever would take the keyboard here passes it to the view
         self.setStyleSheet(PANEL_STYLE)
 
@@ -132,7 +133,7 @@ class GridTangentPanel(QFrame):
 
         steps_and_notes = QVBoxLayout()  # (the notes sit close under the table)
         steps_and_notes.setSpacing(0)
-        steps_and_notes.addLayout(self._slide_turn_table(on_step=on_step))
+        steps_and_notes.addLayout(self._slide_turn_table())
 
         self._notes = QLabel(PANEL_SETUPS[GridTanSessionKind.MARKING].note)
         self._notes.setObjectName("keys")
@@ -158,9 +159,9 @@ class GridTangentPanel(QFrame):
         btn_row = QHBoxLayout()
         btn_row.addStretch(1)
         for caption, slot, name in (
-                (STR.BTN_CANCEL, on_cancel, "cancel"),
-                (STR.BTN_DONE, on_done, "done"),
-                (STR.BTN_ACCEPT, on_accept, "accept")):
+                (STR.BTN_CANCEL, lambda: self._on_cancel(), "cancel"),
+                (STR.BTN_DONE, lambda: self._on_done(), "done"),
+                (STR.BTN_ACCEPT, lambda: self._on_accept(), "accept")):
             button = QPushButton(caption)
             button.setObjectName(name)
             button.setDefault(name == "accept")  # (Enter does it: the system draws the default button highlighted)
@@ -179,7 +180,7 @@ class GridTangentPanel(QFrame):
         outer.addWidget(body)
         self.hide()
 
-    def _slide_turn_table(self, on_step: Callable[[str, int, bool], None]) -> QGridLayout:
+    def _slide_turn_table(self) -> QGridLayout:
         """The Slide / Turn table: the heads, the buttons, then the rows Keys and Mouse."""
         table = QGridLayout()
         table.setHorizontalSpacing(10)
@@ -202,7 +203,7 @@ class GridTangentPanel(QFrame):
                 step.setFocusProxy(self._view)
                 step.clicked.connect(
                     lambda _checked=False, k=kind, d=direction: self._pressed(
-                            on_step,
+                            lambda *args: self._on_step(*args),
                             k,
                             d,
                             self._shift_held()))
@@ -228,6 +229,18 @@ class GridTangentPanel(QFrame):
             table.addWidget(label, row, 0)
 
         return table
+
+    def bind(
+            self,
+            on_cancel: Callable[[], None],
+            on_done: Callable[[], None],
+            on_accept: Callable[[], None],
+            on_step: Callable[[str, int, bool], None]) -> None:
+        """Make the buttons act for this tool (the panel is made once, by the window; each GridTool binds it)."""
+        self._on_cancel = on_cancel
+        self._on_done = on_done
+        self._on_accept = on_accept
+        self._on_step = on_step
 
     def tallest_height(self, width: int) -> int:
         """The height the panel needs at this width when it is the tallest it gets: marking, with the longest hint

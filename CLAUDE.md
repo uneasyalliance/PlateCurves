@@ -177,7 +177,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   circle; `DefineAxesTool` and `SelectNewTool` are the two picking tools, one active at a time; `TempItems` owns the
   markers and guide lines in the scene), `load_line_tool` (`LoadLineTool`: draw / clear the DC load line, `near` =
   pointer on the line, choose / remove the operating point), `grid_tool` (`GridTool`: marking, adjusting, adding, editing a grid voltage and
-  removing grid tangents), `grid_panel` (the control panel shown during those sessions), `menus` (`AppMenus`: menu bar
+  removing grid tangents), `grid_panel` (the control panel shown during those sessions: one per window, `MainWindow.grid_panel`, bound by each `GridTool`), `menus` (`AppMenus`: menu bar
   per mode, recent files menu), `modes` (what the program does in each mode, below).
 - `main_window` (`MainWindow`: wires the parts, title, save/open, window; forwards everything that
   depends on the mode to `self.mode`).

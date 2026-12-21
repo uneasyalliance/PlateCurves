@@ -310,7 +310,7 @@ class GraphMode(EmptyMode):
         super().__init__(host)
         self.axis_tool = AxisTool(view=host.view, scene=host.scene, host=host)
         self.load_lines = LoadLineTool(host)
-        self.grid_tool = GridTool(host, self.load_lines)
+        self.grid_tool = GridTool(host=host, line_tool=self.load_lines)
         self.visibility = VisibilityTool(host)
 
     def reset(self) -> None:

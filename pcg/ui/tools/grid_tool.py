@@ -22,7 +22,7 @@
 which checks that the commands are allowed. The rules (which grid voltages a place may have) are in `grid_rules`.
 
 `GridTool(host, line_tool)`: the host (the main window) is the parent of the popups and provides `doc`, `view`,
-`commit(message=)`, `show_status_message(text)`, `side_panel` (where the panel goes), `redraw_overlays()` and
+`commit(message=)`, `show_status_message(text)`, `grid_panel` (the panel, bound by the tool), `redraw_overlays()` and
 `update_menus()`. The view tells where scene points
 are (`viewport_point(x, y)`, `global_point(x, y)`, `viewport_extent()`) and shows the standard arrow while picking
 (`set_picking(on=, arrow_cursor=)`): the tool draws the tangent gauge instead (`gauge()`). The view is never zoomed or
@@ -61,7 +61,6 @@ from ...core.aliases import Point
 from ..dialogs import NumberField, ask_anyway, ask_numbers_or_extra, show_notice
 from ...core.geometry import point_segment_distance
 from ...calc.gauge_geometry import Gauge
-from ..grid_panel import GridTangentPanel
 from ...core.grid_tangent import GridTangent
 from ...core.tangent_line import LineKind, TangentLine, tangent_lines
 from .load_line_tool import LoadLineTool
@@ -140,8 +139,16 @@ class GridTanSession:
     done_shown: bool | None = None  # whether the panel's Done is enabled now
 
 
-# TODO comment, include what lifetime instances of this class have in practice.
 class GridTool:
+    """The grid tangents of the open graph's load lines: marking, adding, moving, editing and removing them.
+
+    There is one per `GraphMode`, so one per opened graph: `MainWindow.set_mode(ModeId.GRAPH)` makes a new mode, and
+    with it a new tool, each time a graph is imported or opened in a window, and the tool is dropped when that window
+    opens another graph, closes its file or closes. During that time it runs any number of sessions, one at a time,
+    each a `GridTanSession` that exists only while it runs (`session` is None between them). What needs no session
+    (the tick hit test, editing a voltage, removing a tangent) works without one. The panel is the window's own
+    (`MainWindow.grid_panel`, made once); the tool binds its buttons to itself when its first session starts."""
+
     def __init__(
             self,
             host: MainWindow,
@@ -159,15 +166,12 @@ class GridTool:
             on_done: Callable[[], None],
             on_accept: Callable[[], None],
             on_step: StepHandler) -> Panel:
-        side = self.host.side_panel
-        panel = GridTangentPanel(
-                parent=side.instructions_parent(),
-                view=self.host.view,
+        panel = self.host.grid_panel
+        panel.bind(
                 on_cancel=on_cancel,
                 on_done=on_done,
                 on_accept=on_accept,
                 on_step=on_step)
-        side.add_instructions(panel)
         return panel
 
     @property

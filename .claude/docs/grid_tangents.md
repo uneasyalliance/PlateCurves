@@ -72,12 +72,15 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   labels while zoomed in is still open. The pointer is the standard arrow (`set_picking(arrow_cursor=True)`).
 
 ## The panel (`grid_panel.py`)
-- `GridPanel(parent, view, ...)` lives in the instructions section of the side panel (`.claude/docs/side_panel.md`): the tool
-  makes it with `host.side_panel.instructions_parent()` as its parent and adds it with `add_instructions`. It no longer
+- `GridTangentPanel(parent, view)` lives in the instructions section of the side panel (`.claude/docs/side_panel.md`): the
+  window makes it once (`MainWindow.grid_panel`, with `host.side_panel.instructions_parent()` as its parent, added with
+  `add_instructions`), so opening graph after graph leaves one panel, not one per `GridTool`. Each tool makes the panel
+  act for it with `bind(on_cancel, on_done, on_accept, on_step)` when its first session starts (until then the
+  buttons do nothing). It no longer
   floats over the graph, so it needs no placement code. It still passes the keyboard to the view (`view` is its focus
   proxy and its buttons take no focus). The old status line prompts for marking are gone: the panel carries them.
   `show_panel(count, kind)` with the session's `GridTanSessionKind` sets its own title and help text from
-  `PANEL_SETUPS[kind]`, a list of `PanelSetup` records indexed by the kind (MARKING, ADDING, ADJUSTING are 0, 1, 2;
+  `PANEL_SETUPS[kind]`, a list of `PanelSetup` records (`kind`, `help`, `note`, and the property `marking`: Done, the count and the hint show) indexed by the kind (MARKING, ADDING, ADJUSTING are 0, 1, 2;
   `test_grid_tool.py` checks each record sits at its kind's index); marking has Done
   (`set_done(enabled, hint)`: enabled from 1 point on, counting an adjusted gauge), Cancel (always enabled), Accept, the "Points marked" count and a hint line ("Done will place this tangent." for an adjusted gauge, "Done will skip this tangent." for a first guess, "Done needs a tangent adjusted to a curve" while Done is disabled), then, always, the rule for the calculations on a second line (`STR.GRID_PANEL_REQUIREMENT`; the panel's notes above keep only Shift, Accept and Done); adding and moving have only Cancel and Accept. The gauge is drawn dashed (even dashes) while it is only a guess and solid once adjusted (`Gauge.adjusted`).
 - The panel is a table: columns Slide | Turn; rows (step buttons, with no row head), Keys (each arrow centered under the button it matches: `STEP_WIDTH`, `STEP_SPACING`), Mouse ("click or drag" | "hold Space,
@@ -151,7 +154,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   (`handle_enter`, from `MainWindow.keyPressEvent`) work a session; `reset()` (scene cleared, mode exited, window
   closing) drops it quietly, restoring the earlier points. The popup is `dialogs.ask_numbers_or_extra` (`ask_numbers`
   is a wrapper) with the extra button "Done selecting grid tangents"; screen spacing is checked in viewport pixels
-  (`GRID_MIN_SPACING` = 1 screen pixel, in `grid_tool.py`); right-clicking a tangent hits its line (within `GRID_HIT_PIXELS` = 4), same-place with `grid_rules.same_place`. The panel is created on first use (`make_panel`).
+  (`GRID_MIN_SPACING` = 1 screen pixel, in `grid_tool.py`); right-clicking a tangent hits its line (within `GRID_HIT_PIXELS` = 4), same-place with `grid_rules.same_place`. The tool binds the window's panel on its first session (`make_panel`, the test seam).
 
 ## AC load line
 The AC load line (`.claude/docs/operating_point.md`) can have grid voltage tangents of its own, marked and handled like the DC

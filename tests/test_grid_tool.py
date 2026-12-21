@@ -995,4 +995,18 @@ for kind in gt.GridTanSessionKind:
     check(grid_panel.PANEL_SETUPS[kind].kind is kind, f"the setup at index {int(kind)} is for {kind.name}")
 check([setup.marking for setup in grid_panel.PANEL_SETUPS] == [True, False, False], "only marking shows Done")
 
+
+# the window's one panel is bound to the tool that starts a session (a later tool binds it again)
+class BindablePanel:
+    def bind(self, on_cancel, on_done, on_accept, on_step):
+        self.bound = (on_cancel, on_done, on_accept, on_step)
+
+
+shared = BindablePanel()
+for _ in range(2):
+    h.grid_panel = shared
+    tool = gt.GridTool(host=h, line_tool=h.mode.load_lines)
+    check(tool._qt_panel(tool.request_cancel, tool.finish, tool.accept, tool._panel_step) is shared
+          and shared.bound[1] == tool.finish, "the shared panel is bound to the tool that asks for it")
+
 check.finish()
