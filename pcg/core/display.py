@@ -23,7 +23,7 @@ visible, where its label has been moved to, and what is behind the label. These 
 together with the thing they belong to. No Qt."""
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from enum import Enum
 
 from .aliases import ImageVector, JsonDict
@@ -55,59 +55,37 @@ class Visibility(Enum):
         return self is Visibility.SHOWN
 
 
-# TODO is this name misleading, because it contains the background too?
-# either this should be renamed or the background should be stored separately?
-@dataclass(frozen=True)
-class Placement:
-    """Where a label is relative to its default position (image pixels; 0, 0 = not moved), and what
-    is behind its text. Being an offset, a moved label follows its element when the element changes."""
+@dataclass
+class LabelAdjustment:
+    """What the user has changed about one label. Whatever has the label (a limit, a load line, the axes, a free
+    label) holds one, and code that works on a label keeps a reference to it: it is changed in place, so the
+    reference means the same label after a change. Which label it is goes by `is`; `==` compares the contents (as
+    the limits, load lines and axes that hold one do). Being an offset, a move is kept when the element changes: the
+    label follows it."""
 
-    dx_px: float = 0.0
-    dy_px: float = 0.0
-    background: Background = DEFAULT_BACKGROUND
+    offset: ImageVector = ImageVector(x=0.0, y=0.0)  # how far it has been moved from its default place
+    background: Background = DEFAULT_BACKGROUND  # what is behind its text
     border: bool = False  # a thin black border around the label
 
-    @property
-    def offset(self) -> ImageVector:
-        """How far the label has been moved from its default place, in image pixels."""
-        return ImageVector(x=self.dx_px, y=self.dy_px)
-
-    def with_offset(self, offset: ImageVector) -> Placement:
-        return replace(self, dx_px=offset.x, dy_px=offset.y)
-
-    def with_background(self, background: Background) -> Placement:
-        return replace(self, background=background)
-
     def to_dict(self) -> JsonDict:
-        data: JsonDict = {"dx_px": self.dx_px,
-                          "dy_px": self.dy_px,
+        data: JsonDict = {"dx_px": self.offset.x,
+                          "dy_px": self.offset.y,
                           "background": self.background.value}
         if self.border:  # (written only when on, so files without borders are unchanged)
             data["border"] = True
         return data
 
     @classmethod
-    def from_dict(cls, data: JsonDict | None) -> Placement:
+    def from_dict(cls, data: JsonDict | None) -> LabelAdjustment:
         """From the saved form (the data must already have passed validate_document()); None or
         missing values give the defaults."""
         if data is None:
             return cls()
 
         return cls(
-                dx_px=float(data.get("dx_px", 0.0)),
-                dy_px=float(data.get("dy_px", 0.0)),
+                offset=ImageVector(x=float(data.get("dx_px", 0.0)), y=float(data.get("dy_px", 0.0))),
                 background=Background(data.get("background", DEFAULT_BACKGROUND.value)),
                 border=bool(data.get("border", False)))
-
-
-@dataclass
-class LabelAdjustment:
-    """What the user has changed about one label. Whatever has the label (a limit, a load line, the axes, a free
-    label) holds one, and code that works on a label keeps a reference to it: it is changed in place, so the
-    reference means the same label after a change. Which label it is goes by `is`; `==` compares the contents (as
-    the limits, load lines and axes that hold one do)."""
-
-    placement: Placement = Placement()
 
 
 @dataclass(frozen=True)
@@ -118,16 +96,16 @@ class ElementDisplay:
     adjustment: LabelAdjustment = field(default_factory=LabelAdjustment)  # of the element's label
 
     def to_dict(self) -> JsonDict:
-        return {"visibility": self.visibility.value, "label": self.adjustment.placement.to_dict()}
+        return {"visibility": self.visibility.value, "label": self.adjustment.to_dict()}
 
     @classmethod
     def from_dict(cls, data: JsonDict) -> ElementDisplay:
         # RI#23: `data` is never None: it is the element's own saved object (a limit, the AC load line), which the
-        # callers have found present (null there means the element is not defined). Placement.from_dict and
-        # LabelDisplay.from_dict take None because a label's placement may be left out of a file.
+        # callers have found present (null there means the element is not defined). LabelAdjustment.from_dict and
+        # LabelDisplay.from_dict take None because a label's adjustment may be left out of a file.
         return cls(
                 visibility=Visibility(data.get("visibility", Visibility.SHOWN.value)),
-                adjustment=LabelAdjustment(Placement.from_dict(data.get("label"))))
+                adjustment=LabelAdjustment.from_dict(data.get("label")))
 
 
 @dataclass(frozen=True)
@@ -139,7 +117,7 @@ class LabelDisplay:
     adjustment: LabelAdjustment = field(default_factory=LabelAdjustment)
 
     def to_dict(self) -> JsonDict:
-        data: JsonDict = self.adjustment.placement.to_dict()
+        data: JsonDict = self.adjustment.to_dict()
         if not self.visible:  # (written only when hidden)
             data["visible"] = False
         return data
@@ -150,4 +128,4 @@ class LabelDisplay:
             return cls()
 
         # RI#23: `visible` is taken as it is, without bool(...) (validation has checked it is true or false)
-        return cls(visible=data.get("visible", True), adjustment=LabelAdjustment(Placement.from_dict(data)))
+        return cls(visible=data.get("visible", True), adjustment=LabelAdjustment.from_dict(data))

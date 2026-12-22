@@ -25,8 +25,8 @@ import types
 
 import pcg.ui.tools.label_drag as ld
 from helpers import label_of
-from pcg.core.aliases import ImagePoint, ViewportPoint
-from pcg.core.display import Background, Placement
+from pcg.core.aliases import ImagePoint, ImageVector, ViewportPoint
+from pcg.core.display import Background
 from pcg.core.document import Document
 from pcg.core.load_line_model import LoadLine
 
@@ -156,8 +156,8 @@ def make():
 
 
 def offset(host):
-    p = host.doc.load_line.label.adjustment.placement
-    return p.dx_px, p.dy_px
+    p = host.doc.load_line.label.adjustment
+    return p.offset
 
 
 # Press on nothing, or where editing is not allowed: ignored
@@ -202,13 +202,14 @@ assert offset(host) == (30.0, 20.0)  # from the unmoved position (100, 50)
 assert host.commits == [None], host.commits  # (no status message)
 
 # The background is kept
-host.doc.load_line.label.adjustment.placement = Placement(dx_px=30.0, dy_px=20.0, background=Background.OPAQUE)
+host.doc.load_line.label.adjustment.offset = ImageVector(30.0, 20.0)
+host.doc.load_line.label.adjustment.background = Background.OPAQUE
 drag.on_press(ImagePoint(135.0, 75.0), ViewportPoint(5.0, 5.0))
 timer.fire()
 drag.on_move(ImagePoint(125.0, 75.0), ViewportPoint(0.0, 15.0))
 drag.on_release(ImagePoint(125.0, 75.0))
-placement = host.doc.load_line.label.adjustment.placement
-assert placement.background is Background.OPAQUE and (placement.dx_px, placement.dy_px) == (20.0, 20.0)
+adjustment = host.doc.load_line.label.adjustment
+assert adjustment.background is Background.OPAQUE and adjustment.offset == (20.0, 20.0)
 
 # The label is kept on the image
 host, drag, timer = make()

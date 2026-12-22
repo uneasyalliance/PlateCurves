@@ -27,7 +27,7 @@ mouse is in `tools/label_drag.py`."""
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, NamedTuple
 
 from PySide6.QtCore import QRectF, Qt
@@ -36,7 +36,7 @@ from PySide6.QtWidgets import QGraphicsItem, QGraphicsRectItem, QGraphicsScene, 
 
 from .. import strings as STR
 from ..core.aliases import ImagePoint
-from ..core.display import Background, LabelAdjustment, Placement
+from ..core.display import Background, LabelAdjustment
 from ..core.free_label import FreeLabel
 from ..presentation.visibility_items import Section
 from .dialogs import ask_text
@@ -142,8 +142,8 @@ class GraphLabels:
                 pixel_size=label_height(self._image))
         br = item.boundingRect()
         default = label.place(br)
-        placement = label.adjustment.placement
-        x, y = default.moved(vector=placement.offset)
+        adjustment = label.adjustment
+        x, y = default.moved(vector=adjustment.offset)
         if angle is None:
             image = self._image
             assert image is not None
@@ -154,21 +154,21 @@ class GraphLabels:
             item.setRotation(angle)
 
         item.setPos(x, y)
-        self._add_background(item=item, placement=placement)
+        self._add_background(item=item, adjustment=adjustment)
         self._drawn.append(DrawnLabel(spec=label, item=item, default=default))
 
-    def _add_background(self, item: QGraphicsSimpleTextItem, placement: Placement) -> None:
+    def _add_background(self, item: QGraphicsSimpleTextItem, adjustment: LabelAdjustment) -> None:
         """Put the background (none for a transparent one) and the border, if the label has one, behind a label's
         text: a rectangle a little larger than the text, a child of the text so that it moves and turns with it. The
         border is as wide as the text is tall times LABEL_BORDER_FRACTION (image pixels, so it zooms like the text)."""
-        color = LABEL_BACKGROUND_COLORS.get(placement.background)
-        if color is None and not placement.border:
+        color = LABEL_BACKGROUND_COLORS.get(adjustment.background)
+        if color is None and not adjustment.border:
             return
 
         font_px = label_height(self._image)
         pad = self.pad()
         rect = QGraphicsRectItem(item.boundingRect().adjusted(-pad, -pad, pad, pad), item)
-        if placement.border:
+        if adjustment.border:
             rect.setPen(QPen(LABEL_BORDER_COLOR, max(LABEL_BORDER_LEAST, font_px * LABEL_BORDER_FRACTION)))
         else:
             rect.setPen(QPen(Qt.PenStyle.NoPen))
@@ -218,7 +218,7 @@ class GraphLabels:
                 MenuEntry(
                         STR.LABEL_BORDER,
                         lambda: self.toggle_border(adjustment),
-                        checked=adjustment.placement.border))
+                        checked=adjustment.border))
         return entries
 
     def _background_entry(self, adjustment: LabelAdjustment, background: Background) -> MenuEntry:
@@ -226,7 +226,7 @@ class GraphLabels:
         return MenuEntry(
                 STR.background_name(value=background.value, capital=True),
                 lambda: self.set_background(adjustment=adjustment, background=background),
-                checked=background is adjustment.placement.background)
+                checked=background is adjustment.background)
 
     def add_entry(self, at: ImagePoint) -> MenuEntry:
         """The item "Add label here..." for this place on the image."""
@@ -283,15 +283,15 @@ class GraphLabels:
 
     def set_background(self, adjustment: LabelAdjustment, background: Background) -> None:
         """Choose the background of one label."""
-        if adjustment.placement.background is background:
+        if adjustment.background is background:
             return
 
-        adjustment.placement = adjustment.placement.with_background(background)
+        adjustment.background = background
         self.host.commit()
 
     def toggle_border(self, adjustment: LabelAdjustment) -> None:
         """Turn the border of one label on or off."""
-        adjustment.placement = replace(adjustment.placement, border=not adjustment.placement.border)
+        adjustment.border = not adjustment.border
         self.host.commit()
 
     def set_all_backgrounds(self, background: Background) -> None:

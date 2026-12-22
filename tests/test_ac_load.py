@@ -28,13 +28,13 @@ from helpers import Checks, LINE_REMOVED_AC
 from qt_stubs import FakeImage
 
 import pcg.ui.tools.load_line_tool as llt
-from pcg.core.aliases import ViewportPoint
+from pcg.core.aliases import ImageVector, ViewportPoint
 from pcg.core.graph_type import GraphType
 from pcg import strings as STR
 from pcg.core.ac_load import AcLoad, plate_load_kohm, rac_kohm, swing
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.ui.dialogs import NumbersAnswer
-from pcg.core.display import Background, ElementDisplay, LabelAdjustment, Placement, Visibility
+from pcg.core.display import Background, ElementDisplay, LabelAdjustment, Visibility
 from pcg.core.document import Document
 from pcg.core.file_validation import validate_document
 from pcg.core.filekinds import GRAPH_FILE
@@ -121,7 +121,7 @@ styled = ac_line()
 styled.ac_load = AcLoad(
     rl_kohm=47.0,
     rk_bypassed=False,
-    display=ElementDisplay(Visibility.LABEL_HIDDEN, LabelAdjustment(Placement(dx_px=4.0, dy_px=-2.0, background=Background.OPAQUE))))
+    display=ElementDisplay(Visibility.LABEL_HIDDEN, LabelAdjustment(offset=ImageVector(4.0, -2.0), background=Background.OPAQUE)))
 check(LoadLine.from_dict(json.loads(json.dumps(styled.to_dict()))) == styled, "round trip")
 doc = Document(image_path="/x.png", image_sha256="ab", graph_type=GraphType.TRIODE, axes=cal, load_line=styled)
 data = json.loads(json.dumps(doc.to_dict(GRAPH_FILE)))
@@ -155,13 +155,13 @@ check(validate_document(rk_data, GRAPH_FILE) == [], "a line with Rk calculates i
 
 # ---- the label
 doc = Document(axes=cal, load_line=ac_line())
-moved = Placement(dx_px=5.0, dy_px=6.0)
+moved = LabelAdjustment(offset=ImageVector(5.0, 6.0))
 adjustment = doc.load_line.ac_load.display.adjustment
 check(any(each is adjustment for each in doc.label_adjustments()), "listed with the others")
-adjustment.placement = moved
+adjustment.offset = moved.offset
 check(doc.load_line.ac_load.to_dict()["label"] == moved.to_dict(), "moved, and saved")
 doc.set_label_backgrounds(Background.OPAQUE)
-check(adjustment.placement.background is Background.OPAQUE and doc.load_line.label.adjustment.placement.background
+check(adjustment.background is Background.OPAQUE and doc.load_line.label.adjustment.background
       is Background.OPAQUE, "Change all labels' background reaches it")
 
 # ---- the visibility rows

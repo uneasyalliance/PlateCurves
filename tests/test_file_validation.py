@@ -28,10 +28,11 @@ from dataclasses import replace
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from helpers import limits  # noqa: E402
+from pcg.core.aliases import ImageVector
 from pcg.core.graph_type import GraphType
 from pcg import strings as STR  # noqa: E402
 from pcg.core.axis_calibration import AXIS_FIELDS, AxisCalibration as AC  # noqa: E402
-from pcg.core.display import Background, LabelAdjustment, LabelDisplay, Placement  # noqa: E402
+from pcg.core.display import Background, LabelAdjustment, LabelDisplay  # noqa: E402
 from pcg.core.document import Document  # noqa: E402
 from pcg.core.electrical_limits import POWER  # noqa: E402
 from pcg.core.filekinds import GRAPH_FILE, OPEN_KINDS, TEMPLATE_FILE, kind_for_path  # noqa: E402
@@ -62,15 +63,14 @@ assert any("missing data" in p and "angle" in p for p in problems), problems
 assert any("unexpected data" in p and "x1_px" in p for p in problems), problems
 
 for kind in (T, G):  # round trip, and the ways a file can be wrong
-    hidden_axes = replace(level, lines_visible=False, x_title_adjustment=LabelAdjustment(
-            Placement(dx_px=4.0, dy_px=2.0, background=Background.OPAQUE)))
+    hidden_axes = replace(level, lines_visible=False, x_title_adjustment=LabelAdjustment(offset=ImageVector(4.0, 2.0), background=Background.OPAQUE))
     d = Document(image_path="/x.png", image_sha256="ab", graph_type=GraphType.TRIODE,
         axes=hidden_axes, limits=limits(power=2.0, hidden=("power",)))
     d.load_line = LoadLine.constant_current(current_mA=3.0)
     data = json.loads(json.dumps(d.to_dict(kind)))
     assert validate_document(data, kind) == [], kind.key
     r = Document.from_dict(data, kind, "/a/b" + kind.ext)
-    assert r.axes == hidden_axes and r.axes.lines_visible is False and r.axes.y_title_adjustment.placement == Placement()
+    assert r.axes == hidden_axes and r.axes.lines_visible is False and r.axes.y_title_adjustment == LabelAdjustment()
     assert (POWER.visible(r), POWER.value(r)) == (False, 2.0)
     assert r.load_line == LoadLine.constant_current(current_mA=3.0)  # both kinds hold the load line
     bad = dict(data, axes=dict(data["axes"], lines_visible="yes"))
@@ -88,7 +88,7 @@ for kind in (T, G):  # round trip, and the ways a file can be wrong
         assert len(problems) == 1 and "border" in problems[0], problems
         ok = dict(data, axes=dict(data["axes"], y_title={"border": good}))
         assert validate_document(ok, kind) == []
-        assert Document.from_dict(ok, kind, "/a/b" + kind.ext).axes.y_title_adjustment.placement.border is good
+        assert Document.from_dict(ok, kind, "/a/b" + kind.ext).axes.y_title_adjustment.border is good
     # RI#1: a value that is not a finite number is reported (Python reads Infinity and NaN from JSON by default)
     for infinite in (float("inf"), float("-inf"), float("nan")):
         for bad in (dict(data, axes=dict(data["axes"], x1_V=infinite)),
@@ -139,10 +139,10 @@ assert Document(axes=replace(level, lines_visible=False, numbers_visible=False, 
 every = Document(axes=level, limits=limits(power=2.0, current=5.0, hidden=("current",)),
                  load_line=LoadLine.constant_current(current_mA=3.0))
 assert every.set_label_backgrounds(Background.OPAQUE) is True
-assert every.axes.x_title_adjustment.placement.background is every.axes.y_title_adjustment.placement.background is Background.OPAQUE
-assert all(d.display.adjustment.placement.background is Background.OPAQUE for d in every.limits.values())
+assert every.axes.x_title_adjustment.background is every.axes.y_title_adjustment.background is Background.OPAQUE
+assert all(d.display.adjustment.background is Background.OPAQUE for d in every.limits.values())
 assert every.limits["current"].display.visibility.value == "hidden"  # nothing else about them changes
-assert every.load_line.label.adjustment.placement.background is Background.OPAQUE
+assert every.load_line.label.adjustment.background is Background.OPAQUE
 assert every.set_label_backgrounds(Background.OPAQUE) is False  # already
 assert Document().set_label_backgrounds(Background.OPAQUE) is False  # no labels at all
 assert Document().set_label_backgrounds(Background.TRANSPARENT) is False
@@ -195,7 +195,7 @@ assert STR.FILE_RK_RESISTOR_ONLY in validate_document(saved, G)
 # the load line's label: shown or hidden, moved, backgrounds
 res.label = LabelDisplay(
         visible=False,
-        adjustment=LabelAdjustment(Placement(dx_px=-8.0, dy_px=3.5, background=Background.TRANSLUCENT)))
+        adjustment=LabelAdjustment(offset=ImageVector(-8.0, 3.5), background=Background.TRANSLUCENT))
 assert res.to_dict()["label"] == {"visible": False, "dx_px": -8.0, "dy_px": 3.5, "background": "translucent"}
 assert LoadLine.from_dict(json.loads(json.dumps(res.to_dict()))) == res
 styled = json.loads(json.dumps(Document(
@@ -206,7 +206,7 @@ back = Document.from_dict(styled, G, "/a/b.pcg")
 assert back.load_line == res
 styled["load_line"]["label"] = {"dx_px": 5}  # only the given values; the others are the defaults
 assert validate_document(styled, G) == []
-assert Document.from_dict(styled, G, "/a/b.pcg").load_line.label == LabelDisplay(adjustment=LabelAdjustment(Placement(dx_px=5.0)))
+assert Document.from_dict(styled, G, "/a/b.pcg").load_line.label == LabelDisplay(adjustment=LabelAdjustment(offset=ImageVector(5.0, 0.0)))
 for where, junk, word in (
         ("label", {"visible": "yes"}, STR.FILE_NOT_TRUE_FALSE.format(label="visible")),
         ("label", {"dx_px": None}, "numbers"),

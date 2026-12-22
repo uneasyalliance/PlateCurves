@@ -401,7 +401,7 @@ assert r._items == []
 print("redraw: ok")
 
 # ---------------------------------------------------------------- labels: offsets, backgrounds, visibility
-from pcg.core.display import Background, ElementDisplay, LabelAdjustment, LabelDisplay, Placement, Visibility
+from pcg.core.display import Background, ElementDisplay, LabelAdjustment, LabelDisplay, Visibility
 from pcg.core.electrical_limits import DefinedLimit  # noqa: E402
 
 
@@ -423,17 +423,17 @@ plain = texts_drawn(Document(axes=hid, limits=limits(voltage=100.0)))
 assert tag_v(100) in plain and backgrounds == []  # transparent: no background item
 x0, y0 = plain[tag_v(100)]
 moved = Document(axes=hid, limits=limits(voltage=100.0))
-moved.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(adjustment=LabelAdjustment(Placement(dx_px=7.0, dy_px=-4.0))))
+moved.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(adjustment=LabelAdjustment(offset=ImageVector(7.0, -4.0))))
 assert texts_drawn(moved)[tag_v(100)] == (round(x0 + 7.0, 2), round(y0 - 4.0, 2))  # offset from where it would be
-moved.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(adjustment=LabelAdjustment(Placement(dx_px=-9999.0, dy_px=9999.0))))
+moved.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(adjustment=LabelAdjustment(offset=ImageVector(-9999.0, 9999.0))))
 x, y = texts_drawn(moved)[tag_v(100)]
 assert x == 0.0 and y == 450.0 - 10.0  # kept on the image (the fake text is 20 x 10)
 for background, count in ((Background.OPAQUE, 1), (Background.TRANSLUCENT, 1), (Background.TRANSPARENT, 0)):
-    moved.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(adjustment=LabelAdjustment(Placement(background=background))))
+    moved.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(adjustment=LabelAdjustment(background=background)))
     texts_drawn(moved)
     assert len(backgrounds) == count, background
 # a border is a rectangle too, even behind a transparent label; the pen is as wide as the text is tall / 15
-moved.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(adjustment=LabelAdjustment(Placement(border=True))))
+moved.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(adjustment=LabelAdjustment(border=True)))
 texts_drawn(moved)
 assert len(backgrounds) == 1, "a transparent label with a border has a rectangle"
 # the label hidden or the element hidden: the line (if shown) but no label
@@ -453,7 +453,7 @@ for key, tag in (("power", tag_w(5)), ("current", tag_ma(20))):  # the other lim
 line = LoadLine.constant_current(current_mA=20.0)
 doc = Document(axes=hid, load_line=line)
 x0, y0 = texts_drawn(doc)[STR.LOAD_LINE_TAG_CURRENT.format(current=STR.milliamps(20))]
-line.label = LabelDisplay(adjustment=LabelAdjustment(Placement(dx_px=3.0, dy_px=5.0, background=Background.OPAQUE)))
+line.label = LabelDisplay(adjustment=LabelAdjustment(offset=ImageVector(3.0, 5.0), background=Background.OPAQUE))
 assert texts_drawn(doc)[STR.LOAD_LINE_TAG_CURRENT.format(current=STR.milliamps(20))] == (
         round(x0 + 3.0, 2), round(y0 + 5.0, 2)) and len(backgrounds) == 1
 line.label = LabelDisplay(visible=False)
@@ -469,8 +469,7 @@ assert "Ra = 2 k\u03a9\nRk = 500 \u03a9" in texts_drawn(doc), list(texts_drawn(d
 # the axis titles: moved and with a background; the tick values have neither
 base = texts_drawn(Document(axes=level))
 assert backgrounds == []
-titled = Document(axes=replace(level, x_title_adjustment=LabelAdjustment(
-        Placement(dx_px=6.0, dy_px=-2.0, background=Background.OPAQUE))))
+titled = Document(axes=replace(level, x_title_adjustment=LabelAdjustment(offset=ImageVector(6.0, -2.0), background=Background.OPAQUE)))
 moved_titles = texts_drawn(titled)
 assert len(backgrounds) == 1
 x_base = base[STR.AXIS_X_UNITS]
@@ -515,7 +514,7 @@ assert r.graph_labels.drawn_label(power) is None
 r.clear()
 assert r.graph_labels._drawn == [] and r.graph_labels.label_at(positions[tag_v(100)]) is None
 doc.limits["power"] = DefinedLimit(5.0, ElementDisplay(Visibility.SHOWN, power))
-voltage = LabelAdjustment(Placement(dx_px=7.0, dy_px=3.0))  # moved
+voltage = LabelAdjustment(offset=ImageVector(7.0, 3.0))  # moved
 doc.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(adjustment=voltage))
 positions = texts_drawn(doc)
 drawn_one = r.graph_labels.drawn_label(voltage)  # the unmoved place, to compute an offset from
@@ -535,7 +534,7 @@ from pcg.core.free_label import FreeLabel  # noqa: E402
 
 doc = Document(axes=level, free_labels=[FreeLabel(text="Class A", x_px=150.0, y_px=60.0),
                                          FreeLabel(text="B", x_px=200.0, y_px=90.0,
-                                                 adjustment=LabelAdjustment(Placement(dx_px=7.0, dy_px=3.0)))])
+                                                 adjustment=LabelAdjustment(offset=ImageVector(7.0, 3.0)))])
 positions = texts_drawn(doc)
 assert positions["Class A"] == (150.0, 60.0) and positions["B"] == (207.0, 93.0), positions
 first, second = (label.adjustment for label in doc.free_labels)
@@ -705,7 +704,7 @@ for fit in (1.0, 0.5):
 # a smaller fit zoom (a bigger window ratio the other way) lifts it further: the label height is on the screen
 assert texts_drawn(doc, fit=0.5)[tag][1] < texts_drawn(doc, fit=1.0)[tag][1]
 # a drag is an offset from that place and nothing else moves it
-line.label = LabelDisplay(adjustment=LabelAdjustment(Placement(dx_px=7.0, dy_px=3.0)))
+line.label = LabelDisplay(adjustment=LabelAdjustment(offset=ImageVector(7.0, 3.0)))
 dragged = texts_drawn(doc)[tag]
 assert round(dragged[0] - home[0], 6) == 7.0 and round(dragged[1] - home[1], 6) == 3.0
 line.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=200.0, slope_mA_per_V=0.5)]

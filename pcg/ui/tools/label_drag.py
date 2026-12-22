@@ -232,7 +232,7 @@ class LabelDrag:
         if adjustment is None or shift == ImageVector(x=0.0, y=0.0):
             return
 
-        adjustment.placement = adjustment.placement.with_offset(offset)
+        adjustment.offset = offset
         host.commit()
 
     def _end(self) -> None:

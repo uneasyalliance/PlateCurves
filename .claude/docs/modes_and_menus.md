@@ -134,7 +134,7 @@
   - The general menu (right-click away from everything, once axes exist) ends with "Add label here..." (the menus have no
     separator lines) (`GraphLabels.add`): a multi-line text popup (`dialogs.ask_text`; empty or cancelled adds
     nothing) and a label of the user's own (`free_label.FreeLabel`, `Document.free_labels`) at the click. Such a label is
-    not attached to anything: its place is image pixels, it has the usual placement (drag, background) and is never
+    not attached to anything: its place is image pixels, it has the usual `LabelAdjustment` (drag, background, border) and is never
     hidden. Its menu: "Edit label text..." (`GraphLabels.edit_text`), "Remove label" (`GraphLabels.delete`, no question), "Label
     background" and "Border". The menu gets the `FreeLabel` from `LabelSpec.free`. Drawn near
     black (`TEXT_LABEL_COLOR`, which the axis titles use too) in the usual label size; included in "Change all labels
@@ -147,7 +147,7 @@
     `LabelAdjustment`, so the modes need no per-kind code.
   - Graph > "Change all labels background" is a submenu (Opaque / Translucent / Transparent; `slot` is None for such a
     `MenuEntry`, `add_entries` makes the submenu); it is in the general menu and the axes menu too and present when axes
-    exist. `Document.set_label_backgrounds` changes every placement; no change = no edit.
+    exist. `Document.set_label_backgrounds` changes every label; no change = no edit.
   - Because nothing hidden can be right-clicked, the Graph menu's "Visibility..." is how a hidden thing is brought back
     (the popup's rows stay grayed out only for what does not exist).
 - Esc (`GraphMode.handle_escape`) does what the current activity needs: the visibility popup is cancelled; a grid session

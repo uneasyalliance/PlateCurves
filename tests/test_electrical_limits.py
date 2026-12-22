@@ -26,10 +26,11 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from helpers import limits, limit_text  # noqa: E402
+from pcg.core.aliases import ImageVector
 from pcg.core.graph_type import GraphType
 from pcg import strings as STR  # noqa: E402
 from pcg.core.axis_calibration import AxisCalibration as AC  # noqa: E402
-from pcg.core.display import Background, ElementDisplay, LabelAdjustment, Placement, Visibility
+from pcg.core.display import Background, ElementDisplay, LabelAdjustment, Visibility
 from pcg.core.document import Document  # noqa: E402
 from pcg.core.electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE, DefinedLimit  # noqa: E402
 from pcg.core.file_validation import validate_document  # noqa: E402
@@ -60,7 +61,7 @@ for limit in ELECTRICAL_LIMITS:
     limit.toggle_visible(doc)  # nothing to hide
     assert limit.key not in doc.limits
 # the three visibility states: hiding hides the label too, showing brings both back; a moved label stays put
-moved = LabelAdjustment(Placement(dx_px=5.0, dy_px=-3.0, background=Background.OPAQUE))
+moved = LabelAdjustment(offset=ImageVector(5.0, -3.0), background=Background.OPAQUE)
 doc.limits["power"] = DefinedLimit(value=2.0, display=ElementDisplay(Visibility.LABEL_HIDDEN, moved))
 assert POWER.visible(doc) and POWER.visibility(doc) is Visibility.LABEL_HIDDEN
 POWER.toggle_visible(doc)
@@ -68,7 +69,7 @@ assert not POWER.visible(doc) and doc.limits["power"].display == ElementDisplay(
 POWER.toggle_visible(doc)
 assert doc.limits["power"].display == ElementDisplay(Visibility.SHOWN, moved)
 doc.limits["power"] = DefinedLimit(value=2.0, display=ElementDisplay(Visibility.HIDDEN, moved))
-POWER.define(doc, 3.0)  # redefining shows it, and keeps the moved label's placement
+POWER.define(doc, 3.0)  # redefining shows it, and keeps the moved label's adjustment
 assert doc.limits["power"] == DefinedLimit(value=3.0, display=ElementDisplay(Visibility.SHOWN, moved))
 print("table: ok")
 

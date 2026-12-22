@@ -150,8 +150,8 @@ h = make_host(S.GRAPH, limits=limits(power=2.0))
 h.show_status_message = lambda text: None
 sub_entries = [e for e in h.mode.graph_menu_entries() if e and e.text == STR.LABELS_ALL_BACKGROUNDS][0].items
 sub_entries[0].slot()
-assert POWER.defined(h.doc).display.adjustment.placement.background.value == "opaque"
-assert h.doc.axes.x_title_adjustment.placement.background.value == "opaque"
+assert POWER.defined(h.doc).display.adjustment.background.value == "opaque"
+assert h.doc.axes.x_title_adjustment.background.value == "opaque"
 assert h.committed == [None], h.committed  # (no status message)
 sub_entries[0].slot()  # nothing to change: no edit
 assert len(h.committed) == 1
@@ -326,7 +326,7 @@ background = entries[0]
 assert background.slot is None and [(e.text, e.checked) for e in background.items] == [
     (STR.BACKGROUND_OPAQUE, False), (STR.BACKGROUND_TRANSLUCENT, False), (STR.BACKGROUND_TRANSPARENT, True)]
 background.items[0].slot()
-assert POWER.defined(h.doc).display.adjustment.placement.background is Background.OPAQUE
+assert POWER.defined(h.doc).display.adjustment.background is Background.OPAQUE
 assert h.committed == [None], h.committed
 background.items[0].slot()  # already: nothing changes
 assert len(h.committed) == 1
@@ -338,7 +338,7 @@ assert shown == [(Section.LIMITS, FAR)], shown
 h.label_under = label_of(h.doc.axes.x_title_adjustment, Section.AXES)  # an axis title: the background, the border, and the axes' popup
 assert texts(h.mode.context_menu_entries(FAR)) == [STR.LABEL_BACKGROUND, STR.LABEL_BORDER, "--", STR.VISIBILITY_MENU]
 h.mode.context_menu_entries(FAR)[0].items[1].slot()
-assert h.doc.axes.x_title_adjustment.placement.background is Background.TRANSLUCENT
+assert h.doc.axes.x_title_adjustment.background is Background.TRANSLUCENT
 assert h.committed[-1] is None
 h.mode.context_menu_entries(FAR)[-1].slot()
 assert shown[-1] == (Section.AXES, FAR), shown
@@ -361,10 +361,10 @@ h.label_under = label_of(h.doc.limits["power"].display.adjustment, Section.LIMIT
 border = h.mode.context_menu_entries(FAR)[1]  # Border: a checkable item, off to begin with
 assert (border.text, border.checked, border.items) == (STR.LABEL_BORDER, False, ())
 border.slot()
-assert POWER.defined(h.doc).display.adjustment.placement.border is True and h.committed == [None]
+assert POWER.defined(h.doc).display.adjustment.border is True and h.committed == [None]
 assert h.mode.context_menu_entries(FAR)[1].checked is True
 h.mode.context_menu_entries(FAR)[1].slot()
-assert POWER.defined(h.doc).display.adjustment.placement.border is False
+assert POWER.defined(h.doc).display.adjustment.border is False
 assert len(h.committed) == 2
 
 # the load line's label: its menu has "Visibility..." for the DC load line

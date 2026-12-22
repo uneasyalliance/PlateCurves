@@ -31,7 +31,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from .aliases import JsonDict
-from .display import LabelAdjustment, Placement
+from .display import LabelAdjustment
 
 
 @dataclass(eq=False)
@@ -45,7 +45,7 @@ class FreeLabel:
         return {"text": self.text,
                 "x_px": self.x_px,
                 "y_px": self.y_px,
-                **self.adjustment.placement.to_dict()}
+                **self.adjustment.to_dict()}
 
     @classmethod
     def from_dict(cls, data: JsonDict) -> FreeLabel:
@@ -54,4 +54,4 @@ class FreeLabel:
                 text=data["text"],
                 x_px=float(data["x_px"]),
                 y_px=float(data["y_px"]),
-                adjustment=LabelAdjustment(Placement.from_dict(data)))
+                adjustment=LabelAdjustment.from_dict(data))

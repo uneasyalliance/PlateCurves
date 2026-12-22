@@ -1,10 +1,9 @@
 # Display data (`pcg/core/display.py`, Qt-free)
 - How things are shown is stored with the thing it belongs to, never in separate flags on the document, so invalid
   combinations (a label shown without its element) cannot be represented.
-- `Placement(dx_px, dy_px, background, border)`: a label's offset (image pixels) from where it would go by default, so a moved label
-  follows its element when the element changes; (0, 0) = not moved. `Background` is opaque / translucent / transparent
-  (default transparent).
-- `LabelAdjustment(placement)`: what the user has changed about one label. Whatever has the label holds one (the
+- `LabelAdjustment(offset, background, border)`: what the user has changed about one label. `offset` (an `ImageVector`)
+  is from where it would go by default, so a moved label follows its element when the element changes; (0, 0) = not
+  moved. `Background` is opaque / translucent / transparent (default transparent). Whatever has the label holds one (the
   fields below, `FreeLabel.adjustment`), and it is changed in place, so a kept reference means the same label after a
   change (which label goes by `is`, `==` compares contents). A field holding one needs `default_factory`. `replace()`
   keeps the same object. `Document.label_adjustments()` lists them all.
@@ -21,9 +20,9 @@
   axis point forces all three into view (`axes_forced`). What is not shown still counts in the layout (the titles do
   not move when the numbers are hidden). The axis titles are drawn in `TEXT_LABEL_COLOR` (near black, as the free
   labels), the lines and numbers in `AXIS_COLOR`.
-- Saved forms (keys: see `.claude/docs/file_formats.md`): `Placement` = `{dx_px, dy_px, background}` plus `border: true` only when the
-  label has a border; `ElementDisplay` = `{visibility, label: Placement}` (`visibility` is `shown`, `label_hidden` or
-  `hidden`); `LabelDisplay` = the `Placement` keys plus `visible: false` only when hidden. Anything left out takes the
+- Saved forms (keys: see `.claude/docs/file_formats.md`): `LabelAdjustment` = `{dx_px, dy_px, background}` (the offset's x and y) plus `border: true` only when the
+  label has a border; `ElementDisplay` = `{visibility, label: LabelAdjustment}` (`visibility` is `shown`, `label_hidden` or
+  `hidden`); `LabelDisplay` = the `LabelAdjustment` keys plus `visible: false` only when hidden. Anything left out takes the
   default; wrong types are validation errors.
 - Drawn labels (`GraphLabels`, `pcg/ui/graph_labels.py`): every label is described by a `LabelSpec` (text, color, `place`, `group`,
   `adjustment`, `free`: the `FreeLabel` if it is one), built anew at each redraw. `place` is a function that is given the rectangle of the text and returns
@@ -33,12 +32,12 @@
   `DrawnLabel(spec, item, default)`. Something that must still mean the same label after a redraw holds the
   `LabelAdjustment` and compares with `is` (they are equal by value, so `==` would not do): `drawn_label(adjustment)`.
 - Drawing (`GraphLabels.draw(label, angle)`): the label goes where `place` (the
-  default place) says plus the placement's offset, clamped to the image; a non-transparent background is a rectangle
+  default place) says plus the adjustment's offset, clamped to the image; a non-transparent background is a rectangle
   (`LABEL_BACKGROUND_COLORS`, `LABEL_BACKGROUND_PAD`) that is a child of the text item, stacked behind it, so it moves
-  and turns with the text. A label with a border (`Placement.border`) gets the same rectangle with a black pen (also
+  and turns with the text. A label with a border (`LabelAdjustment.border`) gets the same rectangle with a black pen (also
   behind a transparent label); the pen is `LABEL_BORDER_FRACTION` (1/15) of the text height wide, at least
   `LABEL_BORDER_LEAST` image pixels, so the border zooms like the text. A label whose `Visibility` / `shown` says hidden is not drawn. The axis titles use their
-  placements the same way; the tick values have no placement. Labels scale with the image (font size from the image).
+  adjustments the same way; the tick values have none. Labels scale with the image (font size from the image).
 - Moving a label: press and hold the left button on it (`LabelDrag` in `label_drag.py`, `HOLD_MS` = 350), then drag.
   States IDLE > PENDING (button down; moving more than `QApplication.startDragDistance()` or releasing cancels it) >
   ARMED (dashed `MARKER_COLOR` outline, four-arrow pointer via `GraphView.set_moving_label`) > DRAGGING (the item

@@ -25,11 +25,11 @@ as plain tuples, points of different frames compare equal, so a mix would otherw
   models (`LoadLine`, the limits, `tube_calc`) keep their own V and mA names and make a `DataPoint` at the edge.
 - A vector (a displacement or a direction: the difference of two positions of one frame, or a unit vector along a
   line) has a type for the frames that use them: `ImageVector` (the axes' `Directions`, a grid tangent's
-  `tangent_direction`, a label's `Placement.offset`, `LabelDrag._shift`) and `ViewportVector` (the load line's
+  `tangent_direction`, a label's `LabelAdjustment.offset`, `LabelDrag._shift`) and `ViewportVector` (the load line's
   direction on the screen). Both have `scaled(factor)` and `length`; a position has `moved(vector, factor)` and
   `vector_to(other)`, and no operators are overloaded (they would change the tuple's own `+` and `*`). `FrameVector`
   is a type variable over the two, for `perpendicular`. The stored `dx_px` / `dy_px` of a label stay as they are in
-  the files (`Placement.offset` reads them as a vector).
+  the files (`LabelAdjustment` holds them as the vector `offset`).
 - A size is not a position or a vector, and has its own type: `ViewportSize(width, height)` (`GraphView.viewport_extent()`, screen
   pixels) and `ImageSize(width, height)` (`qt_points.image_size_of(image)`, image pixels) and `GlobalSize(width, height)` (a popup's size
   among the monitors: `popup_position`). `gauge_length` takes the `ViewportSize` of the view. `Point` no longer exists.

@@ -28,7 +28,7 @@ from enum import Enum
 
 from .. import strings as STR
 from .aliases import DataPoint, Directions, FramePoint, ImagePoint, ImageVector, JsonDict, Rect, assert_same_frame
-from .display import LabelAdjustment, Placement
+from .display import LabelAdjustment
 
 # Shortest allowed axis, as a fraction of the image width (X axis) or height (Y axis): short
 # reference distances make the calibration less accurate.
@@ -92,13 +92,13 @@ class AxisCalibration:
 
     def to_dict(self) -> JsonDict:
         """The saved form: the nine numbers, the three true / false settings when false, and the two titles'
-        placements. (The fields are named as the keys in the files.)"""
+        adjustments. (The fields are named as the keys in the files.)"""
         data: JsonDict = {name: getattr(self, name) for name in AXIS_FIELDS}
         for name in AXIS_VISIBLE_FIELDS:  # (written only when hidden)
             if not getattr(self, name):
                 data[name] = False
-        data["x_title"] = self.x_title_adjustment.placement.to_dict()
-        data["y_title"] = self.y_title_adjustment.placement.to_dict()
+        data["x_title"] = self.x_title_adjustment.to_dict()
+        data["y_title"] = self.y_title_adjustment.to_dict()
         return data
 
     @classmethod
@@ -109,8 +109,8 @@ class AxisCalibration:
                 lines_visible=data.get("lines_visible", True),
                 numbers_visible=data.get("numbers_visible", True),
                 titles_visible=data.get("titles_visible", True),
-                x_title_adjustment=LabelAdjustment(Placement.from_dict(data.get("x_title"))),
-                y_title_adjustment=LabelAdjustment(Placement.from_dict(data.get("y_title"))))
+                x_title_adjustment=LabelAdjustment.from_dict(data.get("x_title")),
+                y_title_adjustment=LabelAdjustment.from_dict(data.get("y_title")))
 
     def validate(self) -> None:
         numbers = (

@@ -92,9 +92,8 @@ class Document:
         """Give every label the same background. Returns True if any label changed."""
         changed = False
         for adjustment in self.label_adjustments():
-            new = adjustment.placement.with_background(background)
-            changed = changed or new != adjustment.placement
-            adjustment.placement = new
+            changed = changed or adjustment.background is not background
+            adjustment.background = background
         return changed
 
     def to_dict(self, kind: FileKind) -> JsonDict:

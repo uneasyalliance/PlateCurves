@@ -148,41 +148,41 @@ def _screen_grid_problems(data: JsonDict) -> list[str]:
     return []
 
 
-def _placement_problems(label: str, placement: object, optional: Sequence[str] = ()) -> list[str]:
-    """Problems with a label's placement: offsets that are numbers and a known background. (`optional` are
+def _adjustment_problems(label: str, adjustment: object, optional: Sequence[str] = ()) -> list[str]:
+    """Problems with a label's adjustment: offsets that are numbers and a known background. (`optional` are
     other keys the object may have.)"""
-    if placement is None:
+    if adjustment is None:
         return []
 
-    if not isinstance(placement, dict):
+    if not isinstance(adjustment, dict):
         return [STR.FILE_NOT_OBJECT.format(label=label)]
 
     problems = _field_problems(
             label,
-            placement,
+            adjustment,
             fields=(),
             numeric=("dx_px", "dy_px"),
             optional=PLACEMENT_FIELDS + tuple(optional))  # (RI#1: non-finite offsets are reported there)
 
-    background = placement.get("background")
-    if "background" in placement and background not in [b.value for b in Background]:
+    background = adjustment.get("background")
+    if "background" in adjustment and background not in [b.value for b in Background]:
         problems.append(STR.FILE_UNKNOWN_BACKGROUND.format(label=label, value=background))
-    if "border" in placement and not isinstance(placement["border"], bool):
+    if "border" in adjustment and not isinstance(adjustment["border"], bool):
         problems.append(STR.FILE_NOT_TRUE_FALSE.format(label=f"{label}: border"))
 
     return problems
 
 
 def _label_display_problems(label: str, display: object) -> list[str]:
-    """Problems with a label that is shown or hidden on its own: its placement and a true / false `visible`."""
-    problems = _placement_problems(label, display, optional=("visible",))
+    """Problems with a label that is shown or hidden on its own: its adjustment and a true / false `visible`."""
+    problems = _adjustment_problems(label, display, optional=("visible",))
     if isinstance(display, dict) and "visible" in display and not isinstance(display["visible"], bool):
         problems.append(STR.FILE_NOT_TRUE_FALSE.format(label=f"{label}: visible"))
     return problems
 
 
 def _free_labels_problems(items: object) -> list[str]:
-    """Problems with the user's own labels (the optional `labels` list): text, a position and a placement each."""
+    """Problems with the user's own labels (the optional `labels` list): text, a position and an adjustment each."""
     if items is None:
         return []
 
@@ -196,7 +196,7 @@ def _free_labels_problems(items: object) -> list[str]:
             problems.append(STR.FILE_LABEL_OBJECT.format(index=index))
             continue
 
-        problems += _placement_problems(name, item, optional=("text", "x_px", "y_px"))
+        problems += _adjustment_problems(name, item, optional=("text", "x_px", "y_px"))
         text = item.get("text")
         if not isinstance(text, str) or not text.strip():
             problems.append(STR.FILE_LABEL_TEXT.format(index=index))
@@ -232,7 +232,7 @@ def _element_display_problems(label: str, data: JsonDict) -> list[str]:
     visibility = data.get("visibility")
     if "visibility" in data and visibility not in [v.value for v in Visibility]:
         problems.append(STR.FILE_UNKNOWN_VISIBILITY.format(label=label, value=visibility))
-    return problems + _placement_problems(f"{label} label", data.get("label"))
+    return problems + _adjustment_problems(f"{label} label", data.get("label"))
 
 
 def _ac_load_problems(load_line: JsonDict) -> list[str]:
@@ -285,8 +285,8 @@ def _axes_problems(axes: object) -> list[str]:
     for key in AXIS_VISIBLE_FIELDS:
         if key in axes and not isinstance(axes[key], bool):
             problems.append(STR.FILE_NOT_TRUE_FALSE.format(label=STR.FILE_AXES_FIELD.format(key=key)))
-    problems += _placement_problems("axes x_title", axes.get("x_title"))
-    problems += _placement_problems("axes y_title", axes.get("y_title"))
+    problems += _adjustment_problems("axes x_title", axes.get("x_title"))
+    problems += _adjustment_problems("axes y_title", axes.get("y_title"))
     return problems
 
 
