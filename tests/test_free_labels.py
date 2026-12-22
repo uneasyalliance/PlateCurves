@@ -28,7 +28,8 @@ from qt_stubs import FakeImage  # noqa: F401  (installs the fake PySide6)
 
 from helpers import Checks, label_of
 
-import pcg.ui.tools.modes as modes
+import pcg.ui.graph_labels as graph_labels
+from pcg.ui.graph_labels import GraphLabels
 from pcg.core.aliases import ImagePoint, ViewportPoint
 from pcg.core.graph_type import GraphType
 from pcg import strings as STR
@@ -99,7 +100,7 @@ check(doc.set_label_backgrounds(Background.TRANSLUCENT) is False, "already: no c
 # ---- the commands of the graph mode
 answers = []  # the texts the popup answers, in order (None: cancelled)
 asked = []
-modes.ask_text = lambda parent, title, prompt, text="": asked.append((title, prompt, text)) or answers.pop(0)
+graph_labels.ask_text = lambda parent, title, prompt, text="": asked.append((title, prompt, text)) or answers.pop(0)
 
 
 def make(labels_=()):
@@ -109,7 +110,8 @@ def make(labels_=()):
             set_picking=lambda on, small_cursor=False: None, viewport_point=lambda point: ViewportPoint(*point),
             focus_view=lambda: None, viewport_point_of_global=lambda pos: ViewportPoint(*pos), scene_point_of_global=lambda pos: ImagePoint(*pos)))
     h.image = FakeImage(450, 450)
-    h.overlay = types.SimpleNamespace(label_at=lambda pt: h.label_under)
+    h.graph_labels = GraphLabels(scene=None, host=h)
+    h.graph_labels.label_at = lambda pt: h.label_under
     h.label_under = None
     h.redraw_overlays = lambda: None
     h.commit = lambda message=None: h.committed.append(message)
@@ -157,14 +159,14 @@ check(h.doc.free_labels == [], "deleting what is gone does nothing")
 # of two labels that look the same, the one that was meant is removed
 twins = [FreeLabel(text="A", x_px=1.0, y_px=2.0) for _ in range(2)]
 h = make(twins)
-h.mode.delete_label(twins[1])
+h.graph_labels.delete(twins[1])
 check(len(h.doc.free_labels) == 1 and h.doc.free_labels[0] is twins[0], "the other one stays")
 
 # no axes: no Add entry (and no label)
 h = make()
 h.doc.axes = None
 check(all(e is None or e.text != STR.LABEL_ADD for e in h.mode.context_menu_entries((200.0, 100.0))), "needs axes")
-h.mode.add_label((1.0, 2.0))
+h.graph_labels.add((1.0, 2.0))
 check(h.doc.free_labels == [], "and adds nothing")
 
 check.finish()

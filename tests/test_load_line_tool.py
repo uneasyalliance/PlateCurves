@@ -26,6 +26,7 @@ from qt_stubs import FakeImage
 
 from helpers import (
     AC_GRID_ADD, AC_GRID_MARK, DC_GRID_ADD, DC_GRID_MARK, LINE_REMOVED_DC, REMOVE_AC_LINE, REMOVE_DC_LINE)
+from pcg.ui.graph_labels import GraphLabels
 import pcg.ui.tools.load_line_tool as llt
 from pcg.core.aliases import DataPoint, ImagePoint, ViewportPoint
 from pcg.ui.dialogs import OneOfAnswer
@@ -51,7 +52,8 @@ def make_host(mode_id=S.GRAPH, axes=cal, **doc_kw):
         focus_view=lambda: None,
         scene_point_of_global=lambda pos: ImagePoint(*pos))  # the viewport is the image
     h.label_under = None  # the label the pointer is on
-    h.overlay = types.SimpleNamespace(label_at=lambda pt: h.label_under)
+    h.graph_labels = GraphLabels(scene=None, host=h)
+    h.graph_labels.label_at = lambda pt: h.label_under
     h.prompts = []  # what the instructions section shows over time ("" = nothing)
     h.show_status_message = h.status.append
     h.show_prompt = h.prompts.append

@@ -83,7 +83,7 @@ class View:
     def is_animating(self): return self.animating
 
 
-class Overlay:
+class Labels:
     def __init__(self, item, doc):
         self.item, self.doc, self.present = item, doc, True
 
@@ -100,7 +100,7 @@ class Overlay:
 
         return types.SimpleNamespace(item=self.item, default=ImagePoint(100.0, 50.0))
 
-    def label_pad(self): return 2.0
+    def pad(self): return 2.0
 
 
 class Mode:
@@ -137,7 +137,7 @@ class Host:
         self.doc = Document(load_line=LoadLine.constant_current(current_mA=5.0))
         self.item = Item(110.0, 60.0)  # moved by (10, 10) from its default (100, 50)
         self.image, self.scene, self.view, self.mode = Image(), Scene(), View(), Mode()
-        self.overlay = Overlay(item=self.item, doc=self.doc)
+        self.graph_labels = Labels(item=self.item, doc=self.doc)
         self.commits, self.redraws = [], 0
 
     def commit(self, message=None): self.commits.append(message)
@@ -242,7 +242,7 @@ assert not drag.active and not timer.running and host.redraws == 0
 # The label disappeared while waiting
 host, drag, timer = make()
 drag.on_press(ImagePoint(115.0, 65.0), ViewportPoint(5.0, 5.0))
-host.overlay.present = False
+host.graph_labels.present = False
 timer.fire()
 assert not drag.active and not host.scene.items
 

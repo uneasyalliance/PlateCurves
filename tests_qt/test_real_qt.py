@@ -516,7 +516,7 @@ win.redraw_overlays()
 assert STR.LIMIT_TAG_VOLTAGE.format(volts=STR.volts(150)) in label_texts(win)
 win._show_context_menu(far_pos)
 assert menu_states[-1] == general_states(win)  # elsewhere: the general menu
-win.mode.set_all_label_backgrounds(Background.TRANSPARENT)
+win.graph_labels.set_all_backgrounds(Background.TRANSPARENT)
 
 # the real number popup: a value that is completely off the graph is warned about and can't be accepted
 seen = []
@@ -1271,11 +1271,11 @@ try:
     _InputDialog.getMultiLineText = staticmethod(lambda parent, title, prompt, text="": ("x", False))
     assert dialogs.ask_text(win, "t", "p") is None  # cancelled
     _InputDialog.getMultiLineText = staticmethod(lambda parent, title, prompt, text="": ("Class A\nstage", True))
-    win.mode.add_label(ImagePoint(120.0, 90.0))
+    win.graph_labels.add(ImagePoint(120.0, 90.0))
     settle()
     assert [(item.x_px, item.y_px, item.text) for item in win.doc.free_labels] == [(120.0, 90.0, "Class A\nstage")]
     assert any(isinstance(i, _Text) and i.text() == "Class A\nstage" for i in win.scene.items())
-    win.mode.delete_label(win.doc.free_labels[0])
+    win.graph_labels.delete(win.doc.free_labels[0])
     settle()
     assert not win.doc.free_labels
     assert not any(isinstance(i, _Text) and i.text() == "Class A\nstage" for i in win.scene.items())

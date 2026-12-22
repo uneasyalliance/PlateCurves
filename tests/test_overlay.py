@@ -28,7 +28,9 @@ from dataclasses import replace
 
 from helpers import limits
 
+import pcg.ui.graph_labels as gl
 import pcg.ui.overlay as ov
+from pcg.ui.graph_labels import GraphLabels
 from pcg.core.aliases import DataPoint, ImageVector
 from pcg.core.ac_load import AcLoad
 from pcg.core.axis_calibration import AxisCalibration as AC
@@ -111,6 +113,8 @@ for name, obj in dict(
     cosmetic_pen=lambda color, width: ("pen", width),
     dashed_cosmetic_pen=lambda color, width, dash=None: ("dashed pen", width, dash)).items():
     setattr(ov, name, obj)
+    if hasattr(gl, name):  # (the labels' items are made there)
+        setattr(gl, name, obj)
 
 backgrounds = []  # the background rectangles made (rect, parent)
 level = AC(origin_x_px=50, origin_y_px=400, angle_deg=0, x_len_px=300, y_len_px=350, x0_V=0, y0_mA=0, x1_V=300,
@@ -123,13 +127,19 @@ mirrored = AC(origin_x_px=50, origin_y_px=40, angle_deg=2.0, x_len_px=300, y_len
         y1_mA=50)
 
 scene = FakeScene()
-r = ov.OverlayRenderer(scene)
+r = ov.OverlayRenderer(scene=scene, graph_labels=GraphLabels(scene=scene, host=None))  # (no commands here)
 r.image = FakeImage(450, 450)
+
+
+def items():
+    """Everything the overlay has in the scene: its own items and the labels' texts."""
+    return r._items + [drawn_one.item for drawn_one in r.graph_labels._drawn]
 
 
 def drawn(method, doc, *args):
     r.doc = doc
     r._items.clear()
+    r.graph_labels.clear(r.image)
     scene.log.clear()
     method(*args)
     return list(scene.log)
@@ -139,7 +149,7 @@ for label, cal in [("level", level), ("tilted", tilted), ("rotated", rotated), (
     doc = Document(axes=cal)
     log = drawn(r._draw_axes, doc, True, True, True)
     lines = [e[1] for e in log if e[0] == "line"]
-    texts = [i for i in r._items if isinstance(i, Text)]
+    texts = [i for i in items() if isinstance(i, Text)]
     ex, ey = cal.x_end()
     fx, fy = cal.y_end()
     assert (round(cal.origin_x_px, 2), round(cal.origin_y_px, 2), round(ex, 2), round(ey, 2)) in lines, label
@@ -167,7 +177,7 @@ print("ticks on a level scan: ok")
 # the lines (with the tick marks), the numbers and the titles are drawn separately; the layout does not change
 def axis_parts(lines, numbers, titles):
     log = drawn(r._draw_axes, Document(axes=level), lines, numbers, titles)
-    texts = [i for i in r._items if isinstance(i, Text)]
+    texts = [i for i in items() if isinstance(i, Text)]
     return [e for e in log if e[0] == "line"], texts
 
 
@@ -194,9 +204,6 @@ _, texts = axis_parts(True, True, False)
 assert not any(t.text in title_texts for t in texts) and all(t.visible for t in texts)
 
 # redraw: which of the three is drawn, and what forces them; the titles are near black like the free labels
-colors = {}
-real_text = r._overlay_text
-r._overlay_text = lambda text, color=ov.AXIS_COLOR: (colors.__setitem__(text, color), real_text(text, color))[1]
 drew = []
 r._draw_axes = lambda lines, numbers, titles: drew.append((lines, numbers, titles))
 for flags, forced, expected in [
@@ -212,9 +219,9 @@ for flags, forced, expected in [
     assert drew == ([] if expected is None else [expected]), (flags, forced, drew)
 del r._draw_axes
 drawn(r._draw_axes, Document(axes=level), True, True, True)
+colors = {drawn_one.label.text: drawn_one.label.color for drawn_one in r.graph_labels._drawn}
 assert colors[STR.AXIS_X_UNITS] is ov.TEXT_LABEL_COLOR and colors[STR.AXIS_Y_UNITS] is ov.TEXT_LABEL_COLOR, colors
 assert colors["100"] is ov.AXIS_COLOR if "100" in colors else True
-del r._overlay_text
 print("axis lines, numbers and titles separately: ok")
 
 # the power curve label sits at the last visible point
@@ -223,7 +230,7 @@ dashes = []
 real_dashed = ov.dashed_cosmetic_pen
 ov.dashed_cosmetic_pen = lambda color, width, dash=None: dashes.append((color, width, dash)) or real_dashed(
     color=color, width=width, dash=dash)
-r._draw_label = lambda label, angle=None: labels.append((label.text, label.place(BR()), label.color))
+r.graph_labels.draw = lambda label, angle=None: labels.append((label.text, label.place(BR()), label.color))
 drawn(r._draw_power_curve, Document(axes=level, limits=limits(power=5.0)), 5.0)
 assert labels and labels[0][0] == "5 W max", labels
 # the limits are thin dashed light brown lines, and their tags the same color, two thirds of the usual text height
@@ -236,9 +243,9 @@ assert ov.EVEN_DASH[0] == ov.EVEN_DASH[1], "the dash and the gap are equal"
 assert labels[0][2] is ov.LIMIT_COLOR
 # every label has the one size: LABEL_SIZE_FRACTION of the image's smaller side, at least LABEL_SIZE_LEAST
 side = min(r.image.width(), r.image.height())
-assert r._font_px() == max(ov.LABEL_SIZE_LEAST, int(side * ov.LABEL_SIZE_FRACTION * ov.LABEL_SIZE_SCALE)), r._font_px()
+assert r._font_px() == max(gl.LABEL_SIZE_LEAST, int(side * gl.LABEL_SIZE_FRACTION * gl.LABEL_SIZE_SCALE)), r._font_px()
 assert not hasattr(r, "_limit_font_px") and not hasattr(r, "_font")
-del r._draw_label
+del r.graph_labels.draw
 dashes.clear()
 drawn(r._draw_voltage_line, Document(axes=level, limits=limits(voltage=100.0)), 100.0)
 drawn(r._draw_current_line, Document(axes=level, limits=limits(current=5.0)), 5.0)
@@ -347,14 +354,14 @@ for label, cal in [("level", level), ("tilted", tilted), ("rotated", rotated), (
                               cal.data_rect().bottom)
     mid_v, mid_ma = (x_lo + x_hi) / 2, (y_lo + y_hi) / 2
     labels.clear()
-    r._draw_label = lambda label, angle=None: labels.append(label.text)
+    r.graph_labels.draw = lambda label, angle=None: labels.append(label.text)
     assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_voltage_line, Document(axes=cal), mid_v)), label
     assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_current_line, Document(axes=cal), mid_ma)), label
     assert labels == [tag_v(mid_v), tag_ma(mid_ma)], (label, labels)
     labels.clear()
     assert drawn(r._draw_voltage_line, Document(axes=cal), x_hi + 1) == []  # axes changed after it was set
     assert drawn(r._draw_current_line, Document(axes=cal), y_lo - 1) == [] and labels == []
-    del r._draw_label
+    del r.graph_labels.draw
 print("limit lines: ok")
 
 
@@ -383,7 +390,7 @@ for doc in (Document(axes=hid), Document(axes=hid, limits=limits(voltage=100.0))
     polys.append(sum(1 for e in scene.log if e[:2] == ("item", "GPoly")))
 assert polys == [0, 2, 4, 6, 2], polys  # each shown limit: a halo and its dashes; the hidden one is not drawn
 scene.log.clear()
-n = len(r._items)
+n = len(items())
 r.redraw(doc=Document(axes=level), image=r.image, axes_forced=False)  # the old items are taken out first
 assert sum(1 for e in scene.log if e[0] == "removed") == n and n > 0
 scene.log.clear()
@@ -404,11 +411,11 @@ def texts_drawn(doc, preview=None, fit=1.0):
     backgrounds.clear()
     made = []
     real_text = ov.QGraphicsSimpleTextItem
-    ov.QGraphicsSimpleTextItem = lambda text: made.append(Text(text)) or made[-1]
+    ov.QGraphicsSimpleTextItem = gl.QGraphicsSimpleTextItem = lambda text: made.append(Text(text)) or made[-1]
     try:
         r.redraw(doc=doc, image=FakeImage(450, 450), axes_forced=False, operating_preview=preview, fit_scale=fit)
     finally:
-        ov.QGraphicsSimpleTextItem = real_text
+        ov.QGraphicsSimpleTextItem = gl.QGraphicsSimpleTextItem = real_text
     return {t.text: t.pos for t in made}
 
 
@@ -493,34 +500,34 @@ by_text = {
 assert set(by_text) <= set(positions), set(by_text) - set(positions)
 for drawn_text, adjustment in by_text.items():
     x, y = positions[drawn_text]
-    found = r.label_at((x + 5, y + 4))  # inside the text
+    found = r.graph_labels.label_at((x + 5, y + 4))  # inside the text
     assert found.adjustment is adjustment and found.text == drawn_text, (drawn_text, found)
 assert [t for t in positions if t not in by_text]  # (the tick values are drawn too, but are not labels)
-assert r.label_at((-500.0, -500.0)) is None
+assert r.graph_labels.label_at((-500.0, -500.0)) is None
 x, y = positions[tag_v(100)]
-below = r.label_at((x + 5, y + 40))  # well below its text
+below = r.graph_labels.label_at((x + 5, y + 40))  # well below its text
 assert below is None or below.text != tag_v(100)
 # labels that are not drawn can't be found: hidden ones, and none after the scene is forgotten
 power = doc.limits["power"].display.adjustment
 doc.limits["power"] = DefinedLimit(5.0, ElementDisplay(Visibility.LABEL_HIDDEN, power))
 texts_drawn(doc)
-assert r.drawn_label(power) is None
+assert r.graph_labels.drawn_label(power) is None
 r.forget()
-assert r._labels == [] and r.label_at(positions[tag_v(100)]) is None
+assert r.graph_labels._drawn == [] and r.graph_labels.label_at(positions[tag_v(100)]) is None
 doc.limits["power"] = DefinedLimit(5.0, ElementDisplay(Visibility.SHOWN, power))
 voltage = LabelAdjustment(Placement(dx_px=7.0, dy_px=3.0))  # moved
 doc.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(adjustment=voltage))
 positions = texts_drawn(doc)
-drawn_one = r.drawn_label(voltage)  # the unmoved place, to compute an offset from
+drawn_one = r.graph_labels.drawn_label(voltage)  # the unmoved place, to compute an offset from
 item, default = drawn_one.item, drawn_one.default
 assert item.text == tag_v(100) and item.pos == positions[tag_v(100)]
 assert (round(default[0] + 7.0, 2), round(default[1] + 3.0, 2)) == item.pos
-assert r.drawn_label(doc.limits["current"].display.adjustment) is not None
-assert r.drawn_label(power) is not None
-assert r.drawn_label(doc.axes.x_title_adjustment).item.text == STR.AXIS_X_UNITS
+assert r.graph_labels.drawn_label(doc.limits["current"].display.adjustment) is not None
+assert r.graph_labels.drawn_label(power) is not None
+assert r.graph_labels.drawn_label(doc.axes.x_title_adjustment).item.text == STR.AXIS_X_UNITS
 doc.limits.pop("voltage")
 texts_drawn(doc)
-assert r.drawn_label(voltage) is None  # not drawn
+assert r.graph_labels.drawn_label(voltage) is None  # not drawn
 print("label hit test: ok")
 
 # the user's own labels: drawn where they were put (moved by their offset), found by the pointer
@@ -532,8 +539,8 @@ doc = Document(axes=level, free_labels=[FreeLabel(text="Class A", x_px=150.0, y_
 positions = texts_drawn(doc)
 assert positions["Class A"] == (150.0, 60.0) and positions["B"] == (207.0, 93.0), positions
 first, second = (label.adjustment for label in doc.free_labels)
-assert r.label_at((155.0, 64.0)).adjustment is first and r.label_at((210.0, 96.0)).adjustment is second
-drawn_one = r.drawn_label(second)
+assert r.graph_labels.label_at((155.0, 64.0)).adjustment is first and r.graph_labels.label_at((210.0, 96.0)).adjustment is second
+drawn_one = r.graph_labels.drawn_label(second)
 assert drawn_one.default == (200.0, 90.0) and drawn_one.item.pos == (207.0, 93.0)
 print("free labels: ok")
 
@@ -722,7 +729,7 @@ def parts(**kw):
     dots = [e for e in scene.log if e[:2] == ("item", "QGraphicsEllipseItem")]
     r.redraw(doc=doc, image=r.image, axes_forced=False, **kw)
     return (len(drawn_line), len(dots), len(grid_ticks), [t.text for t in texts],
-            tag in {i.text for i in r._items if isinstance(i, Text)})
+            tag in {i.text for i in items() if isinstance(i, Text)})
 
 
 assert parts() == (1, 1, 3, ["-1", "-3", "-2"], True), parts()

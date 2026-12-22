@@ -28,6 +28,7 @@ from qt_stubs import FakeImage, QMessageBox
 
 from helpers import limits, limit_text, DC_GRID_ADD, DC_GRID_MARK, LINE_REMOVED_DC, REMOVE_DC_LINE, label_of
 
+from pcg.ui.graph_labels import GraphLabels
 import pcg.ui.tools.modes as modes
 from pcg.core.aliases import DataPoint, ImagePoint, ViewportPoint
 from pcg import strings as STR
@@ -61,7 +62,8 @@ def make_host(mode_id=S.GRAPH, axes=cal, axes_visible=True, **doc_kw):
             scene_point_of_global=lambda pos: ImagePoint(*pos)))  # the viewport is the image, unzoomed
     h.redraws = []
     h.label_under = None  # the label the pointer is on
-    h.overlay = types.SimpleNamespace(label_at=lambda pt: h.label_under)
+    h.graph_labels = GraphLabels(scene=None, host=h)
+    h.graph_labels.label_at = lambda pt: h.label_under
     h.redraw_overlays = lambda: h.redraws.append(h.mode.load_line_highlighted())
     calls.clear()
     h.image = None if mode_id == S.EMPTY else FakeImage(450, 450)
@@ -156,10 +158,10 @@ assert len(h.committed) == 1
 h = make_host(S.GRAPH)
 h.shown = []
 h.show_status_message = h.shown.append
-h.mode.set_all_label_backgrounds(modes.Background.TRANSPARENT)  # (they are transparent already)
+h.graph_labels.set_all_backgrounds(Background.TRANSPARENT)  # (they are transparent already)
 assert h.shown == [] and h.committed == []
 h = make_host(S.GRAPH, axes=None)
-h.mode.set_all_label_backgrounds(modes.Background.OPAQUE)  # no axes: no labels
+h.graph_labels.set_all_backgrounds(Background.OPAQUE)  # no axes: no labels
 assert h.committed == []
 assert not any(e and e.items for e in make_host(S.GRAPH, axes=None).mode.graph_menu_entries())  # (no submenu)
 

@@ -90,7 +90,7 @@
 - Right click anywhere on the image; the first match wins (`GraphMode.context_menu_entries`):
   1. the **operating point** (`LoadLineTool.on_operating_point`: within `OPERATING_HIT_PIXELS` of the dot; with the dot
      hidden it is still a hit while the DC line is shown and an AC load line exists and is shown): the combined menu below;
-  2. a **label** (`OverlayRenderer.label_at`, which gives the `Label` that was drawn there);
+  2. a **label** (`GraphLabels.label_at`, which gives the `Label` that was drawn there);
   3. a **grid tangent tick** (see `.claude/docs/grid_tangents.md`);
   4. an **axis point** (`NEAR_RADIUS`): "Edit <point>", "Select new <point>", a separator and "Visibility..." (Axes);
   5. a **load line**: `LoadLineTool.lines_at`: a line counts when the pointer is within `NEAR_LINE_PIXELS` (5 screen
@@ -115,7 +115,7 @@
     interpolated, grid labels) and `Section.LOAD_LINES` (the operating point's menu: both load line groups under one
     "Load lines" row). The popup is placed with its corner at the click (kept on the screen) instead of over the side
     panel (`VisibilityPopup(near=)`). It is the same live popup (OK / Cancel / Esc as before). Entries are
-    `modes.MenuEntry` tuples (text, slot, enabled, checked, items).
+    `menu_entry.MenuEntry` tuples (text, slot, enabled, checked, items).
   - DC load line menu: Set operating point and (when the grid tangents give it) Set operating point for maximum swing
     while the point is chosen, or the disabled "Operating point (locked by the AC load line)" once an AC load line
     exists; Mark DC grid voltage tangents... (only while there are none, starting at the click); Add DC grid voltage
@@ -132,17 +132,18 @@
     (only while there are none), Add AC grid voltage tangent here, Remove AC load line. Then one "Visibility..."
     (`Section.LOAD_LINES`).
   - The general menu (right-click away from everything, once axes exist) ends with "Add label here..." (the menus have no
-    separator lines) (`GraphMode.add_label`): a multi-line text popup (`dialogs.ask_text`; empty or cancelled adds
+    separator lines) (`GraphLabels.add`): a multi-line text popup (`dialogs.ask_text`; empty or cancelled adds
     nothing) and a label of the user's own (`free_label.FreeLabel`, `Document.free_labels`) at the click. Such a label is
     not attached to anything: its place is image pixels, it has the usual placement (drag, background) and is never
-    hidden. Its menu: "Edit label text..." (`edit_label_text`), "Remove label" (`delete_label`, no question), "Label
+    hidden. Its menu: "Edit label text..." (`GraphLabels.edit_text`), "Remove label" (`GraphLabels.delete`, no question), "Label
     background" and "Border". The menu finds the `FreeLabel` as the one whose `adjustment` is the label's. Drawn near
     black (`TEXT_LABEL_COLOR`, which the axis titles use too) in the usual label size; included in "Change all labels
     background". A free label's menu has no "Visibility...".
   - Label menu: the submenu "Label background" (Opaque / Translucent / Transparent, current one checked) and the
-    checkable "Border" (off by default; a thin black border around the label, `toggle_label_border`); then, except for free labels, a separator and "Visibility..." for the label's group
+    checkable "Border" (off by default; a thin black border around the label, `toggle_border`); then, except for free labels, a separator and "Visibility..." for the label's group
     (`Label.group`: an axis title gives Axes, a limit label Electrical limits, the DC load line's label DC, the AC load
-    line's label AC; a free label has none). Command `set_label_background`; the menu commands change the label's
+    line's label AC; a free label has none). Command `set_background`; these items and commands are `GraphLabels`' (`menu_entries(label)`; the mode
+    appends "Visibility..."). The commands change the label's
     `LabelAdjustment`, so the modes need no per-kind code.
   - Graph > "Change all labels background" is a submenu (Opaque / Translucent / Transparent; `slot` is None for such a
     `MenuEntry`, `add_entries` makes the submenu); it is in the general menu and the axes menu too and present when axes

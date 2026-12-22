@@ -29,6 +29,7 @@ from dataclasses import replace
 from helpers import limits
 from qt_stubs import MSGS, FakeImage, QFileDialog, QMessageBox
 
+from pcg.ui.graph_labels import GraphLabels
 import pcg.ui.main_window as mw
 from pcg.core.aliases import GlobalPoint, ImagePoint, ViewportPoint, ViewportSize
 from pcg.core.tangent_line import DcTangentLine
@@ -76,7 +77,9 @@ def make_window(mode_id=S.GRAPH, axes=cal, **doc_kw):
         set_near=lambda which: f.calls.append(("near", which)),
         update_near=lambda pt: None)
     w.overlay = types.SimpleNamespace(
-        forget=lambda: f.calls.append("forget"), redraw=lambda **k: f.redraws.append(k), label_at=lambda pt: None)
+        forget=lambda: f.calls.append("forget"), redraw=lambda **k: f.redraws.append(k))
+    w.graph_labels = GraphLabels(scene=None, host=w)
+    w.graph_labels.label_at = lambda pt: None
     f.readouts, f.prompts, f.hints = [], [], []
     # (what the side panel was asked to show: readout; prompt; hint)
     w.side_panel = types.SimpleNamespace(

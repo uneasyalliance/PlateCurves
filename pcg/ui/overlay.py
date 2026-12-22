@@ -22,7 +22,6 @@
 curve, max voltage line and max current line. Everything is rebuilt from the document by
 OverlayRenderer.redraw()."""
 import math
-from dataclasses import dataclass
 from collections.abc import Callable
 from typing import Any, NamedTuple
 
@@ -34,7 +33,6 @@ from PySide6.QtCore import (
 from PySide6.QtGui import (
         QBrush,
         QColor,
-        QFont,
         QImage,
         QPainterPath,
         QPen,
@@ -46,14 +44,13 @@ from PySide6.QtWidgets import (
         QGraphicsLineItem,
         QGraphicsPathItem,
         QGraphicsPolygonItem,
-        QGraphicsRectItem,
         QGraphicsScene,
         QGraphicsSimpleTextItem)
 
 from .. import strings as STR
 from ..core.aliases import DataPoint, ImagePoint, ImageSize, ImageVector, Segment
 from ..core.axis_calibration import AxisCalibration
-from ..core.display import ElementDisplay, LabelAdjustment, Placement
+from ..core.display import ElementDisplay, LabelAdjustment
 from ..core.document import Document
 from ..core.graph_type import GraphType
 from ..core.electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE
@@ -64,6 +61,7 @@ from ..core.load_line_model import LoadLine
 from ..presentation.visibility_items import Section
 from ..core.tangent_line import LineKind, TangentLine, tangent_lines
 from ..core.operating_params import possible_plate_V_span
+from .graph_labels import GraphLabels, Label, label_font, label_height, text_item
 from .qt_points import image_size_of, qpointf
 from .style import (
         AXIS_COLOR,
@@ -82,11 +80,6 @@ from .style import (
         GAUGE_HALO_COLOR,
         GAUGE_HALO_WIDTH,
         GAUGE_WIDTH,
-        LABEL_BACKGROUND_COLORS,
-        LABEL_BACKGROUND_PAD,
-        LABEL_BORDER_COLOR,
-        LABEL_BORDER_FRACTION,
-        LABEL_BORDER_LEAST,
         AC_LOAD_COLOR,
         AC_LOAD_WIDTH,
         LIMIT_COLOR,
@@ -96,9 +89,6 @@ from .style import (
         EVEN_DASH,
         LIMIT_HALO_COLOR,
         LIMIT_HALO_EXTRA,
-        LABEL_SIZE_FRACTION,
-        LABEL_SIZE_LEAST,
-        LABEL_SIZE_SCALE,
         LIMIT_WIDTH,
         DC_LOAD_COLOR,
         AC_LOAD_GLOW_COLOR,
@@ -121,34 +111,10 @@ from .style import (
 from ..calc.tube_calc import small_signal
 
 
-@dataclass(frozen=True)
-class Label:
-    """A label on the graph, made each time it is drawn. Only its `adjustment` lasts from one drawing to the next."""
-    text: str
-    color: QColor
-    place: Callable[[QRectF], ImagePoint]  # where it goes by default, given the rectangle of its text
-    group: Section | None  # for "Visibility..." (None: a label of the user's own)
-    adjustment: LabelAdjustment  # what the user has changed about it, held by whatever has the label
-
-
-class DrawnLabel(NamedTuple):
-    """A label among the overlay items."""
-    label: Label
-    item: QGraphicsSimpleTextItem
-    default: ImagePoint  # where it would be unmoved
-
-
 class TickGeometry(NamedTuple):
     """Where a tick and its number label go."""
     line: Segment[ImagePoint]
     label_at: ImagePoint
-
-
-def label_font(pixel_size: float) -> QFont:
-    """The one font of every label: the system default, not bold, `pixel_size` pixels high."""
-    font = QFont()
-    font.setPixelSize(int(pixel_size))
-    return font
 
 
 def _layer_pen(color: QColor, width: float, dashed: bool) -> QPen:
@@ -173,13 +139,12 @@ def resistor_tag(line: LoadLine) -> str:
 
 
 class OverlayRenderer:
-    def __init__(self, scene: QGraphicsScene) -> None:
+    def __init__(self, scene: QGraphicsScene, graph_labels: GraphLabels) -> None:
         self.scene = scene
+        self.graph_labels = graph_labels  # draws the labels the user can change
         self.doc = Document()  # the document and image being drawn (set by redraw)
         self.image: QImage | None = None
         self._items: list[QGraphicsItem] = []  # the overlay items now in the scene
-        # The labels among them, drawn last on top: which label, its text item, and where it would be unmoved
-        self._labels: list[DrawnLabel] = []
         self._load_line_highlighted = False
         self._ac_line_highlighted = False
         self._fit_scale = 1.0  # the zoom at which the whole image fits the view (set by redraw)
@@ -200,22 +165,17 @@ class OverlayRenderer:
         return image_size_of(image)
 
     def _font_px(self) -> int:
-        """The text height of every label (image pixels): LABEL_SIZE_FRACTION of the image's smaller side times
-        LABEL_SIZE_SCALE (the size setting for all labels), but at least LABEL_SIZE_LEAST."""
-        if self.image is None:
-            return 12
-
-        side = min(self.image.width(), self.image.height())
-        return max(LABEL_SIZE_LEAST, int(side * LABEL_SIZE_FRACTION * LABEL_SIZE_SCALE))
+        """The text height of every label (image pixels)."""
+        return label_height(self.image)
 
     def _overlay_text(self, text: str, color: QColor = AXIS_COLOR) -> QGraphicsSimpleTextItem:
-        t = QGraphicsSimpleTextItem(text)
-        t.setFont(label_font(self._font_px()))
-        t.setBrush(QBrush(color))
-        t.setZValue(Z_TEXT)
-        self.scene.addItem(t)
-        self._items.append(t)
-        return t
+        item = text_item(
+                scene=self.scene,
+                text=text,
+                color=color,
+                pixel_size=self._font_px())
+        self._items.append(item)
+        return item
 
     def _overlay_line(self, line: Segment[ImagePoint], pen: QPen) -> QGraphicsLineItem:
         item = self.scene.addLine(line.start.x, line.start.y, line.end.x, line.end.y, pen)
@@ -226,7 +186,7 @@ class OverlayRenderer:
     def forget(self) -> None:
         """The scene was cleared (a new image): its items are gone, so forget them."""
         self._items.clear()
-        self._labels.clear()
+        self.graph_labels.forget()
 
     def redraw(
             self,
@@ -261,7 +221,7 @@ class OverlayRenderer:
             if it.scene() is not None:
                 self.scene.removeItem(it)
         self._items.clear()
-        self._labels.clear()
+        self.graph_labels.clear(image)
 
         if image is None or doc.axes is None:
             return
@@ -304,7 +264,7 @@ class OverlayRenderer:
                     self._draw_ac_load_line(plate_V)
 
         for free in doc.free_labels:
-            self._draw_label(Label(
+            self.graph_labels.draw(Label(
                     text=free.text,
                     color=TEXT_LABEL_COLOR,
                     # (a free label starts at a fixed place, whatever its size)
@@ -406,7 +366,7 @@ class OverlayRenderer:
             return ImagePoint(x=cx - br.center().x(), y=cy - br.center().y())
 
         a = self._axes()
-        self._draw_label(
+        self.graph_labels.draw(
                 label=Label(text=text, color=TEXT_LABEL_COLOR, place=place, group=Section.AXES, adjustment=adjustment),
                 angle=angle)
 
@@ -445,46 +405,6 @@ class OverlayRenderer:
             z=Z_LIMIT,
             make_child=make_child,
             pen=dashed_cosmetic_pen(color=LIMIT_COLOR, width=LIMIT_WIDTH, dash=EVEN_DASH))
-
-    def _add_background(self, item: QGraphicsSimpleTextItem, placement: Placement) -> None:
-        """Put the background (none for a transparent one) and the border, if the label has one, behind a label's
-        text: a rectangle a little larger than the text, a child of the text so that it moves and turns with it. The
-        border is as wide as the text is tall times LABEL_BORDER_FRACTION (image pixels, so it zooms like the text)."""
-        color = LABEL_BACKGROUND_COLORS.get(placement.background)
-        if color is None and not placement.border:
-            return
-
-        font_px = self._font_px()
-        pad = font_px * LABEL_BACKGROUND_PAD
-        rect = QGraphicsRectItem(item.boundingRect().adjusted(-pad, -pad, pad, pad), item)
-        if placement.border:
-            rect.setPen(QPen(LABEL_BORDER_COLOR, max(LABEL_BORDER_LEAST, font_px * LABEL_BORDER_FRACTION)))
-        else:
-            rect.setPen(QPen(Qt.PenStyle.NoPen))
-        rect.setBrush(QBrush(color) if color is not None else QBrush(Qt.BrushStyle.NoBrush))
-        rect.setFlag(QGraphicsItem.GraphicsItemFlag.ItemStacksBehindParent, True)
-
-    def _draw_label(
-            self,
-            label: Label,
-            angle: float | None = None) -> None:  # given: an axis title, turned about its middle
-        """Add a label's text at its default place moved by its offset, with its background, and remember it (for
-        label_at). Labels are not clipped to the axes rectangle. One that is not turned is kept on the image."""
-        item = self._overlay_text(text=label.text, color=label.color)
-        br = item.boundingRect()
-        default = label.place(br)
-        placement = label.adjustment.placement
-        x, y = default.moved(vector=placement.offset)
-        if angle is None:
-            size = self._image_size()
-            x, y = max(0.0, min(x, size.width - br.width())), max(0.0, min(y, size.height - br.height()))
-        else:
-            item.setTransformOriginPoint(br.center())
-            item.setRotation(angle)
-
-        item.setPos(x, y)
-        self._add_background(item=item, placement=placement)
-        self._labels.append(DrawnLabel(label=label, item=item, default=default))
 
     def _draw_ticks(
             self,
@@ -576,7 +496,7 @@ class OverlayRenderer:
         lift = self._label_lift(d)
         if not ll.is_constant_current():
             # just above and to the right of the midpoint of the visible part of the line
-            self._draw_label(Label(
+            self.graph_labels.draw(Label(
                     text=resistor_tag(ll),
                     color=DC_LOAD_COLOR,
                     place=lambda br: ImagePoint(
@@ -586,7 +506,7 @@ class OverlayRenderer:
                     adjustment=ll.label.adjustment))
         else:
             # above the right-hand end of the line
-            self._draw_label(Label(
+            self.graph_labels.draw(Label(
                     text=STR.LOAD_LINE_TAG_CURRENT.format(current=STR.milliamps(ll.current_mA)),
                     color=DC_LOAD_COLOR,
                     place=lambda br: ImagePoint(
@@ -624,7 +544,7 @@ class OverlayRenderer:
 
         q2 = max((p1.x(), p1.y()), (p2.x(), p2.y()))  # (the right-hand end)
         pad = self._font_px() * 0.3
-        self._draw_label(Label(
+        self.graph_labels.draw(Label(
                 text=STR.AC_LOAD_TAG.format(rac=STR.kilohms(rac)),
                 color=AC_LOAD_COLOR,
                 place=lambda br: ImagePoint(x=q2[0] - br.width() - pad, y=q2[1] - pad - br.height()),
@@ -891,7 +811,7 @@ class OverlayRenderer:
         `position(br, pad)` is the label's top-left corner, given its bounding rectangle and the gap to keep from the
         limit (image pixels)."""
         pad = self._font_px() * 0.3
-        self._draw_label(Label(
+        self.graph_labels.draw(Label(
                 text=text,
                 color=LIMIT_COLOR,
                 place=lambda br: position(br, pad),
@@ -939,26 +859,3 @@ class OverlayRenderer:
                     text=STR.LIMIT_TAG_CURRENT.format(ma=STR.milliamps(ma)),
                     position=lambda br, pad: ImagePoint(x=q1[0] + pad, y=q1[1] - pad - br.height()),
                     display=display)
-
-    def label_pad(self) -> float:
-        """How far the background of a label reaches beyond its text (image pixels)."""
-        return self._font_px() * LABEL_BACKGROUND_PAD
-
-    def label_at(self, scene_point: ImagePoint) -> Label | None:
-        """The label drawn at this scene position (x, y), if any (the one on top if they overlap); a little
-        margin around the text counts, as far as the background reaches."""
-        pad = self.label_pad()  # RI#22
-        point = qpointf(scene_point)
-        for drawn in reversed(self._labels):
-            if drawn.item.boundingRect().adjusted(-pad, -pad, pad, pad).contains(drawn.item.mapFromScene(point)):
-                return drawn.label
-
-        return None
-
-    def drawn_label(self, adjustment: LabelAdjustment) -> DrawnLabel | None:
-        """The drawn label that has this adjustment, or None if it is not drawn."""
-        for drawn in self._labels:
-            if drawn.label.adjustment is adjustment:
-                return drawn
-
-        return None

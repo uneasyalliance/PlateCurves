@@ -28,6 +28,7 @@ from qt_stubs import FakeImage  # noqa: F401  (installs the fake PySide6)
 
 from helpers import Checks, limits
 
+from pcg.ui.graph_labels import GraphLabels
 from pcg.core.aliases import ImagePoint, ViewportPoint
 from pcg.core.graph_type import GraphType
 from pcg import strings as STR
@@ -226,7 +227,8 @@ def make(doc_):
             focus_view=lambda: None, viewport_point_of_global=lambda pos: ViewportPoint(*pos), scene_point_of_global=lambda pos: ImagePoint(*pos)))
     h.view.focus_view = lambda: setattr(h, "focused", h.focused + 1)
     h.image = FakeImage(450, 450)
-    h.overlay = types.SimpleNamespace(label_at=lambda pt: None)
+    h.graph_labels = GraphLabels(scene=None, host=h)
+    h.graph_labels.label_at = lambda pt: None
 
     def redraw():
         h.redraws += 1

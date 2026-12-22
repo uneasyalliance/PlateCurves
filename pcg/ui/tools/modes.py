@@ -32,19 +32,17 @@ The host is the main window. The modes use its attributes doc, image, view and s
 set_modified(modified) and commit(message=)."""
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, NamedTuple
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 
 from ...core.activity import Activity, AllowedOperations, allowed_operations
 from ...core.axis_calibration import AXIS_POINT_NAMES, AxisPoint
 from ...core.constants import DEFAULT_GRID_CURRENT_V
 from .axis_tool import AxisTool
-from ..dialogs import NumberField, ask_anyway, ask_optional_numbers, ask_text, show_notice
-from ...core.display import Background, LabelAdjustment
+from ..dialogs import NumberField, ask_anyway, ask_optional_numbers, show_notice
 from ...core.filekinds import GRAPH_FILE
-from ...core.free_label import FreeLabel
 from ...core.electrical_limits import ELECTRICAL_LIMITS, ElectricalLimit
 from ... import strings as STR
 from ...core import operating_params
@@ -54,7 +52,8 @@ from .grid_tool import GridTool, TangentHit
 from ...core.tangent_line import LineKind
 from ...presentation.visibility_items import Section
 from .visibility_tool import VisibilityTool
-from ..overlay import Label
+from ..graph_labels import Label
+from ..menu_entry import MenuEntry
 from ...calc.limit_geometry import nearest_limit, on_axes
 from .load_line_tool import LoadLineTool
 from ...core.mode_id import ModeId
@@ -70,16 +69,6 @@ def _box_text(value: float | None) -> str:
         return ""
 
     return STR.exact(value)
-
-
-class MenuEntry(NamedTuple):
-    """One item of a menu built from the modes' answers (the Graph menu and the right-click menus)."""
-
-    text: str
-    slot: Callable | None  # None for an item that opens a submenu
-    enabled: bool = True
-    checked: bool | None = None  # None = not a checkable item
-    items: tuple[MenuEntry | None, ...] = ()  # the submenu (MenuEntry, None for a separator)
 
 
 @dataclass(frozen=True)
@@ -241,9 +230,6 @@ class EmptyMode:
         pass
 
     def remove_limit(self, limit: ElectricalLimit) -> None:
-        pass
-
-    def set_all_label_backgrounds(self, background: Background) -> None:
         pass
 
     def draw_resistor_load_line(self) -> None:
@@ -455,23 +441,11 @@ class GraphMode(EmptyMode):
         limit_entries = [MenuEntry(STR.LIMITS_EDIT, self.edit_limits, enabled=d.axes is not None)]
         groups.append(limit_entries)
         if d.axes is not None:
-            label_entries = [self._label_backgrounds_entry()]
+            label_entries = [self.host.graph_labels.all_backgrounds_entry()]
             if add_label is not None:
                 label_entries.insert(0, add_label)
             groups.append(label_entries)
         return [entry for group in groups for entry in group]
-
-    def _background_entry(self, background: Background) -> MenuEntry:
-        return MenuEntry(
-                STR.background_name(value=background.value, capital=True),
-                lambda: self.set_all_label_backgrounds(background))
-
-    def _label_backgrounds_entry(self) -> MenuEntry:
-        """The Graph menu item with the submenu that gives every label the same background."""
-        return MenuEntry(
-                STR.LABELS_ALL_BACKGROUNDS,
-                None,
-                items=tuple(self._background_entry(background) for background in Background))
 
     def can_edit_labels(self) -> bool:
         return self.allowed_operations().context_menu
@@ -552,9 +526,9 @@ class GraphMode(EmptyMode):
         if self.load_lines.on_operating_point(here):  # (the operating point comes before everything else)
             return self._operating_point_entries(here=here, global_pos=global_pos)
 
-        label = host.overlay.label_at(host.view.scene_point_of_global(global_pos))
+        label = host.graph_labels.label_at(host.view.scene_point_of_global(global_pos))
         if label is not None:
-            return self.label_menu_entries(label=label, global_pos=global_pos)
+            return self._label_entries(label=label, global_pos=global_pos)
 
         entries = self._element_menu_entries(global_pos)
         if entries is not None:
@@ -564,7 +538,7 @@ class GraphMode(EmptyMode):
             return self.graph_menu_entries()
 
         at = host.view.scene_point_of_global(global_pos)
-        add_label = MenuEntry(STR.LABEL_ADD, lambda: self.add_label(at))
+        add_label = host.graph_labels.add_entry(at)
         if on_axes(
                 doc=host.doc,
                 to_viewport=host.view.viewport_point,
@@ -572,7 +546,7 @@ class GraphMode(EmptyMode):
                 tolerance=NEAR_LIMIT_PIXELS):
             return [self._visibility_entry(section=Section.AXES, global_pos=global_pos),
                     add_label,
-                    self._label_backgrounds_entry()]
+                    host.graph_labels.all_backgrounds_entry()]
 
         limit = self._limit_at(global_pos)
         if limit is not None:
@@ -580,39 +554,14 @@ class GraphMode(EmptyMode):
 
         return self.graph_menu_entries(add_label=add_label)
 
-    def label_menu_entries(self, label: Label, global_pos: GlobalPoint) -> list[MenuEntry | None]:
-        """The menu of a label: edit its text or remove it (a label of the user's own), choose its background and
-        border, and (not for the user's own labels) "Visibility..." for the group it belongs to."""
-        entries: list[MenuEntry | None] = []
-        adjustment = label.adjustment
-        free = next((free for free in self.host.doc.free_labels if free.adjustment is adjustment), None)
-        if free is not None:
-            entries.append(MenuEntry(STR.LABEL_EDIT_TEXT, lambda: self.edit_label_text(free)))
-            entries.append(MenuEntry(STR.LABEL_REMOVE, lambda: self.delete_label(free)))
-        entries.append(
-                MenuEntry(
-                        STR.LABEL_BACKGROUND,
-                        None,
-                        items=self._label_background_entries(adjustment)))
-        entries.append(
-                MenuEntry(
-                        STR.LABEL_BORDER,
-                        lambda: self.toggle_label_border(adjustment),
-                        checked=adjustment.placement.border))
+    def _label_entries(self, label: Label, global_pos: GlobalPoint) -> list[MenuEntry | None]:
+        """The right-click menu of a label: its own items, and (not for the user's own labels) "Visibility..." for
+        the group it belongs to."""
+        entries = self.host.graph_labels.menu_entries(label)
         if label.group is not None:
             entries.append(None)
             entries.append(self._visibility_entry(section=label.group, global_pos=global_pos))
         return entries
-
-    def _label_background_entries(self, adjustment: LabelAdjustment) -> tuple[MenuEntry, ...]:
-        """The background choices for one label, the current one checked."""
-        return tuple(self._label_background_entry(adjustment=adjustment, background=b) for b in Background)
-
-    def _label_background_entry(self, adjustment: LabelAdjustment, background: Background) -> MenuEntry:
-        return MenuEntry(
-                STR.background_name(value=background.value, capital=True),
-                lambda: self.set_label_background(adjustment=adjustment, background=background),
-                checked=background is adjustment.placement.background)
 
     def limit_menu_entries(self, limit: ElectricalLimit, global_pos: GlobalPoint) -> list[MenuEntry | None]:
         """The menu of a limit curve / line: remove it, and "Visibility..." for the limits."""
@@ -701,64 +650,6 @@ class GraphMode(EmptyMode):
 
         limit.remove(host.doc)
         host.commit(message=STR.LIMIT_MSG_REMOVED.format(description=limit.description))
-
-    def add_label(self, at: ImagePoint) -> None:
-        """Add a label of the user's own, starting at this place on the image (the text is asked for)."""
-        host = self.host
-        if host.doc.axes is None or not self.allowed_operations().context_menu:
-            return
-
-        text = ask_text(parent=host, title=STR.LABEL_NAME_FREE, prompt=STR.LABEL_TEXT_PROMPT)
-        if text is None:
-            return
-
-        host.doc.free_labels.append(FreeLabel(text=text, x_px=at.x, y_px=at.y))
-        host.commit()
-
-    def edit_label_text(self, label: FreeLabel) -> None:
-        """Change the text of one of the user's own labels."""
-        host = self.host
-        text = ask_text(
-                parent=host,
-                title=STR.LABEL_NAME_FREE,
-                prompt=STR.LABEL_TEXT_PROMPT,
-                text=label.text)
-        if text is None or text == label.text:
-            return
-
-        label.text = text
-        host.commit()
-
-    def delete_label(self, label: FreeLabel) -> None:
-        """Remove one of the user's own labels."""
-        host = self.host
-        if label not in host.doc.free_labels:
-            return
-
-        host.doc.free_labels.remove(label)
-        host.commit()
-
-    def set_label_background(self, adjustment: LabelAdjustment, background: Background) -> None:
-        """Choose the background of one label."""
-        if adjustment.placement.background is background:
-            return
-
-        adjustment.placement = adjustment.placement.with_background(background)
-        self.host.commit()
-
-    def toggle_label_border(self, adjustment: LabelAdjustment) -> None:
-        """Turn the border of one label on or off."""
-        adjustment.placement = replace(adjustment.placement, border=not adjustment.placement.border)
-        self.host.commit()
-
-    def set_all_label_backgrounds(self, background: Background) -> None:
-        """Give every label the same background."""
-        host = self.host
-        if host.doc.axes is None:
-            return
-
-        if host.doc.set_label_backgrounds(background):
-            host.commit()
 
     def draw_resistor_load_line(self) -> None:
         if self.allowed_operations().draw_load_line:

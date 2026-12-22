@@ -30,6 +30,7 @@ from qt_stubs import MSGS, FakeImage, QFileDialog, QMessageBox
 
 from helpers import limits
 
+from pcg.ui.graph_labels import GraphLabels
 from pcg.core.graph_type import GraphType
 from pcg import strings as STR
 import pcg.ui.files as files
@@ -40,7 +41,8 @@ from pcg.core.document import Document, file_sha256
 from pcg.core.electrical_limits import POWER
 from pcg.core.filekinds import GRAPH_FILE, TEMPLATE_FILE
 from pcg.core.load_line_model import GridTangent, LoadLine
-from pcg.ui.tools.modes import MenuEntry, MenuState, mode_for
+from pcg.ui.menu_entry import MenuEntry
+from pcg.ui.tools.modes import MenuState, mode_for
 from pcg.core.mode_id import ModeId
 
 Btn = QMessageBox.StandardButton
@@ -313,6 +315,7 @@ def present(mode_id, axes=None, can_save=True, axes_visible=True, **doc_kw):
     shown = dict(lines_visible=axes_visible, numbers_visible=axes_visible, titles_visible=axes_visible)
     doc = Document(axes=replace(cal, **shown) if axes else None, **doc_kw)
     host = types.SimpleNamespace(doc=doc, image=object(), view=None, scene=None)
+    host.graph_labels = GraphLabels(scene=None, host=host)
     mode = mode_for(mode_id, host)
     m.update(menu_state=mode.menu_state(), graph_entries=mode.graph_menu_entries(), can_save=can_save, can_save_as=True)
     return [mm.name for mm in bar.menus]

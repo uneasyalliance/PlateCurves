@@ -79,6 +79,7 @@ from .tools.modes import EmptyMode, mode_for
 from .menus import AppMenus, add_entries, qt_key_sequence
 from .overlay import OverlayRenderer
 from .recent import RecentFiles
+from .graph_labels import GraphLabels
 from .grid_panel import GridTangentPanel
 from .side_panel import SIDE_PANEL_WIDTH, SidePanel, with_side_panel
 from .qt_points import qpoint_of
@@ -134,7 +135,8 @@ class MainWindow(QMainWindow):
         self.warning_label = QLabel()  # at the right of the status bar: what is outside a limit, in red
         self.warning_label.setStyleSheet(warning_style(self))  # RI#38
         self.statusBar().addPermanentWidget(self.warning_label)
-        self.overlay = OverlayRenderer(self.scene)  # draws axes, load line and max power curve
+        self.graph_labels = GraphLabels(scene=self.scene, host=self)
+        self.overlay = OverlayRenderer(scene=self.scene, graph_labels=self.graph_labels)  # draws the graph
         self.label_drag = LabelDrag(self)  # moving a label by press-and-hold, then drag
         self.view.label_drag = self.label_drag
         self.operating_drag = OperatingDrag(self)  # moving the operating point by press-and-hold on its dot

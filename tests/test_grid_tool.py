@@ -28,6 +28,7 @@ from qt_stubs import PF, FakeImage  # noqa: F401  (installs the fake PySide6)
 
 from helpers import Checks, DC_GRID_ADD, DC_GRID_MARK
 
+from pcg.ui.graph_labels import GraphLabels
 from pcg.core.aliases import DataPoint, GlobalPoint, ImagePoint, ViewportPoint, ViewportSize, ViewportVector
 from pcg import strings as STR
 from pcg.calc.grid_geometry import tangent_direction, tangent_length
@@ -111,7 +112,8 @@ def make(points=(), labels_shown=True, operating=None):
         animate_to=lambda x, y, bounds, magnification: h.log.append(("zoom", round(x, 1), round(y, 1), magnification)))
     h.label_under = None
     h.center_view_on = lambda pt: h.log.append(("center", round(pt[0], 1), round(pt[1], 1)))
-    h.overlay = types.SimpleNamespace(label_at=lambda pt: h.label_under)
+    h.graph_labels = GraphLabels(scene=None, host=h)
+    h.graph_labels.label_at = lambda pt: h.label_under
     h.show_status_message = h.status.append
     h.show_prompt = lambda text: h.log.append(("prompt", text))
     h.clear_prompt = lambda: h.log.append(("prompt", ""))

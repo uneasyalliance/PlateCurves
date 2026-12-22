@@ -27,9 +27,9 @@ there. Esc cancels (the label goes back). A press that is released early, or tha
 up, does nothing at all.
 
 `LabelDrag(host)`: the host is the main window; it provides `doc`, `image`, `scene`, `view`
-(`set_moving_label(on)`, `is_animating()`), `overlay` (`label_at(point)`, `drawn_label(adjustment)`), `mode`
-(`can_edit_labels()`), `commit(message=)`, `redraw_overlays()`. The view forwards the left button presses, moves and
-releases, as scene and viewport positions (x, y); each method answers True if the event was used."""
+(`set_moving_label(on)`, `is_animating()`), `graph_labels` (`label_at(point)`, `drawn_label(adjustment)`, `pad()`),
+`mode` (`can_edit_labels()`), `commit(message=)`, `redraw_overlays()`. The view forwards the left button presses,
+moves and releases, as scene and viewport positions (x, y); each method answers True if the event was used."""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -109,7 +109,7 @@ class LabelDrag:
         if host.image is None or host.view.is_animating() or not host.mode.can_edit_labels():
             return False
 
-        label = host.overlay.label_at(scene_pt)
+        label = host.graph_labels.label_at(scene_pt)
         if label is None:
             return False
 
@@ -175,7 +175,7 @@ class LabelDrag:
         if self.state is not DragState.PENDING or self._adjustment is None:
             return
 
-        found = self.host.overlay.drawn_label(self._adjustment)
+        found = self.host.graph_labels.drawn_label(self._adjustment)
         if found is None:
             self._end()
             return
@@ -201,7 +201,7 @@ class LabelDrag:
     def _outline_rect(self, dx: float, dy: float) -> QRectF:
         """The outline around the label, moved by (dx, dy): a little beyond the text, as far as the background."""
         bounds = self._bounds
-        pad = self.host.overlay.label_pad()
+        pad = self.host.graph_labels.pad()
         return QRectF(
                 bounds.left + dx - pad,
                 bounds.top + dy - pad,

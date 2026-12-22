@@ -171,7 +171,9 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   `help_text` (`HelpRow`, `HelpHeading`: the help popups' rows), `dialogs` (`NumberField(label, text, optional)`: an empty optional box counts as 0; `ask_numbers` (with an optional `note`), `ask_optional_numbers`, `ask_one_of`, `ask_choice` (radio buttons, none chosen at first, with an optional number box for one option: the graph type and a pentode's screen grid voltage at import), and their shared pieces `new_popup` (its note wraps when a line is wider than `NOTE_CHARS` = 60 characters: `note_label`), `add_footer`, `number_in`, `accepted_number`, `number_boxes` (a `NumberBox` is a field with its text edit; `ask_one_of` has `OneOfBox`; `LinkedBoxesState` is which box is being edited in it and in the level popup); `ask_anyway`, `place_popup`, `show_help_table`), `info_icon` (`InfoIcon`, `InfoPopup`: the readout's info icons), `qt_points` (`qpointf`, `image_point_of`, `viewport_point_of`, `image_rect_of`, `global_point_of`, `global_rect_of`, `qpoint_of`, `image_size_of`: Qt's points and rectangles from the frame types and back), `graph_view` (`GraphView`,
   input handling, zoom limits), `view_animation` (`ViewAnimator`: the automatic zoom / pan), `recent`
   (`RecentFiles`), `files` (reading/writing images, templates, graphs, with message boxes parented on `parent`).
-- Parts of the window: `overlay` (`OverlayRenderer`: axes, electrical limits, load line drawing),
+- Parts of the window: `overlay` (`OverlayRenderer`: axes, electrical limits, load line drawing), `graph_labels`
+  (`GraphLabels`: the labels the user can change: drawing them, finding the one under the pointer, their commands and menu
+  entries; `Label`), `menu_entry` (`MenuEntry`, one menu item as plain data),
   `axis_tool` (everything about axis points: `AxisTool` is the facade the window uses and owns Edit and the hover
   circle; `DefineAxesTool` and `SelectNewTool` are the two picking tools, one active at a time; `TempItems` owns the
   markers and guide lines in the scene), `load_line_tool` (`LoadLineTool`: draw / clear the DC load line, `near` =
@@ -205,7 +207,7 @@ is changed by removing it and adding it again, so there are no replace or edit-i
 
 Host pattern: `AxisTool(view, scene, host)` calls back the host (MainWindow) through `doc, image,
 image_item, show_status_message, show_prompt, clear_prompt, commit, redraw_overlays, animate_to_fit`; `LoadLineTool(host)` through
-`doc, commit` (the host is also the dialog parent); the modes use `doc, image, view, scene,
+`doc, commit` (the host is also the dialog parent); `GraphLabels(scene, host)` through `doc, commit, mode`; the modes use `doc, image, view, scene,
 set_modified, commit`; `AppMenus(window)` calls window methods;
 `OverlayRenderer.redraw(doc, image, axes_forced)`.
 

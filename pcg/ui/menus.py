@@ -32,7 +32,8 @@ from PySide6.QtWidgets import QMenu, QWidget
 
 from .. import strings as STR
 from ..core.filekinds import OPEN_KINDS
-from .tools.modes import MenuEntry, MenuState
+from .menu_entry import MenuEntry
+from .tools.modes import MenuState
 from ..presentation.window_names import window_item_texts
 from ..core.shortcuts import (
         SC_CLOSE,
@@ -80,7 +81,7 @@ def add_action(
 
 
 def add_entries(parent: QWidget, menu: QMenu, entries: Iterable[MenuEntry | None]) -> None:
-    """Fill `menu` with modes.MenuEntry items (None = separator); a checkable item shows its state."""
+    """Fill `menu` with MenuEntry items (None = separator); a checkable item shows its state."""
     for entry in entries:
         if entry is None:
             menu.addSeparator()
