@@ -73,7 +73,7 @@
     tangents; Rk = -Ec / Ib by solving it per tangent segment (Rk rises steadily along the line, so there is one
     answer). Only the part between the outermost tangents is covered (their own values included); nothing is
     extrapolated.
-  - Dragging: press and hold (`HOLD_MS`, like a label) on the dot, then drag it along the line (`OperatingDrag` in
+  - Dragging: press and hold (`HOLD_MS` in `hold_drag.py`, like a label) on the dot, then drag it along the line (`OperatingDrag` in
     `operating_drag.py`; the view forwards the left button events through `view.operating_drag`, tried before the label
     drag; the move pointer shows when it is armed). While dragging `LoadLineTool.preview` holds the plate voltage, so the
     dot, the readout and the small-signal values follow; release commits (one change, nothing if it did not move), Esc
