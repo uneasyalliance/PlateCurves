@@ -21,7 +21,7 @@
 """A label the user entered on the graph, not attached to anything. No Qt.
 
 It has its text (several lines allowed), the place of its top-left corner on the image (image pixels), and the usual
-`LabelAdjustment` (the offset it has been dragged by, and its background). Being on the image and not on the axes,
+`LabelSettings` (the offset it has been dragged by, and its background). Being on the image and not on the axes,
 it stays where it was put.
 
 It is changed in place, and compared by identity (eq=False): two labels with the same text and place are still two
@@ -31,7 +31,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from .aliases import JsonDict
-from .display import LabelAdjustment
+from .display import LabelSettings
 
 
 @dataclass(eq=False)
@@ -39,13 +39,13 @@ class FreeLabel:
     text: str
     x_px: float
     y_px: float
-    adjustment: LabelAdjustment = field(default_factory=LabelAdjustment)
+    settings: LabelSettings = field(default_factory=LabelSettings)
 
     def to_dict(self) -> JsonDict:
         return {"text": self.text,
                 "x_px": self.x_px,
                 "y_px": self.y_px,
-                **self.adjustment.to_dict()}
+                **self.settings.to_dict()}
 
     @classmethod
     def from_dict(cls, data: JsonDict) -> FreeLabel:
@@ -54,4 +54,4 @@ class FreeLabel:
                 text=data["text"],
                 x_px=float(data["x_px"]),
                 y_px=float(data["y_px"]),
-                adjustment=LabelAdjustment.from_dict(data))
+                settings=LabelSettings.from_dict(data))

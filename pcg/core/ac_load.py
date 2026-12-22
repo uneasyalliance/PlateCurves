@@ -35,7 +35,7 @@ from dataclasses import dataclass, field
 from typing import NamedTuple
 
 from .aliases import JsonDict
-from .display import LabelAdjustment, LabeledElementVisibility, labeled_element_to_dict
+from .display import LabelSettings, LabeledElementVisibility, labeled_element_to_dict
 from .grid_rules import calculable, grid_ordered
 from .grid_tangent import GridTangent
 
@@ -49,7 +49,7 @@ class AcLoad:
     rl_kohm: float | None  # the load in parallel with Ra, through the coupling capacitor (None: no load)
     rk_bypassed: bool = True  # the cathode resistor (if there is one) is bypassed by a capacitor
     visibility: LabeledElementVisibility = LabeledElementVisibility.SHOWN
-    label_adjustment: LabelAdjustment = field(default_factory=LabelAdjustment)
+    label_settings: LabelSettings = field(default_factory=LabelSettings)
     grid_tangents: list[GridTangent] = field(default_factory=list)  # always by increasing plate voltage
     grid_tangents_visible: bool = True
     grid_labels_visible: bool = True  # the grid voltages are written next to the tangents
@@ -69,7 +69,7 @@ class AcLoad:
         if not self.rk_bypassed:  # (written only when not the default)
             data["rk_bypassed"] = False
 
-        data.update(labeled_element_to_dict(visibility=self.visibility, label_adjustment=self.label_adjustment))
+        data.update(labeled_element_to_dict(visibility=self.visibility, label_settings=self.label_settings))
         if self.grid_tangents:
             data["grid_tangents"] = [tangent.to_dict() for tangent in self.grid_tangents]
         if not self.grid_tangents_visible:
@@ -85,7 +85,7 @@ class AcLoad:
                 rl_kohm=None if data.get("rl_kohm") is None else float(data["rl_kohm"]),
                 rk_bypassed=bool(data.get("rk_bypassed", True)),
                 visibility=LabeledElementVisibility.from_dict(data),
-                label_adjustment=LabelAdjustment.from_dict(data.get("label")),
+                label_settings=LabelSettings.from_dict(data.get("label")),
                 grid_tangents=[GridTangent.from_dict(tangent) for tangent in data.get("grid_tangents") or []],
                 grid_tangents_visible=bool(data.get("grid_tangents_visible", True)),
                 grid_labels_visible=bool(data.get("grid_labels_visible", True)))

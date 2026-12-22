@@ -28,7 +28,7 @@ from enum import Enum
 
 from .. import strings as STR
 from .aliases import DataPoint, Directions, FramePoint, ImagePoint, ImageVector, JsonDict, Rect, assert_same_frame
-from .display import LabelAdjustment
+from .display import LabelSettings
 
 # Shortest allowed axis, as a fraction of the image width (X axis) or height (Y axis): short
 # reference distances make the calibration less accurate.
@@ -71,8 +71,8 @@ class AxisCalibration:
     lines_visible    False = the two axis lines (with their tick marks) are hidden
     numbers_visible  False = the tick numbers are hidden
     titles_visible   False = both axis titles are hidden
-    x_title_adjustment  where the X axis title (the units label) has been moved to, and its background
-    y_title_adjustment  the same for the Y axis title
+    x_title_settings  where the X axis title (the units label) has been moved to, and its background
+    y_title_settings  the same for the Y axis title
     """
 
     origin_x_px: float
@@ -87,18 +87,18 @@ class AxisCalibration:
     lines_visible: bool = True
     numbers_visible: bool = True
     titles_visible: bool = True
-    x_title_adjustment: LabelAdjustment = field(default_factory=LabelAdjustment)
-    y_title_adjustment: LabelAdjustment = field(default_factory=LabelAdjustment)
+    x_title_settings: LabelSettings = field(default_factory=LabelSettings)
+    y_title_settings: LabelSettings = field(default_factory=LabelSettings)
 
     def to_dict(self) -> JsonDict:
         """The saved form: the nine numbers, the three true / false settings when false, and the two titles'
-        adjustments. (The fields are named as the keys in the files.)"""
+        settings. (The fields are named as the keys in the files.)"""
         data: JsonDict = {name: getattr(self, name) for name in AXIS_FIELDS}
         for name in AXIS_VISIBLE_FIELDS:  # (written only when hidden)
             if not getattr(self, name):
                 data[name] = False
-        data["x_title"] = self.x_title_adjustment.to_dict()
-        data["y_title"] = self.y_title_adjustment.to_dict()
+        data["x_title"] = self.x_title_settings.to_dict()
+        data["y_title"] = self.y_title_settings.to_dict()
         return data
 
     @classmethod
@@ -109,8 +109,8 @@ class AxisCalibration:
                 lines_visible=data.get("lines_visible", True),
                 numbers_visible=data.get("numbers_visible", True),
                 titles_visible=data.get("titles_visible", True),
-                x_title_adjustment=LabelAdjustment.from_dict(data.get("x_title")),
-                y_title_adjustment=LabelAdjustment.from_dict(data.get("y_title")))
+                x_title_settings=LabelSettings.from_dict(data.get("x_title")),
+                y_title_settings=LabelSettings.from_dict(data.get("y_title")))
 
     def validate(self) -> None:
         numbers = (

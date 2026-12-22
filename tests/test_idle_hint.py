@@ -35,7 +35,7 @@ line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
 check(idle_hint(Document(), image_open=False) == STR.HINT_NO_FILE, "nothing open")
 check(idle_hint(Document(), image_open=True) == STR.HINT_NO_AXES, "an image, no axes")
 check(idle_hint(Document(axes=cal), image_open=True) == STR.HINT_AXES, "axes, no load line")
-check(idle_hint(Document(axes=cal, limits=limits(power=12.5)), image_open=True) == STR.HINT_AXES_LIMITED,
+check(idle_hint(Document(axes=cal, electrical_limits=limits(power=12.5)), image_open=True) == STR.HINT_AXES_LIMITED,
       "axes and a limit, no load line: the limits are not suggested again")
 check("limits" not in STR.HINT_AXES_LIMITED and STR.HINT_AXES_LIMITED != STR.HINT_AXES, "its own hint")
 check(idle_hint(Document(axes=cal, load_line=line), image_open=True) == STR.HINT_LOAD_LINE, "a load line")

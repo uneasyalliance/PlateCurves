@@ -93,7 +93,7 @@ print("images: ok")
 
 # ================================================================ writing and the save dialog
 d = Document(image_path=png, image_sha256=file_sha256(png), graph_type=GraphType.TRIODE,
-    axes=cal, limits=limits(power=3.0))
+    axes=cal, electrical_limits=limits(power=3.0))
 out = os.path.join(tmp, "a.pcg_tmpl")
 assert files.write_document(parent=None, doc=d, kind=TEMPLATE_FILE, path=out) is True
 assert json.load(open(out)) == d.to_dict(TEMPLATE_FILE)
@@ -107,7 +107,7 @@ os.chmod(out, 0o640)
 assert files.write_document(parent=None, doc=d, kind=TEMPLATE_FILE, path=out) is True
 assert os.stat(out).st_mode & 0o777 == 0o640
 before = open(out).read()
-broken = Document(image_path=png, image_sha256=file_sha256(png), axes=cal, limits=limits(power=float("inf")))
+broken = Document(image_path=png, image_sha256=file_sha256(png), axes=cal, electrical_limits=limits(power=float("inf")))
 MSGS.clear()
 assert files.write_document(parent=None, doc=broken, kind=TEMPLATE_FILE, path=out) is False  # RI#1: no Infinity
 assert last_msg()[0] == STR.SAVE_FAILED_TITLE and open(out).read() == before
@@ -340,7 +340,7 @@ assert graph_texts() == [STR.AXES_DEFINE, STR.LIMITS_EDIT]
 assert [e.enabled for e in m._graph_menu.entries if e] == [True, False]
 assert m._load_line_menu.act.enabled is False and m._load_line_menu.act.visible is False
 assert m._draw_off_act.visible is True
-present(ModeId.GRAPH, axes=True, limits=limits(power=2.0, hidden=("power",)))
+present(ModeId.GRAPH, axes=True, electrical_limits=limits(power=2.0, hidden=("power",)))
 assert graph_texts() == [STR.VISIBILITY_MENU, STR.LIMITS_EDIT, STR.LABELS_ALL_BACKGROUNDS]
 assert m._graph_menu.entries[1].enabled is True  # Electrical limits...
 assert m._load_line_menu.act.enabled and m._load_line_menu.act.visible and m._draw_off_act.visible is False

@@ -146,12 +146,12 @@ entry = [e for e in make_host(S.GRAPH).mode.graph_menu_entries() if e and e.text
 assert entry.text == STR.LABELS_ALL_BACKGROUNDS and entry.slot is None and entry.enabled
 assert [e.text for e in entry.items] == [STR.BACKGROUND_OPAQUE, STR.BACKGROUND_TRANSLUCENT,
         STR.BACKGROUND_TRANSPARENT]
-h = make_host(S.GRAPH, limits=limits(power=2.0))
+h = make_host(S.GRAPH, electrical_limits=limits(power=2.0))
 h.show_status_message = lambda text: None
 sub_entries = [e for e in h.mode.graph_menu_entries() if e and e.text == STR.LABELS_ALL_BACKGROUNDS][0].items
 sub_entries[0].slot()
-assert POWER.defined(h.doc).label_adjustment.background.value == "opaque"
-assert h.doc.axes.x_title_adjustment.background.value == "opaque"
+assert POWER.defined(h.doc).label_settings.background.value == "opaque"
+assert h.doc.axes.x_title_settings.background.value == "opaque"
 assert h.committed == [None], h.committed  # (no status message)
 sub_entries[0].slot()  # nothing to change: no edit
 assert len(h.committed) == 1
@@ -236,7 +236,7 @@ def texts(entries):
 
 
 assert make_host(S.EMPTY).mode.context_menu_entries(FAR) == []
-for kw in ({}, {"limits": limits(power=1.0, current=5.0, hidden=("current",)), "axes_visible": False},
+for kw in ({}, {"electrical_limits": limits(power=1.0, current=5.0, hidden=("current",)), "axes_visible": False},
            {"axes": None}):  # the general menu is exactly the Graph menu: same items, same state
     h = make_host(**kw)
     general = [e and (e.text, e.enabled, e.checked) for e in h.mode.context_menu_entries(INSIDE)]
@@ -247,7 +247,7 @@ for kw in ({}, {"limits": limits(power=1.0, current=5.0, hidden=("current",)), "
 assert texts(make_host(S.GRAPH, axes=None).mode.context_menu_entries(FAR))[0] == STR.AXES_DEFINE
 GENERAL = texts(make_host(S.GRAPH).mode.graph_menu_entries())
 # on an axis point: only the commands for that point, none of the general ones
-h = make_host(limits=limits(power=1.0))
+h = make_host(electrical_limits=limits(power=1.0))
 h.mode.axis_tool.axis_point_near = lambda pos: AxisPoint.X
 name = AXIS_POINT_NAMES[AxisPoint.X]
 assert texts(h.mode.context_menu_entries(FAR)) == [f"Edit {name}", f"Select new {name}", "--", STR.VISIBILITY_MENU]
@@ -318,15 +318,15 @@ def labeled(mode_id=S.GRAPH, **kw):
 
 
 # a label: choose its background (the checked one is the current background); "Visibility..." for its group
-h = labeled(limits=limits(power=2.0))
-h.label_under = label_of(h.doc.limits["power"].label_adjustment, Section.LIMITS)
+h = labeled(electrical_limits=limits(power=2.0))
+h.label_under = label_of(h.doc.electrical_limits["power"].label_settings, Section.LIMITS)
 entries = h.mode.context_menu_entries(FAR)  # the label wins over everything else under the pointer
 assert texts(entries) == [STR.LABEL_BACKGROUND, STR.LABEL_BORDER, "--", STR.VISIBILITY_MENU]
 background = entries[0]
 assert background.slot is None and [(e.text, e.checked) for e in background.items] == [
     (STR.BACKGROUND_OPAQUE, False), (STR.BACKGROUND_TRANSLUCENT, False), (STR.BACKGROUND_TRANSPARENT, True)]
 background.items[0].slot()
-assert POWER.defined(h.doc).label_adjustment.background is Background.OPAQUE
+assert POWER.defined(h.doc).label_settings.background is Background.OPAQUE
 assert h.committed == [None], h.committed
 background.items[0].slot()  # already: nothing changes
 assert len(h.committed) == 1
@@ -335,19 +335,19 @@ shown = []
 h.mode.visibility.start = lambda section=None, near=None: shown.append((section, near))
 entries[-1].slot()  # a limit label: the limits' popup, near the click
 assert shown == [(Section.LIMITS, FAR)], shown
-h.label_under = label_of(h.doc.axes.x_title_adjustment, Section.AXES)  # an axis title: the background, the border, and the axes' popup
+h.label_under = label_of(h.doc.axes.x_title_settings, Section.AXES)  # an axis title: the background, the border, and the axes' popup
 assert texts(h.mode.context_menu_entries(FAR)) == [STR.LABEL_BACKGROUND, STR.LABEL_BORDER, "--", STR.VISIBILITY_MENU]
 h.mode.context_menu_entries(FAR)[0].items[1].slot()
-assert h.doc.axes.x_title_adjustment.background is Background.TRANSLUCENT
+assert h.doc.axes.x_title_settings.background is Background.TRANSLUCENT
 assert h.committed[-1] is None
 h.mode.context_menu_entries(FAR)[-1].slot()
 assert shown[-1] == (Section.AXES, FAR), shown
 h = labeled()  # a label wins over an axis point too
-h.label_under = label_of(h.doc.axes.x_title_adjustment, Section.AXES)
+h.label_under = label_of(h.doc.axes.x_title_settings, Section.AXES)
 h.mode.axis_tool.axis_point_near = lambda pos: AxisPoint.X
 assert texts(h.mode.context_menu_entries(FAR)) == [STR.LABEL_BACKGROUND, STR.LABEL_BORDER, "--", STR.VISIBILITY_MENU]
 h = labeled(S.GRAPH)
-h.label_under = label_of(h.doc.axes.x_title_adjustment, Section.AXES)
+h.label_under = label_of(h.doc.axes.x_title_settings, Section.AXES)
 h.mode.axis_tool.picking = True
 assert h.mode.context_menu_entries(FAR) == []  # not while picking
 assert not h.mode.can_edit_labels()  # nor can a label be dragged then
@@ -356,15 +356,15 @@ assert h.mode.can_edit_labels()
 assert not make_host(S.EMPTY).mode.can_edit_labels()
 
 # Border: a checkable item, off to begin with; each change is one edit
-h = labeled(limits=limits(power=2.0))
-h.label_under = label_of(h.doc.limits["power"].label_adjustment, Section.LIMITS)
+h = labeled(electrical_limits=limits(power=2.0))
+h.label_under = label_of(h.doc.electrical_limits["power"].label_settings, Section.LIMITS)
 border = h.mode.context_menu_entries(FAR)[1]  # Border: a checkable item, off to begin with
 assert (border.text, border.checked, border.items) == (STR.LABEL_BORDER, False, ())
 border.slot()
-assert POWER.defined(h.doc).label_adjustment.border is True and h.committed == [None]
+assert POWER.defined(h.doc).label_settings.border is True and h.committed == [None]
 assert h.mode.context_menu_entries(FAR)[1].checked is True
 h.mode.context_menu_entries(FAR)[1].slot()
-assert POWER.defined(h.doc).label_adjustment.border is False
+assert POWER.defined(h.doc).label_settings.border is False
 assert len(h.committed) == 2
 
 # the load line's label: its menu has "Visibility..." for the DC load line
@@ -372,7 +372,7 @@ line = LoadLine.constant_current(current_mA=50.0)
 h = labeled(load_line=line)
 shown = []
 h.mode.visibility.start = lambda section=None, near=None: shown.append((section, near))
-h.label_under = label_of(line.label_adjustment, Section.DC)
+h.label_under = label_of(line.label_settings, Section.DC)
 entries = h.mode.context_menu_entries(FAR)
 assert texts(entries) == [STR.LABEL_BACKGROUND, STR.LABEL_BORDER, "--", STR.VISIBILITY_MENU]
 entries[-1].slot()
@@ -382,7 +382,7 @@ assert h.committed == []
 
 # limit curves and lines: the pointer on one gets its menu, after the labels, axis points, load line and axes
 volts_line = cal.to_image(DataPoint(x=200, y=0))  # the max voltage line is vertical here
-h = labeled(limits=limits(voltage=200.0, current=50.0))
+h = labeled(electrical_limits=limits(voltage=200.0, current=50.0))
 shown = []
 h.mode.visibility.start = lambda section=None, near=None: shown.append((section, near))
 on_voltage = (volts_line[0] + 2, 20.0)  # near the voltage line, away from the current line
@@ -398,23 +398,23 @@ h.mode.context_menu_entries(on_voltage)[0].slot()
 assert VOLTAGE.value(h.doc) is None and h.committed[-1] == "Max plate voltage line removed."
 VOLTAGE.define(h.doc, 200.0)
 # a hidden line isn't there to click
-h.doc.limits["voltage"] = replace(h.doc.limits["voltage"], visibility=LabeledElementVisibility.HIDDEN)
+h.doc.electrical_limits["voltage"] = replace(h.doc.electrical_limits["voltage"], visibility=LabeledElementVisibility.HIDDEN)
 assert texts(h.mode.context_menu_entries(on_voltage))[0] == STR.VISIBILITY_MENU
 # the load line wins over a limit line under the same pointer
-h = labeled(load_line=LoadLine.constant_current(current_mA=50.0), limits=limits(voltage=200.0))
+h = labeled(load_line=LoadLine.constant_current(current_mA=50.0), electrical_limits=limits(voltage=200.0))
 assert texts(h.mode.context_menu_entries((volts_line[0], on_line[1] + 1))) == ON_LINE_MENU
-h = labeled(S.GRAPH, limits=limits(voltage=200.0))
+h = labeled(S.GRAPH, electrical_limits=limits(voltage=200.0))
 assert texts(h.mode.context_menu_entries(on_voltage))[0] == limit_text("remove", "voltage")
 h.mode.axis_tool.axis_point_near = lambda pos: AxisPoint.X  # an axis point wins over a limit line
 assert texts(h.mode.context_menu_entries(on_voltage)) == [
     f"Edit {name}", f"Select new {name}", "--", STR.VISIBILITY_MENU]
 power_curve = cal.to_image(DataPoint(x=200, y=1000.0 * 5.0 / 200))  # the max power curve passes here
-h = labeled(limits=limits(power=5.0))
+h = labeled(electrical_limits=limits(power=5.0))
 assert texts(h.mode.context_menu_entries((power_curve[0], power_curve[1] + 2)))[0] == limit_text("remove", "power")
 
 # the axes: on an axis line or outside the plot rectangle (shown or not), above the limits and below the load lines
 AXES_MENU = [STR.VISIBILITY_MENU, STR.LABEL_ADD, STR.LABELS_ALL_BACKGROUNDS]
-h = labeled(limits=limits(voltage=200.0), axes_visible=False)
+h = labeled(electrical_limits=limits(voltage=200.0), axes_visible=False)
 on_both = (volts_line[0], cal.origin_y_px + 2)  # on the X axis line, where the limit line ends
 assert texts(h.mode.context_menu_entries(on_both)) == AXES_MENU
 assert texts(h.mode.context_menu_entries((cal.origin_x_px + 20, cal.origin_y_px + 30))) == AXES_MENU  # below the plot
@@ -514,7 +514,7 @@ def edit(reply, mode_id=S.GRAPH, anyway=True, grid_current=None, **kw):
 
 
 h, shown, asked = edit([12.5, None, None])
-assert POWER.value(h.doc) == 12.5 and h.doc.limits["power"].visibility.element_shown() and VOLTAGE.value(h.doc) is None
+assert POWER.value(h.doc) == 12.5 and h.doc.electrical_limits["power"].visibility.element_shown() and VOLTAGE.value(h.doc) is None
 assert h.committed == [STR.LIMIT_MSG_SET.format(description="Max plate dissipation curve", value=STR.watts(12.5))]
 GRID_FIELD = (STR.GRID_CURRENT_FIELD.format(unit=STR.UNIT_VOLT), "")
 assert shown[0]["title"] == STR.LIMITS_TITLE
@@ -529,15 +529,15 @@ assert h.committed == [" ".join([
 # the boxes start with what is defined; an unchanged value is left as it is (a hidden limit stays hidden); a changed
 # one is shown again; a cleared box removes the limit; one message tells all
 h, shown, asked = edit(
-    [2.0, 250.0, None], limits=limits(power=2.0, voltage=100.0, current=10.0, hidden=("power", "voltage")))
+    [2.0, 250.0, None], electrical_limits=limits(power=2.0, voltage=100.0, current=10.0, hidden=("power", "voltage")))
 assert shown[0]["fields"] == [
     (POWER.field_label, "2"), (VOLTAGE.field_label, "100"), (CURRENT.field_label, "10"), GRID_FIELD]
-assert POWER.value(h.doc) == 2.0 and not h.doc.limits["power"].visibility.element_shown(), "unchanged: untouched"
-assert VOLTAGE.value(h.doc) == 250.0 and h.doc.limits["voltage"].visibility.element_shown() and CURRENT.value(h.doc) is None
+assert POWER.value(h.doc) == 2.0 and not h.doc.electrical_limits["power"].visibility.element_shown(), "unchanged: untouched"
+assert VOLTAGE.value(h.doc) == 250.0 and h.doc.electrical_limits["voltage"].visibility.element_shown() and CURRENT.value(h.doc) is None
 assert h.committed == [" ".join([
     STR.LIMIT_MSG_SET.format(description="Max plate voltage line", value=STR.volts(250)),
     STR.LIMIT_MSG_REMOVED.format(description="Max plate current line")])], h.committed
-h, shown, asked = edit([2.0, 100.0, None], limits=limits(power=2.0, voltage=100.0))  # nothing changed: no edit
+h, shown, asked = edit([2.0, 100.0, None], electrical_limits=limits(power=2.0, voltage=100.0))  # nothing changed: no edit
 assert h.committed == [] and asked == []
 h, shown, asked = edit(None)  # cancelled
 assert POWER.value(h.doc) is None and h.committed == []
@@ -564,9 +564,9 @@ assert len(shown) == 2 and shown[1]["fields"] == [
 assert (VOLTAGE.value(h.doc), CURRENT.value(h.doc)) == (300.0, 60.0) and len(asked) == 1, "then fine"
 h, shown, asked = edit([off, None], anyway=False)  # Back, then cancelled: nothing is set
 assert VOLTAGE.value(h.doc) is None and CURRENT.value(h.doc) is None and h.committed == []
-h, shown, asked = edit([None, 401.0, None], limits=limits(voltage=401.0))  # an unchanged off-graph value: no question
+h, shown, asked = edit([None, 401.0, None], electrical_limits=limits(voltage=401.0))  # an unchanged off-graph value: no question
 assert asked == [] and h.committed == []
-h, shown, asked = edit([None, 100.0, 500.0], limits=limits(voltage=401.0, current=500.0))  # only the changed one
+h, shown, asked = edit([None, 100.0, 500.0], electrical_limits=limits(voltage=401.0, current=500.0))  # only the changed one
 assert asked == [] and VOLTAGE.value(h.doc) == 100.0 and h.committed == [
     STR.LIMIT_MSG_SET.format(description="Max plate voltage line", value=STR.volts(100))]
 
@@ -590,8 +590,8 @@ assert h4.committed == [" ".join([
     STR.GRID_CURRENT_MSG_SET.format(value=STR.volts(-2.0)),
     STR.LIMIT_MSG_SET.format(description="Max plate voltage line", value=STR.volts(150))])], h4.committed
 
-h = make_host(S.GRAPH, limits=limits(power=2.0, voltage=100.0))
-h.doc.limits["voltage"] = replace(h.doc.limits["voltage"], visibility=LabeledElementVisibility.HIDDEN)
+h = make_host(S.GRAPH, electrical_limits=limits(power=2.0, voltage=100.0))
+h.doc.electrical_limits["voltage"] = replace(h.doc.electrical_limits["voltage"], visibility=LabeledElementVisibility.HIDDEN)
 h.mode.remove_limit(VOLTAGE)
 assert VOLTAGE.value(h.doc) is None and h.committed[-1] == "Max plate voltage line removed."
 h.mode.remove_limit(CURRENT)  # not defined: nothing

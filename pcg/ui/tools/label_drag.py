@@ -27,7 +27,7 @@ there. Esc cancels (the label goes back). A press that is released early, or tha
 up, does nothing at all.
 
 `LabelDrag(host)`: the host is the main window; it provides `doc`, `image`, `scene`, `view`
-(`set_moving_label(on)`, `is_animating()`), `graph_labels` (`label_at(point)`, `drawn_label(adjustment)`, `pad()`),
+(`set_moving_label(on)`, `is_animating()`), `graph_labels` (`label_at(point)`, `drawn_label(settings)`, `pad()`),
 `mode` (`can_edit_labels()`), `commit(message=)`, `redraw_overlays()`. The view forwards the left button presses,
 moves and releases, as scene and viewport positions (x, y); each method answers True if the event was used."""
 from __future__ import annotations
@@ -41,7 +41,7 @@ from PySide6.QtGui import QPen
 from PySide6.QtWidgets import QApplication, QGraphicsRectItem, QGraphicsSimpleTextItem
 
 from ...core.aliases import ImagePoint, ImageVector, Rect, ViewportPoint
-from ...core.display import LabelAdjustment
+from ...core.display import LabelSettings
 from ..qt_points import image_point_of, image_rect_of
 from ..style import MARKER_COLOR, Z_MARKER, cosmetic_pen
 
@@ -84,7 +84,7 @@ class LabelDrag:
         self.state = DragState.IDLE
         self._drag_distance = drag_distance
         self._timer = make_timer(self._held)
-        self._adjustment: LabelAdjustment | None = None  # that of the label pressed on
+        self._settings: LabelSettings | None = None  # that of the label pressed on
         self._pressed_at = ImagePoint(x=0.0, y=0.0)  # scene position of the press
         self._pressed_in_viewport = ViewportPoint(x=0.0, y=0.0)
         self._item: QGraphicsSimpleTextItem | None = None  # the text item being moved
@@ -114,7 +114,7 @@ class LabelDrag:
             return False
 
         self.state = DragState.PENDING
-        self._adjustment = label.adjustment
+        self._settings = label.settings
         self._pressed_at, self._pressed_in_viewport = scene_pt, viewport_pt
         self._timer.start()
         return True
@@ -172,10 +172,10 @@ class LabelDrag:
     # ---- the steps
     def _held(self) -> None:
         """The hold time is up: outline the label (if it is still there) and show the move pointer."""
-        if self.state is not DragState.PENDING or self._adjustment is None:
+        if self.state is not DragState.PENDING or self._settings is None:
             return
 
-        found = self.host.graph_labels.drawn_label(self._adjustment)
+        found = self.host.graph_labels.drawn_label(self._settings)
         if found is None:
             self._end()
             return
@@ -224,15 +224,15 @@ class LabelDrag:
 
     def _finish(self) -> None:
         """The button was released after a drag: the label keeps its new place."""
-        adjustment = self._adjustment
+        settings = self._settings
         shift = self._shift
         offset = self._default.vector_to(self._start_pos.moved(vector=shift))
         self._end()
         host = self.host
-        if adjustment is None or shift == ImageVector(x=0.0, y=0.0):
+        if settings is None or shift == ImageVector(x=0.0, y=0.0):
             return
 
-        adjustment.offset = offset
+        settings.offset = offset
         host.commit()
 
     def _end(self) -> None:
@@ -243,5 +243,5 @@ class LabelDrag:
             self.host.scene.removeItem(outline)
             self.host.view.set_moving_label(False)
         self.state = DragState.IDLE
-        self._adjustment = None
+        self._settings = None
         self._item = None

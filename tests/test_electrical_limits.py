@@ -30,7 +30,7 @@ from pcg.core.aliases import ImageVector
 from pcg.core.graph_type import GraphType
 from pcg import strings as STR  # noqa: E402
 from pcg.core.axis_calibration import AxisCalibration as AC  # noqa: E402
-from pcg.core.display import Background, LabelAdjustment, LabeledElementVisibility
+from pcg.core.display import Background, LabelSettings, LabeledElementVisibility
 from pcg.core.document import Document  # noqa: E402
 from pcg.core.electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE, DefinedLimit  # noqa: E402
 from pcg.core.file_validation import validate_document  # noqa: E402
@@ -51,17 +51,17 @@ doc = Document()
 for limit in ELECTRICAL_LIMITS:
     assert limit.value(doc) is None
     limit.define(doc, 5.0)
-    assert limit.value(doc) == 5.0 and doc.limits[limit.key].visibility is LabeledElementVisibility.SHOWN
-    doc.limits[limit.key] = DefinedLimit(value=5.0, visibility=LabeledElementVisibility.HIDDEN)
+    assert limit.value(doc) == 5.0 and doc.electrical_limits[limit.key].visibility is LabeledElementVisibility.SHOWN
+    doc.electrical_limits[limit.key] = DefinedLimit(value=5.0, visibility=LabeledElementVisibility.HIDDEN)
     limit.define(doc, 7.0)  # replaces the value and shows the limit again
-    assert limit.value(doc) == 7.0 and doc.limits[limit.key].visibility is LabeledElementVisibility.SHOWN
+    assert limit.value(doc) == 7.0 and doc.electrical_limits[limit.key].visibility is LabeledElementVisibility.SHOWN
     limit.remove(doc)
-    assert limit.value(doc) is None and limit.key not in doc.limits
-# redefining a hidden limit shows it, and keeps the moved label's adjustment
-moved = LabelAdjustment(offset=ImageVector(5.0, -3.0), background=Background.OPAQUE)
-doc.limits["power"] = DefinedLimit(value=2.0, visibility=LabeledElementVisibility.HIDDEN, label_adjustment=moved)
+    assert limit.value(doc) is None and limit.key not in doc.electrical_limits
+# redefining a hidden limit shows it, and keeps the moved label's settings
+moved = LabelSettings(offset=ImageVector(5.0, -3.0), background=Background.OPAQUE)
+doc.electrical_limits["power"] = DefinedLimit(value=2.0, visibility=LabeledElementVisibility.HIDDEN, label_settings=moved)
 POWER.define(doc, 3.0)
-assert doc.limits["power"] == DefinedLimit(value=3.0, visibility=LabeledElementVisibility.SHOWN, label_adjustment=moved)
+assert doc.electrical_limits["power"] == DefinedLimit(value=3.0, visibility=LabeledElementVisibility.SHOWN, label_settings=moved)
 print("table: ok")
 
 # ---------------------------------------------------------------- completely off the graph?
@@ -92,9 +92,9 @@ print("off the graph: ok")
 # ---------------------------------------------------------------- files
 d = Document(
     image_path="g.png", image_sha256="x", graph_type=GraphType.TRIODE,
-        axes=a, limits=limits(power=2.0, voltage=250.0, current=60.0,
+        axes=a, electrical_limits=limits(power=2.0, voltage=250.0, current=60.0,
                                                                 hidden=("power", "current")))
-d.limits["voltage"] = DefinedLimit(value=250.0, visibility=LabeledElementVisibility.LABEL_HIDDEN, label_adjustment=moved)
+d.electrical_limits["voltage"] = DefinedLimit(value=250.0, visibility=LabeledElementVisibility.LABEL_HIDDEN, label_settings=moved)
 for kind in (TEMPLATE_FILE, GRAPH_FILE):
     data = d.to_dict(kind)
     assert data["max_power"] == {"value_W": 2.0, "visibility": "hidden",
@@ -106,14 +106,14 @@ for kind in (TEMPLATE_FILE, GRAPH_FILE):
     back = Document.from_dict(data, kind, "/x/file")
     for limit in ELECTRICAL_LIMITS:
         assert limit.defined(back) == limit.defined(d), limit.key
-    assert back.limits == d.limits
+    assert back.electrical_limits == d.electrical_limits
 old = {k: v for k, v in d.to_dict(TEMPLATE_FILE).items() if "voltage" not in k and "current" not in k}
 assert validate_document(old, TEMPLATE_FILE) == []  # a limit that is left out is not defined
 back = Document.from_dict(old, TEMPLATE_FILE, "/x/t.pcg_tmpl")
-assert list(back.limits) == ["power"] and back.limits["power"].value == 2.0
+assert list(back.electrical_limits) == ["power"] and back.electrical_limits["power"].value == 2.0
 bare = dict(d.to_dict(TEMPLATE_FILE), max_power={"value_W": 2.0})  # display data may be left out: the defaults apply
 assert validate_document(bare, TEMPLATE_FILE) == []
-assert Document.from_dict(bare, TEMPLATE_FILE, "/x/t.pcg_tmpl").limits["power"] == DefinedLimit(value=2.0)
+assert Document.from_dict(bare, TEMPLATE_FILE, "/x/t.pcg_tmpl").electrical_limits["power"] == DefinedLimit(value=2.0)
 for key, bad, word in (
         ("max_voltage", "5", "object"), ("max_voltage", {"value_V": "5"}, "numbers"), ("max_current", {}, "missing"),
         ("max_current", {"value_mA": 5, "extra": 1}, "unexpected"),

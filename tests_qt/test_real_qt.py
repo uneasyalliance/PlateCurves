@@ -464,7 +464,7 @@ assert len(win.scene.items()) > items_before + 3  # a clipped line (and a label)
 items = graph_items(win)
 assert items[STR.LIMITS_EDIT].isEnabled()
 # (hidden from the popup: there is no menu item for it)
-win.doc.limits["current"] = replace(win.doc.limits["current"], visibility=LabeledElementVisibility.HIDDEN)
+win.doc.electrical_limits["current"] = replace(win.doc.electrical_limits["current"], visibility=LabeledElementVisibility.HIDDEN)
 win.redraw_overlays()
 win._show_context_menu(far_pos)
 assert menu_states[-1] == general_states(win), (menu_states[-1], general_states(win))
@@ -481,8 +481,8 @@ assert [a.text() for a in submenu.actions()] == [STR.BACKGROUND_OPAQUE, STR.BACK
 win.set_modified(False)
 submenu.actions()[0].trigger()
 assert win.doc.modified and backgrounds(win) >= 1, backgrounds(win)  # at least the voltage label
-assert VOLTAGE.defined(win.doc).label_adjustment.background is Background.OPAQUE
-assert win.doc.axes.x_title_adjustment.background is Background.OPAQUE
+assert VOLTAGE.defined(win.doc).label_settings.background is Background.OPAQUE
+assert win.doc.axes.x_title_settings.background is Background.OPAQUE
 submenu = graph_items(win)[STR.LABELS_ALL_BACKGROUNDS].menu()  # (the menu is rebuilt after each change)
 submenu.actions()[2].trigger()
 assert backgrounds(win) == 0
@@ -501,9 +501,9 @@ win._show_context_menu(global_of(win, center.x(), center.y()))
 assert menus_seen[-1] == [STR.LABEL_BACKGROUND, STR.LABEL_BORDER, STR.VISIBILITY_MENU], menus_seen[-1]
 entries = win.mode.context_menu_entries(global_of(win, center.x(), center.y()))
 entries[0].items[0].slot()  # Label background > Opaque
-assert VOLTAGE.defined(win.doc).label_adjustment.background is Background.OPAQUE and backgrounds(win) >= 1
-defined = win.doc.limits["voltage"]  # hide the label (the popup does this): the line stays
-win.doc.limits["voltage"] = replace(defined, visibility=LabeledElementVisibility.LABEL_HIDDEN)
+assert VOLTAGE.defined(win.doc).label_settings.background is Background.OPAQUE and backgrounds(win) >= 1
+defined = win.doc.electrical_limits["voltage"]  # hide the label (the popup does this): the line stays
+win.doc.electrical_limits["voltage"] = replace(defined, visibility=LabeledElementVisibility.LABEL_HIDDEN)
 win.redraw_overlays()
 assert STR.LIMIT_TAG_VOLTAGE.format(volts=STR.volts(150)) not in label_texts(win)
 ax = win.doc.axes
@@ -511,7 +511,7 @@ line_x, line_y = ax.to_image(DataPoint(x=150.0, y=(ax.y0_mA + ax.y1_mA) / 2))
 on_line = global_of(win, line_x, line_y)
 win._show_context_menu(on_line)
 assert menus_seen[-1] == [limit_text("remove", "voltage"), STR.VISIBILITY_MENU], menus_seen[-1]
-win.doc.limits["voltage"] = defined  # show the label again
+win.doc.electrical_limits["voltage"] = defined  # show the label again
 win.redraw_overlays()
 assert STR.LIMIT_TAG_VOLTAGE.format(volts=STR.volts(150)) in label_texts(win)
 win._show_context_menu(far_pos)
@@ -980,7 +980,7 @@ settle()
 # QTest.mouseRelease(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start - QPoint(60, 0))
 # settle()
 # assert not win3.label_drag.active and viewport.cursor().shape() == Qt.CursorShape.ArrowCursor
-# assert load_line_tag(win3).pos().x() < before.x() and win3.doc.load_line.label_adjustment.offset.x < 0
+# assert load_line_tag(win3).pos().x() < before.x() and win3.doc.load_line.label_settings.offset.x < 0
 # assert win3.doc.modified
 #
 # # a quick click on it moves nothing; Esc while holding puts it back

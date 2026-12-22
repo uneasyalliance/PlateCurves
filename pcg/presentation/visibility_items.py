@@ -312,7 +312,7 @@ class VisibilityModel:
                 visibility = LabeledElementVisibility.SHOWN
             else:
                 visibility = LabeledElementVisibility.LABEL_HIDDEN
-            doc.limits[limit.key] = replace(defined, visibility=visibility)
+            doc.electrical_limits[limit.key] = replace(defined, visibility=visibility)
         line = doc.load_line
         if line is not None:
             line.line_visible = s[KEY_LOAD_LINE]

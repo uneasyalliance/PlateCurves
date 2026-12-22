@@ -91,10 +91,10 @@ class Labels:
         if not (self.item.x <= p[0] <= self.item.x + 20 and self.item.y <= p[1] <= self.item.y + 10):
             return None
 
-        return label_of(self.doc.load_line.label_adjustment)
+        return label_of(self.doc.load_line.label_settings)
 
-    def drawn_label(self, adjustment):
-        assert adjustment is self.doc.load_line.label_adjustment
+    def drawn_label(self, settings):
+        assert settings is self.doc.load_line.label_settings
         if not self.present:
             return None
 
@@ -156,7 +156,7 @@ def make():
 
 
 def offset(host):
-    p = host.doc.load_line.label_adjustment
+    p = host.doc.load_line.label_settings
     return p.offset
 
 
@@ -202,14 +202,14 @@ assert offset(host) == (30.0, 20.0)  # from the unmoved position (100, 50)
 assert host.commits == [None], host.commits  # (no status message)
 
 # The background is kept
-host.doc.load_line.label_adjustment.offset = ImageVector(30.0, 20.0)
-host.doc.load_line.label_adjustment.background = Background.OPAQUE
+host.doc.load_line.label_settings.offset = ImageVector(30.0, 20.0)
+host.doc.load_line.label_settings.background = Background.OPAQUE
 drag.on_press(ImagePoint(135.0, 75.0), ViewportPoint(5.0, 5.0))
 timer.fire()
 drag.on_move(ImagePoint(125.0, 75.0), ViewportPoint(0.0, 15.0))
 drag.on_release(ImagePoint(125.0, 75.0))
-adjustment = host.doc.load_line.label_adjustment
-assert adjustment.background is Background.OPAQUE and adjustment.offset == (20.0, 20.0)
+settings = host.doc.load_line.label_settings
+assert settings.background is Background.OPAQUE and settings.offset == (20.0, 20.0)
 
 # The label is kept on the image
 host, drag, timer = make()

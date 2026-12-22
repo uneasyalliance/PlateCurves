@@ -30,7 +30,7 @@ from typing import TYPE_CHECKING
 from .. import strings as STR
 from .aliases import JsonDict
 from .axis_calibration import AxisCalibration
-from .display import LabelAdjustment, LabeledElementVisibility, labeled_element_to_dict
+from .display import LabelSettings, LabeledElementVisibility, labeled_element_to_dict
 
 if TYPE_CHECKING:
     from .document import Document
@@ -78,11 +78,11 @@ def _power_off_graph(axes: AxisCalibration, watts: float) -> str | None:
 @dataclass(frozen=True)
 class DefinedLimit:
     """A limit that has been defined: its value (in the limit's unit) and how it is shown. (A limit that
-    is not defined is simply absent from `Document.limits`, so there is no "hidden but not defined".)"""
+    is not defined is simply absent from `Document.electrical_limits`, so there is no "hidden but not defined".)"""
 
     value: float
     visibility: LabeledElementVisibility = LabeledElementVisibility.SHOWN
-    label_adjustment: LabelAdjustment = field(default_factory=LabelAdjustment)
+    label_settings: LabelSettings = field(default_factory=LabelSettings)
 
 
 @dataclass(frozen=True)
@@ -106,7 +106,7 @@ class ElectricalLimit:
         return STR.limit_description(name=self.name, noun=self.noun)
 
     def defined(self, doc: Document) -> DefinedLimit | None:
-        return doc.limits.get(self.key)
+        return doc.electrical_limits.get(self.key)
 
     def value(self, doc: Document) -> float | None:
         defined = self.defined(doc)
@@ -119,23 +119,23 @@ class ElectricalLimit:
         """Set the value (replacing any earlier one) and show the limit. A label that was moved stays
         where it was put (relative to its new default position)."""
         defined = self.defined(doc)
-        adjustment = LabelAdjustment() if defined is None else defined.label_adjustment
-        doc.limits[self.key] = DefinedLimit(value=value, label_adjustment=adjustment)
+        settings = LabelSettings() if defined is None else defined.label_settings
+        doc.electrical_limits[self.key] = DefinedLimit(value=value, label_settings=settings)
 
     def remove(self, doc: Document) -> None:
-        doc.limits.pop(self.key, None)
+        doc.electrical_limits.pop(self.key, None)
 
     def to_dict(self, defined: DefinedLimit) -> JsonDict:
         return {
                 self.value_key: defined.value,
-                **labeled_element_to_dict(visibility=defined.visibility, label_adjustment=defined.label_adjustment)}
+                **labeled_element_to_dict(visibility=defined.visibility, label_settings=defined.label_settings)}
 
     def from_dict(self, data: JsonDict) -> DefinedLimit:
         """From the saved form (the data must already have passed validate_document())."""
         return DefinedLimit(
                 value=float(data[self.value_key]),
                 visibility=LabeledElementVisibility.from_dict(data),
-                label_adjustment=LabelAdjustment.from_dict(data.get("label")))
+                label_settings=LabelSettings.from_dict(data.get("label")))
 
     def problem(self, axes: AxisCalibration, value: float) -> str | None:
         """What is wrong (to follow `description`: "would be completely off the graph ...") if this value would put the

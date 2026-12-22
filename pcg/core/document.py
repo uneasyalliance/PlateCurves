@@ -29,7 +29,7 @@ from .aliases import JsonDict
 from .axis_calibration import AxisCalibration
 from .constants import DEFAULT_GRID_CURRENT_V
 from .data_paths import resolve, stored_form
-from .display import Background, LabelAdjustment
+from .display import Background, LabelSettings
 from .electrical_limits import ELECTRICAL_LIMITS, DefinedLimit
 from .filekinds import IMAGE_FILE, FileKind
 from .graph_type import GraphType
@@ -56,8 +56,7 @@ class Document:
     # and no estimate)
     distortion_level: SignalLevel | None = None
     # The defined limits by ElectricalLimit.key ("power", "voltage", "current"); one that is absent is not defined
-    # TODO: rename electrical_limits
-    limits: dict[str, DefinedLimit] = field(default_factory=dict)
+    electrical_limits: dict[str, DefinedLimit] = field(default_factory=dict)
     # DC load line (with its grid tangents and operating point, if any), or None
     load_line: LoadLine | None = None
     # text the user put on the graph, not attached to anything
@@ -77,28 +76,28 @@ class Document:
         axes = self.axes
         return axes is not None and not (axes.lines_visible or axes.numbers_visible or axes.titles_visible)
 
-    def label_adjustments(self) -> list[LabelAdjustment]:
-        """The adjustments of all the labels the user can change, shown or not (the axis tick values have none)."""
+    def all_label_settings(self) -> list[LabelSettings]:
+        """The settings of all the labels the user can change, shown or not (the axis tick values have none)."""
         found = []
 
         if self.axes is not None:
-            found += [self.axes.x_title_adjustment, self.axes.y_title_adjustment]
+            found += [self.axes.x_title_settings, self.axes.y_title_settings]
 
-        found += [v.label_adjustment for v in self.limits.values()]
+        found += [v.label_settings for v in self.electrical_limits.values()]
 
         if self.load_line is not None:
-            found.append(self.load_line.label_adjustment)
+            found.append(self.load_line.label_settings)
             if self.load_line.ac_load is not None:
-                found.append(self.load_line.ac_load.label_adjustment)
+                found.append(self.load_line.ac_load.label_settings)
 
-        return found + [label.adjustment for label in self.free_labels]
+        return found + [label.settings for label in self.free_labels]
 
     def set_label_backgrounds(self, background: Background) -> bool:
         """Give every label the same background. Returns True if any label changed."""
         changed = False
-        for adjustment in self.label_adjustments():
-            changed = changed or adjustment.background is not background
-            adjustment.background = background
+        for settings in self.all_label_settings():
+            changed = changed or settings.background is not background
+            settings.background = background
         return changed
 
     def to_dict(self, kind: FileKind) -> JsonDict:
@@ -164,7 +163,7 @@ class Document:
                 grid_current_V=grid_current_V,
                 distortion_level=distortion_level,
                 axes=axes,
-                limits=limits,
+                electrical_limits=limits,
                 load_line=load_line,
                 free_labels=free_labels,
                 title_name=os.path.basename(path),

@@ -42,11 +42,11 @@ check(graph_data_groups(Document()) == [], "nothing defined: nothing to show")
 check(graph_data_groups(Document(axes=cal)) == [], "axes alone have no values to show")
 
 # the limits, in the order power, voltage, current, whichever are defined (hidden ones too)
-check(graph_data_groups(Document(axes=cal, limits=limits(power=12.5))) == [(STR.READOUT_HEADING_LIMITS, [power])],
+check(graph_data_groups(Document(axes=cal, electrical_limits=limits(power=12.5))) == [(STR.READOUT_HEADING_LIMITS, [power])],
       "one limit")
-check(graph_data_groups(Document(axes=cal, limits=limits(current=60.0, voltage=250.0, power=12.5))) == [all_limits],
+check(graph_data_groups(Document(axes=cal, electrical_limits=limits(current=60.0, voltage=250.0, power=12.5))) == [all_limits],
       "all three, always in the same order")
-check(graph_data_groups(Document(axes=cal, limits=limits(voltage=250.0, hidden=("voltage",))))
+check(graph_data_groups(Document(axes=cal, electrical_limits=limits(voltage=250.0, hidden=("voltage",))))
       == [(STR.READOUT_HEADING_LIMITS, [voltage])], "a hidden limit is still defined")
 
 # the load line after the limits; a constant current line has its own row
@@ -55,14 +55,14 @@ check(graph_data_groups(Document(axes=cal, load_line=resistor_line)) == [resisto
 check(graph_data_groups(Document(axes=cal, load_line=LoadLine.constant_current(current_mA=5.0)))
       == [(STR.READOUT_HEADING_DC_LOAD_LINE, [(STR.READOUT_CONSTANT_CURRENT, STR.milliamps(5))])],
       "constant current line")
-check(graph_data_groups(Document(axes=cal, limits=limits(power=12.5), load_line=resistor_line))
+check(graph_data_groups(Document(axes=cal, electrical_limits=limits(power=12.5), load_line=resistor_line))
       == [(STR.READOUT_HEADING_LIMITS, [power]), resistor], "limits, then the load line")
 
 # the operating point last, or the preview while it is being chosen
 resistor_line.operating_point_plate_V = 200.0
 rows = resistor_line.readout_rows(200.0)
 check(len(rows) == 2 and rows[0][0] == STR.READOUT_Eb and rows[1][0] == STR.READOUT_Ib, "two rows, Vp and Ip")
-doc = Document(axes=cal, limits=limits(power=12.5, voltage=250.0, current=60.0), load_line=resistor_line)
+doc = Document(axes=cal, electrical_limits=limits(power=12.5, voltage=250.0, current=60.0), load_line=resistor_line)
 check(graph_data_groups(doc) == [all_limits, resistor, (STR.READOUT_HEADING_OPERATING, rows)],
       "all groups in the defining order")
 preview = resistor_line.readout_rows(150.0)

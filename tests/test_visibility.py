@@ -72,29 +72,29 @@ model.set_leaf(power_line, False)
 check(model.states[power_line] is True, "an item that is not there can't be changed")
 
 # ---- a limit: its label needs its line
-doc = Document(axes=replace(cal), limits=limits(power=5.0))
+doc = Document(axes=replace(cal), electrical_limits=limits(power=5.0))
 model = VisibilityModel(doc)
 check(model.enabled(power_line) and model.enabled(power_label), "a defined limit can be changed")
 model.set_leaf(power_line, False)
 check(not model.displayed(power_label) and not model.enabled(power_label), "no line, no label: grayed out, unchecked")
 check(model.states[power_label] is True, "but the label's own setting is kept")
 model.apply(doc)
-check(doc.limits["power"].visibility is LabeledElementVisibility.HIDDEN, "hidden")
+check(doc.electrical_limits["power"].visibility is LabeledElementVisibility.HIDDEN, "hidden")
 model.set_leaf(power_line, True)
 model.set_leaf(power_label, False)
 check(model.check(model.tree.children[1]) is Check.PARTIAL, "the group of limits is partly checked")
 model.apply(doc)
-check(doc.limits["power"].visibility is LabeledElementVisibility.LABEL_HIDDEN, "the line alone")
+check(doc.electrical_limits["power"].visibility is LabeledElementVisibility.LABEL_HIDDEN, "the line alone")
 check(VisibilityModel(doc).states[power_label] is False and VisibilityModel(doc).states[power_line] is True,
       "read back from the document")
 model.set_leaf(power_label, True)
 model.apply(doc)
-check(doc.limits["power"].visibility is LabeledElementVisibility.SHOWN, "both")
-check(VisibilityModel(replace(doc, limits=limits(power=5.0, hidden=("power",)))).states[power_label] is True,
+check(doc.electrical_limits["power"].visibility is LabeledElementVisibility.SHOWN, "both")
+check(VisibilityModel(replace(doc, electrical_limits=limits(power=5.0, hidden=("power",)))).states[power_label] is True,
       "a hidden limit's label comes back with it (the document has no separate setting)")
 
 # ---- groups: a click sets everything in the group, also what is grayed out for now
-doc = Document(axes=replace(cal), limits=limits(power=5.0, voltage=200.0, current=20.0), load_line=tangents_line())
+doc = Document(axes=replace(cal), electrical_limits=limits(power=5.0, voltage=200.0, current=20.0), load_line=tangents_line())
 model = VisibilityModel(doc)
 limits_group = model.tree.children[1]
 model.set_leaf(power_line, False)
@@ -111,7 +111,7 @@ check(model.check(model.tree) is Check.PARTIAL and model.check(model.tree.childr
 model.apply(doc)
 axes = doc.axes
 check((axes.lines_visible, axes.numbers_visible, axes.titles_visible) == (True, False, False), "axes written")
-check(all(not doc.limits[key].visibility.element_shown() for key in ("power", "voltage", "current")), "limits written")
+check(all(not doc.electrical_limits[key].visibility.element_shown() for key in ("power", "voltage", "current")), "limits written")
 line = doc.load_line
 check((line.line_visible, line.operating_point_visible, line.grid_tangents_visible,
         line.interpolated_tangent_visible) == (
@@ -179,7 +179,7 @@ check(any(field in p for p in validate_document(data, GRAPH_FILE)),
       "not true or false: a problem")
 
 # ---- the rows of the panel: dependents are below what they depend on, indented
-doc = Document(axes=replace(cal), limits=limits(power=5.0), load_line=tangents_line())
+doc = Document(axes=replace(cal), electrical_limits=limits(power=5.0), load_line=tangents_line())
 lines = [(r.node.text, r.depth) for r in rows(VisibilityModel(doc).tree)]
 check(lines[:5] == [(STR.VIS_ALL, 0), (STR.AXES_MENU, 1), (STR.AXES_LINES, 2), (STR.AXES_NUMBERS, 2),
                     (STR.AXES_LABELS, 2)], f"axes: three at one level: {lines[:5]}")
@@ -232,7 +232,7 @@ def make(doc_):
 
     def redraw():
         h.redraws += 1
-        seen.append((h.doc.axes.numbers_visible, h.doc.limits["voltage"].visibility.element_shown()))
+        seen.append((h.doc.axes.numbers_visible, h.doc.electrical_limits["voltage"].visibility.element_shown()))
 
     h.redraw_overlays = redraw
     h.update_menus = lambda: setattr(h, "menu_updates", h.menu_updates + 1)
@@ -249,12 +249,12 @@ def make(doc_):
 
 
 def opened():
-    h = make(Document(axes=replace(cal), limits=limits(voltage=200.0)))
+    h = make(Document(axes=replace(cal), electrical_limits=limits(voltage=200.0)))
     h.mode.edit_visibility()
     return h, panels[-1]
 
 
-h = make(Document(axes=replace(cal), limits=limits(voltage=200.0)))
+h = make(Document(axes=replace(cal), electrical_limits=limits(voltage=200.0)))
 entries = h.mode.graph_menu_entries()
 check([e.text for e in entries if e][0] == STR.VISIBILITY_MENU, "the Graph menu item")
 check(entries[0].slot is not None and not entries[0].items, "a plain item that opens the panel")
@@ -278,7 +278,7 @@ p.click(KEY_AXIS_NUMBERS, False)
 p.click(Key(Part.LIMIT_LINE, "voltage"), False)
 check(seen[-2:] == [(False, True), (False, False)], f"live: each click redrew the graph: {seen[-2:]}")
 p.on_ok()
-check(h.committed == [None] and not h.doc.axes.numbers_visible and not h.doc.limits["voltage"].visibility.element_shown(),
+check(h.committed == [None] and not h.doc.axes.numbers_visible and not h.doc.electrical_limits["voltage"].visibility.element_shown(),
       "OK: one edit, no message")
 check(p.dismissed and h.focused == 1 and h.mode.activity() is Activity.IDLE, "closed, the view has the keyboard")
 
@@ -319,7 +319,7 @@ h.mode.edit_visibility()
 check(not h.mode.visibility.active, "no axes: no panel")
 
 # ---- the reduced popup (from a right-click menu): one group, near the click
-full = Document(axes=replace(cal), load_line=tangents_line(), limits=limits(voltage=200.0))
+full = Document(axes=replace(cal), load_line=tangents_line(), electrical_limits=limits(voltage=200.0))
 dc_keys = {leaf.key for leaf in leaves(VisibilityModel(full, Section.DC).tree)}
 check(VisibilityModel(full, Section.DC).tree.text == STR.LINE_DC and KEY_LOAD_LINE in dc_keys
       and KEY_GRID_TANGENTS in dc_keys and KEY_AXIS_LINES not in dc_keys and power_line not in dc_keys, "DC section")

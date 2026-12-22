@@ -223,7 +223,7 @@ check(set(info_of(Document(load_line=line), operating_preview=140.0)) == {STR.RE
       "no axes: the same")
 check(info_of(Document(axes=cal)) == {}, "no load line: none")
 from pcg.core.electrical_limits import DefinedLimit
-limited = Document(axes=cal, limits={"power": DefinedLimit(value=12.5), "current": DefinedLimit(value=60.0)})
+limited = Document(axes=cal, electrical_limits={"power": DefinedLimit(value=12.5), "current": DefinedLimit(value=60.0)})
 check(info_of(limited) == {
     "Max plate dissipation": STR.READOUT_INFO_LIMIT.format(name="max plate dissipation", noun="curve"),
     "Max plate current": STR.READOUT_INFO_LIMIT.format(name="max plate current", noun="line")}, "the limits")

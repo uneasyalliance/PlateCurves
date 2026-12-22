@@ -301,7 +301,7 @@ print("save with tangents out of order: ok")
 line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
 line.operating_point_plate_V = 200.0
 w3 = make_window(S.GRAPH, modified=True, image_path="/x", image_sha256="a", title_name="g.png", load_line=line,
-                 limits=limits(power=2.0))
+                 electrical_limits=limits(power=2.0))
 dialog["asked"].clear()
 dialog["path"] = os.path.join(tmp, "t1.pcg_tmpl")
 w3.save_as_template()
@@ -489,7 +489,7 @@ tool_calls = []
 
 def menu(mode_id, axes, pw=False, at=(200, 200), axes_visible=True, power_visible=True, picking=False):
     w = make_window(mode_id, axes)
-    w.doc.limits = limits(power=1.0 if pw else None, hidden=() if power_visible else ("power",))
+    w.doc.electrical_limits = limits(power=1.0 if pw else None, hidden=() if power_visible else ("power",))
     if axes is not None:
         w.doc.axes = replace(axes, lines_visible=axes_visible, numbers_visible=axes_visible,
                 titles_visible=axes_visible)

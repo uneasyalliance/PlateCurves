@@ -64,7 +64,7 @@ def idle_hint(doc: Document, image_open: bool) -> str:
         return STR.HINT_NO_AXES
 
     if doc.load_line is None:
-        return STR.HINT_AXES_LIMITED if doc.limits else STR.HINT_AXES  # (no need to suggest limits once there is one)
+        return STR.HINT_AXES_LIMITED if doc.electrical_limits else STR.HINT_AXES  # (no need to suggest limits once there is one)
 
     unordered = rules.unordered_lines(doc.load_line)
     if unordered is not None:

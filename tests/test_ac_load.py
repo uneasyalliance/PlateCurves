@@ -34,7 +34,7 @@ from pcg import strings as STR
 from pcg.core.ac_load import AcLoad, plate_load_kohm, rac_kohm, swing
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.ui.dialogs import NumbersAnswer
-from pcg.core.display import Background, LabelAdjustment, LabeledElementVisibility
+from pcg.core.display import Background, LabelSettings, LabeledElementVisibility
 from pcg.core.document import Document
 from pcg.core.file_validation import validate_document
 from pcg.core.filekinds import GRAPH_FILE
@@ -121,7 +121,7 @@ styled = ac_line()
 styled.ac_load = AcLoad(
     rl_kohm=47.0,
     rk_bypassed=False,
-    visibility=LabeledElementVisibility.LABEL_HIDDEN, label_adjustment=LabelAdjustment(offset=ImageVector(4.0, -2.0), background=Background.OPAQUE))
+    visibility=LabeledElementVisibility.LABEL_HIDDEN, label_settings=LabelSettings(offset=ImageVector(4.0, -2.0), background=Background.OPAQUE))
 check(LoadLine.from_dict(json.loads(json.dumps(styled.to_dict()))) == styled, "round trip")
 doc = Document(image_path="/x.png", image_sha256="ab", graph_type=GraphType.TRIODE, axes=cal, load_line=styled)
 data = json.loads(json.dumps(doc.to_dict(GRAPH_FILE)))
@@ -155,13 +155,13 @@ check(validate_document(rk_data, GRAPH_FILE) == [], "a line with Rk calculates i
 
 # ---- the label
 doc = Document(axes=cal, load_line=ac_line())
-moved = LabelAdjustment(offset=ImageVector(5.0, 6.0))
-adjustment = doc.load_line.ac_load.label_adjustment
-check(any(each is adjustment for each in doc.label_adjustments()), "listed with the others")
-adjustment.offset = moved.offset
+moved = LabelSettings(offset=ImageVector(5.0, 6.0))
+settings = doc.load_line.ac_load.label_settings
+check(any(each is settings for each in doc.all_label_settings()), "listed with the others")
+settings.offset = moved.offset
 check(doc.load_line.ac_load.to_dict()["label"] == moved.to_dict(), "moved, and saved")
 doc.set_label_backgrounds(Background.OPAQUE)
-check(adjustment.background is Background.OPAQUE and doc.load_line.label_adjustment.background
+check(settings.background is Background.OPAQUE and doc.load_line.label_settings.background
       is Background.OPAQUE, "Change all labels' background reaches it")
 
 # ---- the visibility rows

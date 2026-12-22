@@ -1,60 +1,60 @@
 # Display data (`pcg/core/display.py`, Qt-free)
 - How things are shown is stored with the thing it belongs to, never in separate flags on the document, so invalid
   combinations (a label shown without its element) cannot be represented.
-- `LabelAdjustment(offset, background, border)`: what the user has changed about one label. `offset` (an `ImageVector`)
+- `LabelSettings(offset, background, border)`: what the user has changed about one label. `offset` (an `ImageVector`)
   is from where it would go by default, so a moved label follows its element when the element changes; (0, 0) = not
   moved. `Background` is opaque / translucent / transparent (default transparent). Whatever has the label holds one (the
-  fields below, `FreeLabel.adjustment`), and it is changed in place, so a kept reference means the same label after a
+  fields below, `FreeLabel.settings`), and it is changed in place, so a kept reference means the same label after a
   change (which label goes by `is`, `==` compares contents). A field holding one needs `default_factory`. `replace()`
-  keeps the same object. `Document.label_adjustments()` lists them all.
-- Visibility and the label's adjustment are separate fields of whatever has the label, not one object.
+  keeps the same object. `Document.all_label_settings()` lists them all.
+- Visibility and the label's settings are separate fields of whatever has the label, not one object.
 - `LabeledElementVisibility` (SHOWN / LABEL_HIDDEN / HIDDEN) is the three states of an element with a label: both
-  shown, element alone, both hidden. Defined limits (`DefinedLimit(value, visibility, label_adjustment)`;
-  `Document.limits` maps `ElectricalLimit.key` to it; an undefined limit is simply absent) and the AC load line
-  (`AcLoad.visibility`, `AcLoad.label_adjustment`) use it: hiding the element hides its label too; showing it brings
+  shown, element alone, both hidden. Defined limits (`DefinedLimit(value, visibility, label_settings)`;
+  `Document.electrical_limits` maps `ElectricalLimit.key` to it; an undefined limit is simply absent) and the AC load line
+  (`AcLoad.visibility`, `AcLoad.label_settings`) use it: hiding the element hides its label too; showing it brings
   both back.
 - The DC load line has two independent flags, `LoadLine.line_visible` and `LoadLine.label_visible` (the Ra / Rk or Ip
-  text), so its label's setting is kept while the line is hidden; its label's adjustment is `label_adjustment`. (The
+  text), so its label's setting is kept while the line is hidden; its label's settings are in `label_settings`. (The
   operating point's values are not a label: they are the data readout of the side panel, see
   `.claude/docs/side_panel.md`.)
 - Axes: three separate settings, `AxisCalibration.visible` (the two axis lines with their tick marks),
   `numbers_visible` (the tick numbers) and `titles_visible` (both axis titles together, always), and the two title
-  adjustments `x_title_adjustment`, `y_title_adjustment`. `Document.axes_hidden()` says axes exist but all three are hidden. Pointing at an
+  settings `x_title_settings`, `y_title_settings`. `Document.axes_hidden()` says axes exist but all three are hidden. Pointing at an
   axis point forces all three into view (`axes_forced`). What is not shown still counts in the layout (the titles do
   not move when the numbers are hidden). The axis titles are drawn in `TEXT_LABEL_COLOR` (near black, as the free
   labels), the lines and numbers in `AXIS_COLOR`.
-- Saved forms (keys: see `.claude/docs/file_formats.md`): `LabelAdjustment` = `{dx_px, dy_px, background}` (the offset's x and y) plus `border: true` only when the
+- Saved forms (keys: see `.claude/docs/file_formats.md`): `LabelSettings` = `{dx_px, dy_px, background}` (the offset's x and y) plus `border: true` only when the
   label has a border; a limit and the AC load line have `visibility` (`shown`, `label_hidden` or `hidden`) and `label:
-  LabelAdjustment` (`labeled_element_to_dict`); the DC load line's `label` = the `LabelAdjustment` keys plus `visible:
+  LabelSettings` (`labeled_element_to_dict`); the DC load line's `label` = the `LabelSettings` keys plus `visible:
   false` only when hidden. Anything left out takes the default; wrong types are validation errors.
 - Drawn labels (`GraphLabels`, `pcg/ui/graph_labels.py`): every label is described by a `LabelSpec` (text, color, `place`, `group`,
-  `adjustment`, `free`: the `FreeLabel` if it is one), built anew at each redraw. `place` is a function that is given the rectangle of the text and returns
+  `settings`, `free`: the `FreeLabel` if it is one), built anew at each redraw. `place` is a function that is given the rectangle of the text and returns
   the default position; `group` is the visibility popup group for the label's menu (`None`: no such entry);
-  `adjustment` is the `LabelAdjustment` stored with whatever has the label. The overlay says what to draw;
+  `settings` is the `LabelSettings` stored with whatever has the label. The overlay says what to draw;
   `GraphLabels` makes the items, has the hit test, the commands and their menu entries, and keeps what it drew as
   `DrawnLabel(spec, item, default)`. Something that must still mean the same label after a redraw holds the
-  `LabelAdjustment` and compares with `is` (they are equal by value, so `==` would not do): `drawn_label(adjustment)`.
+  `LabelSettings` and compares with `is` (they are equal by value, so `==` would not do): `drawn_label(settings)`.
 - Drawing (`GraphLabels.draw(label, angle)`): the label goes where `place` (the
-  default place) says plus the adjustment's offset, clamped to the image; a non-transparent background is a rectangle
+  default place) says plus the settings' offset, clamped to the image; a non-transparent background is a rectangle
   (`LABEL_BACKGROUND_COLORS`, `LABEL_BACKGROUND_PAD`) that is a child of the text item, stacked behind it, so it moves
-  and turns with the text. A label with a border (`LabelAdjustment.border`) gets the same rectangle with a black pen (also
+  and turns with the text. A label with a border (`LabelSettings.border`) gets the same rectangle with a black pen (also
   behind a transparent label); the pen is `LABEL_BORDER_FRACTION` (1/15) of the text height wide, at least
   `LABEL_BORDER_LEAST` image pixels, so the border zooms like the text. A label whose visibility setting says hidden is not drawn. The axis titles use their
-  adjustments the same way; the tick values have none. Labels scale with the image (font size from the image).
+  settings the same way; the tick values have none. Labels scale with the image (font size from the image).
 - Moving a label: press and hold the left button on it (`LabelDrag` in `label_drag.py`, `HOLD_MS` = 350), then drag.
   States IDLE > PENDING (button down; moving more than `QApplication.startDragDistance()` or releasing cancels it) >
   ARMED (dashed `MARKER_COLOR` outline, four-arrow pointer via `GraphView.set_moving_label`) > DRAGGING (the item
   moves live, kept on the image). Release stores the new offset from the label's unmoved position
-  (`GraphLabels.drawn_label`) in the label's `LabelAdjustment` and commits "<Label> moved."; a release without a
+  (`GraphLabels.drawn_label`) in the label's `LabelSettings` and commits "<Label> moved."; a release without a
   move changes nothing. Esc (checked before the mode's Esc), focus loss, closing / opening a file cancel. Only when
   `mode.can_edit_labels()` (image shown, not picking), not while the view animates or Space-panning. The right-click
   menu is ignored while a drag is active. `GraphView` forwards the left button events through `view.label_drag` (and, before it, `view.operating_drag`: the operating point's dot, see `.claude/docs/operating_point.md`).
 
 ## The user's own labels (`pcg/core/free_label.py`)
-`FreeLabel(text, x_px, y_px, adjustment)`: text of several lines the user added with "Add label here..." (right-click, see
-`.claude/docs/modes_and_menus.md`), at the image position (x, y) of its top-left corner, with the usual `LabelAdjustment` (a drag offset
+`FreeLabel(text, x_px, y_px, settings)`: text of several lines the user added with "Add label here..." (right-click, see
+`.claude/docs/modes_and_menus.md`), at the image position (x, y) of its top-left corner, with the usual `LabelSettings` (a drag offset
 and a background). They are in `Document.free_labels`, saved as the optional `labels` list (`.claude/docs/file_formats.md`),
-drawn by `OverlayRenderer.redraw` through `GraphLabels.draw`, as a `LabelSpec` with the free label itself (`free`), its adjustment and no group, so that hit-testing,
+drawn by `OverlayRenderer.redraw` through `GraphLabels.draw`, as a `LabelSpec` with the free label itself (`free`), its settings and no group, so that hit-testing,
 dragging and the background menus work as for the other labels. A `FreeLabel` is changed in place and compared by
 identity. They cannot be hidden, only removed.
 

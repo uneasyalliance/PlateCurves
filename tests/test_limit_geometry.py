@@ -64,7 +64,7 @@ assert abs(low_ma - 20.0) < 1e-9 and abs(low_v - 200.5) < 0.1, (low_v, low_ma)
 
 # ---------------------------------------------------------------- the limit under a pointer
 identity = lambda point: ViewportPoint(*point)
-doc = Document(axes=replace(cal), limits=limits(voltage=200.0, current=50.0, power=5.0))
+doc = Document(axes=replace(cal), electrical_limits=limits(voltage=200.0, current=50.0, power=5.0))
 v_x = cal.to_image(DataPoint(x=200.0, y=0.0))[0]
 c_y = cal.to_image(DataPoint(x=0.0, y=50.0))[1]
 assert nearest_limit(doc, identity, ViewportPoint(v_x + 2, 20.0), 5.0) is VOLTAGE
@@ -75,9 +75,9 @@ assert nearest_limit(doc, identity, ViewportPoint(px + 1, py + 1), 5.0) in (POWE
 on_curve = cal.to_image(DataPoint(x=250.0, y=20.0))  # the max power curve at 250 V
 assert nearest_limit(doc, identity, ViewportPoint(on_curve[0], on_curve[1] + 1), 5.0) is POWER
 assert nearest_limit(Document(axes=None), identity, ViewportPoint(0.0, 0.0), 5.0) is None
-doc.limits["voltage"] = DefinedLimit(200.0, visibility=LabeledElementVisibility.HIDDEN)  # a hidden line can't be hit
+doc.electrical_limits["voltage"] = DefinedLimit(200.0, visibility=LabeledElementVisibility.HIDDEN)  # a hidden line can't be hit
 assert nearest_limit(doc, identity, ViewportPoint(v_x, 20.0), 5.0) is None
-doc.limits["voltage"] = DefinedLimit(200.0, visibility=LabeledElementVisibility.LABEL_HIDDEN)
+doc.electrical_limits["voltage"] = DefinedLimit(200.0, visibility=LabeledElementVisibility.LABEL_HIDDEN)
 assert nearest_limit(doc, identity, ViewportPoint(v_x, 20.0), 5.0) is VOLTAGE
 zoomed = lambda point: ViewportPoint(x=2 * point.x, y=2 * point.y)  # the tolerance is in viewport pixels
 assert nearest_limit(doc, zoomed, ViewportPoint(2 * v_x + 4, 40.0), 5.0) is VOLTAGE

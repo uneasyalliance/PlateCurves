@@ -61,7 +61,7 @@ class LabeledElementVisibility(Enum):
 
 
 @dataclass
-class LabelAdjustment: # TODO could this have a better name like `LabelEdits`? some variable names referencing it would need to change too.
+class LabelSettings:
     """What the user has changed about one label. Whatever has the label (a limit, a load line, the axes, a free
     label) holds one, and code that works on a label keeps a reference to it: it is changed in place, so the
     reference means the same label after a change. Which label is tested by `is`; `==` compares the contents (as
@@ -81,7 +81,7 @@ class LabelAdjustment: # TODO could this have a better name like `LabelEdits`? s
         return data
 
     @classmethod
-    def from_dict(cls, data: JsonDict | None) -> LabelAdjustment:
+    def from_dict(cls, data: JsonDict | None) -> LabelSettings:
         """From the saved form (the data must already have passed validate_document()); None or
         missing values give the defaults."""
         if data is None:
@@ -93,6 +93,6 @@ class LabelAdjustment: # TODO could this have a better name like `LabelEdits`? s
                 border=bool(data.get("border", False)))
 
 
-def labeled_element_to_dict(visibility: LabeledElementVisibility, label_adjustment: LabelAdjustment) -> JsonDict:
-    """The saved keys of an element that has a label: what is shown of the two, and the label's adjustment."""
-    return {"visibility": visibility.value, "label": label_adjustment.to_dict()}
+def labeled_element_to_dict(visibility: LabeledElementVisibility, label_settings: LabelSettings) -> JsonDict:
+    """The saved keys of an element that has a label: what is shown of the two, and the label's settings."""
+    return {"visibility": visibility.value, "label": label_settings.to_dict()}

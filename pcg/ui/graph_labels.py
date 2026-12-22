@@ -36,7 +36,7 @@ from PySide6.QtWidgets import QGraphicsItem, QGraphicsRectItem, QGraphicsScene, 
 
 from .. import strings as STR
 from ..core.aliases import ImagePoint
-from ..core.display import Background, LabelAdjustment
+from ..core.display import Background, LabelSettings
 from ..core.free_label import FreeLabel
 from ..presentation.visibility_items import Section
 from .dialogs import ask_text
@@ -59,13 +59,13 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class LabelSpec:
-    """A description of a label to draw, made anew for each drawing. Only its `adjustment` lasts from one drawing to
+    """A description of a label to draw, made anew for each drawing. Only its `settings` last from one drawing to
     the next."""
     text: str
     color: QColor
     place: Callable[[QRectF], ImagePoint]  # where it goes by default, given the rectangle of its text
     group: Section | None  # for "Visibility..." (None: a label of the user's own)
-    adjustment: LabelAdjustment  # what the user has changed about it, held by whatever has the label
+    settings: LabelSettings  # what the user has changed about it, held by whatever has the label
     free: FreeLabel | None = None  # the user's own label that this is, if it is one
 
 
@@ -142,8 +142,8 @@ class GraphLabels:
                 pixel_size=label_height(self._image))
         br = item.boundingRect()
         default = label.place(br)
-        adjustment = label.adjustment
-        x, y = default.moved(vector=adjustment.offset)
+        settings = label.settings
+        x, y = default.moved(vector=settings.offset)
         if angle is None:
             image = self._image
             assert image is not None
@@ -154,21 +154,21 @@ class GraphLabels:
             item.setRotation(angle)
 
         item.setPos(x, y)
-        self._add_background(item=item, adjustment=adjustment)
+        self._add_background(item=item, settings=settings)
         self._drawn.append(DrawnLabel(spec=label, item=item, default=default))
 
-    def _add_background(self, item: QGraphicsSimpleTextItem, adjustment: LabelAdjustment) -> None:
+    def _add_background(self, item: QGraphicsSimpleTextItem, settings: LabelSettings) -> None:
         """Put the background (none for a transparent one) and the border, if the label has one, behind a label's
         text: a rectangle a little larger than the text, a child of the text so that it moves and turns with it. The
         border is as wide as the text is tall times LABEL_BORDER_FRACTION (image pixels, so it zooms like the text)."""
-        color = LABEL_BACKGROUND_COLORS.get(adjustment.background)
-        if color is None and not adjustment.border:
+        color = LABEL_BACKGROUND_COLORS.get(settings.background)
+        if color is None and not settings.border:
             return
 
         font_px = label_height(self._image)
         pad = self.pad()
         rect = QGraphicsRectItem(item.boundingRect().adjusted(-pad, -pad, pad, pad), item)
-        if adjustment.border:
+        if settings.border:
             rect.setPen(QPen(LABEL_BORDER_COLOR, max(LABEL_BORDER_LEAST, font_px * LABEL_BORDER_FRACTION)))
         else:
             rect.setPen(QPen(Qt.PenStyle.NoPen))
@@ -191,10 +191,10 @@ class GraphLabels:
 
         return None
 
-    def drawn_label(self, adjustment: LabelAdjustment) -> DrawnLabel | None:
-        """The drawn label that has this adjustment, or None if it is not drawn."""
+    def drawn_label(self, settings: LabelSettings) -> DrawnLabel | None:
+        """The drawn label that has these settings, or None if it is not drawn."""
         for drawn in self._drawn:
-            if drawn.spec.adjustment is adjustment:
+            if drawn.spec.settings is settings:
                 return drawn
 
         return None
@@ -204,7 +204,7 @@ class GraphLabels:
         """The label's own menu items: edit its text or remove it (a label of the user's own), and choose its
         background and border."""
         entries: list[MenuEntry | None] = []
-        adjustment = label.adjustment
+        settings = label.settings
         free = label.free
         if free is not None:
             entries.append(MenuEntry(STR.LABEL_EDIT_TEXT, lambda: self.edit_text(free)))
@@ -213,20 +213,20 @@ class GraphLabels:
                 MenuEntry(
                         STR.LABEL_BACKGROUND,
                         None,
-                        items=tuple(self._background_entry(adjustment=adjustment, background=b) for b in Background)))
+                        items=tuple(self._background_entry(settings=settings, background=b) for b in Background)))
         entries.append(
                 MenuEntry(
                         STR.LABEL_BORDER,
-                        lambda: self.toggle_border(adjustment),
-                        checked=adjustment.border))
+                        lambda: self.toggle_border(settings),
+                        checked=settings.border))
         return entries
 
-    def _background_entry(self, adjustment: LabelAdjustment, background: Background) -> MenuEntry:
+    def _background_entry(self, settings: LabelSettings, background: Background) -> MenuEntry:
         """One background choice for one label, checked if it is the current one."""
         return MenuEntry(
                 STR.background_name(value=background.value, capital=True),
-                lambda: self.set_background(adjustment=adjustment, background=background),
-                checked=background is adjustment.background)
+                lambda: self.set_background(settings=settings, background=background),
+                checked=background is settings.background)
 
     def add_entry(self, at: ImagePoint) -> MenuEntry:
         """The item "Add label here..." for this place on the image."""
@@ -281,17 +281,17 @@ class GraphLabels:
         host.doc.free_labels.remove(label)
         host.commit()
 
-    def set_background(self, adjustment: LabelAdjustment, background: Background) -> None:
+    def set_background(self, settings: LabelSettings, background: Background) -> None:
         """Choose the background of one label."""
-        if adjustment.background is background:
+        if settings.background is background:
             return
 
-        adjustment.background = background
+        settings.background = background
         self.host.commit()
 
-    def toggle_border(self, adjustment: LabelAdjustment) -> None:
+    def toggle_border(self, settings: LabelSettings) -> None:
         """Turn the border of one label on or off."""
-        adjustment.border = not adjustment.border
+        settings.border = not settings.border
         self.host.commit()
 
     def set_all_backgrounds(self, background: Background) -> None:

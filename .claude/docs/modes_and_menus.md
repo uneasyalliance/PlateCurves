@@ -134,7 +134,7 @@
   - The general menu (right-click away from everything, once axes exist) ends with "Add label here..." (the menus have no
     separator lines) (`GraphLabels.add`): a multi-line text popup (`dialogs.ask_text`; empty or cancelled adds
     nothing) and a label of the user's own (`free_label.FreeLabel`, `Document.free_labels`) at the click. Such a label is
-    not attached to anything: its place is image pixels, it has the usual `LabelAdjustment` (drag, background, border) and is never
+    not attached to anything: its place is image pixels, it has the usual `LabelSettings` (drag, background, border) and is never
     hidden. Its menu: "Edit label text..." (`GraphLabels.edit_text`), "Remove label" (`GraphLabels.delete`, no question), "Label
     background" and "Border". The menu gets the `FreeLabel` from `LabelSpec.free`. Drawn near
     black (`TEXT_LABEL_COLOR`, which the axis titles use too) in the usual label size; included in "Change all labels
@@ -144,7 +144,7 @@
     (`LabelSpec.group`: an axis title gives Axes, a limit label Electrical limits, the DC load line's label DC, the AC load
     line's label AC; a free label has none). Command `set_background`; these items and commands are `GraphLabels`' (`menu_entries(label)`; the mode
     appends "Visibility..."). The commands change the label's
-    `LabelAdjustment`, so the modes need no per-kind code.
+    `LabelSettings`, so the modes need no per-kind code.
   - Graph > "Change all labels background" is a submenu (Opaque / Translucent / Transparent; `slot` is None for such a
     `MenuEntry`, `add_entries` makes the submenu); it is in the general menu and the axes menu too and present when axes
     exist. `Document.set_label_backgrounds` changes every label; no change = no edit.

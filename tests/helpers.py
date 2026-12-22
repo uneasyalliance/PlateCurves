@@ -31,7 +31,7 @@ from pcg.core.electrical_limits import DefinedLimit  # noqa: E402
 
 
 def limits(power=None, voltage=None, current=None, hidden=()):
-    """The `Document.limits` dict with these values (in W, V, mA; None = not defined); the keys in `hidden`
+    """The `Document.electrical_limits` dict with these values (in W, V, mA; None = not defined); the keys in `hidden`
     ("power", "voltage", "current") are defined but hidden."""
     result = {}
     for key, value in (("power", power), ("voltage", voltage), ("current", current)):
@@ -94,7 +94,7 @@ AC_GRID_MARK = STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_AC)
 AC_GRID_ADD = STR.MENU_GRID_ADD.format(kind=STR.LINE_KIND_AC)
 
 
-def label_of(adjustment, group=None, free=None):
-    """A label with this adjustment, as GraphLabels.label_at gives it (for the tests with a stand-in for it)."""
+def label_of(settings, group=None, free=None):
+    """A label with these settings, as GraphLabels.label_at gives it (for the tests with a stand-in for it)."""
     from pcg.ui.graph_labels import LabelSpec
-    return LabelSpec(text="", color=None, place=None, group=group, adjustment=adjustment, free=free)
+    return LabelSpec(text="", color=None, place=None, group=group, settings=settings, free=free)

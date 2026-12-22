@@ -36,9 +36,9 @@
   (`axes`, `max_power`, `load_line`, `label`, `labels`) are plain. A true / false setting is `visible` or `<thing>_visible`,
   a setting with more than two values is `visibility`; no key is named `shown`. The Python fields of `AxisCalibration`,
   `FreeLabel` and `LoadLine` have the same names as their keys (no translation table),
-  except for label adjustments: `LabelAdjustment.offset` is written as `dx_px` and `dy_px`, and a field that holds a
-  `LabelAdjustment` is not a key: its contents are written as `label` (limits, AC and DC load lines:
-  `label_adjustment`), as `x_title` / `y_title` (`x_title_adjustment` / `y_title_adjustment`), or as keys of the object
+  except for label settings: `LabelSettings.offset` is written as `dx_px` and `dy_px`, and a field that holds a
+  `LabelSettings` is not a key: its contents are written as `label` (limits, AC and DC load lines:
+  `label_settings`), as `x_title` / `y_title` (`x_title_settings` / `y_title_settings`), or as keys of the object
   that has it (`FreeLabel`). `LoadLine.label_visible` is written as `visible` inside its `label`. Only the enum member
   `LabeledElementVisibility.SHOWN` has the value `"shown"`, and the limits table maps its `key` (`power`) to
   its `file_key` (`max_power`) and `value_key`.
@@ -65,13 +65,13 @@
   of `{grid_V, plate_V, slope_mA_per_V}`, all required, left out when there are none)); the optional true / false `line_visible`,
   `operating_point_visible`, `grid_tangents_visible`, `interpolated_tangent_visible` and `grid_labels_visible`
   (written only when false); `labels`
-  (the user's own labels, left out when there are none: a list of `{text, x_px, y_px}` with the label adjustment keys
+  (the user's own labels, left out when there are none: a list of `{text, x_px, y_px}` with the label settings keys
   `dx_px, dy_px, background` and an optional `border` (true, written only when true); `text` non-empty, `x_px` and
   `y_px` finite numbers on the image; `FreeLabel`).
 - `axes` is an object with exactly the `AXIS_FIELDS` (`origin_x_px, origin_y_px, angle_deg, x_len_px, y_len_px, x0_V,
   y0_mA, x1_V, y1_mA`; `AXIS_KEYS` maps the field names to them) and the optional true / false `lines_visible` (the axis
   lines and tick marks), `numbers_visible` (the tick numbers) and `titles_visible` (the axis titles), each written only
-  when false, and the label adjustments `x_title` and `y_title`.
+  when false, and the label settings `x_title` and `y_title`.
 - Unrecognized fields are ignored, **except** anything image-like (embedded image data) is
   invalid. The image is loaded only from the stored path and checked against its SHA-256.
 - Problems are reported in detail (missing data, wrong types, numbers that are not finite, a limit's value that is not
