@@ -55,7 +55,6 @@ class Transfer:
     """The fitted transfer curve: output voltage change = sum of coefficients[k] * (input voltage change) ** k."""
     coefficients: tuple[float, ...]  # from the constant term up; its length is the degree + 1
     degree: int
-    plate_V: float  # the plate voltage at the operating point (plate to cathode)
 
 
 class Component(NamedTuple):
@@ -147,7 +146,7 @@ def transfer(dynamic: DynamicLine, plate_V: float) -> Transfer | None:
             xs=xs,
             ys=[output_at(dynamic, point.plate_V) - output_here for point in points],
             degree=degree)
-    return Transfer(coefficients=tuple(coefficients), degree=degree, plate_V=plate_V)
+    return Transfer(coefficients=tuple(coefficients), degree=degree)
 
 
 def _components(curve: Transfer, input_peak_V: float) -> list[Component]:

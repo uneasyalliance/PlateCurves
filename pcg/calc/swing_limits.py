@@ -85,15 +85,12 @@ class Bounds:
 class SwingLimits:
     """The swing available around an operating point."""
 
-    plate_V: float  # the operating point (plate to cathode, like every plate voltage on the graph)
     grid_V: float  # its grid voltage (interpolated between the tangents)
     output_V: float  # the plate voltage from ground at the operating point (the same as plate_V without an Rk)
     up_end_V: float  # the plate voltage from ground where the swing up ends ...
     down_end_V: float  # ... and where the swing down ends
     up_V: float  # how far the output voltage (from ground) can rise (toward cutoff) ...
     down_V: float  # ... and fall (toward grid current)
-    up_limit: Limit
-    down_limit: Limit
     peak_V: float  # the largest symmetric swing of the output voltage: the smaller of the two
     limited_by: Limit  # which side that is
     input_up_V: float  # the input voltage can fall this far (the plate voltage rises) ...
@@ -220,15 +217,12 @@ def swing_limits(dynamic: DynamicLine, plate_V: float, onset_V: float) -> SwingL
     input_up = max(0.0, here - input_at(dynamic, ends.up_V))
     input_down = max(0.0, input_at(dynamic, ends.down_V) - here)
     return SwingLimits(
-            plate_V=plate_V,
             grid_V=grid_at(dynamic, plate_V),
             output_V=output,
             up_end_V=up_end,
             down_end_V=down_end,
             up_V=up_V,
             down_V=down_V,
-            up_limit=ends.up_limit,
-            down_limit=ends.down_limit,
             peak_V=min(up_V, down_V),
             limited_by=limited_by,
             input_up_V=input_up,
