@@ -94,7 +94,7 @@ AC_GRID_MARK = STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_AC)
 AC_GRID_ADD = STR.MENU_GRID_ADD.format(kind=STR.LINE_KIND_AC)
 
 
-def label_of(adjustment, group=None):
+def label_of(adjustment, group=None, free=None):
     """A label with this adjustment, as GraphLabels.label_at gives it (for the tests with a stand-in for it)."""
     from pcg.ui.graph_labels import Label
-    return Label(text="", color=None, place=None, group=group, adjustment=adjustment)
+    return Label(text="", color=None, place=None, group=group, adjustment=adjustment, free=free)

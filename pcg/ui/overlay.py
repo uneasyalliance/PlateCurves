@@ -183,10 +183,14 @@ class OverlayRenderer:
         self._items.append(item)
         return item
 
-    def forget(self) -> None:
-        """The scene was cleared (a new image): its items are gone, so forget them."""
+    def clear(self, image: QImage | None = None) -> None:
+        """Take everything the overlay has drawn, labels included, out of the scene. `image` is the one that will be
+        drawn on next, if any."""
+        for item in self._items:
+            if item.scene() is not None:
+                self.scene.removeItem(item)
         self._items.clear()
-        self.graph_labels.forget()
+        self.graph_labels.clear(image)
 
     def redraw(
             self,
@@ -217,11 +221,7 @@ class OverlayRenderer:
         self._fit_scale = fit_scale if fit_scale > 0 else 1.0
         self._load_line_highlighted = load_line_highlighted
         self._ac_line_highlighted = ac_line_highlighted
-        for it in self._items:
-            if it.scene() is not None:
-                self.scene.removeItem(it)
-        self._items.clear()
-        self.graph_labels.clear(image)
+        self.clear(image)
 
         if image is None or doc.axes is None:
             return
@@ -270,7 +270,8 @@ class OverlayRenderer:
                     # (a free label starts at a fixed place, whatever its size)
                     place=_fixed_place(ImagePoint(x=free.x_px, y=free.y_px)),
                     group=None,
-                    adjustment=free.adjustment))
+                    adjustment=free.adjustment,
+                    free=free))
 
         axes = doc.axes
         if axes_forced:

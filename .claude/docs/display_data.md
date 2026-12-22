@@ -26,7 +26,7 @@
   `hidden`); `LabelDisplay` = the `Placement` keys plus `visible: false` only when hidden. Anything left out takes the
   default; wrong types are validation errors.
 - Drawn labels (`GraphLabels`, `pcg/ui/graph_labels.py`): every label is described by a `Label` (text, color, `place`, `group`,
-  `adjustment`), built anew at each redraw. `place` is a function that is given the rectangle of the text and returns
+  `adjustment`, `free`: the `FreeLabel` if it is one), built anew at each redraw. `place` is a function that is given the rectangle of the text and returns
   the default position; `group` is the visibility popup group for the label's menu (`None`: no such entry);
   `adjustment` is the `LabelAdjustment` stored with whatever has the label. The overlay says what to draw;
   `GraphLabels` makes the items, has the hit test, the commands and their menu entries, and keeps what it drew as
@@ -52,7 +52,7 @@
 `FreeLabel(text, x_px, y_px, adjustment)`: text of several lines the user added with "Add label here..." (right-click, see
 `.claude/docs/modes_and_menus.md`), at the image position (x, y) of its top-left corner, with the usual `LabelAdjustment` (a drag offset
 and a background). They are in `Document.free_labels`, saved as the optional `labels` list (`.claude/docs/file_formats.md`),
-drawn by `OverlayRenderer.redraw` through `GraphLabels.draw`, as a `Label` with the free label's adjustment and no group, so that hit-testing,
+drawn by `OverlayRenderer.redraw` through `GraphLabels.draw`, as a `Label` with the free label itself (`free`), its adjustment and no group, so that hit-testing,
 dragging and the background menus work as for the other labels. A `FreeLabel` is changed in place and compared by
 identity. They cannot be hidden, only removed.
 

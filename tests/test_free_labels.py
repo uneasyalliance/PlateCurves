@@ -134,7 +134,7 @@ check([label.to_dict() for label in h.doc.free_labels] ==
       h.committed == [None], f"added at the click: {h.doc.free_labels}")
 check(asked[-1] == (STR.LABEL_NAME_FREE, STR.LABEL_TEXT_PROMPT, ""), "the popup")
 
-h.label_under = label_of(h.doc.free_labels[0].adjustment)
+h.label_under = label_of(h.doc.free_labels[0].adjustment, free=h.doc.free_labels[0])
 entries = h.mode.context_menu_entries((200.0, 100.0))
 check([e.text if e else None for e in entries] == [STR.LABEL_EDIT_TEXT, STR.LABEL_REMOVE, STR.LABEL_BACKGROUND,
                                               STR.LABEL_BORDER],

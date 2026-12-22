@@ -65,6 +65,7 @@ class Label:
     place: Callable[[QRectF], ImagePoint]  # where it goes by default, given the rectangle of its text
     group: Section | None  # for "Visibility..." (None: a label of the user's own)
     adjustment: LabelAdjustment  # what the user has changed about it, held by whatever has the label
+    free: FreeLabel | None = None  # the user's own label that this is, if it is one
 
 
 class DrawnLabel(NamedTuple):
@@ -114,16 +115,12 @@ class GraphLabels:
 
     # ---- drawing
     def clear(self, image: QImage | None) -> None:
-        """Take the labels out of the scene, to draw them again on `image`."""
+        """Take the labels out of the scene. `image` is the one that will be drawn on next, if any."""
         for drawn in self._drawn:
             if drawn.item.scene() is not None:
                 self.scene.removeItem(drawn.item)
         self._drawn.clear()
         self._image = image
-
-    def forget(self) -> None:
-        """The scene was cleared (a new image): the items are gone, so forget them."""
-        self._drawn.clear()
 
     def draw(
             self,
@@ -201,7 +198,7 @@ class GraphLabels:
         background and border."""
         entries: list[MenuEntry | None] = []
         adjustment = label.adjustment
-        free = next((free for free in self.host.doc.free_labels if free.adjustment is adjustment), None)
+        free = label.free
         if free is not None:
             entries.append(MenuEntry(STR.LABEL_EDIT_TEXT, lambda: self.edit_text(free)))
             entries.append(MenuEntry(STR.LABEL_REMOVE, lambda: self.delete(free)))

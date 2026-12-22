@@ -360,7 +360,7 @@ class MainWindow(QMainWindow):
         self.label_drag.cancel()
         self.operating_drag.cancel()
         self.view.stop_animation()  # RI#15: a zoom or pan under way would go on with the old graph's targets
-        self.overlay.forget()
+        self.overlay.clear()
         self.scene.clear()
         self.scene.setSceneRect(QRectF())
         self.view.hide_tip()
@@ -530,7 +530,7 @@ class MainWindow(QMainWindow):
         self.label_drag.cancel()
         self.operating_drag.cancel()
         self.view.stop_animation()  # RI#15
-        self.overlay.forget()
+        self.overlay.clear()
         self.scene.clear()
 
         self.image = img

@@ -77,7 +77,7 @@ def make_window(mode_id=S.GRAPH, axes=cal, **doc_kw):
         set_near=lambda which: f.calls.append(("near", which)),
         update_near=lambda pt: None)
     w.overlay = types.SimpleNamespace(
-        forget=lambda: f.calls.append("forget"), redraw=lambda **k: f.redraws.append(k))
+        clear=lambda: f.calls.append("overlay cleared"), redraw=lambda **k: f.redraws.append(k))
     w.graph_labels = GraphLabels(scene=None, host=w)
     w.graph_labels.label_at = lambda pt: None
     f.readouts, f.prompts, f.hints = [], [], []
@@ -359,7 +359,7 @@ w = make_window(S.GRAPH, modified=False, title_name="g.png")
 w._maybe_save = lambda: True
 w.close_file()
 assert w.mode_id == S.EMPTY and w.doc == Document() and w.image is None and w.f.status[-1] == STR.MSG_EMPTY
-assert ("cancel", None) in w.f.calls and "forget" in w.f.calls and "stop_animation" in w.f.calls  # (RI#15)
+assert ("cancel", None) in w.f.calls and "overlay cleared" in w.f.calls and "stop_animation" in w.f.calls  # (RI#15)
 w = make_window(S.EMPTY, axes=None)
 w.close_file()  # nothing open: nothing happens
 assert w.f.status == []

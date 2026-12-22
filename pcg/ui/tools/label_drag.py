@@ -243,5 +243,5 @@ class LabelDrag:
             self.host.scene.removeItem(outline)
             self.host.view.set_moving_label(False)
         self.state = DragState.IDLE
-        self._ref = None
+        self._adjustment = None
         self._item = None

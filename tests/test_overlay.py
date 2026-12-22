@@ -396,7 +396,7 @@ assert sum(1 for e in scene.log if e[0] == "removed") == n and n > 0
 scene.log.clear()
 r.redraw(doc=Document(axes=level, limits=limits(power=1.0, hidden=("power",))), image=None, axes_forced=False)
 assert sum(1 for e in scene.log if e[0] == "line") == 0  # no image: nothing is drawn
-r.forget()
+r.clear()
 assert r._items == []
 print("redraw: ok")
 
@@ -512,7 +512,7 @@ power = doc.limits["power"].display.adjustment
 doc.limits["power"] = DefinedLimit(5.0, ElementDisplay(Visibility.LABEL_HIDDEN, power))
 texts_drawn(doc)
 assert r.graph_labels.drawn_label(power) is None
-r.forget()
+r.clear()
 assert r.graph_labels._drawn == [] and r.graph_labels.label_at(positions[tag_v(100)]) is None
 doc.limits["power"] = DefinedLimit(5.0, ElementDisplay(Visibility.SHOWN, power))
 voltage = LabelAdjustment(Placement(dx_px=7.0, dy_px=3.0))  # moved
@@ -539,6 +539,7 @@ doc = Document(axes=level, free_labels=[FreeLabel(text="Class A", x_px=150.0, y_
 positions = texts_drawn(doc)
 assert positions["Class A"] == (150.0, 60.0) and positions["B"] == (207.0, 93.0), positions
 first, second = (label.adjustment for label in doc.free_labels)
+assert r.graph_labels.label_at((155.0, 64.0)).free is doc.free_labels[0]
 assert r.graph_labels.label_at((155.0, 64.0)).adjustment is first and r.graph_labels.label_at((210.0, 96.0)).adjustment is second
 drawn_one = r.graph_labels.drawn_label(second)
 assert drawn_one.default == (200.0, 90.0) and drawn_one.item.pos == (207.0, 93.0)
