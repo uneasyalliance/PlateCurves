@@ -87,8 +87,6 @@ check(len(problems(labels=[{"text": "a", "x_px": 1, "y_px": 2, "dx_px": "no"}]))
 # ---- the label references
 ref = free_label(1)
 check(labels.is_free(ref) and not labels.is_free(labels.LOAD_LINE_LABEL), "free or not")
-check(not labels.can_hide(ref) and labels.name(ref) == STR.LABEL_NAME_FREE, "cannot be hidden; its name")
-check(labels.is_shown(doc, ref) and not labels.is_shown(doc, free_label(5)), "shown while it exists")
 check(labels.free_index(doc, ref) == 1 and labels.free_index(doc, free_label(2)) is None, "its index")
 check(labels.placement(doc, free_label(0)) == one.placement, "its placement")
 labels.set_background(doc, free_label(1), Background.OPAQUE)

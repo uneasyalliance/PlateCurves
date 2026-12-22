@@ -13,6 +13,7 @@ import json
 import os
 import sys
 import tempfile
+from dataclasses import replace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("PCG_TERMS_FILE", "")  # (a terms file of the user must not change what the tests expect)
@@ -65,12 +66,10 @@ from pcg.core.activity import Activity  # noqa: E402
 from pcg.core.data_paths import HELP_PATH  # noqa: E402
 from pcg.core.axis_calibration import AXIS_POINT_NAMES, AxisPoint  # noqa: E402
 from pcg.core.electrical_limits import CURRENT, POWER, VOLTAGE  # noqa: E402
-from pcg.core.display import Background  # noqa: E402
+from pcg.core.display import Background, Visibility  # noqa: E402
 from pcg.core.load_line_model import GridTangent  # noqa: E402
 from pcg.ui.style import Z_GRID_TICK  # noqa: E402
 from pcg.core.filekinds import GRAPH_FILE, IMAGE_FILE, TEMPLATE_FILE  # noqa: E402
-from pcg.core import labels as label_names  # noqa: E402
-from pcg.core.labels import limit_label  # noqa: E402
 from pcg.core.mode_id import ModeId  # noqa: E402
 from pcg.presentation.visibility_items import Section  # noqa: E402
 from pcg.core.graph_type import GraphType  # noqa: E402
@@ -503,7 +502,8 @@ assert menus_seen[-1] == [STR.LABEL_BACKGROUND, STR.LABEL_BORDER, STR.VISIBILITY
 entries = win.mode.context_menu_entries(global_of(win, center.x(), center.y()))
 entries[0].items[0].slot()  # Label background > Opaque
 assert VOLTAGE.defined(win.doc).display.label.background is Background.OPAQUE and backgrounds(win) >= 1
-label_names.set_shown(win.doc, limit_label("voltage"), False)  # hide the label (the popup does this): the line stays
+defined = win.doc.limits["voltage"]  # hide the label (the popup does this): the line stays
+win.doc.limits["voltage"] = replace(defined, display=replace(defined.display, visibility=Visibility.LABEL_HIDDEN))
 win.redraw_overlays()
 assert STR.LIMIT_TAG_VOLTAGE.format(volts=STR.volts(150)) not in label_texts(win) and VOLTAGE.visible(win.doc)
 ax = win.doc.axes
@@ -511,7 +511,7 @@ line_x, line_y = ax.to_image(DataPoint(x=150.0, y=(ax.y0_mA + ax.y1_mA) / 2))
 on_line = global_of(win, line_x, line_y)
 win._show_context_menu(on_line)
 assert menus_seen[-1] == [limit_text("remove", "voltage"), STR.VISIBILITY_MENU], menus_seen[-1]
-label_names.set_shown(win.doc, limit_label("voltage"), True)  # show the label again
+win.doc.limits["voltage"] = defined  # show the label again
 win.redraw_overlays()
 assert STR.LIMIT_TAG_VOLTAGE.format(volts=STR.volts(150)) in label_texts(win)
 win._show_context_menu(far_pos)

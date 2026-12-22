@@ -24,7 +24,7 @@ import json
 import types
 from dataclasses import replace
 
-from helpers import Checks, AC_LABEL_NAME, LINE_REMOVED_AC
+from helpers import Checks, LINE_REMOVED_AC
 from qt_stubs import FakeImage
 
 import pcg.ui.tools.load_line_tool as llt
@@ -39,8 +39,7 @@ from pcg.core.document import Document
 from pcg.core.file_validation import validate_document
 from pcg.core.filekinds import GRAPH_FILE
 from pcg.presentation.graph_data import graph_data_groups, readout_info
-from pcg.core.labels import AC_LOAD_LABEL, LOAD_LINE_LABEL, background, is_shown, name, placement, set_background
-from pcg.core.labels import set_placement, set_shown
+from pcg.core.labels import AC_LOAD_LABEL, LOAD_LINE_LABEL, background, placement, set_background, set_placement
 from pcg.core.load_line_model import GridTangent, LoadLine
 from pcg.core.mode_id import ModeId
 from pcg.ui.tools.modes import mode_for
@@ -157,22 +156,11 @@ check(validate_document(rk_data, GRAPH_FILE) == [], "a line with Rk calculates i
 
 # ---- the label
 doc = Document(axes=cal, load_line=ac_line())
-check(is_shown(doc, AC_LOAD_LABEL) and not is_shown(Document(axes=cal), AC_LOAD_LABEL), "shown")
-set_shown(doc, AC_LOAD_LABEL, False)
-check(doc.load_line.ac_load.display.visibility is Visibility.LABEL_HIDDEN and not is_shown(doc, AC_LOAD_LABEL),
-      "hidden: the line stays")
-set_shown(doc, AC_LOAD_LABEL, True)
-check(doc.load_line.ac_load.display.visibility is Visibility.SHOWN, "shown again")
-doc.load_line.ac_load = replace(doc.load_line.ac_load, display=ElementDisplay(Visibility.HIDDEN))
-set_shown(doc, AC_LOAD_LABEL, True)
-check(doc.load_line.ac_load.display.visibility is Visibility.HIDDEN, "a hidden line keeps its label hidden")
-doc.load_line.ac_load = replace(doc.load_line.ac_load, display=ElementDisplay())
 moved = Placement(dx_px=5.0, dy_px=6.0)
 set_placement(doc, AC_LOAD_LABEL, moved)
 check(placement(doc, AC_LOAD_LABEL) == moved and doc.load_line.ac_load.display.label == moved, "moved")
 set_background(doc, AC_LOAD_LABEL, Background.OPAQUE)
 check(background(doc, AC_LOAD_LABEL) is Background.OPAQUE, "background")
-check(name(AC_LOAD_LABEL) == AC_LABEL_NAME, "name")
 doc.set_label_backgrounds(Background.TRANSLUCENT)
 check(background(doc, AC_LOAD_LABEL) is Background.TRANSLUCENT and background(doc, LOAD_LINE_LABEL)
       is Background.TRANSLUCENT, "Change all labels' background reaches it")

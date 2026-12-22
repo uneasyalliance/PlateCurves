@@ -23,48 +23,24 @@
 import sys
 from dataclasses import replace
 
-from helpers import limits, DC_LABEL_NAME
+from helpers import limits
 from pcg.core.aliases import DataPoint, ImagePoint, ViewportPoint
-from pcg import strings as STR
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.display import Background, ElementDisplay, LabelDisplay, Placement, Visibility
 from pcg.core.document import Document
 from pcg.core.electrical_limits import CURRENT, POWER, VOLTAGE, DefinedLimit
 from pcg.core.labels import (
-    LOAD_LINE_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL, LabelKind, LabelRef, can_hide, is_shown, limit_label,
-    name, placement, set_background, set_placement, set_shown)
+    LOAD_LINE_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL, LabelKind, LabelRef, limit_label, placement,
+    set_background, set_placement)
 from pcg.calc.limit_geometry import limit_segments, nearest_limit, on_axes
 from pcg.core.load_line_model import LoadLine
 
 cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
 
-# ---------------------------------------------------------------- names and what can be hidden
-assert [name(limit_label(limit.key)) for limit in (POWER, VOLTAGE, CURRENT)] == [
-    "Max plate dissipation curve label", "Max plate voltage line label", "Max plate current line label"]
-assert [name(r) for r in (LOAD_LINE_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL)] == [
-    DC_LABEL_NAME, STR.LABEL_NAME_X_TITLE, STR.LABEL_NAME_Y_TITLE]
-assert [can_hide(r) for r in (limit_label("power"), LOAD_LINE_LABEL)] == [True] * 2
-assert not can_hide(X_TITLE_LABEL) and not can_hide(Y_TITLE_LABEL)
+# ---------------------------------------------------------------- which label is meant
 assert LabelRef(kind=LabelKind.LIMIT, key="power") == limit_label("power") != limit_label("current")
 
 # ---------------------------------------------------------------- reading and changing a label's display data
-doc = Document(axes=replace(cal), limits=limits(power=2.0), load_line=LoadLine.constant_current(current_mA=5.0))
-assert all(is_shown(doc, r) for r in (limit_label("power"), LOAD_LINE_LABEL, X_TITLE_LABEL))
-assert not is_shown(doc, limit_label("voltage"))  # not defined: no label
-set_shown(doc, limit_label("power"), False)
-assert doc.limits["power"].display.visibility is Visibility.LABEL_HIDDEN and not is_shown(doc, limit_label("power"))
-set_shown(doc, limit_label("power"), True)
-assert doc.limits["power"].display.visibility is Visibility.SHOWN
-doc.limits["power"] = DefinedLimit(2.0, ElementDisplay(Visibility.HIDDEN))
-set_shown(doc, limit_label("power"), True)  # the limit itself is hidden: its label stays hidden with it
-assert doc.limits["power"].display.visibility is Visibility.HIDDEN and not is_shown(doc, limit_label("power"))
-set_shown(doc, limit_label("voltage"), False)  # not defined: nothing happens
-assert "voltage" not in doc.limits
-set_shown(doc, LOAD_LINE_LABEL, False)
-assert not is_shown(doc, LOAD_LINE_LABEL) and doc.load_line.label.visible is False
-set_shown(doc, X_TITLE_LABEL, False)  # the axis titles are shown with the axes
-assert is_shown(doc, X_TITLE_LABEL) and not is_shown(Document(axes=None), X_TITLE_LABEL)
-
 moved = Placement(dx_px=3.0, dy_px=-2.0, background=Background.TRANSLUCENT)
 for ref in (limit_label("current"), LOAD_LINE_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL):
     doc = Document(axes=replace(cal), limits=limits(current=5.0), load_line=LoadLine.constant_current(current_mA=5.0))

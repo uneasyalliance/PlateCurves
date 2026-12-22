@@ -380,10 +380,6 @@ def limit_description(name: str, noun: str) -> str:
 
 
 # ---- Labels: names, commands, messages
-LABEL_NAME_LINE = "{line} label"
-LIMIT_LABEL = "{description} label"
-LABEL_NAME_X_TITLE = "X axis title"
-LABEL_NAME_Y_TITLE = "Y axis title"
 LABEL_NAME_FREE = "Label"
 LABEL_ADD = "Add label here..."
 LABEL_EDIT_TEXT = "Edit label text..."
