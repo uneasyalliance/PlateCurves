@@ -52,7 +52,7 @@ from .grid_tool import GridTool, TangentHit
 from ...core.tangent_line import LineKind
 from ...presentation.visibility_items import Section
 from .visibility_tool import VisibilityTool
-from ..graph_labels import Label
+from ..graph_labels import LabelSpec
 from ..menu_entry import MenuEntry
 from ...calc.limit_geometry import nearest_limit, on_axes
 from .load_line_tool import LoadLineTool
@@ -528,7 +528,7 @@ class GraphMode(EmptyMode):
 
         label = host.graph_labels.label_at(host.view.scene_point_of_global(global_pos))
         if label is not None:
-            return self._label_entries(label=label, global_pos=global_pos)
+            return self._label_menu_entries(label=label, global_pos=global_pos)
 
         entries = self._element_menu_entries(global_pos)
         if entries is not None:
@@ -554,8 +554,7 @@ class GraphMode(EmptyMode):
 
         return self.graph_menu_entries(add_label=add_label)
 
-    # TODO: go back to the more appropriately descriptive _label_menu_entries name here.
-    def _label_entries(self, label: Label, global_pos: GlobalPoint) -> list[MenuEntry | None]:
+    def _label_menu_entries(self, label: LabelSpec, global_pos: GlobalPoint) -> list[MenuEntry | None]:
         """The right-click menu of a label: its own items, and (not for the user's own labels) "Visibility..." for
         the group it belongs to."""
         entries = self.host.graph_labels.menu_entries(label)

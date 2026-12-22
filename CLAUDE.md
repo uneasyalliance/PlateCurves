@@ -173,7 +173,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   (`RecentFiles`), `files` (reading/writing images, templates, graphs, with message boxes parented on `parent`).
 - Parts of the window: `overlay` (`OverlayRenderer`: axes, electrical limits, load line drawing), `graph_labels`
   (`GraphLabels`: the labels the user can change: drawing them, finding the one under the pointer, their commands and menu
-  entries; `Label`), `menu_entry` (`MenuEntry`, one menu item as plain data),
+  entries; `LabelSpec`), `menu_entry` (`MenuEntry`, one menu item as plain data),
   `axis_tool` (everything about axis points: `AxisTool` is the facade the window uses and owns Edit and the hover
   circle; `DefineAxesTool` and `SelectNewTool` are the two picking tools, one active at a time; `TempItems` owns the
   markers and guide lines in the scene), `load_line_tool` (`LoadLineTool`: draw / clear the DC load line, `near` =

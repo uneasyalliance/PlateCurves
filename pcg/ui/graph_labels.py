@@ -21,7 +21,7 @@
 """The labels on the graph, and what can be done with them: the axis titles, the tags of the load lines and limits,
 and the user's own labels (not the tick values or the grid voltage labels, which the user can't change).
 
-The overlay describes each label it wants as a `Label` and gives it to `GraphLabels.draw`; `GraphLabels` makes its
+The overlay describes each label it wants as a `LabelSpec` and gives it to `GraphLabels.draw`; `GraphLabels` makes its
 items, finds the label under the pointer, and has the label commands and their menu entries. Moving a label with the
 mouse is in `tools/label_drag.py`."""
 from __future__ import annotations
@@ -58,8 +58,9 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True)
-class Label: # TODO a better name that doesn't imply this is a graphics element
-    """A label on the graph, made each time it is drawn. Only its `adjustment` lasts from one drawing to the next."""
+class LabelSpec:
+    """A description of a label to draw, made anew for each drawing. Only its `adjustment` lasts from one drawing to
+    the next."""
     text: str
     color: QColor
     place: Callable[[QRectF], ImagePoint]  # where it goes by default, given the rectangle of its text
@@ -69,14 +70,15 @@ class Label: # TODO a better name that doesn't imply this is a graphics element
 
 
 class DrawnLabel(NamedTuple):
-    """A label in the scene.""" # TODO a better class comment indicating how this fits into the overall scheme of things
-    label: Label
-    item: QGraphicsSimpleTextItem # TODO comment
-    default: ImagePoint  # where it would be unmoved # TODO better comment here, maybe 'reference point user moves are relative to' if that's correct
+    """A label as it was last drawn: what was asked for (`spec`) and the Qt item made from it. `GraphLabels` keeps one
+    for each label in the scene, to find the label under the pointer and to move it during a drag. All are replaced at
+    the next redraw."""
+    spec: LabelSpec
+    item: QGraphicsSimpleTextItem  # the text in the scene; its background, if any, is its child
+    default: ImagePoint  # top-left corner of the text before the user's offset is added; what moves are measured from
 
 
-# TODO rename default_label_font, labels will probably have user modifiable fonts later.
-def label_font(pixel_size: float) -> QFont:
+def default_label_font(pixel_size: float) -> QFont:
     """The one font of every label: the system default, not bold, `pixel_size` pixels high."""
     font = QFont()
     font.setPixelSize(int(pixel_size))
@@ -100,15 +102,18 @@ def text_item(
         pixel_size: int) -> QGraphicsSimpleTextItem:
     """A text in the label font, added to the scene."""
     item = QGraphicsSimpleTextItem(text)
-    item.setFont(label_font(pixel_size))
+    item.setFont(default_label_font(pixel_size))
     item.setBrush(QBrush(color))
     item.setZValue(Z_TEXT)
     scene.addItem(item)
     return item
 
 
-# TODO comment this class
 class GraphLabels:
+    """The labels the user can change, one object per window. It is not a Qt object: it makes a text item in the
+    window's `QGraphicsScene` for each `LabelSpec`, remembers them as `DrawnLabel`s, and has the commands that act on a
+    label."""
+
     def __init__(self, scene: QGraphicsScene, host: MainWindow) -> None:
         self.scene = scene
         self.host = host  # for the commands: the document, commit, and the parent of the text popup
@@ -126,7 +131,7 @@ class GraphLabels:
 
     def draw(
             self,
-            label: Label,
+            label: LabelSpec,
             angle: float | None = None) -> None:  # given: an axis title, turned about its middle
         """Add a label's text at its default place moved by its offset, with its background. Labels are not clipped
         to the axes rectangle. One that is not turned is kept on the image."""
@@ -150,7 +155,7 @@ class GraphLabels:
 
         item.setPos(x, y)
         self._add_background(item=item, placement=placement)
-        self._drawn.append(DrawnLabel(label=label, item=item, default=default))
+        self._drawn.append(DrawnLabel(spec=label, item=item, default=default))
 
     def _add_background(self, item: QGraphicsSimpleTextItem, placement: Placement) -> None:
         """Put the background (none for a transparent one) and the border, if the label has one, behind a label's
@@ -175,27 +180,27 @@ class GraphLabels:
         """How far the background of a label reaches beyond its text (image pixels)."""
         return label_height(self._image) * LABEL_BACKGROUND_PAD
 
-    def label_at(self, scene_point: ImagePoint) -> Label | None:
+    def label_at(self, scene_point: ImagePoint) -> LabelSpec | None:
         """The label drawn at this scene position (x, y), if any (the one on top if they overlap); a little
         margin around the text counts, as far as the background reaches."""
         pad = self.pad()  # RI#22
         point = qpointf(scene_point)
         for drawn in reversed(self._drawn):
             if drawn.item.boundingRect().adjusted(-pad, -pad, pad, pad).contains(drawn.item.mapFromScene(point)):
-                return drawn.label
+                return drawn.spec
 
         return None
 
     def drawn_label(self, adjustment: LabelAdjustment) -> DrawnLabel | None:
         """The drawn label that has this adjustment, or None if it is not drawn."""
         for drawn in self._drawn:
-            if drawn.label.adjustment is adjustment:
+            if drawn.spec.adjustment is adjustment:
                 return drawn
 
         return None
 
     # ---- menu entries
-    def menu_entries(self, label: Label) -> list[MenuEntry | None]:
+    def menu_entries(self, label: LabelSpec) -> list[MenuEntry | None]:
         """The label's own menu items: edit its text or remove it (a label of the user's own), and choose its
         background and border."""
         entries: list[MenuEntry | None] = []

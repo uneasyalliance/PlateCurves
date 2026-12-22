@@ -90,7 +90,7 @@
 - Right click anywhere on the image; the first match wins (`GraphMode.context_menu_entries`):
   1. the **operating point** (`LoadLineTool.on_operating_point`: within `OPERATING_HIT_PIXELS` of the dot; with the dot
      hidden it is still a hit while the DC line is shown and an AC load line exists and is shown): the combined menu below;
-  2. a **label** (`GraphLabels.label_at`, which gives the `Label` that was drawn there);
+  2. a **label** (`GraphLabels.label_at`, which gives the `LabelSpec` that was drawn there);
   3. a **grid tangent tick** (see `.claude/docs/grid_tangents.md`);
   4. an **axis point** (`NEAR_RADIUS`): "Edit <point>", "Select new <point>", a separator and "Visibility..." (Axes);
   5. a **load line**: `LoadLineTool.lines_at`: a line counts when the pointer is within `NEAR_LINE_PIXELS` (5 screen
@@ -136,12 +136,12 @@
     nothing) and a label of the user's own (`free_label.FreeLabel`, `Document.free_labels`) at the click. Such a label is
     not attached to anything: its place is image pixels, it has the usual placement (drag, background) and is never
     hidden. Its menu: "Edit label text..." (`GraphLabels.edit_text`), "Remove label" (`GraphLabels.delete`, no question), "Label
-    background" and "Border". The menu gets the `FreeLabel` from `Label.free`. Drawn near
+    background" and "Border". The menu gets the `FreeLabel` from `LabelSpec.free`. Drawn near
     black (`TEXT_LABEL_COLOR`, which the axis titles use too) in the usual label size; included in "Change all labels
     background". A free label's menu has no "Visibility...".
   - Label menu: the submenu "Label background" (Opaque / Translucent / Transparent, current one checked) and the
     checkable "Border" (off by default; a thin black border around the label, `toggle_border`); then, except for free labels, a separator and "Visibility..." for the label's group
-    (`Label.group`: an axis title gives Axes, a limit label Electrical limits, the DC load line's label DC, the AC load
+    (`LabelSpec.group`: an axis title gives Axes, a limit label Electrical limits, the DC load line's label DC, the AC load
     line's label AC; a free label has none). Command `set_background`; these items and commands are `GraphLabels`' (`menu_entries(label)`; the mode
     appends "Visibility..."). The commands change the label's
     `LabelAdjustment`, so the modes need no per-kind code.

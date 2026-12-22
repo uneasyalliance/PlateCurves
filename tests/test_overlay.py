@@ -219,7 +219,7 @@ for flags, forced, expected in [
     assert drew == ([] if expected is None else [expected]), (flags, forced, drew)
 del r._draw_axes
 drawn(r._draw_axes, Document(axes=level), True, True, True)
-colors = {drawn_one.label.text: drawn_one.label.color for drawn_one in r.graph_labels._drawn}
+colors = {drawn_one.spec.text: drawn_one.spec.color for drawn_one in r.graph_labels._drawn}
 assert colors[STR.AXIS_X_UNITS] is ov.TEXT_LABEL_COLOR and colors[STR.AXIS_Y_UNITS] is ov.TEXT_LABEL_COLOR, colors
 assert colors["100"] is ov.AXIS_COLOR if "100" in colors else True
 print("axis lines, numbers and titles separately: ok")

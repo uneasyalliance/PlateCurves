@@ -61,7 +61,7 @@ from ..core.load_line_model import LoadLine
 from ..presentation.visibility_items import Section
 from ..core.tangent_line import LineKind, TangentLine, tangent_lines
 from ..core.operating_params import possible_plate_V_span
-from .graph_labels import GraphLabels, Label, label_font, label_height, text_item
+from .graph_labels import GraphLabels, LabelSpec, default_label_font, label_height, text_item
 from .qt_points import image_size_of, qpointf
 from .style import (
         AXIS_COLOR,
@@ -138,8 +138,11 @@ def resistor_tag(line: LoadLine) -> str:
     return STR.LOAD_LINE_TAG_RESISTOR.format(ra=STR.kilohms(line.ra_kohm))
 
 
-# TODO: comment the purpose of this class and how it relates to Qt
 class OverlayRenderer:
+    """Draws the graph's overlay from the document, one object per window. It is not a Qt object and paints nothing
+    itself: it fills the window's `QGraphicsScene` with standard Qt items, which Qt paints. `redraw` removes them all
+    and makes new ones, so no item outlives a redraw."""
+
     def __init__(self, scene: QGraphicsScene, graph_labels: GraphLabels) -> None:
         self.scene = scene
         self.graph_labels = graph_labels  # draws the labels the user can change
@@ -265,7 +268,7 @@ class OverlayRenderer:
                     self._draw_ac_load_line(plate_V)
 
         for free in doc.free_labels:
-            self.graph_labels.draw(Label(
+            self.graph_labels.draw(LabelSpec(
                     text=free.text,
                     color=TEXT_LABEL_COLOR,
                     # (a free label starts at a fixed place, whatever its size)
@@ -369,7 +372,12 @@ class OverlayRenderer:
 
         a = self._axes()
         self.graph_labels.draw(
-                label=Label(text=text, color=TEXT_LABEL_COLOR, place=place, group=Section.AXES, adjustment=adjustment),
+                label=LabelSpec(
+                        text=text,
+                        color=TEXT_LABEL_COLOR,
+                        place=place,
+                        group=Section.AXES,
+                        adjustment=adjustment),
                 angle=angle)
 
     def _add_clipped(
@@ -498,7 +506,7 @@ class OverlayRenderer:
         lift = self._label_lift(d)
         if not ll.is_constant_current():
             # just above and to the right of the midpoint of the visible part of the line
-            self.graph_labels.draw(Label(
+            self.graph_labels.draw(LabelSpec(
                     text=resistor_tag(ll),
                     color=DC_LOAD_COLOR,
                     place=lambda br: ImagePoint(
@@ -508,7 +516,7 @@ class OverlayRenderer:
                     adjustment=ll.label.adjustment))
         else:
             # above the right-hand end of the line
-            self.graph_labels.draw(Label(
+            self.graph_labels.draw(LabelSpec(
                     text=STR.LOAD_LINE_TAG_CURRENT.format(current=STR.milliamps(ll.current_mA)),
                     color=DC_LOAD_COLOR,
                     place=lambda br: ImagePoint(
@@ -546,7 +554,7 @@ class OverlayRenderer:
 
         q2 = max((p1.x(), p1.y()), (p2.x(), p2.y()))  # (the right-hand end)
         pad = self._font_px() * 0.3
-        self.graph_labels.draw(Label(
+        self.graph_labels.draw(LabelSpec(
                 text=STR.AC_LOAD_TAG.format(rac=STR.kilohms(rac)),
                 color=AC_LOAD_COLOR,
                 place=lambda br: ImagePoint(x=q2[0] - br.width() - pad, y=q2[1] - pad - br.height()),
@@ -714,7 +722,7 @@ class OverlayRenderer:
             ends_at_anchor: bool,
             color: QColor = DC_LOAD_COLOR) -> None:
         """One grid voltage label, past the upper end `at` of a tangent."""
-        font = label_font(GRID_LABEL_PIXELS)
+        font = default_label_font(GRID_LABEL_PIXELS)
         for brush_color, outline, z in ((GRID_HALO_COLOR, GRID_LABEL_HALO_WIDTH, Z_GRID_LABEL_HALO),
                                         (color, 0.0, Z_TEXT)):
             # (a pale outline of the digits under the digits, so that they show against the dark grid curves)
@@ -813,7 +821,7 @@ class OverlayRenderer:
         `position(br, pad)` is the label's top-left corner, given its bounding rectangle and the gap to keep from the
         limit (image pixels)."""
         pad = self._font_px() * 0.3
-        self.graph_labels.draw(Label(
+        self.graph_labels.draw(LabelSpec(
                 text=text,
                 color=LIMIT_COLOR,
                 place=lambda br: position(br, pad),
