@@ -79,6 +79,17 @@ def make_host(mode_id=S.GRAPH, axes=cal, **doc_kw):
     return h
 
 
+def operating_host(line):
+    """A graph mode host with a load line. On this graph (0-400 V, 0-100 mA, drawn from (10, 70) to (90, 5) on
+    the image) the resistor line below is visible from (100 V, 100 mA) at image (30, 5) to (300 V, 0 mA) at (70, 70)."""
+    return make_host(S.GRAPH, load_line=line)
+
+
+def pointer(h, x, y):
+    """The pointer at image (x, y) (the viewport is the image): the tooltip the mode answers."""
+    return h.mode.hover(ImagePoint(x, y))
+
+
 ####################################################################################################
 ##  DC LOAD LINE AND OPERATING POINT  >  DC load line: commands
 ####################################################################################################
@@ -143,20 +154,40 @@ h.mode._clear_load_line()  # nothing to clear
 assert h.status == []
 print("load lines through the modes: ok")
 
+res = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
+res.operating_point_plate_V = 180.0
+h = operating_host(res)
+mode, tool = h.mode, h.mode._load_lines
+# while the point is picked the mode refuses to delete the line (RI#10: as the menu does); the tool itself, deleting
+# the line, ends picking and takes the point away
+mode._select_operating_point()
+mode._clear_load_line()
+assert tool.picking and h.doc.load_line is not None
+tool.clear()
+assert not tool.picking and h.doc.load_line is None and h.picking_calls[-1] == (False, False)
+mode._select_operating_point()  # no line: nothing to pick on
+assert not tool.picking
+h = operating_host(res)
+h.mode._select_operating_point()
+llt.ask_numbers = lambda **k: [5.0]
+h.mode._draw_constant_current_load_line()  # (refused: choosing the operating point is under way)
+assert h.mode._load_lines.picking and h.doc.load_line == res
+h.mode._load_lines.reset()
+h.mode._draw_constant_current_load_line()  # (refused: one load line, remove it first)
+assert h.doc.load_line == res
+h = operating_host(off_plot := LoadLine.constant_current(current_mA=500.0))  # none of it in the plot
+h.mode._select_operating_point()
+assert not h.mode._load_lines.picking
+h = operating_host(res)
+h.mode._select_operating_point()
+h.mode.reset()  # leaving the mode or clearing the scene while picking
+assert not h.mode._load_lines.picking and h.picking_calls[-1] == (False, False)
+print("operating point: ok")
 
 ####################################################################################################
 ##  DC LOAD LINE AND OPERATING POINT  >  Operating point: right-click menus and locking
 ####################################################################################################
 # ---------------------------------------------------------------- the operating point
-def operating_host(line):
-    """A graph mode host with a load line. On this graph (0-400 V, 0-100 mA, drawn from (10, 70) to (90, 5) on
-    the image) the resistor line below is visible from (100 V, 100 mA) at image (30, 5) to (300 V, 0 mA) at (70, 70)."""
-    return make_host(S.GRAPH, load_line=line)
-
-
-def pointer(h, x, y):
-    """The pointer at image (x, y) (the viewport is the image): the tooltip the mode answers."""
-    return h.mode.hover(ImagePoint(x, y))
 
 
 res = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
@@ -343,38 +374,6 @@ pointer(h2, 40, 30)
 h2.mode.on_click(ImagePoint(40, 30))
 assert h2.doc.load_line.current_at(5.0) == 5.0 and 0 <= h2.doc.load_line.operating_point_plate_V <= 400
 
-####################################################################################################
-##  DC LOAD LINE AND OPERATING POINT  >  DC load line: commands
-####################################################################################################
-# while the point is picked the mode refuses to delete the line (RI#10: as the menu does); the tool itself, deleting
-# the line, ends picking and takes the point away
-mode._select_operating_point()
-mode._clear_load_line()
-assert tool.picking and h.doc.load_line is not None
-tool.clear()
-assert not tool.picking and h.doc.load_line is None and h.picking_calls[-1] == (False, False)
-mode._select_operating_point()  # no line: nothing to pick on
-assert not tool.picking
-h = operating_host(res)
-h.mode._select_operating_point()
-llt.ask_numbers = lambda **k: [5.0]
-h.mode._draw_constant_current_load_line()  # (refused: choosing the operating point is under way)
-assert h.mode._load_lines.picking and h.doc.load_line == res
-h.mode._load_lines.reset()
-h.mode._draw_constant_current_load_line()  # (refused: one load line, remove it first)
-assert h.doc.load_line == res
-h = operating_host(off_plot := LoadLine.constant_current(current_mA=500.0))  # none of it in the plot
-h.mode._select_operating_point()
-assert not h.mode._load_lines.picking
-h = operating_host(res)
-h.mode._select_operating_point()
-h.mode.reset()  # leaving the mode or clearing the scene while picking
-assert not h.mode._load_lines.picking and h.picking_calls[-1] == (False, False)
-print("operating point: ok")
-
-####################################################################################################
-##  DC LOAD LINE AND OPERATING POINT  >  Operating point: choosing and setting it
-####################################################################################################
 # placing the operating point where it is not between two grid voltage tangents: a notice (the point is placed)
 notices = []
 llt.show_notice = lambda **k: notices.append(k)
@@ -517,4 +516,5 @@ tool.clear()
 tool.draw_resistor()
 assert h.doc.load_line.ra_kohm == 1.0, "removed, then drawn again"
 print("cathode resistor: ok")
+
 print("ALL OK")

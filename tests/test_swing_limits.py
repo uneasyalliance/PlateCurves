@@ -166,6 +166,55 @@ check(maximum_swing_plate_V(all_above, ONSET) is None, "no swing: the ends meet"
 swing_there = swing_limits(dyn, maximum_swing_plate_V(dyn, ONSET), ONSET)
 check(near(swing_there.up_V, swing_there.down_V), "equal swing both ways")
 
+# ---- an Rk that is not bypassed: swings are relative to ground (the next stage's circuit ground)
+# On the ideal triode (mu = 20, rp = 10 k) with Ra = 20 k and Rk = 2 k every gain is the degenerated one,
+# -mu Ra / (rp + Ra + (mu + 1) Rk) = -400 / 72, and the swing at the output is the plate swing times Ra / (Ra + Rk).
+from pcg.calc.distortion import estimate  # noqa: E402
+from pcg.calc.swing_limits import output_at  # noqa: E402
+from pcg.calc.tube_calc import loaded_gain, small_signal  # noqa: E402
+from pcg.core.signal_level import LevelKind, LevelSide, SignalLevel  # noqa: E402
+
+DEGENERATED = -400.0 / 72.0
+rk_line = LoadLine.resistor(ra_kohm=20.0, b_plus_V=180.0, rk_kohm=2.0)
+rk_line.grid_tangents = [
+    GridTangent(grid_V=g, plate_V=180 - 22 * (180 + 20 * g) / 32, slope_mA_per_V=0.1) for g in (-2, -4, -6, -8)]
+rk_dyn = dynamic_line(rk_line)
+check(rk_dyn is not None and rk_dyn.rk_kohm == 2.0, "the dynamic line has the Rk")
+rk_plate_V = 125.0  # B+ = 180 V puts the point where -Ec = Rk Ib on the curve of Ec = -5 (Ib = 2.5 mA)
+rk_values = swing_limits(rk_dyn, rk_plate_V, ONSET)
+rk_ends = _bounds(rk_dyn, ONSET)
+check(near(rk_values.output_V, rk_plate_V + 2.0 * rk_line.current_at(rk_plate_V)), "the output voltage from ground")
+check(near(rk_values.up_V, (rk_ends.up_V - rk_plate_V) * 20 / 22), "swing up at the output: Eb swing x Ra / (Ra + Rk)")
+check(near(rk_values.down_V, (rk_plate_V - rk_ends.down_V) * 20 / 22), "swing down at the output")
+check(near(rk_values.up_end_V, output_at(rk_dyn, rk_ends.up_V)), "the end is given at the output too")
+rk_small = small_signal(rk_line, rk_plate_V)
+check(rk_small is not None and near(rk_small.swing_gain, DEGENERATED, 1e-6), f"swing gain {rk_small.swing_gain}")
+rk_estimate = estimate(rk_dyn, rk_plate_V, ONSET, SignalLevel(LevelSide.INPUT, LevelKind.PEAK, 0.5))
+rk_distortion = rk_estimate.distortion if rk_estimate is not None else None
+check(rk_distortion is not None and near(abs(rk_distortion.gain), abs(DEGENERATED), 1e-6),
+      "the large-signal gain is the degenerated gain on a linear tube")
+check(rk_estimate is not None and near(rk_estimate.limit_output_peak_V, rk_values.peak_V), "its output limit is the swing")
+rk_ac_line = LoadLine.resistor(ra_kohm=20.0, b_plus_V=180.0, rk_kohm=2.0)
+rk_ac_line.ac_load = AcLoad(rl_kohm=20.0, rk_bypassed=False)
+rk_ac_line.grid_tangents = list(rk_line.grid_tangents)
+rk_ac_line.ac_load.grid_tangents = [  # (the curves meet the AC line, Rac = 12 k through (125 V, 2.5 mA), here)
+    GridTangent(grid_V=g, plate_V=(2.5 + 125 / 12 - 2 * g) / (1 / 10 + 1 / 12), slope_mA_per_V=0.1)
+    for g in (-3, -4, -5, -6, -7)]
+ac_dyn = dynamic_line(rk_ac_line)
+ac_degenerated = -20.0 * 10.0 / (10.0 + 10.0 + 21.0 * 2.0)
+ac_values = swing_limits(ac_dyn, rk_plate_V, ONSET)
+ac_ends = _bounds(ac_dyn, ONSET)
+check(near(ac_values.up_V, (ac_ends.up_V - rk_plate_V) * 10 / 12), "AC swing up at the output: x (Ra || RL) / Rac")
+ac_estimate = estimate(ac_dyn, rk_plate_V, ONSET, SignalLevel(LevelSide.INPUT, LevelKind.PEAK, 0.5))
+check(ac_estimate is not None and ac_estimate.distortion is not None
+      and near(ac_estimate.distortion.gain, ac_degenerated, 1e-6), "the AC large-signal gain is the loaded gain")
+rk_ac_small = small_signal(rk_ac_line, rk_plate_V)
+check(rk_ac_small is not None and near(loaded_gain(rk_ac_small, rk_ac_line), ac_degenerated, 1e-6), "the loaded gain")
+ac_swing = rk_ac_line.ac_swing()
+rac = rk_ac_line.ac_rac_kohm()
+check(ac_swing is not None and near(ac_swing.peak_V, ac_swing.peak_mA * (rac - 2.0)), "the AC peak is at the output")
+check(ac_swing is not None and ac_swing.peak_V < ac_swing.peak_eb_V, "less than the swing at the plate")
+
 ####################################################################################################
 ##  CALCULATED RESULTS  >  Swing limits: texts
 ####################################################################################################
@@ -330,57 +379,5 @@ check(rk_host.mode._load_lines.maximum_swing_V() is None, "a line with Rk has a 
 refusing = make_host(load_line=dc_line([0, -2, -4, -6, -8, -10, -15]))
 refusing.mode._set_operating_point_for_maximum_swing()
 check(refusing.doc.load_line.operating_point_plate_V is not None, "set")
-
-####################################################################################################
-##  CALCULATED RESULTS  >  Swing limits: calculation
-####################################################################################################
-# ---- an Rk that is not bypassed: swings are relative to ground (the next stage's circuit ground)
-# On the ideal triode (mu = 20, rp = 10 k) with Ra = 20 k and Rk = 2 k every gain is the degenerated one,
-# -mu Ra / (rp + Ra + (mu + 1) Rk) = -400 / 72, and the swing at the output is the plate swing times Ra / (Ra + Rk).
-from pcg.calc.distortion import estimate  # noqa: E402
-from pcg.calc.swing_limits import output_at  # noqa: E402
-from pcg.calc.tube_calc import loaded_gain, small_signal  # noqa: E402
-from pcg.core.signal_level import LevelKind, LevelSide, SignalLevel  # noqa: E402
-
-DEGENERATED = -400.0 / 72.0
-rk_line = LoadLine.resistor(ra_kohm=20.0, b_plus_V=180.0, rk_kohm=2.0)
-rk_line.grid_tangents = [
-    GridTangent(grid_V=g, plate_V=180 - 22 * (180 + 20 * g) / 32, slope_mA_per_V=0.1) for g in (-2, -4, -6, -8)]
-rk_dyn = dynamic_line(rk_line)
-check(rk_dyn is not None and rk_dyn.rk_kohm == 2.0, "the dynamic line has the Rk")
-rk_plate_V = 125.0  # B+ = 180 V puts the point where -Ec = Rk Ib on the curve of Ec = -5 (Ib = 2.5 mA)
-rk_values = swing_limits(rk_dyn, rk_plate_V, ONSET)
-rk_ends = _bounds(rk_dyn, ONSET)
-check(near(rk_values.output_V, rk_plate_V + 2.0 * rk_line.current_at(rk_plate_V)), "the output voltage from ground")
-check(near(rk_values.up_V, (rk_ends.up_V - rk_plate_V) * 20 / 22), "swing up at the output: Eb swing x Ra / (Ra + Rk)")
-check(near(rk_values.down_V, (rk_plate_V - rk_ends.down_V) * 20 / 22), "swing down at the output")
-check(near(rk_values.up_end_V, output_at(rk_dyn, rk_ends.up_V)), "the end is given at the output too")
-rk_small = small_signal(rk_line, rk_plate_V)
-check(rk_small is not None and near(rk_small.swing_gain, DEGENERATED, 1e-6), f"swing gain {rk_small.swing_gain}")
-rk_estimate = estimate(rk_dyn, rk_plate_V, ONSET, SignalLevel(LevelSide.INPUT, LevelKind.PEAK, 0.5))
-rk_distortion = rk_estimate.distortion if rk_estimate is not None else None
-check(rk_distortion is not None and near(abs(rk_distortion.gain), abs(DEGENERATED), 1e-6),
-      "the large-signal gain is the degenerated gain on a linear tube")
-check(rk_estimate is not None and near(rk_estimate.limit_output_peak_V, rk_values.peak_V), "its output limit is the swing")
-rk_ac_line = LoadLine.resistor(ra_kohm=20.0, b_plus_V=180.0, rk_kohm=2.0)
-rk_ac_line.ac_load = AcLoad(rl_kohm=20.0, rk_bypassed=False)
-rk_ac_line.grid_tangents = list(rk_line.grid_tangents)
-rk_ac_line.ac_load.grid_tangents = [  # (the curves meet the AC line, Rac = 12 k through (125 V, 2.5 mA), here)
-    GridTangent(grid_V=g, plate_V=(2.5 + 125 / 12 - 2 * g) / (1 / 10 + 1 / 12), slope_mA_per_V=0.1)
-    for g in (-3, -4, -5, -6, -7)]
-ac_dyn = dynamic_line(rk_ac_line)
-ac_degenerated = -20.0 * 10.0 / (10.0 + 10.0 + 21.0 * 2.0)
-ac_values = swing_limits(ac_dyn, rk_plate_V, ONSET)
-ac_ends = _bounds(ac_dyn, ONSET)
-check(near(ac_values.up_V, (ac_ends.up_V - rk_plate_V) * 10 / 12), "AC swing up at the output: x (Ra || RL) / Rac")
-ac_estimate = estimate(ac_dyn, rk_plate_V, ONSET, SignalLevel(LevelSide.INPUT, LevelKind.PEAK, 0.5))
-check(ac_estimate is not None and ac_estimate.distortion is not None
-      and near(ac_estimate.distortion.gain, ac_degenerated, 1e-6), "the AC large-signal gain is the loaded gain")
-rk_ac_small = small_signal(rk_ac_line, rk_plate_V)
-check(rk_ac_small is not None and near(loaded_gain(rk_ac_small, rk_ac_line), ac_degenerated, 1e-6), "the loaded gain")
-ac_swing = rk_ac_line.ac_swing()
-rac = rk_ac_line.ac_rac_kohm()
-check(ac_swing is not None and near(ac_swing.peak_V, ac_swing.peak_mA * (rac - 2.0)), "the AC peak is at the output")
-check(ac_swing is not None and ac_swing.peak_V < ac_swing.peak_eb_V, "less than the swing at the plate")
 
 check.finish()

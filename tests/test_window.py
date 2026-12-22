@@ -123,6 +123,72 @@ w.commit(message="hello")
 assert w.f.redraws and w.f.status[-1] == "hello" and w.doc.modified
 print("title: ok")
 
+# ================================================================ unsaved changes
+w = make_window(S.GRAPH, modified=False)
+assert w._maybe_save() is True
+w = make_window(S.GRAPH, modified=True)
+QMessageBox.question = staticmethod(lambda *a, **k: Btn.Cancel)
+assert w._maybe_save() is False
+QMessageBox.question = staticmethod(lambda *a, **k: Btn.Discard)
+assert w._maybe_save() is True
+QMessageBox.question = staticmethod(lambda *a, **k: Btn.Save)
+w.save = lambda: setattr(w.doc, "modified", False)
+assert w._maybe_save() is True  # saved
+w.doc.modified = True
+w.save = lambda: None
+assert w._maybe_save() is False  # the save was cancelled or failed
+
+print("unsaved changes: ok")
+
+# ================================================================ close
+w = make_window(S.GRAPH, modified=False, title_name="g.png")
+w._maybe_save = lambda: True
+w.close_file()
+assert w._mode_id == S.EMPTY and w.doc == Document() and w.image is None and w.f.status[-1] == STR.MSG_EMPTY
+assert ("cancel", None) in w.f.calls and "overlay cleared" in w.f.calls and "stop_animation" in w.f.calls  # (RI#15)
+w = make_window(S.EMPTY, axes=None)
+w.close_file()  # nothing open: nothing happens
+assert w.f.status == []
+w = make_window(S.GRAPH)
+w._maybe_save = lambda: False
+w.close_file()
+assert w._mode_id == S.GRAPH
+
+
+# RI#12: closing the window drops a session in progress only on the way out: before saving and when it closes, not
+# when the answer is Cancel
+class Event:
+    def __init__(self):
+        self.result = None
+
+    def accept(self):
+        self.result = "accepted"
+
+    def ignore(self):
+        self.result = "ignored"
+
+
+for answer, saved_ok, expected_resets, expected in (
+        (Btn.Cancel, False, [], "ignored"),
+        (Btn.Discard, False, ["reset"], "accepted"),
+        (Btn.Save, True, ["reset", "save", "reset"], "accepted"),
+        (Btn.Save, False, ["reset", "save"], "ignored")):  # (the save failed: the window stays, the session is gone)
+    w = make_window(S.GRAPH, modified=True)
+    happened = []
+    w.mode.reset = lambda: happened.append("reset")
+    w.save = lambda ok=saved_ok: happened.append("save") or setattr(w.doc, "modified", not ok)
+    QMessageBox.question = staticmethod(lambda *a, answer=answer, **k: answer)
+    event = Event()
+    w.closeEvent(event)
+    assert (happened, event.result) == (expected_resets, expected), (answer, happened, event.result)
+w = make_window(S.GRAPH, modified=False)  # nothing to save: the session is dropped and the window closes
+happened = []
+w.mode.reset = lambda: happened.append("reset")
+event = Event()
+w.closeEvent(event)
+assert (happened, event.result) == (["reset"], "accepted")
+print("close: ok")
+
 ####################################################################################################
 ##  FILES AND DOCUMENTS  >  Writing: Save, Save As, template
 ####################################################################################################
@@ -133,114 +199,6 @@ for mode_id, axes, modified, can_as, can in [
     w = make_window(mode_id, axes, modified=modified)
     assert (w._can_save_as(), w._can_save()) == (can_as, can), (mode_id, axes, modified)  # (no load line needed)
 
-####################################################################################################
-##  FILES AND DOCUMENTS  >  Importing images
-####################################################################################################
-# ================================================================ opening an image
-img = os.path.join(tmp, "g.png")
-open(img, "wb").write(b"fakeimage")
-asked_type = []
-mw.ask_choice = lambda **k: asked_type.append(k) or ChoiceAnswer(option=1, number=250.0)  # (pentode, 250 V)
-w = make_window(S.EMPTY, axes=None)
-w._maybe_save = lambda: True
-w.open_file(IMAGE_FILE, img)
-assert w.doc.graph_type is GraphType.PENTODE and w.doc.screen_grid_V == 250.0
-assert asked_type[-1]["number"].option == 1 and asked_type[-1]["number"].label == STR.SCREEN_GRID_PROMPT
-assert asked_type[-1]["options"] == [t.title for t in GraphType]
-assert asked_type[-1]["title"] == STR.GRAPH_TYPE_DIALOG_TITLE and asked_type[-1]["picture"] is not None
-assert w._mode_id == S.GRAPH and w.doc.title_name == "g.png" and w.doc.image_path == img
-assert len(w.doc.image_sha256) == 64 and not w.doc.modified and w.doc.axes is None
-assert w.f._recent == [img] and ("set_image", "g.png") in w.f.calls and w.f.status[-1].startswith("Image imported")
-w = make_window(S.EMPTY, axes=None)  # cancelling the graph type popup: the image is not imported
-saved_offers = []
-w._maybe_save = lambda: saved_offers.append(1) or True
-mw.ask_choice = lambda **k: None
-w.open_file(IMAGE_FILE, img)
-assert w._mode_id == S.EMPTY and w.doc.image_path == "" and w.f._recent == [] and saved_offers == []
-mw.ask_choice = lambda **k: ChoiceAnswer(option=0, number=None)
-w = make_window(S.EMPTY, axes=None)  # a triode: no screen grid voltage
-w._maybe_save = lambda: True
-w.open_file(IMAGE_FILE, img)
-assert w.doc.graph_type is GraphType.TRIODE and w.doc.screen_grid_V is None
-w = make_window(S.EMPTY, axes=None)  # an unreadable file: told so, nothing changes
-MSGS.clear()
-w.open_file(IMAGE_FILE, os.path.join(tmp, "missing.png"))
-assert w._mode_id == S.EMPTY and MSGS and MSGS[0][0] == STR.IMPORT_FAILED_TITLE and w.f._recent == []
-# a window that already has a graph opens the new one in a new window, without any offer to save
-mw.ask_choice = lambda **k: ChoiceAnswer(option=0, number=None)
-w = make_window(S.GRAPH, title_name="old", modified=True)
-fresh = make_window(S.EMPTY, axes=None)
-made = []
-w.new_window = lambda: made.append(1) or fresh
-w._maybe_save = lambda: made.append("asked") or True
-w.open_file(IMAGE_FILE, img)
-assert made == [1] and w.doc.title_name == "old" and w.doc.modified  # (this window is untouched)
-assert fresh._mode_id == S.GRAPH and fresh.doc.image_path == img and fresh.f.status[-1].startswith("Image imported")
-assert w.f._recent == [img]
-w = make_window(S.EMPTY, axes=None)  # an empty window is used itself
-made.clear()
-w.new_window = lambda: made.append(1) or fresh
-w.open_file(IMAGE_FILE, img)
-assert made == [] and w._mode_id == S.GRAPH
-w = make_window(S.EMPTY, axes=None)  # no file name chosen in the dialog
-QFileDialog.result = ""
-w.open_file(IMAGE_FILE)
-assert w._mode_id == S.EMPTY
-w = make_window(S.GRAPH)  # a recent file that is gone
-MSGS.clear()
-w.open_recent(os.path.join(tmp, "gone.pcg"))
-assert MSGS[0][0] == STR.MENU_OPEN_RECENT and w.f.calls[-1] == ("forget", os.path.join(tmp, "gone.pcg"))
-print("open image: ok")
-
-####################################################################################################
-##  FILES AND DOCUMENTS  >  Reading templates and graphs
-####################################################################################################
-# ================================================================ opening saved files: titles
-real_load = mw.load_saved_document
-# a template starts an untitled graph; a graph file keeps its own name
-for kind, name, expected in [(TEMPLATE_FILE, "t.pcg_tmpl", STR.TITLE_UNTITLED), (GRAPH_FILE, "g.pcg", "g.pcg")]:
-    w = make_window(S.EMPTY, axes=None)
-    w._maybe_save = lambda: True
-    mw.load_saved_document = lambda parent, kind, path, name=name: (
-        Document(axes=cal, title_name=name, file_paths={kind.key: path}), FakeImage(450, 450))
-    w._open_saved(kind, os.path.join(tmp, name))
-    assert w._mode_id == S.GRAPH and w.doc.title_name == expected, (kind, w.doc.title_name)
-    assert ("set_image", expected) in w.f.calls and not w.doc.modified
-    w._update_title()
-    assert w.f.titles[-1] == f"Plate Curve Grapher — {expected}"
-    if kind is TEMPLATE_FILE:  # Save asks for a .pcg name instead of overwriting the template
-        assert GRAPH_FILE.key not in w.doc.file_paths
-# a graph file that is open in one window is not opened again: that window is brought forward
-w = make_window(S.GRAPH, file_paths={GRAPH_FILE.key: os.path.join(tmp, "g.pcg")})
-other = make_window(S.GRAPH)
-shown = []
-w.show, w.raise_, w.activateWindow = (lambda: shown.append("show"), lambda: shown.append("raise"),
-                                      lambda: shown.append("activate"))
-other.new_window = lambda: shown.append("NEW WINDOW")
-loads = []
-mw.load_saved_document = lambda parent, kind, path: loads.append(path)
-mw.MainWindow.windows[:] = [w, other]
-other._open_saved(GRAPH_FILE, os.path.join(tmp, "g.pcg"))
-assert shown == ["show", "raise", "activate"] and loads == []
-assert other.f.calls.count("closed") == 0  # (a window with a graph stays)
-empty = make_window(S.EMPTY, axes=None)  # from an empty window the attempt closes that window
-empty.close = lambda: shown.append("closed")
-mw.MainWindow.windows[:] = [w, other, empty]
-empty._open_saved(GRAPH_FILE, os.path.join(tmp, "g.pcg"))
-assert shown[-4:] == ["show", "raise", "activate", "closed"] and loads == []
-# a template is opened as a new graph even if the same file is open; with a graph in the window, in a new one
-mw.load_saved_document = lambda parent, kind, path: (Document(axes=cal, title_name="t"), FakeImage(450, 450))
-fresh = make_window(S.EMPTY, axes=None)
-other.new_window = lambda: shown.append("NEW WINDOW") or fresh
-other._open_saved(TEMPLATE_FILE, os.path.join(tmp, "t.pcg_tmpl"))
-assert shown[-1] == "NEW WINDOW" and fresh._mode_id == S.GRAPH and fresh.doc.title_name == STR.TITLE_UNTITLED
-mw.MainWindow.windows.clear()
-mw.load_saved_document = real_load
-print("open saved: ok")
-
-####################################################################################################
-##  FILES AND DOCUMENTS  >  Writing: Save, Save As, template
-####################################################################################################
 # ================================================================ saving
 w = make_window(S.GRAPH, title_name="g.png", image_path="/x", image_sha256="a", modified=True)
 dialog = {"path": None, "asked": []}
@@ -353,73 +311,109 @@ assert w3.doc.file_paths["template"].endswith("t1.pcg_tmpl")
 print("save: ok")
 
 ####################################################################################################
-##  APPLICATION SHELL  >  Title, unsaved changes, close
+##  FILES AND DOCUMENTS  >  Importing images
 ####################################################################################################
-# ================================================================ unsaved changes
-w = make_window(S.GRAPH, modified=False)
-assert w._maybe_save() is True
-w = make_window(S.GRAPH, modified=True)
-QMessageBox.question = staticmethod(lambda *a, **k: Btn.Cancel)
-assert w._maybe_save() is False
-QMessageBox.question = staticmethod(lambda *a, **k: Btn.Discard)
-assert w._maybe_save() is True
-QMessageBox.question = staticmethod(lambda *a, **k: Btn.Save)
-w.save = lambda: setattr(w.doc, "modified", False)
-assert w._maybe_save() is True  # saved
-w.doc.modified = True
-w.save = lambda: None
-assert w._maybe_save() is False  # the save was cancelled or failed
-
-print("unsaved changes: ok")
-
-# ================================================================ close
-w = make_window(S.GRAPH, modified=False, title_name="g.png")
-w._maybe_save = lambda: True
-w.close_file()
-assert w._mode_id == S.EMPTY and w.doc == Document() and w.image is None and w.f.status[-1] == STR.MSG_EMPTY
-assert ("cancel", None) in w.f.calls and "overlay cleared" in w.f.calls and "stop_animation" in w.f.calls  # (RI#15)
+# ================================================================ opening an image
+img = os.path.join(tmp, "g.png")
+open(img, "wb").write(b"fakeimage")
+asked_type = []
+mw.ask_choice = lambda **k: asked_type.append(k) or ChoiceAnswer(option=1, number=250.0)  # (pentode, 250 V)
 w = make_window(S.EMPTY, axes=None)
-w.close_file()  # nothing open: nothing happens
-assert w.f.status == []
-w = make_window(S.GRAPH)
-w._maybe_save = lambda: False
-w.close_file()
-assert w._mode_id == S.GRAPH
+w._maybe_save = lambda: True
+w.open_file(IMAGE_FILE, img)
+assert w.doc.graph_type is GraphType.PENTODE and w.doc.screen_grid_V == 250.0
+assert asked_type[-1]["number"].option == 1 and asked_type[-1]["number"].label == STR.SCREEN_GRID_PROMPT
+assert asked_type[-1]["options"] == [t.title for t in GraphType]
+assert asked_type[-1]["title"] == STR.GRAPH_TYPE_DIALOG_TITLE and asked_type[-1]["picture"] is not None
+assert w._mode_id == S.GRAPH and w.doc.title_name == "g.png" and w.doc.image_path == img
+assert len(w.doc.image_sha256) == 64 and not w.doc.modified and w.doc.axes is None
+assert w.f._recent == [img] and ("set_image", "g.png") in w.f.calls and w.f.status[-1].startswith("Image imported")
+w = make_window(S.EMPTY, axes=None)  # cancelling the graph type popup: the image is not imported
+saved_offers = []
+w._maybe_save = lambda: saved_offers.append(1) or True
+mw.ask_choice = lambda **k: None
+w.open_file(IMAGE_FILE, img)
+assert w._mode_id == S.EMPTY and w.doc.image_path == "" and w.f._recent == [] and saved_offers == []
+mw.ask_choice = lambda **k: ChoiceAnswer(option=0, number=None)
+w = make_window(S.EMPTY, axes=None)  # a triode: no screen grid voltage
+w._maybe_save = lambda: True
+w.open_file(IMAGE_FILE, img)
+assert w.doc.graph_type is GraphType.TRIODE and w.doc.screen_grid_V is None
+w = make_window(S.EMPTY, axes=None)  # an unreadable file: told so, nothing changes
+MSGS.clear()
+w.open_file(IMAGE_FILE, os.path.join(tmp, "missing.png"))
+assert w._mode_id == S.EMPTY and MSGS and MSGS[0][0] == STR.IMPORT_FAILED_TITLE and w.f._recent == []
+# a window that already has a graph opens the new one in a new window, without any offer to save
+mw.ask_choice = lambda **k: ChoiceAnswer(option=0, number=None)
+w = make_window(S.GRAPH, title_name="old", modified=True)
+fresh = make_window(S.EMPTY, axes=None)
+made = []
+w.new_window = lambda: made.append(1) or fresh
+w._maybe_save = lambda: made.append("asked") or True
+w.open_file(IMAGE_FILE, img)
+assert made == [1] and w.doc.title_name == "old" and w.doc.modified  # (this window is untouched)
+assert fresh._mode_id == S.GRAPH and fresh.doc.image_path == img and fresh.f.status[-1].startswith("Image imported")
+assert w.f._recent == [img]
+w = make_window(S.EMPTY, axes=None)  # an empty window is used itself
+made.clear()
+w.new_window = lambda: made.append(1) or fresh
+w.open_file(IMAGE_FILE, img)
+assert made == [] and w._mode_id == S.GRAPH
+w = make_window(S.EMPTY, axes=None)  # no file name chosen in the dialog
+QFileDialog.result = ""
+w.open_file(IMAGE_FILE)
+assert w._mode_id == S.EMPTY
+w = make_window(S.GRAPH)  # a recent file that is gone
+MSGS.clear()
+w.open_recent(os.path.join(tmp, "gone.pcg"))
+assert MSGS[0][0] == STR.MENU_OPEN_RECENT and w.f.calls[-1] == ("forget", os.path.join(tmp, "gone.pcg"))
+print("open image: ok")
 
-
-# RI#12: closing the window drops a session in progress only on the way out: before saving and when it closes, not
-# when the answer is Cancel
-class Event:
-    def __init__(self):
-        self.result = None
-
-    def accept(self):
-        self.result = "accepted"
-
-    def ignore(self):
-        self.result = "ignored"
-
-
-for answer, saved_ok, expected_resets, expected in (
-        (Btn.Cancel, False, [], "ignored"),
-        (Btn.Discard, False, ["reset"], "accepted"),
-        (Btn.Save, True, ["reset", "save", "reset"], "accepted"),
-        (Btn.Save, False, ["reset", "save"], "ignored")):  # (the save failed: the window stays, the session is gone)
-    w = make_window(S.GRAPH, modified=True)
-    happened = []
-    w.mode.reset = lambda: happened.append("reset")
-    w.save = lambda ok=saved_ok: happened.append("save") or setattr(w.doc, "modified", not ok)
-    QMessageBox.question = staticmethod(lambda *a, answer=answer, **k: answer)
-    event = Event()
-    w.closeEvent(event)
-    assert (happened, event.result) == (expected_resets, expected), (answer, happened, event.result)
-w = make_window(S.GRAPH, modified=False)  # nothing to save: the session is dropped and the window closes
-happened = []
-w.mode.reset = lambda: happened.append("reset")
-event = Event()
-w.closeEvent(event)
-assert (happened, event.result) == (["reset"], "accepted")
-print("close: ok")
+####################################################################################################
+##  FILES AND DOCUMENTS  >  Reading templates and graphs
+####################################################################################################
+# ================================================================ opening saved files: titles
+real_load = mw.load_saved_document
+# a template starts an untitled graph; a graph file keeps its own name
+for kind, name, expected in [(TEMPLATE_FILE, "t.pcg_tmpl", STR.TITLE_UNTITLED), (GRAPH_FILE, "g.pcg", "g.pcg")]:
+    w = make_window(S.EMPTY, axes=None)
+    w._maybe_save = lambda: True
+    mw.load_saved_document = lambda parent, kind, path, name=name: (
+        Document(axes=cal, title_name=name, file_paths={kind.key: path}), FakeImage(450, 450))
+    w._open_saved(kind, os.path.join(tmp, name))
+    assert w._mode_id == S.GRAPH and w.doc.title_name == expected, (kind, w.doc.title_name)
+    assert ("set_image", expected) in w.f.calls and not w.doc.modified
+    w._update_title()
+    assert w.f.titles[-1] == f"Plate Curve Grapher — {expected}"
+    if kind is TEMPLATE_FILE:  # Save asks for a .pcg name instead of overwriting the template
+        assert GRAPH_FILE.key not in w.doc.file_paths
+# a graph file that is open in one window is not opened again: that window is brought forward
+w = make_window(S.GRAPH, file_paths={GRAPH_FILE.key: os.path.join(tmp, "g.pcg")})
+other = make_window(S.GRAPH)
+shown = []
+w.show, w.raise_, w.activateWindow = (lambda: shown.append("show"), lambda: shown.append("raise"),
+                                      lambda: shown.append("activate"))
+other.new_window = lambda: shown.append("NEW WINDOW")
+loads = []
+mw.load_saved_document = lambda parent, kind, path: loads.append(path)
+mw.MainWindow.windows[:] = [w, other]
+other._open_saved(GRAPH_FILE, os.path.join(tmp, "g.pcg"))
+assert shown == ["show", "raise", "activate"] and loads == []
+assert other.f.calls.count("closed") == 0  # (a window with a graph stays)
+empty = make_window(S.EMPTY, axes=None)  # from an empty window the attempt closes that window
+empty.close = lambda: shown.append("closed")
+mw.MainWindow.windows[:] = [w, other, empty]
+empty._open_saved(GRAPH_FILE, os.path.join(tmp, "g.pcg"))
+assert shown[-4:] == ["show", "raise", "activate", "closed"] and loads == []
+# a template is opened as a new graph even if the same file is open; with a graph in the window, in a new one
+mw.load_saved_document = lambda parent, kind, path: (Document(axes=cal, title_name="t"), FakeImage(450, 450))
+fresh = make_window(S.EMPTY, axes=None)
+other.new_window = lambda: shown.append("NEW WINDOW") or fresh
+other._open_saved(TEMPLATE_FILE, os.path.join(tmp, "t.pcg_tmpl"))
+assert shown[-1] == "NEW WINDOW" and fresh._mode_id == S.GRAPH and fresh.doc.title_name == STR.TITLE_UNTITLED
+mw.MainWindow.windows.clear()
+mw.load_saved_document = real_load
+print("open saved: ok")
 
 ####################################################################################################
 ##  CALCULATED RESULTS  >  Next-step hint
@@ -633,7 +627,6 @@ w._set_mode(S.GRAPH)  # leaving a mode ends it too
 assert w.f.prompts[-1] == ""
 print("side panel: ok")
 print("ALL OK")
-
 
 ####################################################################################################
 ##  APPLICATION SHELL  >  Zoom and view

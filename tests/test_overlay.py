@@ -146,6 +146,20 @@ def drawn(method, doc, *args):
     return list(scene.log)
 
 
+from pcg.calc.gauge_geometry import Gauge
+from pcg.calc.grid_geometry import tangent_direction, tangent_length
+
+LENGTH = tangent_length(r._image.height())  # (8% of the image height, in image pixels)
+
+
+def ticks_and_labels(doc, **kw):
+    scene.log.clear()
+    r.redraw(doc=doc, image=r._image, axes_forced=False, **kw)
+    grid_ticks = [i for i in r._items if getattr(i, "z", None) == ov.Z_GRID_TICK]
+    texts = [i for i in r._items if isinstance(i, Text) and hasattr(i, "transform") and i.z == ov.Z_TEXT]
+    return grid_ticks, texts
+
+
 ####################################################################################################
 ##  AXES  >  Drawing axes and ticks
 ####################################################################################################
@@ -259,6 +273,22 @@ drawn(r._draw_current_line, Document(axes=level, electrical_limits=limits(curren
 assert dashes == stroke * 2, dashes
 ov.dashed_cosmetic_pen = real_dashed
 
+# the max voltage and max current lines: drawn clipped to the plot, labeled, and skipped when off the plot
+for label, cal in [("level", level), ("tilted", tilted), ("rotated", rotated), ("mirrored", mirrored)]:
+    x_lo, y_lo, x_hi, y_hi = (cal.data_rect().left, cal.data_rect().top, cal.data_rect().right,
+                              cal.data_rect().bottom)
+    mid_v, mid_ma = (x_lo + x_hi) / 2, (y_lo + y_hi) / 2
+    labels.clear()
+    r._graph_labels.draw = lambda label, angle=None: labels.append(label.text)
+    assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_voltage_line, Document(axes=cal), DefinedLimit(value=mid_v))), label
+    assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_current_line, Document(axes=cal), DefinedLimit(value=mid_ma))), label
+    assert labels == [tag_v(mid_v), tag_ma(mid_ma)], (label, labels)
+    labels.clear()
+    assert drawn(r._draw_voltage_line, Document(axes=cal), DefinedLimit(value=x_hi + 1)) == []  # axes changed after it was set
+    assert drawn(r._draw_current_line, Document(axes=cal), DefinedLimit(value=y_lo - 1)) == [] and labels == []
+    del r._graph_labels.draw
+print("limit lines: ok")
+
 ####################################################################################################
 ##  DC LOAD LINE AND OPERATING POINT  >  DC load line: drawing and glow
 ####################################################################################################
@@ -321,6 +351,43 @@ ov.flat_cosmetic_pen = real_flat
 ov.cosmetic_pen = real_pen
 print("load line highlight: ok")
 
+# what of the load line is drawn (the visibility dialog): a label only with the item it belongs to
+line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0)
+line.grid_tangents = [
+    GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.5),
+    GridTangent(grid_V=-3.0, plate_V=200.0, slope_mA_per_V=0.1)]
+line.operating_point_plate_V = 150.0
+doc = Document(axes=replace(level, lines_visible=False, numbers_visible=False, titles_visible=False), load_line=line)
+tag = "Ra = 2 k\u03a9"
+
+
+def parts(**kw):
+    """(the line, the dots, the tangent ticks incl. the interpolated one, the grid labels, the Ra tag drawn?)."""
+    grid_ticks, texts = ticks_and_labels(doc, **kw)
+    drawn_line = [e for e in scene.log if e[:2] == ("item", "GPoly")]
+    dots = [e for e in scene.log if e[:2] == ("item", "QGraphicsEllipseItem")]
+    r.redraw(doc=doc, image=r._image, axes_forced=False, **kw)
+    return (len(drawn_line), len(dots), len(grid_ticks), [t.text for t in texts],
+            tag in {i.text for i in items() if isinstance(i, Text)})
+
+
+assert parts() == (1, 1, 3, ["-1", "-3", "-2"], True), parts()
+line.line_visible = False
+assert parts() == (0, 1, 3, ["-1", "-3", "-2"], False), parts()  # no line, no label; the rest stays
+line.line_visible, line.operating_point_visible = True, False
+assert parts() == (1, 0, 3, ["-1", "-3", "-2"], True), parts()
+line.operating_point_visible, line.grid_tangents_visible = True, False
+assert parts() == (1, 1, 1, ["-2"], True), parts()  # only the interpolated tangent and its label
+line.grid_tangents_visible, line.interpolated_tangent_visible = True, False
+assert parts() == (1, 1, 2, ["-1", "-3"], True), parts()
+line.grid_tangents_visible = False
+assert parts() == (1, 1, 0, [], True), parts()  # neither: no grid labels, though they are on
+assert line.grid_labels_visible
+line.line_visible = line.operating_point_visible = False
+assert parts() == (0, 0, 0, [], False), parts()  # everything hidden
+assert parts(load_line_forced=True) == (1, 1, 3, ["-1", "-3", "-2"], True), "a tool at work shows it all"
+print("load line parts: ok")
+
 
 ####################################################################################################
 ##  DC LOAD LINE AND OPERATING POINT  >  Operating point: drag, drawing, file
@@ -360,25 +427,6 @@ assert pens == [(ov.OPERATING_DOT_RING_COLOR, ov.OPERATING_DOT_RING_WIDTH)], pen
 ov.cosmetic_pen = real_pen
 r._load_line_highlighted = False
 print("operating point dot: ok")
-
-####################################################################################################
-##  ELECTRICAL LIMITS  >  Drawing
-####################################################################################################
-# the max voltage and max current lines: drawn clipped to the plot, labeled, and skipped when off the plot
-for label, cal in [("level", level), ("tilted", tilted), ("rotated", rotated), ("mirrored", mirrored)]:
-    x_lo, y_lo, x_hi, y_hi = (cal.data_rect().left, cal.data_rect().top, cal.data_rect().right,
-                              cal.data_rect().bottom)
-    mid_v, mid_ma = (x_lo + x_hi) / 2, (y_lo + y_hi) / 2
-    labels.clear()
-    r._graph_labels.draw = lambda label, angle=None: labels.append(label.text)
-    assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_voltage_line, Document(axes=cal), DefinedLimit(value=mid_v))), label
-    assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_current_line, Document(axes=cal), DefinedLimit(value=mid_ma))), label
-    assert labels == [tag_v(mid_v), tag_ma(mid_ma)], (label, labels)
-    labels.clear()
-    assert drawn(r._draw_voltage_line, Document(axes=cal), DefinedLimit(value=x_hi + 1)) == []  # axes changed after it was set
-    assert drawn(r._draw_current_line, Document(axes=cal), DefinedLimit(value=y_lo - 1)) == [] and labels == []
-    del r._graph_labels.draw
-print("limit lines: ok")
 
 
 ####################################################################################################
@@ -550,6 +598,42 @@ texts_drawn(doc)
 assert r._graph_labels.drawn_label(voltage) is None  # not drawn
 print("label hit test: ok")
 
+# the load line label starts lifted off the line, clear of any grid tangent and label marked later; it never moves
+# by itself afterwards (a drag adds an offset)
+tag = "Ra = 2 k\u03a9"
+line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0)
+doc = Document(axes=level, load_line=line)
+home = texts_drawn(doc)[tag]
+line.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=200.0, slope_mA_per_V=0.5)]
+for shown in (True, False):
+    line.grid_labels_visible = shown
+    assert texts_drawn(doc)[tag] == home, "tangents and their labels do not move it"
+line.grid_tangents = []
+# lifted straight off the line to its upper side, by half a tangent and a label height as when the image fits
+ux, uy = 100.0, 350.0  # (the direction of the line from its left end, in the drawing)
+real_lift = r._label_lift
+r._label_lift = lambda d: ImageVector(0.0, 0.0)
+plain = texts_drawn(doc)[tag]  # (the place by the line without the lift)
+del r._label_lift
+for fit in (1.0, 0.5):
+    spot = texts_drawn(doc, fit=fit)[tag]
+    away = LENGTH / 2 + ov.GRID_LABEL_PIXELS / fit
+    dx, dy = spot[0] - plain[0], spot[1] - plain[1]
+    assert dx > 0 and dy < 0, (fit, dx, dy)  # (up and to the right)
+    assert abs(math.hypot(dx, dy) - away) < 0.01, (fit, dx, dy, away)
+    assert abs(dx * ux + dy * uy) < 0.01 * math.hypot(ux, uy) * math.hypot(dx, dy), (dx, dy)  # perpendicular
+# a smaller fit zoom (a bigger window ratio the other way) lifts it further: the label height is on the screen
+assert texts_drawn(doc, fit=0.5)[tag][1] < texts_drawn(doc, fit=1.0)[tag][1]
+# a drag is an offset from that place and nothing else moves it
+line.label_settings = LabelSettings(offset=ImageVector(7.0, 3.0))
+dragged = texts_drawn(doc)[tag]
+assert round(dragged[0] - home[0], 6) == 7.0 and round(dragged[1] - home[1], 6) == 3.0
+line.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=200.0, slope_mA_per_V=0.5)]
+assert texts_drawn(doc)[tag] == dragged
+line.label_visible, line.label_settings = True, LabelSettings()
+line.grid_tangents = []
+print("load line label lifted: ok")
+
 ####################################################################################################
 ##  DISPLAY OF THE GRAPH'S ELEMENTS  >  Labels: the user's own
 ####################################################################################################
@@ -572,18 +656,6 @@ print("free labels: ok")
 ##  GRID TANGENTS  >  Drawing, hit testing, right-click
 ####################################################################################################
 # grid voltage tangents and labels, and the operating dot (drawn while they are marked too)
-from pcg.calc.gauge_geometry import Gauge
-from pcg.calc.grid_geometry import tangent_direction, tangent_length
-
-LENGTH = tangent_length(r._image.height())  # (8% of the image height, in image pixels)
-
-
-def ticks_and_labels(doc, **kw):
-    scene.log.clear()
-    r.redraw(doc=doc, image=r._image, axes_forced=False, **kw)
-    grid_ticks = [i for i in r._items if getattr(i, "z", None) == ov.Z_GRID_TICK]
-    texts = [i for i in r._items if isinstance(i, Text) and hasattr(i, "transform") and i.z == ov.Z_TEXT]
-    return grid_ticks, texts
 
 
 def halos():
@@ -705,82 +777,4 @@ flat.grid_tangents = []
 flat.operating_point_plate_V = None
 print("interpolated tangent: ok")
 
-####################################################################################################
-##  DISPLAY OF THE GRAPH'S ELEMENTS  >  Labels: drawing and hit testing
-####################################################################################################
-# the load line label starts lifted off the line, clear of any grid tangent and label marked later; it never moves
-# by itself afterwards (a drag adds an offset)
-tag = "Ra = 2 k\u03a9"
-line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0)
-doc = Document(axes=level, load_line=line)
-home = texts_drawn(doc)[tag]
-line.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=200.0, slope_mA_per_V=0.5)]
-for shown in (True, False):
-    line.grid_labels_visible = shown
-    assert texts_drawn(doc)[tag] == home, "tangents and their labels do not move it"
-line.grid_tangents = []
-# lifted straight off the line to its upper side, by half a tangent and a label height as when the image fits
-ux, uy = 100.0, 350.0  # (the direction of the line from its left end, in the drawing)
-real_lift = r._label_lift
-r._label_lift = lambda d: ImageVector(0.0, 0.0)
-plain = texts_drawn(doc)[tag]  # (the place by the line without the lift)
-del r._label_lift
-for fit in (1.0, 0.5):
-    spot = texts_drawn(doc, fit=fit)[tag]
-    away = LENGTH / 2 + ov.GRID_LABEL_PIXELS / fit
-    dx, dy = spot[0] - plain[0], spot[1] - plain[1]
-    assert dx > 0 and dy < 0, (fit, dx, dy)  # (up and to the right)
-    assert abs(math.hypot(dx, dy) - away) < 0.01, (fit, dx, dy, away)
-    assert abs(dx * ux + dy * uy) < 0.01 * math.hypot(ux, uy) * math.hypot(dx, dy), (dx, dy)  # perpendicular
-# a smaller fit zoom (a bigger window ratio the other way) lifts it further: the label height is on the screen
-assert texts_drawn(doc, fit=0.5)[tag][1] < texts_drawn(doc, fit=1.0)[tag][1]
-# a drag is an offset from that place and nothing else moves it
-line.label_settings = LabelSettings(offset=ImageVector(7.0, 3.0))
-dragged = texts_drawn(doc)[tag]
-assert round(dragged[0] - home[0], 6) == 7.0 and round(dragged[1] - home[1], 6) == 3.0
-line.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=200.0, slope_mA_per_V=0.5)]
-assert texts_drawn(doc)[tag] == dragged
-line.label_visible, line.label_settings = True, LabelSettings()
-line.grid_tangents = []
-print("load line label lifted: ok")
-
-####################################################################################################
-##  DC LOAD LINE AND OPERATING POINT  >  DC load line: drawing and glow
-####################################################################################################
-# what of the load line is drawn (the visibility dialog): a label only with the item it belongs to
-line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0)
-line.grid_tangents = [
-    GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.5),
-    GridTangent(grid_V=-3.0, plate_V=200.0, slope_mA_per_V=0.1)]
-line.operating_point_plate_V = 150.0
-doc = Document(axes=replace(level, lines_visible=False, numbers_visible=False, titles_visible=False), load_line=line)
-tag = "Ra = 2 k\u03a9"
-
-
-def parts(**kw):
-    """(the line, the dots, the tangent ticks incl. the interpolated one, the grid labels, the Ra tag drawn?)."""
-    grid_ticks, texts = ticks_and_labels(doc, **kw)
-    drawn_line = [e for e in scene.log if e[:2] == ("item", "GPoly")]
-    dots = [e for e in scene.log if e[:2] == ("item", "QGraphicsEllipseItem")]
-    r.redraw(doc=doc, image=r._image, axes_forced=False, **kw)
-    return (len(drawn_line), len(dots), len(grid_ticks), [t.text for t in texts],
-            tag in {i.text for i in items() if isinstance(i, Text)})
-
-
-assert parts() == (1, 1, 3, ["-1", "-3", "-2"], True), parts()
-line.line_visible = False
-assert parts() == (0, 1, 3, ["-1", "-3", "-2"], False), parts()  # no line, no label; the rest stays
-line.line_visible, line.operating_point_visible = True, False
-assert parts() == (1, 0, 3, ["-1", "-3", "-2"], True), parts()
-line.operating_point_visible, line.grid_tangents_visible = True, False
-assert parts() == (1, 1, 1, ["-2"], True), parts()  # only the interpolated tangent and its label
-line.grid_tangents_visible, line.interpolated_tangent_visible = True, False
-assert parts() == (1, 1, 2, ["-1", "-3"], True), parts()
-line.grid_tangents_visible = False
-assert parts() == (1, 1, 0, [], True), parts()  # neither: no grid labels, though they are on
-assert line.grid_labels_visible
-line.line_visible = line.operating_point_visible = False
-assert parts() == (0, 0, 0, [], False), parts()  # everything hidden
-assert parts(load_line_forced=True) == (1, 1, 3, ["-1", "-3", "-2"], True), "a tool at work shows it all"
-print("load line parts: ok")
 print("ALL OK")

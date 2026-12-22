@@ -44,6 +44,7 @@ level = AC(origin_x_px=50, origin_y_px=400, angle_deg=0, x_len_px=300, y_len_px=
 tilted = AC(origin_x_px=50, origin_y_px=400, angle_deg=3.8, x_len_px=300.67, y_len_px=337.9, x0_V=0, y0_mA=0,
         x1_V=300, y1_mA=100)
 
+
 ####################################################################################################
 ##  FILES AND DOCUMENTS  >  Format and validation
 ####################################################################################################
@@ -124,6 +125,60 @@ assert ends == ((0.0, 125.0), (250.0, 0.0)), ends
 ends = LoadLine.constant_current(current_mA=5.0).data_ends(level)
 assert ends == ((0.0, 5.0), (300.0, 5.0)), ends
 
+with_graph_type = mini(T.format)
+
+
+# the screen grid voltage: a pentode needs a positive number; a triode has none (null is read as none)
+def screen_problems(d):
+    return [p for p in validate_document(d, T) if "screen_grid_V" in p]
+
+
+pentode_file = dict(with_graph_type, graph_type="pentode_plate_curves")
+assert screen_problems(dict(pentode_file, screen_grid_V=250.0)) == []
+for bad_screen in (None, 0, -5.0, "250", True, float("nan")):
+    assert len(screen_problems(dict(pentode_file, screen_grid_V=bad_screen))) == 1, bad_screen
+
+assert len(screen_problems(pentode_file)) == 1  # (missing)
+assert screen_problems(with_graph_type) == [] and screen_problems(dict(with_graph_type, screen_grid_V=None)) == []
+assert len(screen_problems(dict(with_graph_type, screen_grid_V=250.0))) == 1  # (a triode with one)
+triode_saved = Document(image_path="/x.png", image_sha256="ab", graph_type=GraphType.TRIODE).to_dict(G)
+assert "screen_grid_V" not in triode_saved
+pentode_saved = Document(
+    image_path="/x.png", image_sha256="ab", graph_type=GraphType.PENTODE, screen_grid_V=250.0).to_dict(G)
+assert pentode_saved["screen_grid_V"] == 250.0 and screen_problems(pentode_saved) == []
+assert Document.from_dict(pentode_saved, G, "/a/b.pcg").screen_grid_V == 250.0
+screen_int = Document.from_dict(dict(pentode_saved, screen_grid_V=250), G, "/a/b.pcg").screen_grid_V
+assert screen_int == 250.0 and isinstance(screen_int, float)  # RI#23: read as a float, like the other numbers
+assert Document.from_dict(dict(triode_saved, screen_grid_V=None), G, "/a/b.pcg").screen_grid_V is None
+
+# the graph type: required, and one of the two kinds
+with_graph_type = mini(T.format)
+
+
+def type_problems(d):
+    return [p for p in validate_document(d, T) if "graph_type" in p]
+
+
+assert type_problems(with_graph_type) == []
+for bad_type in (None, "", "tetrode_plate_curves", 3):
+    assert type_problems(dict(with_graph_type, graph_type=bad_type)) != [], bad_type
+
+assert type_problems({k: v for k, v in with_graph_type.items() if k != "graph_type"}) != []
+for kind_of in GraphType:
+    saved = Document(image_path="/x.png", image_sha256="ab", graph_type=kind_of).to_dict(G)
+    assert saved["graph_type"] == kind_of.value and not [p for p in validate_document(saved, G) if "graph_type" in p]
+    assert Document.from_dict(saved, G, "/a/b.pcg").graph_type is kind_of
+assert Document().to_dict(G)["graph_type"] is None  # (nothing chosen: not a valid file)
+print("document and files: ok")
+
+# an integer too large for a float is refused, not a crash
+huge = 10 ** 400
+assert validate_document(dict(mini(T.format), grid_current_V=-huge), T), "a huge number"
+ac_line = {"kind": "resistor", "ra_kohm": 50.0, "b_plus_V": 300.0, "operating_point_plate_V": 150.0,
+           "ac_load_line": {"rl_kohm": huge}}
+assert STR.FILE_AC_RL_POSITIVE in validate_document(dict(mini(T.format), load_line=ac_line), T)
+print("huge numbers: ok")
+
 ####################################################################################################
 ##  DISPLAY OF THE GRAPH'S ELEMENTS  >  Visibility: model, file, redraw
 ####################################################################################################
@@ -140,21 +195,6 @@ for key in ("numbers_visible", "titles_visible"):
 assert not Document().axes_hidden() and not Document(axes=level).axes_hidden()
 assert not Document(axes=replace(level, lines_visible=False)).axes_hidden()  # (the numbers and titles are still shown)
 assert Document(axes=replace(level, lines_visible=False, numbers_visible=False, titles_visible=False)).axes_hidden()
-
-####################################################################################################
-##  DISPLAY OF THE GRAPH'S ELEMENTS  >  Labels: data, backgrounds, border, menus
-####################################################################################################
-# one background for every label
-every = Document(axes=level, electrical_limits=limits(power=2.0, current=5.0, hidden=("current",)),
-                 load_line=LoadLine.constant_current(current_mA=3.0))
-assert every.set_label_backgrounds(Background.OPAQUE) is True
-assert every.axes.x_title_settings.background is every.axes.y_title_settings.background is Background.OPAQUE
-assert all(d.label_settings.background is Background.OPAQUE for d in every.electrical_limits.values())
-assert every.electrical_limits["current"].visibility.value == "hidden"  # nothing else about them changes
-assert every.load_line.label_settings.background is Background.OPAQUE
-assert every.set_label_backgrounds(Background.OPAQUE) is False  # already
-assert Document().set_label_backgrounds(Background.OPAQUE) is False  # no labels at all
-assert Document().set_label_backgrounds(Background.TRANSPARENT) is False
 
 ####################################################################################################
 ##  DC LOAD LINE AND OPERATING POINT  >  Operating point: drag, drawing, file
@@ -207,6 +247,18 @@ assert STR.FILE_RK_RESISTOR_ONLY in validate_document(saved, G)
 ####################################################################################################
 ##  DISPLAY OF THE GRAPH'S ELEMENTS  >  Labels: data, backgrounds, border, menus
 ####################################################################################################
+# one background for every label
+every = Document(axes=level, electrical_limits=limits(power=2.0, current=5.0, hidden=("current",)),
+                 load_line=LoadLine.constant_current(current_mA=3.0))
+assert every.set_label_backgrounds(Background.OPAQUE) is True
+assert every.axes.x_title_settings.background is every.axes.y_title_settings.background is Background.OPAQUE
+assert all(d.label_settings.background is Background.OPAQUE for d in every.electrical_limits.values())
+assert every.electrical_limits["current"].visibility.value == "hidden"  # nothing else about them changes
+assert every.load_line.label_settings.background is Background.OPAQUE
+assert every.set_label_backgrounds(Background.OPAQUE) is False  # already
+assert Document().set_label_backgrounds(Background.OPAQUE) is False  # no labels at all
+assert Document().set_label_backgrounds(Background.TRANSPARENT) is False
+
 # the load line's label: shown or hidden, moved, backgrounds
 res.label_visible, res.label_settings = False, LabelSettings(offset=ImageVector(-8.0, 3.5), background=Background.TRANSLUCENT)
 assert res.to_dict()["label"] == {"visible": False, "dx_px": -8.0, "dy_px": 3.5, "background": "translucent"}
@@ -268,62 +320,6 @@ assert LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0).is_visible(level)
 assert not LoadLine.resistor(ra_kohm=2.0, b_plus_V=1000.0).is_visible(level)  # all above the plot
 assert not LoadLine.resistor(ra_kohm=2.0, b_plus_V=400.0).is_visible(level)  # touches only the corner (300 V, 50 mA)
 assert not LoadLine.resistor(ra_kohm=1.0, b_plus_V=0.2).is_visible(level)  # a sliver at the origin
-with_graph_type = mini(T.format)
-
-
-####################################################################################################
-##  FILES AND DOCUMENTS  >  Format and validation
-####################################################################################################
-# the screen grid voltage: a pentode needs a positive number; a triode has none (null is read as none)
-def screen_problems(d):
-    return [p for p in validate_document(d, T) if "screen_grid_V" in p]
-
-
-pentode_file = dict(with_graph_type, graph_type="pentode_plate_curves")
-assert screen_problems(dict(pentode_file, screen_grid_V=250.0)) == []
-for bad_screen in (None, 0, -5.0, "250", True, float("nan")):
-    assert len(screen_problems(dict(pentode_file, screen_grid_V=bad_screen))) == 1, bad_screen
-
-assert len(screen_problems(pentode_file)) == 1  # (missing)
-assert screen_problems(with_graph_type) == [] and screen_problems(dict(with_graph_type, screen_grid_V=None)) == []
-assert len(screen_problems(dict(with_graph_type, screen_grid_V=250.0))) == 1  # (a triode with one)
-triode_saved = Document(image_path="/x.png", image_sha256="ab", graph_type=GraphType.TRIODE).to_dict(G)
-assert "screen_grid_V" not in triode_saved
-pentode_saved = Document(
-    image_path="/x.png", image_sha256="ab", graph_type=GraphType.PENTODE, screen_grid_V=250.0).to_dict(G)
-assert pentode_saved["screen_grid_V"] == 250.0 and screen_problems(pentode_saved) == []
-assert Document.from_dict(pentode_saved, G, "/a/b.pcg").screen_grid_V == 250.0
-screen_int = Document.from_dict(dict(pentode_saved, screen_grid_V=250), G, "/a/b.pcg").screen_grid_V
-assert screen_int == 250.0 and isinstance(screen_int, float)  # RI#23: read as a float, like the other numbers
-assert Document.from_dict(dict(triode_saved, screen_grid_V=None), G, "/a/b.pcg").screen_grid_V is None
-
-# the graph type: required, and one of the two kinds
-with_graph_type = mini(T.format)
-
-
-def type_problems(d):
-    return [p for p in validate_document(d, T) if "graph_type" in p]
-
-
-assert type_problems(with_graph_type) == []
-for bad_type in (None, "", "tetrode_plate_curves", 3):
-    assert type_problems(dict(with_graph_type, graph_type=bad_type)) != [], bad_type
-
-assert type_problems({k: v for k, v in with_graph_type.items() if k != "graph_type"}) != []
-for kind_of in GraphType:
-    saved = Document(image_path="/x.png", image_sha256="ab", graph_type=kind_of).to_dict(G)
-    assert saved["graph_type"] == kind_of.value and not [p for p in validate_document(saved, G) if "graph_type" in p]
-    assert Document.from_dict(saved, G, "/a/b.pcg").graph_type is kind_of
-assert Document().to_dict(G)["graph_type"] is None  # (nothing chosen: not a valid file)
-print("document and files: ok")
-
-# an integer too large for a float is refused, not a crash
-huge = 10 ** 400
-assert validate_document(dict(mini(T.format), grid_current_V=-huge), T), "a huge number"
-ac_line = {"kind": "resistor", "ra_kohm": 50.0, "b_plus_V": 300.0, "operating_point_plate_V": 150.0,
-           "ac_load_line": {"rl_kohm": huge}}
-assert STR.FILE_AC_RL_POSITIVE in validate_document(dict(mini(T.format), load_line=ac_line), T)
-print("huge numbers: ok")
 
 assert "PySide6" not in sys.modules, "a logic module imported Qt"
 print("ALL OK")

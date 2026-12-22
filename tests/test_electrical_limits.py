@@ -38,6 +38,9 @@ from pcg.core.filekinds import GRAPH_FILE, TEMPLATE_FILE  # noqa: E402
 
 assert "PySide6" not in sys.modules
 
+a = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
+
+
 ####################################################################################################
 ##  ELECTRICAL LIMITS  >  Data and file
 ####################################################################################################
@@ -67,37 +70,6 @@ POWER.define(doc, 3.0)
 assert doc.electrical_limits["power"] == DefinedLimit(value=3.0, visibility=LabeledElementVisibility.SHOWN, label_settings=moved)
 print("table: ok")
 
-####################################################################################################
-##  ELECTRICAL LIMITS  >  Geometry, hit testing, off the graph
-####################################################################################################
-# ---------------------------------------------------------------- completely off the graph?
-a = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
-assert VOLTAGE.problem(a, 0.0) is None and VOLTAGE.problem(a, 400.0) is None and VOLTAGE.problem(a, 200.0) is None
-assert "off the graph" in VOLTAGE.problem(a, 400.5)
-assert f"{STR.volts(0)} to {STR.volts(400)}" in VOLTAGE.problem(a, -1.0)
-assert CURRENT.problem(a, 100.0) is None and f"{STR.milliamps(0)} to {STR.milliamps(100)}" in CURRENT.problem(a, 100.5)
-assert POWER.problem(a, 40.0) is None and POWER.problem(a, 0.5) is None  # 40 W just touches the top right corner
-assert STR.LIMIT_POWER_OFF_GRAPH == POWER.problem(a, 40.5)
-assert VOLTAGE.problem(AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=100, y0_mA=0,
-        x1_V=400, y1_mA=100), 50.0)
-reversed_axes = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=400, y0_mA=100, x1_V=0,
-        y1_mA=0)  # the range is the same
-assert VOLTAGE.problem(reversed_axes, 200.0) is None and CURRENT.problem(reversed_axes, 50.0) is None
-# the curve falls as the voltage rises, so with a plot that starts above 0 V and above 0 mA it can pass below it
-raised = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=100, y0_mA=20, x1_V=400,
-        y1_mA=100)
-assert POWER.problem(raised, 1.0)  # 10 mA at 100 V, below the bottom edge (20 mA)
-assert POWER.problem(raised, 2.0) is None  # 20 mA at 100 V, on the bottom edge
-assert POWER.problem(raised, 40.0) is None  # passes through the plot
-assert POWER.problem(raised, 41.0)  # 102.5 mA even at 400 V: above the top
-negative = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=-100, y0_mA=0, x1_V=-10,
-        y1_mA=100)
-assert POWER.problem(negative, 5.0)  # no positive voltage on the plot
-print("off the graph: ok")
-
-####################################################################################################
-##  ELECTRICAL LIMITS  >  Data and file
-####################################################################################################
 # ---------------------------------------------------------------- files
 d = Document(
     image_path="g.png", image_sha256="x", graph_type=GraphType.TRIODE,
@@ -137,4 +109,32 @@ for key, bad, word in (
     problems = validate_document(data, TEMPLATE_FILE)
     assert len(problems) == 1 and key in problems[0] and word in problems[0], (key, bad, problems)
 print("files: ok")
+
+####################################################################################################
+##  ELECTRICAL LIMITS  >  Geometry, hit testing, off the graph
+####################################################################################################
+# ---------------------------------------------------------------- completely off the graph?
+assert VOLTAGE.problem(a, 0.0) is None and VOLTAGE.problem(a, 400.0) is None and VOLTAGE.problem(a, 200.0) is None
+assert "off the graph" in VOLTAGE.problem(a, 400.5)
+assert f"{STR.volts(0)} to {STR.volts(400)}" in VOLTAGE.problem(a, -1.0)
+assert CURRENT.problem(a, 100.0) is None and f"{STR.milliamps(0)} to {STR.milliamps(100)}" in CURRENT.problem(a, 100.5)
+assert POWER.problem(a, 40.0) is None and POWER.problem(a, 0.5) is None  # 40 W just touches the top right corner
+assert STR.LIMIT_POWER_OFF_GRAPH == POWER.problem(a, 40.5)
+assert VOLTAGE.problem(AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=100, y0_mA=0,
+        x1_V=400, y1_mA=100), 50.0)
+reversed_axes = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=400, y0_mA=100, x1_V=0,
+        y1_mA=0)  # the range is the same
+assert VOLTAGE.problem(reversed_axes, 200.0) is None and CURRENT.problem(reversed_axes, 50.0) is None
+# the curve falls as the voltage rises, so with a plot that starts above 0 V and above 0 mA it can pass below it
+raised = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=100, y0_mA=20, x1_V=400,
+        y1_mA=100)
+assert POWER.problem(raised, 1.0)  # 10 mA at 100 V, below the bottom edge (20 mA)
+assert POWER.problem(raised, 2.0) is None  # 20 mA at 100 V, on the bottom edge
+assert POWER.problem(raised, 40.0) is None  # passes through the plot
+assert POWER.problem(raised, 41.0)  # 102.5 mA even at 400 V: above the top
+negative = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=-100, y0_mA=0, x1_V=-10,
+        y1_mA=100)
+assert POWER.problem(negative, 5.0)  # no positive voltage on the plot
+print("off the graph: ok")
+
 print("ALL OK")

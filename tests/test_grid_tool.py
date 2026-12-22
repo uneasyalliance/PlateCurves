@@ -202,6 +202,30 @@ def grid(h):
     return [(p.grid_V, round(p.plate_V, 3)) for p in h.doc.load_line.grid_tangents]
 
 
+base = [(0.0, 100.0), (-2.0, 150.0), (-4.0, 200.0)]
+
+
+def hit_index(hit):
+    """The place in the line's list of a grid tangent hit (None: no hit)."""
+    if hit is None:
+        return None
+
+    return next(i for i, point in enumerate(tool.line_of(hit.kind).tangents()) if point is hit.tangent)
+
+
+line_dir = ViewportVector(0.2, 0.325)  # the load line on the screen: 0.2 px per V to the right, 0.325 px per V down
+
+
+def start():
+    h = make(points=[])
+    h.mode._mark_grid_tangents()
+    return h, h.mode._grid_tool
+
+
+def hover(h, volts):
+    slide_to(h, volts)
+
+
 ####################################################################################################
 ##  GRID TANGENTS  >  Marking: start and clicks
 ####################################################################################################
@@ -381,7 +405,6 @@ h.mode.reset()
 ##  GRID TANGENTS  >  Editing: remove and move
 ####################################################################################################
 # ---- moving a point
-base = [(0.0, 100.0), (-2.0, 150.0), (-4.0, 200.0)]
 h = make(points=base)
 tool = h.mode._grid_tool
 tick = h.mode.context_menu_entries(at(150.0))
@@ -444,6 +467,17 @@ check(len(grid(h)) == 1 and len(h.committed) == committed and h.mode._grid_tool.
 h.mode._grid_tool.remove_point(tan(h.mode._grid_tool, 0))
 check(grid(h) == [] and h.doc.load_line.grid_labels_visible is True, "none left: back to the default (shown)")
 
+# the panel goes with the points: Accept in a move or an add is off the same way
+h = make(points=base)
+tool = h.mode._grid_tool
+tool.start_adjust(tan(tool, 1))
+check(tool.session._adjust_warning() == STR.GRID_WARN_NOT_TURNED, "a move asks for a turn only, not for a move")
+slide_to(h, 100.0)
+check(tool.position_problem() == STR.GRID_SAME_PLACE, "same place")
+slide_to(h, 220.0)
+check(tool.position_problem() == STR.GRID_BETWEEN_NEIGHBOURS, "beyond the neighbour")
+tool.cancel()
+
 ####################################################################################################
 ##  GRID TANGENTS  >  Gauge: pointer and view
 ####################################################################################################
@@ -475,33 +509,6 @@ check(h.mode.gauge_wheel(1.0, True) is True and abs(tool.gauge().theta - (before
       "Shift: ten notches")
 tool.cancel()
 
-####################################################################################################
-##  GRID TANGENTS  >  Drawing, hit testing, right-click
-####################################################################################################
-# ---- the tangents are drawn and hit along their slope
-h = make(points=[(0.0, 100.0)])
-tool = h.mode._grid_tool
-x, y = at(100.0)
-ux, uy = tangent_direction(cal, 0.25)
-half = tangent_length(450) / 2  # (the test image is 450 high; the view maps the scene one to one)
-reach = half - 1
-
-
-def hit_index(hit):
-    """The place in the line's list of a grid tangent hit (None: no hit)."""
-    if hit is None:
-        return None
-
-    return next(i for i, point in enumerate(tool.line_of(hit.kind).tangents()) if point is hit.tangent)
-
-
-check(hit_index(tool.nearest_point(ViewportPoint(x + ux * reach, y + uy * reach))) == 0, "near its end, along the tangent")
-check(tool.nearest_point(ViewportPoint(x - uy * 20, y + ux * 20)) is None, "20 px to the side: not on it")
-check(tool.nearest_point(ViewportPoint(x + ux * (half + 10), y + uy * (half + 10))) is None, "past its end")
-
-####################################################################################################
-##  GRID TANGENTS  >  Gauge: pointer and view
-####################################################################################################
 # ---- the tangent gauge: the center follows the pointer; nothing is drawn unless a crossing is being picked
 h = make(points=base)
 tool = h.mode._grid_tool
@@ -520,7 +527,6 @@ slide_to(h, 170.0)
 gauge = h.mode.grid_gauge()
 check(gauge is not None and abs(gauge.center_plate_V - 170.0) < 0.01, f"gauge {gauge}")
 check(abs(gauge.length - 112.0) < 1e-9, f"28% of the shorter side: {gauge.length}")
-line_dir = ViewportVector(0.2, 0.325)  # the load line on the screen: 0.2 px per V to the right, 0.325 px per V down
 check(abs(gauge.theta - gg.theta_of(cal, 0.25)) < 1e-9, "a move starts at the stored tangent")
 slide_to(h, 170.0)
 check(h.redraws == redraws + 1, "redrawn only when the gauge changes")
@@ -564,6 +570,130 @@ click(h, 150.0)
 n = len(warnings)
 h.panels[0].on_done()
 check(len(warnings) == n and h.mode._grid_tool.session is None, "with one tangent, no question")
+
+# the mouse: a press pins the gauge on the line (and a drag slides it), plain movement does nothing, the wheel turns it
+# about the pin, and a click does not accept
+h, tool = start()
+slide_to(h, 150.0)
+center, theta = tool.session.center, tool.gauge().theta
+check(abs(center - 150.0) < 1e-6 and not grid(h), "a press pins it, nothing is accepted")
+h.mode.hover(ImagePoint(*at(250.0)))
+check(tool.session.center == center and tool.gauge().theta == theta, "plain pointer movement does nothing")
+h.mode.on_drag(ImagePoint(*at(220.0)))
+check(abs(tool.session.center - 220.0) < 1e-6, "a drag slides the pin along the line")
+h.mode.on_drag(ImagePoint(at(250.0)[0], at(250.0)[1] - 40.0))
+check(100.0 <= tool.session.center <= 300.0 and tool.gauge().theta == theta, "off the line: the nearest point of it")
+check(h.mode.gauge_wheel(0.0) is True and tool.session.adjusted is False and tool.gauge().theta == theta, "no scroll: no turn")
+check(h.mode.gauge_wheel(2.0) is True and abs(tool.gauge().theta - (theta - 2 * gt.WHEEL_DEGREES)) < 1e-9, "the wheel")
+check(tool.session.adjusted and tool.session._adjust_warning() is None and tool.position_problem() is None,
+      "moved and turned: no warning")
+check(tool.gauge().center_plate_V == tool.session.center, "turned about the pin")
+answers[:] = [(-1.0, False)]
+h.mode.on_click(ImagePoint(5.0, 5.0))
+check(grid(h) == [], "a click only pins it")
+tool.session.center = 250.0
+h.mode.handle_enter()
+check(grid(h) == [(-1.0, 250.0)], "Enter accepts at the pin")
+h.mode.on_drag(ImagePoint(0.0, 0.0))
+check(len(grid(h)) == 1, "(nothing else happened)")
+
+# the pin starts a rough guess to the right of the last point
+h, tool = start()
+low, high = 100.0, 300.0
+ppv = math.hypot(*(a - b for a, b in zip(cal.to_image(DataPoint(x=high, y=(300 - high) / 2)),
+                                         cal.to_image(DataPoint(x=low, y=(300 - low) / 2))))) / (high - low)
+least = gt.MIN_GAP_PIXELS / ppv
+answers[:] = [(-1.0, False), (-2.0, False), (-3.0, False), (-4.0, False)]
+click(h, 150.0)
+want = 150.0 + max(gt.FIRST_GAP * (high - low), least)
+check(abs(tool.session.center - want) < 1e-6, f"the second starts a little farther: {tool.session.center} {want}")
+click(h, 200.0)
+want = 200.0 + max(50.0 * gt.GAP_SHRINK, least)
+check(abs(tool.session.center - want) < 1e-6, f"then each gap is a bit smaller (the curves bunch up): {tool.session.center} {want}")
+check(tool.session._adjust_warning() == STR.GRID_WARN_NEITHER, "a new pin has been neither moved nor turned")
+tool._rotate(0.5)
+check(tool.session._adjust_warning() == STR.GRID_WARN_NOT_MOVED, "turned, not moved")
+slide_to(h, 230.0)
+check(tool.session._adjust_warning() is None, "turned and moved")
+tool._rotate(0.5)
+slide_to(h, 285.0)
+tool._rotate(1.0)
+click(h, high - TOO_NEAR)  # (so that the pin, at the right end, is too near it)
+check(tool.session.center == high, "never beyond the right end")
+check(tool.position_problem() == STR.GRID_TOO_CLOSE, "too close")
+n, shown = len(grid(h)), len(notices)
+tool._accept()
+check(len(grid(h)) == n and notices[-1][1] == STR.GRID_TOO_CLOSE and len(notices) == shown + 1,
+      "and Enter shows a popup and stores nothing")
+slide_to(h, 120.0)
+check(tool.position_problem() == STR.GRID_RIGHT_OF_LAST, "left of the last")
+
+# the wheel and a drag are not ours when nothing is being picked
+h = make(points=base)
+check(h.mode.gauge_wheel(1.0) is False, "idle: no wheel")
+h.mode.on_drag(ImagePoint(*at(200.0)))
+check(h.mode._grid_tool.session is None, "idle: no drag")
+
+# ---- the guess for each later pin: GAP_SHRINK times the last gap (plate curves bunch up toward the right)
+h = make(points=[])
+tool = h.mode._grid_tool
+h.mode._mark_grid_tangents()
+for grid_V, volts in {-1.0: 100.0, -2.0: 150.0}.items():
+    slide_to(h, volts)
+    tool.session.theta, tool.session.adjusted = 0.0, True
+    answers[:] = [(grid_V, False)]
+    tool._accept()
+check(len(grid(h)) == 2, "two tangents placed")
+check(abs(tool.session.center - (150.0 + 50.0 * gt.GAP_SHRINK)) < 1e-6 and gt.GAP_SHRINK < 1.0, f"the guess {tool.session.center}")
+tool.cancel()
+
+####################################################################################################
+##  GRID TANGENTS  >  Drawing, hit testing, right-click
+####################################################################################################
+# ---- the tangents are drawn and hit along their slope
+h = make(points=[(0.0, 100.0)])
+tool = h.mode._grid_tool
+x, y = at(100.0)
+ux, uy = tangent_direction(cal, 0.25)
+half = tangent_length(450) / 2  # (the test image is 450 high; the view maps the scene one to one)
+reach = half - 1
+
+
+check(hit_index(tool.nearest_point(ViewportPoint(x + ux * reach, y + uy * reach))) == 0, "near its end, along the tangent")
+check(tool.nearest_point(ViewportPoint(x - uy * 20, y + ux * 20)) is None, "20 px to the side: not on it")
+check(tool.nearest_point(ViewportPoint(x + ux * (half + 10), y + uy * (half + 10))) is None, "past its end")
+
+# ---- ticks and the operating point: who gets the right-click
+operating = 150.0
+h = make(points=base, operating=operating)
+tool = h.mode._grid_tool
+both = h.mode.context_menu_entries(at(150.0))
+check(STR.MENU_OPERATING_REMOVE in [e.text for e in both if e] and STR.MENU_GRID_EDIT_VOLTAGE not in
+      [e.text for e in both if e], f"the operating point wins over a tick on it: {[e and e.text for e in both]}")
+tick_only = h.mode.context_menu_entries(at(100.0))
+check([e.text for e in tick_only] == [STR.MENU_GRID_EDIT_VOLTAGE, STR.MENU_GRID_ADJUST, STR.MENU_GRID_REMOVE],
+      "tick only")
+operating_only = h.mode.context_menu_entries(at(125.0))
+check(STR.MENU_OPERATING_REMOVE not in [e.text for e in operating_only if e], "the operating point is elsewhere")
+check(hit_index(tool.nearest_point(ViewportPoint(at(150.0)[0] + 1, at(150.0)[1] + 1))) == 1, "near a tick")
+check(tool.nearest_point(ViewportPoint(at(150.0)[0] + 12, at(150.0)[1])) is None, "far from every tick")
+check(hit_index(tool.nearest_point(ViewportPoint(*at(104.0)))) == 0 and tool.nearest_point(ViewportPoint(*at(300.0))) is None, "nearest")
+# hidden things are not there to point at (a session shows them)
+line = h.doc.load_line
+lines = h.mode._load_lines
+check(LoadLineKind.DC in lines.lines_at(ViewportPoint(*at(200.0))) and lines.near_operating_point(ViewportPoint(*at(150.0))), "the line and the dot can be pointed at")
+line.line_visible = False
+check(not lines.lines_at(ViewportPoint(*at(200.0))) and lines.near_operating_point(ViewportPoint(*at(150.0))), "a hidden line: not near")
+line.operating_point_visible = False
+check(not lines.near_operating_point(ViewportPoint(*at(150.0))), "a hidden dot: not near")
+line.grid_tangents_visible = False
+check(tool.nearest_point(ViewportPoint(*at(104.0))) is None, "hidden tangents: not hit")
+tool.session = gt.MarkingSession(tool=tool, target=DcTangentLine(line), saved=gt.SavedGrid(tangents=[], labels_shown=True))
+check(hit_index(tool.nearest_point(ViewportPoint(*at(104.0)))) == 0, "while tangents are marked they show, and can be hit")
+tool.session = None
+line.line_visible = line.operating_point_visible = line.grid_tangents_visible = True
+h.doc.load_line = None
+check(tool.nearest_point(ViewportPoint(*at(150.0))) is None, "no load line")
 
 ####################################################################################################
 ##  GRID TANGENTS  >  Editing: add
@@ -632,53 +762,9 @@ check(kind_of(h.mode._grid_tool) is gt.AddingSession, "(the tool itself does not
 h.mode._grid_tool.reset()
 
 ####################################################################################################
-##  GRID TANGENTS  >  Drawing, hit testing, right-click
-####################################################################################################
-# ---- ticks and the operating point: who gets the right-click
-operating = 150.0
-h = make(points=base, operating=operating)
-tool = h.mode._grid_tool
-both = h.mode.context_menu_entries(at(150.0))
-check(STR.MENU_OPERATING_REMOVE in [e.text for e in both if e] and STR.MENU_GRID_EDIT_VOLTAGE not in
-      [e.text for e in both if e], f"the operating point wins over a tick on it: {[e and e.text for e in both]}")
-tick_only = h.mode.context_menu_entries(at(100.0))
-check([e.text for e in tick_only] == [STR.MENU_GRID_EDIT_VOLTAGE, STR.MENU_GRID_ADJUST, STR.MENU_GRID_REMOVE],
-      "tick only")
-operating_only = h.mode.context_menu_entries(at(125.0))
-check(STR.MENU_OPERATING_REMOVE not in [e.text for e in operating_only if e], "the operating point is elsewhere")
-check(hit_index(tool.nearest_point(ViewportPoint(at(150.0)[0] + 1, at(150.0)[1] + 1))) == 1, "near a tick")
-check(tool.nearest_point(ViewportPoint(at(150.0)[0] + 12, at(150.0)[1])) is None, "far from every tick")
-check(hit_index(tool.nearest_point(ViewportPoint(*at(104.0)))) == 0 and tool.nearest_point(ViewportPoint(*at(300.0))) is None, "nearest")
-# hidden things are not there to point at (a session shows them)
-line = h.doc.load_line
-lines = h.mode._load_lines
-check(LoadLineKind.DC in lines.lines_at(ViewportPoint(*at(200.0))) and lines.near_operating_point(ViewportPoint(*at(150.0))), "the line and the dot can be pointed at")
-line.line_visible = False
-check(not lines.lines_at(ViewportPoint(*at(200.0))) and lines.near_operating_point(ViewportPoint(*at(150.0))), "a hidden line: not near")
-line.operating_point_visible = False
-check(not lines.near_operating_point(ViewportPoint(*at(150.0))), "a hidden dot: not near")
-line.grid_tangents_visible = False
-check(tool.nearest_point(ViewportPoint(*at(104.0))) is None, "hidden tangents: not hit")
-tool.session = gt.MarkingSession(tool=tool, target=DcTangentLine(line), saved=gt.SavedGrid(tangents=[], labels_shown=True))
-check(hit_index(tool.nearest_point(ViewportPoint(*at(104.0)))) == 0, "while tangents are marked they show, and can be hit")
-tool.session = None
-line.line_visible = line.operating_point_visible = line.grid_tangents_visible = True
-h.doc.load_line = None
-check(tool.nearest_point(ViewportPoint(*at(150.0))) is None, "no load line")
-
-
-####################################################################################################
 ##  GRID TANGENTS  >  Gauge: turning and sliding
 ####################################################################################################
 # ---- the tangent gauge: turning it, sliding it, and the slope stored with a crossing
-def start():
-    h = make(points=[])
-    h.mode._mark_grid_tangents()
-    return h, h.mode._grid_tool
-
-
-def hover(h, volts):
-    slide_to(h, volts)
 
 
 h, tool = start()
@@ -756,92 +842,6 @@ tool.step(StepKind.SLIDE, -1, True)
 x2, y2 = tool._center_in_viewport()
 check(abs(math.hypot(x2 - x1, y2 - y1) - 10 * gt.STEP_PIXELS) < 1e-6 and x2 < x1, "Shift: ten steps, to the left")
 
-####################################################################################################
-##  GRID TANGENTS  >  Gauge: pointer and view
-####################################################################################################
-# the mouse: a press pins the gauge on the line (and a drag slides it), plain movement does nothing, the wheel turns it
-# about the pin, and a click does not accept
-h, tool = start()
-slide_to(h, 150.0)
-center, theta = tool.session.center, tool.gauge().theta
-check(abs(center - 150.0) < 1e-6 and not grid(h), "a press pins it, nothing is accepted")
-h.mode.hover(ImagePoint(*at(250.0)))
-check(tool.session.center == center and tool.gauge().theta == theta, "plain pointer movement does nothing")
-h.mode.on_drag(ImagePoint(*at(220.0)))
-check(abs(tool.session.center - 220.0) < 1e-6, "a drag slides the pin along the line")
-h.mode.on_drag(ImagePoint(at(250.0)[0], at(250.0)[1] - 40.0))
-check(100.0 <= tool.session.center <= 300.0 and tool.gauge().theta == theta, "off the line: the nearest point of it")
-check(h.mode.gauge_wheel(0.0) is True and tool.session.adjusted is False and tool.gauge().theta == theta, "no scroll: no turn")
-check(h.mode.gauge_wheel(2.0) is True and abs(tool.gauge().theta - (theta - 2 * gt.WHEEL_DEGREES)) < 1e-9, "the wheel")
-check(tool.session.adjusted and tool.session._adjust_warning() is None and tool.position_problem() is None,
-      "moved and turned: no warning")
-check(tool.gauge().center_plate_V == tool.session.center, "turned about the pin")
-answers[:] = [(-1.0, False)]
-h.mode.on_click(ImagePoint(5.0, 5.0))
-check(grid(h) == [], "a click only pins it")
-tool.session.center = 250.0
-h.mode.handle_enter()
-check(grid(h) == [(-1.0, 250.0)], "Enter accepts at the pin")
-h.mode.on_drag(ImagePoint(0.0, 0.0))
-check(len(grid(h)) == 1, "(nothing else happened)")
-
-# the pin starts a rough guess to the right of the last point
-h, tool = start()
-low, high = 100.0, 300.0
-ppv = math.hypot(*(a - b for a, b in zip(cal.to_image(DataPoint(x=high, y=(300 - high) / 2)),
-                                         cal.to_image(DataPoint(x=low, y=(300 - low) / 2))))) / (high - low)
-least = gt.MIN_GAP_PIXELS / ppv
-answers[:] = [(-1.0, False), (-2.0, False), (-3.0, False), (-4.0, False)]
-click(h, 150.0)
-want = 150.0 + max(gt.FIRST_GAP * (high - low), least)
-check(abs(tool.session.center - want) < 1e-6, f"the second starts a little farther: {tool.session.center} {want}")
-click(h, 200.0)
-want = 200.0 + max(50.0 * gt.GAP_SHRINK, least)
-check(abs(tool.session.center - want) < 1e-6, f"then each gap is a bit smaller (the curves bunch up): {tool.session.center} {want}")
-check(tool.session._adjust_warning() == STR.GRID_WARN_NEITHER, "a new pin has been neither moved nor turned")
-tool._rotate(0.5)
-check(tool.session._adjust_warning() == STR.GRID_WARN_NOT_MOVED, "turned, not moved")
-slide_to(h, 230.0)
-check(tool.session._adjust_warning() is None, "turned and moved")
-tool._rotate(0.5)
-slide_to(h, 285.0)
-tool._rotate(1.0)
-click(h, high - TOO_NEAR)  # (so that the pin, at the right end, is too near it)
-check(tool.session.center == high, "never beyond the right end")
-check(tool.position_problem() == STR.GRID_TOO_CLOSE, "too close")
-n, shown = len(grid(h)), len(notices)
-tool._accept()
-check(len(grid(h)) == n and notices[-1][1] == STR.GRID_TOO_CLOSE and len(notices) == shown + 1,
-      "and Enter shows a popup and stores nothing")
-slide_to(h, 120.0)
-check(tool.position_problem() == STR.GRID_RIGHT_OF_LAST, "left of the last")
-
-####################################################################################################
-##  GRID TANGENTS  >  Editing: remove and move
-####################################################################################################
-# the panel goes with the points: Accept in a move or an add is off the same way
-h = make(points=base)
-tool = h.mode._grid_tool
-tool.start_adjust(tan(tool, 1))
-check(tool.session._adjust_warning() == STR.GRID_WARN_NOT_TURNED, "a move asks for a turn only, not for a move")
-slide_to(h, 100.0)
-check(tool.position_problem() == STR.GRID_SAME_PLACE, "same place")
-slide_to(h, 220.0)
-check(tool.position_problem() == STR.GRID_BETWEEN_NEIGHBOURS, "beyond the neighbour")
-tool.cancel()
-
-####################################################################################################
-##  GRID TANGENTS  >  Gauge: pointer and view
-####################################################################################################
-# the wheel and a drag are not ours when nothing is being picked
-h = make(points=base)
-check(h.mode.gauge_wheel(1.0) is False, "idle: no wheel")
-h.mode.on_drag(ImagePoint(*at(200.0)))
-check(h.mode._grid_tool.session is None, "idle: no drag")
-
-####################################################################################################
-##  GRID TANGENTS  >  Gauge: turning and sliding
-####################################################################################################
 # moving a crossing: it starts at its tangent, and has to be turned again
 h = make(points=base)
 h.doc.load_line.grid_tangents[1] = replace(h.doc.load_line.grid_tangents[1], slope_mA_per_V=0.4)
@@ -864,7 +864,6 @@ check(abs(moved.slope_mA_per_V - expected) < 1e-9 and abs(moved.plate_V - 160.0)
 tool.start_adjust(tan(tool, 0))
 check(abs(tool.gauge().theta - gg.theta_of(cal, 0.25)) < 1e-9, "each starts at its own tangent")
 tool.cancel()
-
 
 ####################################################################################################
 ##  GRID TANGENTS  >  Accept anyway
@@ -1044,24 +1043,10 @@ check(kind_of(tool) is gt.MarkingSession and len(grid(h)) == 2 and slid(h),
       "Continue adding: marking goes on, the view slides to the next place")
 
 ####################################################################################################
-##  GRID TANGENTS  >  Gauge: pointer and view
-####################################################################################################
-# ---- the guess for each later pin: GAP_SHRINK times the last gap (plate curves bunch up toward the right)
-h = make(points=[])
-tool = h.mode._grid_tool
-h.mode._mark_grid_tangents()
-for grid_V, volts in {-1.0: 100.0, -2.0: 150.0}.items():
-    slide_to(h, volts)
-    tool.session.theta, tool.session.adjusted = 0.0, True
-    answers[:] = [(grid_V, False)]
-    tool._accept()
-check(len(grid(h)) == 2, "two tangents placed")
-check(abs(tool.session.center - (150.0 + 50.0 * gt.GAP_SHRINK)) < 1e-6 and gt.GAP_SHRINK < 1.0, f"the guess {tool.session.center}")
-tool.cancel()
-
-####################################################################################################
 ##  GRID TANGENTS  >  Marking: session types and panel
 ####################################################################################################
+h = make(points=[])
+tool = h.mode._grid_tool
 # each kind of session has its own panel setup, and only marking shows Done
 setups = {cls: cls.panel_setup for cls in (gt.MarkingSession, gt.AddingSession, gt.AdjustingSession)}
 check(len(set(setups.values())) == 3, "the three kinds of session have their own panel setups")

@@ -163,6 +163,9 @@ gain_rk = abs(estimate(with_rk, plate, ONSET, level_in).distortion.gain)
 gain_plain = abs(estimate(without, plate, ONSET, level_in).distortion.gain)
 check(gain_rk < gain_plain, f"Rk lowers the gain ({gain_rk} < {gain_plain})")
 
+# RI#3: a fit through points with the same input voltage twice has no single answer
+check(distortion._fit([1.0, 1.0, 2.0], [0.0, 1.0, 2.0], 2) is None, "a singular fit gives no answer")
+
 ####################################################################################################
 ##  CALCULATED RESULTS  >  Distortion: texts
 ####################################################################################################
@@ -348,11 +351,5 @@ check(host.doc.distortion_level is None and host.status[-1] == STR.DIST_MSG_REMO
 host.status.clear()
 host.mode._set_distortion_level()
 check(not host.status, "no level again: no change message")
-
-####################################################################################################
-##  CALCULATED RESULTS  >  Distortion: calculation
-####################################################################################################
-# RI#3: a fit through points with the same input voltage twice has no single answer
-check(distortion._fit([1.0, 1.0, 2.0], [0.0, 1.0, 2.0], 2) is None, "a singular fit gives no answer")
 
 check.finish()
