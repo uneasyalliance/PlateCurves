@@ -106,7 +106,8 @@ def make(points=(), labels_shown=True, operating=None):
         viewport_extent=lambda: ViewportSize(600.0, 400.0),
         animate_to=lambda x, y, bounds, magnification: h.log.append(("zoom", round(x, 1), round(y, 1), magnification)))
     h.label_under = None
-    h.center_view_on = lambda pt: h.log.append(("center", round(pt[0], 1), round(pt[1], 1)))
+    h.center_view_on = lambda scene_point, least_magnification: h.log.append(  # (the zoom only when one is asked for)
+        ("center", round(scene_point[0], 1), round(scene_point[1], 1)) + ((least_magnification,) if least_magnification else ()))
     h.graph_labels = GraphLabels(scene=None, host=h)
     h.graph_labels.label_at = lambda pt: h.label_under
     h.show_status_message = h.status.append
@@ -174,6 +175,11 @@ def base_points_center(h, index):
 
 def grid(h):
     return [(p.grid_V, round(p.plate_V, 3)) for p in h.doc.load_line.grid_tangents]
+
+
+def centers(h):
+    """The places the view was asked to slide to, each with the zoom when one was asked for."""
+    return [e for e in h.log if isinstance(e, tuple) and e[0] == "center"]
 
 
 def start():
@@ -406,7 +412,7 @@ def test_moving_a_point():
         check(kind_of(tool) is gt.AdjustingSession and h.mode.menu_state().busy, "moving")
         check(h.panels[0].shown and h.panels[0].setup is gt.AdjustingSession.panel_setup, "the panel is shown for an adjustment")
         check(menu_item(h.mode, STR.MENU_GRID_CANCEL) is None, "no Done / Cancel items when moving")
-        check(not any(e[0] == "zoom" for e in h.log if isinstance(e, tuple)), "no zoom to the tick")
+        check(centers(h) == [("center", *map(lambda v: round(v, 1), at(150.0)), gt.AUTO_ZOOM)], f"zooms in on the tick {centers(h)}")
         click(h, 220.0)
         check(popups.notices[-1][1] == STR.GRID_BETWEEN_NEIGHBOURS and kind_of(tool) is gt.AdjustingSession, "beyond the next point")
         click(h, 90.0)  # (the line leaves the plot at 100 V, so this snaps onto the previous point)
@@ -421,7 +427,7 @@ def test_moving_a_point():
         check(not h.panels[0].shown, "the panel goes when the move is done")
         check(grid(h) == [(0.0, 100.0), (-2.0, 170.0), (-4.0, 200.0)], f"moved {grid(h)}")
         check(h.committed == [STR.GRID_MSG_ADJUSTED] and tool.session is None, "move finished")
-        check("fit" not in h.log, "no zooming back")
+        check(h.log.count("fit") == 1, "zooms back to fit")
         check(0.0 < abs(h.doc.load_line.grid_tangents[1].slope_mA_per_V - 0.25) < 0.01, "the slope is the turned one")
         check(h.mode.handle_escape() is False, "nothing left to cancel")
 
@@ -491,18 +497,18 @@ def test_view_centers_on_the_first_guess():
         h = make()
         h.mode._mark_grid_tangents()
         tool = h.mode._grid_tool
-        centers = [e for e in h.log if isinstance(e, tuple) and e[0] == "center"]
+        placed = centers(h)
         first = at(tool.session.center)
-        check(centers == [("center", round(first[0], 1), round(first[1], 1))], f"centered on the first guess {centers}")
+        check(placed == [("center", round(first[0], 1), round(first[1], 1))], f"centered on the first guess {placed}")
         popups.answers[:] = [(0.0, False)]
         click(h, 100.0)  # the first tangent is accepted: the next guess comes into the middle
-        centers = [e for e in h.log if isinstance(e, tuple) and e[0] == "center"]
+        placed = centers(h)
         second = at(tool.session.center)
-        check(len(centers) == 2 and centers[-1] == ("center", round(second[0], 1), round(second[1], 1)), centers)
+        check(len(placed) == 2 and placed[-1] == ("center", round(second[0], 1), round(second[1], 1)), placed)
         tool.cancel()
         h = make(points=[(0.0, 100.0)])
-        h.mode.context_menu_entries(at(100.0))[1].slot()  # adjusting one: the view is left alone
-        check(not [e for e in h.log if isinstance(e, tuple) and e[0] == "center"], "no centering when moving")
+        h.mode.context_menu_entries(at(100.0))[1].slot()  # adjusting one: the view zooms in on it
+        check([c[3:] for c in centers(h)] == [(gt.AUTO_ZOOM,)], f"zooms in to adjust {centers(h)}")
         tool.cancel()
 
 
@@ -559,8 +565,8 @@ def test_tangent_gauge():
         check(kind_of(h.mode._grid_tool) is gt.MarkingSession, "the menu item starts marking")
         check(h.mode._grid_tool.session.center is not None and abs(h.mode._grid_tool.session.center - 125.0) < 0.5,
               f"at the right-click place {h.mode._grid_tool.session.center}")
-        check(h.mode._grid_tool.session.moved and not any(e[0] == "center" for e in h.log if isinstance(e, tuple)),
-              "counts as placed by the user, and the view stays")
+        check(h.mode._grid_tool.session.moved and [c[3:] for c in centers(h)] == [(gt.AUTO_ZOOM,)],
+              "counts as placed by the user, and the view zooms in on it")
         h.mode._grid_tool.cancel()
         h = make(points=[])
         [e for e in h.mode.context_menu_entries(at(125.0)) if e and e.text == DC_GRID_MARK][0].slot()
@@ -776,6 +782,7 @@ def test_adding_a_point():
         with patched(gt, ask_numbers_or_extra=watching):
             [e for e in entries if e and e.text == DC_GRID_ADD][0].slot()
             check(kind_of(tool) is gt.AddingSession and tool.active, "a session starts")
+            check([c[3:] for c in centers(h)] == [(gt.AUTO_ZOOM,)] and "fit" not in h.log, f"zooms in {centers(h)}")
             check(h.panels[0].shown and h.panels[0].setup is gt.AddingSession.panel_setup, "the panel for an add")
             check(abs(h.mode.grid_gauge().center_plate_V - 125.0) < 0.01, "the gauge starts where it was asked for")
             check(popups.asked == [] and h.mode.context_menu_entries(on_line) == [], "no popup yet, no right-click menu")
@@ -789,6 +796,7 @@ def test_adding_a_point():
             check(grid(h) == [(0.0, 100.0), (-1.0, 125.0), (-2.0, 150.0), (-4.0, 200.0)], f"added in place {grid(h)}")
             check(popups.asked[0][0] == "" and popups.asked[0][2] is None, "empty box, no Done button")
             check(h.committed[-1] == STR.GRID_MSG_ADDED, "committed")
+            check(h.log.count("fit") == 1, "zooms back to fit")
             check(popups.probes[-1][-5.0] == STR.GRID_RANGE_BETWEEN.format(above=STR.volts(0.0),
                     below=STR.volts(-2.0)) and popups.probes[-1][-1.0] is None,
                     f"range {popups.probes[-1]}")
@@ -1174,6 +1182,28 @@ def test_session_types_and_panel():
                   and shared.bound[1] == tool.finish, "the shared panel is bound to the tool that asks for it")
 
 
+def test_zoom_when_started_from_the_right_click_menu():
+    with grid_popups():
+        h = make(points=[])
+        h.mode._mark_grid_tangents()  # from the Load Line menu: the view only slides
+        check([c[3:] for c in centers(h)] == [()], f"the menu start does not zoom {centers(h)}")
+        h.mode._grid_tool.cancel()
+
+        h = make(points=[])
+        entries = h.mode.context_menu_entries(at(125.0))
+        [e for e in entries if e and e.text == DC_GRID_MARK][0].slot()
+        check([c[3:] for c in centers(h)] == [(gt.AUTO_ZOOM,)], f"the right-click start zooms in {centers(h)}")
+        h.mode._grid_tool.cancel()
+        check("fit" not in h.log, "Cancel leaves the view alone")
+
+        h = make(points=[(0.0, 100.0), (-2.0, 150.0)])
+        for start_session in (lambda tool: tool.start_add(ViewportPoint(*at(125.0))),
+                              lambda tool: tool.start_adjust(tan(tool, 0))):
+            start_session(h.mode._grid_tool)
+            h.mode._grid_tool.cancel()
+        check([c[3:] for c in centers(h)] == [(gt.AUTO_ZOOM,)] * 2 and "fit" not in h.log, f"Add and Adjust {h.log}")
+
+
 test_starting_and_clicking()
 test_done_by_the_popup_button()
 test_done_needs_two_points()
@@ -1204,4 +1234,5 @@ test_esc_steps_back()
 test_cancelling()
 test_done_does_not_slide_the_view()
 test_session_types_and_panel()
+test_zoom_when_started_from_the_right_click_menu()
 check.finish()

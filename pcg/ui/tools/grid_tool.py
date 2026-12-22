@@ -65,6 +65,7 @@ from ...core.geometry import point_segment_distance
 from ...calc.gauge_geometry import Gauge, StepKind
 from ...core.grid_tangent import GridTangent
 from ...core.tangent_line import LoadLineKind, TangentLine, tangent_line_of, tangent_lines
+from ...core.constants import AUTO_ZOOM
 from .load_line_tool import LoadLineTool
 from ...calc.grid_geometry import tangent_direction, tangent_length
 from ..style import GRID_HIT_PIXELS, GRID_POPUP_CLEARANCE
@@ -555,6 +556,7 @@ class AddingSession(GridTanSession):
         self.hide_dc_for_ac(was_empty)
         tool.end_session()
         tool.host.commit(message=STR.GRID_MSG_ADDED)
+        tool.host.animate_to_fit()
 
 
 @dataclass(kw_only=True)
@@ -596,6 +598,7 @@ class AdjustingSession(GridTanSession):
                 slope_mA_per_V=slope)  # (a tangent fitted at the old place doesn't hold at the new one)
         tool.end_session()
         tool.host.commit(message=STR.GRID_MSG_ADJUSTED)
+        tool.host.animate_to_fit()
 
 
 class GridTool:
@@ -716,10 +719,10 @@ class GridTool:
 
     # ---- marking
     def start_marking(self, here: ViewportPoint | None = None, kind: LoadLineKind = LoadLineKind.DC) -> None:
-        """Mark grid tangents...: take clicks (the view stays as it is) until Done or Cancel. With `here` (the
-        viewport position of the right-click that brought up the menu) the first pin starts at the nearest point of
-        the line and the view stays where it is; otherwise it starts at the first guess, which the view slides
-        to the middle. `kind` is the line the tangents are marked on."""
+        """Mark grid tangents...: take clicks until Done or Cancel. With `here` (the viewport position of the
+        right-click that brought up the menu) the first pin starts at the nearest point of the line and the view zooms
+        in on it; otherwise it starts at the first guess, which the view slides to the middle at its zoom. `kind` is
+        the line the tangents are marked on."""
         doc = self.host.doc
         line = self.line_of(kind)
         if line is None or doc.axes is None or line.visible_part(doc.axes) is None:
@@ -741,6 +744,7 @@ class GridTool:
         else:
             session.center = clicked
             session.moved = True  # (the user chose the place)
+            self.show_center(AUTO_ZOOM)
         self._open_session()
 
     def _open_session(self) -> None:
@@ -935,11 +939,12 @@ class GridTool:
 
         return gauge_math.slope_of(axes=axes, theta=theta)
 
-    def show_center(self) -> None:
-        """A new grid voltage tangent starts: the view slides (at its zoom) to put the first guess in the middle."""
+    def show_center(self, least_magnification: float = 0.0) -> None:
+        """The view slides to put the gauge's pin in the middle, zooming in if it is zoomed less than
+        `least_magnification` (see MainWindow.center_view_on)."""
         spot = self._center_in_scene()
         if spot is not None:
-            self.host.center_view_on(spot)
+            self.host.center_view_on(scene_point=spot, least_magnification=least_magnification)
 
     def _center_in_scene(self) -> ImagePoint | None:
         """The gauge's pin on the image (None when there is no gauge position)."""
@@ -1064,7 +1069,7 @@ class GridTool:
     # ---- one point at a time
     def start_adjust(self, tangent: GridTangent, kind: LoadLineKind = LoadLineKind.DC) -> None:
         """Adjust this grid tangent (one of the line of this kind): wait for the click that gives it its new place and
-        angle (the view stays as it is); it keeps its grid voltage, which is not asked again."""
+        angle (the view zooms in on the tangent); it keeps its grid voltage, which is not asked again."""
         located = self._locate(tangent=tangent, kind=kind)
         if located is None:
             return
@@ -1078,6 +1083,7 @@ class GridTool:
         axes = self.host.doc.axes
         if axes is not None:
             session.theta = gauge_math.theta_of(axes=axes, slope_ma_per_v=tangent.slope_mA_per_V)
+        self.show_center(AUTO_ZOOM)
         self._open_session()
 
     def edit_voltage(self, tangent: GridTangent, kind: LoadLineKind = LoadLineKind.DC) -> None:
@@ -1130,7 +1136,7 @@ class GridTool:
 
     def start_add(self, here: ViewportPoint, kind: LoadLineKind = LoadLineKind.DC) -> None:
         """Add grid tangent here: wait for the click that places it (the gauge starts at viewport position `here` on
-        the line of this kind); the popup for its grid voltage follows the click."""
+        the line of this kind, and the view zooms in on it); the popup for its grid voltage follows the click."""
         line = self.line_of(kind)
         if line is None or self.session is not None or self.locked(kind):
             return
@@ -1140,5 +1146,6 @@ class GridTool:
             return
 
         self.session = AddingSession(tool=self, target=line, center=plate_V)
+        self.show_center(AUTO_ZOOM)
         self._open_session()
 

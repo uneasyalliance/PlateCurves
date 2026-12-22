@@ -25,3 +25,4 @@ shortcuts in shortcuts.py."""
 DEFAULT_GRID_CURRENT_V = -1.0  # where grid current starts, if no datasheet value is entered (a rule of thumb)
 SINE_PEAK_TO_RMS = 2.0 ** 0.5  # the peak of a sine wave over its RMS value
 WINDOW_FRAME_HEIGHT = 32  # room for a window's title bar above its contents
+AUTO_ZOOM = 5.0  # an automatic zoom in to place a point: this many times the "fit the image" size

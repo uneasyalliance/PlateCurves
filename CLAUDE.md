@@ -151,8 +151,8 @@ How to read the user's messages:
 - Status messages only for file operations and changes to the graph's data; display changes (show / hide, label text,
   place, background, font) call `host.commit()` with no message.
 - A constant used by one module is defined in that module (e.g. `NEAR_LINE_PIXELS` in `load_line_tool`,
-  `ZOOM_MAX` in `graph_view`, `AUTO_ZOOM` in `axis_tool`); `constants.py` keeps only shared ones
-  (`VERSION`, `WINDOW_FRAME_HEIGHT`; the axis unit names "Plate Volts" / "Plate milliamps" are wording, in `STR`); `MARKER_SIZE` and `PICK_CURSOR_SIZE` are in `style.py`.
+  `ZOOM_MAX` in `graph_view`); `constants.py` keeps only shared ones
+  (`VERSION`, `WINDOW_FRAME_HEIGHT`, `AUTO_ZOOM`; the axis unit names "Plate Volts" / "Plate milliamps" are wording, in `STR`); `MARKER_SIZE` and `PICK_CURSOR_SIZE` are in `style.py`.
 - Units are V and mA. Unit symbols (`UNIT_VOLT`, `UNIT_MILLIAMP`, `UNIT_WATT`, `UNIT_OHM`, `UNIT_KILOHM`) and the
   helpers that write a number with its unit (`STR.volts(200)`, `milliamps`, `watts`, `kilohms`) are in
   `pcg/strings/domain.py`; no other text or code writes a unit (`tests/test_strings.py` and the scan test check this).

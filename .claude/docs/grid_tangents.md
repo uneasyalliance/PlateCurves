@@ -37,7 +37,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
 - Menu bar rule: Load Line shows "Mark ... grid voltage tangents..." only while the line has none and "Remove ... grid voltage tangents" only while it has some (`GraphMode.load_line_menu_entries`); changing them is remove and mark again (see `.claude/docs/modes_and_menus.md`).
 - Load Line > "Mark grid tangents..." (a load line exists) becomes "Done marking grid tangents" while marking. Marking picks points left to right, at least `GRID_MIN_SPACING` (1 screen pixel, `grid_tool.py`) apart in the viewport. Each accept opens
   a popup up and to the right of the point (empty box for the first two points, then the last step is pre-filled;
-  buttons OK, "Done selecting grid tangents", Cancel). Ctrl/Cmd + Enter or Done keeps the session's points (a new session replaces the old points) and the view zooms smoothly back to the whole image (`host.animate_to_fit()`, at the end of `GridTool.finish()`: the DC and the AC load line alike; Cancel, moving and adding leave the zoom alone).
+  buttons OK, "Done selecting grid tangents", Cancel). Ctrl/Cmd + Enter or Done keeps the session's points (a new session replaces the old points) and the view zooms smoothly back to the whole image (`host.animate_to_fit()`, at the end of `GridTool.finish()`: the DC and the AC load line alike; accepting an added or adjusted tangent does the same; Cancel leaves the zoom alone).
   The requirement (user's rule, `grid_rules`): calculations need at least `MIN_TANGENTS` = 2 grid voltage tangents with
   the operating point between them (`operating_between`: within the lowest and highest plate voltage, on a tangent
   counts; `operating_misplaced(line)`: tangents and an operating point exist but it is not between). So in a marking
@@ -64,13 +64,16 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   and removing the last tangent puts it back to the default (True).
 - When a new tangent starts (a marking session starts, and after each accepted one) the view slides, keeping its
   zoom, to put the first guess in the middle (`GridTool.show_center` -> `MainWindow.center_view_on`; the image
-  limits how far it can pan). Moving or adding one does not do this.
+  limits how far it can pan).
+- The starts from the right-click menu ("Mark ... grid tangents...", "Add ... here" and "Adjust ...") also zoom in on the
+  gauge, to `AUTO_ZOOM` times the fit size as when an axis point is picked (`show_center(AUTO_ZOOM)`); a view that is
+  zoomed in further keeps its zoom and is only centered. The Load Line menu's "Mark ..." does not zoom.
 - Afterwards: right-click a tangent = "Edit grid voltage..." (below), "Adjust this grid voltage tangent" (a one-click
   session, `GridTool.start_adjust`, an `AdjustingSession`: the gauge starts at the stored tangent and has to be turned again;
   it slides, turns or both, and no voltage popup follows; the point stays between its neighbours and keeps its voltage;
   this replaces the old "Move") and "Remove this
   grid tangent". Right-click the load line = "Mark grid tangents..." while there are no grid tangents (the session starts at the clicked
-  place: the pin snaps to the nearest point of the line, counts as moved, and the view is not slid; the Load Line menu's
+  place: the pin snaps to the nearest point of the line, counts as moved, and the view zooms in on it; the Load Line menu's
   item has no click and starts at the first guess), and always "Add grid
   tangent here" (a one-click session: the gauge starts at the clicked place, the line has to be turned, and after the
   accept the popup appears, empty, showing the allowed range). A tangent and the operating dot in reach together give one
@@ -84,7 +87,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   a hit that is out of date (the tangent was removed, or replaced by an adjustment or a voltage edit) finds nothing and the
   command does nothing, and an equal copy is not that tangent. Only `grid_rules` (`skip`, `insert_index`) and the code
   that changes the list speak in places; `AdjustingSession._position` gives the place of the tangent being moved.
-- Marking does not zoom or move the view; the user zooms with the View commands. While a tangent is marked, added or moved, the menu and keyboard zoom keep the gauge's pin still on the screen (`GridTool.zoom_pivot` -> `MainWindow.zoom_in/out` -> `GraphView.zoom_by(pivot=...)`; a pin out of view is first brought to the middle). The wheel and pinch zoom about the pointer as always; Fit to window is unchanged. Other modes have no pivot (`EmptyMode.zoom_pivot` is None): their candidate is the pointer. A toggle or other aid for seeing the
+- Apart from the above the session does not zoom; the user zooms with the View commands. While a tangent is marked, added or moved, the menu and keyboard zoom keep the gauge's pin still on the screen (`GridTool.zoom_pivot` -> `MainWindow.zoom_in/out` -> `GraphView.zoom_by(pivot=...)`; a pin out of view is first brought to the middle). The wheel and pinch zoom about the pointer as always; Fit to window is unchanged. Other modes have no pivot (`EmptyMode.zoom_pivot` is None): their candidate is the pointer. A toggle or other aid for seeing the
   labels while zoomed in is still open. The pointer is the standard arrow (`set_picking(arrow_cursor=True)`).
 
 ## The panel (`grid_panel.py`)

@@ -102,7 +102,8 @@ def make(points=(), labels_shown=True, operating=None, ac_points=None):
         viewport_extent=lambda: ViewportSize(600.0, 400.0),
         animate_to=lambda x, y, bounds, magnification: h.log.append(("zoom", round(x, 1), round(y, 1), magnification)))
     h.label_under = None
-    h.center_view_on = lambda pt: h.log.append(("center", round(pt[0], 1), round(pt[1], 1)))
+    h.center_view_on = lambda scene_point, least_magnification: h.log.append(  # (the zoom only when one is asked for)
+        ("center", round(scene_point[0], 1), round(scene_point[1], 1)) + ((least_magnification,) if least_magnification else ()))
     h.graph_labels = GraphLabels(scene=None, host=h)
     h.graph_labels.label_at = lambda pt: h.label_under
     h.show_status_message = h.status.append

@@ -72,6 +72,8 @@ from pcg.core.load_line_model import GridTangent  # noqa: E402
 from pcg.presentation.graph_data import Group  # noqa: E402
 from pcg.ui.side_panel import WARNED_STYLE  # noqa: E402
 from pcg.ui.style import Z_GRID_TICK  # noqa: E402
+from pcg.core.constants import AUTO_ZOOM  # noqa: E402
+from pcg.ui.view_animation import AUTO_ZOOM_MS  # noqa: E402
 from pcg.core.filekinds import GRAPH_FILE, IMAGE_FILE, TEMPLATE_FILE  # noqa: E402
 from pcg.core.mode_id import ModeId  # noqa: E402
 from pcg.presentation.visibility_items import Section  # noqa: E402
@@ -1442,6 +1444,38 @@ def test_gauge_controls():
         print("gauge controls: ok")
 
 
+def test_zoom_when_added_from_the_right_click_menu():
+    """"Add ... here" zooms in to AUTO_ZOOM times the fit size, never out, and accepting goes back to fit."""
+    with fake_ui() as ui, grid_popups() as popups:
+        win = operating_window(ui)
+        line, axes = win.doc.load_line, win.doc.axes
+        volts = line.volts_at_fraction(axes=axes, fraction=0.5)
+        spot = axes.to_image(DataPoint(x=volts, y=line.current_at(volts)))
+        win.fit_to_window()
+        settle()
+        extent, picture = win.view.viewport_extent(), win.image_item.sceneBoundingRect()
+        fit = min(extent.width / picture.width(), extent.height / picture.height())  # (as the automatic zoom has it)
+
+        def add_here():
+            here = win.view.viewport_point_of_global(scene_to_global(win, *spot))
+            win.mode._grid_tool.start_add(here=here)
+            QTest.qWait(AUTO_ZOOM_MS + 200)
+
+        add_here()
+        assert abs(win.view.zoom_scale() / fit - AUTO_ZOOM) < 0.01, win.view.zoom_scale() / fit
+        win.mode._grid_tool.cancel()
+        assert abs(win.view.zoom_scale() / fit - AUTO_ZOOM) < 0.01, "Cancel leaves the view alone"
+        win.view.zoom_by(1.5)
+        add_here()  # zoomed in further already: that zoom is kept
+        assert abs(win.view.zoom_scale() / fit - 1.5 * AUTO_ZOOM) < 0.01, win.view.zoom_scale() / fit
+        popups.answers[:] = [(-1.0, False)]
+        win.mode.gauge_step(StepKind.TURN, 1, False)
+        QTest.keyClick(win, Qt.Key.Key_Return)
+        QTest.qWait(AUTO_ZOOM_MS + 200)
+        assert len(line.grid_tangents) == 1 and abs(win.view.zoom_scale() / fit - 1.0) < 0.01, win.view.zoom_scale() / fit
+        print("zoom on adding a tangent: ok")
+
+
 def test_marking_and_adjusting():
     with fake_ui() as ui, grid_popups() as popups:
         win3, panel, spots, spot_xy = marking_window(ui)
@@ -1678,6 +1712,7 @@ test_ac_load_line()
 test_grid_tangents_on_the_graph()
 test_marking_panel()
 test_gauge_controls()
+test_zoom_when_added_from_the_right_click_menu()
 test_marking_and_adjusting()
 test_info_icons()
 test_warnings()

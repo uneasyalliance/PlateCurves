@@ -111,9 +111,10 @@ the AC line's grid voltage tangents will be used in calculations.
 
 Under the **Load Line** menu, there are selections (**Mark DC grid voltage
 tangents** and **Mark AC grid voltage tangents**) to mark the DC or AC grid
-voltage tangents. Choose the one you want. You will be zoomed to the left end of
-the load line and you may use the mouse or keyboard to place and rotate the
-tangent. Instructions will be available in the lower-right panel. At any point
+voltage tangents. Choose the one you want. The view moves to where the first
+tangent starts, and you may use the mouse or keyboard to place and rotate the
+tangent. (When you start marking, adding or adjusting a tangent from the context
+menu of the graph instead, you are zoomed in on that place.) Instructions will be available in the lower-right panel. At any point
 you may zoom or pan as needed. Proceed until you have defined several or all of
 the tangents in sequence. You will be prompted for the grid voltage of each
 tangent (as labeled on the original paper graph). Each tangent must be accepted

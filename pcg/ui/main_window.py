@@ -274,9 +274,9 @@ class MainWindow(QMainWindow):
 
         return min(extent.width / image.width(), extent.height / image.height())
 
-    def center_view_on(self, scene_point: ImagePoint) -> None:
-        """Smoothly pan, keeping the zoom, to put this scene point in the middle of the view (as far as the image
-        allows)."""
+    def center_view_on(self, scene_point: ImagePoint, least_magnification: float = 0.0) -> None:
+        """Smoothly pan to put this scene point in the middle of the view (as far as the image allows). The zoom is
+        kept, unless it is below `least_magnification` (times the "fit the image" size): then it zooms in to that."""
         if self.image_item is None:
             return
 
@@ -290,7 +290,7 @@ class MainWindow(QMainWindow):
                 x=scene_point.x,
                 y=scene_point.y,
                 bounds=bounds,
-                magnification=self.view.zoom_scale() / fit)
+                magnification=max(self.view.zoom_scale() / fit, least_magnification))
 
     def animate_to_fit(self) -> None:
         """Smoothly zoom and pan back to the whole image."""

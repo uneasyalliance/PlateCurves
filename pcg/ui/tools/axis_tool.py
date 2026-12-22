@@ -54,6 +54,7 @@ from ...core.axis_calibration import (
 from ..dialogs import NumberField, ask_numbers
 from ..qt_points import qpointf
 from ...core.geometry import clip_segment
+from ...core.constants import AUTO_ZOOM
 from ..style import MARKER_COLOR, MARKER_SIZE, Z_GUIDE, Z_MARKER, cosmetic_pen
 
 if TYPE_CHECKING:
@@ -61,7 +62,6 @@ if TYPE_CHECKING:
     from ..main_window import MainWindow
 
 NEAR_RADIUS = MARKER_SIZE / 2  # screen pixels: the pointer is "on" an axis point inside its blue circle
-AUTO_ZOOM = 5.0  # while defining axes, zoom this many times the "fit the image" size
 
 DEFINE_PROMPTS = [STR.AXES_PROMPT_ORIGIN, STR.AXES_PROMPT_X, STR.AXES_PROMPT_Y]
 # Steps 2 and 3 of defining axes: the title and the units of the value popup
