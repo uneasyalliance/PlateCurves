@@ -112,8 +112,8 @@ class TempItems:
     """The click markers and guide lines now in the scene. They are removed together."""
 
     def __init__(self, scene: QGraphicsScene) -> None:
-        self.scene = scene
-        self.items: list[QGraphicsItem] = []
+        self._scene = scene
+        self._items: list[QGraphicsItem] = []
 
     def marker(self, pt: ImagePoint) -> QGraphicsEllipseItem:
         """A circle with cross-hairs as long as its diameter, at a picked point. It has the
@@ -130,8 +130,8 @@ class TempItems:
                 (-r, 0, r, 0),
                 (0, -r, 0, r)):
             QGraphicsLineItem(x1, y1, x2, y2, m).setPen(pen)
-        self.scene.addItem(m)
-        self.items.append(m)
+        self._scene.addItem(m)
+        self._items.append(m)
         return m
 
     def guide_line(self, width: float, line: QLineF | None = None) -> QGraphicsLineItem:
@@ -142,20 +142,20 @@ class TempItems:
         item.setZValue(Z_GUIDE)
         if line is None:
             item.setVisible(False)
-        self.scene.addItem(item)
-        self.items.append(item)
+        self._scene.addItem(item)
+        self._items.append(item)
         return item
 
     def drop(self, item: QGraphicsItem) -> None:
-        if item in self.items:
-            self.items.remove(item)
-        self.scene.removeItem(item)
+        if item in self._items:
+            self._items.remove(item)
+        self._scene.removeItem(item)
 
     def clear(self) -> None:
-        for m in self.items:
+        for m in self._items:
             if m.scene() is not None:
-                self.scene.removeItem(m)
-        self.items.clear()
+                self._scene.removeItem(m)
+        self._items.clear()
 
 
 class DefineAxesTool:
@@ -165,45 +165,45 @@ class DefineAxesTool:
     cancel_message = STR.AXES_MSG_CANCELLED
 
     def __init__(self, owner: AxisTool) -> None:
-        self.owner = owner  # the AxisTool: view, host, items, popup_anchor(), image_line(), cancel()
-        self.step: int | None = None
-        self.origin: PickedOrigin | None = None  # what has been picked so far: after step 0
-        self.x_axis: PickedXAxis | None = None  # after step 1 (the Y point completes the axes)
-        self.snap_cross: QGraphicsLineItem | None = None  # line across the snap guide that follows the pointer
+        self._owner = owner  # the AxisTool: view, host, items, popup_anchor(), image_line(), cancel()
+        self._step: int | None = None
+        self._picked_origin: PickedOrigin | None = None  # what has been picked so far: after step 0
+        self._picked_x_axis: PickedXAxis | None = None  # after step 1 (the Y point completes the axes)
+        self._snap_cross: QGraphicsLineItem | None = None  # line across the snap guide that follows the pointer
 
     def reset(self) -> None:
-        self.step = None
-        self.origin = None
-        self.x_axis = None
-        self.snap_cross = None
+        self._step = None
+        self._picked_origin = None
+        self._picked_x_axis = None
+        self._snap_cross = None
 
     def _origin(self) -> PickedOrigin:
         """The origin picked in step 0 (the steps after it need it)."""
-        assert self.origin is not None
-        return self.origin
+        assert self._picked_origin is not None
+        return self._picked_origin
 
     def _x_axis(self) -> PickedXAxis:
         """The X point picked in step 1 (step 2 needs it)."""
-        assert self.x_axis is not None
-        return self.x_axis
+        assert self._picked_x_axis is not None
+        return self._picked_x_axis
 
     def begin(self) -> None:
-        self.origin = None
-        self.x_axis = None
-        self.step = 0
-        self.owner.view.set_picking(True)
-        self.owner.host.show_prompt(DEFINE_PROMPTS[0])
-        self.show_expected_point(step=0)
+        self._picked_origin = None
+        self._picked_x_axis = None
+        self._step = 0
+        self._owner.view.set_picking(True)
+        self._owner.host.show_prompt(DEFINE_PROMPTS[0])
+        self._show_expected_point(step=0)
 
-    def show_expected_point(self, step: int) -> None:
+    def _show_expected_point(self, step: int) -> None:
         """Zoom in (AUTO_ZOOM times the fit size) and pan toward where the point for this step
         is expected. The origin: the bottom left corner of the image is in the bottom left
         corner of the window. The X point: against the right edge, level with the origin. The
         Y point: against the top edge, above the origin."""
-        if self.owner.host.image_item is None:
+        if self._owner.host.image_item is None:
             return
 
-        bounds = self.owner.host.image_item.sceneBoundingRect()
+        bounds = self._owner.host.image_item.sceneBoundingRect()
         x: Anchor
         y: Anchor
         if step == 0:
@@ -213,7 +213,7 @@ class DefineAxesTool:
         else:
             x, y = self._origin().point.x, "low"
 
-        self.owner.view.animate_to(
+        self._owner.view.animate_to(
                 x=x,
                 y=y,
                 bounds=bounds,
@@ -234,7 +234,7 @@ class DefineAxesTool:
 
     def _min_axis_length(self, step: int) -> float:
         """Shortest allowed axis for step 1 (X, against the image width) or 2 (Y, height)."""
-        image = self.owner.host.image
+        image = self._owner.host.image
         assert image is not None
         return MIN_AXIS_FRACTION * (image.width() if step == 1 else image.height())
 
@@ -243,39 +243,39 @@ class DefineAxesTool:
         X axis, as long as the image) and a line across it that follows the pointer."""
         origin = self._origin().point
         v = axis_directions(self._x_axis().angle_deg).y
-        guide = self.owner.image_line(
+        guide = self._owner.image_line(
                 x=origin.x,
                 y=origin.y,
                 dx=v.x,
                 dy=v.y)
         if guide is not None:
-            self.owner.items.guide_line(width=1, line=guide)
-        self.snap_cross = self.owner.items.guide_line(width=2)  # shown when the pointer moves
+            self._owner.items.guide_line(width=1, line=guide)
+        self._snap_cross = self._owner.items.guide_line(width=2)  # shown when the pointer moves
 
     def hover(self, scene_pt: ImagePoint) -> None:
         """While picking the X or Y point: show the "not allowed" pointer where the axis would
         be too short, and move the line across the snap guide to where the Y point would go."""
-        step = self.step
+        step = self._step
         if step is None or step == 0:
             return
 
         pt, length = self._snap_axis_point(step=step, pt=scene_pt)
-        self.owner.view.set_blocked(abs(length) < self._min_axis_length(step))
-        if step == 2 and self.snap_cross is not None:
+        self._owner.view.set_blocked(abs(length) < self._min_axis_length(step))
+        if step == 2 and self._snap_cross is not None:
             u = axis_directions(self._x_axis().angle_deg).x
-            line = self.owner.image_line(
+            line = self._owner.image_line(
                     x=pt.x,
                     y=pt.y,
                     dx=u.x,
                     dy=u.y)
-            self.snap_cross.setVisible(line is not None)
+            self._snap_cross.setVisible(line is not None)
             if line is not None:
-                self.snap_cross.setLine(line)
+                self._snap_cross.setLine(line)
 
     def click(self, pt: ImagePoint) -> None:
         """A click at scene position `pt`: take it as the point for the current step."""
-        owner, host = self.owner, self.owner.host
-        step = self.step
+        owner, host = self._owner, self._owner.host
+        step = self._step
         assert step is not None
         if step > 0:
             pt, length = self._snap_axis_point(step=step, pt=pt)
@@ -298,7 +298,7 @@ class DefineAxesTool:
                 owner.items.drop(marker)  # stay on this step; click again
                 return
 
-            self.origin = PickedOrigin(point=pt, x0_V=vals[0], y0_mA=vals[1])
+            self._picked_origin = PickedOrigin(point=pt, x0_V=vals[0], y0_mA=vals[1])
         else:  # steps 1 and 2: the X and Y axis reference points
             title, units = AXIS_POINT_STEPS[step - 1]
             vals = ask_numbers(
@@ -324,14 +324,14 @@ class DefineAxesTool:
             if step == 1:
                 # The X axis sets the tilt of the whole rectangle
                 angle = math.degrees(math.atan2(origin.point.y - pt.y, pt.x - origin.point.x))
-                self.x_axis = PickedXAxis(angle_deg=angle, x_len_px=length, x1_V=vals[0])
+                self._picked_x_axis = PickedXAxis(angle_deg=angle, x_len_px=length, x1_V=vals[0])
 
         if step < 2:
-            self.step = step + 1
+            self._step = step + 1
             host.show_prompt(DEFINE_PROMPTS[step + 1])
             if step == 1:
                 self._start_snap_guide()
-            self.show_expected_point(step=step + 1)
+            self._show_expected_point(step=step + 1)
             return
 
         # All three points collected: this click is the Y point, so `length` and `vals[0]` are its own
@@ -365,26 +365,26 @@ class SelectNewTool:
     cancel_message = STR.AXES_MSG_SELECT_CANCELLED
 
     def __init__(self, owner: AxisTool) -> None:
-        self.owner = owner  # the AxisTool
-        self.which: AxisPoint | None = None  # the axis point being moved while choosing, else None
-        self.original: AxisCalibration | None = None  # the axes before the move
-        self.guide: QGraphicsLineItem | None = None  # the line the other point goes on
-        self.cross: QGraphicsLineItem | None = None  # the line across it, at the other point's new position
+        self._owner = owner  # the AxisTool
+        self._which: AxisPoint | None = None  # the axis point being moved while choosing, else None
+        self._original: AxisCalibration | None = None  # the axes before the move
+        self._guide: QGraphicsLineItem | None = None  # the line the other point goes on
+        self._cross: QGraphicsLineItem | None = None  # the line across it, at the other point's new position
 
     def reset(self) -> None:
-        self.which = None
-        self.original = None
-        self.guide = None
-        self.cross = None
+        self._which = None
+        self._original = None
+        self._guide = None
+        self._cross = None
 
     def begin(self, which: AxisPoint) -> None:
         """Zoom in on the point (no circle is shown); the next click on the image is the new
         position, and the view zooms back out (Esc cancels and keeps the zoom). Like defining a
         point, a guide shows where the other reference point will go, and the warning is in the
         message area."""
-        owner = self.owner
-        self.which = which
-        self.original = owner.host.doc.axes
+        owner = self._owner
+        self._which = which
+        self._original = owner.host.doc.axes
         owner.view.set_picking(True)
         image_item = owner.host.image_item
         assert image_item is not None
@@ -403,7 +403,7 @@ class SelectNewTool:
 
     def _candidate(self, pt: ImagePoint) -> AxisCalibration:
         """The axes with the point being moved put at scene position `pt`."""
-        original, which = self.original, self.which
+        original, which = self._original, self._which
         assert original is not None and which is not None
         move = {AxisPoint.ORIGIN: original.with_origin_at,
                 AxisPoint.X: original.with_x_end_at,
@@ -411,39 +411,39 @@ class SelectNewTool:
         return move(pt)
 
     def _acceptable(self, candidate: AxisCalibration) -> bool:
-        image = self.owner.host.image
+        image = self._owner.host.image
         assert image is not None
         return axes_acceptable(
                 axes=candidate,
                 width=image.width(),
                 height=image.height(),
-                lengths=self.which is not AxisPoint.ORIGIN)
+                lengths=self._which is not AxisPoint.ORIGIN)
 
     def _start_guide(self) -> None:
         """Two image-sized lines, drawn when the pointer moves: the line the other reference point
         will be on (through the origin, at right angles to the axis being moved), and a line
         across it, parallel to the axis being moved, at the other point's new position."""
-        self.guide = self.owner.items.guide_line(width=1)
-        self.cross = self.owner.items.guide_line(width=2)
+        self._guide = self._owner.items.guide_line(width=1)
+        self._cross = self._owner.items.guide_line(width=2)
 
     def hover(self, pt: ImagePoint) -> None:
         """The pointer is at scene position `pt`: show whether the point could go there."""
         candidate = self._candidate(pt)
-        self.owner.view.set_blocked(not self._acceptable(candidate))
-        guide, cross = self.guide, self.cross
-        if self.which is AxisPoint.ORIGIN or guide is None or cross is None:
+        self._owner.view.set_blocked(not self._acceptable(candidate))
+        guide, cross = self._guide, self._cross
+        if self._which is AxisPoint.ORIGIN or guide is None or cross is None:
             return
 
         # the other point and the direction of the axis being moved, after the move
         u, v = candidate.directions()
         ox, oy = candidate.origin_x_px, candidate.origin_y_px
-        if self.which is AxisPoint.X:
+        if self._which is AxisPoint.X:
             other, along, across = candidate.y_end(), v, u
         else:
             other, along, across = candidate.x_end(), u, v
 
         for item, (x, y), (dx, dy) in ((guide, (ox, oy), along), (cross, other, across)):
-            line = self.owner.image_line(
+            line = self._owner.image_line(
                     x=x,
                     y=y,
                     dx=dx,
@@ -457,8 +457,8 @@ class SelectNewTool:
         together: the popup with the point's values (filled in) must be accepted with valid values,
         or nothing changes. There is no popup if the position did not change, or if the origin was
         (0, 0) and is the point moved."""
-        owner, host = self.owner, self.owner.host
-        which, original = self.which, self.original
+        owner, host = self._owner, self._owner.host
+        which, original = self._which, self._original
         assert which is not None and original is not None
         candidate = self._candidate(pt)
         if not self._acceptable(candidate):
@@ -490,11 +490,11 @@ class SelectNewTool:
 class AxisTool:
     def __init__(self, view: GraphView, scene: QGraphicsScene, host: MainWindow) -> None:
         self.view = view
-        self.scene = scene
+        self._scene = scene
         self.host = host
         self.items = TempItems(scene)  # click markers and guide lines now in the scene
-        self.define = DefineAxesTool(self)
-        self.select_new = SelectNewTool(self)
+        self._define = DefineAxesTool(self)
+        self._select_new = SelectNewTool(self)
         self._active: DefineAxesTool | SelectNewTool | None = None  # the picking tool in use, or None
         self.near_point: AxisPoint | None = None  # the axis point the pointer is near
         self._near_marker: QGraphicsEllipseItem | None = None  # its circle and cross-hairs
@@ -520,24 +520,24 @@ class AxisTool:
             return  # axes already defined; they are changed with the right-click menu
 
         self.cancel(message=None)
-        self._active = self.define
-        self.define.begin()
+        self._active = self._define
+        self._define.begin()
         self.host.update_menus()
 
     def select_new_axis_point(self, which: AxisPoint) -> None:
         """Start choosing a new position for an axis point (see SelectNewTool)."""
-        if not self.can_edit():
+        if not self._can_edit():
             return
 
         self.set_near(None)
-        self._active = self.select_new
-        self.select_new.begin(which)
+        self._active = self._select_new
+        self._select_new.begin(which)
         self.host.update_menus()
 
     def cancel(self, message: str | None) -> None:
         self._active = None
-        self.define.reset()
-        self.select_new.reset()
+        self._define.reset()
+        self._select_new.reset()
         self.near_point = None  # the temp items, with the marker, go now
         self._near_marker = None
         self.view.set_picking(False)
@@ -604,7 +604,7 @@ class AxisTool:
                 radius=NEAR_RADIUS)
 
     # --------------------------------------------- Editing the axes (right-click menu)
-    def can_edit(self) -> bool:
+    def _can_edit(self) -> bool:
         return self.host.doc.axes is not None and self.host.image is not None and self._active is None
 
     def axis_point_near(self, global_pos: GlobalPoint) -> AxisPoint | None:
@@ -614,7 +614,7 @@ class AxisTool:
     def edit_axis_point(self, which: AxisPoint) -> None:
         """Change the data value(s) of an axis point, with the popup used to define it (but filled in
         with the current values)."""
-        if not self.can_edit():
+        if not self._can_edit():
             return
 
         a = self.host.doc.axes

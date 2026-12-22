@@ -105,7 +105,7 @@ def add_entries(parent: QWidget, menu: QMenu, entries: Iterable[MenuEntry | None
 
 
 class AppMenus:
-    """Builds the menu bar of `_window` and keeps it right for the mode. The window must have
+    """Builds the menu bar of `window` and keeps it right for the mode. The window must have
     these methods: open_file(kind=), open_recent(path), clear_recent(), save, save_as, save_as_template, close_file,
     new_window, quit_all, zoom_in, zoom_out, fit_to_window, show_using, show_about, show_mouse_help,
     show_keyboard_help (the items of the Graph and Load Line menus call whatever their entries say).

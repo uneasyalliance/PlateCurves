@@ -81,7 +81,7 @@ text rounds). The unit "A" is allowed in the strings although it is also the gai
 (`STR.both_units`).
 
 Input: every number box (`dialogs.number_edit`, `NumberValidator`) accepts only a sign, digits and a decimal point, with
-at most 3 significant figures (`geometry.significant_digits`: from the first digit that is not 0 to the last; the key
+at most 3 significant figures (`geometry._significant_digits`: from the first digit that is not 0 to the last; the key
 that would make a fourth is not accepted, nothing is shown), so what is entered is shown back exactly. A box that opens
 with a longer prefilled number keeps it; editing around it is blocked until it is valid.
 

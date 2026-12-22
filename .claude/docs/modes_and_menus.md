@@ -1,7 +1,7 @@
 # Modes and menus
 - Modes: `EMPTY` (no file open) and `GRAPH` (a graph is open: opened from an image, a template or a `.pcg`). There is no
-  "Template mode" and no stage the work moves through: `GraphMode` owns all the tools (`axis_tool`, `load_lines`,
-  `grid_tool`) and what can be done follows from what the document has (axes -> limits and a load line; a load line ->
+  "Template mode" and no stage the work moves through: `GraphMode` owns all the tools (`_axis_tool`, `_load_lines`,
+  `_grid_tool`) and what can be done follows from what the document has (axes -> limits and a load line; a load line ->
   grid tangents and an operating point; grid tangents and the operating point can come in either order, and an operating
   point set by parameters needs at least two grid tangents). `Document.modified` drives the "(modified)" title suffix.
   The Load Line menu, like the Graph menu, is plain data: `GraphMode.load_line_menu_entries()` builds its `MenuEntry`
@@ -26,7 +26,7 @@
   `TangentHit`: which line, and the tangent itself). "Draw DC Load Line" is off (`AllowedOperations.draw_load_line`) while a DC load line exists (with it its AC load line). See `.claude/docs/grid_tangents.md` > AC load line. Wording that exists for both lines is one text with a parameter (`strings/domain.py`): `MENU_REMOVE_LINE` / `LINE_MSG_REMOVED` take `line` (`LINE_DC` = "DC load line", `LINE_AC`); `MENU_GRID_MARK` / `MENU_GRID_ADD` / `MENU_GRID_REMOVE_ALL` take `kind` (`LINE_KIND_DC` = "DC", `LINE_KIND_AC`). The tests build the texts in `tests/helpers.py`. Things are "removed", never "deleted", in the user's wording.
 - Menus are really added to / removed from the menu bar per mode (hiding top-level menus is unreliable;
   `AppMenus._refresh_menubar`, the rules are the mode's `menu_state()`): File always; Graph when a graph is open (its
-  items are rebuilt from the mode's `graph_menu_entries()` on every update: "Visibility..." (`GraphMode.edit_visibility`, the visibility popup in `.claude/docs/display_data.md`; "Define axes"
+  items are rebuilt from the mode's `graph_menu_entries()` on every update: "Visibility..." (`GraphMode._edit_visibility`, the visibility popup in `.claude/docs/display_data.md`; "Define axes"
   instead while there are no axes), then "Electrical limits..." (one item for all three; grayed out without axes),
   then "Change all labels background" (in the right-click menu "Add label here..." comes first of the two); showing and hiding is done in the visibility popup);
   Load Line once the axes are defined; View when a file is open; Help always. Submenus use a disabled stand-in
@@ -51,7 +51,7 @@
   and the window the attempt came from is closed if it is empty (`_window_with_file`; templates are always new graphs). New Window opens an empty window. Close empties one window;
   closing a window asks about that window's changes only; Quit (`quit_all`) closes every window, each asking for its
   own; the program ends with the last window. The recent-files list is shared: one `RecentFiles`
-  (`MainWindow.shared_recent`), and every change rebuilds Open Recent in every window (`refresh_recent_menus`, RI#16).
+  (`MainWindow._shared_recent`), and every change rebuilds Open Recent in every window (`_refresh_recent_menus`, RI#16).
   Open Recent is off while it is empty and during a grid tangent session (`AppMenus._update_recent_enabled`). The
   actions of the Window and Open Recent menus belong to their menu, and a right-click menu is deleted after use
   (RI#14). The Window menu (between View and Help,
@@ -61,7 +61,7 @@
   EDITING_VISIBILITY;
   `GraphMode.activity()` computes it from the tools (nothing is stored twice). `allowed_operations(doc, image_open,
   activity)` returns the frozen `AllowedOperations` (save, close, define_axes, axis_points_lock_reason,
-  draw_load_line, load_line_commands, context_menu). `GraphMode.allowed_operations()` is the one
+  draw_load_line, load_line_commands, context_menu). `GraphMode._allowed_operations()` is the one
   source for the menus (`menu_state`, including `busy`), the commands (a command refuses when not allowed), the
   right-click menu and label dragging, `can_save_as` and the idle hint. While not IDLE only that activity's own
   finish/cancel, View, Help and Quit work: Open/Recent, Save*, Close, the Graph menu, the Load Line items and the
@@ -79,7 +79,7 @@
 - Electrical limits (`electrical_limits.py`, one table `ELECTRICAL_LIMITS`): max plate dissipation (a curve,
   I = 1000 P / V), max plate voltage (a vertical line) and max plate current (a horizontal line), each with a value
   and a visible flag in the `Document` and the files (the file keys and the internal keys `power`, `voltage`,
-  `current` are unchanged). They are set from ONE popup, "Graph > Electrical limits..." (`GraphMode.edit_limits`,
+  `current` are unchanged). They are set from ONE popup, "Graph > Electrical limits..." (`GraphMode._edit_limits`,
   `dialogs.ask_optional_numbers`): three boxes, each starting with the limit's current value or empty; an empty box
   is no limit. A fourth box, "Grid current starts at (V)" (`Document.grid_current_V`, zero or below; `NumberField.below_zero`),
   is not a limit: empty is the default (-1 V); see `.claude/docs/swing_limits.md`. On OK what changed is applied: a new or changed value is defined and shown (a moved label keeps its
@@ -89,7 +89,7 @@
   "Set anyway" and "Back" (Back returns to the popup with what was entered; Esc also means Back): an off-graph limit is
   kept, written to the file and shown in the readout, but nothing is drawn for it. Showing and hiding a limit is done in
   the visibility popup (there is no menu item for one limit); Remove (right-click menu) works on one limit at a time
-  (`remove_limit`). Wording: "curve" for dissipation, "line" for voltage and current ("Remove max plate voltage").
+  (`_remove_limit`). Wording: "curve" for dissipation, "line" for voltage and current ("Remove max plate voltage").
 - Right click anywhere on the image; the first match wins (`GraphMode.context_menu_entries`):
   1. the **operating point** (`LoadLineTool.on_operating_point`: within `OPERATING_HIT_PIXELS` of the dot; with the dot
      hidden it is still a hit while the DC line is shown and an AC load line exists and is shown): the combined menu below;
@@ -112,7 +112,7 @@
   There is no menu while picking or during a grid tangent session. The menus have no item that hides or shows one
   thing: that is all in the visibility popup, reached by the "Visibility..." entry that ends each menu.
   - "Visibility..." in a right-click menu opens the visibility popup with only the group that belongs to what was clicked
-    (`VisibilityModel(doc, Section)`; `GraphMode.edit_visibility(section, near)`, `_visibility_entry`): `Section.AXES`
+    (`VisibilityModel(doc, Section)`; `GraphMode._edit_visibility(section, near)`, `_visibility_entry`): `Section.AXES`
     (an axis point, the axes, an axis title: lines, numbers, labels of both axes), `Section.LIMITS` (a limit or a limit's
     label), `Section.DC` / `Section.AC` (the DC or AC load line or its label: line, label, operating point, grid tangents,
     interpolated, grid labels) and `Section.LOAD_LINES` (the operating point's menu: both load line groups under one
@@ -135,15 +135,15 @@
     (only while there are none), Add AC grid voltage tangent here, Remove AC load line. Then one "Visibility..."
     (`Section.LOAD_LINES`).
   - The general menu (right-click away from everything, once axes exist) ends with "Add label here..." (the menus have no
-    separator lines) (`GraphLabels.add`): a multi-line text popup (`dialogs.ask_text`; empty or cancelled adds
+    separator lines) (`GraphLabels._add`): a multi-line text popup (`dialogs.ask_text`; empty or cancelled adds
     nothing) and a label of the user's own (`free_label.FreeLabel`, `Document.free_labels`) at the click. Such a label is
     not attached to anything: its place is image pixels, it has the usual `LabelSettings` (drag, background, border) and is never
-    hidden. Its menu: "Edit label text..." (`GraphLabels.edit_text`), "Remove label" (`GraphLabels.delete`, no question), "Label
+    hidden. Its menu: "Edit label text..." (`GraphLabels._edit_text`), "Remove label" (`GraphLabels._delete`, no question), "Label
     background" and "Border". The menu gets the `FreeLabel` from `LabelSpec.free`. Drawn near
     black (`TEXT_LABEL_COLOR`, which the axis titles use too) in the usual label size; included in "Change all labels
     background". A free label's menu has no "Visibility...".
   - Label menu: the submenu "Label background" (Opaque / Translucent / Transparent, current one checked) and the
-    checkable "Border" (off by default; a thin black border around the label, `toggle_border`); then, except for free labels, a separator and "Visibility..." for the label's group
+    checkable "Border" (off by default; a thin black border around the label, `_toggle_border`); then, except for free labels, a separator and "Visibility..." for the label's group
     (`LabelSpec.group`: an axis title gives Axes, a limit label Electrical limits, the DC load line's label DC, the AC load
     line's label AC; a free label has none). Command `set_background`; these items and commands are `GraphLabels`' (`menu_entries(label)`; the mode
     appends "Visibility..."). The commands change the label's

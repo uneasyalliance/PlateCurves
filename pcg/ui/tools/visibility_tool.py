@@ -50,7 +50,7 @@ class VisibilityTool:
             make_popup: Callable[
                     [VisibilityModel, Callable[[], None], Callable[[], None], Callable[[], None], GlobalPoint | None],
                     Page] | None = None) -> None:
-        self.host = host
+        self._host = host
         self._make_popup = make_popup or self._qt_popup
         self._popup: Page | None = None
         self._model: VisibilityModel | None = None
@@ -64,7 +64,7 @@ class VisibilityTool:
             on_cancel: Callable[[], None],
             near: GlobalPoint | None) -> Page:
         return VisibilityPopup(
-                window=self.host,
+                window=self._host,
                 model=model,
                 on_change=on_change,
                 on_ok=on_ok,
@@ -81,14 +81,14 @@ class VisibilityTool:
         if self.active:
             return
 
-        host = self.host
+        host = self._host
         self._original = VisibilityModel(host.doc)
         self._model = VisibilityModel(host.doc, section)
         self._popup = self._make_popup(
                 self._model,
                 self._changed,
-                self.accept,
-                self.cancel,
+                self._accept,
+                self._cancel,
                 near)
         host.update_menus()
         host.redraw_overlays()
@@ -96,14 +96,14 @@ class VisibilityTool:
     def _changed(self) -> None:
         """A box was clicked: the graph shows it at once."""
         if self._model is not None:
-            self._model.apply(self.host.doc)
-            self.host.redraw_overlays()
+            self._model.apply(self._host.doc)
+            self._host.redraw_overlays()
 
-    def accept(self) -> None:
+    def _accept(self) -> None:
         """OK: keep the changes as one edit (none if nothing is different in the end)."""
         self._finish(keep=True)
 
-    def cancel(self) -> None:
+    def _cancel(self) -> None:
         """Cancel (or Esc): everything goes back."""
         self._finish(keep=False)
 
@@ -111,14 +111,14 @@ class VisibilityTool:
         if not self.active:
             return False
 
-        self.cancel()
+        self._cancel()
         return True
 
     def handle_enter(self) -> bool:
         if not self.active:
             return False
 
-        self.accept()
+        self._accept()
         return True
 
     def reset(self) -> None:
@@ -127,7 +127,7 @@ class VisibilityTool:
             return
 
         assert self._original is not None
-        self._original.apply(self.host.doc)
+        self._original.apply(self._host.doc)
         self._close()
 
     def _close(self) -> None:
@@ -142,7 +142,7 @@ class VisibilityTool:
             return
 
         self._close()  # (the activity is over before the graph is redrawn)
-        host = self.host
+        host = self._host
         host.view.focus_view()
         if keep and model.states != original.states:
             model.apply(host.doc)

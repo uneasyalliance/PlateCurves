@@ -74,7 +74,7 @@ class HoldDrag:
             make_timer: Callable[[Callable[[], None]], Timer] = qt_timer,
             drag_distance: Callable[[], int] = QApplication.startDragDistance) -> None:
         self.host = host
-        self.state = DragState.IDLE
+        self._state = DragState.IDLE
         self._drag_distance = drag_distance
         self._timer = make_timer(self._held)
         self._pressed_in_viewport = ViewportPoint(x=0.0, y=0.0)
@@ -82,11 +82,11 @@ class HoldDrag:
     @property
     def active(self) -> bool:
         """True from the press until the button is released (or Esc)."""
-        return self.state is not DragState.IDLE
+        return self._state is not DragState.IDLE
 
     def handle_escape(self) -> bool:
         """Esc: what was dragged goes back. True if a drag was cancelled."""
-        if self.state in (DragState.ARMED, DragState.DRAGGING):
+        if self._state in (DragState.ARMED, DragState.DRAGGING):
             self.cancel()
             return True
 
@@ -97,7 +97,7 @@ class HoldDrag:
         if not self.active:
             return  # (nothing to undo; at shutdown the timer may already be deleted, so it must not be touched)
 
-        state = self.state
+        state = self._state
         self._end()
         self._cancelled(state)
 
@@ -107,13 +107,13 @@ class HoldDrag:
         return self.host.image is not None and not self.host.view.is_animating()
 
     def _start_hold(self, viewport_pt: ViewportPoint) -> None:
-        self.state = DragState.PENDING
+        self._state = DragState.PENDING
         self._pressed_in_viewport = viewport_pt
         self._timer.start()
 
     def _track(self, viewport_pt: ViewportPoint, drag: Callable[[], None]) -> bool:
         """The pointer moved: `drag` moves the thing along. True if the event was used."""
-        if self.state is DragState.PENDING:
+        if self._state is DragState.PENDING:
             moved = max(
                     abs(viewport_pt.x - self._pressed_in_viewport.x),
                     abs(viewport_pt.y - self._pressed_in_viewport.y))
@@ -123,9 +123,9 @@ class HoldDrag:
 
             return True
 
-        if self.state is DragState.ARMED:
-            self.state = DragState.DRAGGING
-        if self.state is DragState.DRAGGING:
+        if self._state is DragState.ARMED:
+            self._state = DragState.DRAGGING
+        if self._state is DragState.DRAGGING:
             drag()
             return True
 
@@ -134,10 +134,10 @@ class HoldDrag:
     def _release(self, drop: Callable[[], None]) -> bool:
         """The button was released: after a drag, `drop` leaves the thing where it is (and calls `_end`). True if the
         event was used."""
-        if self.state is DragState.IDLE:
+        if self._state is DragState.IDLE:
             return False
 
-        if self.state is DragState.DRAGGING:
+        if self._state is DragState.DRAGGING:
             drop()
         else:
             self._end()
@@ -146,12 +146,12 @@ class HoldDrag:
 
     def _held(self) -> None:
         """The timer's call: the hold time is up."""
-        if self.state is DragState.PENDING:
+        if self._state is DragState.PENDING:
             self._arm()
 
     def _arm(self) -> None:
         """Held long enough: show the move pointer."""
-        self.state = DragState.ARMED
+        self._state = DragState.ARMED
         self.host.view.set_moving_label(True)
 
     def _cancelled(self, state: DragState) -> None:
@@ -160,6 +160,6 @@ class HoldDrag:
     def _end(self) -> None:
         """Back to idle: stop the timer, restore the pointer."""
         self._timer.stop()
-        if self.state in (DragState.ARMED, DragState.DRAGGING):
+        if self._state in (DragState.ARMED, DragState.DRAGGING):
             self.host.view.set_moving_label(False)
-        self.state = DragState.IDLE
+        self._state = DragState.IDLE

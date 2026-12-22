@@ -21,7 +21,7 @@ unless the line has at least two tangents with the grid voltages in order and th
 outermost ones (no extrapolation, as everywhere). `dynamic_line(line)` builds what the calculation needs (tangents,
 current along the line, where the line's current reaches 0, the unbypassed Rk).
 
-Limits (`bounds`, independent of the operating point): along the line, going right, the grid voltage and the plate
+Limits (`_bounds`, independent of the operating point): along the line, going right, the grid voltage and the plate
 current fall.
 - Down (lower plate voltage): the grid reaches the onset of grid current (`Limit.GRID_CURRENT`, found by interpolating
   the grid voltage between the tangents). If even the first tangent is past the onset, the tangents end first

@@ -43,7 +43,7 @@ AUTO_ZOOM_MS = 1000  # duration of one automatic zoom / pan
 
 class ViewAnimator:
     """Animates `view` (a QGraphicsView that also has `zoom_scale()`) to a new zoom and center.
-    `_on_finished()` is called when an animation ends by itself (not when it is stopped or replaced)."""
+    `on_finished()` is called when an animation ends by itself (not when it is stopped or replaced)."""
 
     def __init__(self, view: GraphView, on_finished: Callable[[], None]) -> None:
         self._view = view
@@ -64,11 +64,11 @@ class ViewAnimator:
             x: Anchor,  # what is in the middle of the window: a scene coordinate, or "low" / "high"
             y: Anchor,
             bounds: QRectF,  # scene rectangle to fit
-            magnification: float) -> None:  # times the zoom that fits `_bounds`
+            magnification: float) -> None:  # times the zoom that fits `bounds`
         """Smoothly zoom and pan (taking AUTO_ZOOM_MS) to `magnification` times the zoom that
-        fits `_bounds` (a QRectF) in the window. x and y say what is in the middle of the window
+        fits `bounds` (a QRectF) in the window. x and y say what is in the middle of the window
         horizontally and vertically: a scene coordinate, or "low" / "high" to put that edge of
-        `_bounds` against that edge of the window (see anchored_center)."""
+        `bounds` against that edge of the window (see anchored_center)."""
 
         def step(t: float) -> None:
             scale, cx, cy = blend_view(

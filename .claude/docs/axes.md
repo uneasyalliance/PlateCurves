@@ -15,7 +15,7 @@
   `data_rect`, `contains`). Load line and power curve are stored in data units and follow the
   calibration. Clipping to the plot is done with a polygon of the four corners, and in data units
   where the visible part of a line is needed.
-- Image orientation: images are read with EXIF auto-rotation on (`read_image_file`), so the pixel
+- Image orientation: images are read with EXIF auto-rotation on (`_read_image_file`), so the pixel
   grid is the oriented image. Undecided whether to use the raw pixel grid instead.
 
 

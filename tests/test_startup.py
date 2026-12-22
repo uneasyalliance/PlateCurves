@@ -63,9 +63,9 @@ assert w._mode_id == ModeId.GRAPH and w.doc.title_name == "g.png" and w._recent.
 assert STR.MSG_IMAGE_IMPORTED in shown and w.doc.graph_type is GraphType.TRIODE
 w.image = FakeImage(450, 450)
 w.redraw_overlays()  # nothing to draw without axes
-w.mode.axis_tool.cancel(message=STR.AXES_MSG_CANCELLED)
+w.mode._axis_tool.cancel(message=STR.AXES_MSG_CANCELLED)
 assert shown[-1] == STR.AXES_MSG_CANCELLED
-assert w.mode.axis_tool.near_point is None and w.mode.axis_tool.picking is False
+assert w.mode._axis_tool.near_point is None and w.mode._axis_tool.picking is False
 w.close_file()
 assert w._mode_id == ModeId.EMPTY and w.image is None
 print("ALL OK")

@@ -184,7 +184,7 @@ assert not drag.on_move(ImagePoint(130.0, 70.0), ViewportPoint(30.0, 9.0)) and n
 # Held: outline, move pointer; releasing without moving changes nothing
 drag.on_press(ImagePoint(115.0, 65.0), ViewportPoint(5.0, 5.0))
 timer.fire()
-assert drag.state is ld.DragState.ARMED and host.view.moving
+assert drag._state is ld.DragState.ARMED and host.view.moving
 assert len(host.scene.items) == 1 and host.scene.items[0].z is not None
 drag.on_release(ImagePoint(115.0, 65.0))
 assert not drag.active and not host.view.moving and not host.scene.items and not host.commits
@@ -194,7 +194,7 @@ assert offset(host) == (0.0, 0.0)
 drag.on_press(ImagePoint(115.0, 65.0), ViewportPoint(5.0, 5.0))
 timer.fire()
 drag.on_move(ImagePoint(135.0, 75.0), ViewportPoint(25.0, 15.0))
-assert drag.state is ld.DragState.DRAGGING and (host.item.x, host.item.y) == (130.0, 70.0)
+assert drag._state is ld.DragState.DRAGGING and (host.item.x, host.item.y) == (130.0, 70.0)
 assert host.scene.items[0].rect.l == 128.0  # 2 left of the label
 drag.on_release(ImagePoint(135.0, 75.0))
 assert not host.scene.items and not host.view.moving and not drag.active

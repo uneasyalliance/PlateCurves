@@ -97,8 +97,8 @@ def make_window(mode_id=S.GRAPH, axes=cal, **doc_kw):
         scene_point_of_global=lambda pos: ImagePoint(x=-1000, y=-1000))
     w._set_image = lambda img: f.calls.append(("set_image", w.doc.title_name))
     w.mode = mode_for(mode_id, w)
-    if hasattr(w.mode, "axis_tool"):
-        w.mode.axis_tool = f.axis_tool  # the template mode's tool, replaced by a fake
+    if hasattr(w.mode, "_axis_tool"):
+        w.mode._axis_tool = f.axis_tool  # the template mode's tool, replaced by a fake
     return w
 
 
@@ -423,18 +423,18 @@ assert w.f.hints[-1] == STR.HINT_AXES
 w.doc.load_line = LoadLine.constant_current(current_mA=3.0)
 w.redraw_overlays()
 assert w.f.hints[-1] == STR.HINT_LOAD_LINE
-w.mode.grid_tool.session = MarkingSession(tool=w.mode.grid_tool, target=DcTangentLine(w.doc.load_line), saved=SavedGrid(tangents=[], labels_shown=True))  # the grid tangent panel carries the instructions
+w.mode._grid_tool.session = MarkingSession(tool=w.mode._grid_tool, target=DcTangentLine(w.doc.load_line), saved=SavedGrid(tangents=[], labels_shown=True))  # the grid tangent panel carries the instructions
 w.redraw_overlays()
 assert w.f.hints[-1] == ""
-w.mode.grid_tool.session = None
-w.mode.axis_tool.picking = True  # nothing shows the hint while anything is under way
+w.mode._grid_tool.session = None
+w.mode._axis_tool.picking = True  # nothing shows the hint while anything is under way
 w.redraw_overlays()
 assert w.f.hints[-1] == ""
-w.mode.axis_tool.picking = False
-w.mode.load_lines.picking = True
+w.mode._axis_tool.picking = False
+w.mode._load_lines.picking = True
 w.redraw_overlays()
 assert w.f.hints[-1] == ""
-w.mode.load_lines.picking = False
+w.mode._load_lines.picking = False
 w.redraw_overlays()
 assert w.f.hints[-1] == STR.HINT_LOAD_LINE
 w = make_window(S.EMPTY, axes=None)
@@ -448,24 +448,24 @@ print("hint: ok")
 answers = [[12.5, None, None, None]]  # (power, voltage, current, grid current onset)
 modes.ask_optional_numbers = lambda **k: answers[0]
 w = make_window(S.GRAPH)
-w.mode.edit_limits()
+w.mode._edit_limits()
 assert POWER.value(w.doc) == 12.5 and w.f.status[-1] == STR.LIMIT_MSG_SET.format(
         description="Max plate dissipation curve", value=STR.watts(12.5))
-w.mode.remove_limit(POWER)
+w.mode._remove_limit(POWER)
 assert POWER.value(w.doc) is None
 w = make_window(S.GRAPH)  # the same commands with a load line present
 answers[0] = [None, 150.0, None, None]
-w.mode.edit_limits()
+w.mode._edit_limits()
 assert VOLTAGE.value(w.doc) == 150.0 and w.f.status[-1] == STR.LIMIT_MSG_SET.format(
         description="Max plate voltage line", value=STR.volts(150))
 answers[0] = [None, 150.0, 20.0, None]
-w.mode.edit_limits()
+w.mode._edit_limits()
 assert CURRENT.value(w.doc) == 20.0 and w.doc.modified
-w.mode.remove_limit(VOLTAGE)
+w.mode._remove_limit(VOLTAGE)
 assert VOLTAGE.value(w.doc) is None and CURRENT.value(w.doc) == 20.0
 w = make_window(S.EMPTY, axes=None)
-w.mode.edit_limits()
-w.mode.remove_limit(POWER)
+w.mode._edit_limits()
+w.mode._remove_limit(POWER)
 assert POWER.value(w.doc) is None and w.f.status == []
 print("electrical limits: ok")
 

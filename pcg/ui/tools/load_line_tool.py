@@ -74,14 +74,14 @@ class OperatingParameter(NamedTuple):
 
 class LoadLineTool:
     def __init__(self, host: MainWindow) -> None:
-        self.host = host
+        self._host = host
         self.highlighted = False  # the pointer is on the DC load line: it is drawn brighter
         self.ac_highlighted = False  # the pointer is on the AC load line
         self.picking = False  # the operating point is being chosen with the pointer
         self.preview: float | None = None  # plate voltage where a click would put the operating point
 
     def _line(self) -> LoadLine | None:
-        return self.host.doc.load_line
+        return self._host.doc.load_line
 
     def operating_locked(self) -> bool:
         """True while an AC load line goes through the operating point (see `LoadLine.operating_locked`)."""
@@ -99,15 +99,15 @@ class LoadLineTool:
         if self.picking:
             self.picking = False
             self.preview = None
-            self.host.view.set_picking(on=False)
-            self.host.clear_prompt()
-            self.host.update_menus()
+            self._host.view.set_picking(on=False)
+            self._host.clear_prompt()
+            self._host.update_menus()
 
     def clear(self) -> None:
         self.highlighted = self.ac_highlighted = False
         self.reset()
-        self.host.doc.load_line = None
-        self.host.commit(message=STR.LINE_MSG_REMOVED.format(line=STR.LINE_DC))
+        self._host.doc.load_line = None
+        self._host.commit(message=STR.LINE_MSG_REMOVED.format(line=STR.LINE_DC))
 
     # ---- the pointer and the line
     def update_near(self, here: ViewportPoint | None) -> None:
@@ -118,7 +118,7 @@ class LoadLineTool:
         dc, ac = LoadLineKind.DC in on_lines, LoadLineKind.AC in on_lines
         if (dc, ac) != (self.highlighted, self.ac_highlighted):
             self.highlighted, self.ac_highlighted = dc, ac
-            self.host.redraw_overlays()
+            self._host.redraw_overlays()
 
     def _viewport_part(self) -> Segment[ViewportPoint] | None:
         """The ends, in viewport pixels, of the part of the load line inside the plot rectangle (None if the
@@ -132,7 +132,7 @@ class LoadLineTool:
     def ends_on(self, line: TangentLine) -> Segment[ViewportPoint] | None:
         """The ends, in viewport pixels, of the part of this line (the DC or the AC load line) inside the plot
         rectangle (None if none of it is inside)."""
-        doc, view = self.host.doc, self.host.view
+        doc, view = self._host.doc, self._host.view
         axes = doc.axes
         if axes is None:
             return None
@@ -174,7 +174,7 @@ class LoadLineTool:
         return point_segment_distance(point=here, start=ends.start, end=ends.end)
 
     # ---- the operating point
-    def snapped(self, here: ViewportPoint) -> float | None:
+    def _snapped(self, here: ViewportPoint) -> float | None:
         """The plate voltage of the point of the visible part of the load line nearest to the viewport position
         `here`."""
         line = self._line()
@@ -186,7 +186,7 @@ class LoadLineTool:
     def snapped_on(self, line: TangentLine, here: ViewportPoint) -> float | None:
         """The plate voltage of the point of the visible part of this line (the DC or the AC load line) nearest to
         the viewport position `here`."""
-        ends, axes = self.ends_on(line), self.host.doc.axes
+        ends, axes = self.ends_on(line), self._host.doc.axes
         if ends is None or axes is None:
             return None
 
@@ -196,14 +196,14 @@ class LoadLineTool:
     def _on_dot(self, here: ViewportPoint, line: LoadLine, plate_V: float) -> bool:
         """RI#22: True if the viewport position `here` is within OPERATING_HIT_PIXELS (across and up or down) of where
         the operating point's dot is drawn at `plate_V` on `line` (the one test of both hit tests below)."""
-        axes = self.host.doc.axes
+        axes = self._host.doc.axes
         assert axes is not None
-        dot = self.host.view.viewport_point(axes.to_image(DataPoint(x=plate_V, y=line.current_at(plate_V))))
+        dot = self._host.view.viewport_point(axes.to_image(DataPoint(x=plate_V, y=line.current_at(plate_V))))
         return abs(here[0] - dot[0]) <= OPERATING_HIT_PIXELS and abs(here[1] - dot[1]) <= OPERATING_HIT_PIXELS
 
     def near_operating_point(self, here: ViewportPoint) -> bool:
         """True if the viewport position `here` is within OPERATING_HIT_PIXELS of the operating point's dot."""
-        line, axes = self._line(), self.host.doc.axes
+        line, axes = self._line(), self._host.doc.axes
         plate_V = None if line is None else line.operating_V()
         if line is None or plate_V is None or axes is None or not line.operating_point_visible:
             return False
@@ -222,7 +222,7 @@ class LoadLineTool:
         if not line.line_visible or ac is None or not ac.visibility.element_shown():
             return False
 
-        axes, plate_V = self.host.doc.axes, line.operating_V()
+        axes, plate_V = self._host.doc.axes, line.operating_V()
         if axes is None or plate_V is None:
             return False
 
@@ -230,7 +230,7 @@ class LoadLineTool:
 
     def operating_tooltip(self, here: ViewportPoint) -> str | None:
         """The readout shown while the pointer is on the operating point's dot (None elsewhere)."""
-        line, axes = self._line(), self.host.doc.axes
+        line, axes = self._line(), self._host.doc.axes
         plate_V = line.operating_V() if line is not None else None
         if line is None or plate_V is None or axes is None or not self.near_operating_point(here):
             return None
@@ -250,9 +250,9 @@ class LoadLineTool:
 
         self.picking = True
         self.highlighted = self.ac_highlighted = False
-        self.host.view.set_picking(on=True, small_cursor=True)
-        self.host.show_prompt(STR.OPERATING_PICK_PROMPT)
-        self.host.update_menus()
+        self._host.view.set_picking(on=True, small_cursor=True)
+        self._host.show_prompt(STR.OPERATING_PICK_PROMPT)
+        self._host.update_menus()
 
     def cancel_pick(self, message: str | None) -> bool:
         """Esc (or another command) while picking. Returns False if nothing was being picked."""
@@ -260,14 +260,14 @@ class LoadLineTool:
             return False
 
         self.reset()
-        self.host.redraw_overlays()
+        self._host.redraw_overlays()
         if message:
-            self.host.show_status_message(message)
+            self._host.show_status_message(message)
         return True
 
     def on_pick_hover(self, here: ViewportPoint) -> None:
         """The pointer moved while picking: show where the point would go."""
-        self._set_preview(self.snapped(here))
+        self._set_preview(self._snapped(here))
 
     def pointer_exited(self) -> None:
         """The pointer left the view while picking: the preview goes."""
@@ -277,23 +277,23 @@ class LoadLineTool:
     def _set_preview(self, preview: float | None) -> None:
         if preview != self.preview:
             self.preview = preview
-            self.host.redraw_overlays()
+            self._host.redraw_overlays()
 
     def on_pick_click(self, here: ViewportPoint) -> None:
         """A click at viewport position `here` while picking: the operating point goes to the nearest point of the
         line."""
-        plate_V = self.snapped(here)
+        plate_V = self._snapped(here)
         if plate_V is None or self._plate_V_too_low(plate_V):
             return  # (still choosing after a refusal)
 
         self.reset()
-        self.set_operating_point(plate_V)
+        self._set_operating_point(plate_V)
 
     def set_operating_here(self, here: ViewportPoint) -> None:
         """Right-click menu: the operating point goes to the point of the line nearest to viewport position `here`."""
-        plate_V = self.snapped(here)
+        plate_V = self._snapped(here)
         if plate_V is not None and not self._plate_V_too_low(plate_V):
-            self.set_operating_point(plate_V)
+            self._set_operating_point(plate_V)
 
     def _plate_V_too_low(self, plate_V: float) -> bool:
         """True (after saying why in a notice) if the operating point can't go at this plate voltage: its grid voltage
@@ -301,7 +301,7 @@ class LoadLineTool:
         if not operating_params.plate_V_too_low(line=self._line(), plate_V=plate_V):
             return False
 
-        show_notice(parent=self.host, title=STR.GRID_POPUP_TITLE, message=STR.OPERATING_GRID_NEGATIVE)
+        show_notice(parent=self._host, title=STR.GRID_POPUP_TITLE, message=STR.OPERATING_GRID_NEGATIVE)
         return True
 
     def maximum_swing_V(self) -> float | None:
@@ -316,7 +316,7 @@ class LoadLineTool:
         if dynamic is None:
             return None
 
-        plate_V = maximum_swing_plate_V(dynamic=dynamic, onset_V=self.host.doc.grid_current_onset_V())
+        plate_V = maximum_swing_plate_V(dynamic=dynamic, onset_V=self._host.doc.grid_current_onset_V())
         if plate_V is None:
             return None
 
@@ -326,22 +326,22 @@ class LoadLineTool:
         """Put the operating point where the swing is largest (the same as choosing it there)."""
         plate_V = self.maximum_swing_V()
         if plate_V is not None:
-            self.set_operating_point(plate_V=plate_V, message=STR.OPERATING_MSG_MAX_SWING)
+            self._set_operating_point(plate_V=plate_V, message=STR.OPERATING_MSG_MAX_SWING)
 
     def distortion_available(self) -> bool:
         """True if the distortion can be estimated (the grid tangents of the dynamic line, and the operating point)."""
-        return distortion_possible(self.host.doc)
+        return distortion_possible(self._host.doc)
 
     def ask_distortion_level(self) -> None:
         """Ask for the level of the test signal of the distortion estimate (input or output, peak or RMS), starting
         from the one in use (there is no default level). "Remove level" removes it (no estimate then). A changed level
         is stored in the document."""
-        doc = self.host.doc
+        doc = self._host.doc
         if not distortion_possible(doc):
             return
 
         answer = ask_signal_level(
-                parent=self.host,
+                parent=self._host,
                 title=STR.DIST_TITLE,
                 note=STR.DIST_NOTE,
                 start=doc.distortion_level,
@@ -355,19 +355,19 @@ class LoadLineTool:
         else:
             message = STR.DIST_MSG_SET.format(level=distortion_data.level_label(answer.level))
 
-        self.host.commit(message=message)
+        self._host.commit(message=message)
 
-    def set_operating_point(self, plate_V: float, message: str = STR.OPERATING_MSG_SET) -> None:
+    def _set_operating_point(self, plate_V: float, message: str = STR.OPERATING_MSG_SET) -> None:
         """Make the point of the load line at plate voltage `plate_V` the operating point, replacing any earlier
         one (`message` is the status message, with the point's reading in it)."""
-        line, axes = self._line(), self.host.doc.axes
+        line, axes = self._line(), self._host.doc.axes
         if line is None or axes is None or not self.operating_chosen() or line.operating_locked():
             return
 
         line.operating_point_plate_V = plate_V
-        self.host.commit(message=message.format(reading=line.text(plate_V=plate_V)))
+        self._host.commit(message=message.format(reading=line.text(plate_V=plate_V)))
         if grid_rules.operating_misplaced(line):
-            show_notice(parent=self.host, title=STR.GRID_POPUP_TITLE, message=STR.GRID_OPERATING_BETWEEN)
+            show_notice(parent=self._host, title=STR.GRID_POPUP_TITLE, message=STR.GRID_OPERATING_BETWEEN)
 
     def ask_operating_by_parameters(self) -> None:
         """Ask for one of the cathode resistor, plate current or grid voltage and put the operating point where the
@@ -445,7 +445,7 @@ class LoadLineTool:
                     start=start))
 
         answer = ask_one_of(
-                parent=self.host,
+                parent=self._host,
                 title=STR.OPERATING_PARAMS_TITLE,
                 note=STR.OPERATING_PARAMS_NOTE,
                 fields=fields,
@@ -459,7 +459,7 @@ class LoadLineTool:
                 parameter=parameters[answer.box].parameter,
                 value=answer.value)
         if plate_V is not None:
-            self.set_operating_point(plate_V)
+            self._set_operating_point(plate_V)
 
     @staticmethod
     def _range_hint(
@@ -472,7 +472,7 @@ class LoadLineTool:
     def drag_to(self, here: ViewportPoint) -> None:
         """While the dot is dragged: it follows the pointer along the line, staying where the grid voltage is
         negative."""
-        plate_V = self.snapped(here)
+        plate_V = self._snapped(here)
         if plate_V is not None:
             self._set_preview(operating_params.allowed_plate_V(line=self._line(), plate_V=plate_V))
 
@@ -482,15 +482,15 @@ class LoadLineTool:
         self.preview = None
         line = self._line()
         if plate_V is None or line is None or plate_V == line.operating_point_plate_V:
-            self.host.redraw_overlays()
+            self._host.redraw_overlays()
             return
 
-        self.set_operating_point(plate_V)
+        self._set_operating_point(plate_V)
 
     def cancel_drag(self) -> None:
         """Esc: the dot goes back."""
         self.preview = None
-        self.host.redraw_overlays()
+        self._host.redraw_overlays()
 
     def remove_operating_point(self) -> None:
         line = self._line()
@@ -498,7 +498,7 @@ class LoadLineTool:
             return
 
         line.operating_point_plate_V = None
-        self.host.commit(message=STR.OPERATING_MSG_REMOVED)
+        self._host.commit(message=STR.OPERATING_MSG_REMOVED)
 
     # ---- the AC load line
     def ask_ac_load(self) -> None:
@@ -515,7 +515,7 @@ class LoadLineTool:
         if has_rk:
             note += "\n" + STR.AC_LOAD_NOTE_RK
         answer = ask_numbers_or_extra(
-                parent=self.host,
+                parent=self._host,
                 title=STR.AC_LOAD_TITLE,
                 fields=[NumberField(
                         label=STR.AC_LOAD_RL.format(unit=STR.UNIT_KILOHM),
@@ -532,7 +532,7 @@ class LoadLineTool:
                 rk_bypassed=not answer.used_extra)
         rac = line.ac_rac_kohm()
         assert rac is not None
-        self.host.commit(message=STR.AC_LOAD_MSG_SET.format(rac=STR.kilohms(rac)))
+        self._host.commit(message=STR.AC_LOAD_MSG_SET.format(rac=STR.kilohms(rac)))
 
     def remove_ac_load(self) -> None:
         line = self._line()
@@ -540,7 +540,7 @@ class LoadLineTool:
             return
 
         line.ac_load = None
-        self.host.commit(message=STR.LINE_MSG_REMOVED.format(line=STR.LINE_AC))
+        self._host.commit(message=STR.LINE_MSG_REMOVED.format(line=STR.LINE_AC))
 
     # ---- the grid tangents
     def ac_tangents(self) -> bool:
@@ -556,12 +556,12 @@ class LoadLineTool:
 
         line.set_tangents([])
         line.set_labels_visible(True)  # (back to the default)
-        self.host.commit(message=STR.GRID_MSG_REMOVED)
+        self._host.commit(message=STR.GRID_MSG_REMOVED)
 
     # ---- drawing the line
     def _off_graph_problem(self, line: LoadLine) -> str | None:
         """The warning for a load line that would not show on the graph (None if it would)."""
-        axes = self.host.doc.axes
+        axes = self._host.doc.axes
         assert axes is not None
         if line.is_visible(axes):
             return None
@@ -615,7 +615,7 @@ class LoadLineTool:
             return
 
         vals = ask_numbers(
-                parent=self.host,
+                parent=self._host,
                 title=title,
                 fields=fields,
                 positive=True,
@@ -625,6 +625,6 @@ class LoadLineTool:
             return
 
         self.reset()
-        self.host.doc.load_line = make_line(vals)
-        self.host.commit(message=message(vals))
+        self._host.doc.load_line = make_line(vals)
+        self._host.commit(message=message(vals))
 

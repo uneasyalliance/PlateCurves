@@ -134,7 +134,7 @@ def make(points=(), labels_shown=True, operating=None, ac_points=None):
         h.panels.append(Panel(on_cancel, on_done, on_accept, on_step))
         return h.panels[-1]
 
-    h.mode.grid_tool._make_panel = make_panel
+    h.mode._grid_tool._make_panel = make_panel
     return h
 
 
@@ -178,16 +178,16 @@ def slide_to(h, volts):
 def click_raw(h, volts):
     """Pin the gauge there and accept it, without turning the gauge."""
     slide_to(h, volts)
-    h.mode.grid_tool.accept()
+    h.mode._grid_tool._accept()
 
 
 def click(h, volts):
     """The same after turning the gauge a little (every grid tangent has to be turned)."""
     slide_to(h, volts)
-    tool = h.mode.grid_tool
+    tool = h.mode._grid_tool
     if not tool.session.adjusted:
-        tool.rotate(0.01)
-    tool.accept()
+        tool._rotate(0.01)
+    tool._accept()
 
 
 def base_points_center(h, index):
@@ -209,10 +209,10 @@ def slide_ac(h, volts):
 
 def click_ac(h, volts):
     slide_ac(h, volts)
-    tool = h.mode.grid_tool
+    tool = h.mode._grid_tool
     if not tool.session.adjusted:
-        tool.rotate(0.01)
-    tool.accept()
+        tool._rotate(0.01)
+    tool._accept()
 
 
 def ac_grid(h):
@@ -284,9 +284,9 @@ check(any("finite" in p for p in problems_of(tangents=[{**good[0], "slope_mA_per
 # ---- marking on the AC line: the DC line, its tangents and labels are hidden while it runs
 answers[:] = [(0.0, False), (-2.0, False), (-4.0, False)]
 h = make(points=[(0.0, 100.0), (-2.0, 200.0)], operating=150.0, ac_points=[])
-tool = h.mode.grid_tool
+tool = h.mode._grid_tool
 check(offered(h.mode, AC_GRID_MARK) and not offered(h.mode, STR.MENU_GRID_REMOVE_ALL.format(kind=STR.LINE_KIND_AC)), "menu: mark only")
-h.mode.mark_ac_grid_tangents()
+h.mode._mark_ac_grid_tangents()
 check(kind_of(tool) is gt.MarkingSession and tool.session.target.kind is LoadLineKind.AC and tool.hidden_kind() is LoadLineKind.DC,
       "an AC session hides the DC line")
 check(h.mode.grid_hidden_line() is LoadLineKind.DC, "the mode tells the overlay")
@@ -295,11 +295,11 @@ slide_ac(h, 140.0)
 gauge = tool.gauge()
 check(gauge is not None and gauge.line is LoadLineKind.AC, "the gauge sits on the AC line")
 check(abs(tool._center_in_viewport()[1] - at_ac(140.0)[1]) < 1e-6, "the pin is on the AC line")
-tool.accept()
+tool._accept()
 click_ac(h, 180.0)
 check(ac_grid(h) == [(0.0, 140.0), (-2.0, 180.0)], f"two AC tangents {ac_grid(h)}")
 warnings.clear()
-h.mode.finish_marking_grid()
+h.mode._finish_marking_grid()
 check(tool.session is None and tool.session is None and not warnings,
       "done: the operating point is between the two AC tangents, so no question")
 check(h.committed[-1] == STR.GRID_MSG_MARKED.format(count=2), "committed")
@@ -311,25 +311,25 @@ check(h.mode.grid_hidden_line() is None, "nothing hidden afterwards")
 
 # ---- AC tangents that do not have the operating point between them: Done asks, as on the DC line
 h = make(points=[(0.0, 100.0), (-2.0, 200.0)], operating=150.0, ac_points=[])
-tool = h.mode.grid_tool
+tool = h.mode._grid_tool
 answers[:] = [(-2.0, False), (-4.0, False), (-6.0, False)]  # (two tangents; the last is for the section below)
-h.mode.mark_ac_grid_tangents()
+h.mode._mark_ac_grid_tangents()
 click_ac(h, 180.0)
 click_ac(h, 220.0)  # both to the right of the operating point at 150 V
 warnings.clear()
 anyway_answers[:] = [False]
-h.mode.finish_marking_grid()
+h.mode._finish_marking_grid()
 check(warnings == [(STR.GRID_POPUP_TITLE, STR.GRID_OPERATING_BETWEEN, STR.BTN_DONE, STR.GRID_CONTINUE_ADDING)],
       f"the question is asked for the AC line too {warnings}")
 check(kind_of(tool) is gt.MarkingSession and not h.committed, "Continue adding: the AC session goes on")
 anyway_answers[:] = [True]
-h.mode.finish_marking_grid()
+h.mode._finish_marking_grid()
 check(tool.session is None and h.committed[-1] == STR.GRID_MSG_MARKED.format(count=2), "Done anyway")
 
 # ---- Cancel: back as it was, the DC tangents stay shown
 h = make(points=[(0.0, 100.0), (-2.0, 200.0)], operating=150.0, ac_points=[(0.0, 130.0)])
-tool = h.mode.grid_tool
-h.mode.mark_ac_grid_tangents()
+tool = h.mode._grid_tool
+h.mode._mark_ac_grid_tangents()
 click_ac(h, 160.0)
 tool.cancel()
 check(ac_grid(h) == [(0.0, 130.0)] and h.doc.load_line.grid_tangents_visible and tool.session is None,
@@ -337,25 +337,25 @@ check(ac_grid(h) == [(0.0, 130.0)] and h.doc.load_line.grid_tangents_visible and
 
 # ---- the second set does not hide the DC tangents again (the user may have shown them)
 h = make(points=[(0.0, 100.0), (-2.0, 200.0)], operating=150.0, ac_points=[(0.0, 130.0)])
-tool = h.mode.grid_tool
+tool = h.mode._grid_tool
 h.doc.load_line.grid_tangents_visible = True
 answers[:] = [(-3.0, False)]
 tool.start_add(ViewportPoint(*at_ac(170.0)), kind=LoadLineKind.AC)
 check(kind_of(tool) is gt.AddingSession and tool.hidden_kind() is LoadLineKind.DC, "adding on the AC line")
-tool.accept()
+tool._accept()
 check(ac_grid(h) == [(0.0, 130.0), (-3.0, 170.0)] and h.doc.load_line.grid_tangents_visible,
       f"added: {ac_grid(h)}; the DC tangents stay as they are")
 
 # ---- the DC session hides the AC line
 h = make(points=[], operating=150.0, ac_points=[(0.0, 130.0)])
-h.mode.mark_grid_tangents()
-check(h.mode.grid_tool.hidden_kind() is LoadLineKind.AC and h.mode.grid_hidden_line() is LoadLineKind.AC, "DC hides AC")
-h.mode.grid_tool.cancel()
+h.mode._mark_grid_tangents()
+check(h.mode._grid_tool.hidden_kind() is LoadLineKind.AC and h.mode.grid_hidden_line() is LoadLineKind.AC, "DC hides AC")
+h.mode._grid_tool.cancel()
 check(h.mode.grid_hidden_line() is None, "and shows it again")
 
 # ---- pointing at tangents on either line: kind and place
 h = make(points=[(0.0, 60.0), (-2.0, 100.0)], operating=150.0, ac_points=[(0.0, 140.0), (-2.0, 180.0)])
-tool = h.mode.grid_tool
+tool = h.mode._grid_tool
 hit = tool.nearest_point(ViewportPoint(*at_ac(180.0)))
 check(hit is not None and hit.kind is LoadLineKind.AC and hit.tangent is tan(tool, 1, kind=LoadLineKind.AC), f"AC tangent {hit}")
 hit = tool.nearest_point(ViewportPoint(*at(100.0)))
@@ -369,7 +369,7 @@ answers[:] = []
 tool.start_adjust(tan(tool, 1, kind=LoadLineKind.AC), kind=LoadLineKind.AC)
 check(kind_of(tool) is gt.AdjustingSession and tool.session.target.kind is LoadLineKind.AC, "moving an AC tangent")
 slide_ac(h, 190.0)
-tool.accept()
+tool._accept()
 check(ac_grid(h) == [(0.0, 140.0), (-2.0, 190.0)] and len(h.doc.load_line.grid_tangents) == 2, f"moved {ac_grid(h)}")
 tool.remove_point(tan(tool, 0, kind=LoadLineKind.AC), kind=LoadLineKind.AC)
 check(ac_grid(h) == [(-2.0, 190.0)], "removed")
@@ -393,19 +393,19 @@ check(AC_GRID_MARK not in texts and AC_GRID_ADD in texts, "marking replaces: onl
 texts = [e.text for e in h.mode.context_menu_entries(at_ac(60.0))]
 check(texts == [STR.MENU_GRID_EDIT_VOLTAGE, STR.MENU_GRID_ADJUST, STR.MENU_GRID_REMOVE],
       f"on an AC tangent {texts}")
-h.mode.remove_ac_grid_tangents()
+h.mode._remove_ac_grid_tangents()
 check(h.doc.load_line.ac_load.grid_tangents == [] and h.committed[-1] == STR.GRID_MSG_REMOVED, "Remove AC tangents")
 
 # ---- what the tangents lock
 h = make(points=[], operating=150.0, ac_points=[(0.0, 140.0)])
-check(h.mode.allowed_operations().axis_points_lock_reason, "AC tangents lock the axis points")
+check(h.mode._allowed_operations().axis_points_lock_reason, "AC tangents lock the axis points")
 h.doc.load_line.ac_load.grid_tangents = []
-check(h.mode.allowed_operations().axis_points_lock_reason is None, "without them: not locked")
+check(h.mode._allowed_operations().axis_points_lock_reason is None, "without them: not locked")
 h.doc.load_line.ac_load.grid_tangents = [GridTangent(grid_V=0.0, plate_V=140.0, slope_mA_per_V=0.3)]
 asked_before = len(asked)
-h.mode.set_ac_load_line()
+h.mode._set_ac_load_line()
 check(len(asked) == asked_before and h.doc.load_line.ac_load.rl_kohm == 2.0, "no AC load change with tangents")
-h.mode.remove_ac_load_line()
+h.mode._remove_ac_load_line()
 check(h.doc.load_line.ac_load is None, "removing the AC load line takes its tangents with it")
 
 # ---- editing a grid voltage (on either line): any number, a warning if the order breaks, calculations check the order
@@ -416,7 +416,7 @@ from pcg.presentation.idle_hint import idle_hint  # noqa: E402
 
 
 h = make(points=[(0.0, 100.0), (-2.0, 150.0), (-4.0, 200.0)], operating=150.0, ac_points=[(0.0, 140.0), (-2.0, 180.0)])
-tool = h.mode.grid_tool
+tool = h.mode._grid_tool
 warnings.clear()
 answers[:] = [(-3.0, False)]
 tool.edit_voltage(tan(tool, 1))

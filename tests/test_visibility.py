@@ -244,13 +244,13 @@ def make(doc_):
         panels[-1].near = near
         return panels[-1]
 
-    h.mode.visibility._make_popup = make_popup
+    h.mode._visibility._make_popup = make_popup
     return h
 
 
 def opened():
     h = make(Document(axes=replace(cal), electrical_limits=limits(voltage=200.0)))
-    h.mode.edit_visibility()
+    h.mode._edit_visibility()
     return h, panels[-1]
 
 
@@ -261,15 +261,15 @@ check(entries[0].slot is not None and not entries[0].items, "a plain item that o
 check(h.mode.activity() is Activity.IDLE, "idle before")
 
 h, p = opened()
-check(h.mode.activity() is Activity.EDITING_VISIBILITY and h.mode.visibility.active, "the activity")
+check(h.mode.activity() is Activity.EDITING_VISIBILITY and h.mode._visibility.active, "the activity")
 check(h.menu_updates == 1 and h.redraws == 1, "menus and side panel updated on opening")
 state = h.mode.menu_state()
 check(state.busy and not state.close, "busy: the menus are limited")
-can = h.mode.allowed_operations()
+can = h.mode._allowed_operations()
 check(not (can.save or can.close or can.draw_load_line or can.context_menu
            or can.define_axes), "nothing but the panel's own work is allowed")
 check(h.mode.context_menu_entries((0, 0)) == [], "no right-click menu")
-h.mode.edit_visibility()
+h.mode._edit_visibility()
 check(len(panels) == 1, "a second Visibility... does nothing")
 h.mode.on_click(ImagePoint(10, 10))
 check(h.mode.hover(ImagePoint(10, 10)) is None, "the pointer does nothing")
@@ -310,13 +310,13 @@ check(h.committed == [], "OK without a change: no edit")
 
 h, p = opened()
 p.click(KEY_AXIS_LINES, False)
-h.mode.visibility.reset()
+h.mode._visibility.reset()
 check(h.doc.axes.lines_visible and p.dismissed and h.mode.activity() is Activity.IDLE, "leaving the graph is Cancel")
-h.mode.visibility.reset()
+h.mode._visibility.reset()
 
 h = make(Document())
-h.mode.edit_visibility()
-check(not h.mode.visibility.active, "no axes: no panel")
+h.mode._edit_visibility()
+check(not h.mode._visibility.active, "no axes: no panel")
 
 # ---- the reduced popup (from a right-click menu): one group, near the click
 full = Document(axes=replace(cal), load_line=tangents_line(), electrical_limits=limits(voltage=200.0))
@@ -335,13 +335,13 @@ axes_keys = {leaf.key for leaf in leaves(VisibilityModel(full, Section.AXES).tre
 check(axes_keys == {KEY_AXIS_LINES, KEY_AXIS_NUMBERS, KEY_AXIS_LABELS}, "axes section: lines, numbers, labels")
 check(VisibilityModel(full, Section.DC).states == VisibilityModel(full).states, "the states are all there either way")
 h = make(full)
-h.mode.edit_visibility(section=Section.DC, near=(30, 40))
+h.mode._edit_visibility(section=Section.DC, near=(30, 40))
 check(panels[-1]._model.tree.text == STR.LINE_DC and panels[-1].near == (30, 40), "opened for DC near the click")
 panels[-1].click(KEY_LOAD_LINE, False)
 check(not h.doc.load_line.line_visible and h.doc.axes.lines_visible, "live, and only what was clicked")
 panels[-1].on_cancel()
 check(h.doc.load_line.line_visible, "Cancel puts it back")
-h.mode.edit_visibility()
+h.mode._edit_visibility()
 check(panels[-1].near is None and panels[-1]._model.tree.text == STR.VIS_ALL, "from the menu: all, no position")
 panels[-1].on_cancel()
 entry = h.mode._visibility_entry(section=Section.AXES, global_pos=(7, 8))

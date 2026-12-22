@@ -278,7 +278,7 @@ def make_host(**doc_kw):
 
     h.commit = commit
     h.mode = mode_for(ModeId.GRAPH, h)
-    h.mode.axis_tool = types.SimpleNamespace(
+    h.mode._axis_tool = types.SimpleNamespace(
         picking=False, near_point=None, update_near=lambda pt: None, set_near=lambda which: None,
         cancel=lambda message: None, handle_escape=lambda: False, axis_point_near=lambda pos: None,
         on_click=lambda pt: None)
@@ -289,37 +289,37 @@ def make_host(**doc_kw):
 asked = []
 llt.ask_numbers_or_extra = lambda **k: asked.append(k) or NumbersAnswer(numbers=[0.0], used_extra=False, toggled=True)
 h = make_host(load_line=dc_line([], plate_V=150.0))
-h.mode.set_ac_load_line()
+h.mode._set_ac_load_line()
 check(h.doc.load_line.ac_load == AcLoad(rl_kohm=None), "No load ticked: no RL")
 check(h.status[-1] == STR.AC_LOAD_MSG_SET.format(rac=STR.kilohms(20.0)), "Rac is Ra")
 asked_before = len(asked)
-h.mode.set_ac_load_line()  # one AC load line: nothing is asked while it is there
+h.mode._set_ac_load_line()  # one AC load line: nothing is asked while it is there
 check(len(asked) == asked_before, "no second AC load line")
 llt.ask_numbers_or_extra = lambda **k: asked.append(k) or NumbersAnswer(numbers=[33.0], used_extra=False)
 h.doc.load_line.ac_load = None
-h.mode.set_ac_load_line()
+h.mode._set_ac_load_line()
 check(h.doc.load_line.ac_load == AcLoad(rl_kohm=33.0), "a load")
 const_host = make_host(load_line=LoadLine.constant_current(current_mA=5.0))
 const_host.doc.load_line.operating_point_plate_V = 100.0
-const_host.mode.set_ac_load_line()
+const_host.mode._set_ac_load_line()
 check(asked[-1]["toggle"] is None, "a constant current line has no No load")
 
 # the maximum swing operating point
 mh = make_host(load_line=dc_line([0, -2, -4, -6, -8, -10, -15]))
-tool = mh.mode.load_lines
+tool = mh.mode._load_lines
 check(near(tool.maximum_swing_V(), (340 / 3 + 300.0) / 2), "the plate voltage of the maximum swing")
 check(offered(mh.mode, STR.MENU_OPERATING_MAX_SWING), "the menu item is on")
-mh.mode.set_operating_point_for_maximum_swing()
+mh.mode._set_operating_point_for_maximum_swing()
 check(near(mh.doc.load_line.operating_point_plate_V, (340 / 3 + 300.0) / 2), "the operating point is there")
 check(mh.status[-1].startswith("Operating point set for maximum swing: "), mh.status[-1])
 mh.doc.load_line.ac_load = AcLoad(rl_kohm=20.0)
 check(tool.maximum_swing_V() is None and not offered(mh.mode, STR.MENU_OPERATING_MAX_SWING), "locked by an AC line")
 mh.doc.load_line.ac_load = None
-check(make_host(load_line=dc_line([-2])).mode.load_lines.maximum_swing_V() is None, "one tangent: none")
+check(make_host(load_line=dc_line([-2])).mode._load_lines.maximum_swing_V() is None, "one tangent: none")
 rk_host = make_host(load_line=dc_line([0, -2, -4, -6], rk=2.0))
-check(rk_host.mode.load_lines.maximum_swing_V() is None, "a line with Rk has a calculated point")
+check(rk_host.mode._load_lines.maximum_swing_V() is None, "a line with Rk has a calculated point")
 refusing = make_host(load_line=dc_line([0, -2, -4, -6, -8, -10, -15]))
-refusing.mode.set_operating_point_for_maximum_swing()
+refusing.mode._set_operating_point_for_maximum_swing()
 check(refusing.doc.load_line.operating_point_plate_V is not None, "set")
 
 # ---- an Rk that is not bypassed: swings are relative to ground (the next stage's circuit ground)

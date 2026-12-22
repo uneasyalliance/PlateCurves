@@ -235,7 +235,7 @@ def make_host(**doc_kw):
 
     h.commit = commit
     h.mode = mode_for(S.GRAPH, h)
-    h.mode.axis_tool = types.SimpleNamespace(
+    h.mode._axis_tool = types.SimpleNamespace(
         picking=False, near_point=None, update_near=lambda pt: None, set_near=lambda which: None,
         cancel=lambda message: None, handle_escape=lambda: False, axis_point_near=lambda pos: None,
         on_click=lambda pt: None)
@@ -245,12 +245,12 @@ def make_host(**doc_kw):
 asked = []
 llt.ask_numbers_or_extra = lambda **k: asked.append(k) or NumbersAnswer(numbers=[20.0], used_extra=False)
 h = make_host(load_line=LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0))
-h.mode.set_ac_load_line()
+h.mode._set_ac_load_line()
 check(h.doc.load_line.ac_load is None and asked == [], "no operating point: nothing to go through")
 check(not offered(h.mode, STR.MENU_AC_LOAD) and not offered(h.mode, REMOVE_AC_LINE), "menu items off")
 h.doc.load_line.operating_point_plate_V = 150.0
 check(offered(h.mode, STR.MENU_AC_LOAD) and not offered(h.mode, REMOVE_AC_LINE), "set on, remove off")
-h.mode.set_ac_load_line()
+h.mode._set_ac_load_line()
 check(h.doc.load_line.ac_load == AcLoad(rl_kohm=20.0) and h.doc.modified, "set")
 check(h.status[-1] == STR.AC_LOAD_MSG_SET.format(rac=STR.kilohms(10.0)), f"message: {h.status[-1]}")
 check(asked[0]["extra_button"] is None and asked[0]["positive"], "no bypass question without Rk")
@@ -259,18 +259,18 @@ check(asked[0]["toggle"] == STR.AC_LOAD_NO_LOAD, "the No load checkbox")
 check(offered(h.mode, REMOVE_AC_LINE), "remove is on")
 check(menu_item(h.mode, STR.MENU_AC_LOAD) is None, "one AC load line: Remove shows")
 before = len(asked)
-h.mode.set_ac_load_line()
+h.mode._set_ac_load_line()
 check(len(asked) == before and h.doc.load_line.ac_load == AcLoad(rl_kohm=20.0), "a second one is not asked for")
-h.mode.remove_ac_load_line()
+h.mode._remove_ac_load_line()
 check(h.doc.load_line.ac_load is None and h.status[-1] == LINE_REMOVED_AC, "removed")
 # while an AC load line goes through the operating point, the point can't be moved, replaced or removed
 h.doc.load_line.ac_load = AcLoad(rl_kohm=20.0)
-tool, line = h.mode.load_lines, h.doc.load_line
+tool, line = h.mode._load_lines, h.doc.load_line
 check(line.operating_locked() and tool.operating_locked(), "locked")
 before = line.operating_point_plate_V
-h.mode.remove_operating_point()
+h.mode._remove_operating_point()
 check(line.operating_point_plate_V == before and line.ac_load is not None, "not removed")
-tool.set_operating_point(before + 10.0)
+tool._set_operating_point(before + 10.0)
 tool.set_operating_here(ViewportPoint(0.0, 0.0))
 tool.start_pick()
 check(line.operating_point_plate_V == before and not tool.picking, "not moved or picked again")
@@ -279,9 +279,9 @@ check(line.operating_point_plate_V == before, "not set by parameters")
 state = h.mode.menu_state()
 check(not offered(h.mode, STR.MENU_OPERATING_SELECT) and not offered(h.mode, STR.MENU_OPERATING_BY_PARAMETERS) and not offered(h.mode, STR.MENU_OPERATING_REMOVE)
       and offered(h.mode, REMOVE_AC_LINE), "the menu items are off; removing the AC load line is on")
-h.mode.remove_ac_load_line()
+h.mode._remove_ac_load_line()
 check(not line.operating_locked() and offered(h.mode, STR.MENU_OPERATING_REMOVE), "unlocked without the AC load line")
-h.mode.remove_operating_point()
+h.mode._remove_operating_point()
 check(line.operating_point_plate_V is None and h.status[-1] == STR.OPERATING_MSG_REMOVED, "removed")
 line.operating_point_plate_V = 150.0
 # a line with Rk: the question about the bypass
@@ -289,7 +289,7 @@ llt.ask_numbers_or_extra = lambda **k: asked.append(k) or NumbersAnswer(numbers=
 rk_host = make_host(load_line=LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0, rk_kohm=0.5))
 rk_host.doc.load_line.grid_tangents = list(tri.grid_tangents)
 check(rk_host.doc.load_line.operating_V() is not None, "the Rk line has a calculated point")
-rk_host.mode.set_ac_load_line()
+rk_host.mode._set_ac_load_line()
 check(asked[-1]["extra_button"] == STR.AC_LOAD_UNBYPASSED, "bypass asked")
 check(asked[-1]["note"] == STR.AC_LOAD_NOTE + " " + STR.AC_LOAD_NOTE_NO_LOAD + "\n" + STR.AC_LOAD_NOTE_RK, "its note")
 check(rk_host.doc.load_line.ac_load == AcLoad(rl_kohm=20.0, rk_bypassed=False), "the extra button: not bypassed")
@@ -300,9 +300,9 @@ llt.ask_anyway = lambda **k: asked_replace.append(k) or True
 llt.ask_numbers = lambda **k: [300.0, 2.0]
 check(not offered(rk_host.mode, STR.MENU_DRAW_LOAD_LINE) and menu_item(rk_host.mode, REMOVE_DC_LINE) is not None, "Draw is off")
 old_line = rk_host.doc.load_line
-rk_host.mode.draw_resistor_load_line()
+rk_host.mode._draw_resistor_load_line()
 check(rk_host.doc.load_line is old_line and old_line.ac_load is not None and not asked_replace, "nothing replaced")
-rk_host.mode.remove_ac_load_line()
+rk_host.mode._remove_ac_load_line()
 check(not offered(rk_host.mode, STR.MENU_DRAW_LOAD_LINE), "still off: the DC load line is there")
 
 check.finish()

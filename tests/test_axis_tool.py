@@ -96,8 +96,8 @@ def reset(axes=None, visible=True):
 def click(step, x, y, value):
     global answer
     answer = None if value is None else [value]
-    tool._active = tool.define
-    tool.define.step = step
+    tool._active = tool._define
+    tool._define._step = step
     log.clear()
     MSGS.clear()
     tool.on_click(ImagePoint(x, y))
@@ -121,14 +121,14 @@ reset()
 tool.items.marker = lambda pt: ("marker", pt.x, pt.y)
 tool.items.drop = lambda marker: log.append("drop")
 tool.popup_anchor = lambda pt: (None, 0)
-tool.define.show_expected_point = lambda step: None
-tool._active = tool.define
-tool.define.step = 0  # the origin popup asks for two values
+tool._define._show_expected_point = lambda step: None
+tool._active = tool._define
+tool._define._step = 0  # the origin popup asks for two values
 answer = [0.0, 0.0]
 tool.on_click(ImagePoint(50, 400))
-assert tool.define.origin == at.PickedOrigin(point=ImagePoint(50.0, 400.0), x0_V=0.0, y0_mA=0.0) and tool.define.step == 1
+assert tool._define._picked_origin == at.PickedOrigin(point=ImagePoint(50.0, 400.0), x0_V=0.0, y0_mA=0.0) and tool._define._step == 1
 assert asked[-1][0] == STR.AXIS_ORIGIN_TITLE and asked[-1][1] == [("Plate Volts:", "0.0"), ("Plate milliamps:", "0.0")]
-tool.define.snap_cross = None
+tool._define._snap_cross = None
 
 # hovering while picking the X point: too close to the origin is "not allowed", far away is fine
 log.clear()
@@ -140,19 +140,19 @@ assert log == [("blocked", True), ("blocked", False)], log
 asked.clear()
 _, msgs = click(1, 60, 400, 300.0)
 assert msgs == [(STR.AXES_DEFINE, STR.AXIS_TOO_SHORT)], msgs
-assert tool.define.step == 1 and tool.define.x_axis is None and not asked
+assert tool._define._step == 1 and tool._define._picked_x_axis is None and not asked
 _, msgs = click(1, 350, 380, 0.0)  # same value as the origin's
 assert msgs == [(STR.AXES_DEFINE, STR.AXIS_SAME_VALUE)], msgs
 lg, msgs = click(1, 350, 380, 300.0)
-assert not msgs and tool.define.step == 2, (lg, msgs)
-p = tool.define.x_axis
+assert not msgs and tool._define._step == 2, (lg, msgs)
+p = tool._define._picked_x_axis
 assert close(p.angle_deg, math.degrees(math.atan2(20, 300))) and close(p.x_len_px, math.hypot(300, 20)), p
 assert p.x1_V == 300.0, p
-assert tool.define.snap_cross is not None and tool.define.snap_cross.visible is False
+assert tool._define._snap_cross is not None and tool._define._snap_cross.visible is False
 
 # the guide goes through the origin at right angles to the X axis, across the whole image
 _, (vx, vy) = axis_directions(p.angle_deg)
-guides = [i for i in tool.items.items if getattr(i, "line", None) is not None and i is not tool.define.snap_cross]
+guides = [i for i in tool.items._items if getattr(i, "line", None) is not None and i is not tool._define._snap_cross]
 assert len(guides) == 1
 gx1, gy1, gx2, gy2 = guides[0].line
 assert close((gx2 - gx1) * 300 + (gy2 - gy1) * -20, 0.0, tol=1e-6)
@@ -161,8 +161,8 @@ assert [round(g, 6) for g in sorted((gy1, gy2))] == [0.0, 450.0], (gy1, gy2)
 # hovering over the Y step: the crossing line follows the snapped point, parallel to the X axis
 log.clear()
 tool.on_pick_hover(ImagePoint(90, 100))
-assert tool.define.snap_cross.visible and log == [("blocked", False)], log
-cx1, cy1, cx2, cy2 = tool.define.snap_cross.line
+assert tool._define._snap_cross.visible and log == [("blocked", False)], log
+cx1, cy1, cx2, cy2 = tool._define._snap_cross.line
 (ux, uy), _ = axis_directions(p.angle_deg)
 assert close((cx2 - cx1) * vx + (cy2 - cy1) * vy, 0.0, tol=1e-6)
 d = (90 - 50) * vx + (100 - 400) * vy
@@ -173,11 +173,11 @@ tool.on_pick_hover(ImagePoint(48, 380))  # too near the X axis: not allowed
 assert log == [("blocked", True)], log
 
 _, msgs = click(2, 48, 380, 100.0)
-assert msgs == [(STR.AXES_DEFINE, STR.AXIS_TOO_SHORT)] and tool.define.step == 2, msgs
+assert msgs == [(STR.AXES_DEFINE, STR.AXIS_TOO_SHORT)] and tool._define._step == 2, msgs
 lg, msgs = click(2, 90, 100, 100.0)  # a good click far off the guide snaps onto it
 assert not msgs and ("commit", STR.AXES_MSG_DEFINED) in lg and "fit" in lg, (lg, msgs)
 cal = host.doc.axes
-assert close(cal.y_len_px, d) and cal.lines_visible and not tool.picking and tool.define.origin is None and tool.define.x_axis is None
+assert close(cal.y_len_px, d) and cal.lines_visible and not tool.picking and tool._define._picked_origin is None and tool._define._picked_x_axis is None
 fx, fy = cal.y_end()
 assert close(fx, sx) and close(fy, sy)
 (ux, uy), _ = cal.directions()
@@ -187,9 +187,9 @@ assert close(vv[0], 0.0, tol=1e-6) and close(vv[1], 100.0)
 
 # clicking on the other side of the X axis gives a negative Y length
 host.doc = Document()
-tool.define.origin = at.PickedOrigin(point=ImagePoint(50.0, 100.0), x0_V=0.0, y0_mA=0.0)
-tool.define.x_axis = at.PickedXAxis(angle_deg=0.0, x_len_px=300.0, x1_V=300.0)
-tool.define.snap_cross = None
+tool._define._picked_origin = at.PickedOrigin(point=ImagePoint(50.0, 100.0), x0_V=0.0, y0_mA=0.0)
+tool._define._picked_x_axis = at.PickedXAxis(angle_deg=0.0, x_len_px=300.0, x1_V=300.0)
+tool._define._snap_cross = None
 click(2, 70, 300, 50.0)
 assert host.doc.axes.y_len_px < 0 and close(host.doc.axes.y_len_px, -200.0), host.doc.axes
 
@@ -200,7 +200,7 @@ assert not tool.picking
 print("define axes: ok")
 
 # ================================================================ Edit (the definition popup, filled in)
-del tool.items.marker, tool.items.drop, tool.popup_anchor, tool.define.show_expected_point
+del tool.items.marker, tool.items.drop, tool.popup_anchor, tool._define._show_expected_point
 markers = []
 tool.items.marker = lambda pt: markers.append(("marker", pt.x, pt.y)) or "m"
 tool.items.drop = lambda marker: markers.append("dropped")
@@ -252,7 +252,7 @@ def start(which, axes=level, visible=False):
     reset(axes=axes, visible=visible)
     markers.clear()
     tool.select_new_axis_point(which)
-    assert tool._active is tool.select_new
+    assert tool._active is tool._select_new
 
 
 def pick(which, pos, axes=level, visible=False):
@@ -270,9 +270,9 @@ status = [e[1] for e in log if isinstance(e, tuple) and e[0] == "prompt"][0]
 assert status.startswith(STR.AXIS_SELECT_NEW_PROMPT.format(name=STR.AXIS_POINT_X, warning="").rstrip())
 assert at.SELECT_NEW_WARNINGS[AxisPoint.X] in status
 assert [m for m in markers if m != "dropped"] == [], markers
-assert tool.select_new.cross is not None and tool.select_new.guide is not None
+assert tool._select_new._cross is not None and tool._select_new._guide is not None
 start(AxisPoint.ORIGIN)
-assert at.SELECT_NEW_WARNINGS[AxisPoint.ORIGIN] in [e[1] for e in log if e[0] == "prompt"][0] and tool.select_new.cross is None
+assert at.SELECT_NEW_WARNINGS[AxisPoint.ORIGIN] in [e[1] for e in log if e[0] == "prompt"][0] and tool._select_new._cross is None
 start(AxisPoint.Y)
 assert at.SELECT_NEW_WARNINGS[AxisPoint.Y] in [e[1] for e in log if e[0] == "prompt"][0]
 assert at.SELECT_NEW_WARNINGS[AxisPoint.X] == (
@@ -291,7 +291,7 @@ start(AxisPoint.X)
 tool.on_pick_hover(ImagePoint(345, 380))
 cand = level.with_x_end_at(ImagePoint(x=345, y=380))
 (ux, uy), (vx, vy) = cand.directions()
-guide, cross = tool.select_new.guide.line, tool.select_new.cross.line
+guide, cross = tool._select_new._guide.line, tool._select_new._cross.line
 assert guide[:2] == (50, 400) and close(guide[2], vx) and close(guide[3], vy)
 assert close(cross[0], cand.y_end()[0]) and close(cross[1], cand.y_end()[1])
 assert close(cross[2], ux) and close(cross[3], uy)
@@ -300,7 +300,7 @@ start(AxisPoint.Y)  # moving Y: the mirror image
 tool.on_pick_hover(ImagePoint(40, 70))
 cand = level.with_y_end_at(ImagePoint(x=40, y=70))
 (ux, uy), (vx, vy) = cand.directions()
-guide, cross = tool.select_new.guide.line, tool.select_new.cross.line
+guide, cross = tool._select_new._guide.line, tool._select_new._cross.line
 assert close(guide[2], ux) and close(guide[3], uy) and close(cross[2], vx) and close(cross[3], vy)
 assert close(cross[0], cand.x_end()[0]) and close(cross[1], cand.x_end()[1])
 # the "not allowed" cursor over a spot that is too short or off the image
@@ -361,8 +361,8 @@ assert host.doc.axes == hidden_level and ("status", STR.NO_CHANGE) in log
 assert not committed() and not tool.picking
 start(AxisPoint.X)
 tool.on_click(ImagePoint(345, 380))
-assert tool.define.origin is None and tool.define.x_axis is None and tool.select_new.which is None
-assert tool.select_new.cross is None and tool.select_new.guide is None
+assert tool._define._picked_origin is None and tool._define._picked_x_axis is None and tool._select_new._which is None
+assert tool._select_new._cross is None and tool._select_new._guide is None
 print("select new position: ok")
 
 # ================================================================ the circle near an axis point
@@ -415,7 +415,7 @@ hover(60, 390)
 assert tool.near_point == AxisPoint.ORIGIN
 tool.select_new_axis_point(AxisPoint.X)  # starting to pick takes the circle away
 assert tool.near_point is None
-tool._active = tool.select_new
+tool._active = tool._select_new
 hover(60, 390)  # and none is shown while picking
 assert tool.near_point is None
 tool.cancel(message=None)

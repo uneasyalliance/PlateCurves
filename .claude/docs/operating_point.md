@@ -16,7 +16,7 @@
   - *No Rk*: the line runs from (0 V, B+/Ra) to (B+, 0) and the operating point is chosen as described here. The Rk
     shown (Small-Signal Values) is the calculated -Ec / Ib. The line is then a small approximation (the drop across
     Rk is not in it).
-  - *With Rk*: the line runs from (0 V, B+/(Ra + Rk)) to (B+, 0) (`dc_kohm()` = Ra + Rk is what the geometry uses). The
+  - *With Rk*: the line runs from (0 V, B+/(Ra + Rk)) to (B+, 0) (`_dc_kohm()` = Ra + Rk is what the geometry uses). The
     operating point is **calculated, not chosen, and not stored**: `LoadLine.operating_V()` is the plate voltage
     where -Ec = Rk * Ib between the grid tangents (`operating_params.bias_plate_V`, the same solver as the popup's Rk
     box), None until at least 2 tangents span it (and the grid voltage is below zero). Everything that reads the
@@ -84,15 +84,15 @@
     This hit test comes before the labels and the lines.
   - Locked by the AC load line: while one exists (`LoadLine.operating_locked`, `LoadLineTool.operating_locked`) the
     point can't be moved, picked again, edited or removed: the drag does not start, the Load Line menu items Select
-    operating point, Set by parameters and Remove are grayed out, `set_operating_point` and the other commands do
+    operating point, Set by parameters and Remove are grayed out, `_set_operating_point` and the other commands do
     nothing, and the right-click menu on the line has just a disabled "Operating point (locked by the AC load
     line)" item (`MENU_OPERATING_LOCKED`) in place of Set / Edit / Remove (the dot's menu has no operating point group). Remove the AC load line first; the
     tooltip still works. Lines and operating points are changed by removing and adding again, never moved. The
     DC load line can't be removed while the AC load line exists either: "Remove DC load line" is grayed out in the Load
     Line menu and disabled in the line's right-click menu and left out of the dot's (the AC load line is removed from the Load Line menu or from its own right-click menu).
 - The grid voltage of the operating point has to be negative. When the grid tangents run up to 0 V
-  (`operating_params.zero_grid_V`: the plate voltage where the interpolated Ec reaches zero; when the first tangent is
-  at or above 0 V and the last below), plate voltages below `first_allowed_V` (that plus `ZERO_GRID_MARGIN_V` = 0.1 V,
+  (`operating_params._zero_grid_V`: the plate voltage where the interpolated Ec reaches zero; when the first tangent is
+  at or above 0 V and the last below), plate voltages below `_first_allowed_V` (that plus `ZERO_GRID_MARGIN_V` = 0.1 V,
   so Ec shows as a few millivolts, not as zeros) are refused: a click or the right-click "Set
   operating point" there shows a notice (`OPERATING_GRID_NEGATIVE`) and, while choosing, goes on choosing; a drag
   stops at that limit; the popup's ranges and checks start there. A saved file whose point is already

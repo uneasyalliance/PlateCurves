@@ -17,7 +17,7 @@ while one is being chosen):
   explanation says the largest levels). The level popup shows the same in red and accepts the level.
 
 Where it shows:
-- The red label at the right of the status bar (`MainWindow.warning_label`, a permanent widget: a status message does not
+- The red label at the right of the status bar (`MainWindow._warning_label`, a permanent widget: a status message does not
   hide it). The status bar and the popups have the system's colors, so their red is `style.warning_style(widget)`: the dark
   red, or a light red (`WARNING_DARK_MODE_COLOR`) in dark mode (RI#38). The readout rows below keep the dark red, on the
   side panel's fixed cream. It shows the first warning's text, "(+n more)" after it when there are several (`warning_summary`), and the

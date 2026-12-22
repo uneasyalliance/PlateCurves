@@ -367,13 +367,13 @@ print("open image: ok")
 
 # ================================================================ defining the axes with real clicks
 answers[:] = [[0.0, 0.0], [300.0], [50.0]]
-win.mode.axis_tool.start_define()
-assert win.mode.axis_tool.picking
+win.mode._axis_tool.start_define()
+assert win.mode._axis_tool.picking
 click_scene(win, 50, 400)  # origin
 click_scene(win, 350, 400)  # X axis reference point
 click_scene(win, 50, 50)  # Y axis reference point
 a = win.doc.axes
-assert a is not None and not win.mode.axis_tool.picking, "the three clicks did not define axes"
+assert a is not None and not win.mode._axis_tool.picking, "the three clicks did not define axes"
 assert abs(a.origin_x_px - 50) < 3 and abs(a.origin_y_px - 400) < 3 and abs(a.angle_deg) < 1.5, a
 assert abs(a.x_len_px - 300) < 4 and abs(abs(a.y_len_px) - 350) < 4, a
 assert (a.x0_V, a.y0_mA, a.x1_V, a.y1_mA) == (0.0, 0.0, 300.0, 50.0) and win.doc.modified
@@ -386,14 +386,14 @@ print("define axes: ok")
 # ================================================================ hover circle and the right-click menu
 before = circles(win)
 origin_vp = win.view.viewport_point(a.origin())  # on the screen, the blue circle has a radius of 24.5 pixels
-win.mode.axis_tool.update_near(image_point_of(win.view.mapToScene(round(origin_vp[0]) + 20, round(origin_vp[1]))))
-assert win.mode.axis_tool.near_point is AxisPoint.ORIGIN and circles(win) == before + 1
-win.mode.axis_tool.update_near(image_point_of(win.view.mapToScene(round(origin_vp[0]) + 30, round(origin_vp[1]))))
-assert win.mode.axis_tool.near_point is None and circles(win) == before
-win.mode.axis_tool.update_near(image_point_of(win.view.mapToScene(round(origin_vp[0]) + 10, round(origin_vp[1]) - 10)))
-assert win.mode.axis_tool.near_point is AxisPoint.ORIGIN and circles(win) == before + 1
-win.mode.axis_tool.update_near(ImagePoint(200, 200))
-assert win.mode.axis_tool.near_point is None and circles(win) == before
+win.mode._axis_tool.update_near(image_point_of(win.view.mapToScene(round(origin_vp[0]) + 20, round(origin_vp[1]))))
+assert win.mode._axis_tool.near_point is AxisPoint.ORIGIN and circles(win) == before + 1
+win.mode._axis_tool.update_near(image_point_of(win.view.mapToScene(round(origin_vp[0]) + 30, round(origin_vp[1]))))
+assert win.mode._axis_tool.near_point is None and circles(win) == before
+win.mode._axis_tool.update_near(image_point_of(win.view.mapToScene(round(origin_vp[0]) + 10, round(origin_vp[1]) - 10)))
+assert win.mode._axis_tool.near_point is AxisPoint.ORIGIN and circles(win) == before + 1
+win.mode._axis_tool.update_near(ImagePoint(200, 200))
+assert win.mode._axis_tool.near_point is None and circles(win) == before
 global_pos = global_point_of(win.view.viewport().mapToGlobal(win.view.mapFromScene(QPointF(a.origin_x_px, a.origin_y_px))))
 win._show_context_menu(global_pos)
 # (30 pixels off the axis line, which has a menu of its own)
@@ -410,8 +410,8 @@ print("hover circle and context menu: ok")
 
 # ================================================================ the visibility panel (real checkvboxes)
 side = win.side_panel
-win.mode.edit_visibility()
-vis_tool = win.mode.visibility
+win.mode._edit_visibility()
+vis_tool = win.mode._visibility
 page = vis_tool._popup
 assert page is not None and page.isVisible() and vis_tool.active, "the popup is shown"
 assert page.parent() is win and not page.isModal(), "a popup of the window that does not block it"
@@ -441,7 +441,7 @@ QTest.keyClick(lines_box, Qt.Key.Key_Escape)  # Esc is Cancel wherever the keybo
 assert not vis_tool.active and win.doc.axes.lines_visible, "Esc: everything back"
 assert not page.isVisible(), "the popup is gone"
 assert win._menus._graph_menu.menuAction().isEnabled()
-win.mode.edit_visibility()
+win.mode._edit_visibility()
 page = vis_tool._popup
 vboxes = {node.text: box for box, node in page._boxes}
 vboxes[STR.AXES_NUMBERS].click()
@@ -449,19 +449,19 @@ page._ok_button.click()
 assert not win.doc.axes.numbers_visible and win.doc.modified and not vis_tool.active, "OK keeps it"
 win.doc.axes.numbers_visible = True
 win.redraw_overlays()
-win.mode.edit_visibility()
+win.mode._edit_visibility()
 page = vis_tool._popup
 {node.text: box for box, node in page._boxes}[STR.AXES_NUMBERS].click()
 win.mode.reset()  # leaving the graph counts as Cancel
 assert win.doc.axes.numbers_visible and not vis_tool.active
-win.mode.edit_visibility()  # the popup's close button is Cancel
+win.mode._edit_visibility()  # the popup's close button is Cancel
 {node.text: box for box, node in vis_tool._popup._boxes}[STR.AXES_NUMBERS].click()
 vis_tool._popup.close()
 settle()
 assert not vis_tool.active and win.doc.axes.numbers_visible
 # from a right-click menu: only one group, its corner at the click (kept on the screen)
 click = GlobalPoint(120, 140)
-win.mode.edit_visibility(section=Section.AXES, near=click)
+win.mode._edit_visibility(section=Section.AXES, near=click)
 page = vis_tool._popup
 assert [node.text for box, node in page._boxes] == [STR.AXES_MENU, STR.AXES_LINES, STR.AXES_NUMBERS, STR.AXES_LABELS]
 display = page.screen().availableGeometry()
@@ -472,24 +472,24 @@ assert not vis_tool.active
 print("visibility panel: ok")
 
 # ================================================================ Select new (X point), with a real click
-win.mode.axis_tool.select_new_axis_point(AxisPoint.X)
-assert win.mode.axis_tool.picking and win.mode.axis_tool.near_point is None
-win.mode.axis_tool.on_pick_hover(ImagePoint(360, 380))
+win.mode._axis_tool.select_new_axis_point(AxisPoint.X)
+assert win.mode._axis_tool.picking and win.mode._axis_tool.near_point is None
+win.mode._axis_tool.on_pick_hover(ImagePoint(360, 380))
 answers[:] = [[300.0]]  # the popup with the point's value (filled in) comes up; OK
 click_scene(win, 360, 380)
 assert not answers
 a2 = win.doc.axes
-assert not win.mode.axis_tool.picking and 3.0 < a2.angle_deg < 4.6, a2
+assert not win.mode._axis_tool.picking and 3.0 < a2.angle_deg < 4.6, a2
 assert "moved" in win.statusBar().currentMessage()
-win.mode.axis_tool.select_new_axis_point(AxisPoint.Y)  # Esc cancels
+win.mode._axis_tool.select_new_axis_point(AxisPoint.Y)  # Esc cancels
 QTest.keyClick(win, Qt.Key.Key_Escape)
-assert not win.mode.axis_tool.picking and win.doc.axes == a2
+assert not win.mode._axis_tool.picking and win.doc.axes == a2
 print("select new: ok")
 
 # ================================================================ the electrical limits (Graph menu commands)
 items_before = len(win.scene.items())
 answers[:] = [[2.0, 150.0, 20.0, None]]  # one popup for the three limits (power, voltage, current) and the grid current
-win.mode.edit_limits()
+win.mode._edit_limits()
 assert (VOLTAGE.value(win.doc), CURRENT.value(win.doc), POWER.value(win.doc)) == (150.0, 20.0, 2.0)
 assert len(win.scene.items()) > items_before + 3  # a clipped line (and a label) for each
 items = graph_items(win)
@@ -499,8 +499,8 @@ win.doc.electrical_limits["current"] = replace(win.doc.electrical_limits["curren
 win.redraw_overlays()
 win._show_context_menu(far_pos)
 assert menu_states[-1] == general_states(win), (menu_states[-1], general_states(win))
-win.mode.remove_limit(CURRENT)
-win.mode.remove_limit(POWER)
+win.mode._remove_limit(CURRENT)
+win.mode._remove_limit(POWER)
 assert CURRENT.value(win.doc) is None and POWER.value(win.doc) is None
 print("electrical limits: ok")
 
@@ -827,7 +827,7 @@ settle()
 assert win2._mode_id == ModeId.GRAPH and win2.doc.axes == a2
 assert STR.TITLE_UNTITLED in win2.windowTitle() and not win2.doc.modified
 assert top_menus(win2) == GRAPH_MODE_MENUS, top_menus(win2)
-assert hasattr(win2.mode, "axis_tool")  # a template opens into the same mode as everything else
+assert hasattr(win2.mode, "_axis_tool")  # a template opens into the same mode as everything else
 assert len(win2.scene.items()) > 1  # the overlays were drawn
 items = graph_items(win2)
 assert STR.AXES_DEFINE not in items
@@ -839,7 +839,7 @@ answers[:] = [[300.0, 2.0]]  # B+, then Ra
 draw_items = [a.text() for a in load_line_items(win2)[STR.MENU_DRAW_LOAD_LINE].menu().actions()]
 draw_order = [STR.MENU_DRAW_RESISTOR, STR.MENU_DRAW_RESISTOR_RK, STR.MENU_DRAW_CONSTANT_CURRENT]
 assert draw_items == draw_order, draw_items  # in this order
-win2.mode.draw_resistor_load_line()
+win2.mode._draw_resistor_load_line()
 assert win2.doc.load_line == LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0) and win2.doc.modified
 assert STR.MENU_DRAW_LOAD_LINE not in load_line_items(win2) and REMOVE_DC_LINE in load_line_items(win2)
 graph_path = os.path.join(tmp, "g.pcg")
@@ -873,7 +873,7 @@ assert readout_headings_bold(win2.side_panel)  # bold headings, plain cells
 load_rows = dict(readout_groups(win2.side_panel))[STR.READOUT_HEADING_DC_LOAD_LINE]
 assert [name for name, _value in load_rows] == [STR.READOUT_Ra, STR.READOUT_B_PLUS]
 assert win2.side_panel._prompt.text() == ""
-win2.mode.select_operating_point()
+win2.mode._select_operating_point()
 assert win2.view.viewport().cursor().shape() == Qt.CursorShape.CrossCursor
 assert win2.side_panel._prompt.text() == STR.OPERATING_PICK_PROMPT  # the instructions, not the status line
 win2.mode.hover(ImagePoint(*on_line))
@@ -883,7 +883,7 @@ win2.mode.handle_escape()  # Esc cancels
 assert win2.doc.load_line.operating_point_plate_V is None and not circles(win2)
 assert operating_readout(win2) == [] and win2.side_panel._prompt.text() == ""
 assert win2.view.viewport().cursor().shape() != Qt.CursorShape.CrossCursor
-win2.mode.select_operating_point()
+win2.mode._select_operating_point()
 click_scene(win2, *on_line)
 line2 = win2.doc.load_line
 operating = line2.operating_point_plate_V
@@ -936,9 +936,9 @@ assert not any(i.text().startswith("Vp") for i in win2.scene.items() if isinstan
 readout = win2.mode.hover(a2.to_image(DataPoint(x=operating, y=line2.current_at(operating))))
 assert readout.startswith("Operating point:\n" + line2.text(operating))
 win2.mode.hover(ImagePoint(*on_line))
-win2.mode.set_operating_point_by_parameters()  # (no grid tangents: nothing happens)
+win2.mode._set_operating_point_by_parameters()  # (no grid tangents: nothing happens)
 assert line2.operating_point_plate_V == operating
-win2.mode.load_lines.set_operating_point(220.0)
+win2.mode._load_lines._set_operating_point(220.0)
 assert line2.current_at(line2.operating_point_plate_V) == 40.0 and line2.operating_point_plate_V == 220.0
 # the AC load line: needs the operating point, goes through it, locks it (it can't be moved or removed while the AC
 # load line is there), has a label and a readout group
@@ -950,17 +950,17 @@ def kind_of(tool):
     return None if tool.session is None else type(tool.session)
 
 
-win2.mode.load_lines.remove_ac_load()
+win2.mode._load_lines.remove_ac_load()
 assert line2.ac_load is None
 line2.ac_load = AcLoad(rl_kohm=line2.ra_kohm)
 win2.update_menus()  # (the AC load line was set directly, not through a command)
 items = load_line_items(win2)
 assert items[STR.MENU_REMOVE_LINE.format(line=STR.LINE_AC)].isEnabled() and STR.MENU_AC_LOAD not in items
 assert not items[STR.MENU_OPERATING_REMOVE].isEnabled() and not items[STR.MENU_OPERATING_SELECT].isEnabled()
-win2.mode.load_lines.remove_operating_point()
-win2.mode.load_lines.set_operating_point(100.0)
+win2.mode._load_lines.remove_operating_point()
+win2.mode._load_lines._set_operating_point(100.0)
 assert line2.ac_load is not None and line2.operating_point_plate_V == 220.0, "locked"
-win2.mode.load_lines.remove_ac_load()
+win2.mode._load_lines.remove_ac_load()
 assert load_line_items(win2)[STR.MENU_OPERATING_REMOVE].isEnabled(), "unlocked without the AC load line"
 # moving the operating point changes the values in place: the same labels and icons stay (no flicker), and the
 # tables never ask for more width than the panel has
@@ -968,12 +968,12 @@ panel = win2.side_panel
 before_labels = [label for _, cells in panel._tables for pair in cells for label in pair]
 before_icons = list(panel._icons)
 eb_before = dict(dict(readout_groups(panel))[STR.READOUT_HEADING_OPERATING])[STR.READOUT_Eb]
-win2.mode.load_lines.set_operating_point(230.0)
+win2.mode._load_lines._set_operating_point(230.0)
 settle()
 assert [label for _, cells in panel._tables for pair in cells for label in pair] == before_labels
 assert panel._icons == before_icons
 assert dict(dict(readout_groups(panel))[STR.READOUT_HEADING_OPERATING])[STR.READOUT_Eb] != eb_before
-win2.mode.load_lines.set_operating_point(220.0)
+win2.mode._load_lines._set_operating_point(220.0)
 settle()
 print("readout updated in place: ok")
 win2.save()  # the operating point is saved with the load line
@@ -1007,7 +1007,7 @@ settle()
 # viewport = win3.view.viewport()
 # QTest.mousePress(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start)
 # QTest.qWait(hold_drag.HOLD_MS + 200)
-# assert win3._label_drag.state is hold_drag.DragState.ARMED
+# assert win3._label_drag._state is hold_drag.DragState.ARMED
 # assert viewport.cursor().shape() == Qt.CursorShape.SizeAllCursor
 # QTest.mouseMove(viewport, start - QPoint(60, 0))
 # QTest.mouseRelease(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start - QPoint(60, 0))
@@ -1058,7 +1058,7 @@ line.grid_labels_visible = True
 win3.redraw_overlays()
 settle()
 assert "-1" in label_texts(win3)
-win3.mode.remove_grid_tangents()
+win3.mode._remove_grid_tangents()
 settle()
 assert not grid_ticks(win3) and not line.grid_tangents
 print("grid tangents: ok")
@@ -1086,7 +1086,7 @@ spot_xy = [axes.to_image(DataPoint(x=v, y=line.current_at(v))) for v in spots]
 def accept_at(win, x, y):
     """Pin the gauge at scene (x, y) with a real click, turn it a little (every grid tangent has to be turned) and
     accept it with the Enter key."""
-    tool = win.mode.grid_tool
+    tool = win.mode._grid_tool
     click_scene(win, x, y)
     if not tool.session.adjusted:
         win.mode.gauge_step(StepKind.TURN, 1, False)
@@ -1095,9 +1095,9 @@ def accept_at(win, x, y):
 
 
 assert circles(win3) == 1
-win3.mode.mark_grid_tangents()
+win3.mode._mark_grid_tangents()
 settle()
-panel = win3.mode.grid_tool.panel
+panel = win3.mode._grid_tool.panel
 assert panel is win3.grid_panel and win3.side_panel._panels == [panel]  # the window's one panel, never a second
 assert panel.isVisible() and circles(win3) == 1  # the panel is shown, the operating dot stays
 assert win3.view.viewport().cursor().shape() == Qt.CursorShape.ArrowCursor  # (the tick shows the target)
@@ -1135,7 +1135,7 @@ grid_answers[:] = [(-1.0, False), (-3.0, False)]
 click_scene(win3, *spot_xy[0])
 assert not line.grid_tangents  # (a click only pins the gauge)
 top = panel.pos().y()
-gt = win3.mode.grid_tool
+gt = win3.mode._grid_tool
 for direction in (1, -1, 1, -1):  # both slide directions move the pin, one half pixel at a time
     before = gt.session.center
     win3.gauge_step(StepKind.SLIDE, direction, False)
@@ -1159,7 +1159,7 @@ win3.mode.hover(ImagePoint(*spot_xy[1]))  # (the pointer alone does nothing)
 assert len(grid_ticks(win3)) == 3
 win3.mode.pointer_exited_viewport()
 assert len(grid_ticks(win3)) == 3  # it stays when the pointer leaves
-gauge_tool = win3.mode.grid_tool
+gauge_tool = win3.mode._grid_tool
 theta0 = gauge_tool.gauge().theta
 QTest.keyClick(win3.view, Qt.Key.Key_Up)  # the arrow keys turn and slide it, instead of scrolling the view
 settle()
@@ -1194,18 +1194,18 @@ assert gauge_tool.gauge().adjusted and panel._hint.text().startswith(STR.GRID_HI
 assert panel._hint.text().endswith(STR.GRID_PANEL_REQUIREMENT)
 QTest.keyClick(win3, Qt.Key.Key_Escape)  # Esc puts the moved and turned gauge back first
 settle()
-assert gauge_tool.active and not gauge_tool.touched() and panel.isVisible() and len(line.grid_tangents) == 1
+assert gauge_tool.active and not gauge_tool._touched() and panel.isVisible() and len(line.grid_tangents) == 1
 assert panel.findChild(QPushButton, "done").isEnabled()  # (one point is enough; the gauge is only a guess)
 assert panel._hint.text().startswith(STR.GRID_HINT_DONE_SKIPS)
 QTest.keyClick(win3, Qt.Key.Key_Escape)  # then it takes the placed point back
 settle()
-assert gauge_tool.touched() and not line.grid_tangents and panel.isVisible()
+assert gauge_tool._touched() and not line.grid_tangents and panel.isVisible()
 QTest.keyClick(win3, Qt.Key.Key_Escape)  # puts the gauge back
 settle()
 QTest.keyClick(win3, Qt.Key.Key_Escape)  # then, with nothing placed, Esc cancels; nothing was there before
 settle()
 assert not line.grid_tangents and not panel.isVisible() and circles(win3) == 1
-win3.mode.mark_grid_tangents()
+win3.mode._mark_grid_tangents()
 settle()
 grid_answers[:] = [(-1.0, False), (-3.0, True)]
 accept_at(win3, *spot_xy[0])
@@ -1219,12 +1219,12 @@ assert STR.MENU_GRID_REMOVE_ALL.format(kind=STR.LINE_KIND_DC) in items and DC_GR
 grid_pos = global_of(win3, *spot_xy[0])
 win3._show_context_menu(grid_pos)
 assert menus_seen[-1] == [STR.MENU_GRID_EDIT_VOLTAGE, STR.MENU_GRID_ADJUST, STR.MENU_GRID_REMOVE], menus_seen[-1]
-win3.mode.grid_tool.start_adjust(line.grid_tangents[0])
+win3.mode._grid_tool.start_adjust(line.grid_tangents[0])
 settle()
 adjust_section = win3.side_panel._sections[1]  # (the section is as tall as an adjusting session needs, no taller)
 assert adjust_section.maximumHeight() == win3.side_panel._panel_height <= marking_height
 assert adjust_section.verticalScrollBar().maximum() == 0
-assert kind_of(win3.mode.grid_tool) is grid_tool.AdjustingSession and "-1" in label_texts(win3)
+assert kind_of(win3.mode._grid_tool) is grid_tool.AdjustingSession and "-1" in label_texts(win3)
 assert panel.isVisible() and not panel.findChild(QPushButton, "done").isVisible()  # a move: Cancel and Accept only
 assert panel.findChild(QPushButton, "accept").isVisible() and panel.findChild(QPushButton, "cancel").isVisible()
 for step_button in (panel.findChild(QPushButton, "accept"), panel.findChild(QPushButton, "cancel")):
@@ -1235,27 +1235,27 @@ for label in panel.findChildren(QLabel):  # (the texts fit here too)
 midway = line.volts_at_fraction(axes=axes, fraction=0.45)
 assert midway is not None
 accept_at(win3, *axes.to_image(DataPoint(x=midway, y=line.current_at(midway))))
-assert win3.mode.grid_tool.session is None and not panel.isVisible()
+assert win3.mode._grid_tool.session is None and not panel.isVisible()
 # (the click is on a whole pixel of the fitted view, so the new place is only near the one aimed at)
 assert abs(line.grid_tangents[0].plate_V - midway) < 0.02 * abs(axes.x1_V - axes.x0_V)
 assert line.grid_tangents[0].plate_V != spots[0] and line.spans(line.grid_tangents[0].plate_V)
-win3.mode.remove_grid_tangents()
+win3.mode._remove_grid_tangents()
 settle()
 assert not line.grid_tangents
 print("marking grid tangents: ok")
-win3.mode.remove_operating_point()
+win3.mode._remove_operating_point()
 assert win3.doc.load_line.operating_point_plate_V is None and not circles(win3)
 assert operating_readout(win3) == []
-win3.mode.clear_load_line()
+win3.mode._clear_load_line()
 assert STR.READOUT_HEADING_DC_LOAD_LINE not in readout_headings(win3)  # the line is gone from it
 assert win3.doc.load_line is None
 print("load line: ok")
 
 # ================================================================ drawing from the Template mode, and closing
 answers[:] = [[3.0]]
-win.mode.draw_constant_current_load_line()  # drawing on a graph that was saved as a template: no question, same mode
+win.mode._draw_constant_current_load_line()  # drawing on a graph that was saved as a template: no question, same mode
 assert win._mode_id == ModeId.GRAPH and STR.TITLE_UNTITLED in win.windowTitle()
-assert win.doc.load_line == LoadLine.constant_current(current_mA=3.0) and hasattr(win.mode, "axis_tool")
+assert win.doc.load_line == LoadLine.constant_current(current_mA=3.0) and hasattr(win.mode, "_axis_tool")
 assert top_menus(win) == GRAPH_MODE_MENUS, top_menus(win)
 save_to[:] = [template_path]
 win.save_as_template()  # the template now holds the load line too (nothing is left out)
@@ -1274,7 +1274,7 @@ assert open(template_path, encoding="utf-8").read() == template_text
 print("save after template: ok")
 
 # anything under way makes the other menus busy; Esc ends it
-win.mode.select_operating_point()
+win.mode._select_operating_point()
 assert win.mode.activity() is Activity.CHOOSING_OPERATING_POINT and win.mode.menu_state().busy
 assert not win.mode.can_save_as() and win.mode.context_menu_entries(GlobalPoint(5, 5)) == []
 assert not win.side_panel._hint.isVisible()
@@ -1289,7 +1289,7 @@ win.doc.load_line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope
 win.mode._select_new_axis_point(AxisPoint.X)
 win.mode._edit_axis_point(AxisPoint.X)
 assert locked_notices == [(STR.AXES_LOCKED_TITLE, STR.AXES_LOCKED_BY_TANGENTS)] * 2
-assert not win.mode.axis_tool.picking
+assert not win.mode._axis_tool.picking
 win.doc.load_line.grid_tangents = []
 print("axes locked by tangents: ok")
 

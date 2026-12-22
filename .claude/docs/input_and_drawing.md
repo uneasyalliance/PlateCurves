@@ -32,11 +32,11 @@
   size depends on the image, font or window. The value popups are placed above and to the right of the picked point,
   clear of its marker (`popup_position`: flips left/below when there is no room).
 - Hover inside the plot rectangle (`AxisCalibration.contains`) shows a "V / I" tooltip written like every electrical quantity (3 significant figures, scaled units, see `.claude/docs/small_signal.md`).
-- Help menu: Using Plate Curve Grapher (first; opens the user guide `help/using.md` (`data_paths.HELP_PATH`) as formatted Markdown in a window of its own, `dialogs.show_markdown`: a `QTextBrowser`, not modal, dark text on a pale blue-gray (`style.GUIDE_LIGHT_STYLE`), or white on black when the system is in dark mode (`GUIDE_DARK_STYLE`; found from the lightness of the window color); links are handled by `dialogs.follow_link` (a web link opens in the browser; `[text](#name)` scrolls to the heading whose `help_text.heading_slug` is `name`, GitHub's way, so the file also works on GitHub; `tests/test_using_guide.py` checks that every such link has a heading); the file is read by `help_text.using_guide`, which replaces the term tokens in it ({anode}, {sym_anode_V}... as in `.claude/docs/terms.md`), so it never writes "plate", "tube" or a symbol itself, and `tests/test_using_guide.py` checks that; an unreadable file gives a notice),
+- Help menu: Using Plate Curve Grapher (first; opens the user guide `help/using.md` (`data_paths.HELP_PATH`) as formatted Markdown in a window of its own, `dialogs.show_markdown`: a `QTextBrowser`, not modal, dark text on a pale blue-gray (`style.GUIDE_LIGHT_STYLE`), or white on black when the system is in dark mode (`GUIDE_DARK_STYLE`; found from the lightness of the window color); links are handled by `dialogs._follow_link` (a web link opens in the browser; `[text](#name)` scrolls to the heading whose `help_text.heading_slug` is `name`, GitHub's way, so the file also works on GitHub; `tests/test_using_guide.py` checks that every such link has a heading); the file is read by `help_text.using_guide`, which replaces the term tokens in it ({anode}, {sym_anode_V}... as in `.claude/docs/terms.md`), so it never writes "plate", "tube" or a symbol itself, and `tests/test_using_guide.py` checks that; an unreadable file gives a notice),
   About, Mouse, Keyboard (two-column tables, Esc closes, text matches the platform
   running). The About window (`dialogs.show_about`, not modal) ends with a "License" link: it opens the plain text file
   `LICENSE` of the program folder (`data_paths.LICENSE_PATH`) in a window of its own (`dialogs.show_text`: read-only,
-  fixed-width, not modal, Esc closes), through `MainWindow.show_license`; if the file cannot be read a notice says so.
+  fixed-width, not modal, Esc closes), through `MainWindow._show_license`; if the file cannot be read a notice says so.
 
 
 # Drawing details
@@ -52,7 +52,7 @@
 - The electrical limits (power curve, voltage and current lines) and load line are clipped to the (possibly tilted) plot
   rectangle; their labels are not clipped but kept on the image. Axis ticks point away from the plot, perpendicular to
   each axis; tick labels stay upright; the X and Y titles are rotated to run along their axes. Load line labels:
-  `Ra = {} kΩ` (with a second line `Rk = {} kΩ` when the line has a cathode resistor, `overlay.resistor_tag`) and `Ip = {} mA`. Load line width 2 px, bright blue; axes use cosmetic pens.
+  `Ra = {} kΩ` (with a second line `Rk = {} kΩ` when the line has a cathode resistor, `overlay._resistor_tag`) and `Ip = {} mA`. Load line width 2 px, bright blue; axes use cosmetic pens.
 - The electrical limits are thin (`LIMIT_WIDTH`, 1.5 px) dashed (`style.dashed_cosmetic_pen`, dash and gap equal: `EVEN_DASH` = 4 line widths each, also used for the interpolated tangent) opaque light brown (`LIMIT_COLOR`) lines over a pale halo (`LIMIT_HALO_COLOR`, the same dashes
   `LIMIT_HALO_EXTRA` px wider, a second item under the dashes: `OverlayRenderer._add_limit_stroke`), so they show on black
   curves and on the paper; their tags use the same color and the same text size as every other label

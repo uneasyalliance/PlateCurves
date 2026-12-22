@@ -71,8 +71,8 @@ def make_host(mode_id=S.GRAPH, axes=cal, **doc_kw):
 
     h.commit = commit
     h.mode = mode_for(mode_id, h)
-    if hasattr(h.mode, "axis_tool"):  # the axis tool is not under test here: nothing is near an axis point
-        h.mode.axis_tool = types.SimpleNamespace(
+    if hasattr(h.mode, "_axis_tool"):  # the axis tool is not under test here: nothing is near an axis point
+        h.mode._axis_tool = types.SimpleNamespace(
             picking=False, near_point=None, update_near=lambda pt: None, set_near=lambda which: None,
             cancel=lambda message: None, handle_escape=lambda: False, axis_point_near=lambda pos: None,
             on_click=lambda pt: None)
@@ -113,30 +113,30 @@ print("load line tool: ok")
 # ---------------------------------------------------------------- through the modes
 h = make_host(S.GRAPH)  # drawing needs only axes
 llt.ask_numbers = lambda **k: [300.0, 2.0]
-h.mode.draw_resistor_load_line()
+h.mode._draw_resistor_load_line()
 assert h.mode.mode_id == S.GRAPH and h.doc.load_line == LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
 llt.ask_numbers = lambda **k: [5.0]
-h.mode.clear_load_line()
-h.mode.draw_constant_current_load_line()
+h.mode._clear_load_line()
+h.mode._draw_constant_current_load_line()
 assert h.doc.load_line == LoadLine.constant_current(current_mA=5.0)
-h.mode.clear_load_line()
+h.mode._clear_load_line()
 assert h.doc.load_line is None and h.status[-1] == LINE_REMOVED_DC
 n = len(h.status)
-h.mode.clear_load_line()  # nothing to clear
+h.mode._clear_load_line()  # nothing to clear
 assert len(h.status) == n
 
 h = make_host(S.GRAPH)  # cancelling the values draws nothing
 llt.ask_numbers = lambda **k: None
-h.mode.draw_constant_current_load_line()
+h.mode._draw_constant_current_load_line()
 assert h.doc.load_line is None
 
 h = make_host(S.GRAPH, axes=None)  # drawing needs axes
 llt.ask_numbers = lambda **k: [1.0]
-h.mode.draw_constant_current_load_line()
+h.mode._draw_constant_current_load_line()
 assert h.doc.load_line is None and h.mode.load_line_menu_entries() == []
 assert make_host(S.EMPTY, axes=None).mode.load_line_menu_entries() == []
 h = make_host(S.GRAPH)
-h.mode.clear_load_line()  # nothing to clear
+h.mode._clear_load_line()  # nothing to clear
 assert h.status == []
 print("load lines through the modes: ok")
 
@@ -155,8 +155,8 @@ def pointer(h, x, y):
 
 res = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
 h = operating_host(res)
-mode, tool = h.mode, h.mode.load_lines
-mode.select_operating_point()  # the cross-hair pointer, a prompt, and the next click is a pick
+mode, tool = h.mode, h.mode._load_lines
+mode._select_operating_point()  # the cross-hair pointer, a prompt, and the next click is a pick
 assert tool.picking and h.picking_calls == [(True, True)] and h.prompts[-1] == STR.OPERATING_PICK_PROMPT
 assert pointer(h, 50, 40) is None and h.redraws == 1  # no tooltip while picking; the preview dot moves
 preview = mode.operating_preview()
@@ -175,7 +175,7 @@ assert not tool.picking and h.picking_calls[-1] == (False, False) and h.doc.load
 assert h.status[-1] == STR.OPERATING_MSG_NOT_CHANGED and mode.handle_escape() is False and not h.doc.modified
 assert h.prompts[-1] == ""  # the prompt goes when picking ends
 
-mode.select_operating_point()
+mode._select_operating_point()
 pointer(h, 50, 40)
 mode.on_click(ImagePoint(50, 40))  # a click sets it, ends picking, and marks the document modified
 point = h.doc.load_line.operating_point_plate_V
@@ -213,14 +213,14 @@ assert locked == [DC_GRID_MARK, DC_GRID_ADD, AC_GRID_MARK, AC_GRID_ADD, REMOVE_A
 # with the dot hidden the point still has its menu while both lines are shown
 h.doc.load_line.operating_point_visible = False
 at_dot = (dot[0] + 2, dot[1])
-assert mode.load_lines.on_operating_point(at_dot)
+assert mode._load_lines.on_operating_point(at_dot)
 assert STR.VISIBILITY_MENU in [e.text for e in mode.context_menu_entries(at_dot) if e] and REMOVE_AC_LINE in [
     e.text for e in mode.context_menu_entries(at_dot) if e]
 h.doc.load_line.line_visible = False  # a hidden line: nothing to point at
-assert not mode.load_lines.on_operating_point(at_dot)
+assert not mode._load_lines.on_operating_point(at_dot)
 h.doc.load_line.line_visible = True
 h.doc.load_line.ac_load = AcLoad(rl_kohm=20.0, visibility=LabeledElementVisibility.HIDDEN)
-assert not mode.load_lines.on_operating_point(at_dot)
+assert not mode._load_lines.on_operating_point(at_dot)
 h.doc.load_line.ac_load = AcLoad(rl_kohm=20.0)
 h.doc.load_line.operating_point_visible = True
 
@@ -231,7 +231,7 @@ def texts(entries):
 
 # where the two lines are on top of each other (here along the whole line) the pointer is on both: one combined menu,
 # and both are highlighted
-assert mode.load_lines.lines_at(ViewportPoint(*far_end)) == (LoadLineKind.DC, LoadLineKind.AC)
+assert mode._load_lines.lines_at(ViewportPoint(*far_end)) == (LoadLineKind.DC, LoadLineKind.AC)
 assert texts(mode.context_menu_entries(far_end)) == locked
 mode.hover(ImagePoint(*far_end))
 assert mode.load_line_highlighted() is True and mode.ac_line_highlighted() is True
@@ -246,7 +246,7 @@ for dc, ac, expected in (
         (3.0, 4.0, (LoadLineKind.DC, LoadLineKind.AC)), (2.0, 4.0, (LoadLineKind.DC,)),
         (0.0, 0.0, (LoadLineKind.DC, LoadLineKind.AC))):
     tool_class._distance_to = lambda self, kind, here: dc if kind is LoadLineKind.DC else ac
-    assert mode.load_lines.lines_at(ViewportPoint(0, 0)) == expected, (dc, ac, expected)
+    assert mode._load_lines.lines_at(ViewportPoint(0, 0)) == expected, (dc, ac, expected)
 tool_class._distance_to = real_distance
 # the right-click menu and the highlight follow it: on the AC line alone its own menu, on the DC line alone its own
 tool_class._distance_to = lambda self, kind, here: 4.0 if kind is LoadLineKind.DC else 0.5
@@ -265,7 +265,7 @@ on_line = {e.text: e for e in mode.context_menu_entries(far_end) if e is not Non
 assert not on_line[REMOVE_DC_LINE].enabled and REMOVE_AC_LINE not in on_line, on_line.keys()
 tool_class._distance_to = real_distance
 mode.pointer_exited_viewport()
-mode.clear_load_line()
+mode._clear_load_line()
 assert h.doc.load_line is not None, "not deleted"
 h.doc.load_line.ac_load = None
 assert offered(mode, REMOVE_DC_LINE) and mode.can_drag_operating((dot[0] + 2, dot[1])) is True
@@ -289,29 +289,29 @@ assert h.doc.load_line.operating_point_plate_V is not None and h.doc.load_line.o
 next(e for e in entries if e and e.text == STR.MENU_OPERATING_REMOVE).slot()
 assert h.doc.load_line.operating_point_plate_V is None and h.status[-1] == STR.OPERATING_MSG_REMOVED
 n = len(h.status)
-mode.remove_operating_point()  # none to remove
+mode._remove_operating_point()  # none to remove
 assert len(h.status) == n
 
 # by parameters: needs 2 grid tangents; one of Rk, Ib, Ec
 asked = []
 llt.ask_one_of = lambda **k: asked.append(k) or OneOfAnswer(box=1, value=40.0)
-mode.set_operating_point_by_parameters()  # no grid tangents: nothing is asked
+mode._set_operating_point_by_parameters()  # no grid tangents: nothing is asked
 assert not asked and h.doc.load_line.operating_point_plate_V is None
 h.doc.load_line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1)]
-mode.set_operating_point_by_parameters()  # one tangent is not enough
+mode._set_operating_point_by_parameters()  # one tangent is not enough
 assert not asked
 h.doc.load_line.grid_tangents.append(GridTangent(grid_V=-6.0, plate_V=260.0, slope_mA_per_V=0.1))
 assert offered(h.mode, STR.MENU_OPERATING_BY_PARAMETERS)
-mode.set_operating_point_by_parameters()
+mode._set_operating_point_by_parameters()
 fields, outside = asked[0]["fields"], asked[0]["check"]
 assert [f[2] for f in fields] == [True, True, True] and "-2" in fields[2][1] and "-6" in fields[2][1], fields
 assert outside(2, -4.0) is None and outside(2, -7.0) is not None and outside(1, 150.0) is not None
 assert h.doc.load_line.operating_point_plate_V == 220.0  # (Ib 40 mA is at 220 V)
 llt.ask_one_of = lambda **k: OneOfAnswer(box=2, value=-4.0)  # Ec -4 V: halfway between the tangents
-mode.set_operating_point_by_parameters()
+mode._set_operating_point_by_parameters()
 assert h.doc.load_line.operating_point_plate_V == 180.0 and h.status[-1].startswith("Operating point set")
 llt.ask_one_of = lambda **k: asked.append(k)  # cancelled (None)
-mode.set_operating_point_by_parameters()
+mode._set_operating_point_by_parameters()
 assert h.doc.load_line.operating_point_plate_V == 180.0
 fields, follow = asked[-1]["fields"], asked[-1]["others"]
 assert [f[3] for f in fields] == ["0.0667", "60", "-4"], fields  # the present values: Rk, Ib, Ec
@@ -324,40 +324,40 @@ h2.doc.load_line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_
                                   GridTangent(grid_V=-6.0, plate_V=260.0, slope_mA_per_V=0.1)]
 asked.clear()
 llt.ask_one_of = lambda **k: asked.append(k) or None
-h2.mode.set_operating_point_by_parameters()  # a constant current line has one current: that box is unusable
+h2.mode._set_operating_point_by_parameters()  # a constant current line has one current: that box is unusable
 assert [f[2] for f in asked[0]["fields"]] == [True, False, True]
 llt.ask_one_of = lambda **k: None
 
 # a constant current line: the point slides along it in volts
-h2.mode.select_operating_point()
+h2.mode._select_operating_point()
 pointer(h2, 40, 30)
 h2.mode.on_click(ImagePoint(40, 30))
 assert h2.doc.load_line.current_at(5.0) == 5.0 and 0 <= h2.doc.load_line.operating_point_plate_V <= 400
 
 # while the point is picked the mode refuses to delete the line (RI#10: as the menu does); the tool itself, deleting
 # the line, ends picking and takes the point away
-mode.select_operating_point()
-mode.clear_load_line()
+mode._select_operating_point()
+mode._clear_load_line()
 assert tool.picking and h.doc.load_line is not None
 tool.clear()
 assert not tool.picking and h.doc.load_line is None and h.picking_calls[-1] == (False, False)
-mode.select_operating_point()  # no line: nothing to pick on
+mode._select_operating_point()  # no line: nothing to pick on
 assert not tool.picking
 h = operating_host(res)
-h.mode.select_operating_point()
+h.mode._select_operating_point()
 llt.ask_numbers = lambda **k: [5.0]
-h.mode.draw_constant_current_load_line()  # (refused: choosing the operating point is under way)
-assert h.mode.load_lines.picking and h.doc.load_line == res
-h.mode.load_lines.reset()
-h.mode.draw_constant_current_load_line()  # (refused: one load line, remove it first)
+h.mode._draw_constant_current_load_line()  # (refused: choosing the operating point is under way)
+assert h.mode._load_lines.picking and h.doc.load_line == res
+h.mode._load_lines.reset()
+h.mode._draw_constant_current_load_line()  # (refused: one load line, remove it first)
 assert h.doc.load_line == res
 h = operating_host(off_plot := LoadLine.constant_current(current_mA=500.0))  # none of it in the plot
-h.mode.select_operating_point()
-assert not h.mode.load_lines.picking
+h.mode._select_operating_point()
+assert not h.mode._load_lines.picking
 h = operating_host(res)
-h.mode.select_operating_point()
+h.mode._select_operating_point()
 h.mode.reset()  # leaving the mode or clearing the scene while picking
-assert not h.mode.load_lines.picking and h.picking_calls[-1] == (False, False)
+assert not h.mode._load_lines.picking and h.picking_calls[-1] == (False, False)
 print("operating point: ok")
 
 # placing the operating point where it is not between two grid voltage tangents: a notice (the point is placed)
@@ -365,13 +365,13 @@ notices = []
 llt.show_notice = lambda **k: notices.append(k)
 line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
 h = operating_host(line)
-h.mode.load_lines.set_operating_point(150.0)
+h.mode._load_lines._set_operating_point(150.0)
 assert notices == [] and line.operating_point_plate_V == 150.0  # no tangents: nothing to be between
 line.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=120.0, slope_mA_per_V=0.2),
                       GridTangent(grid_V=-2.0, plate_V=200.0, slope_mA_per_V=0.2)]
-h.mode.load_lines.set_operating_point(160.0)
+h.mode._load_lines._set_operating_point(160.0)
 assert notices == [] and line.operating_point_plate_V == 160.0  # between
-h.mode.load_lines.set_operating_point(250.0)
+h.mode._load_lines._set_operating_point(250.0)
 assert line.operating_point_plate_V == 250.0  # (placed all the same)
 assert notices == [{"parent": h, "title": STR.GRID_POPUP_TITLE, "message": STR.GRID_OPERATING_BETWEEN}]
 print("operating point between tangents: ok")
@@ -383,13 +383,13 @@ line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
 line.grid_tangents = [GridTangent(grid_V=0.0, plate_V=120.0, slope_mA_per_V=0.2),
                       GridTangent(grid_V=-2.0, plate_V=200.0, slope_mA_per_V=0.2)]
 h = operating_host(line)
-tool = h.mode.load_lines
-tool.snapped = lambda here: float(here[0])  # (the pointer's x is the plate voltage)
+tool = h.mode._load_lines
+tool._snapped = lambda here: float(here[0])  # (the pointer's x is the plate voltage)
 tool.set_operating_here(ViewportPoint(100.0, 0.0))
 assert line.operating_point_plate_V is None and notices[-1]["message"] == STR.OPERATING_GRID_NEGATIVE
 tool.set_operating_here(ViewportPoint(150.0, 0.0))
 assert line.operating_point_plate_V == 150.0
-h.mode.select_operating_point()
+h.mode._select_operating_point()
 tool.on_pick_click((110.0, 0.0))  # refused: still choosing
 assert tool.picking and line.operating_point_plate_V == 150.0 and len(notices) == 2
 tool.on_pick_click((180.0, 0.0))
@@ -468,13 +468,13 @@ grid = -2.0 + (bias - 100.0) * (-4.0 / 160.0)
 assert abs(-grid - line.rk_kohm * line.current_at(bias)) < 1e-9
 state = h.mode.menu_state()
 assert not offered(h.mode, STR.MENU_OPERATING_SELECT) and not offered(h.mode, STR.MENU_OPERATING_BY_PARAMETERS) and not offered(h.mode, STR.MENU_OPERATING_REMOVE)
-h.mode.select_operating_point()
-assert not h.mode.load_lines.picking, "nothing to pick"
+h.mode._select_operating_point()
+assert not h.mode._load_lines.picking, "nothing to pick"
 asked.clear()
 llt.ask_one_of = lambda **k: asked.append(k)
-h.mode.set_operating_point_by_parameters()
+h.mode._set_operating_point_by_parameters()
 assert not asked, "no popup"
-tool.set_operating_point(150.0)
+tool._set_operating_point(150.0)
 assert line.operating_point_plate_V is None and line.operating_V() == bias, "a chosen point is refused"
 assert h.mode.can_drag_operating((0.0, 0.0)) is False
 assert STR.MENU_OPERATING_SET not in [e.text for e in h.mode.context_menu_entries(h.view.viewport_point(

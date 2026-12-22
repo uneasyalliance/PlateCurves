@@ -8,7 +8,7 @@ It is possible (`possible`, `graph_data.distortion_possible`) when the dynamic l
 (`MIN_POINTS`; a straight line has no distortion), the operating point is between the outermost ones, and the swing limits
 give a swing; otherwise the menu item is grayed out. The group itself also needs a test level (`estimate`).
 
-The curve (`transfer`): each tangent is a point of the stage's transfer curve: the input voltage (the grid voltage plus,
+The curve (`_transfer`): each tangent is a point of the stage's transfer curve: the input voltage (the grid voltage plus,
 for an Rk that is not bypassed, the voltage across it: `swing_limits.input_at`) and the output voltage there (the
 plate voltage from ground, `swing_limits.output_at`). The operating point is not one of the points. A polynomial of the output voltage change against the input voltage change is
 fitted through them: degree = the number of points - 1, at most `MAX_DEGREE` = 4, so 3 points give a parabola (H2 only),
@@ -16,7 +16,7 @@ fitted through them: degree = the number of points - 1, at most `MAX_DEGREE` = 4
 (normal equations, scaled so that they stay well conditioned). A polynomial of degree d has harmonics up to the d-th and
 no others, so the harmonics the tangents can't show are left out of the readout, not shown as zero.
 
-The sine wave (`analyze`): a sine wave of a given input peak is put through the polynomial at `SAMPLES` points per
+The sine wave (`_analyze`): a sine wave of a given input peak is put through the polynomial at `SAMPLES` points per
 period and split into harmonics (a sine and a cosine part each, a `Component` with its `peak`: even harmonics come out as cosines). The output level is
 the peak of the FUNDAMENTAL; the large-signal gain is the fundamental over the input peak (signed: minus = inverting).
 The input peak is the stage's input (`swing_limits.input_at`: the grid voltage plus the voltage across a cathode
@@ -30,7 +30,7 @@ peak = RMS x 1.414) and a value above zero. `Document.distortion_level`, None = 
 the user sets one the Distortion group is not shown (only what can be calculated is), and the instructions section says
 "Set the distortion test level..." (`HINT_DISTORTION_LEVEL`, in `idle_hint` once `distortion_possible`: it replaces the
 usual last hint). An output level is turned into the input peak
-by bisection (`input_peak_for_output`; it assumes the fundamental rises with the input over the range, which holds for
+by bisection (`_input_peak_for_output`; it assumes the fundamental rises with the input over the range, which holds for
 these nearly straight fits but is not checked, RI#6). The fit solves its normal equations by Gaussian elimination
 (`_solve`); the tangents' input voltages are all different (the grid voltage strictly falls along the line), so the
 matrix is never singular, and an assert (`SINGULAR_PIVOT`) says so (RI#3). A level beyond the swing limits (the input peak above `SwingLimits.input_peak_V`,

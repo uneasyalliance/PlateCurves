@@ -23,8 +23,8 @@
 `EmptyMode` (no file open) and `GraphMode` (a graph is open: from an image, a template or a .pcg file). The window asks
 its current mode what is allowed and what to do (the menus, the right-click menu, the pointer, Esc, the commands);
 nothing else in the program has to compare modes. The mode is created by `mode_for(mode_id, host)` when it is entered
-and `leave()` is called when it is exited. `GraphMode` owns the tools: `axis_tool` (an `AxisTool`), `load_lines` (a
-`LoadLineTool`) and `grid_tool` (a `GridTool`). What can be done follows from what the document has (axes, a load
+and `leave()` is called when it is exited. `GraphMode` owns the tools: `_axis_tool` (an `AxisTool`), `_load_lines` (a
+`LoadLineTool`) and `_grid_tool` (a `GridTool`). What can be done follows from what the document has (axes, a load
 line, grid tangents), not from a stage the work is in. The mode also says which menus the menu bar has and which of
 their items are enabled (`menu_state()`).
 
@@ -216,16 +216,16 @@ class EmptyMode:
         return []
 
     # ---- commands
-    def start_define_axes(self) -> None:
+    def _start_define_axes(self) -> None:
         pass
 
-    def edit_visibility(self, section: Section | None = None, near: GlobalPoint | None = None) -> None:
+    def _edit_visibility(self, section: Section | None = None, near: GlobalPoint | None = None) -> None:
         pass
 
-    def edit_limits(self) -> None:
+    def _edit_limits(self) -> None:
         pass
 
-    def remove_limit(self, limit: ElectricalLimit) -> None:
+    def _remove_limit(self, limit: ElectricalLimit) -> None:
         pass
 
 
@@ -238,39 +238,39 @@ class GraphMode(EmptyMode):
 
     def __init__(self, host: MainWindow) -> None:
         super().__init__(host)
-        self.axis_tool = AxisTool(view=host.view, scene=host.scene, host=host)
-        self.load_lines = LoadLineTool(host)
-        self.grid_tool = GridTool(host=host, line_tool=self.load_lines)
-        self.visibility = VisibilityTool(host)
+        self._axis_tool = AxisTool(view=host.view, scene=host.scene, host=host)
+        self._load_lines = LoadLineTool(host)
+        self._grid_tool = GridTool(host=host, line_tool=self._load_lines)
+        self._visibility = VisibilityTool(host)
 
     def reset(self) -> None:
-        self.axis_tool.cancel(message=None)  # a point being picked, the circle near a point
-        self.load_lines.reset()  # a operating point being chosen
-        self.grid_tool.reset()  # grid tangents being marked
-        self.visibility.reset()  # the visibility popup (counts as Cancel)
+        self._axis_tool.cancel(message=None)  # a point being picked, the circle near a point
+        self._load_lines.reset()  # a operating point being chosen
+        self._grid_tool.reset()  # grid tangents being marked
+        self._visibility.reset()  # the visibility popup (counts as Cancel)
 
     def activity(self) -> Activity:
         """What is underway, from the tools (they own their own states)."""
-        if self.visibility.active:
+        if self._visibility.active:
             return Activity.EDITING_VISIBILITY
 
-        if self.grid_tool.active:
+        if self._grid_tool.active:
             return Activity.GRID_SESSION
 
-        if self.load_lines.picking:
+        if self._load_lines.picking:
             return Activity.CHOOSING_OPERATING_POINT
 
-        if self.axis_tool.picking:
+        if self._axis_tool.picking:
             return Activity.PICKING_AXES
 
         return Activity.IDLE
 
-    def allowed_operations(self) -> AllowedOperations:
+    def _allowed_operations(self) -> AllowedOperations:
         """What may be done now: from the document and from what is underway (see `activity.py`)."""
         return allowed_operations(doc=self.host.doc, image_open=self.host.image is not None, activity=self.activity())
 
     def menu_state(self) -> MenuState:
-        can = self.allowed_operations()
+        can = self._allowed_operations()
         busy = self.activity() is not Activity.IDLE
         if self.host.doc.axes is None:  # (the Load Line menu appears once there are axes to draw on)
             return MenuState(
@@ -294,7 +294,7 @@ class GraphMode(EmptyMode):
     def can_save_as(self) -> bool:
         """A graph without axes can't be saved (a file without them would be useless); nor while anything is
         underway."""
-        return self.allowed_operations().save
+        return self._allowed_operations().save
 
     def document_modified(self) -> None:
         doc = self.host.doc
@@ -326,32 +326,32 @@ class GraphMode(EmptyMode):
             return None  # (the pointer does nothing then: a press pins the gauge, see on_click / on_drag)
 
         if activity is Activity.CHOOSING_OPERATING_POINT:
-            self.load_lines.on_pick_hover(here)
+            self._load_lines.on_pick_hover(here)
             return None
 
-        tool = self.axis_tool
+        tool = self._axis_tool
         tool.update_near(scene_pt)
         if activity is Activity.PICKING_AXES:
             tool.on_pick_hover(scene_pt)
             return None
 
-        self.load_lines.update_near(here)
-        return self.load_lines.operating_tooltip(here) or self._voltage_current_tooltip_text(scene_pt)
+        self._load_lines.update_near(here)
+        return self._load_lines.operating_tooltip(here) or self._voltage_current_tooltip_text(scene_pt)
 
     def _axes_entries(self) -> list[MenuEntry]:
         """The Graph menu item for the axes: Define until they are defined, then "Visibility..."."""
         d = self.host.doc
         if d.axes is None:
-            return [MenuEntry(STR.AXES_DEFINE, self.start_define_axes)]
+            return [MenuEntry(STR.AXES_DEFINE, self._start_define_axes)]
 
-        return [MenuEntry(STR.VISIBILITY_MENU, self.edit_visibility)]
+        return [MenuEntry(STR.VISIBILITY_MENU, self._edit_visibility)]
 
     def graph_menu_entries(self, add_label: MenuEntry | None = None) -> list[MenuEntry | None]:
         """The Graph menu: the axes item ("Visibility..."), then "Electrical limits...", then the label backgrounds
         (below "Add label here..." in the right-click menu, which passes it), in groups separated by lines."""
         d = self.host.doc
         groups = [group for group in (self._axes_entries(),) if group]
-        limit_entries = [MenuEntry(STR.LIMITS_EDIT, self.edit_limits, enabled=d.axes is not None)]
+        limit_entries = [MenuEntry(STR.LIMITS_EDIT, self._edit_limits, enabled=d.axes is not None)]
         groups.append(limit_entries)
         if d.axes is not None:
             label_entries = [self.host.graph_labels.all_backgrounds_entry()]
@@ -370,14 +370,14 @@ class GraphMode(EmptyMode):
             return []
 
         line = doc.load_line
-        tool = self.load_lines
-        can = self.allowed_operations()
+        tool = self._load_lines
+        can = self._allowed_operations()
         commands = can.load_line_commands
         shown = line is not None and line.is_visible(doc.axes)
         locked = tool.operating_locked()  # (an AC load line goes through the operating point)
         # (the operating point of a line with Rk is calculated, not chosen)
         movable = commands and shown and tool.operating_chosen() and not locked
-        marking = self.grid_tool.marking
+        marking = self._grid_tool.marking
 
         dc: list[MenuEntry] = []
         if can.draw_load_line:
@@ -385,9 +385,9 @@ class GraphMode(EmptyMode):
                     MenuEntry(
                             STR.MENU_DRAW_LOAD_LINE,
                             None,
-                            items=(MenuEntry(STR.MENU_DRAW_RESISTOR, self.draw_resistor_load_line),
-                                   MenuEntry(STR.MENU_DRAW_RESISTOR_RK, self.draw_resistor_cathode_load_line),
-                                   MenuEntry(STR.MENU_DRAW_CONSTANT_CURRENT, self.draw_constant_current_load_line))))
+                            items=(MenuEntry(STR.MENU_DRAW_RESISTOR, self._draw_resistor_load_line),
+                                   MenuEntry(STR.MENU_DRAW_RESISTOR_RK, self._draw_resistor_cathode_load_line),
+                                   MenuEntry(STR.MENU_DRAW_CONSTANT_CURRENT, self._draw_constant_current_load_line))))
         elif line is None:
             dc.append(MenuEntry(STR.MENU_DRAW_LOAD_LINE, lambda: None, enabled=False))
 
@@ -395,39 +395,39 @@ class GraphMode(EmptyMode):
             dc.append(
                     MenuEntry(
                             STR.MENU_REMOVE_LINE.format(line=STR.LINE_DC),
-                            self.clear_load_line,
+                            self._clear_load_line,
                             enabled=commands and not locked))
 
         operating = [
-                MenuEntry(STR.MENU_OPERATING_SELECT, self.select_operating_point, enabled=movable),
+                MenuEntry(STR.MENU_OPERATING_SELECT, self._select_operating_point, enabled=movable),
                 MenuEntry(
                         STR.MENU_OPERATING_BY_PARAMETERS,
-                        self.set_operating_point_by_parameters,
+                        self._set_operating_point_by_parameters,
                         enabled=movable and operating_params.may_be_defined(line)),
                 MenuEntry(
                         STR.MENU_OPERATING_MAX_SWING,
-                        self.set_operating_point_for_maximum_swing,
+                        self._set_operating_point_for_maximum_swing,
                         enabled=commands and shown and tool.maximum_swing_V() is not None),
                 MenuEntry(
                         STR.MENU_OPERATING_REMOVE,
-                        self.remove_operating_point,
+                        self._remove_operating_point,
                         enabled=commands and line is not None and line.operating_point_plate_V is not None
                         and not locked)]
 
         if line is None or line.ac_load is None:
             ac_line = MenuEntry(
                     STR.MENU_AC_LOAD,
-                    self.set_ac_load_line,
+                    self._set_ac_load_line,
                     enabled=commands and line is not None and line.operating_V() is not None)
         else:
             ac_line = MenuEntry(
                     STR.MENU_REMOVE_LINE.format(line=STR.LINE_AC),
-                    self.remove_ac_load_line,
+                    self._remove_ac_load_line,
                     enabled=commands)
 
         distortion = MenuEntry(
                 STR.MENU_DISTORTION_LEVEL,
-                self.set_distortion_level,
+                self._set_distortion_level,
                 enabled=commands and shown and tool.distortion_available())
 
         dc_grid: list[MenuEntry] = []
@@ -435,19 +435,19 @@ class GraphMode(EmptyMode):
             dc_grid.append(
                     MenuEntry(
                             STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_DC),
-                            self.mark_grid_tangents,
+                            self._mark_grid_tangents,
                             enabled=commands))
 
         if marking:
             dc_grid += [
-                    MenuEntry(STR.MENU_GRID_DONE, self.finish_marking_grid, enabled=self.grid_tool.can_finish()),
-                    MenuEntry(STR.MENU_GRID_CANCEL, self.cancel_marking_grid, enabled=self.grid_tool.can_cancel())]
+                    MenuEntry(STR.MENU_GRID_DONE, self._finish_marking_grid, enabled=self._grid_tool.can_finish()),
+                    MenuEntry(STR.MENU_GRID_CANCEL, self._cancel_marking_grid, enabled=self._grid_tool.can_cancel())]
 
         if line is not None and line.grid_tangents:
             dc_grid.append(
                     MenuEntry(
                             STR.MENU_GRID_REMOVE_ALL.format(kind=STR.LINE_KIND_DC),
-                            self.remove_grid_tangents,
+                            self._remove_grid_tangents,
                             enabled=commands))
 
         ac_grid: list[MenuEntry] = []
@@ -455,25 +455,25 @@ class GraphMode(EmptyMode):
             ac_grid.append(
                     MenuEntry(
                             STR.MENU_GRID_REMOVE_ALL.format(kind=STR.LINE_KIND_AC),
-                            self.remove_ac_grid_tangents,
+                            self._remove_ac_grid_tangents,
                             enabled=commands))
         elif line is not None and not marking:
             ac_grid.append(
                     MenuEntry(
                             STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_AC),
-                            self.mark_ac_grid_tangents,
+                            self._mark_ac_grid_tangents,
                             enabled=commands and line.ac_load is not None))
 
         return _separated([dc, operating, [ac_line, distortion], dc_grid, ac_grid])
 
     def can_edit_labels(self) -> bool:
-        return self.allowed_operations().context_menu
+        return self._allowed_operations().context_menu
 
     def _element_menu_entries(self, global_pos: GlobalPoint) -> list[MenuEntry | None] | None:
         """The right-click menu of the element under the pointer (an axis point, a grid tangent, the load line), or
         None if there is none there."""
         here = self.host.view.viewport_point_of_global(global_pos)
-        tick = self.grid_tool.nearest_point(here)
+        tick = self._grid_tool.nearest_point(here)
         if tick is not None:  # on a grid tangent: its commands win over the rest
             return self._grid_tangent_entries(here=here, tick=tick)
 
@@ -481,7 +481,7 @@ class GraphMode(EmptyMode):
         if entries is not None:
             return entries
 
-        lines = self.load_lines.lines_at(here)
+        lines = self._load_lines.lines_at(here)
         if len(lines) == 2:  # (the lines are drawn on top of each other here)
             return self._both_lines_entries(here=here, global_pos=global_pos)
 
@@ -495,7 +495,7 @@ class GraphMode(EmptyMode):
 
     def _axis_point_entries(self, global_pos: GlobalPoint) -> list[MenuEntry | None] | None:
         """On an axis point: only the commands for that point."""
-        tool = self.axis_tool
+        tool = self._axis_tool
         near = tool.axis_point_near(global_pos) if self.host.doc.axes is not None else None
         if near is None:
             return None
@@ -508,7 +508,7 @@ class GraphMode(EmptyMode):
 
     def _axis_points_locked(self) -> bool:
         """True (after telling the user why) if the axis points can't be changed now."""
-        reason = self.allowed_operations().axis_points_lock_reason
+        reason = self._allowed_operations().axis_points_lock_reason
         if reason is None:
             return False
 
@@ -517,11 +517,11 @@ class GraphMode(EmptyMode):
 
     def _edit_axis_point(self, which: AxisPoint) -> None:
         if not self._axis_points_locked():
-            self.axis_tool.edit_axis_point(which)
+            self._axis_tool.edit_axis_point(which)
 
     def _select_new_axis_point(self, which: AxisPoint) -> None:
         if not self._axis_points_locked():
-            self.axis_tool.select_new_axis_point(which)
+            self._axis_tool.select_new_axis_point(which)
 
     def _limit_at(self, global_pos: GlobalPoint) -> ElectricalLimit | None:
         """The shown limit curve / line the screen position is on, if any."""
@@ -538,11 +538,11 @@ class GraphMode(EmptyMode):
         (a grid tangent, an axis point, a load line), the axes (on an axis line or outside the plot rectangle), a limit
         curve / line, else the general menu (the Graph menu with "Add label here...")."""
         host = self.host
-        if not self.allowed_operations().context_menu:
+        if not self._allowed_operations().context_menu:
             return []
 
         here = host.view.viewport_point_of_global(global_pos)
-        if self.load_lines.on_operating_point(here):  # (the operating point comes before everything else)
+        if self._load_lines.on_operating_point(here):  # (the operating point comes before everything else)
             return self._operating_point_entries(here=here, global_pos=global_pos)
 
         label = host.graph_labels.label_at(host.view.scene_point_of_global(global_pos))
@@ -569,7 +569,7 @@ class GraphMode(EmptyMode):
 
         limit = self._limit_at(global_pos)
         if limit is not None:
-            return self.limit_menu_entries(limit=limit, global_pos=global_pos)
+            return self._limit_menu_entries(limit=limit, global_pos=global_pos)
 
         return self.graph_menu_entries(add_label=add_label)
 
@@ -582,25 +582,25 @@ class GraphMode(EmptyMode):
             entries.append(self._visibility_entry(section=label.group, global_pos=global_pos))
         return entries
 
-    def limit_menu_entries(self, limit: ElectricalLimit, global_pos: GlobalPoint) -> list[MenuEntry | None]:
+    def _limit_menu_entries(self, limit: ElectricalLimit, global_pos: GlobalPoint) -> list[MenuEntry | None]:
         """The menu of a limit curve / line: remove it, and "Visibility..." for the limits."""
-        return [MenuEntry(limit.remove_text, lambda: self.remove_limit(limit)),
+        return [MenuEntry(limit.remove_text, lambda: self._remove_limit(limit)),
                 None,
                 self._visibility_entry(section=Section.LIMITS, global_pos=global_pos)]
 
-    def edit_visibility(self, section: Section | None = None, near: GlobalPoint | None = None) -> None:
+    def _edit_visibility(self, section: Section | None = None, near: GlobalPoint | None = None) -> None:
         """Open the visibility popup (see visibility_tool.py): show or hide groups and items of the overlay, live. From
         a right-click menu it has only `section` (the axes, the DC or the AC load line), near the click."""
-        if self.host.doc.axes is None or not self.allowed_operations().context_menu:
+        if self.host.doc.axes is None or not self._allowed_operations().context_menu:
             return
 
-        self.visibility.start(section=section, near=near)
+        self._visibility.start(section=section, near=near)
 
     def _visibility_entry(self, section: Section, global_pos: GlobalPoint) -> MenuEntry:
         """The right-click item that opens the popup for one section, near the click."""
-        return MenuEntry(STR.VISIBILITY_MENU, lambda: self.edit_visibility(section=section, near=global_pos))
+        return MenuEntry(STR.VISIBILITY_MENU, lambda: self._edit_visibility(section=section, near=global_pos))
 
-    def edit_limits(self) -> None:
+    def _edit_limits(self) -> None:
         """Ask for the three electrical limits in one popup (an empty box is no limit) and apply what changed: a new or
         changed value is defined (and shown), a cleared box removes the limit, an unchanged one is left as it is. If a
         new or changed limit would be completely off the graph the user is warned, and can go back to the popup or set
@@ -662,7 +662,7 @@ class GraphMode(EmptyMode):
         if messages:
             host.commit(message=" ".join(messages))
 
-    def remove_limit(self, limit: ElectricalLimit) -> None:
+    def _remove_limit(self, limit: ElectricalLimit) -> None:
         host = self.host
         if limit.value(host.doc) is None:
             return
@@ -670,26 +670,26 @@ class GraphMode(EmptyMode):
         limit.remove(host.doc)
         host.commit(message=STR.LIMIT_MSG_REMOVED.format(description=limit.description))
 
-    def draw_resistor_load_line(self) -> None:
-        if self.allowed_operations().draw_load_line:
-            self.load_lines.draw_resistor()
+    def _draw_resistor_load_line(self) -> None:
+        if self._allowed_operations().draw_load_line:
+            self._load_lines.draw_resistor()
 
-    def draw_resistor_cathode_load_line(self) -> None:
-        if self.allowed_operations().draw_load_line:
-            self.load_lines.draw_resistor_cathode()
+    def _draw_resistor_cathode_load_line(self) -> None:
+        if self._allowed_operations().draw_load_line:
+            self._load_lines.draw_resistor_cathode()
 
-    def draw_constant_current_load_line(self) -> None:
-        if self.allowed_operations().draw_load_line:
-            self.load_lines.draw_constant_current()
+    def _draw_constant_current_load_line(self) -> None:
+        if self._allowed_operations().draw_load_line:
+            self._load_lines.draw_constant_current()
 
-    def start_define_axes(self) -> None:
-        if self.allowed_operations().define_axes:
-            self.axis_tool.start_define()
+    def _start_define_axes(self) -> None:
+        if self._allowed_operations().define_axes:
+            self._axis_tool.start_define()
 
     # ---- the pointer
     def on_drag(self, pt: ImagePoint) -> None:
-        if self.grid_tool.active:
-            self.grid_tool.on_drag(self.host.view.viewport_point(pt))
+        if self._grid_tool.active:
+            self._grid_tool.on_drag(self.host.view.viewport_point(pt))
 
     def on_click(self, pt: ImagePoint) -> None:
         here = self.host.view.viewport_point(pt)
@@ -698,91 +698,91 @@ class GraphMode(EmptyMode):
             return
 
         if activity is Activity.GRID_SESSION:
-            self.grid_tool.on_click(here)
+            self._grid_tool.on_click(here)
         elif activity is Activity.CHOOSING_OPERATING_POINT:
-            self.load_lines.on_pick_click(here)
+            self._load_lines.on_pick_click(here)
         else:  # (picking axes, or idle: a click on an axis point)
-            self.axis_tool.on_click(pt)
+            self._axis_tool.on_click(pt)
 
     def pointer_exited_viewport(self) -> None:
-        self.axis_tool.set_near(None)
-        self.load_lines.update_near(None)
-        self.load_lines.pointer_exited()
+        self._axis_tool.set_near(None)
+        self._load_lines.update_near(None)
+        self._load_lines.pointer_exited()
 
     def axes_forced(self) -> bool:
-        return self.axis_tool.near_point is not None
+        return self._axis_tool.near_point is not None
 
     def load_line_highlighted(self) -> bool:
-        return self.load_lines.highlighted
+        return self._load_lines.highlighted
 
     def ac_line_highlighted(self) -> bool:
-        return self.load_lines.ac_highlighted
+        return self._load_lines.ac_highlighted
 
     def operating_preview(self) -> float | None:
-        return self.load_lines.preview
+        return self._load_lines.preview
 
     def can_drag_operating(self, viewport_pt: ViewportPoint) -> bool:
-        return (self.allowed_operations().context_menu and not self.load_lines.picking
-                and self.load_lines.operating_chosen() and not self.load_lines.operating_locked()
-                and self.load_lines.near_operating_point(viewport_pt))
+        return (self._allowed_operations().context_menu and not self._load_lines.picking
+                and self._load_lines.operating_chosen() and not self._load_lines.operating_locked()
+                and self._load_lines.near_operating_point(viewport_pt))
 
     def drag_operating_to(self, viewport_pt: ViewportPoint) -> None:
-        self.load_lines.drag_to(viewport_pt)
+        self._load_lines.drag_to(viewport_pt)
 
     def finish_operating_drag(self) -> None:
-        self.load_lines.finish_drag()
+        self._load_lines.finish_drag()
 
     def cancel_operating_drag(self) -> None:
-        self.load_lines.cancel_drag()
+        self._load_lines.cancel_drag()
 
     def handle_escape(self) -> bool:
         activity = self.activity()
         if activity is Activity.EDITING_VISIBILITY:
-            return self.visibility.handle_escape()
+            return self._visibility.handle_escape()
 
         if activity is Activity.GRID_SESSION:
-            return self.grid_tool.handle_escape()
+            return self._grid_tool.handle_escape()
 
         if activity is Activity.CHOOSING_OPERATING_POINT:
-            return self.load_lines.cancel_pick(message=STR.OPERATING_MSG_NOT_CHANGED)
+            return self._load_lines.cancel_pick(message=STR.OPERATING_MSG_NOT_CHANGED)
 
         if activity is Activity.PICKING_AXES:
-            return self.axis_tool.handle_escape()
+            return self._axis_tool.handle_escape()
 
         return False
 
     def handle_enter(self, finish: bool = False) -> bool:
-        if self.visibility.active:
-            return self.visibility.handle_enter()
+        if self._visibility.active:
+            return self._visibility.handle_enter()
 
-        return self.grid_tool.handle_enter(finish=finish)
+        return self._grid_tool.handle_enter(finish=finish)
 
     def grid_labels_forced(self) -> bool:
-        return self.grid_tool.active
+        return self._grid_tool.active
 
     def grid_hidden_line(self) -> LoadLineKind | None:
-        return self.grid_tool.hidden_kind()
+        return self._grid_tool.hidden_kind()
 
     def grid_gauge(self) -> Gauge | None:
-        return self.grid_tool.gauge()
+        return self._grid_tool.gauge()
 
     def gauge_step(self, kind: StepKind, direction: int, fast: bool) -> bool:
-        return self.grid_tool.step(kind=kind, direction=direction, fast=fast)
+        return self._grid_tool.step(kind=kind, direction=direction, fast=fast)
 
     def gauge_wheel(self, notches: float, fast: bool = False) -> bool:
-        return self.grid_tool.wheel(notches=notches, fast=fast)
+        return self._grid_tool.wheel(notches=notches, fast=fast)
 
     def zoom_pivot(self) -> ImagePoint | None:
-        return self.grid_tool.zoom_pivot()
+        return self._grid_tool.zoom_pivot()
 
     # ---- the load line and what hangs on it
     def _grid_tangent_entries(self, here: ViewportPoint, tick: TangentHit) -> list[MenuEntry | None]:
         """On a grid tangent: its commands (and the operating point's, if it is there too)."""
-        grid = self.grid_tool
+        grid = self._grid_tool
         entries: list[MenuEntry | None] = []
-        if (self.load_lines.operating_chosen() and not self.load_lines.operating_locked()
-                and self.load_lines.near_operating_point(here)):
-            entries += [MenuEntry(STR.MENU_OPERATING_REMOVE, self.remove_operating_point), None]
+        if (self._load_lines.operating_chosen() and not self._load_lines.operating_locked()
+                and self._load_lines.near_operating_point(here)):
+            entries += [MenuEntry(STR.MENU_OPERATING_REMOVE, self._remove_operating_point), None]
         entries += [
                 MenuEntry(STR.MENU_GRID_EDIT_VOLTAGE, lambda: grid.edit_voltage(tangent=tick.tangent, kind=tick.kind)),
                 MenuEntry(STR.MENU_GRID_ADJUST, lambda: grid.start_adjust(tangent=tick.tangent, kind=tick.kind)),
@@ -792,26 +792,26 @@ class GraphMode(EmptyMode):
     def _set_operating_entries(self, here: ViewportPoint) -> list[MenuEntry]:
         """Right-click items that move a chosen operating point: to the click, and (once the grid tangents give it) to
         where the swing is largest."""
-        tool = self.load_lines
+        tool = self._load_lines
         entries = [MenuEntry(STR.MENU_OPERATING_SET, lambda: tool.set_operating_here(here))]
         if tool.maximum_swing_V() is not None:
-            entries.append(MenuEntry(STR.MENU_OPERATING_MAX_SWING, self.set_operating_point_for_maximum_swing))
+            entries.append(MenuEntry(STR.MENU_OPERATING_MAX_SWING, self._set_operating_point_for_maximum_swing))
 
         return entries
 
     def _grid_entries(self, here: ViewportPoint, kind: LoadLineKind) -> list[MenuEntry]:
         """Right-click menu items for the grid tangents of this kind of load line: mark them (only if there are none,
         as marking replaces points; it starts at the click) and add one."""
-        line = self.grid_tool.line_of(kind)
+        line = self._grid_tool.line_of(kind)
         name = STR.LINE_KIND_DC if kind is LoadLineKind.DC else STR.LINE_KIND_AC
         entries: list[MenuEntry] = []
         if line is None or not line.tangents():
             entries.append(
                     MenuEntry(
                             STR.MENU_GRID_MARK.format(kind=name),
-                            lambda: self.mark_grid_tangents_at(here=here, kind=kind)))
+                            lambda: self._mark_grid_tangents_at(here=here, kind=kind)))
         entries.append(
-                MenuEntry(STR.MENU_GRID_ADD.format(kind=name), lambda: self.grid_tool.start_add(here=here, kind=kind)))
+                MenuEntry(STR.MENU_GRID_ADD.format(kind=name), lambda: self._grid_tool.start_add(here=here, kind=kind)))
         return entries
 
     def _dc_line_entries(self, here: ViewportPoint) -> list[MenuEntry]:
@@ -821,20 +821,20 @@ class GraphMode(EmptyMode):
         entries.append(
                 MenuEntry(
                         STR.MENU_REMOVE_LINE.format(line=STR.LINE_DC),
-                        self.clear_load_line,
-                        enabled=not self.load_lines.operating_locked()))
+                        self._clear_load_line,
+                        enabled=not self._load_lines.operating_locked()))
         return entries
 
     def _ac_line_entries(self, here: ViewportPoint) -> list[MenuEntry]:
         """Right-click items for an AC load line that is there: those of its grid tangents, and remove it."""
         entries = self._grid_entries(here=here, kind=LoadLineKind.AC)
-        entries.append(MenuEntry(STR.MENU_REMOVE_LINE.format(line=STR.LINE_AC), self.remove_ac_load_line))
+        entries.append(MenuEntry(STR.MENU_REMOVE_LINE.format(line=STR.LINE_AC), self._remove_ac_load_line))
         return entries
 
     def _dc_load_line_entries(self, here: ViewportPoint, global_pos: GlobalPoint) -> list[MenuEntry | None]:
         """On the DC load line: set the operating point there, edit or remove it (on the operating point), mark or add
         grid tangents, remove the line."""
-        tool = self.load_lines
+        tool = self._load_lines
         entries: list[MenuEntry | None] = []
         if tool.operating_chosen() and tool.operating_locked():
             entries.append(MenuEntry(STR.MENU_OPERATING_LOCKED, lambda: None, enabled=False))
@@ -845,9 +845,9 @@ class GraphMode(EmptyMode):
             entries.append(
                     MenuEntry(
                             STR.MENU_OPERATING_EDIT,
-                            self.set_operating_point_by_parameters,
+                            self._set_operating_point_by_parameters,
                             enabled=operating_params.may_be_defined(self.host.doc.load_line)))
-            entries.append(MenuEntry(STR.MENU_OPERATING_REMOVE, self.remove_operating_point))
+            entries.append(MenuEntry(STR.MENU_OPERATING_REMOVE, self._remove_operating_point))
 
         entries += self._dc_line_entries(here)
         entries.append(None)
@@ -857,13 +857,13 @@ class GraphMode(EmptyMode):
     def _operating_point_entries(self, here: ViewportPoint, global_pos: GlobalPoint) -> list[MenuEntry | None]:
         """On the operating point: the operating point's commands, then those of both load lines
         (`_both_lines_entries`)."""
-        tool = self.load_lines
+        tool = self._load_lines
         operating: list[MenuEntry | None] = []
         if tool.operating_chosen() and not tool.operating_locked():
             operating += self._set_operating_entries(here)
             if operating_params.may_be_defined(self.host.doc.load_line):
-                operating.append(MenuEntry(STR.MENU_OPERATING_EDIT, self.set_operating_point_by_parameters))
-            operating.append(MenuEntry(STR.MENU_OPERATING_REMOVE, self.remove_operating_point))
+                operating.append(MenuEntry(STR.MENU_OPERATING_EDIT, self._set_operating_point_by_parameters))
+            operating.append(MenuEntry(STR.MENU_OPERATING_REMOVE, self._remove_operating_point))
 
         return self._both_lines_entries(here=here, global_pos=global_pos, operating=operating)
 
@@ -881,7 +881,7 @@ class GraphMode(EmptyMode):
         dc = [entry for entry in self._dc_line_entries(here) if entry.enabled]
 
         if line.ac_load is None:
-            ac = [MenuEntry(STR.MENU_AC_LOAD, self.set_ac_load_line)]
+            ac = [MenuEntry(STR.MENU_AC_LOAD, self._set_ac_load_line)]
         else:
             ac = self._ac_line_entries(here)
 
@@ -897,66 +897,66 @@ class GraphMode(EmptyMode):
                 None,
                 self._visibility_entry(section=Section.AC, global_pos=global_pos)]
 
-    def mark_grid_tangents(self) -> None:
-        if self.allowed_operations().load_line_commands:
-            self.grid_tool.start_marking()
+    def _mark_grid_tangents(self) -> None:
+        if self._allowed_operations().load_line_commands:
+            self._grid_tool.start_marking()
 
-    def mark_ac_grid_tangents(self) -> None:
-        if self.allowed_operations().load_line_commands:
-            self.grid_tool.start_marking(kind=LoadLineKind.AC)
+    def _mark_ac_grid_tangents(self) -> None:
+        if self._allowed_operations().load_line_commands:
+            self._grid_tool.start_marking(kind=LoadLineKind.AC)
 
-    def remove_ac_grid_tangents(self) -> None:
-        if self.allowed_operations().load_line_commands:
-            self.load_lines.remove_grid_tangents(kind=LoadLineKind.AC)
+    def _remove_ac_grid_tangents(self) -> None:
+        if self._allowed_operations().load_line_commands:
+            self._load_lines.remove_grid_tangents(kind=LoadLineKind.AC)
 
-    def mark_grid_tangents_at(self, here: ViewportPoint, kind: LoadLineKind) -> None:
+    def _mark_grid_tangents_at(self, here: ViewportPoint, kind: LoadLineKind) -> None:
         """Mark grid tangents... chosen from the right-click menu: the first pin starts where the click was."""
-        if self.allowed_operations().load_line_commands:
-            self.grid_tool.start_marking(here=here, kind=kind)
+        if self._allowed_operations().load_line_commands:
+            self._grid_tool.start_marking(here=here, kind=kind)
 
-    def finish_marking_grid(self) -> None:
-        self.grid_tool.finish()
+    def _finish_marking_grid(self) -> None:
+        self._grid_tool.finish()
 
-    def cancel_marking_grid(self) -> None:
-        self.grid_tool.request_cancel()
+    def _cancel_marking_grid(self) -> None:
+        self._grid_tool.request_cancel()
 
-    def clear_load_line(self) -> None:
-        if (self.allowed_operations().load_line_commands  # RI#10
+    def _clear_load_line(self) -> None:
+        if (self._allowed_operations().load_line_commands  # RI#10
                 and self.host.doc.load_line is not None
-                and not self.load_lines.operating_locked()):
-            self.load_lines.clear()
+                and not self._load_lines.operating_locked()):
+            self._load_lines.clear()
 
-    def select_operating_point(self) -> None:
-        if self.allowed_operations().load_line_commands:
-            self.load_lines.start_pick()
+    def _select_operating_point(self) -> None:
+        if self._allowed_operations().load_line_commands:
+            self._load_lines.start_pick()
 
-    def set_operating_point_by_parameters(self) -> None:
-        if self.allowed_operations().load_line_commands:  # RI#10
-            self.load_lines.ask_operating_by_parameters()
+    def _set_operating_point_by_parameters(self) -> None:
+        if self._allowed_operations().load_line_commands:  # RI#10
+            self._load_lines.ask_operating_by_parameters()
 
-    def set_operating_point_for_maximum_swing(self) -> None:
-        if self.allowed_operations().load_line_commands:
-            self.load_lines.set_operating_for_maximum_swing()
+    def _set_operating_point_for_maximum_swing(self) -> None:
+        if self._allowed_operations().load_line_commands:
+            self._load_lines.set_operating_for_maximum_swing()
 
-    def set_distortion_level(self) -> None:
-        if self.allowed_operations().load_line_commands:
-            self.load_lines.ask_distortion_level()
+    def _set_distortion_level(self) -> None:
+        if self._allowed_operations().load_line_commands:
+            self._load_lines.ask_distortion_level()
 
-    def remove_operating_point(self) -> None:
-        if self.allowed_operations().load_line_commands:  # RI#10
-            self.load_lines.remove_operating_point()
+    def _remove_operating_point(self) -> None:
+        if self._allowed_operations().load_line_commands:  # RI#10
+            self._load_lines.remove_operating_point()
 
-    def set_ac_load_line(self) -> None:
-        if self.allowed_operations().load_line_commands:
-            self.load_lines.ask_ac_load()
+    def _set_ac_load_line(self) -> None:
+        if self._allowed_operations().load_line_commands:
+            self._load_lines.ask_ac_load()
 
-    def remove_ac_load_line(self) -> None:
-        if self.allowed_operations().load_line_commands:
-            self.load_lines.remove_ac_load()
+    def _remove_ac_load_line(self) -> None:
+        if self._allowed_operations().load_line_commands:
+            self._load_lines.remove_ac_load()
 
-    def remove_grid_tangents(self) -> None:
-        if self.allowed_operations().load_line_commands:  # RI#10
-            self.load_lines.remove_grid_tangents()
+    def _remove_grid_tangents(self) -> None:
+        if self._allowed_operations().load_line_commands:  # RI#10
+            self._load_lines.remove_grid_tangents()
 
 
 _MODES = {mode.mode_id: mode for mode in (EmptyMode, GraphMode)}

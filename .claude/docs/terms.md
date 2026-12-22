@@ -61,7 +61,7 @@ supply_V = HT
 - A name that is not a role, a fixed symbol, a value that is not one of the role's choices, a line that is not of the form
   `name = value`, a role given twice (the first is used) or a file that can't be read is reported on stderr when the
   program starts, with the file name and the line number, and the default is used for it. The program starts anyway.
-  `parse_settings` reads the lines and `load_term` checks them.
+  `_parse_settings` reads the lines and `_load_term` checks them.
 - A change takes effect when the program is started again. (There is no dialog for it yet.)
 - A symbol is a choice of one role only, and is not a fixed symbol, so two roles can never be written the same, and no
   choice is a symbol the wording writes itself (A, R, I, t: `RESERVED` in `tests/test_terms.py`, which also checks that

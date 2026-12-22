@@ -6,7 +6,7 @@
   moved. `Background` is opaque / translucent / transparent (default transparent). Whatever has the label holds one (the
   fields below, `FreeLabel.settings`), and it is changed in place, so a kept reference means the same label after a
   change (which label goes by `is`, `==` compares contents). A field holding one needs `default_factory`. `replace()`
-  keeps the same object. `Document.all_label_settings()` lists them all.
+  keeps the same object. `Document._all_label_settings()` lists them all.
 - Visibility and the label's settings are separate fields of whatever has the label, not one object.
 - `LabeledElementVisibility` (SHOWN / LABEL_HIDDEN / HIDDEN) is the three states of an element with a label: both
   shown, element alone, both hidden. Defined limits (`DefinedLimit(value, visibility, label_settings)`;
@@ -97,7 +97,7 @@ identity. They cannot be hidden, only removed.
 - `Activity.EDITING_VISIBILITY` while it is open: the menus are limited to View, Help and Quit (so "Visibility..." is
   grayed), right-click menus and label dragging are off, file open / close is blocked, clicks and hover do nothing;
   panning and zooming still work.
-- `VisibilityModel` (Qt-free) holds the tree (`build_tree`) and the states by `Key(Part, limit)`. A leaf that is not
+- `VisibilityModel` (Qt-free) holds the tree (`_build_tree`) and the states by `Key(Part, limit)`. A leaf that is not
   there (a limit that is not defined, no load line, no grid tangents) is grayed out, checked, and not counted in its
   group. A label needs the item it belongs to (`Leaf.needs`): while that is unchecked the label's row is grayed out and
   unchecked, and the label's own setting is kept (so the line coming back brings the label back as it was). Only the axis

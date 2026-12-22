@@ -9,7 +9,7 @@
   (`BACKGROUND`). The lower (instructions) section has a fixed height, so it does not change while a hint, prompt or session runs: while a
   tool's own panel is showing (the grid tangent panel during a session, found by a show / hide event filter on the panels
   added with `add_instructions`) the height that panel needs for that session; otherwise the height of the longest hint
-  or prompt (`idle_hint.IDLE_HINTS`, `axis_tool.all_prompts()`, `OPERATING_PICK_PROMPT`: `main_window.instruction_texts()`),
+  or prompt (`idle_hint.IDLE_HINTS`, `axis_tool.all_prompts()`, `OPERATING_PICK_PROMPT`: `main_window._instruction_texts()`),
   measured once at start-up by `SidePanel.fit_instructions` (called by `MainWindow._fit_instructions`). The panel's height
   is set by the panel itself: `GridTangentPanel.show_panel(setup)` measures the setup (kind of session) it is shown for
   (marking with the longest hint under Done and the widest count; adding and moving have no count or hint, so they are
@@ -30,7 +30,7 @@
     rows changed. The groups and tables use `QSizePolicy.Ignored` horizontally, so the panel's width rules and a long
     value can't push the right-aligned numbers and icons sideways. The long labels (and the longest rows, with their value and icon) need the room: the margin is small.
     **Warnings** (`.claude/docs/warnings.md`): a row whose value is outside a limit is red (name and value; `set_readout(warned=)`),
-    its explanation says why, and the red label at the right of the status bar (`MainWindow.warning_label`) gives the text.
+    its explanation says why, and the red label at the right of the status bar (`MainWindow._warning_label`) gives the text.
     **Info icons** (`pcg/ui/info_icon.py`): every value has a small circled "i" (`InfoIcon`, painted by hand, not a glyph,
     light gray, `ICON_COLOR`, its own definition) in the third column. Resting the pointer on the icon for `HOVER_DELAY_MS` (400 ms) shows the explanation as a note (`InfoPopup` with
     `hover=True`: a tooltip window, no focus, the pointer passes through it) in the same place as the click popup
@@ -59,7 +59,7 @@
   status line; `show_prompt(text)` for what the user is asked to do now (the three axis steps, "Select new ...", "Click
   to place the operating point"), which goes to the instructions section; `clear_prompt()`. A prompt is cleared by the
   tool that showed it when it ends or is cancelled (`AxisTool.cancel`, `LoadLineTool.reset`), by `MainWindow.commit` and
-  when the mode changes (`set_mode`). A status message never clears a prompt.
+  when the mode changes (`_set_mode`). A status message never clears a prompt.
   Status messages are for file operations and changes to the graph's data (axes, limits, load line, operating point,
   grid tangents). Display changes (showing or hiding something, label text, place, background or font) give none:
   they call `commit()` without a message.

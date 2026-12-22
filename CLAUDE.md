@@ -21,6 +21,11 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   The sandbox has no PySide6, so `tests/` use a stubbed Qt (`tests/qt_stubs.py`) and `tests_qt/test_real_qt.py` (real
   PySide6, headless) is run by the user on a Mac, who reports failures. That file is only syntax-checked in the
   sandbox: if it fails, suspect the test as well as the program.
+- **Nothing in `pcg/` exists only for tests**: no function, method or member that only tests use. Tests may use private
+  names instead.
+- **Public only when `pcg/` needs it**: a function, method or attribute used only inside its own module or class has a
+  leading underscore (dataclass and `NamedTuple` fields that are read, Qt overrides, protocol methods and `main` keep
+  their names).
 - **Update the `.md` files in the same change** (this file and `.claude/docs/`, the detail doc for the area changed).
 
 ## Code style
@@ -167,7 +172,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
 - Type aliases: `aliases`.
 - Qt helpers: `style` (colors, `cosmetic_pen`, the `Z_*` stacking order of scene items, `dark_mode(widget)` and
   `warning_style(widget)`: the warning red for the system's background), `shortcuts` (`SC_*`),
-  `help_text` (`HelpRow`, `HelpHeading`: the help popups' rows), `dialogs` (`NumberField(label, text, optional)`: an empty optional box counts as 0; `ask_numbers` (with an optional `note`), `ask_optional_numbers`, `ask_one_of`, `ask_choice` (radio buttons, none chosen at first, with an optional number box for one option: the graph type and a pentode's screen grid voltage at import), and their shared pieces `new_popup` (its note wraps when a line is wider than `NOTE_CHARS` = 60 characters: `note_label`), `add_footer`, `number_in`, `accepted_number`, `number_boxes` (a `NumberBox` is a field with its text edit; `ask_one_of` has `OneOfBox`; `LinkedBoxesState` is which box is being edited in it and in the level popup); `ask_anyway`, `place_popup`, `show_help_table`), `info_icon` (`InfoIcon`, `InfoPopup`: the readout's info icons), `qt_points` (`qpointf`, `image_point_of`, `viewport_point_of`, `image_rect_of`, `global_point_of`, `global_rect_of`, `qpoint_of`, `image_size_of`: Qt's points and rectangles from the frame types and back), `graph_view` (`GraphView`,
+  `help_text` (`HelpRow`, `HelpHeading`: the help popups' rows), `dialogs` (`NumberField(label, text, optional)`: an empty optional box counts as 0; `ask_numbers` (with an optional `note`), `ask_optional_numbers`, `ask_one_of`, `ask_choice` (radio buttons, none chosen at first, with an optional number box for one option: the graph type and a pentode's screen grid voltage at import), and their shared pieces `new_popup` (its note wraps when a line is wider than `NOTE_CHARS` = 60 characters: `_note_label`), `add_footer`, `number_in`, `_accepted_number`, `_number_boxes` (a `NumberBox` is a field with its text edit; `ask_one_of` has `OneOfBox`; `LinkedBoxesState` is which box is being edited in it and in the level popup); `ask_anyway`, `_place_popup`, `show_help_table`), `info_icon` (`InfoIcon`, `InfoPopup`: the readout's info icons), `qt_points` (`qpointf`, `image_point_of`, `viewport_point_of`, `image_rect_of`, `global_point_of`, `global_rect_of`, `qpoint_of`, `image_size_of`: Qt's points and rectangles from the frame types and back), `graph_view` (`GraphView`,
   input handling, zoom limits), `view_animation` (`ViewAnimator`: the automatic zoom / pan), `recent`
   (`RecentFiles`), `files` (reading/writing images, templates, graphs, with message boxes parented on `parent`).
 - Parts of the window: `overlay` (`OverlayRenderer`: axes, electrical limits, load line drawing), `graph_labels`
@@ -188,12 +193,12 @@ tangents and operating point commands, saving, the V/mA tooltip, Esc and Enter, 
 a label, a grid tangent, an axis point, a load line, the axes, a limit, else the general one; each ends with a
 "Visibility..." for its own group). There is no separate template mode: a template is
 just a saved copy of the graph (`File > Save as Template`; Save / Save As only ever write `.pcg`), and what can be done
-follows from what the document has and from the current `Activity` (`GraphMode.allowed_operations()`, `.claude/docs/modes_and_menus.md`):
+follows from what the document has and from the current `Activity` (`GraphMode._allowed_operations()`, `.claude/docs/modes_and_menus.md`):
 while a tool is busy nothing else starts, and the axis points are locked while grid voltage tangents exist. User-facing
 wording is "grid voltage tangent(s)"; code, file keys and `STR.GRID_*` names keep "grid tangent".
-The window creates the mode in `set_mode` (`mode_for`), calls `leave()` on the old one, and `MainWindow.mode_id` is
-just `mode.mode_id`. `GraphMode` owns the tools `axis_tool` (an `AxisTool`), `load_lines` (a `LoadLineTool`) and
-`grid_tool` (a `GridTool`). A mode's methods: `can_save_as`, `document_modified`, `on_click`, `on_drag`,
+The window creates the mode in `_set_mode` (`mode_for`), calls `leave()` on the old one, and `MainWindow._mode_id` is
+just `mode.mode_id`. `GraphMode` owns the tools `_axis_tool` (an `AxisTool`), `_load_lines` (a `LoadLineTool`) and
+`_grid_tool` (a `GridTool`). A mode's methods: `can_save_as`, `document_modified`, `on_click`, `on_drag`,
 `pointer_exited_viewport`, `axes_forced`, `handle_escape`, `handle_enter(finish=)`, `hover` (returns the tooltip text),
 `context_menu_entries` (list of (text, slot), None = separator), the commands, `start_load_line` (False without
 axes), `reset()` (drop a picking in progress; the window calls it before
