@@ -57,7 +57,7 @@ def _clipped_to_plot(segment: Segment[DataPoint], axes: AxisCalibration) -> Segm
 @dataclass
 class LoadLine:
     """A DC load line, with the operating point on it if one has been chosen. Make one with
-    `LoadLine.resistor(...)` or `LoadLine.constant_current(...)`; `kind` says which values are used
+    `LoadLine.resistor(...)` or `LoadLine.constant_current(...)`; `load_kind` says which values are used
     ("resistor": ra_kohm, b_plus_V and optionally rk_kohm; "current": current_mA).
 
     Also may contain an AC load line (an operating point must be present on the DC load line first).
@@ -70,7 +70,7 @@ class LoadLine:
     nothing stored can disagree with the line. This holds for the operating point (`operating_point_plate_V`) and
     for the grid tangents."""
 
-    kind: str
+    load_kind: str
     ra_kohm: float = 0.0
     b_plus_V: float = 0.0
     current_mA: float = 0.0
@@ -95,7 +95,7 @@ class LoadLine:
     @classmethod
     def resistor(cls, ra_kohm: float, b_plus_V: float, rk_kohm: float = 0.0) -> LoadLine:
         """From (0 V, B+/(Ra + Rk) mA) to (B+ V, 0 mA)."""
-        return cls(kind="resistor",
+        return cls(load_kind="resistor",
                    ra_kohm=ra_kohm,
                    b_plus_V=b_plus_V,
                    rk_kohm=rk_kohm)
@@ -103,10 +103,10 @@ class LoadLine:
     @classmethod
     def constant_current(cls, current_mA: float) -> LoadLine:
         """Horizontal across the whole plot."""
-        return cls(kind="current", current_mA=current_mA)
+        return cls(load_kind="current", current_mA=current_mA)
 
     def is_constant_current(self) -> bool:
-        return self.kind == "current"
+        return self.load_kind == "current"
 
     def has_cathode_resistor(self) -> bool:
         """True for a resistor line with a cathode resistor: its operating point is calculated, not chosen."""
@@ -147,7 +147,7 @@ class LoadLine:
         if not self.label_visible:  # (written only when hidden)
             label["visible"] = False
 
-        data: JsonDict = {"kind": self.kind, "label": label}
+        data: JsonDict = {"kind": self.load_kind, "label": label}
         if self.is_constant_current():
             data["current_mA"] = self.current_mA
         else:

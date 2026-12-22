@@ -60,7 +60,7 @@ from ..core.ac_load import parallel, plate_load_kohm
 from ..core.graph_type import GraphType
 from ..core.grid_rules import operating_between
 from ..core.load_line_model import GridTangent, LoadLine
-from ..core.tangent_line import LineKind
+from ..core.tangent_line import LoadLineKind
 from .swing_limits import ac_current, signal_rk_kohm
 
 
@@ -88,7 +88,7 @@ class SmallSignal:
     small_signal_gain: float | None
     swing_gain: float | None  # output (from ground) over input between the two crossings (see small_signal)
     graph_type: GraphType = GraphType.TRIODE  # (a pentode has no rp, mu or Zout)
-    source: LineKind = LineKind.DC  # the load line whose grid tangents these values come from
+    source: LoadLineKind = LoadLineKind.DC  # the load line whose grid tangents these values come from
     swing_rk_kohm: float = 0.0  # the cathode resistor the signal passes through (see swing_limits.signal_rk_kohm)
     line_current_first_mA: float = 0.0  # the source line's plate current at the two crossings
     line_current_second_mA: float = 0.0
@@ -114,18 +114,18 @@ class _Source(NamedTuple):
     """The grid tangents the values are calculated from, and the plate current of the line they are on."""
     tangents: list[GridTangent]
     current_at: Callable[[float], float]
-    kind: LineKind
+    kind: LoadLineKind
 
 
 def _source(line: LoadLine, plate_V: float) -> _Source | None:
     """The DC line's tangents if the operating point can be calculated from them, else the AC line's (None if from
     neither)."""
     if line.grid_tangents_ordered() and operating_between(line.grid_tangents, plate_V):
-        return _Source(tangents=line.grid_tangents, current_at=line.current_at, kind=LineKind.DC)
+        return _Source(tangents=line.grid_tangents, current_at=line.current_at, kind=LoadLineKind.DC)
 
     ac = line.ac_load
     if ac is not None and ac.grid_tangents_ordered() and operating_between(ac.grid_tangents, plate_V):
-        return _Source(tangents=ac.grid_tangents, current_at=partial(ac_current, line), kind=LineKind.AC)
+        return _Source(tangents=ac.grid_tangents, current_at=partial(ac_current, line), kind=LoadLineKind.AC)
 
     return None
 

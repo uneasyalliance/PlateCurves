@@ -43,7 +43,7 @@ from ..dialogs import NumberField, OneOfField, ask_numbers, ask_numbers_or_extra
 from ...core.geometry import point_segment_distance, segment_fraction
 from ...core.load_line_model import LoadLine
 from ...core.operating_params import Span
-from ...core.tangent_line import LineKind, TangentLine, tangent_line_of, tangent_lines
+from ...core.tangent_line import LoadLineKind, TangentLine, tangent_line_of, tangent_lines
 from ...calc.swing_limits import dynamic_line, maximum_swing_plate_V
 from ...calc.tube_calc import small_signal
 from ...presentation import distortion_data
@@ -115,7 +115,7 @@ class LoadLineTool:
         show the glow around the load line (or lines: `lines_at`) the pointer is on, which are also the lines the
         right-click menu is for."""
         on_lines = () if here is None else self.lines_at(here)
-        dc, ac = LineKind.DC in on_lines, LineKind.AC in on_lines
+        dc, ac = LoadLineKind.DC in on_lines, LoadLineKind.AC in on_lines
         if (dc, ac) != (self.highlighted, self.ac_highlighted):
             self.highlighted, self.ac_highlighted = dc, ac
             self.host.redraw_overlays()
@@ -145,23 +145,23 @@ class LoadLineTool:
                 start=view.viewport_point(axes.to_image(part.start)),
                 end=view.viewport_point(axes.to_image(part.end)))
 
-    def lines_at(self, here: ViewportPoint) -> tuple[LineKind, ...]:
+    def lines_at(self, here: ViewportPoint) -> tuple[LoadLineKind, ...]:
         """The load lines the viewport position `here` ((x, y) in pixels) is on: a line counts when `here` is within
         NEAR_LINE_PIXELS of the part of it that is drawn (the part inside the plot rectangle; a hidden line is not there
         to point at). Where both do, the one that is nearer, or both when neither is nearer by SAME_PLACE_PIXELS. So
         the result is empty, the DC line, the AC line, or the DC and the AC line."""
-        distances = {kind: self._distance_to(kind=kind, here=here) for kind in (LineKind.DC, LineKind.AC)}
+        distances = {kind: self._distance_to(kind=kind, here=here) for kind in (LoadLineKind.DC, LoadLineKind.AC)}
         near = {kind: distance for kind, distance in distances.items() if distance is not None
                 and distance <= NEAR_LINE_PIXELS}
         if len(near) < 2:
             return tuple(near)
 
-        if abs(near[LineKind.DC] - near[LineKind.AC]) < SAME_PLACE_PIXELS:
-            return (LineKind.DC, LineKind.AC)
+        if abs(near[LoadLineKind.DC] - near[LoadLineKind.AC]) < SAME_PLACE_PIXELS:
+            return (LoadLineKind.DC, LoadLineKind.AC)
 
         return (min(near, key=lambda kind: near[kind]),)
 
-    def _distance_to(self, kind: LineKind, here: ViewportPoint) -> float | None:
+    def _distance_to(self, kind: LoadLineKind, here: ViewportPoint) -> float | None:
         """How far (viewport pixels) `here` is from the drawn part of the DC or the AC line (None: not drawn)."""
         line = tangent_line_of(line=self._line(), kind=kind)
         if line is None or not line.line_visible():
@@ -548,7 +548,7 @@ class LoadLineTool:
         line = self._line()
         return line is not None and line.ac_load is not None and bool(line.ac_load.grid_tangents)
 
-    def remove_grid_tangents(self, kind: LineKind = LineKind.DC) -> None:
+    def remove_grid_tangents(self, kind: LoadLineKind = LoadLineKind.DC) -> None:
         """Remove every grid tangent of the DC (or the AC) load line."""
         line = tangent_line_of(line=self._line(), kind=kind)
         if line is None or not line.tangents():

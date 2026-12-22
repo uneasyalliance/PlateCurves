@@ -9,7 +9,7 @@ interpolation along the AC line gives Ec, rp, gm and the rest (and Rk = -Ec / Ib
 resistor); the crossing currents then are the AC line's (`swing_limits.ac_current`). This is what makes the values
 available for a DC line, an AC load line and AC tangents, without any DC tangents (a line with Rk always has DC tangents
 once it has an AC line: its operating point is calculated from them). `tube_calc._source` chooses; `SmallSignal.source`
-(`LineKind.DC` / `AC`) says which, and the explanation of the "Interpolated between:" row names the line (`{line}`:
+(`LoadLineKind.DC` / `AC`) says which, and the explanation of the "Interpolated between:" row names the line (`{line}`:
 "DC load line" or "AC load line") and, for the AC line, why (`READOUT_INFO_INTERPOLATED_AC`). The accuracy is a little
 lower along the AC line: the tangents are extended farther to the operating point's plate voltage.
 

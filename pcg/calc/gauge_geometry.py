@@ -35,7 +35,7 @@ from typing import NamedTuple
 
 from ..core.aliases import FrameVector, ViewportSize
 from ..core.axis_calibration import AxisCalibration
-from ..core.tangent_line import LineKind
+from ..core.tangent_line import LoadLineKind
 
 GAUGE_LIMIT = 89.0  # degrees from the volts axis (in the axes' frame) the gauge may be turned to, at most
 
@@ -57,7 +57,7 @@ class Gauge:
     theta: float
     length: float
     adjusted: bool = True
-    line: LineKind = LineKind.DC  # the line the gauge sits on
+    line: LoadLineKind = LoadLineKind.DC  # the line the gauge sits on
 
 
 def normalize(theta: float) -> float:

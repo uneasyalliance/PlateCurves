@@ -243,7 +243,7 @@ check(dash_info[STR.READOUT_Ec] != STR.READOUT_INFO_Ec, "but the others do")
 from dataclasses import replace  # noqa: E402
 from pcg.core.ac_load import AcLoad  # noqa: E402
 from pcg.core.graph_type import GraphType  # noqa: E402
-from pcg.core.tangent_line import LineKind  # noqa: E402
+from pcg.core.tangent_line import LoadLineKind  # noqa: E402
 
 only_ac = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
 only_ac.operating_point_plate_V = 140.0
@@ -253,17 +253,17 @@ only_ac.ac_load.grid_tangents = [
     GridTangent(grid_V=-2.0, plate_V=120.0, slope_mA_per_V=0.1),
     GridTangent(grid_V=-4.0, plate_V=160.0, slope_mA_per_V=0.1)]
 from_ac = small_signal(only_ac, 140.0)
-check(from_ac is not None and from_ac.source is LineKind.AC, "calculated from the AC tangents")
+check(from_ac is not None and from_ac.source is LoadLineKind.AC, "calculated from the AC tangents")
 check(near(from_ac.grid_bias_V, -3.0) and near(from_ac.cathode_resistance_kohm, 0.375), "Ec and Rk = 3 V / 8 mA")
 check(near(from_ac.plate_resistance_kohm, 10.0) and near(from_ac.transconductance_mA_per_V, 4.0), "rp and gm")
 check(near(from_ac.amplification_factor, 40.0) and near(from_ac.small_signal_gain, -4 * 20 / 3), "mu and the gain")
 check(small_signal(only_ac, 100.0) is None and small_signal(only_ac, 170.0) is None, "still no extrapolation")
-check(small_signal(only_ac, 140.0).source is LineKind.AC and small_signal(line, 140.0).source is LineKind.DC, "source")
+check(small_signal(only_ac, 140.0).source is LoadLineKind.AC and small_signal(line, 140.0).source is LoadLineKind.DC, "source")
 only_ac.grid_tangents = list(line.grid_tangents)
-check(small_signal(only_ac, 140.0).source is LineKind.DC, "the DC tangents come first when they can be used")
+check(small_signal(only_ac, 140.0).source is LoadLineKind.DC, "the DC tangents come first when they can be used")
 only_ac.grid_tangents = [GridTangent(grid_V=-4.0, plate_V=380 / 3, slope_mA_per_V=0.1),
                          GridTangent(grid_V=-2.0, plate_V=460 / 3, slope_mA_per_V=0.1)]
-check(small_signal(only_ac, 140.0).source is LineKind.AC, "DC tangents out of order: the AC ones")
+check(small_signal(only_ac, 140.0).source is LoadLineKind.AC, "DC tangents out of order: the AC ones")
 only_ac.grid_tangents = []
 good_ac = list(only_ac.ac_load.grid_tangents)
 only_ac.ac_load.grid_tangents = [replace(good_ac[0], grid_V=-4.0), replace(good_ac[1], grid_V=-2.0)]

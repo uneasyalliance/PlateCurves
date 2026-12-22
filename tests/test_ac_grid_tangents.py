@@ -41,12 +41,12 @@ from pcg.core.ac_load import AcLoad
 from pcg.core.file_validation import validate_document
 from pcg.core.filekinds import GRAPH_FILE
 from pcg.core.load_line_model import GridTangent, LoadLine
-from pcg.core.tangent_line import AcTangentLine, DcTangentLine, LineKind, tangent_line_of, tangent_lines
+from pcg.core.tangent_line import AcTangentLine, DcTangentLine, LoadLineKind, tangent_line_of, tangent_lines
 from pcg.core.mode_id import ModeId
 from pcg.ui.tools.modes import mode_for
 
 
-def tan(tool, number, kind=LineKind.DC):
+def tan(tool, number, kind=LoadLineKind.DC):
     """The grid tangent in this place of the line's list (the commands take the tangent itself)."""
     return tool.line_of(kind).tangents()[number]
 
@@ -237,16 +237,16 @@ check(AcLoad.from_dict(plain) == AcLoad(rl_kohm=2.0) and AcLoad.from_dict(plain)
 
 # ---- the two lines as one interface
 h = make(operating=150.0)
-check([line.kind for line in tangent_lines(h.doc.load_line)] == [LineKind.DC], "no AC load: only the DC line")
-check(tangent_line_of(h.doc.load_line, LineKind.AC) is None, "no AC load: no AC line")
+check([line.kind for line in tangent_lines(h.doc.load_line)] == [LoadLineKind.DC], "no AC load: only the DC line")
+check(tangent_line_of(h.doc.load_line, LoadLineKind.AC) is None, "no AC load: no AC line")
 h = make(operating=None, ac_points=[])
-check([line.kind for line in tangent_lines(h.doc.load_line)] == [LineKind.DC], "no operating point: only the DC line")
+check([line.kind for line in tangent_lines(h.doc.load_line)] == [LoadLineKind.DC], "no operating point: only the DC line")
 h = make(operating=150.0, ac_points=[(0.0, 140.0)])
 dc, ac_line = tangent_lines(h.doc.load_line)
 check(isinstance(dc, DcTangentLine) and isinstance(ac_line, AcTangentLine), "both lines")
-check(tangent_line_of(h.doc.load_line, LineKind.DC).kind is LineKind.DC and
-      tangent_line_of(h.doc.load_line, LineKind.AC).kind is LineKind.AC, "each line by its kind")
-check(tangent_line_of(None, LineKind.DC) is None, "no load line")
+check(tangent_line_of(h.doc.load_line, LoadLineKind.DC).kind is LoadLineKind.DC and
+      tangent_line_of(h.doc.load_line, LoadLineKind.AC).kind is LoadLineKind.AC, "each line by its kind")
+check(tangent_line_of(None, LoadLineKind.DC) is None, "no load line")
 check(abs(ac_line.current_at(140.0) - 85.0) < 1e-9 and ac_line.spans(200.0) and not ac_line.spans(230.0), "AC spans")
 check(ac_line.spans(0.0) and not ac_line.spans(-1.0), "AC from 0 V on")
 h.doc.load_line.ac_load.grid_tangents_visible = False
@@ -287,13 +287,13 @@ h = make(points=[(0.0, 100.0), (-2.0, 200.0)], operating=150.0, ac_points=[])
 tool = h.mode.grid_tool
 check(offered(h.mode, AC_GRID_MARK) and not offered(h.mode, STR.MENU_GRID_REMOVE_ALL.format(kind=STR.LINE_KIND_AC)), "menu: mark only")
 h.mode.mark_ac_grid_tangents()
-check(kind_of(tool) is gt.MarkingSession and tool.session.target.kind is LineKind.AC and tool.hidden_kind() is LineKind.DC,
+check(kind_of(tool) is gt.MarkingSession and tool.session.target.kind is LoadLineKind.AC and tool.hidden_kind() is LoadLineKind.DC,
       "an AC session hides the DC line")
-check(h.mode.grid_hidden_line() is LineKind.DC, "the mode tells the overlay")
+check(h.mode.grid_hidden_line() is LoadLineKind.DC, "the mode tells the overlay")
 check(h.doc.load_line.grid_tangents_visible, "(only for display: no flag is changed)")
 slide_ac(h, 140.0)
 gauge = tool.gauge()
-check(gauge is not None and gauge.line is LineKind.AC, "the gauge sits on the AC line")
+check(gauge is not None and gauge.line is LoadLineKind.AC, "the gauge sits on the AC line")
 check(abs(tool._center_in_viewport()[1] - at_ac(140.0)[1]) < 1e-6, "the pin is on the AC line")
 tool.accept()
 click_ac(h, 180.0)
@@ -340,8 +340,8 @@ h = make(points=[(0.0, 100.0), (-2.0, 200.0)], operating=150.0, ac_points=[(0.0,
 tool = h.mode.grid_tool
 h.doc.load_line.grid_tangents_visible = True
 answers[:] = [(-3.0, False)]
-tool.start_add(ViewportPoint(*at_ac(170.0)), kind=LineKind.AC)
-check(kind_of(tool) is gt.AddingSession and tool.hidden_kind() is LineKind.DC, "adding on the AC line")
+tool.start_add(ViewportPoint(*at_ac(170.0)), kind=LoadLineKind.AC)
+check(kind_of(tool) is gt.AddingSession and tool.hidden_kind() is LoadLineKind.DC, "adding on the AC line")
 tool.accept()
 check(ac_grid(h) == [(0.0, 130.0), (-3.0, 170.0)] and h.doc.load_line.grid_tangents_visible,
       f"added: {ac_grid(h)}; the DC tangents stay as they are")
@@ -349,7 +349,7 @@ check(ac_grid(h) == [(0.0, 130.0), (-3.0, 170.0)] and h.doc.load_line.grid_tange
 # ---- the DC session hides the AC line
 h = make(points=[], operating=150.0, ac_points=[(0.0, 130.0)])
 h.mode.mark_grid_tangents()
-check(h.mode.grid_tool.hidden_kind() is LineKind.AC and h.mode.grid_hidden_line() is LineKind.AC, "DC hides AC")
+check(h.mode.grid_tool.hidden_kind() is LoadLineKind.AC and h.mode.grid_hidden_line() is LoadLineKind.AC, "DC hides AC")
 h.mode.grid_tool.cancel()
 check(h.mode.grid_hidden_line() is None, "and shows it again")
 
@@ -357,23 +357,23 @@ check(h.mode.grid_hidden_line() is None, "and shows it again")
 h = make(points=[(0.0, 60.0), (-2.0, 100.0)], operating=150.0, ac_points=[(0.0, 140.0), (-2.0, 180.0)])
 tool = h.mode.grid_tool
 hit = tool.nearest_point(ViewportPoint(*at_ac(180.0)))
-check(hit is not None and hit.kind is LineKind.AC and hit.tangent is tan(tool, 1, kind=LineKind.AC), f"AC tangent {hit}")
+check(hit is not None and hit.kind is LoadLineKind.AC and hit.tangent is tan(tool, 1, kind=LoadLineKind.AC), f"AC tangent {hit}")
 hit = tool.nearest_point(ViewportPoint(*at(100.0)))
-check(hit is not None and hit.kind is LineKind.DC and hit.tangent is tan(tool, 1), f"DC tangent {hit}")
+check(hit is not None and hit.kind is LoadLineKind.DC and hit.tangent is tan(tool, 1), f"DC tangent {hit}")
 h.doc.load_line.ac_load.grid_tangents_visible = False
 check(tool.nearest_point(ViewportPoint(*at_ac(180.0))) is None, "hidden AC tangents are not there to point at")
 h.doc.load_line.ac_load.grid_tangents_visible = True
 
 # ---- move and remove one AC tangent
 answers[:] = []
-tool.start_adjust(tan(tool, 1, kind=LineKind.AC), kind=LineKind.AC)
-check(kind_of(tool) is gt.AdjustingSession and tool.session.target.kind is LineKind.AC, "moving an AC tangent")
+tool.start_adjust(tan(tool, 1, kind=LoadLineKind.AC), kind=LoadLineKind.AC)
+check(kind_of(tool) is gt.AdjustingSession and tool.session.target.kind is LoadLineKind.AC, "moving an AC tangent")
 slide_ac(h, 190.0)
 tool.accept()
 check(ac_grid(h) == [(0.0, 140.0), (-2.0, 190.0)] and len(h.doc.load_line.grid_tangents) == 2, f"moved {ac_grid(h)}")
-tool.remove_point(tan(tool, 0, kind=LineKind.AC), kind=LineKind.AC)
+tool.remove_point(tan(tool, 0, kind=LoadLineKind.AC), kind=LoadLineKind.AC)
 check(ac_grid(h) == [(-2.0, 190.0)], "removed")
-tool.remove_point(tan(tool, 0, kind=LineKind.AC), kind=LineKind.AC)
+tool.remove_point(tan(tool, 0, kind=LoadLineKind.AC), kind=LoadLineKind.AC)
 check(ac_grid(h) == [] and h.doc.load_line.ac_load.grid_labels_visible, "the last one: labels back to the default")
 check(len(h.doc.load_line.grid_tangents) == 2, "the DC tangents were not touched")
 
@@ -433,7 +433,7 @@ check([p.grid_V for p in h.doc.load_line.grid_tangents] == [0.0, -9.0, -4.0], "k
 check(not grid_rules.grid_ordered(h.doc.load_line.grid_tangents), "now out of order")
 check(small_signal(replace(h.doc.load_line, ac_load=None), 150.0) is None,
       "no small-signal values from tangents out of order")
-check(small_signal(h.doc.load_line, 150.0).source is LineKind.AC, "(with an AC line that has usable tangents, theirs)")
+check(small_signal(h.doc.load_line, 150.0).source is LoadLineKind.AC, "(with an AC line that has usable tangents, theirs)")
 check(not operating_params.may_be_defined(h.doc.load_line), "no operating point by parameters")
 check(idle_hint(h.doc, True) == STR.GRID_UNORDERED.format(lines=STR.LINE_DC), "the hint says so, naming the line")
 check(warnings[0][1] == STR.GRID_UNORDERED.format(lines=STR.LINE_DC), "so does the warning")
@@ -449,7 +449,7 @@ tool.edit_voltage(tan(tool, 1))
 check(grid_rules.grid_ordered(h.doc.load_line.grid_tangents) and small_signal(h.doc.load_line, 150.0) is not None,
       "put right: calculations are back")
 answers[:] = [(-5.0, False)]
-tool.edit_voltage(tan(tool, 0, kind=LineKind.AC), kind=LineKind.AC)
+tool.edit_voltage(tan(tool, 0, kind=LoadLineKind.AC), kind=LoadLineKind.AC)
 check([p.grid_V for p in h.doc.load_line.ac_load.grid_tangents] == [-5.0, -2.0] and len(warnings) >= 3,
       "an AC tangent: the same, the DC ones untouched")
 check(warnings[-1][1] == STR.GRID_UNORDERED.format(lines=STR.LINE_AC), "the warning names the AC line")

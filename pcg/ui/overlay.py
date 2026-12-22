@@ -66,7 +66,7 @@ from ..calc.gauge_geometry import Gauge
 from ..calc.grid_geometry import label_style, tangent_direction, tangent_length
 from ..core.load_line_model import LoadLine
 from ..presentation.visibility_items import Section
-from ..core.tangent_line import LineKind, TangentLine, tangent_lines
+from ..core.tangent_line import LoadLineKind, TangentLine, tangent_lines
 from ..core.operating_params import possible_plate_V_span
 from .graph_labels import GraphLabels, LabelSpec, default_label_font, label_height, text_item
 from .qt_points import image_size_of, qpointf
@@ -215,7 +215,7 @@ class OverlayRenderer:
             gauge: Gauge | None = None,
             fit_scale: float = 1.0,
             load_line_forced: bool = False,
-            hidden_line: LineKind | None = None) -> None:
+            hidden_line: LoadLineKind | None = None) -> None:
         """Rebuild every overlay from the document. The axes are drawn when they are visible, or
         when `axes_forced` (the pointer is near an axis point). The load line is brighter when
         `load_line_highlighted` (the pointer is on it), and so is the AC load line when `ac_line_highlighted`. The
@@ -245,7 +245,7 @@ class OverlayRenderer:
         line = doc.load_line
         if line is not None:
             labels = grid_labels_forced or line.grid_labels_visible
-            dc_shown = hidden_line is not LineKind.DC
+            dc_shown = hidden_line is not LoadLineKind.DC
             if dc_shown:
                 self._draw_dc_load_line(line=load_line_forced or line.line_visible,
                                      band=load_line_forced or line.operating_point_visible)
@@ -270,7 +270,7 @@ class OverlayRenderer:
                     self._draw_interpolated_tangent(plate_V=plate_V, labels=labels)
                 if load_line_forced or line.operating_point_visible:
                     self._draw_operating_point(plate_V=plate_V, marking=gauge is not None)
-                if (line.ac_load is not None and hidden_line is not LineKind.AC
+                if (line.ac_load is not None and hidden_line is not LoadLineKind.AC
                         and (load_line_forced or line.ac_load.visibility.element_shown())):
                     self._draw_ac_load_line(plate_V)
 
@@ -589,7 +589,7 @@ class OverlayRenderer:
         assert self.image is not None
         a = self._axes()
         length = tangent_length(self.image.height())
-        color = AC_LOAD_COLOR if line.kind is LineKind.AC else DC_LOAD_COLOR
+        color = AC_LOAD_COLOR if line.kind is LoadLineKind.AC else DC_LOAD_COLOR
         for point in line.tangents() if tangents else []:
             at = a.to_image(DataPoint(x=point.plate_V, y=line.current_at(point.plate_V)))
             self._draw_tangent(

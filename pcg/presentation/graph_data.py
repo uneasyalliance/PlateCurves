@@ -35,7 +35,7 @@ from ..core.graph_type import GraphType
 from ..core.electrical_limits import ELECTRICAL_LIMITS
 from ..core.ac_load import AcSwing, plate_load_kohm
 from ..core.load_line_model import LoadLine
-from ..core.tangent_line import LineKind
+from ..core.tangent_line import LoadLineKind
 from ..calc.distortion import Estimate, estimate, possible
 from ..calc.swing_limits import DynamicLine, Limit, SwingLimits, dynamic_line, swing_limits
 from ..core.signal_level import SignalLevel
@@ -432,7 +432,7 @@ def _plate_current_info(line: LoadLine, plate_V: float) -> str:
 
 def _interpolated_info(values: SmallSignal) -> str:
     """The explanation of the two tangents the values are between: the line they are on, and why the AC line's if so."""
-    if values.source is LineKind.AC:
+    if values.source is LoadLineKind.AC:
         return STR.READOUT_INFO_INTERPOLATED.format(line=STR.LINE_AC) + STR.READOUT_INFO_INTERPOLATED_AC
 
     return STR.READOUT_INFO_INTERPOLATED.format(line=STR.LINE_DC)
@@ -503,12 +503,12 @@ def _small_signal_info(values: SmallSignal) -> Info:
                 zout=sig(zout),
                 gain=STR.gain(gain))
 
-    line_name = STR.LINE_AC if values.source is LineKind.AC else STR.LINE_DC
+    line_name = STR.LINE_AC if values.source is LoadLineKind.AC else STR.LINE_DC
     rk_signal = values.swing_rk_kohm
     if rk_signal > 0.0:
         swing_info = STR.READOUT_INFO_SWING_GAIN_RK.format(line=line_name)
     else:
-        swing_info = STR.READOUT_INFO_SWING_GAIN_AC if values.source is LineKind.AC else STR.READOUT_INFO_SWING_GAIN
+        swing_info = STR.READOUT_INFO_SWING_GAIN_AC if values.source is LoadLineKind.AC else STR.READOUT_INFO_SWING_GAIN
     swing_numbers = None
     if swing is not None and rk_signal > 0.0:
         drop_first = rk_signal * values.line_current_first_mA

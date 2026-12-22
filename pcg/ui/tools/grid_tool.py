@@ -64,7 +64,7 @@ from ..grid_panel import COMMAND_KEY, PanelSetup, StepHandler
 from ...core.geometry import point_segment_distance
 from ...calc.gauge_geometry import Gauge, StepKind
 from ...core.grid_tangent import GridTangent
-from ...core.tangent_line import LineKind, TangentLine, tangent_line_of, tangent_lines
+from ...core.tangent_line import LoadLineKind, TangentLine, tangent_line_of, tangent_lines
 from .load_line_tool import LoadLineTool
 from ...calc.grid_geometry import tangent_direction, tangent_length
 from ..style import GRID_HIT_PIXELS, GRID_POPUP_CLEARANCE
@@ -109,7 +109,7 @@ class SavedGrid(NamedTuple):
 class TangentHit(NamedTuple):
     """A grid tangent: on which line, and the tangent itself (the commands find it again by identity, so a hit that is
     out of date, after the tangent was replaced or removed, finds nothing)."""
-    kind: LineKind
+    kind: LoadLineKind
     tangent: GridTangent
 
 
@@ -244,7 +244,7 @@ class GridTanSession(ABC):
         """The first AC tangents are defined (`was_empty`: the line had none before the session): the DC tangents (and
         the interpolated one) are hidden from now on. The user can show them again in the visibility popup."""
         line = self.tool.host.doc.load_line
-        if line is None or self.target.kind is not LineKind.AC:
+        if line is None or self.target.kind is not LoadLineKind.AC:
             return
 
         if was_empty and self.target.tangents() and line.grid_tangents:
@@ -656,17 +656,17 @@ class GridTool:
     def _target(self) -> TangentLine:
         return self._current.target
 
-    def line_of(self, kind: LineKind) -> TangentLine | None:
+    def line_of(self, kind: LoadLineKind) -> TangentLine | None:
         """The line of this kind that can have tangents now (None if there is none: no load line, or no AC load)."""
         return tangent_line_of(line=self.host.doc.load_line, kind=kind)
 
-    def hidden_kind(self) -> LineKind | None:
+    def hidden_kind(self) -> LoadLineKind | None:
         """While a session runs, the kind of line that is hidden (with its tangents and labels) so that the one being
         marked shows clearly: the other one. None when no session runs."""
         if self.session is None:
             return None
 
-        return LineKind.AC if self.session.target.kind is LineKind.DC else LineKind.DC
+        return LoadLineKind.AC if self.session.target.kind is LoadLineKind.DC else LoadLineKind.DC
 
     def nearest_point(self, here: ViewportPoint) -> TangentHit | None:
         """The grid tangent (on either line) whose line (along its slope, `tangent_length` long in image pixels) is
@@ -696,7 +696,7 @@ class GridTool:
 
         return best.hit
 
-    def _locate(self, tangent: GridTangent, kind: LineKind) -> Located | None:
+    def _locate(self, tangent: GridTangent, kind: LoadLineKind) -> Located | None:
         """The tangent in the line of this kind, if it can be changed now: None if the line is gone, a session runs
         (RI#11) or the tangent is not there any more."""
         line = self.line_of(kind)
@@ -710,7 +710,7 @@ class GridTool:
         return Located(line=line, position=position)
 
     # ---- marking
-    def start_marking(self, here: ViewportPoint | None = None, kind: LineKind = LineKind.DC) -> None:
+    def start_marking(self, here: ViewportPoint | None = None, kind: LoadLineKind = LoadLineKind.DC) -> None:
         """Mark grid tangents...: take clicks (the view stays as it is) until Done or Cancel. With `here` (the
         viewport position of the right-click that brought up the menu) the first pin starts at the nearest point of
         the line and the view stays where it is; otherwise it starts at the first guess, which the view slides
@@ -1059,7 +1059,7 @@ class GridTool:
         return True
 
     # ---- one point at a time
-    def start_adjust(self, tangent: GridTangent, kind: LineKind = LineKind.DC) -> None:
+    def start_adjust(self, tangent: GridTangent, kind: LoadLineKind = LoadLineKind.DC) -> None:
         """Adjust this grid tangent (one of the line of this kind): wait for the click that gives it its new place and
         angle (the view stays as it is); it keeps its grid voltage, which is not asked again."""
         located = self._locate(tangent=tangent, kind=kind)
@@ -1077,7 +1077,7 @@ class GridTool:
             session.theta = gauge_math.theta_of(axes=axes, slope_ma_per_v=tangent.slope_mA_per_V)
         self._open_session()
 
-    def edit_voltage(self, tangent: GridTangent, kind: LineKind = LineKind.DC) -> None:
+    def edit_voltage(self, tangent: GridTangent, kind: LoadLineKind = LoadLineKind.DC) -> None:
         """Edit the grid voltage of this tangent: the popup starts with the voltage it has. Any number is accepted;
         if the grid voltages are then not in order (see grid_rules) the user is warned and can keep it or edit again,
         and whatever calculates from the tangents is off until the order is right."""
@@ -1104,7 +1104,7 @@ class GridTool:
             if problem is None or ask_anyway(
                     parent=self.host,
                     title=STR.GRID_POPUP_TITLE,
-                    message=STR.GRID_UNORDERED.format(lines=STR.LINE_DC if kind is LineKind.DC else STR.LINE_AC),
+                    message=STR.GRID_UNORDERED.format(lines=STR.LINE_DC if kind is LoadLineKind.DC else STR.LINE_AC),
                     anyway=STR.GRID_EDIT_KEEP,
                     keep=STR.GRID_EDIT_AGAIN):
                 break
@@ -1114,7 +1114,7 @@ class GridTool:
         self.host.view.focus_view()
         self.host.commit(message=STR.GRID_MSG_VOLTAGE_EDITED)
 
-    def remove_point(self, tangent: GridTangent, kind: LineKind = LineKind.DC) -> None:
+    def remove_point(self, tangent: GridTangent, kind: LoadLineKind = LoadLineKind.DC) -> None:
         located = self._locate(tangent=tangent, kind=kind)
         if located is None:
             return
@@ -1125,7 +1125,7 @@ class GridTool:
             line.set_labels_visible(True)  # (back to the default)
         self.host.commit(message=STR.GRID_MSG_REMOVED_ONE)
 
-    def start_add(self, here: ViewportPoint, kind: LineKind = LineKind.DC) -> None:
+    def start_add(self, here: ViewportPoint, kind: LoadLineKind = LoadLineKind.DC) -> None:
         """Add grid tangent here: wait for the click that places it (the gauge starts at viewport position `here` on
         the line of this kind); the popup for its grid voltage follows the click."""
         line = self.line_of(kind)

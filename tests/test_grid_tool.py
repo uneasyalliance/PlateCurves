@@ -40,12 +40,12 @@ from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.document import Document
 from pcg.core.load_line_model import GridTangent, LoadLine
 from pcg.core.mode_id import ModeId
-from pcg.core.tangent_line import LineKind
+from pcg.core.tangent_line import LoadLineKind
 from pcg.core.tangent_line import DcTangentLine
 from pcg.ui.tools.modes import mode_for
 
 
-def tan(tool, number, kind=LineKind.DC):
+def tan(tool, number, kind=LoadLineKind.DC):
     """The grid tangent in this place of the line's list (the commands take the tangent itself)."""
     return tool.line_of(kind).tangents()[number]
 
@@ -628,7 +628,7 @@ check(hit_index(tool.nearest_point(ViewportPoint(*at(104.0)))) == 0 and tool.nea
 # hidden things are not there to point at (a session shows them)
 line = h.doc.load_line
 lines = h.mode.load_lines
-check(LineKind.DC in lines.lines_at(ViewportPoint(*at(200.0))) and lines.near_operating_point(ViewportPoint(*at(150.0))), "the line and the dot can be pointed at")
+check(LoadLineKind.DC in lines.lines_at(ViewportPoint(*at(200.0))) and lines.near_operating_point(ViewportPoint(*at(150.0))), "the line and the dot can be pointed at")
 line.line_visible = False
 check(not lines.lines_at(ViewportPoint(*at(200.0))) and lines.near_operating_point(ViewportPoint(*at(150.0))), "a hidden line: not near")
 line.operating_point_visible = False

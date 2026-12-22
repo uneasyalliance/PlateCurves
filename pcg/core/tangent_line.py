@@ -36,14 +36,13 @@ from .grid_tangent import GridTangent
 from .load_line_model import LoadLine
 
 
-# TODO rename LoadLineKind
-class LineKind(Enum):
+class LoadLineKind(Enum):
     DC = auto()
     AC = auto()
 
 
 class TangentLine(Protocol):
-    kind: LineKind
+    kind: LoadLineKind
 
     def tangents(self) -> list[GridTangent]:
         """The tangents of this line (the list itself: it may be changed in place), by increasing plate voltage."""
@@ -88,7 +87,7 @@ def _fraction_volts(part: Segment[DataPoint] | None, fraction: float) -> float |
 
 class DcTangentLine:
     """The DC load line's tangents."""
-    kind = LineKind.DC
+    kind = LoadLineKind.DC
 
     def __init__(self, line: LoadLine) -> None:
         self._line = line
@@ -129,7 +128,7 @@ class DcTangentLine:
 
 class AcTangentLine:
     """The AC load line's tangents (the line must have an AC load: `tangent_lines` makes one only then)."""
-    kind = LineKind.AC
+    kind = LoadLineKind.AC
 
     def __init__(self, line: LoadLine) -> None:
         assert line.ac_load is not None
@@ -193,6 +192,6 @@ def tangent_lines(line: LoadLine | None) -> list[TangentLine]:
     return lines
 
 
-def tangent_line_of(line: LoadLine | None, kind: LineKind) -> TangentLine | None:
+def tangent_line_of(line: LoadLine | None, kind: LoadLineKind) -> TangentLine | None:
     """The DC or the AC line of this load line (None if it has no such line that can have tangents now)."""
     return next((each for each in tangent_lines(line) if each.kind is kind), None)
