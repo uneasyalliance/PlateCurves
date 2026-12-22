@@ -238,11 +238,14 @@ imported. New or substantially extended test scripts keep going after a failed c
 failure (file, line, message) and carries on, stops reporting after 20 failures, prints a count, and exits non-zero at
 the end. (Older scripts still stop at their first failed `assert`.)
 
-In `tests/test_*.py` the checks are in `test_...` functions, called at the end of the script. Each function sets up the
-state it uses, so it can run alone and in any order; at file level there are only imports, values no test changes,
+In the test scripts (`tests/test_*.py`, `tests_qt/test_real_qt.py`) the checks are in `test_...` functions, called at
+the end of the script. Each function sets up the state
+it uses, so it can run alone and in any order; at file level there are only imports, values no test changes,
 classes, helpers and `check`. Modules of the program are changed only with `helpers.patched` (which puts them back) or a
 helper built on it (`helpers.grid_popups`, and a script's own `bench`, `drawing` or `fakes`). A helper that is used by one
-test may be defined inside it. `tests_qt/test_real_qt.py` does not follow this yet.
+test may be defined inside it. In `tests_qt/test_real_qt.py` every test runs inside `fake_ui()`, which fakes what
+would wait for the user, gives it new settings and data folders and closes its windows at the end; a test gets its
+window from a helper (`shown_window`, `image_window`, `axes_window`, ...).
 
 Each test script (`tests/test_*.py`, `tests_qt/test_real_qt.py`) labels its sections with a banner, a line of `#` above
 and below `##  <CATEGORY>  >  <subcategory>`, so `grep -rn '^##  GRID TANGENTS' tests tests_qt` finds every test of
