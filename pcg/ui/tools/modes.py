@@ -800,8 +800,8 @@ class GraphMode(EmptyMode):
         return entries
 
     def _grid_entries(self, here: ViewportPoint, kind: LineKind) -> list[MenuEntry]:
-        """Right-click items for the grid tangents of this kind of load line: mark them (only if there are none, as
-        marking replaces points; it starts at the click) and add one."""
+        """Right-click menu items for the grid tangents of this kind of load line: mark them (only if there are none,
+        as marking replaces points; it starts at the click) and add one."""
         line = self.grid_tool.line_of(kind)
         name = STR.LINE_KIND_DC if kind is LineKind.DC else STR.LINE_KIND_AC
         entries: list[MenuEntry] = []
@@ -814,6 +814,7 @@ class GraphMode(EmptyMode):
                 MenuEntry(STR.MENU_GRID_ADD.format(kind=name), lambda: self.grid_tool.start_add(here=here, kind=kind)))
         return entries
 
+    # TODO should this and the next function have matching names?
     def _ac_line_entries(self, here: ViewportPoint) -> list[MenuEntry]:
         """Right-click items for an AC load line that is there: those of its grid tangents, and remove it."""
         entries = self._grid_entries(here=here, kind=LineKind.AC)
@@ -829,6 +830,7 @@ class GraphMode(EmptyMode):
             entries.append(MenuEntry(STR.MENU_OPERATING_LOCKED, lambda: None, enabled=False))
         elif tool.operating_chosen():
             entries += self._set_operating_entries(here)
+
         if tool.operating_chosen() and not tool.operating_locked() and tool.near_operating_point(here):
             entries.append(
                     MenuEntry(
@@ -836,6 +838,7 @@ class GraphMode(EmptyMode):
                             self.set_operating_point_by_parameters,
                             enabled=operating_params.may_be_defined(self.host.doc.load_line)))
             entries.append(MenuEntry(STR.MENU_OPERATING_REMOVE, self.remove_operating_point))
+
         entries += self._grid_entries(here=here, kind=LineKind.DC)
         entries.append(
                 MenuEntry(

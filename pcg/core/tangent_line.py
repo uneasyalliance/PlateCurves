@@ -36,6 +36,7 @@ from .grid_tangent import GridTangent
 from .load_line_model import LoadLine
 
 
+# TODO rename LoadLineKind
 class LineKind(Enum):
     DC = auto()
     AC = auto()
