@@ -25,6 +25,9 @@ import math
 import os
 import sys
 
+####################################################################################################
+##  AXES  >  Calibration math and geometry
+####################################################################################################
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from pcg.core.aliases import DataPoint, ImagePoint

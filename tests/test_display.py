@@ -24,6 +24,9 @@ import json
 import os
 import sys
 
+####################################################################################################
+##  DISPLAY OF THE GRAPH'S ELEMENTS  >  Labels: data, backgrounds, border, menus
+####################################################################################################
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from pcg.core.aliases import ImageVector  # noqa: E402

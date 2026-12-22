@@ -274,6 +274,9 @@ img = QImage(450, 450, QImage.Format.Format_RGB32)
 img.fill(QColor("white"))
 assert img.save(image_path)
 
+####################################################################################################
+##  APPLICATION SHELL  >  Windows and start-up
+####################################################################################################
 # ================================================================ start-up and menus
 win = main_window.MainWindow()
 win.resize(900, 700)
@@ -303,6 +306,9 @@ assert len(main_window.MainWindow.windows) == n_windows and extra not in main_wi
 assert "Window" not in all_top_menus(win)  # a single window: no Window menu
 print("new window: ok")
 
+####################################################################################################
+##  APPLICATION SHELL  >  Help and About
+####################################################################################################
 # About box: its license link opens the LICENSE file (here a temporary one) in a window of its own
 license_path = os.path.join(tmp, "LICENSE")
 with open(license_path, "w", encoding="utf-8") as license_file:
@@ -351,6 +357,9 @@ settle()
 assert [a.text() for a in win._menus._help_menu.actions()][0] == STR.MENU_USING
 print("using: ok")
 
+####################################################################################################
+##  FILES AND DOCUMENTS  >  Importing images
+####################################################################################################
 open_image(win, image_path, choice=None)  # cancelling the type popup: nothing is imported
 settle()
 assert win._mode_id == ModeId.EMPTY and getattr(win, "image_item", None) is None and win.doc.graph_type is None
@@ -365,6 +374,9 @@ assert items[STR.AXES_DEFINE].isEnabled()
 assert not items[STR.LIMITS_EDIT].isEnabled()
 print("open image: ok")
 
+####################################################################################################
+##  AXES  >  Defining axes by clicking
+####################################################################################################
 # ================================================================ defining the axes with real clicks
 answers[:] = [[0.0, 0.0], [300.0], [50.0]]
 win.mode._axis_tool.start_define()
@@ -383,6 +395,9 @@ assert items[STR.LIMITS_EDIT].isEnabled()  # (one item for all three limits)
 assert top_menus(win) == GRAPH_MODE_MENUS, top_menus(win)  # the Load Line menu appears with the axes
 print("define axes: ok")
 
+####################################################################################################
+##  AXES  >  Hover circle near a point
+####################################################################################################
 # ================================================================ hover circle and the right-click menu
 before = circles(win)
 origin_vp = win.view.viewport_point(a.origin())  # on the screen, the blue circle has a radius of 24.5 pixels
@@ -408,6 +423,9 @@ assert menus_seen[-1] == [
         STR.VISIBILITY_MENU, STR.LIMITS_EDIT, STR.LABEL_ADD, STR.LABELS_ALL_BACKGROUNDS], menus_seen
 print("hover circle and context menu: ok")
 
+####################################################################################################
+##  DISPLAY OF THE GRAPH'S ELEMENTS  >  Visibility: popup
+####################################################################################################
 # ================================================================ the visibility panel (real checkvboxes)
 side = win.side_panel
 win.mode._edit_visibility()
@@ -471,6 +489,9 @@ page._cancel_button.click()
 assert not vis_tool.active
 print("visibility panel: ok")
 
+####################################################################################################
+##  AXES  >  Editing and re-picking points
+####################################################################################################
 # ================================================================ Select new (X point), with a real click
 win.mode._axis_tool.select_new_axis_point(AxisPoint.X)
 assert win.mode._axis_tool.picking and win.mode._axis_tool.near_point is None
@@ -486,6 +507,9 @@ QTest.keyClick(win, Qt.Key.Key_Escape)
 assert not win.mode._axis_tool.picking and win.doc.axes == a2
 print("select new: ok")
 
+####################################################################################################
+##  ELECTRICAL LIMITS  >  Commands and popup
+####################################################################################################
 # ================================================================ the electrical limits (Graph menu commands)
 items_before = len(win.scene.items())
 answers[:] = [[2.0, 150.0, 20.0, None]]  # one popup for the three limits (power, voltage, current) and the grid current
@@ -504,6 +528,9 @@ win.mode._remove_limit(POWER)
 assert CURRENT.value(win.doc) is None and POWER.value(win.doc) is None
 print("electrical limits: ok")
 
+####################################################################################################
+##  DISPLAY OF THE GRAPH'S ELEMENTS  >  Labels: data, backgrounds, border, menus
+####################################################################################################
 # Graph > Change all labels background: a submenu; every label gets the background (a rectangle behind its text)
 assert backgrounds(win) == 0  # transparent by default
 submenu = graph_items(win)[STR.LABELS_ALL_BACKGROUNDS].menu()
@@ -519,6 +546,9 @@ submenu.actions()[2].trigger()
 assert backgrounds(win) == 0
 
 
+####################################################################################################
+##  APPLICATION SHELL  >  Right-click menu routing
+####################################################################################################
 def global_of(win, x, y):
     """The screen position of the scene position (x, y)."""
     return global_point_of(win.view.viewport().mapToGlobal(win.view.mapFromScene(QPointF(x, y))))
@@ -549,6 +579,9 @@ win._show_context_menu(far_pos)
 assert menu_states[-1] == general_states(win)  # elsewhere: the general menu
 win.graph_labels._set_all_backgrounds(Background.TRANSPARENT)
 
+####################################################################################################
+##  APPLICATION SHELL  >  Real popups
+####################################################################################################
 # the real number popup: a value that is completely off the graph is warned about and can't be accepted
 seen = []
 
@@ -578,6 +611,9 @@ assert dialogs.ask_numbers(parent=win, title="t", fields=one_box, positive=True,
 assert seen == [(True, []), (False, ["That value is off the graph."])], seen
 print("number popup warning: ok")
 
+####################################################################################################
+##  DC LOAD LINE AND OPERATING POINT  >  Operating point: choosing and setting it
+####################################################################################################
 # the real operating point popup: editing one box grays out the others; a value the check refuses can't be accepted
 one_of_seen = []
 
@@ -628,6 +664,9 @@ assert one_of_seen[1:] == [(["0.7", "8", "-3"], [True, False, False], False),
                            (["0.6", "8", "-3"], [True, False, False], False)], one_of_seen
 print("operating point popup: ok")
 
+####################################################################################################
+##  APPLICATION SHELL  >  Real popups
+####################################################################################################
 # the number boxes take at most 3 significant figures: the fourth key does nothing, and nor does a letter
 from PySide6.QtTest import QTest  # noqa: E402
 
@@ -691,6 +730,9 @@ short_popup, _form = dialogs.new_popup(parent=win, title="t", note=STR.GRAPH_TYP
 assert not short_popup.findChildren(QLabel)[0].wordWrap(), "a short note is left on one line"
 print("popup notes: ok")
 
+####################################################################################################
+##  CALCULATED RESULTS  >  Distortion: command and popup
+####################################################################################################
 # the distortion test level popup: four boxes, the input's at the left and the output's at the right; editing one
 # fills the others
 from pcg.core.signal_level import LevelKind, LevelSide, SignalLevel  # noqa: E402
@@ -793,6 +835,9 @@ QTimer.singleShot(0, empty_start)
 assert ask_signal_level(parent=win, title="t", note="n", start=None, describe=describe_level) is None
 print("distortion level popup: ok")
 
+####################################################################################################
+##  APPLICATION SHELL  >  Real popups
+####################################################################################################
 # a number popup with an optional box: empty it counts as 0; the required boxes still need numbers
 drive_boxes(["2", "300", ""])
 three = [dialogs.NumberField("Ra:", ""),
@@ -803,11 +848,17 @@ drive_boxes(["2", "300", "0.5"])
 assert dialogs.ask_numbers(parent=win, title="t", fields=three, positive=True, note="n") == [2.0, 300.0, 0.5]
 print("optional box in a number popup: ok")
 
+####################################################################################################
+##  APPLICATION SHELL  >  Zoom and view
+####################################################################################################
 # the crosshair cursor used while picking is 127 pixels across
 cursor = win.view._crosshair_cursor().pixmap()
 assert round(cursor.width() / cursor.devicePixelRatio()) == 127, cursor.width()
 print("cursor: ok")
 
+####################################################################################################
+##  FILES AND DOCUMENTS  >  Writing: Save, Save As, template
+####################################################################################################
 # ================================================================ save the template, reopen it
 template_path = os.path.join(tmp, "t.pcg_tmpl")
 save_to[:] = [template_path]
@@ -834,6 +885,9 @@ assert STR.AXES_DEFINE not in items
 assert items[STR.LIMITS_EDIT].isEnabled() and items[STR.VISIBILITY_MENU].isEnabled()
 print("open template: ok")
 
+####################################################################################################
+##  DC LOAD LINE AND OPERATING POINT  >  DC load line: commands
+####################################################################################################
 # ================================================================ load line, save, reopen
 answers[:] = [[300.0, 2.0]]  # B+, then Ra
 draw_items = [a.text() for a in load_line_items(win2)[STR.MENU_DRAW_LOAD_LINE].menu().actions()]
@@ -866,6 +920,9 @@ far = global_point_of(win2.view.viewport().mapToGlobal(win2.view.mapFromScene(QP
 win2._show_context_menu(far)
 assert STR.LIMITS_EDIT in menus_seen[-1] and REMOVE_DC_LINE not in menus_seen[-1], menus_seen
 
+####################################################################################################
+##  DC LOAD LINE AND OPERATING POINT  >  Operating point: choosing and setting it
+####################################################################################################
 # choosing the operating point: the cross-hair pointer, a click puts the dot on the line, a readout in the corner
 assert operating_readout(win2) == [] and not circles(win2)
 assert readout_headings(win2)[-1] == STR.READOUT_HEADING_DC_LOAD_LINE  # (no operating point yet)
@@ -890,6 +947,10 @@ operating = line2.operating_point_plate_V
 assert operating is not None and abs(operating - 250) < 1.5 and abs(line2.current_at(operating) - 25) < 1.0, operating
 assert line2.spans(operating) and win2.doc.modified and circles(win2) == 1
 assert operating_readout(win2) == line2.readout_rows(operating)  # the data readout beside the graph
+
+####################################################################################################
+##  CALCULATED RESULTS  >  Readout
+####################################################################################################
 # every value has an info icon (a calculated one explains itself, the others say where they come from); a click opens it
 icons = readout_info_icons(win2.side_panel)
 assert {STR.READOUT_Ra, STR.READOUT_B_PLUS, STR.READOUT_Eb, STR.READOUT_Ib} <= set(icons), icons
@@ -940,6 +1001,10 @@ win2.mode._set_operating_point_by_parameters()  # (no grid tangents: nothing hap
 assert line2.operating_point_plate_V == operating
 win2.mode._load_lines._set_operating_point(220.0)
 assert line2.current_at(line2.operating_point_plate_V) == 40.0 and line2.operating_point_plate_V == 220.0
+
+####################################################################################################
+##  AC LOAD LINE  >  Commands
+####################################################################################################
 # the AC load line: needs the operating point, goes through it, locks it (it can't be moved or removed while the AC
 # load line is there), has a label and a readout group
 from pcg.core.ac_load import AcLoad  # noqa: E402
@@ -962,6 +1027,10 @@ win2.mode._load_lines._set_operating_point(100.0)
 assert line2.ac_load is not None and line2.operating_point_plate_V == 220.0, "locked"
 win2.mode._load_lines.remove_ac_load()
 assert load_line_items(win2)[STR.MENU_OPERATING_REMOVE].isEnabled(), "unlocked without the AC load line"
+
+####################################################################################################
+##  CALCULATED RESULTS  >  Readout
+####################################################################################################
 # moving the operating point changes the values in place: the same labels and icons stay (no flicker), and the
 # tables never ask for more width than the panel has
 panel = win2.side_panel
@@ -1030,6 +1099,9 @@ settle()
 # assert load_line_tag(win3).pos() == placed and not win3._label_drag.active
 # print("label drag: ok")
 
+####################################################################################################
+##  GRID TANGENTS  >  Marking: real panel and clicks
+####################################################################################################
 # the instructions section is sized for the longest hint when the grid tangent panel is not showing, and the panel is
 # not made until a session needs it
 side = win3.side_panel
@@ -1251,6 +1323,9 @@ assert STR.READOUT_HEADING_DC_LOAD_LINE not in readout_headings(win3)  # the lin
 assert win3.doc.load_line is None
 print("load line: ok")
 
+####################################################################################################
+##  DC LOAD LINE AND OPERATING POINT  >  DC load line: commands
+####################################################################################################
 # ================================================================ drawing from the Template mode, and closing
 answers[:] = [[3.0]]
 win.mode._draw_constant_current_load_line()  # drawing on a graph that was saved as a template: no question, same mode
@@ -1263,6 +1338,9 @@ with open(template_path, encoding="utf-8") as saved:
     assert json.load(saved)["load_line"] == win.doc.load_line.to_dict()
 print("draw after saving a template: ok")
 
+####################################################################################################
+##  FILES AND DOCUMENTS  >  Writing: Save, Save As, template
+####################################################################################################
 # Save after Save as Template writes an ordinary graph file (the template is only written on request)
 after_template = os.path.join(os.path.dirname(template_path), "after_template.pcg")
 template_text = open(template_path, encoding="utf-8").read()
@@ -1273,6 +1351,9 @@ with open(after_template, encoding="utf-8") as saved:
 assert open(template_path, encoding="utf-8").read() == template_text
 print("save after template: ok")
 
+####################################################################################################
+##  APPLICATION SHELL  >  Menu bar
+####################################################################################################
 # anything under way makes the other menus busy; Esc ends it
 win.mode._select_operating_point()
 assert win.mode.activity() is Activity.CHOOSING_OPERATING_POINT and win.mode.menu_state().busy
@@ -1282,6 +1363,9 @@ assert win.mode.handle_escape()
 assert win.mode.activity() is Activity.IDLE and not win.mode.menu_state().busy
 print("busy menus: ok")
 
+####################################################################################################
+##  AXES  >  Editing and re-picking points
+####################################################################################################
 # the axis points can't be changed while grid voltage tangents exist
 locked_notices = []
 modes.show_notice = lambda parent, title, message: locked_notices.append((title, message))
@@ -1293,6 +1377,9 @@ assert not win.mode._axis_tool.picking
 win.doc.load_line.grid_tangents = []
 print("axes locked by tangents: ok")
 
+####################################################################################################
+##  DISPLAY OF THE GRAPH'S ELEMENTS  >  Labels: the user's own
+####################################################################################################
 # a label of the user's own: the multi-line popup (answered here), drawn, edited, and deleted
 from PySide6.QtWidgets import QGraphicsSimpleTextItem as _Text, QInputDialog as _InputDialog  # noqa: E402
 
@@ -1317,6 +1404,9 @@ finally:
     _InputDialog.getMultiLineText = _real_multiline
 print("free label: ok")
 
+####################################################################################################
+##  APPLICATION SHELL  >  Title, unsaved changes, close
+####################################################################################################
 win5 = main_window.MainWindow()  # a pentode graph: the screen grid voltage under its type
 win5.show()
 open_image(win5, image_path, choice=1, screen="250")
@@ -1343,6 +1433,9 @@ assert win4.side_panel._hint.text() == STR.HINT_NO_FILE
 assert readout_groups(win4.side_panel) == []  # (no file: nothing)
 print("close: ok")
 
+####################################################################################################
+##  APPLICATION SHELL  >  Zoom and view
+####################################################################################################
 # menu zoom keeps a scene point still on the screen
 from PySide6.QtCore import QPointF as _QPointF
 

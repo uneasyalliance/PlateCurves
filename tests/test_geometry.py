@@ -33,6 +33,9 @@ def close(a, b, tol=1e-9):
     return abs(a - b) <= tol * max(1.0, abs(a), abs(b))
 
 
+####################################################################################################
+##  AXES  >  Calibration math and geometry
+####################################################################################################
 # ---------------------------------------------------------------- geometry helpers
 assert geometry.tick_values(a=0, b=400) == [0, 50, 100, 150, 200, 250, 300, 350, 400]
 assert geometry.tick_values(a=5, b=5) == []
@@ -77,6 +80,9 @@ except AssertionError:
     pass
 print("geometry: ok")
 
+####################################################################################################
+##  APPLICATION SHELL  >  Real popups
+####################################################################################################
 # entered numbers: at most 3 significant figures
 from pcg.core.geometry import _significant_digits, entered_number_allowed  # noqa: E402
 

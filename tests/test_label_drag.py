@@ -31,6 +31,9 @@ from pcg.core.document import Document
 from pcg.core.load_line_model import LoadLine
 
 
+####################################################################################################
+##  DISPLAY OF THE GRAPH'S ELEMENTS  >  Labels: dragging
+####################################################################################################
 class Rect:
     def __init__(self, left, top, width, height):
         self.l, self.t, self.w, self.h = left, top, width, height

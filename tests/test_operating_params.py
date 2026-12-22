@@ -26,6 +26,9 @@ from pcg.core.load_line_model import GridTangent, LoadLine
 from pcg.core.operating_params import Parameter, may_be_defined, plate_V_for, possible_plate_V_span, rk_too_small, value_range
 from pcg.calc.tube_calc import small_signal
 
+####################################################################################################
+##  DC LOAD LINE AND OPERATING POINT  >  Operating point: finding it from Rk, Ib or Ec
+####################################################################################################
 check = Checks()
 Rk, Ib, Ec = Parameter.CATHODE_RESISTOR, Parameter.PLATE_CURRENT, Parameter.GRID_VOLTAGE
 

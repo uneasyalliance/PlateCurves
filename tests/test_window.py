@@ -102,6 +102,9 @@ def make_window(mode_id=S.GRAPH, axes=cal, **doc_kw):
     return w
 
 
+####################################################################################################
+##  APPLICATION SHELL  >  Title, unsaved changes, close
+####################################################################################################
 # ================================================================ title and modified flag
 w = make_window(S.EMPTY, axes=None)
 w._update_title()
@@ -120,6 +123,9 @@ w.commit(message="hello")
 assert w.f.redraws and w.f.status[-1] == "hello" and w.doc.modified
 print("title: ok")
 
+####################################################################################################
+##  FILES AND DOCUMENTS  >  Writing: Save, Save As, template
+####################################################################################################
 # ================================================================ what can be saved
 for mode_id, axes, modified, can_as, can in [
     (S.EMPTY, None, True, False, False), (S.GRAPH, None, True, False, False),
@@ -127,6 +133,9 @@ for mode_id, axes, modified, can_as, can in [
     w = make_window(mode_id, axes, modified=modified)
     assert (w._can_save_as(), w._can_save()) == (can_as, can), (mode_id, axes, modified)  # (no load line needed)
 
+####################################################################################################
+##  FILES AND DOCUMENTS  >  Importing images
+####################################################################################################
 # ================================================================ opening an image
 img = os.path.join(tmp, "g.png")
 open(img, "wb").write(b"fakeimage")
@@ -183,6 +192,9 @@ w.open_recent(os.path.join(tmp, "gone.pcg"))
 assert MSGS[0][0] == STR.MENU_OPEN_RECENT and w.f.calls[-1] == ("forget", os.path.join(tmp, "gone.pcg"))
 print("open image: ok")
 
+####################################################################################################
+##  FILES AND DOCUMENTS  >  Reading templates and graphs
+####################################################################################################
 # ================================================================ opening saved files: titles
 real_load = mw.load_saved_document
 # a template starts an untitled graph; a graph file keeps its own name
@@ -226,6 +238,9 @@ mw.MainWindow.windows.clear()
 mw.load_saved_document = real_load
 print("open saved: ok")
 
+####################################################################################################
+##  FILES AND DOCUMENTS  >  Writing: Save, Save As, template
+####################################################################################################
 # ================================================================ saving
 w = make_window(S.GRAPH, title_name="g.png", image_path="/x", image_sha256="a", modified=True)
 dialog = {"path": None, "asked": []}
@@ -337,6 +352,9 @@ w3.save_as_template()  # cancelled: nothing changes
 assert w3.doc.file_paths["template"].endswith("t1.pcg_tmpl")
 print("save: ok")
 
+####################################################################################################
+##  APPLICATION SHELL  >  Title, unsaved changes, close
+####################################################################################################
 # ================================================================ unsaved changes
 w = make_window(S.GRAPH, modified=False)
 assert w._maybe_save() is True
@@ -403,6 +421,9 @@ w.closeEvent(event)
 assert (happened, event.result) == (["reset"], "accepted")
 print("close: ok")
 
+####################################################################################################
+##  CALCULATED RESULTS  >  Next-step hint
+####################################################################################################
 # ================================================================ the hint for what to do next
 w = make_window(S.EMPTY, axes=None)
 w._update_side_panel()
@@ -444,6 +465,9 @@ w._set_mode(S.GRAPH)  # entering the mode shows the hint (and the readout) of th
 assert w.f.hints[-1] == STR.HINT_AXES and w.f.readouts
 print("hint: ok")
 
+####################################################################################################
+##  ELECTRICAL LIMITS  >  Commands and popup
+####################################################################################################
 # ================================================================ electrical limits and visibility
 answers = [[12.5, None, None, None]]  # (power, voltage, current, grid current onset)
 modes.ask_optional_numbers = lambda **k: answers[0]
@@ -470,6 +494,9 @@ assert POWER.value(w.doc) is None and w.f.status == []
 print("electrical limits: ok")
 
 
+####################################################################################################
+##  APPLICATION SHELL  >  Right-click menu routing
+####################################################################################################
 # ================================================================ right-click menu
 class Menu:
     last = None
@@ -539,6 +566,9 @@ for at in ((200, 200), (60, 395)):  # nothing ever offers to remove the axes
     assert not any("emove axes" in i or "elete" in i for i in items), items
 print("context menu: ok")
 
+####################################################################################################
+##  AXES  >  Hover circle near a point
+####################################################################################################
 # ================================================================ pointer
 w = make_window(S.GRAPH, cal)
 w._menu_open = True  # the pointer "leaves" the view while a context menu is open: keep the circle
@@ -566,6 +596,9 @@ assert w.mode._voltage_current_tooltip_text(ImagePoint(300, 300)) is None
 assert make_window(S.GRAPH, axes=None).mode._voltage_current_tooltip_text(ImagePoint(50, 40)) is None  # no axes yet
 print("pointer: ok")
 
+####################################################################################################
+##  CALCULATED RESULTS  >  Warnings
+####################################################################################################
 # ================================================================ the side panel: data readout and instructions
 line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
 w = make_window(S.GRAPH, cal, load_line=line)
@@ -602,6 +635,9 @@ print("side panel: ok")
 print("ALL OK")
 
 
+####################################################################################################
+##  APPLICATION SHELL  >  Zoom and view
+####################################################################################################
 # ================================================================ menu zoom pivots on what the mode names
 w = make_window()
 zooms = []

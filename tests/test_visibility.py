@@ -59,6 +59,9 @@ def tangents_line():
     return line
 
 
+####################################################################################################
+##  DISPLAY OF THE GRAPH'S ELEMENTS  >  Visibility: model, file, redraw
+####################################################################################################
 # ---- the tree: everything is visible to begin with; what is not there is grayed out and does not count
 doc = Document(axes=replace(cal))
 model = VisibilityModel(doc)
@@ -178,6 +181,9 @@ field = STR.FILE_LOAD_LINE_FIELD.format(key="grid_tangents_visible")
 check(any(field in p for p in validate_document(data, GRAPH_FILE)),
       "not true or false: a problem")
 
+####################################################################################################
+##  DISPLAY OF THE GRAPH'S ELEMENTS  >  Visibility: popup
+####################################################################################################
 # ---- the rows of the panel: dependents are below what they depend on, indented
 doc = Document(axes=replace(cal), electrical_limits=limits(power=5.0), load_line=tangents_line())
 lines = [(r.node.text, r.depth) for r in rows(VisibilityModel(doc).tree)]

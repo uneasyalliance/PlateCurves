@@ -219,6 +219,9 @@ def ac_grid(h):
     return [(p.grid_V, round(p.plate_V, 3)) for p in h.doc.load_line.ac_load.grid_tangents]
 
 
+####################################################################################################
+##  AC LOAD LINE  >  AC grid tangents: data and file
+####################################################################################################
 # ---- the data: kept with the AC load, written only when there, read back
 ac = AcLoad(rl_kohm=2.0)
 plain = ac.to_dict()
@@ -281,6 +284,9 @@ check(any("not on the load line" in p for p in problems_of(tangents=[{**good[0],
 check(any("true or false" in p for p in problems_of(tangents=good, grid_labels_visible="no")), "a flag")
 check(any("finite" in p for p in problems_of(tangents=[{**good[0], "slope_mA_per_V": float("inf")}])), "infinite")
 
+####################################################################################################
+##  AC LOAD LINE  >  AC grid tangents: marking tool
+####################################################################################################
 # ---- marking on the AC line: the DC line, its tangents and labels are hidden while it runs
 answers[:] = [(0.0, False), (-2.0, False), (-4.0, False)]
 h = make(points=[(0.0, 100.0), (-2.0, 200.0)], operating=150.0, ac_points=[])
@@ -377,6 +383,9 @@ tool.remove_point(tan(tool, 0, kind=LoadLineKind.AC), kind=LoadLineKind.AC)
 check(ac_grid(h) == [] and h.doc.load_line.ac_load.grid_labels_visible, "the last one: labels back to the default")
 check(len(h.doc.load_line.grid_tangents) == 2, "the DC tangents were not touched")
 
+####################################################################################################
+##  AC LOAD LINE  >  AC grid tangents: menus and locks
+####################################################################################################
 # ---- the menus: right-click on the AC line and the Load Line menu
 h = make(points=[(0.0, 100.0), (-2.0, 200.0)], operating=150.0, ac_points=[])
 state = h.mode.menu_state()
@@ -408,6 +417,9 @@ check(len(asked) == asked_before and h.doc.load_line.ac_load.rl_kohm == 2.0, "no
 h.mode._remove_ac_load_line()
 check(h.doc.load_line.ac_load is None, "removing the AC load line takes its tangents with it")
 
+####################################################################################################
+##  GRID TANGENTS  >  Editing: grid voltage
+####################################################################################################
 # ---- editing a grid voltage (on either line): any number, a warning if the order breaks, calculations check the order
 from pcg.calc.tube_calc import small_signal  # noqa: E402
 from pcg.core import grid_rules  # noqa: E402

@@ -38,6 +38,9 @@ from pcg.core.filekinds import GRAPH_FILE, TEMPLATE_FILE  # noqa: E402
 
 assert "PySide6" not in sys.modules
 
+####################################################################################################
+##  ELECTRICAL LIMITS  >  Data and file
+####################################################################################################
 # ---------------------------------------------------------------- the table
 assert [limit.key for limit in ELECTRICAL_LIMITS] == ["power", "voltage", "current"]
 assert [limit.remove_text for limit in ELECTRICAL_LIMITS] == [
@@ -64,6 +67,9 @@ POWER.define(doc, 3.0)
 assert doc.electrical_limits["power"] == DefinedLimit(value=3.0, visibility=LabeledElementVisibility.SHOWN, label_settings=moved)
 print("table: ok")
 
+####################################################################################################
+##  ELECTRICAL LIMITS  >  Geometry, hit testing, off the graph
+####################################################################################################
 # ---------------------------------------------------------------- completely off the graph?
 a = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
 assert VOLTAGE.problem(a, 0.0) is None and VOLTAGE.problem(a, 400.0) is None and VOLTAGE.problem(a, 200.0) is None
@@ -89,6 +95,9 @@ negative = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px
 assert POWER.problem(negative, 5.0)  # no positive voltage on the plot
 print("off the graph: ok")
 
+####################################################################################################
+##  ELECTRICAL LIMITS  >  Data and file
+####################################################################################################
 # ---------------------------------------------------------------- files
 d = Document(
     image_path="g.png", image_sha256="x", graph_type=GraphType.TRIODE,

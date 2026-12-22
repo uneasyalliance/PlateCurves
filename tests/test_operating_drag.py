@@ -27,6 +27,9 @@ from pcg.core.aliases import ViewportPoint
 from helpers import Checks
 
 
+####################################################################################################
+##  DC LOAD LINE AND OPERATING POINT  >  Operating point: drag, drawing, file
+####################################################################################################
 class Timer:
     def __init__(self, callback):
         self.callback, self.running = callback, False

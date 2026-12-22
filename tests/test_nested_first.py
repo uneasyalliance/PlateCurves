@@ -25,6 +25,9 @@ import ast
 import glob
 import os
 
+####################################################################################################
+##  PROJECT CONVENTIONS  >  Package layers and nested definitions
+####################################################################################################
 here = os.path.dirname(os.path.abspath(__file__))
 root = os.path.dirname(here)
 DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)

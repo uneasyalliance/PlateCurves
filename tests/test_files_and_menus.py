@@ -59,6 +59,9 @@ def last_msg():
     return MSGS[-1] if MSGS else None
 
 
+####################################################################################################
+##  FILES AND DOCUMENTS  >  Importing images
+####################################################################################################
 # ================================================================ images
 assert files._read_image_file(png).width() == 100  # (the fake reader gives a 100 x 80 image)
 
@@ -91,6 +94,9 @@ assert files.load_image_document(parent=None, path=os.path.join(tmp, "none.png")
 assert last_msg()[0] == STR.IMPORT_FAILED_TITLE
 print("images: ok")
 
+####################################################################################################
+##  FILES AND DOCUMENTS  >  Writing: Save, Save As, template
+####################################################################################################
 # ================================================================ writing and the save dialog
 d = Document(image_path=png, image_sha256=file_sha256(png), graph_type=GraphType.TRIODE,
     axes=cal, electrical_limits=limits(power=3.0))
@@ -135,6 +141,9 @@ assert files.ask_save_path(parent=None, kind=TEMPLATE_FILE, default="") == out a
 print("write and save dialog: ok")
 
 
+####################################################################################################
+##  FILES AND DOCUMENTS  >  Reading templates and graphs
+####################################################################################################
 # ================================================================ reading templates and graphs
 def load(kind, data=None, path=None, text=None):
     path = path or os.path.join(tmp, "x" + kind.ext)
@@ -188,6 +197,9 @@ assert "/p/x.pcg_tmpl" in last_msg()[1]
 print("reading files: ok")
 
 
+####################################################################################################
+##  FILES AND DOCUMENTS  >  Paths and recent files
+####################################################################################################
 # ================================================================ recent files
 class Settings:
     store = {}
@@ -223,6 +235,9 @@ assert r.paths == [] and Settings.store["recentFiles"] == [] and len(changes) ==
 print("recent files: ok")
 
 
+####################################################################################################
+##  APPLICATION SHELL  >  Menu bar
+####################################################################################################
 # ================================================================ which menus are present, which items enabled
 class Act:
     def __init__(self): self.enabled, self.visible, self.checked, self.checkable = None, None, None, False

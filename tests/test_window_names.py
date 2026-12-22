@@ -22,6 +22,9 @@
 import helpers  # noqa: F401  (the path)
 from pcg.presentation.window_names import window_item_texts
 
+####################################################################################################
+##  APPLICATION SHELL  >  Windows and start-up
+####################################################################################################
 assert window_item_texts([]) == []
 assert window_item_texts(["a", "b"]) == ["a", "b"]
 assert window_item_texts(["a", "a", "b", "a"]) == ["a", "a (2)", "b", "a (3)"]

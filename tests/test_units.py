@@ -26,6 +26,9 @@ from pcg.core.document import Document
 from pcg.presentation.graph_data import graph_data_groups, readout_info
 from pcg.core.load_line_model import GridTangent, LoadLine
 
+####################################################################################################
+##  PROJECT CONVENTIONS  >  Units
+####################################################################################################
 check = Checks()
 V, MA, KOHM, W, GM = STR.UNIT_VOLT, STR.UNIT_MILLIAMP, STR.UNIT_KILOHM, STR.UNIT_WATT, STR.UNIT_mA_PER_V
 

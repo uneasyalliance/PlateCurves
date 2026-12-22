@@ -70,6 +70,9 @@ def made_up(xs, a1=-10.0, a2=0.5, a3=0.0, a4=0.0):
     return DynamicLine(tangents=tangents, current_at=lambda plate_V: 1.0, end_V=None, rk_kohm=0.0)
 
 
+####################################################################################################
+##  CALCULATED RESULTS  >  Distortion: calculation
+####################################################################################################
 # ---- three points: a parabola, H2 only
 dyn = made_up([4, 0, -4])
 curve = _transfer(dyn, 150.0)
@@ -160,6 +163,9 @@ gain_rk = abs(estimate(with_rk, plate, ONSET, level_in).distortion.gain)
 gain_plain = abs(estimate(without, plate, ONSET, level_in).distortion.gain)
 check(gain_rk < gain_plain, f"Rk lowers the gain ({gain_rk} < {gain_plain})")
 
+####################################################################################################
+##  CALCULATED RESULTS  >  Distortion: texts
+####################################################################################################
 # ---- the texts
 check(STR.percent(0.0052) == "0.52 %" and STR.percent(0.123) == "12 %" and STR.percent(0) == "0 %", "percent")
 check(STR.percent(0.00001) == "0.001 %" and STR.percent(0.5) == "50 %", "percent, small and large")
@@ -266,6 +272,9 @@ check(idle_hint(hint_doc, image_open=True) == STR.HINT_LOAD_LINE, "once it is se
 check(idle_hint(Document(axes=cal, load_line=line_with([4, -4])), image_open=True) == STR.HINT_LOAD_LINE,
       "two tangents: the usual hint")
 
+####################################################################################################
+##  CALCULATED RESULTS  >  Distortion: command and popup
+####################################################################################################
 # ---- the file
 saved = Document(axes=cal, graph_type=GraphType.TRIODE, image_path="x.png", image_sha256="0" * 64)
 check("distortion_level" not in saved.to_dict(GRAPH_FILE), "not written unless set")
@@ -340,6 +349,9 @@ host.status.clear()
 host.mode._set_distortion_level()
 check(not host.status, "no level again: no change message")
 
+####################################################################################################
+##  CALCULATED RESULTS  >  Distortion: calculation
+####################################################################################################
 # RI#3: a fit through points with the same input voltage twice has no single answer
 check(distortion._fit([1.0, 1.0, 2.0], [0.0, 1.0, 2.0], 2) is None, "a singular fit gives no answer")
 

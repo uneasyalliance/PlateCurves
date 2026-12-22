@@ -44,6 +44,9 @@ level = AC(origin_x_px=50, origin_y_px=400, angle_deg=0, x_len_px=300, y_len_px=
 tilted = AC(origin_x_px=50, origin_y_px=400, angle_deg=3.8, x_len_px=300.67, y_len_px=337.9, x0_V=0, y0_mA=0,
         x1_V=300, y1_mA=100)
 
+####################################################################################################
+##  FILES AND DOCUMENTS  >  Format and validation
+####################################################################################################
 # ---------------------------------------------------------------- the document and its file format
 T, G = TEMPLATE_FILE, GRAPH_FILE
 assert [kind_for_path(p).key for p in ("a.PCG_TMPL", "x/b.pcg", "c.jpg", "d.png", "e")] == [
@@ -121,6 +124,9 @@ assert ends == ((0.0, 125.0), (250.0, 0.0)), ends
 ends = LoadLine.constant_current(current_mA=5.0).data_ends(level)
 assert ends == ((0.0, 5.0), (300.0, 5.0)), ends
 
+####################################################################################################
+##  DISPLAY OF THE GRAPH'S ELEMENTS  >  Visibility: model, file, redraw
+####################################################################################################
 # the three settings are independent, and written only when false
 for flags in ((True, True, True), (False, True, True), (True, False, False), (False, False, True)):
     three = replace(level, lines_visible=flags[0], numbers_visible=flags[1], titles_visible=flags[2])
@@ -135,6 +141,9 @@ assert not Document().axes_hidden() and not Document(axes=level).axes_hidden()
 assert not Document(axes=replace(level, lines_visible=False)).axes_hidden()  # (the numbers and titles are still shown)
 assert Document(axes=replace(level, lines_visible=False, numbers_visible=False, titles_visible=False)).axes_hidden()
 
+####################################################################################################
+##  DISPLAY OF THE GRAPH'S ELEMENTS  >  Labels: data, backgrounds, border, menus
+####################################################################################################
 # one background for every label
 every = Document(axes=level, electrical_limits=limits(power=2.0, current=5.0, hidden=("current",)),
                  load_line=LoadLine.constant_current(current_mA=3.0))
@@ -147,6 +156,9 @@ assert every.set_label_backgrounds(Background.OPAQUE) is False  # already
 assert Document().set_label_backgrounds(Background.OPAQUE) is False  # no labels at all
 assert Document().set_label_backgrounds(Background.TRANSPARENT) is False
 
+####################################################################################################
+##  DC LOAD LINE AND OPERATING POINT  >  Operating point: drag, drawing, file
+####################################################################################################
 # the operating point (just its plate voltage) is saved with the load line, only in graph files, and must be on the line
 res = LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0)
 res.operating_point_plate_V = 150.0
@@ -192,6 +204,9 @@ for bad in (0.0, -1.0, "x", float("inf")):
 saved["load_line"] = {"kind": "current", "current_mA": 5.0, "rk_kohm": 0.5}
 assert STR.FILE_RK_RESISTOR_ONLY in validate_document(saved, G)
 
+####################################################################################################
+##  DISPLAY OF THE GRAPH'S ELEMENTS  >  Labels: data, backgrounds, border, menus
+####################################################################################################
 # the load line's label: shown or hidden, moved, backgrounds
 res.label_visible, res.label_settings = False, LabelSettings(offset=ImageVector(-8.0, 3.5), background=Background.TRANSLUCENT)
 assert res.to_dict()["label"] == {"visible": False, "dx_px": -8.0, "dy_px": 3.5, "background": "translucent"}
@@ -215,6 +230,9 @@ for where, junk, word in (
     problems = validate_document(bad, G)
     assert len(problems) == 1 and word in problems[0] and (where in problems[0] or "label" in problems[0]), problems
 
+####################################################################################################
+##  DC LOAD LINE AND OPERATING POINT  >  DC load line: model and file
+####################################################################################################
 # a load line with no useful part inside the plot is an error (a constant current line along an edge too)
 off = json.loads(json.dumps(graph.to_dict(G)))
 assert validate_document(off, G) == []
@@ -253,6 +271,9 @@ assert not LoadLine.resistor(ra_kohm=1.0, b_plus_V=0.2).is_visible(level)  # a s
 with_graph_type = mini(T.format)
 
 
+####################################################################################################
+##  FILES AND DOCUMENTS  >  Format and validation
+####################################################################################################
 # the screen grid voltage: a pentode needs a positive number; a triode has none (null is read as none)
 def screen_problems(d):
     return [p for p in validate_document(d, T) if "screen_grid_V" in p]

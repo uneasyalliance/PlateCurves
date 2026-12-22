@@ -89,6 +89,9 @@ def make_host(mode_id=S.GRAPH, axes=cal, axes_visible=True, **doc_kw):
     return h
 
 
+####################################################################################################
+##  APPLICATION SHELL  >  Modes and what is allowed
+####################################################################################################
 # ---------------------------------------------------------------- what each mode allows
 assert [type(mode_for(s, make_host(s))).__name__ for s in S] == ["EmptyMode", "GraphMode"]
 for mode_id, can_save_as in [(S.EMPTY, False), (S.GRAPH, True)]:
@@ -109,6 +112,9 @@ for name in ("_axis_tool", "_load_lines", "_grid_tool"):
 make_host(S.GRAPH, axes=None)  # (no axes is a normal state now)
 print("tools: ok")
 
+####################################################################################################
+##  APPLICATION SHELL  >  Menu bar
+####################################################################################################
 # ---------------------------------------------------------------- the menu bar
 ALL = ("file", "graph", "load_line", "view", "help")
 NO_LOAD_LINE = ("file", "graph", "view", "help")  # no axes: nothing to draw on yet
@@ -170,6 +176,9 @@ h.graph_labels._set_all_backgrounds(Background.OPAQUE)  # no axes: no labels
 assert h.committed == []
 assert not any(e and e.items for e in make_host(S.GRAPH, axes=None).mode.graph_menu_entries())  # (no submenu)
 
+####################################################################################################
+##  APPLICATION SHELL  >  Title, unsaved changes, close
+####################################################################################################
 # ---------------------------------------------------------------- the title of a changed fresh image
 h = make_host(title_name="g.png")
 h.mode.document_modified()
@@ -182,6 +191,9 @@ h.mode.document_modified()
 assert h.doc.title_name == "g.pcg"
 print("titles: ok")
 
+####################################################################################################
+##  APPLICATION SHELL  >  Modes and what is allowed
+####################################################################################################
 # ---------------------------------------------------------------- Esc, leaving, and the pointer
 h = make_host()
 assert h.mode.axes_forced() is False
@@ -231,6 +243,9 @@ assert make_host(S.GRAPH, axes=None).mode.hover(ImagePoint(50, 40)) is None  # n
 print("pointer: ok")
 
 
+####################################################################################################
+##  APPLICATION SHELL  >  Right-click menu routing
+####################################################################################################
 # ---------------------------------------------------------------- the right-click menu entries
 FAR = (400.0, 400.0)  # a viewport position away from everything on the graph (outside the plot rectangle)
 INSIDE = (30.0, 55.0)  # inside the plot rectangle, away from its edges and from everything drawn
@@ -315,6 +330,9 @@ assert h.redraws == [] and make_host(S.GRAPH).mode.load_line_highlighted() is Fa
 print("context menu: ok")
 
 
+####################################################################################################
+##  DISPLAY OF THE GRAPH'S ELEMENTS  >  Labels: data, backgrounds, border, menus
+####################################################################################################
 # ---------------------------------------------------------------- label menus, limit menus, graph data
 def labeled(mode_id=S.GRAPH, **kw):
     h = make_host(mode_id, **kw)
@@ -385,6 +403,9 @@ assert shown == [(Section.DC, FAR)], shown
 entries[0].items[2].slot()  # (transparent already: nothing)
 assert h.committed == []
 
+####################################################################################################
+##  ELECTRICAL LIMITS  >  Commands and popup
+####################################################################################################
 # limit curves and lines: the pointer on one gets its menu, after the labels, axis points, load line and axes
 volts_line = cal.to_image(DataPoint(x=200, y=0))  # the max voltage line is vertical here
 h = labeled(electrical_limits=limits(voltage=200.0, current=50.0))
@@ -417,6 +438,9 @@ power_curve = cal.to_image(DataPoint(x=200, y=1000.0 * 5.0 / 200))  # the max po
 h = labeled(electrical_limits=limits(power=5.0))
 assert texts(h.mode.context_menu_entries((power_curve[0], power_curve[1] + 2)))[0] == limit_text("remove", "power")
 
+####################################################################################################
+##  APPLICATION SHELL  >  Right-click menu routing
+####################################################################################################
 # the axes: on an axis line or outside the plot rectangle (shown or not), above the limits and below the load lines
 AXES_MENU = [STR.VISIBILITY_MENU, STR.LABEL_ADD, STR.LABELS_ALL_BACKGROUNDS]
 h = labeled(electrical_limits=limits(voltage=200.0), axes_visible=False)
@@ -431,6 +455,9 @@ assert texts(h.mode.context_menu_entries((cal.origin_x_px + 20, cal.to_image(Dat
 print("label menus: ok")
 
 
+####################################################################################################
+##  APPLICATION SHELL  >  Modes and what is allowed
+####################################################################################################
 # ---------------------------------------------------------------- one tool at a time
 line_tool_calls = []
 
@@ -495,6 +522,9 @@ assert calls == ["define"]
 print("one activity at a time: ok")
 
 
+####################################################################################################
+##  ELECTRICAL LIMITS  >  Commands and popup
+####################################################################################################
 # ---------------------------------------------------------------- commands
 def edit(reply, mode_id=S.GRAPH, anyway=True, grid_current=None, **kw):
     """Run "Electrical limits..." with the popup answered by `reply` (one value or None per limit, then the grid current
@@ -609,6 +639,10 @@ for limit in ELECTRICAL_LIMITS:  # the Empty mode ignores every command
     e = make_host(S.EMPTY).mode
     e._remove_limit(limit)
 print("commands: ok")
+
+####################################################################################################
+##  GRID TANGENTS  >  DC tangents locked by the AC load line
+####################################################################################################
 # ---- an AC load on a line with a cathode resistor locks the DC grid tangents (they give its operating point)
 
 

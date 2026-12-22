@@ -30,6 +30,9 @@ import sys
 
 from helpers import Checks
 
+####################################################################################################
+##  PROJECT CONVENTIONS  >  Package layers and nested definitions
+####################################################################################################
 check = Checks()
 root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pcg")
 # (RI#39: strings, the wording, imports only itself, and no Qt, like the three below it; every package may use it)

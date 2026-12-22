@@ -31,6 +31,9 @@ from helpers import Checks
 from pcg import strings as STR
 from pcg.strings import domain, general, help as help_text
 
+####################################################################################################
+##  PROJECT CONVENTIONS  >  Wording
+####################################################################################################
 check = Checks()
 modules = {"general": general, "domain": domain, "help": help_text}
 

@@ -32,6 +32,9 @@ from pcg.core.document import Document
 from pcg.core.file_validation import validate_document
 from pcg.core.filekinds import GRAPH_FILE, TEMPLATE_FILE
 
+####################################################################################################
+##  FILES AND DOCUMENTS  >  Paths and recent files
+####################################################################################################
 check = Checks()
 program = os.path.join(dp.APP_DIR, "plate_curve_grapher.py")
 check(os.path.isfile(program), "APP_DIR is the folder of plate_curve_grapher.py")

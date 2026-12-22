@@ -53,6 +53,9 @@ def near(a, b, tolerance=1e-9):
     return a is not None and abs(a - b) <= tolerance * max(1.0, abs(b))
 
 
+####################################################################################################
+##  AC LOAD LINE  >  Line numbers and file
+####################################################################################################
 # ---- Rac: Ra || RL, plus Rk if it is not bypassed; RL alone without Ra
 check(near(plate_load_kohm(20.0, 20.0), 10.0) and near(plate_load_kohm(None, 33.0), 33.0), "plate load")
 check(near(rac_kohm(20.0, 0.0, AcLoad(rl_kohm=20.0)), 10.0), "Ra || RL")
@@ -153,6 +156,9 @@ rk_data = json.loads(json.dumps(Document(image_path="/x.png", image_sha256="ab",
                                          load_line=ac_line(rk=1.0)).to_dict(GRAPH_FILE)))
 check(validate_document(rk_data, GRAPH_FILE) == [], "a line with Rk calculates its own point: allowed")
 
+####################################################################################################
+##  AC LOAD LINE  >  Label, visibility rows, readout
+####################################################################################################
 # ---- the label
 doc = Document(axes=cal, load_line=ac_line())
 moved = LabelSettings(offset=ImageVector(5.0, 6.0))
@@ -211,6 +217,9 @@ const_doc = Document(axes=cal, load_line=const)
 const.operating_point_plate_V = 100.0
 check("RL" in readout_info(const_doc)[STR.READOUT_AC_RAC].split("\n")[-2], "constant current: Rac = RL")
 
+####################################################################################################
+##  AC LOAD LINE  >  Commands
+####################################################################################################
 # ---- the commands, with a fake host
 S = ModeId
 

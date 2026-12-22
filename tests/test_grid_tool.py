@@ -202,6 +202,9 @@ def grid(h):
     return [(p.grid_V, round(p.plate_V, 3)) for p in h.doc.load_line.grid_tangents]
 
 
+####################################################################################################
+##  GRID TANGENTS  >  Marking: start and clicks
+####################################################################################################
 # ---- marking: start
 h = make(points=[(0.0, 80.0)], labels_shown=True)
 tool = h.mode._grid_tool
@@ -257,6 +260,9 @@ check(len(asked) == n + 1 and len(grid(h)) == 3, "a cancelled popup drops the cl
 click(h, -999.0)  # off the line? it snaps to the nearest end of the line: far left, left of the last point
 check(len(asked) == n + 1, "nothing asked for a click left of the points")
 
+####################################################################################################
+##  GRID TANGENTS  >  Marking: Done, Enter, close, warnings
+####################################################################################################
 # ---- Done by the popup button
 answers[:] = [(-5.0, True)]
 click(h, 280.0)
@@ -371,6 +377,9 @@ check(second is not None and second is not first and not second.adjusted and sec
       "a new session starts unturned")
 h.mode.reset()
 
+####################################################################################################
+##  GRID TANGENTS  >  Editing: remove and move
+####################################################################################################
 # ---- moving a point
 base = [(0.0, 100.0), (-2.0, 150.0), (-4.0, 200.0)]
 h = make(points=base)
@@ -435,6 +444,9 @@ check(len(grid(h)) == 1 and len(h.committed) == committed and h.mode._grid_tool.
 h.mode._grid_tool.remove_point(tan(h.mode._grid_tool, 0))
 check(grid(h) == [] and h.doc.load_line.grid_labels_visible is True, "none left: back to the default (shown)")
 
+####################################################################################################
+##  GRID TANGENTS  >  Gauge: pointer and view
+####################################################################################################
 # ---- a new tangent: the view slides to put the first guess in the middle (at its zoom)
 h = make()
 h.mode._mark_grid_tangents()
@@ -463,6 +475,9 @@ check(h.mode.gauge_wheel(1.0, True) is True and abs(tool.gauge().theta - (before
       "Shift: ten notches")
 tool.cancel()
 
+####################################################################################################
+##  GRID TANGENTS  >  Drawing, hit testing, right-click
+####################################################################################################
 # ---- the tangents are drawn and hit along their slope
 h = make(points=[(0.0, 100.0)])
 tool = h.mode._grid_tool
@@ -484,6 +499,9 @@ check(hit_index(tool.nearest_point(ViewportPoint(x + ux * reach, y + uy * reach)
 check(tool.nearest_point(ViewportPoint(x - uy * 20, y + ux * 20)) is None, "20 px to the side: not on it")
 check(tool.nearest_point(ViewportPoint(x + ux * (half + 10), y + uy * (half + 10))) is None, "past its end")
 
+####################################################################################################
+##  GRID TANGENTS  >  Gauge: pointer and view
+####################################################################################################
 # ---- the tangent gauge: the center follows the pointer; nothing is drawn unless a crossing is being picked
 h = make(points=base)
 tool = h.mode._grid_tool
@@ -547,6 +565,9 @@ n = len(warnings)
 h.panels[0].on_done()
 check(len(warnings) == n and h.mode._grid_tool.session is None, "with one tangent, no question")
 
+####################################################################################################
+##  GRID TANGENTS  >  Editing: add
+####################################################################################################
 # ---- adding a point: a session of one click with the gauge, then the popup
 h = make(points=base)
 tool = h.mode._grid_tool
@@ -610,6 +631,9 @@ h.mode._grid_tool.start_add(ViewportPoint(*at(125.0)))
 check(kind_of(h.mode._grid_tool) is gt.AddingSession, "(the tool itself does not need other points)")
 h.mode._grid_tool.reset()
 
+####################################################################################################
+##  GRID TANGENTS  >  Drawing, hit testing, right-click
+####################################################################################################
 # ---- ticks and the operating point: who gets the right-click
 operating = 150.0
 h = make(points=base, operating=operating)
@@ -643,6 +667,9 @@ h.doc.load_line = None
 check(tool.nearest_point(ViewportPoint(*at(150.0))) is None, "no load line")
 
 
+####################################################################################################
+##  GRID TANGENTS  >  Gauge: turning and sliding
+####################################################################################################
 # ---- the tangent gauge: turning it, sliding it, and the slope stored with a crossing
 def start():
     h = make(points=[])
@@ -729,6 +756,9 @@ tool.step(StepKind.SLIDE, -1, True)
 x2, y2 = tool._center_in_viewport()
 check(abs(math.hypot(x2 - x1, y2 - y1) - 10 * gt.STEP_PIXELS) < 1e-6 and x2 < x1, "Shift: ten steps, to the left")
 
+####################################################################################################
+##  GRID TANGENTS  >  Gauge: pointer and view
+####################################################################################################
 # the mouse: a press pins the gauge on the line (and a drag slides it), plain movement does nothing, the wheel turns it
 # about the pin, and a click does not accept
 h, tool = start()
@@ -786,6 +816,9 @@ check(len(grid(h)) == n and notices[-1][1] == STR.GRID_TOO_CLOSE and len(notices
 slide_to(h, 120.0)
 check(tool.position_problem() == STR.GRID_RIGHT_OF_LAST, "left of the last")
 
+####################################################################################################
+##  GRID TANGENTS  >  Editing: remove and move
+####################################################################################################
 # the panel goes with the points: Accept in a move or an add is off the same way
 h = make(points=base)
 tool = h.mode._grid_tool
@@ -797,12 +830,18 @@ slide_to(h, 220.0)
 check(tool.position_problem() == STR.GRID_BETWEEN_NEIGHBOURS, "beyond the neighbour")
 tool.cancel()
 
+####################################################################################################
+##  GRID TANGENTS  >  Gauge: pointer and view
+####################################################################################################
 # the wheel and a drag are not ours when nothing is being picked
 h = make(points=base)
 check(h.mode.gauge_wheel(1.0) is False, "idle: no wheel")
 h.mode.on_drag(ImagePoint(*at(200.0)))
 check(h.mode._grid_tool.session is None, "idle: no drag")
 
+####################################################################################################
+##  GRID TANGENTS  >  Gauge: turning and sliding
+####################################################################################################
 # moving a crossing: it starts at its tangent, and has to be turned again
 h = make(points=base)
 h.doc.load_line.grid_tangents[1] = replace(h.doc.load_line.grid_tangents[1], slope_mA_per_V=0.4)
@@ -827,6 +866,9 @@ check(abs(tool.gauge().theta - gg.theta_of(cal, 0.25)) < 1e-9, "each starts at i
 tool.cancel()
 
 
+####################################################################################################
+##  GRID TANGENTS  >  Accept anyway
+####################################################################################################
 # ---- Accept anyway: the angle is stored as it is (at right angles to the load line if never turned)
 h, tool = start()
 answers[:] = [(-1.0, False)]
@@ -852,6 +894,9 @@ h.mode.handle_enter(finish=True)
 check(len(warnings) == shown and len(notices) == popups and tool.session is None,
       "Done: no popups (and with one point, it ends the session)")
 
+####################################################################################################
+##  GRID TANGENTS  >  Marking: gauge, Esc ladder, Cancel
+####################################################################################################
 # ---- marking: the gauge's look, Done placing an adjusted gauge, the Esc ladder, Cancel
 h = make(points=[(0.0, 80.0)])
 tool = h.mode._grid_tool
@@ -998,6 +1043,9 @@ h.panels[0].on_done()
 check(kind_of(tool) is gt.MarkingSession and len(grid(h)) == 2 and slid(h),
       "Continue adding: marking goes on, the view slides to the next place")
 
+####################################################################################################
+##  GRID TANGENTS  >  Gauge: pointer and view
+####################################################################################################
 # ---- the guess for each later pin: GAP_SHRINK times the last gap (plate curves bunch up toward the right)
 h = make(points=[])
 tool = h.mode._grid_tool
@@ -1011,6 +1059,9 @@ check(len(grid(h)) == 2, "two tangents placed")
 check(abs(tool.session.center - (150.0 + 50.0 * gt.GAP_SHRINK)) < 1e-6 and gt.GAP_SHRINK < 1.0, f"the guess {tool.session.center}")
 tool.cancel()
 
+####################################################################################################
+##  GRID TANGENTS  >  Marking: session types and panel
+####################################################################################################
 # each kind of session has its own panel setup, and only marking shows Done
 setups = {cls: cls.panel_setup for cls in (gt.MarkingSession, gt.AddingSession, gt.AdjustingSession)}
 check(len(set(setups.values())) == 3, "the three kinds of session have their own panel setups")

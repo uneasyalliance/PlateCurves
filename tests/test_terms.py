@@ -32,6 +32,9 @@ from pcg import strings as STR
 from pcg.core import data_paths
 from pcg.strings import terms
 
+####################################################################################################
+##  PROJECT CONVENTIONS  >  Terms and user guide
+####################################################################################################
 check = Checks()
 STRINGS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pcg", "strings")
 PRODUCT_NAMES = ("Plate Curve Grapher", "Plate Curve Graph", "Plate Graph Template")  # (they keep their words)

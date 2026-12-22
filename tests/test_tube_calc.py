@@ -58,6 +58,9 @@ def near(a, b, tolerance=1e-9):
     return a is not None and abs(a - b) <= tolerance * max(1.0, abs(b))
 
 
+####################################################################################################
+##  CALCULATED RESULTS  >  Small-signal values: values
+####################################################################################################
 # Ra = 20 k, B+ = 300 V: the curves cross at 126.67 V (Ec = -2) and 153.33 V (Ec = -4)
 line = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
 line.grid_tangents = [
@@ -119,6 +122,9 @@ check(STR.gain(-32.5) == "-32.5 (30.2 dB)" and STR.gain(0.5) == "0.5 (-6.02 dB)"
 check(STR.gain(0.0) == "0", "no decibels for no gain")
 check(STR.curves_between(-4.0, -6.0) == "-4 V, -6 V", "the curves")
 
+####################################################################################################
+##  CALCULATED RESULTS  >  Small-signal values: rows and explanations
+####################################################################################################
 # the readout: the group after the operating point, only when the operating point is between two tangents
 line.operating_point_plate_V = 140.0
 groups = groups_of(Document(axes=cal, load_line=line))

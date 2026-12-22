@@ -238,6 +238,10 @@ imported. New or substantially extended test scripts keep going after a failed c
 failure (file, line, message) and carries on, stops reporting after 20 failures, prints a count, and exits non-zero at
 the end. (Older scripts still stop at their first failed `assert`.)
 
+Each test script (`tests/test_*.py`, `tests_qt/test_real_qt.py`) labels its sections with a banner, a line of `#` above
+and below `##  <CATEGORY>  >  <subcategory>`, so `grep -rn '^##  GRID TANGENTS' tests tests_qt` finds every test of
+one category. New tests go under a fitting banner, or get one.
+
 ## Detail docs (read the one for the area you are changing; update it in the same change)
 - `.claude/docs/terms.md`: the terms (anode / plate, tube / valve and the symbols): the roles and choices, the fixed symbols, the tokens, the settings file `config/terms.conf`.
 - `.claude/docs/architecture.md`: the layer rules between the packages (checked by `tests/test_layers.py`).

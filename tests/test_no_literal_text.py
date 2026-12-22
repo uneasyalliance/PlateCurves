@@ -25,6 +25,9 @@ import os
 
 from helpers import Checks
 
+####################################################################################################
+##  PROJECT CONVENTIONS  >  Wording
+####################################################################################################
 check = Checks()
 root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pcg")
 

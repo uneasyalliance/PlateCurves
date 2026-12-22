@@ -27,6 +27,9 @@ from helpers import Checks
 from pcg import strings as STR
 from pcg.presentation.help_text import HelpHeading, HelpRow, keyboard_help_rows, mouse_help_rows
 
+####################################################################################################
+##  APPLICATION SHELL  >  Help and About
+####################################################################################################
 check = Checks()
 mac, windows, other = mouse_help_rows("darwin"), mouse_help_rows("win32"), mouse_help_rows("linux")
 for rows in (mac, windows, other):

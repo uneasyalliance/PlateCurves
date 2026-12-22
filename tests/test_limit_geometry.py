@@ -33,6 +33,9 @@ from pcg.calc.limit_geometry import limit_segments, nearest_limit, on_axes
 
 cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
 
+####################################################################################################
+##  ELECTRICAL LIMITS  >  Geometry, hit testing, off the graph
+####################################################################################################
 # ---------------------------------------------------------------- where the limits are
 x_lo, y_lo, x_hi, y_hi = (cal.data_rect().left, cal.data_rect().top, cal.data_rect().right,
                           cal.data_rect().bottom)
@@ -83,6 +86,9 @@ zoomed = lambda point: ViewportPoint(x=2 * point.x, y=2 * point.y)  # the tolera
 assert nearest_limit(doc, zoomed, ViewportPoint(2 * v_x + 4, 40.0), 5.0) is VOLTAGE
 assert nearest_limit(doc, zoomed, ViewportPoint(2 * v_x + 7, 40.0), 5.0) is None
 
+####################################################################################################
+##  AXES  >  Calibration math and geometry
+####################################################################################################
 # ---------------------------------------------------------------- the axes under a pointer
 ox, oy = cal.origin_x_px, cal.origin_y_px
 ex, ey = cal.x_end()

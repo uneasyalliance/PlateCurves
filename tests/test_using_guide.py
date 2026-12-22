@@ -28,6 +28,9 @@ from pcg.core import data_paths
 from pcg.presentation.help_text import heading_slug, using_guide
 from pcg.strings import terms
 
+####################################################################################################
+##  PROJECT CONVENTIONS  >  Terms and user guide
+####################################################################################################
 check = Checks()
 TOKEN = re.compile(r"\{\w+\}")
 guide_path = data_paths.HELP_PATH

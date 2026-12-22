@@ -146,6 +146,9 @@ def drawn(method, doc, *args):
     return list(scene.log)
 
 
+####################################################################################################
+##  AXES  >  Drawing axes and ticks
+####################################################################################################
 for label, cal in [("level", level), ("tilted", tilted), ("rotated", rotated), ("mirrored", mirrored)]:
     doc = Document(axes=cal)
     log = drawn(r._draw_axes, doc, True, True, True)
@@ -225,6 +228,9 @@ assert colors[STR.AXIS_X_UNITS] is ov.TEXT_LABEL_COLOR and colors[STR.AXIS_Y_UNI
 assert colors["100"] is ov.AXIS_COLOR if "100" in colors else True
 print("axis lines, numbers and titles separately: ok")
 
+####################################################################################################
+##  ELECTRICAL LIMITS  >  Drawing
+####################################################################################################
 # the power curve label sits at the last visible point
 labels = []
 dashes = []
@@ -253,6 +259,9 @@ drawn(r._draw_current_line, Document(axes=level, electrical_limits=limits(curren
 assert dashes == stroke * 2, dashes
 ov.dashed_cosmetic_pen = real_dashed
 
+####################################################################################################
+##  DC LOAD LINE AND OPERATING POINT  >  DC load line: drawing and glow
+####################################################################################################
 # while the pointer is on the load line a glow of translucent lines is drawn under it
 pens = []
 real_pen = ov.cosmetic_pen
@@ -313,6 +322,9 @@ ov.cosmetic_pen = real_pen
 print("load line highlight: ok")
 
 
+####################################################################################################
+##  DC LOAD LINE AND OPERATING POINT  >  Operating point: drag, drawing, file
+####################################################################################################
 # the operating point: one dot, at the preview while one is given (instead of at the operating point)
 def dots(doc, preview=None):
     scene.log.clear()
@@ -349,6 +361,9 @@ ov.cosmetic_pen = real_pen
 r._load_line_highlighted = False
 print("operating point dot: ok")
 
+####################################################################################################
+##  ELECTRICAL LIMITS  >  Drawing
+####################################################################################################
 # the max voltage and max current lines: drawn clipped to the plot, labeled, and skipped when off the plot
 for label, cal in [("level", level), ("tilted", tilted), ("rotated", rotated), ("mirrored", mirrored)]:
     x_lo, y_lo, x_hi, y_hi = (cal.data_rect().left, cal.data_rect().top, cal.data_rect().right,
@@ -366,6 +381,9 @@ for label, cal in [("level", level), ("tilted", tilted), ("rotated", rotated), (
 print("limit lines: ok")
 
 
+####################################################################################################
+##  DISPLAY OF THE GRAPH'S ELEMENTS  >  Visibility: model, file, redraw
+####################################################################################################
 # ---------------------------------------------------------------- redraw: what is drawn when
 def count_axes(doc, forced):
     scene.log.clear()
@@ -401,6 +419,9 @@ r.clear()
 assert r._items == []
 print("redraw: ok")
 
+####################################################################################################
+##  DISPLAY OF THE GRAPH'S ELEMENTS  >  Labels: drawing and hit testing
+####################################################################################################
 # ---------------------------------------------------------------- labels: offsets, backgrounds, visibility
 from pcg.core.display import Background, LabelSettings, LabeledElementVisibility
 
@@ -529,6 +550,9 @@ texts_drawn(doc)
 assert r._graph_labels.drawn_label(voltage) is None  # not drawn
 print("label hit test: ok")
 
+####################################################################################################
+##  DISPLAY OF THE GRAPH'S ELEMENTS  >  Labels: the user's own
+####################################################################################################
 # the user's own labels: drawn where they were put (moved by their offset), found by the pointer
 from pcg.core.free_label import FreeLabel  # noqa: E402
 
@@ -544,6 +568,9 @@ drawn_one = r._graph_labels.drawn_label(second)
 assert drawn_one.default == (200.0, 90.0) and drawn_one.item.pos == (207.0, 93.0)
 print("free labels: ok")
 
+####################################################################################################
+##  GRID TANGENTS  >  Drawing, hit testing, right-click
+####################################################################################################
 # grid voltage tangents and labels, and the operating dot (drawn while they are marked too)
 from pcg.calc.gauge_geometry import Gauge
 from pcg.calc.grid_geometry import tangent_direction, tangent_length
@@ -677,6 +704,10 @@ assert [o.transform.calls for o in outlines] == [t.transform.calls for t in text
 flat.grid_tangents = []
 flat.operating_point_plate_V = None
 print("interpolated tangent: ok")
+
+####################################################################################################
+##  DISPLAY OF THE GRAPH'S ELEMENTS  >  Labels: drawing and hit testing
+####################################################################################################
 # the load line label starts lifted off the line, clear of any grid tangent and label marked later; it never moves
 # by itself afterwards (a drag adds an offset)
 tag = "Ra = 2 k\u03a9"
@@ -712,6 +743,10 @@ assert texts_drawn(doc)[tag] == dragged
 line.label_visible, line.label_settings = True, LabelSettings()
 line.grid_tangents = []
 print("load line label lifted: ok")
+
+####################################################################################################
+##  DC LOAD LINE AND OPERATING POINT  >  DC load line: drawing and glow
+####################################################################################################
 # what of the load line is drawn (the visibility dialog): a label only with the item it belongs to
 line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0)
 line.grid_tangents = [

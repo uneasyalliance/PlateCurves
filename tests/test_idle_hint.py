@@ -28,6 +28,9 @@ from pcg.core.document import Document
 from pcg.presentation.idle_hint import idle_hint
 from pcg.core.load_line_model import GridTangent, LoadLine
 
+####################################################################################################
+##  CALCULATED RESULTS  >  Next-step hint
+####################################################################################################
 check = Checks()
 cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
 line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)

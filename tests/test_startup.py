@@ -35,6 +35,9 @@ from pcg.core.filekinds import IMAGE_FILE
 from pcg.core.graph_type import GraphType
 from pcg.core.mode_id import ModeId
 
+####################################################################################################
+##  APPLICATION SHELL  >  Windows and start-up
+####################################################################################################
 mw.MainWindow._set_default_window = lambda self: None  # needs a real screen
 w = mw.MainWindow()
 assert w._mode_id == ModeId.EMPTY and w._overlay._scene is w.scene and w._recent.paths == []

@@ -76,6 +76,9 @@ def ac_line(grids, rl=20.0, bypassed=True, plate_V=150.0):
     return line
 
 
+####################################################################################################
+##  CALCULATED RESULTS  >  Swing limits: calculation
+####################################################################################################
 # ---- the grid voltage along the line, between the tangents
 line = dc_line([0, -2, -4, -6, -8, -10, -15])
 dyn = dynamic_line(line)
@@ -163,6 +166,9 @@ check(maximum_swing_plate_V(all_above, ONSET) is None, "no swing: the ends meet"
 swing_there = swing_limits(dyn, maximum_swing_plate_V(dyn, ONSET), ONSET)
 check(near(swing_there.up_V, swing_there.down_V), "equal swing both ways")
 
+####################################################################################################
+##  CALCULATED RESULTS  >  Swing limits: texts
+####################################################################################################
 # ---- the readout
 doc = Document(axes=cal, load_line=dc_line([0, -2, -4, -6, -8, -10, -15], plate_V=500 / 3))
 groups = {heading: dict(rows) for heading, rows in graph_data_groups(doc)}
@@ -223,6 +229,9 @@ check(nl_rows[STR.READOUT_AC_RL] == STR.READOUT_AC_NO_LOAD and nl_rows[STR.READO
 check(readout_info(nl_doc)[STR.READOUT_AC_RL] == STR.READOUT_INFO_AC_NO_LOAD, "its explanation")
 check("Ra" in readout_info(nl_doc)[STR.READOUT_AC_RAC].split("\n")[-2], "Rac = Ra")
 
+####################################################################################################
+##  CALCULATED RESULTS  >  Swing limits: commands and file
+####################################################################################################
 # ---- the files: the grid current onset, and no load
 saved = Document(axes=cal, graph_type=GraphType.TRIODE, image_path="x.png", image_sha256="0" * 64)
 check("grid_current_V" not in saved.to_dict(GRAPH_FILE), "not written unless entered")
@@ -322,6 +331,9 @@ refusing = make_host(load_line=dc_line([0, -2, -4, -6, -8, -10, -15]))
 refusing.mode._set_operating_point_for_maximum_swing()
 check(refusing.doc.load_line.operating_point_plate_V is not None, "set")
 
+####################################################################################################
+##  CALCULATED RESULTS  >  Swing limits: calculation
+####################################################################################################
 # ---- an Rk that is not bypassed: swings are relative to ground (the next stage's circuit ground)
 # On the ideal triode (mu = 20, rp = 10 k) with Ra = 20 k and Rk = 2 k every gain is the degenerated one,
 # -mu Ra / (rp + Ra + (mu + 1) Rk) = -400 / 72, and the swing at the output is the plate swing times Ra / (Ra + Rk).

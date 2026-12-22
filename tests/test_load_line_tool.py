@@ -79,6 +79,9 @@ def make_host(mode_id=S.GRAPH, axes=cal, **doc_kw):
     return h
 
 
+####################################################################################################
+##  DC LOAD LINE AND OPERATING POINT  >  DC load line: commands
+####################################################################################################
 # ---------------------------------------------------------------- the tool
 h = make_host()
 tool = llt.LoadLineTool(h)
@@ -141,6 +144,9 @@ assert h.status == []
 print("load lines through the modes: ok")
 
 
+####################################################################################################
+##  DC LOAD LINE AND OPERATING POINT  >  Operating point: right-click menus and locking
+####################################################################################################
 # ---------------------------------------------------------------- the operating point
 def operating_host(line):
     """A graph mode host with a load line. On this graph (0-400 V, 0-100 mA, drawn from (10, 70) to (90, 5) on
@@ -292,6 +298,9 @@ n = len(h.status)
 mode._remove_operating_point()  # none to remove
 assert len(h.status) == n
 
+####################################################################################################
+##  DC LOAD LINE AND OPERATING POINT  >  Operating point: choosing and setting it
+####################################################################################################
 # by parameters: needs 2 grid tangents; one of Rk, Ib, Ec
 asked = []
 llt.ask_one_of = lambda **k: asked.append(k) or OneOfAnswer(box=1, value=40.0)
@@ -334,6 +343,9 @@ pointer(h2, 40, 30)
 h2.mode.on_click(ImagePoint(40, 30))
 assert h2.doc.load_line.current_at(5.0) == 5.0 and 0 <= h2.doc.load_line.operating_point_plate_V <= 400
 
+####################################################################################################
+##  DC LOAD LINE AND OPERATING POINT  >  DC load line: commands
+####################################################################################################
 # while the point is picked the mode refuses to delete the line (RI#10: as the menu does); the tool itself, deleting
 # the line, ends picking and takes the point away
 mode._select_operating_point()
@@ -360,6 +372,9 @@ h.mode.reset()  # leaving the mode or clearing the scene while picking
 assert not h.mode._load_lines.picking and h.picking_calls[-1] == (False, False)
 print("operating point: ok")
 
+####################################################################################################
+##  DC LOAD LINE AND OPERATING POINT  >  Operating point: choosing and setting it
+####################################################################################################
 # placing the operating point where it is not between two grid voltage tangents: a notice (the point is placed)
 notices = []
 llt.show_notice = lambda **k: notices.append(k)
@@ -412,6 +427,9 @@ tool.finish_drag()  # not moved: nothing is committed
 assert len(h.status) == n and line.operating_point_plate_V == 170.0
 print("operating point: grid voltage below zero, dragging: ok")
 
+####################################################################################################
+##  DC LOAD LINE AND OPERATING POINT  >  Operating point: cathode resistor line
+####################################################################################################
 # ---------------------------------------------------------------- a cathode resistor
 # the geometry: the line runs from (0 V, B+/(Ra + Rk)) to (B+, 0 mA)
 rk_line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0, rk_kohm=0.5)

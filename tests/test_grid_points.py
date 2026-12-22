@@ -52,6 +52,9 @@ def point(grid_V, plate_V):
 
 points = [point(0.0, 50.0), point(-2.0, 100.0), point(-4.0, 150.0)]
 
+####################################################################################################
+##  GRID TANGENTS  >  Rules, data, file
+####################################################################################################
 # ---- rules: where a point goes, and what it may be
 check(rules.insert_index(points, 10.0) == 0 and rules.insert_index(points, 120.0) == 2, "insert_index")
 check(rules.insert_index(points, 400.0) == 3 and rules.insert_index([], 5.0) == 0, "insert_index ends")
@@ -105,6 +108,9 @@ check(rules.plate_order_problem([points[1], points[0]]) is not None, "plate volt
 check(rules.grid_order_problem([points[0], replace(points[1], grid_V=0.0)]) is not None, "grid voltages must decrease")
 check(rules.plate_order_problem([points[0], replace(points[1], plate_V=50.0)]) is not None, "same place")
 
+####################################################################################################
+##  GRID TANGENTS  >  Gauge: math
+####################################################################################################
 # ---- geometry: which end of a tangent is up, and how the label is turned
 # (an axes frame with equal scales and no tilt: 1 mA per V on the screen is 45 degrees, y pointing down)
 square = AC(origin_x_px=0, origin_y_px=100, angle_deg=0, x_len_px=100, y_len_px=100, x0_V=0, y0_mA=0, x1_V=100,
@@ -122,6 +128,9 @@ for slope, outward, tilt, ends in (
 
 check(geometry.tangent_length(1000.0) == 80.0 and geometry.tangent_length(450) == 36.0, "8% of the image height")
 
+####################################################################################################
+##  GRID TANGENTS  >  Rules, data, file
+####################################################################################################
 # ---- data: saved and read back
 line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
 check("grid_tangents" not in line.to_dict() and "grid_labels_visible" not in line.to_dict(), "no points, nothing")
@@ -196,6 +205,9 @@ check(problems_after(lambda l: l["grid_tangents"][1].update(grid_V=1.0)) == [], 
 check(has(problems_after(lambda l: l["grid_tangents"].reverse()), "plate voltages must increase"), "reversed")
 check(has(problems_after(lambda l: l["grid_tangents"].append(dict(l["grid_tangents"][2]))), "increase"), "same place")
 
+####################################################################################################
+##  GRID TANGENTS  >  Editing: remove and move
+####################################################################################################
 # ---- the commands: remove the points
 status = []
 host = types.SimpleNamespace(
@@ -214,6 +226,9 @@ host.doc.load_line = None
 tool.remove_grid_tangents()  # no load line: nothing happens
 check(len(status) == 1, "no load line, no commands")
 
+####################################################################################################
+##  GRID TANGENTS  >  Rules, data, file
+####################################################################################################
 # ---------------------------------------------------------------- the tangents are by plate voltage; their grid order
 ordered_line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
 ordered_line.grid_tangents = [point(-2.0, 60.0), point(-4.0, 100.0), point(-6.0, 140.0)]

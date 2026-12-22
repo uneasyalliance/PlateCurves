@@ -25,6 +25,9 @@ import qt_stubs  # noqa: F401
 import pcg.ui.main_window as mw
 import pcg.ui.menus as menus
 
+####################################################################################################
+##  APPLICATION SHELL  >  Windows and start-up
+####################################################################################################
 check = Checks()
 
 mw.MainWindow._set_default_window = lambda self: None  # needs a real screen

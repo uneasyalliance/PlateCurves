@@ -28,6 +28,9 @@ import pcg.calc.gauge_geometry as gg
 from pcg.core.aliases import DataPoint, ImageVector, ViewportSize
 from pcg.core.axis_calibration import AxisCalibration as AC
 
+####################################################################################################
+##  GRID TANGENTS  >  Gauge: math
+####################################################################################################
 check = Checks()
 CALIBRATIONS = {
     "level": AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400,

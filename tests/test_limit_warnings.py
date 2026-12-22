@@ -36,6 +36,9 @@ from pcg.presentation.graph_data import (
     readout_warnings,
     warning_summary)
 
+####################################################################################################
+##  CALCULATED RESULTS  >  Warnings
+####################################################################################################
 check = Checks()
 cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
 ONSET_TEXT = STR.volts(-1.0)  # (the default onset)

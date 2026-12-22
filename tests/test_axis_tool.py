@@ -92,6 +92,9 @@ def reset(axes=None, visible=True):
     MSGS.clear()
 
 
+####################################################################################################
+##  AXES  >  Defining axes by clicking
+####################################################################################################
 # ================================================================ defining the axes
 def click(step, x, y, value):
     global answer
@@ -199,6 +202,9 @@ tool.start_define()
 assert not tool.picking
 print("define axes: ok")
 
+####################################################################################################
+##  AXES  >  Editing and re-picking points
+####################################################################################################
 # ================================================================ Edit (the definition popup, filled in)
 del tool.items.marker, tool.items.drop, tool.popup_anchor, tool._define._show_expected_point
 markers = []
@@ -365,6 +371,9 @@ assert tool._define._picked_origin is None and tool._define._picked_x_axis is No
 assert tool._select_new._cross is None and tool._select_new._guide is None
 print("select new position: ok")
 
+####################################################################################################
+##  AXES  >  Hover circle near a point
+####################################################################################################
 # ================================================================ the circle near an axis point
 del tool.items.marker, tool.items.drop
 made, dropped = [], []

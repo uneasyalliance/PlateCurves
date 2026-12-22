@@ -26,6 +26,9 @@ from qt_stubs import PF  # noqa: F401  (also installs the fake PySide6)
 import pcg.ui.view_animation as va
 
 
+####################################################################################################
+##  APPLICATION SHELL  >  Zoom and view
+####################################################################################################
 class FakeSignal:
     def __init__(self):
         self.slots = []
