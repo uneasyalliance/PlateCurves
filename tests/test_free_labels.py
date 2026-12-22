@@ -26,20 +26,18 @@ from dataclasses import replace
 
 from qt_stubs import FakeImage  # noqa: F401  (installs the fake PySide6)
 
-from helpers import Checks
+from helpers import Checks, label_of
 
 import pcg.ui.tools.modes as modes
 from pcg.core.aliases import ImagePoint, ViewportPoint
 from pcg.core.graph_type import GraphType
 from pcg import strings as STR
-from pcg.core import labels
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.display import Background, LabelAdjustment, Placement
 from pcg.core.document import Document
 from pcg.core.file_validation import validate_document
 from pcg.core.filekinds import GRAPH_FILE, TEMPLATE_FILE
 from pcg.core.free_label import FreeLabel
-from pcg.core.labels import free_label
 from pcg.core.mode_id import ModeId
 from pcg.ui.tools.modes import mode_for
 
@@ -85,17 +83,13 @@ check(problems(labels=[{"text": "a", "x_px": 1, "y_px": float("inf")}]) == [STR.
 check(len(problems(labels=[{"text": "a", "x_px": 1, "y_px": 2, "background": "pink"}])) == 1, "unknown background")
 check(len(problems(labels=[{"text": "a", "x_px": 1, "y_px": 2, "dx_px": "no"}])) >= 1, "dx not a number")
 
-# ---- the label references
+# ---- its adjustment, as the drag and the menu hold it
 two = doc.free_labels[1]
-ref = free_label(two)
-check(ref.free is two and labels.LOAD_LINE_LABEL.free is None, "free or not")
-check(ref == free_label(two) and free_label(one) != free_label(copy), "a reference means one label, not its contents")
-check(labels.placement(doc, free_label(one)) == moved, "its placement")
-labels.set_background(doc, ref, Background.OPAQUE)
-check(doc.free_labels[1].adjustment.placement.background is Background.OPAQUE and doc.free_labels[1].x_px == 1.0, "background set")
-labels.set_placement(doc, ref, Placement(dx_px=9.0, dy_px=1.0))
-check(doc.free_labels[1].adjustment.placement.dx_px == 9.0, "placement set (a drag)")
-check(ref.free is two and one.adjustment.placement == moved, "the reference still means it; the other label is as it was")
+held = two.adjustment
+check(held is doc.label_adjustments()[-1] and doc.label_adjustments()[-2] is one.adjustment, "listed with the others")
+held.placement = Placement(dx_px=9.0, dy_px=1.0)
+check(doc.free_labels[1].adjustment.placement.dx_px == 9.0 and doc.free_labels[1].x_px == 1.0, "placement set (a drag)")
+check(one.adjustment.placement == moved and two is not one, "the other label is as it was")
 
 # every label gets the same background, the free ones too
 check(doc.set_label_backgrounds(Background.TRANSLUCENT) is True, "changed")
@@ -138,7 +132,7 @@ check([label.to_dict() for label in h.doc.free_labels] ==
       h.committed == [None], f"added at the click: {h.doc.free_labels}")
 check(asked[-1] == (STR.LABEL_NAME_FREE, STR.LABEL_TEXT_PROMPT, ""), "the popup")
 
-h.label_under = free_label(h.doc.free_labels[0])
+h.label_under = label_of(h.doc.free_labels[0].adjustment)
 entries = h.mode.context_menu_entries((200.0, 100.0))
 check([e.text if e else None for e in entries] == [STR.LABEL_EDIT_TEXT, STR.LABEL_REMOVE, STR.LABEL_BACKGROUND,
                                               STR.LABEL_BORDER],

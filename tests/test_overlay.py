@@ -223,8 +223,7 @@ dashes = []
 real_dashed = ov.dashed_cosmetic_pen
 ov.dashed_cosmetic_pen = lambda color, width, dash=None: dashes.append((color, width, dash)) or real_dashed(
     color=color, width=width, dash=dash)
-r._overlay_label = lambda text, color, position, placement=None, ref=None: labels.append(
-    (text, position(BR()), color))
+r._draw_label = lambda label, angle=None: labels.append((label.text, label.place(BR()), label.color))
 drawn(r._draw_power_curve, Document(axes=level, limits=limits(power=5.0)), 5.0)
 assert labels and labels[0][0] == "5 W max", labels
 # the limits are thin dashed light brown lines, and their tags the same color, two thirds of the usual text height
@@ -239,7 +238,7 @@ assert labels[0][2] is ov.LIMIT_COLOR
 side = min(r.image.width(), r.image.height())
 assert r._font_px() == max(ov.LABEL_SIZE_LEAST, int(side * ov.LABEL_SIZE_FRACTION * ov.LABEL_SIZE_SCALE)), r._font_px()
 assert not hasattr(r, "_limit_font_px") and not hasattr(r, "_font")
-del r._overlay_label
+del r._draw_label
 dashes.clear()
 drawn(r._draw_voltage_line, Document(axes=level, limits=limits(voltage=100.0)), 100.0)
 drawn(r._draw_current_line, Document(axes=level, limits=limits(current=5.0)), 5.0)
@@ -348,14 +347,14 @@ for label, cal in [("level", level), ("tilted", tilted), ("rotated", rotated), (
                               cal.data_rect().bottom)
     mid_v, mid_ma = (x_lo + x_hi) / 2, (y_lo + y_hi) / 2
     labels.clear()
-    r._overlay_label = lambda text, color, position, placement=None, ref=None: labels.append(text)
+    r._draw_label = lambda label, angle=None: labels.append(label.text)
     assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_voltage_line, Document(axes=cal), mid_v)), label
     assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_current_line, Document(axes=cal), mid_ma)), label
     assert labels == [tag_v(mid_v), tag_ma(mid_ma)], (label, labels)
     labels.clear()
     assert drawn(r._draw_voltage_line, Document(axes=cal), x_hi + 1) == []  # axes changed after it was set
     assert drawn(r._draw_current_line, Document(axes=cal), y_lo - 1) == [] and labels == []
-    del r._overlay_label
+    del r._draw_label
 print("limit lines: ok")
 
 
@@ -482,58 +481,60 @@ assert reading not in texts_drawn(doc) and not any(t.startswith("Vp") for t in t
 print("labels: ok")
 
 # finding the label under a scene position (for the right-click menu)
-from pcg.core.labels import LOAD_LINE_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL, limit_label  # noqa: E402
 
 line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0)
 line.operating_point_plate_V = 200.0
 doc = Document(axes=level, limits=limits(power=5.0, voltage=100.0, current=20.0), load_line=line)
 positions = texts_drawn(doc)
 by_text = {
-    tag_w(5): limit_label("power"), tag_v(100): limit_label("voltage"), tag_ma(20): limit_label("current"),
-    "Ra = 2 k\u03a9": LOAD_LINE_LABEL, STR.AXIS_X_UNITS: X_TITLE_LABEL,
-    STR.AXIS_Y_UNITS: Y_TITLE_LABEL}
+    tag_w(5): doc.limits["power"].display.adjustment, tag_v(100): doc.limits["voltage"].display.adjustment,
+    tag_ma(20): doc.limits["current"].display.adjustment, "Ra = 2 k\u03a9": line.label.adjustment,
+    STR.AXIS_X_UNITS: doc.axes.x_title_adjustment, STR.AXIS_Y_UNITS: doc.axes.y_title_adjustment}
 assert set(by_text) <= set(positions), set(by_text) - set(positions)
-for drawn_text, ref in by_text.items():
+for drawn_text, adjustment in by_text.items():
     x, y = positions[drawn_text]
-    assert r.label_at((x + 5, y + 4)) == ref, (drawn_text, r.label_at((x + 5, y + 4)))  # inside the text
+    found = r.label_at((x + 5, y + 4))  # inside the text
+    assert found.adjustment is adjustment and found.text == drawn_text, (drawn_text, found)
 assert [t for t in positions if t not in by_text]  # (the tick values are drawn too, but are not labels)
 assert r.label_at((-500.0, -500.0)) is None
 x, y = positions[tag_v(100)]
-assert r.label_at((x + 5, y + 40)) not in (limit_label("voltage"),)  # well below its text
+below = r.label_at((x + 5, y + 40))  # well below its text
+assert below is None or below.text != tag_v(100)
 # labels that are not drawn can't be found: hidden ones, and none after the scene is forgotten
-doc.limits["power"] = DefinedLimit(5.0, ElementDisplay(Visibility.LABEL_HIDDEN))
+power = doc.limits["power"].display.adjustment
+doc.limits["power"] = DefinedLimit(5.0, ElementDisplay(Visibility.LABEL_HIDDEN, power))
 texts_drawn(doc)
-assert limit_label("power") not in [ref for ref, item, default in r._labels]
+assert r.drawn_label(power) is None
 r.forget()
 assert r._labels == [] and r.label_at(positions[tag_v(100)]) is None
-doc.limits["power"] = DefinedLimit(5.0, ElementDisplay(Visibility.SHOWN))
-doc.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(adjustment=LabelAdjustment(Placement(dx_px=7.0, dy_px=3.0))))  # moved
+doc.limits["power"] = DefinedLimit(5.0, ElementDisplay(Visibility.SHOWN, power))
+voltage = LabelAdjustment(Placement(dx_px=7.0, dy_px=3.0))  # moved
+doc.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(adjustment=voltage))
 positions = texts_drawn(doc)
-item, default = r.label_geometry(limit_label("voltage"))  # the unmoved place, to compute an offset from
+drawn_one = r.drawn_label(voltage)  # the unmoved place, to compute an offset from
+item, default = drawn_one.item, drawn_one.default
 assert item.text == tag_v(100) and item.pos == positions[tag_v(100)]
 assert (round(default[0] + 7.0, 2), round(default[1] + 3.0, 2)) == item.pos
-assert r.label_geometry(limit_label("current")) is not None
-assert r.label_geometry(limit_label("power")) is not None
-item, default = r.label_geometry(X_TITLE_LABEL)
-assert item.text == STR.AXIS_X_UNITS
+assert r.drawn_label(doc.limits["current"].display.adjustment) is not None
+assert r.drawn_label(power) is not None
+assert r.drawn_label(doc.axes.x_title_adjustment).item.text == STR.AXIS_X_UNITS
 doc.limits.pop("voltage")
 texts_drawn(doc)
-assert r.label_geometry(limit_label("voltage")) is None  # not drawn
+assert r.drawn_label(voltage) is None  # not drawn
 print("label hit test: ok")
 
 # the user's own labels: drawn where they were put (moved by their offset), found by the pointer
 from pcg.core.free_label import FreeLabel  # noqa: E402
-from pcg.core.labels import free_label  # noqa: E402
 
 doc = Document(axes=level, free_labels=[FreeLabel(text="Class A", x_px=150.0, y_px=60.0),
-                                         FreeLabel(text="B", x_px=200.0, y_px=90.0, adjustment=LabelAdjustment(Placement(dx_px=7.0,
-                                                 dy_px=3.0)))])
+                                         FreeLabel(text="B", x_px=200.0, y_px=90.0,
+                                                 adjustment=LabelAdjustment(Placement(dx_px=7.0, dy_px=3.0)))])
 positions = texts_drawn(doc)
 assert positions["Class A"] == (150.0, 60.0) and positions["B"] == (207.0, 93.0), positions
-first, second = (free_label(label) for label in doc.free_labels)
-assert r.label_at((155.0, 64.0)) == first and r.label_at((210.0, 96.0)) == second
-item, default = r.label_geometry(second)
-assert default == (200.0, 90.0) and item.pos == (207.0, 93.0)
+first, second = (label.adjustment for label in doc.free_labels)
+assert r.label_at((155.0, 64.0)).adjustment is first and r.label_at((210.0, 96.0)).adjustment is second
+drawn_one = r.drawn_label(second)
+assert drawn_one.default == (200.0, 90.0) and drawn_one.item.pos == (207.0, 93.0)
 print("free labels: ok")
 
 # grid voltage tangents and labels, and the operating dot (drawn while they are marked too)

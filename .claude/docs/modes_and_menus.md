@@ -90,7 +90,7 @@
 - Right click anywhere on the image; the first match wins (`GraphMode.context_menu_entries`):
   1. the **operating point** (`LoadLineTool.on_operating_point`: within `OPERATING_HIT_PIXELS` of the dot; with the dot
      hidden it is still a hit while the DC line is shown and an AC load line exists and is shown): the combined menu below;
-  2. a **label** (`OverlayRenderer.label_at`, which uses the `LabelRef` recorded for each label drawn);
+  2. a **label** (`OverlayRenderer.label_at`, which gives the `Label` that was drawn there);
   3. a **grid tangent tick** (see `.claude/docs/grid_tangents.md`);
   4. an **axis point** (`NEAR_RADIUS`): "Edit <point>", "Select new <point>", a separator and "Visibility..." (Axes);
   5. a **load line**: `LoadLineTool.lines_at`: a line counts when the pointer is within `NEAR_LINE_PIXELS` (5 screen
@@ -136,15 +136,14 @@
     nothing) and a label of the user's own (`free_label.FreeLabel`, `Document.free_labels`) at the click. Such a label is
     not attached to anything: its place is image pixels, it has the usual placement (drag, background) and is never
     hidden. Its menu: "Edit label text..." (`edit_label_text`), "Remove label" (`delete_label`, no question), "Label
-    background" and "Border"; `LabelKind.FREE`, with the label itself in `LabelRef.free` (`labels.free_label`). Drawn near
+    background" and "Border". The menu finds the `FreeLabel` as the one whose `adjustment` is the label's. Drawn near
     black (`TEXT_LABEL_COLOR`, which the axis titles use too) in the usual label size; included in "Change all labels
     background". A free label's menu has no "Visibility...".
   - Label menu: the submenu "Label background" (Opaque / Translucent / Transparent, current one checked) and the
-    checkable "Border" (off by default; a thin black border around the label, `toggle_label_border`, `labels.border` /
-    `set_border`); then, except for free labels, a separator and "Visibility..." for the label's group
-    (`GraphMode._label_section`: an axis title gives Axes, a limit label Electrical limits, the DC load line's label DC,
-    the AC load line's label AC). Command `set_label_background`; `labels.py` reads and changes any label's display data by
-    `LabelRef` (`LabelKind` LIMIT / LOAD_LINE / AC_LOAD_LINE / X_TITLE / Y_TITLE / FREE) so the modes need no per-kind code.
+    checkable "Border" (off by default; a thin black border around the label, `toggle_label_border`); then, except for free labels, a separator and "Visibility..." for the label's group
+    (`Label.group`: an axis title gives Axes, a limit label Electrical limits, the DC load line's label DC, the AC load
+    line's label AC; a free label has none). Command `set_label_background`; the menu commands change the label's
+    `LabelAdjustment`, so the modes need no per-kind code.
   - Graph > "Change all labels background" is a submenu (Opaque / Translucent / Transparent; `slot` is None for such a
     `MenuEntry`, `add_entries` makes the submenu); it is in the general menu and the axes menu too and present when axes
     exist. `Document.set_label_backgrounds` changes every placement; no change = no edit.

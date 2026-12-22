@@ -1,5 +1,5 @@
 #
-#  test_labels.py
+#  test_limit_geometry.py
 #  Copyright (C) John Fetkovich 2026
 #
 #  This file is part of Plate Curve Grapher.
@@ -18,46 +18,20 @@
 #  along with Plate Curve Grapher. If not, see <http://www.gnu.org/licenses/>.
 #
 
-"""Tests of the label references (pcg/core/labels.py) and of finding the limit curve or line under a pointer
+"""Tests of where the limits are and of finding the limit curve or line under a pointer
 (pcg/calc/limit_geometry.py). No Qt."""
-import copy
 import sys
 from dataclasses import replace
 
 from helpers import limits
 from pcg.core.aliases import DataPoint, ImagePoint, ViewportPoint
 from pcg.core.axis_calibration import AxisCalibration as AC
-from pcg.core.display import Background, ElementDisplay, LabelDisplay, Placement, Visibility
+from pcg.core.display import ElementDisplay, Visibility
 from pcg.core.document import Document
 from pcg.core.electrical_limits import CURRENT, POWER, VOLTAGE, DefinedLimit
-from pcg.core.labels import (
-    LOAD_LINE_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL, LabelKind, LabelRef, limit_label, placement,
-    set_background, set_placement)
 from pcg.calc.limit_geometry import limit_segments, nearest_limit, on_axes
-from pcg.core.load_line_model import LoadLine
 
 cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
-
-# ---------------------------------------------------------------- which label is meant
-assert LabelRef(kind=LabelKind.LIMIT, key="power") == limit_label("power") != limit_label("current")
-
-# ---------------------------------------------------------------- reading and changing a label's display data
-moved = Placement(dx_px=3.0, dy_px=-2.0, background=Background.TRANSLUCENT)
-for ref in (limit_label("current"), LOAD_LINE_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL):
-    doc = Document(axes=copy.deepcopy(cal), limits=limits(current=5.0), load_line=LoadLine.constant_current(current_mA=5.0))
-    assert placement(doc, ref) == Placement()
-    set_placement(doc, ref, moved)
-    assert placement(doc, ref) == moved, ref
-    set_background(doc, ref, Background.OPAQUE)
-    assert placement(doc, ref) == Placement(3.0, -2.0, Background.OPAQUE), ref
-doc = Document(axes=copy.deepcopy(cal), limits=limits(current=5.0), load_line=LoadLine.constant_current(current_mA=5.0))
-set_placement(doc, X_TITLE_LABEL, moved)  # only that label changes
-assert doc.axes.y_title_adjustment.placement == Placement() and doc.load_line.label == LabelDisplay()
-nothing = Document()  # a label of something that isn't there: nothing happens
-for ref in (limit_label("power"), LOAD_LINE_LABEL, X_TITLE_LABEL):
-    set_placement(nothing, ref, moved)
-    assert placement(nothing, ref) == Placement()
-assert nothing.limits == {} and nothing.load_line is None and nothing.axes is None
 
 # ---------------------------------------------------------------- where the limits are
 x_lo, y_lo, x_hi, y_hi = (cal.data_rect().left, cal.data_rect().top, cal.data_rect().right,

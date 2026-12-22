@@ -148,7 +148,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   slope (`grid_geometry.tangent_direction`), through its place on the load line, `tangent_length(image
   height)` = `TANGENT_FRACTION` (8%) of the image height, in IMAGE pixels (it scales with the zoom like the axes
   and the load line; the line is a cosmetic pen, the same width at any zoom), `Z_GRID_TICK`. A label (value only, `{:g}`, `GRID_LABEL_PIXELS` = 20 viewport px, load line color,
-  transparent, not movable, not hit-tested, not a `LabelRef`) placed at the tangent's upper end (the end that points up the screen) and moved out by `GRID_LABEL_GAP` screen pixels, along the tangent but tilted at
+  transparent, not movable, not hit-tested, not a `Label`) placed at the tangent's upper end (the end that points up the screen) and moved out by `GRID_LABEL_GAP` screen pixels, along the tangent but tilted at
   most `MAX_LABEL_TILT` (67.5 degrees; a constant current line gets north-northeast text); `grid_geometry` does the
   directions.
   Visibility against the dark grid curves: under every tangent is a pale layer (`GRID_HALO_COLOR`, `GRID_HALO_EXTRA` = 2 px

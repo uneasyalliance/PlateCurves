@@ -33,7 +33,7 @@ set_modified(modified) and commit(message=)."""
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, NamedTuple
 
 
@@ -42,19 +42,19 @@ from ...core.axis_calibration import AXIS_POINT_NAMES, AxisPoint
 from ...core.constants import DEFAULT_GRID_CURRENT_V
 from .axis_tool import AxisTool
 from ..dialogs import NumberField, ask_anyway, ask_optional_numbers, ask_text, show_notice
-from ...core.display import Background
+from ...core.display import Background, LabelAdjustment
 from ...core.filekinds import GRAPH_FILE
 from ...core.free_label import FreeLabel
 from ...core.electrical_limits import ELECTRICAL_LIMITS, ElectricalLimit
 from ... import strings as STR
-from ...core import labels, operating_params
+from ...core import operating_params
 from ...core.aliases import GlobalPoint, ImagePoint, ViewportPoint
 from ...calc.gauge_geometry import Gauge, StepKind
 from .grid_tool import GridTool, TangentHit
-from ...core.labels import AC_LOAD_LABEL, LOAD_LINE_LABEL, LabelKind, LabelRef
 from ...core.tangent_line import LineKind
 from ...presentation.visibility_items import Section
 from .visibility_tool import VisibilityTool
+from ..overlay import Label
 from ...calc.limit_geometry import nearest_limit, on_axes
 from .load_line_tool import LoadLineTool
 from ...core.mode_id import ModeId
@@ -552,9 +552,9 @@ class GraphMode(EmptyMode):
         if self.load_lines.on_operating_point(here):  # (the operating point comes before everything else)
             return self._operating_point_entries(here=here, global_pos=global_pos)
 
-        ref = host.overlay.label_at(host.view.scene_point_of_global(global_pos))
-        if ref is not None:
-            return self.label_menu_entries(ref=ref, global_pos=global_pos)
+        label = host.overlay.label_at(host.view.scene_point_of_global(global_pos))
+        if label is not None:
+            return self.label_menu_entries(label=label, global_pos=global_pos)
 
         entries = self._element_menu_entries(global_pos)
         if entries is not None:
@@ -580,57 +580,39 @@ class GraphMode(EmptyMode):
 
         return self.graph_menu_entries(add_label=add_label)
 
-    def label_menu_entries(self, ref: LabelRef, global_pos: GlobalPoint) -> list[MenuEntry | None]:
+    def label_menu_entries(self, label: Label, global_pos: GlobalPoint) -> list[MenuEntry | None]:
         """The menu of a label: edit its text or remove it (a label of the user's own), choose its background and
         border, and (not for the user's own labels) "Visibility..." for the group it belongs to."""
         entries: list[MenuEntry | None] = []
-        free = ref.free
+        adjustment = label.adjustment
+        free = next((free for free in self.host.doc.free_labels if free.adjustment is adjustment), None)
         if free is not None:
             entries.append(MenuEntry(STR.LABEL_EDIT_TEXT, lambda: self.edit_label_text(free)))
             entries.append(MenuEntry(STR.LABEL_REMOVE, lambda: self.delete_label(free)))
-        current = labels.background(doc=self.host.doc, ref=ref)
         entries.append(
                 MenuEntry(
                         STR.LABEL_BACKGROUND,
                         None,
-                        items=self._label_background_entries(ref=ref, current=current)))
+                        items=self._label_background_entries(adjustment)))
         entries.append(
                 MenuEntry(
                         STR.LABEL_BORDER,
-                        lambda: self.toggle_label_border(ref),
-                        checked=labels.border(doc=self.host.doc, ref=ref)))
-        section = self._label_section(ref)
-        if section is not None:
+                        lambda: self.toggle_label_border(adjustment),
+                        checked=adjustment.placement.border))
+        if label.group is not None:
             entries.append(None)
-            entries.append(self._visibility_entry(section=section, global_pos=global_pos))
+            entries.append(self._visibility_entry(section=label.group, global_pos=global_pos))
         return entries
 
-    @staticmethod
-    def _label_section(ref: LabelRef) -> Section | None:
-        """The popup section a label belongs to (the axis titles, the load line labels), None for the rest."""
-        if labels.is_axis_title(ref):
-            return Section.AXES
-
-        if ref.kind is LabelKind.LIMIT:
-            return Section.LIMITS
-
-        if ref == LOAD_LINE_LABEL:
-            return Section.DC
-
-        if ref == AC_LOAD_LABEL:
-            return Section.AC
-
-        return None
-
-    def _label_background_entries(self, ref: LabelRef, current: Background) -> tuple[MenuEntry, ...]:
+    def _label_background_entries(self, adjustment: LabelAdjustment) -> tuple[MenuEntry, ...]:
         """The background choices for one label, the current one checked."""
-        return tuple(self._label_background_entry(ref=ref, background=b, current=current) for b in Background)
+        return tuple(self._label_background_entry(adjustment=adjustment, background=b) for b in Background)
 
-    def _label_background_entry(self, ref: LabelRef, background: Background, current: Background) -> MenuEntry:
+    def _label_background_entry(self, adjustment: LabelAdjustment, background: Background) -> MenuEntry:
         return MenuEntry(
                 STR.background_name(value=background.value, capital=True),
-                lambda: self.set_label_background(ref=ref, background=background),
-                checked=background is current)
+                lambda: self.set_label_background(adjustment=adjustment, background=background),
+                checked=background is adjustment.placement.background)
 
     def limit_menu_entries(self, limit: ElectricalLimit, global_pos: GlobalPoint) -> list[MenuEntry | None]:
         """The menu of a limit curve / line: remove it, and "Visibility..." for the limits."""
@@ -756,20 +738,18 @@ class GraphMode(EmptyMode):
         host.doc.free_labels.remove(label)
         host.commit()
 
-    def set_label_background(self, ref: LabelRef, background: Background) -> None:
+    def set_label_background(self, adjustment: LabelAdjustment, background: Background) -> None:
         """Choose the background of one label."""
-        host = self.host
-        if labels.background(doc=host.doc, ref=ref) is background:
+        if adjustment.placement.background is background:
             return
 
-        labels.set_background(doc=host.doc, ref=ref, new=background)
-        host.commit()
+        adjustment.placement = adjustment.placement.with_background(background)
+        self.host.commit()
 
-    def toggle_label_border(self, ref: LabelRef) -> None:
+    def toggle_label_border(self, adjustment: LabelAdjustment) -> None:
         """Turn the border of one label on or off."""
-        host = self.host
-        labels.set_border(doc=host.doc, ref=ref, new=not labels.border(doc=host.doc, ref=ref))
-        host.commit()
+        adjustment.placement = replace(adjustment.placement, border=not adjustment.placement.border)
+        self.host.commit()
 
     def set_all_label_backgrounds(self, background: Background) -> None:
         """Give every label the same background."""

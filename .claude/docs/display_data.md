@@ -25,7 +25,13 @@
   label has a border; `ElementDisplay` = `{visibility, label: Placement}` (`visibility` is `shown`, `label_hidden` or
   `hidden`); `LabelDisplay` = the `Placement` keys plus `visible: false` only when hidden. Anything left out takes the
   default; wrong types are validation errors.
-- Drawing (`OverlayRenderer._overlay_label(text, color, position, placement)`): the label goes where `position` (the
+- Drawn labels (`pcg/ui/overlay.py`): every label is described by a `Label` (text, color, `place`, `group`,
+  `adjustment`), built anew at each redraw. `place` is a function that is given the rectangle of the text and returns
+  the default position; `group` is the visibility popup group for the label's menu (`None`: no such entry);
+  `adjustment` is the `LabelAdjustment` stored with whatever has the label. The overlay keeps what it drew as
+  `DrawnLabel(label, item, default)`. Something that must still mean the same label after a redraw holds the
+  `LabelAdjustment` and compares with `is` (they are equal by value, so `==` would not do): `drawn_label(adjustment)`.
+- Drawing (`OverlayRenderer._draw_label(label, angle)`): the label goes where `place` (the
   default place) says plus the placement's offset, clamped to the image; a non-transparent background is a rectangle
   (`LABEL_BACKGROUND_COLORS`, `LABEL_BACKGROUND_PAD`) that is a child of the text item, stacked behind it, so it moves
   and turns with the text. A label with a border (`Placement.border`) gets the same rectangle with a black pen (also
@@ -36,7 +42,7 @@
   States IDLE > PENDING (button down; moving more than `QApplication.startDragDistance()` or releasing cancels it) >
   ARMED (dashed `MARKER_COLOR` outline, four-arrow pointer via `GraphView.set_moving_label`) > DRAGGING (the item
   moves live, kept on the image). Release stores the new offset from the label's unmoved position
-  (`OverlayRenderer.label_geometry`) with `labels.set_placement` and commits "<Label> moved."; a release without a
+  (`OverlayRenderer.drawn_label`) in the label's `LabelAdjustment` and commits "<Label> moved."; a release without a
   move changes nothing. Esc (checked before the mode's Esc), focus loss, closing / opening a file cancel. Only when
   `mode.can_edit_labels()` (image shown, not picking), not while the view animates or Space-panning. The right-click
   menu is ignored while a drag is active. `GraphView` forwards the left button events through `view.label_drag` (and, before it, `view.operating_drag`: the operating point's dot, see `.claude/docs/operating_point.md`).
@@ -45,9 +51,9 @@
 `FreeLabel(text, x_px, y_px, adjustment)`: text of several lines the user added with "Add label here..." (right-click, see
 `.claude/docs/modes_and_menus.md`), at the image position (x, y) of its top-left corner, with the usual `LabelAdjustment` (a drag offset
 and a background). They are in `Document.free_labels`, saved as the optional `labels` list (`.claude/docs/file_formats.md`),
-drawn by `OverlayRenderer.redraw` with a `LabelRef` that holds the label itself (`LabelRef.free`) so that hit-testing,
+drawn by `OverlayRenderer.redraw` as a `Label` with the free label's adjustment and no group, so that hit-testing,
 dragging and the background menus work as for the other labels. A `FreeLabel` is changed in place and compared by
-identity, so a reference still means the same label after a change. They cannot be hidden, only removed.
+identity. They cannot be hidden, only removed.
 
 ## The visibility popup (`pcg/presentation/visibility_items.py`, `visibility_popup.py`, `visibility_tool.py`)
 - Graph > "Visibility..." (also in the general right-click menu, which is the Graph menu) opens the visibility popup: a

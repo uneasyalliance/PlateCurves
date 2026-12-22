@@ -25,7 +25,7 @@ It has its text (several lines allowed), the place of its top-left corner on the
 it stays where it was put.
 
 It is changed in place, and compared by identity (eq=False): two labels with the same text and place are still two
-labels, and whoever holds one (a `LabelRef`) still means it after a change."""
+labels, and whoever holds one (a menu entry) still means it after a change."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field

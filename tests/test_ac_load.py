@@ -39,7 +39,6 @@ from pcg.core.document import Document
 from pcg.core.file_validation import validate_document
 from pcg.core.filekinds import GRAPH_FILE
 from pcg.presentation.graph_data import graph_data_groups, readout_info
-from pcg.core.labels import AC_LOAD_LABEL, LOAD_LINE_LABEL, background, placement, set_background, set_placement
 from pcg.core.load_line_model import GridTangent, LoadLine
 from pcg.core.mode_id import ModeId
 from pcg.ui.tools.modes import mode_for
@@ -157,14 +156,13 @@ check(validate_document(rk_data, GRAPH_FILE) == [], "a line with Rk calculates i
 # ---- the label
 doc = Document(axes=cal, load_line=ac_line())
 moved = Placement(dx_px=5.0, dy_px=6.0)
-set_placement(doc, AC_LOAD_LABEL, moved)
-check(placement(doc, AC_LOAD_LABEL) == moved and doc.load_line.ac_load.display.adjustment.placement == moved, "moved")
-set_background(doc, AC_LOAD_LABEL, Background.OPAQUE)
-check(background(doc, AC_LOAD_LABEL) is Background.OPAQUE, "background")
-doc.set_label_backgrounds(Background.TRANSLUCENT)
-check(background(doc, AC_LOAD_LABEL) is Background.TRANSLUCENT and background(doc, LOAD_LINE_LABEL)
-      is Background.TRANSLUCENT, "Change all labels' background reaches it")
-check(placement(Document(axes=cal), AC_LOAD_LABEL) == Placement(), "nothing there: the default")
+adjustment = doc.load_line.ac_load.display.adjustment
+check(any(each is adjustment for each in doc.label_adjustments()), "listed with the others")
+adjustment.placement = moved
+check(doc.load_line.ac_load.to_dict()["label"] == moved.to_dict(), "moved, and saved")
+doc.set_label_backgrounds(Background.OPAQUE)
+check(adjustment.placement.background is Background.OPAQUE and doc.load_line.label.adjustment.placement.background
+      is Background.OPAQUE, "Change all labels' background reaches it")
 
 # ---- the visibility rows
 doc = Document(axes=cal, load_line=ac_line())

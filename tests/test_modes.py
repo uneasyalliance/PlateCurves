@@ -26,7 +26,7 @@ from dataclasses import replace
 
 from qt_stubs import FakeImage, QMessageBox
 
-from helpers import limits, limit_text, DC_GRID_ADD, DC_GRID_MARK, LINE_REMOVED_DC, REMOVE_DC_LINE
+from helpers import limits, limit_text, DC_GRID_ADD, DC_GRID_MARK, LINE_REMOVED_DC, REMOVE_DC_LINE, label_of
 
 import pcg.ui.tools.modes as modes
 from pcg.core.aliases import DataPoint, ImagePoint, ViewportPoint
@@ -36,7 +36,6 @@ from pcg.core.constants import DEFAULT_GRID_CURRENT_V
 from pcg.core.display import Background
 from pcg.core.document import Document
 from pcg.core.electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE
-from pcg.core.labels import LOAD_LINE_LABEL, X_TITLE_LABEL, limit_label
 from pcg.core.load_line_model import GridTangent, LoadLine
 from pcg.presentation.visibility_items import Section
 from pcg.ui.tools.modes import MenuState, mode_for
@@ -318,7 +317,7 @@ def labeled(mode_id=S.GRAPH, **kw):
 
 # a label: choose its background (the checked one is the current background); "Visibility..." for its group
 h = labeled(limits=limits(power=2.0))
-h.label_under = limit_label("power")
+h.label_under = label_of(h.doc.limits["power"].display.adjustment, Section.LIMITS)
 entries = h.mode.context_menu_entries(FAR)  # the label wins over everything else under the pointer
 assert texts(entries) == [STR.LABEL_BACKGROUND, STR.LABEL_BORDER, "--", STR.VISIBILITY_MENU]
 background = entries[0]
@@ -334,7 +333,7 @@ shown = []
 h.mode.visibility.start = lambda section=None, near=None: shown.append((section, near))
 entries[-1].slot()  # a limit label: the limits' popup, near the click
 assert shown == [(Section.LIMITS, FAR)], shown
-h.label_under = X_TITLE_LABEL  # an axis title: the background, the border, and the axes' popup
+h.label_under = label_of(h.doc.axes.x_title_adjustment, Section.AXES)  # an axis title: the background, the border, and the axes' popup
 assert texts(h.mode.context_menu_entries(FAR)) == [STR.LABEL_BACKGROUND, STR.LABEL_BORDER, "--", STR.VISIBILITY_MENU]
 h.mode.context_menu_entries(FAR)[0].items[1].slot()
 assert h.doc.axes.x_title_adjustment.placement.background is Background.TRANSLUCENT
@@ -342,11 +341,11 @@ assert h.committed[-1] is None
 h.mode.context_menu_entries(FAR)[-1].slot()
 assert shown[-1] == (Section.AXES, FAR), shown
 h = labeled()  # a label wins over an axis point too
-h.label_under = X_TITLE_LABEL
+h.label_under = label_of(h.doc.axes.x_title_adjustment, Section.AXES)
 h.mode.axis_tool.axis_point_near = lambda pos: AxisPoint.X
 assert texts(h.mode.context_menu_entries(FAR)) == [STR.LABEL_BACKGROUND, STR.LABEL_BORDER, "--", STR.VISIBILITY_MENU]
 h = labeled(S.GRAPH)
-h.label_under = X_TITLE_LABEL
+h.label_under = label_of(h.doc.axes.x_title_adjustment, Section.AXES)
 h.mode.axis_tool.picking = True
 assert h.mode.context_menu_entries(FAR) == []  # not while picking
 assert not h.mode.can_edit_labels()  # nor can a label be dragged then
@@ -356,7 +355,7 @@ assert not make_host(S.EMPTY).mode.can_edit_labels()
 
 # Border: a checkable item, off to begin with; each change is one edit
 h = labeled(limits=limits(power=2.0))
-h.label_under = limit_label("power")
+h.label_under = label_of(h.doc.limits["power"].display.adjustment, Section.LIMITS)
 border = h.mode.context_menu_entries(FAR)[1]  # Border: a checkable item, off to begin with
 assert (border.text, border.checked, border.items) == (STR.LABEL_BORDER, False, ())
 border.slot()
@@ -371,7 +370,7 @@ line = LoadLine.constant_current(current_mA=50.0)
 h = labeled(load_line=line)
 shown = []
 h.mode.visibility.start = lambda section=None, near=None: shown.append((section, near))
-h.label_under = LOAD_LINE_LABEL
+h.label_under = label_of(line.label.adjustment, Section.DC)
 entries = h.mode.context_menu_entries(FAR)
 assert texts(entries) == [STR.LABEL_BACKGROUND, STR.LABEL_BORDER, "--", STR.VISIBILITY_MENU]
 entries[-1].slot()

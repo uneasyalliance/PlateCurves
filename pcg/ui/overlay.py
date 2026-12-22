@@ -22,6 +22,7 @@
 curve, max voltage line and max current line. Everything is rebuilt from the document by
 OverlayRenderer.redraw()."""
 import math
+from dataclasses import dataclass
 from collections.abc import Callable
 from typing import Any, NamedTuple
 
@@ -52,22 +53,15 @@ from PySide6.QtWidgets import (
 from .. import strings as STR
 from ..core.aliases import DataPoint, ImagePoint, ImageSize, ImageVector, Segment
 from ..core.axis_calibration import AxisCalibration
-from ..core.display import ElementDisplay, Placement
+from ..core.display import ElementDisplay, LabelAdjustment, Placement
 from ..core.document import Document
 from ..core.graph_type import GraphType
 from ..core.electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE
 from ..core.geometry import tick_values
 from ..calc.gauge_geometry import Gauge
 from ..calc.grid_geometry import label_style, tangent_direction, tangent_length
-from ..core.labels import (
-        AC_LOAD_LABEL,
-        LOAD_LINE_LABEL,
-        X_TITLE_LABEL,
-        Y_TITLE_LABEL,
-        LabelRef,
-        free_label,
-        limit_label)
 from ..core.load_line_model import LoadLine
+from ..presentation.visibility_items import Section
 from ..core.tangent_line import LineKind, TangentLine, tangent_lines
 from ..core.operating_params import possible_plate_V_span
 from .qt_points import image_size_of, qpointf
@@ -127,17 +121,21 @@ from .style import (
 from ..calc.tube_calc import small_signal
 
 
+@dataclass(frozen=True)
+class Label:
+    """A label on the graph, made each time it is drawn. Only its `adjustment` lasts from one drawing to the next."""
+    text: str
+    color: QColor
+    place: Callable[[QRectF], ImagePoint]  # where it goes by default, given the rectangle of its text
+    group: Section | None  # for "Visibility..." (None: a label of the user's own)
+    adjustment: LabelAdjustment  # what the user has changed about it, held by whatever has the label
+
+
 class DrawnLabel(NamedTuple):
     """A label among the overlay items."""
-    ref: LabelRef
+    label: Label
     item: QGraphicsSimpleTextItem
     default: ImagePoint  # where it would be unmoved
-
-
-class LabelPlace(NamedTuple):
-    """A drawn label's text item and where it would be unmoved."""
-    item: QGraphicsSimpleTextItem
-    default: ImagePoint
 
 
 class TickGeometry(NamedTuple):
@@ -161,6 +159,11 @@ def _layer_pen(color: QColor, width: float, dashed: bool) -> QPen:
     return cosmetic_pen(color=color, width=width)
 
 
+def _fixed_place(at: ImagePoint) -> Callable[[QRectF], ImagePoint]:
+    """The default place of a label that starts at `at`, whatever its size."""
+    return lambda br: at
+
+
 def resistor_tag(line: LoadLine) -> str:
     """The text beside a resistor load line: Ra, and on a second line Rk if the line has a cathode resistor."""
     if line.has_cathode_resistor():
@@ -180,7 +183,7 @@ class OverlayRenderer:
         self._load_line_highlighted = False
         self._ac_line_highlighted = False
         self._fit_scale = 1.0  # the zoom at which the whole image fits the view (set by redraw)
-        self._limit_drawers: dict[str, Callable[[float, ElementDisplay, LabelRef | None], None]] = {
+        self._limit_drawers: dict[str, Callable[[float, ElementDisplay], None]] = {
                 POWER.key: self._draw_power_curve,
                 VOLTAGE.key: self._draw_voltage_line,
                 CURRENT.key: self._draw_current_line}
@@ -266,7 +269,7 @@ class OverlayRenderer:
         for limit in ELECTRICAL_LIMITS:
             defined = limit.defined(doc)
             if defined is not None and defined.display.visibility.element_shown():
-                self._limit_drawers[limit.key](defined.value, defined.display, limit_label(limit.key))
+                self._limit_drawers[limit.key](defined.value, defined.display)
 
         line = doc.load_line
         if line is not None:
@@ -300,13 +303,14 @@ class OverlayRenderer:
                         and (load_line_forced or line.ac_load.display.visibility.element_shown())):
                     self._draw_ac_load_line(plate_V)
 
-        for text_label in doc.free_labels:
-            self._overlay_label(
-                    text=text_label.text,
+        for free in doc.free_labels:
+            self._draw_label(Label(
+                    text=free.text,
                     color=TEXT_LABEL_COLOR,
-                    position=lambda br: ImagePoint(x=text_label.x_px, y=text_label.y_px),  # (a free label starts at a fixed place, whatever its size)
-                    placement=text_label.adjustment.placement,
-                    ref=free_label(text_label))
+                    # (a free label starts at a fixed place, whatever its size)
+                    place=_fixed_place(ImagePoint(x=free.x_px, y=free.y_px)),
+                    group=None,
+                    adjustment=free.adjustment))
 
         axes = doc.axes
         if axes_forced:
@@ -377,16 +381,14 @@ class OverlayRenderer:
                 out=x_out,
                 clearance=tick + pad + x_label_h + pad,
                 angle=-a.angle_deg,
-                placement=a.x_title_adjustment.placement,
-                ref=X_TITLE_LABEL)
+                adjustment=a.x_title_adjustment)
         self._draw_axis_title(
                 text=STR.AXIS_Y_UNITS,
                 end=a.y_end(),
                 out=u.scaled(-1.0),
                 clearance=tick + pad + y_label_w + pad,
                 angle=-(90 + a.angle_deg),
-                placement=a.y_title_adjustment.placement,
-                ref=Y_TITLE_LABEL)
+                adjustment=a.y_title_adjustment)
 
     def _draw_axis_title(
             self,
@@ -395,20 +397,18 @@ class OverlayRenderer:
             out: ImageVector,  # the unit vector pointing away from the plot, from the axis
             clearance: float,  # image pixels from the axis to the near edge of the title (ticks and their labels)
             angle: float,  # degrees counterclockwise, to run along the axis
-            placement: Placement,
-            ref: LabelRef) -> None:
+            adjustment: LabelAdjustment) -> None:
         """An axis title: centered along the axis, `clearance` beyond it, turned to run along it."""
+
+        def place(br: QRectF) -> ImagePoint:
+            gap = clearance + br.height() / 2
+            cx, cy = (a.origin_x_px + end.x) / 2 + gap * out.x, (a.origin_y_px + end.y) / 2 + gap * out.y
+            return ImagePoint(x=cx - br.center().x(), y=cy - br.center().y())
+
         a = self._axes()
-        t = self._overlay_text(text=text, color=TEXT_LABEL_COLOR)
-        br = t.boundingRect()
-        gap = clearance + br.height() / 2
-        cx, cy = (a.origin_x_px + end.x) / 2 + gap * out.x, (a.origin_y_px + end.y) / 2 + gap * out.y
-        t.setTransformOriginPoint(br.center())  # turn about the middle of the text
-        t.setRotation(angle)
-        default = ImagePoint(x=cx - br.center().x(), y=cy - br.center().y())
-        t.setPos(qpointf(default.moved(vector=placement.offset)))
-        self._add_background(item=t, placement=placement)
-        self._labels.append(DrawnLabel(ref=ref, item=t, default=default))
+        self._draw_label(
+                label=Label(text=text, color=TEXT_LABEL_COLOR, place=place, group=Section.AXES, adjustment=adjustment),
+                angle=angle)
 
     def _add_clipped(
             self,
@@ -464,26 +464,27 @@ class OverlayRenderer:
         rect.setBrush(QBrush(color) if color is not None else QBrush(Qt.BrushStyle.NoBrush))
         rect.setFlag(QGraphicsItem.GraphicsItemFlag.ItemStacksBehindParent, True)
 
-    def _overlay_label(
+    def _draw_label(
             self,
-            text: str,
-            color: QColor,
-            position: Callable[[QRectF], ImagePoint],
-            placement: Placement = Placement(),
-            ref: LabelRef | None = None) -> QGraphicsSimpleTextItem:
-        """Add a text label with the background of `placement`, at position(label_rect) -> (x, y) moved by the
-        placement's offset. Labels are not clipped to the axes rectangle; they are only kept on the image. `ref`
-        says which label it is (for finding it again with label_at)."""
-        t = self._overlay_text(text=text, color=color)
-        br = t.boundingRect()
-        default = position(br)
-        size = self._image_size()
+            label: Label,
+            angle: float | None = None) -> None:  # given: an axis title, turned about its middle
+        """Add a label's text at its default place moved by its offset, with its background, and remember it (for
+        label_at). Labels are not clipped to the axes rectangle. One that is not turned is kept on the image."""
+        item = self._overlay_text(text=label.text, color=label.color)
+        br = item.boundingRect()
+        default = label.place(br)
+        placement = label.adjustment.placement
         x, y = default.moved(vector=placement.offset)
-        t.setPos(max(0.0, min(x, size.width - br.width())), max(0.0, min(y, size.height - br.height())))
-        self._add_background(item=t, placement=placement)
-        if ref is not None:
-            self._labels.append(DrawnLabel(ref=ref, item=t, default=default))
-        return t
+        if angle is None:
+            size = self._image_size()
+            x, y = max(0.0, min(x, size.width - br.width())), max(0.0, min(y, size.height - br.height()))
+        else:
+            item.setTransformOriginPoint(br.center())
+            item.setRotation(angle)
+
+        item.setPos(x, y)
+        self._add_background(item=item, placement=placement)
+        self._labels.append(DrawnLabel(label=label, item=item, default=default))
 
     def _draw_ticks(
             self,
@@ -575,24 +576,24 @@ class OverlayRenderer:
         lift = self._label_lift(d)
         if not ll.is_constant_current():
             # just above and to the right of the midpoint of the visible part of the line
-            self._overlay_label(
+            self._draw_label(Label(
                     text=resistor_tag(ll),
                     color=DC_LOAD_COLOR,
-                    position=lambda br: ImagePoint(
+                    place=lambda br: ImagePoint(
                             x=(q1[0] + q2[0]) / 2 + pad + lift.x,
                             y=(q1[1] + q2[1]) / 2 - pad - br.height() + lift.y),
-                    placement=ll.label.adjustment.placement,
-                    ref=LOAD_LINE_LABEL)
+                    group=Section.DC,
+                    adjustment=ll.label.adjustment))
         else:
             # above the right-hand end of the line
-            self._overlay_label(
+            self._draw_label(Label(
                     text=STR.LOAD_LINE_TAG_CURRENT.format(current=STR.milliamps(ll.current_mA)),
                     color=DC_LOAD_COLOR,
-                    position=lambda br: ImagePoint(
+                    place=lambda br: ImagePoint(
                             x=q2[0] - br.width() - pad + lift.x,
                             y=q2[1] - pad - br.height() + lift.y),
-                    placement=ll.label.adjustment.placement,
-                    ref=LOAD_LINE_LABEL)
+                    group=Section.DC,
+                    adjustment=ll.label.adjustment))
 
     def _draw_ac_load_line(self, plate_V: float) -> None:
         """The AC load line through the operating point (at `plate_V`), dashed over a pale halo and clipped to the plot
@@ -623,12 +624,12 @@ class OverlayRenderer:
 
         q2 = max((p1.x(), p1.y()), (p2.x(), p2.y()))  # (the right-hand end)
         pad = self._font_px() * 0.3
-        self._overlay_label(
+        self._draw_label(Label(
                 text=STR.AC_LOAD_TAG.format(rac=STR.kilohms(rac)),
                 color=AC_LOAD_COLOR,
-                position=lambda br: ImagePoint(x=q2[0] - br.width() - pad, y=q2[1] - pad - br.height()),
-                placement=ll.ac_load.display.adjustment.placement,
-                ref=AC_LOAD_LABEL)
+                place=lambda br: ImagePoint(x=q2[0] - br.width() - pad, y=q2[1] - pad - br.height()),
+                group=Section.AC,
+                adjustment=ll.ac_load.display.adjustment))
 
     def _label_lift(self, d: ImageVector) -> ImageVector:
         """How far the load line label's default place is moved off the line (line direction `d`, rightward): straight
@@ -840,8 +841,7 @@ class OverlayRenderer:
     def _draw_power_curve(
             self,
             watts: float,
-            display: ElementDisplay | None = None,
-            ref: LabelRef | None = None) -> None:
+            display: ElementDisplay | None = None) -> None:
         """Draw I(mA) = 1000 * P / V, clipped to the plot rectangle (the label is not clipped, and is left out
         when `display` hides it)."""
         display = display or ElementDisplay()
@@ -880,31 +880,28 @@ class OverlayRenderer:
             self._limit_label(
                     text=STR.LIMIT_TAG_POWER.format(watts=STR.watts(watts)),
                     position=lambda br, pad: ImagePoint(x=last_visible[0] - br.width() - pad, y=last_visible[1] + pad),
-                    display=display,
-                    ref=ref)
+                    display=display)
 
     def _limit_label(
             self,
             text: str,
             position: Callable[[QRectF, float], ImagePoint],
-            display: ElementDisplay,
-            ref: LabelRef | None) -> None:
+            display: ElementDisplay) -> None:
         """The label of an electrical limit, in LIMIT_COLOR (the caller checks that `display` shows it).
         `position(br, pad)` is the label's top-left corner, given its bounding rectangle and the gap to keep from the
         limit (image pixels)."""
         pad = self._font_px() * 0.3
-        self._overlay_label(
+        self._draw_label(Label(
                 text=text,
                 color=LIMIT_COLOR,
-                position=lambda br: position(br, pad),
-                placement=display.adjustment.placement,
-                ref=ref)
+                place=lambda br: position(br, pad),
+                group=Section.LIMITS,
+                adjustment=display.adjustment))
 
     def _draw_voltage_line(
             self,
             volts: float,
-            display: ElementDisplay | None = None,
-            ref: LabelRef | None = None) -> None:
+            display: ElementDisplay | None = None) -> None:
         """A vertical line at `volts`, clipped to the plot rectangle and labeled at its top end (the label is left
         out when `display` hides it)."""
         display = display or ElementDisplay()
@@ -920,14 +917,12 @@ class OverlayRenderer:
             self._limit_label(
                     text=STR.LIMIT_TAG_VOLTAGE.format(volts=STR.volts(volts)),
                     position=lambda br, pad: ImagePoint(x=q2[0] - br.width() - pad, y=q2[1] + pad),
-                    display=display,
-                    ref=ref)
+                    display=display)
 
     def _draw_current_line(
             self,
             ma: float,
-            display: ElementDisplay | None = None,
-            ref: LabelRef | None = None) -> None:
+            display: ElementDisplay | None = None) -> None:
         """A horizontal line at `ma`, clipped to the plot rectangle and labeled above its left end (the label is left
         out when `display` hides it)."""
         display = display or ElementDisplay()
@@ -943,29 +938,27 @@ class OverlayRenderer:
             self._limit_label(
                     text=STR.LIMIT_TAG_CURRENT.format(ma=STR.milliamps(ma)),
                     position=lambda br, pad: ImagePoint(x=q1[0] + pad, y=q1[1] - pad - br.height()),
-                    display=display,
-                    ref=ref)
+                    display=display)
 
     def label_pad(self) -> float:
         """How far the background of a label reaches beyond its text (image pixels)."""
         return self._font_px() * LABEL_BACKGROUND_PAD
 
-    def label_at(self, scene_point: ImagePoint) -> LabelRef | None:
+    def label_at(self, scene_point: ImagePoint) -> Label | None:
         """The label drawn at this scene position (x, y), if any (the one on top if they overlap); a little
         margin around the text counts, as far as the background reaches."""
         pad = self.label_pad()  # RI#22
         point = qpointf(scene_point)
-        for label in reversed(self._labels):
-            if label.item.boundingRect().adjusted(-pad, -pad, pad, pad).contains(label.item.mapFromScene(point)):
-                return label.ref
+        for drawn in reversed(self._labels):
+            if drawn.item.boundingRect().adjusted(-pad, -pad, pad, pad).contains(drawn.item.mapFromScene(point)):
+                return drawn.label
 
         return None
 
-    def label_geometry(self, ref: LabelRef) -> LabelPlace | None:
-        """The text item of a drawn label and where it would be if it were not moved (x, y), or None if the label
-        is not drawn."""
-        for label in self._labels:
-            if label.ref == ref:
-                return LabelPlace(item=label.item, default=label.default)
+    def drawn_label(self, adjustment: LabelAdjustment) -> DrawnLabel | None:
+        """The drawn label that has this adjustment, or None if it is not drawn."""
+        for drawn in self._labels:
+            if drawn.label.adjustment is adjustment:
+                return drawn
 
         return None

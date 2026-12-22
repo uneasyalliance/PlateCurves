@@ -21,12 +21,13 @@
 """Tests of the press-and-hold label drag (pcg/ui/tools/label_drag.py) with a fake timer, window, view and scene."""
 from qt_stubs import close  # noqa: F401  (installs the fake PySide6)
 
+import types
+
 import pcg.ui.tools.label_drag as ld
-from pcg.core import labels
+from helpers import label_of
 from pcg.core.aliases import ImagePoint, ViewportPoint
 from pcg.core.display import Background, Placement
 from pcg.core.document import Document
-from pcg.core.labels import LOAD_LINE_LABEL, LabelRef
 from pcg.core.load_line_model import LoadLine
 
 
@@ -83,14 +84,22 @@ class View:
 
 
 class Overlay:
-    def __init__(self, item):
-        self.item, self.present = item, True
+    def __init__(self, item, doc):
+        self.item, self.doc, self.present = item, doc, True
 
     def label_at(self, p):
-        return LOAD_LINE_LABEL if self.item.x <= p[0] <= self.item.x + 20 and self.item.y <= p[1] <= self.item.y + 10 \
-            else None
+        if not (self.item.x <= p[0] <= self.item.x + 20 and self.item.y <= p[1] <= self.item.y + 10):
+            return None
 
-    def label_geometry(self, ref): return (self.item, ImagePoint(100.0, 50.0)) if self.present else None
+        return label_of(self.doc.load_line.label.adjustment)
+
+    def drawn_label(self, adjustment):
+        assert adjustment is self.doc.load_line.label.adjustment
+        if not self.present:
+            return None
+
+        return types.SimpleNamespace(item=self.item, default=ImagePoint(100.0, 50.0))
+
     def label_pad(self): return 2.0
 
 
@@ -128,7 +137,7 @@ class Host:
         self.doc = Document(load_line=LoadLine.constant_current(current_mA=5.0))
         self.item = Item(110.0, 60.0)  # moved by (10, 10) from its default (100, 50)
         self.image, self.scene, self.view, self.mode = Image(), Scene(), View(), Mode()
-        self.overlay = Overlay(self.item)
+        self.overlay = Overlay(item=self.item, doc=self.doc)
         self.commits, self.redraws = [], 0
 
     def commit(self, message=None): self.commits.append(message)
@@ -147,7 +156,7 @@ def make():
 
 
 def offset(host):
-    p = labels.placement(doc=host.doc, ref=LOAD_LINE_LABEL)
+    p = host.doc.load_line.label.adjustment.placement
     return p.dx_px, p.dy_px
 
 
@@ -193,13 +202,12 @@ assert offset(host) == (30.0, 20.0)  # from the unmoved position (100, 50)
 assert host.commits == [None], host.commits  # (no status message)
 
 # The background is kept
-labels.set_placement(doc=host.doc, ref=LOAD_LINE_LABEL, new=Placement(dx_px=30.0, dy_px=20.0,
-        background=Background.OPAQUE))
+host.doc.load_line.label.adjustment.placement = Placement(dx_px=30.0, dy_px=20.0, background=Background.OPAQUE)
 drag.on_press(ImagePoint(135.0, 75.0), ViewportPoint(5.0, 5.0))
 timer.fire()
 drag.on_move(ImagePoint(125.0, 75.0), ViewportPoint(0.0, 15.0))
 drag.on_release(ImagePoint(125.0, 75.0))
-placement = labels.placement(doc=host.doc, ref=LOAD_LINE_LABEL)
+placement = host.doc.load_line.label.adjustment.placement
 assert placement.background is Background.OPAQUE and (placement.dx_px, placement.dy_px) == (20.0, 20.0)
 
 # The label is kept on the image
@@ -238,5 +246,4 @@ host.overlay.present = False
 timer.fire()
 assert not drag.active and not host.scene.items
 
-assert isinstance(LOAD_LINE_LABEL, LabelRef)
 print("ALL OK")
