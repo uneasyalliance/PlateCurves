@@ -33,94 +33,108 @@ from pcg.calc.limit_geometry import limit_segments, nearest_limit, on_axes
 
 cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
 
+
 ####################################################################################################
 ##  ELECTRICAL LIMITS  >  Geometry, hit testing, off the graph
 ####################################################################################################
-# ---------------------------------------------------------------- where the limits are
-x_lo, y_lo, x_hi, y_hi = (cal.data_rect().left, cal.data_rect().top, cal.data_rect().right,
-                          cal.data_rect().bottom)
-volts = limit_segments(VOLTAGE, 200.0, cal)
-assert volts == [(cal.to_image(DataPoint(x=200.0, y=0.0)), cal.to_image(DataPoint(x=200.0, y=100.0)))]
-assert limit_segments(VOLTAGE, 401.0, cal) == [] and limit_segments(VOLTAGE, -1.0, cal) == []
-amps = limit_segments(CURRENT, 50.0, cal)
-assert amps == [(cal.to_image(DataPoint(x=0.0, y=50.0)), cal.to_image(DataPoint(x=400.0, y=50.0)))]
-assert limit_segments(CURRENT, 101.0, cal) == []
-curve = limit_segments(POWER, 5.0, cal)  # I = 5000 / V: only where it is within 0 - 100 mA, so from 50 V on
-assert curve and all(a[0] >= cal.to_image(DataPoint(x=49.0, y=0.0))[0] for a, b in curve)
-for a, b in curve:  # every piece lies on the curve
-    for x, y in (a, b):
-        v, ma = cal.to_data(ImagePoint(x=x, y=y))
-        assert abs(ma - 5000.0 / v) < 1e-6 * ma
-# the pieces are clipped to the plot, so the curve reaches the top edge even where it leaves between two samples
-edge = limit_segments(POWER, 12.3, cal)  # I = 12300 / V passes 100 mA at 123 V, which is not a sample
-entry_v, entry_ma = cal.to_data(edge[0][0])
-assert abs(entry_ma - 100.0) < 1e-9 and abs(entry_v - 123.0) < 0.1, (entry_v, entry_ma)
-assert limit_segments(POWER, 1e6, cal) == []  # far above the plot
-raised = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=20, x1_V=400,
-        y1_mA=100)
-assert limit_segments(POWER, 0.001, raised) == []  # below the plot (it starts at 20 mA)
-inside = limit_segments(POWER, 4.01, raised)  # I = 4010 / V: 100 mA at 40.1 V, 20 mA at 200.5 V, neither a sample
-top_v, top_ma = raised.to_data(inside[0][0])
-low_v, low_ma = raised.to_data(inside[-1][1])
-assert abs(top_ma - 100.0) < 1e-9 and abs(top_v - 40.1) < 0.1, (top_v, top_ma)
-assert abs(low_ma - 20.0) < 1e-9 and abs(low_v - 200.5) < 0.1, (low_v, low_ma)
+def test_limit_positions():
+    # ---------------------------------------------------------------- where the limits are
+    (cal.data_rect().left, cal.data_rect().top, cal.data_rect().right,
+                              cal.data_rect().bottom)
+    volts = limit_segments(VOLTAGE, 200.0, cal)
+    assert volts == [(cal.to_image(DataPoint(x=200.0, y=0.0)), cal.to_image(DataPoint(x=200.0, y=100.0)))]
+    assert limit_segments(VOLTAGE, 401.0, cal) == [] and limit_segments(VOLTAGE, -1.0, cal) == []
+    amps = limit_segments(CURRENT, 50.0, cal)
+    assert amps == [(cal.to_image(DataPoint(x=0.0, y=50.0)), cal.to_image(DataPoint(x=400.0, y=50.0)))]
+    assert limit_segments(CURRENT, 101.0, cal) == []
+    curve = limit_segments(POWER, 5.0, cal)  # I = 5000 / V: only where it is within 0 - 100 mA, so from 50 V on
+    assert curve and all(a[0] >= cal.to_image(DataPoint(x=49.0, y=0.0))[0] for a, b in curve)
+    for a, b in curve:  # every piece lies on the curve
+        for x, y in (a, b):
+            v, ma = cal.to_data(ImagePoint(x=x, y=y))
+            assert abs(ma - 5000.0 / v) < 1e-6 * ma
+    # the pieces are clipped to the plot, so the curve reaches the top edge even where it leaves between two samples
+    edge = limit_segments(POWER, 12.3, cal)  # I = 12300 / V passes 100 mA at 123 V, which is not a sample
+    entry_v, entry_ma = cal.to_data(edge[0][0])
+    assert abs(entry_ma - 100.0) < 1e-9 and abs(entry_v - 123.0) < 0.1, (entry_v, entry_ma)
+    assert limit_segments(POWER, 1e6, cal) == []  # far above the plot
+    raised = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=20, x1_V=400,
+            y1_mA=100)
+    assert limit_segments(POWER, 0.001, raised) == []  # below the plot (it starts at 20 mA)
+    inside = limit_segments(POWER, 4.01, raised)  # I = 4010 / V: 100 mA at 40.1 V, 20 mA at 200.5 V, neither a sample
+    top_v, top_ma = raised.to_data(inside[0][0])
+    low_v, low_ma = raised.to_data(inside[-1][1])
+    assert abs(top_ma - 100.0) < 1e-9 and abs(top_v - 40.1) < 0.1, (top_v, top_ma)
+    assert abs(low_ma - 20.0) < 1e-9 and abs(low_v - 200.5) < 0.1, (low_v, low_ma)
 
-# ---------------------------------------------------------------- the limit under a pointer
-identity = lambda point: ViewportPoint(*point)
-doc = Document(axes=replace(cal), electrical_limits=limits(voltage=200.0, current=50.0, power=5.0))
-v_x = cal.to_image(DataPoint(x=200.0, y=0.0))[0]
-c_y = cal.to_image(DataPoint(x=0.0, y=50.0))[1]
-assert nearest_limit(doc, identity, ViewportPoint(v_x + 2, 20.0), 5.0) is VOLTAGE
-assert nearest_limit(doc, identity, ViewportPoint(v_x + 8, 20.0), 5.0) is None
-assert nearest_limit(doc, identity, ViewportPoint(20.0, c_y - 2), 5.0) is CURRENT
-px, py = cal.to_image(DataPoint(x=100.0, y=50.0))  # where the max power curve crosses the max current line
-assert nearest_limit(doc, identity, ViewportPoint(px + 1, py + 1), 5.0) in (POWER, CURRENT)
-on_curve = cal.to_image(DataPoint(x=250.0, y=20.0))  # the max power curve at 250 V
-assert nearest_limit(doc, identity, ViewportPoint(on_curve[0], on_curve[1] + 1), 5.0) is POWER
-assert nearest_limit(Document(axes=None), identity, ViewportPoint(0.0, 0.0), 5.0) is None
-doc.electrical_limits["voltage"] = DefinedLimit(200.0, visibility=LabeledElementVisibility.HIDDEN)  # a hidden line can't be hit
-assert nearest_limit(doc, identity, ViewportPoint(v_x, 20.0), 5.0) is None
-doc.electrical_limits["voltage"] = DefinedLimit(200.0, visibility=LabeledElementVisibility.LABEL_HIDDEN)
-assert nearest_limit(doc, identity, ViewportPoint(v_x, 20.0), 5.0) is VOLTAGE
-zoomed = lambda point: ViewportPoint(x=2 * point.x, y=2 * point.y)  # the tolerance is in viewport pixels
-assert nearest_limit(doc, zoomed, ViewportPoint(2 * v_x + 4, 40.0), 5.0) is VOLTAGE
-assert nearest_limit(doc, zoomed, ViewportPoint(2 * v_x + 7, 40.0), 5.0) is None
+
+def test_limit_under_the_pointer():
+    # ---------------------------------------------------------------- the limit under a pointer
+    identity = lambda point: ViewportPoint(*point)
+    doc = Document(axes=replace(cal), electrical_limits=limits(voltage=200.0, current=50.0, power=5.0))
+    v_x = cal.to_image(DataPoint(x=200.0, y=0.0))[0]
+    c_y = cal.to_image(DataPoint(x=0.0, y=50.0))[1]
+    assert nearest_limit(doc, identity, ViewportPoint(v_x + 2, 20.0), 5.0) is VOLTAGE
+    assert nearest_limit(doc, identity, ViewportPoint(v_x + 8, 20.0), 5.0) is None
+    assert nearest_limit(doc, identity, ViewportPoint(20.0, c_y - 2), 5.0) is CURRENT
+    px, py = cal.to_image(DataPoint(x=100.0, y=50.0))  # where the max power curve crosses the max current line
+    assert nearest_limit(doc, identity, ViewportPoint(px + 1, py + 1), 5.0) in (POWER, CURRENT)
+    on_curve = cal.to_image(DataPoint(x=250.0, y=20.0))  # the max power curve at 250 V
+    assert nearest_limit(doc, identity, ViewportPoint(on_curve[0], on_curve[1] + 1), 5.0) is POWER
+    assert nearest_limit(Document(axes=None), identity, ViewportPoint(0.0, 0.0), 5.0) is None
+    doc.electrical_limits["voltage"] = DefinedLimit(200.0, visibility=LabeledElementVisibility.HIDDEN)  # a hidden line can't be hit
+    assert nearest_limit(doc, identity, ViewportPoint(v_x, 20.0), 5.0) is None
+    doc.electrical_limits["voltage"] = DefinedLimit(200.0, visibility=LabeledElementVisibility.LABEL_HIDDEN)
+    assert nearest_limit(doc, identity, ViewportPoint(v_x, 20.0), 5.0) is VOLTAGE
+    zoomed = lambda point: ViewportPoint(x=2 * point.x, y=2 * point.y)  # the tolerance is in viewport pixels
+    assert nearest_limit(doc, zoomed, ViewportPoint(2 * v_x + 4, 40.0), 5.0) is VOLTAGE
+    assert nearest_limit(doc, zoomed, ViewportPoint(2 * v_x + 7, 40.0), 5.0) is None
+
 
 ####################################################################################################
 ##  AXES  >  Calibration math and geometry
 ####################################################################################################
-# ---------------------------------------------------------------- the axes under a pointer
-ox, oy = cal.origin_x_px, cal.origin_y_px
-ex, ey = cal.x_end()
-mid = (ox + ex) / 2
-assert on_axes(doc, identity, (mid, oy + 3), 5.0)  # on the X axis line
-assert on_axes(doc, identity, (ox - 2, oy - 30), 5.0)  # on the Y axis line
-assert not on_axes(doc, identity, (mid, oy - 20), 5.0)  # inside the plot rectangle
-assert on_axes(doc, identity, (mid, oy + 20), 5.0)  # below it (outside)
-assert on_axes(doc, identity, (ox - 20, oy - 30), 5.0)  # to the left of it
-assert not on_axes(doc, identity, (ex + 20, oy - 30), 5.0)  # beyond the end of the X axis: the axes run on
-assert not on_axes(doc, identity, (mid, oy - 300), 5.0)  # beyond the end of the Y axis
-assert not on_axes(doc, identity, (ex + 200, oy - 300), 5.0)  # beyond both ends
-assert on_axes(doc, identity, (ex + 20, oy + 3), 5.0)  # on the X axis line, past its end
-assert on_axes(doc, identity, (ox - 2, oy - 300), 5.0)  # on the Y axis line, past its end
-assert on_axes(doc, identity, (ox - 20, oy + 20), 5.0)  # outside both axes
-assert not on_axes(doc, identity, (mid, oy - 10), 2.0)  # inside, beyond the tolerance of the line
-assert on_axes(doc, zoomed, (2 * mid, 2 * oy + 4), 5.0)  # the tolerance is in viewport pixels
-assert not on_axes(Document(axes=None), identity, (ox, oy), 5.0)
-hidden_lines = Document(axes=replace(cal, lines_visible=False, numbers_visible=False, titles_visible=False))
-assert on_axes(hidden_lines, identity, (mid, oy + 3), 5.0)  # hidden axes are hit all the same
-assert not on_axes(hidden_lines, identity, (mid, oy - 20), 5.0)
-# turned and mirrored scans: the sides are those of the axes, not of the picture
-for turned in (replace(cal, angle_deg=25), replace(cal, angle_deg=-170, y_len_px=-65)):
-    turned_doc = Document(axes=turned)
-    assert not on_axes(turned_doc, identity, turned.to_image(DataPoint(x=200.0, y=50.0)), 5.0)  # inside the plot
-    assert not on_axes(turned_doc, identity, turned.to_image(DataPoint(x=900.0, y=50.0)), 5.0)  # beyond the X end
-    assert not on_axes(turned_doc, identity, turned.to_image(DataPoint(x=200.0, y=400.0)), 5.0)  # beyond the Y end
-    assert not on_axes(turned_doc, identity, turned.to_image(DataPoint(x=900.0, y=400.0)), 5.0)  # beyond both
-    assert on_axes(turned_doc, identity, turned.to_image(DataPoint(x=-60.0, y=50.0)), 5.0)  # left of the Y axis
-    assert on_axes(turned_doc, identity, turned.to_image(DataPoint(x=200.0, y=-20.0)), 5.0)  # below the X axis
-    assert on_axes(turned_doc, identity, turned.to_image(DataPoint(x=900.0, y=0.0)), 5.0)  # on the X axis, past its end
-    assert on_axes(turned_doc, identity, turned.to_image(DataPoint(x=0.0, y=400.0)), 5.0)  # on the Y axis, past its end
+def test_axes_under_the_pointer():
+    identity = lambda point: ViewportPoint(*point)
+    doc = Document(axes=replace(cal), electrical_limits=limits(voltage=200.0, current=50.0, power=5.0))
+    zoomed = lambda point: ViewportPoint(x=2 * point.x, y=2 * point.y)  # the tolerance is in viewport pixels
 
+    # ---------------------------------------------------------------- the axes under a pointer
+    ox, oy = cal.origin_x_px, cal.origin_y_px
+    ex, ey = cal.x_end()
+    mid = (ox + ex) / 2
+    assert on_axes(doc, identity, (mid, oy + 3), 5.0)  # on the X axis line
+    assert on_axes(doc, identity, (ox - 2, oy - 30), 5.0)  # on the Y axis line
+    assert not on_axes(doc, identity, (mid, oy - 20), 5.0)  # inside the plot rectangle
+    assert on_axes(doc, identity, (mid, oy + 20), 5.0)  # below it (outside)
+    assert on_axes(doc, identity, (ox - 20, oy - 30), 5.0)  # to the left of it
+    assert not on_axes(doc, identity, (ex + 20, oy - 30), 5.0)  # beyond the end of the X axis: the axes run on
+    assert not on_axes(doc, identity, (mid, oy - 300), 5.0)  # beyond the end of the Y axis
+    assert not on_axes(doc, identity, (ex + 200, oy - 300), 5.0)  # beyond both ends
+    assert on_axes(doc, identity, (ex + 20, oy + 3), 5.0)  # on the X axis line, past its end
+    assert on_axes(doc, identity, (ox - 2, oy - 300), 5.0)  # on the Y axis line, past its end
+    assert on_axes(doc, identity, (ox - 20, oy + 20), 5.0)  # outside both axes
+    assert not on_axes(doc, identity, (mid, oy - 10), 2.0)  # inside, beyond the tolerance of the line
+    assert on_axes(doc, zoomed, (2 * mid, 2 * oy + 4), 5.0)  # the tolerance is in viewport pixels
+    assert not on_axes(Document(axes=None), identity, (ox, oy), 5.0)
+    hidden_lines = Document(axes=replace(cal, lines_visible=False, numbers_visible=False, titles_visible=False))
+    assert on_axes(hidden_lines, identity, (mid, oy + 3), 5.0)  # hidden axes are hit all the same
+    assert not on_axes(hidden_lines, identity, (mid, oy - 20), 5.0)
+    # turned and mirrored scans: the sides are those of the axes, not of the picture
+    for turned in (replace(cal, angle_deg=25), replace(cal, angle_deg=-170, y_len_px=-65)):
+        turned_doc = Document(axes=turned)
+        assert not on_axes(turned_doc, identity, turned.to_image(DataPoint(x=200.0, y=50.0)), 5.0)  # inside the plot
+        assert not on_axes(turned_doc, identity, turned.to_image(DataPoint(x=900.0, y=50.0)), 5.0)  # beyond the X end
+        assert not on_axes(turned_doc, identity, turned.to_image(DataPoint(x=200.0, y=400.0)), 5.0)  # beyond the Y end
+        assert not on_axes(turned_doc, identity, turned.to_image(DataPoint(x=900.0, y=400.0)), 5.0)  # beyond both
+        assert on_axes(turned_doc, identity, turned.to_image(DataPoint(x=-60.0, y=50.0)), 5.0)  # left of the Y axis
+        assert on_axes(turned_doc, identity, turned.to_image(DataPoint(x=200.0, y=-20.0)), 5.0)  # below the X axis
+        assert on_axes(turned_doc, identity, turned.to_image(DataPoint(x=900.0, y=0.0)), 5.0)  # on the X axis, past its end
+        assert on_axes(turned_doc, identity, turned.to_image(DataPoint(x=0.0, y=400.0)), 5.0)  # on the Y axis, past its end
+
+
+test_limit_positions()
+test_limit_under_the_pointer()
+test_axes_under_the_pointer()
 assert "PySide6" not in sys.modules, "a logic module imported Qt"
 print("ALL OK")

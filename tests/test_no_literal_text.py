@@ -25,9 +25,6 @@ import os
 
 from helpers import Checks
 
-####################################################################################################
-##  PROJECT CONVENTIONS  >  Wording
-####################################################################################################
 check = Checks()
 root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pcg")
 
@@ -81,20 +78,6 @@ def python_files():
     return sorted(found)
 
 
-for file, path in python_files():
-    with open(path, encoding="utf-8") as f:
-        tree = ast.parse(f.read())
-    for node in ast.walk(tree):
-        if not (isinstance(node, ast.Call) and call_name(node) in SINKS):
-            continue
-        holders = [*node.args, *[k.value for k in node.keywords]]
-        for holder in holders:
-            for lit in literals(ast.Tuple(elts=[holder], ctx=ast.Load())):
-                value = lit.value if isinstance(lit, ast.Constant) else "<f-string>"
-                if (file, value) not in ALLOWED:
-                    check(False, f"{path}:{lit.lineno}: wording in the code: {value!r}")
-
-
 # ---------------------------------------------------------------- every other literal is a known exception
 # Not wording, by kind: symbols, file keys and paths named in messages, shortcuts, file formats, style sheets,
 # settings names. (The values of Enum members, such as the mode ids, are skipped.) Anything new that is not an
@@ -138,22 +121,41 @@ def docstring_ids(tree: ast.AST) -> set[int]:
     return ids
 
 
-for file, path in python_files():
-    if file in WHOLE_FILES:
-        continue
-    with open(path, encoding="utf-8") as f:
-        tree = ast.parse(f.read())
-    skip = docstring_ids(tree)
-    for node in ast.walk(tree):
-        if not (isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in skip):
+####################################################################################################
+##  PROJECT CONVENTIONS  >  Wording
+####################################################################################################
+def test_no_literal_text():
+    for file, path in python_files():
+        with open(path, encoding="utf-8") as f:
+            tree = ast.parse(f.read())
+        for node in ast.walk(tree):
+            if not (isinstance(node, ast.Call) and call_name(node) in SINKS):
+                continue
+            holders = [*node.args, *[k.value for k in node.keywords]]
+            for holder in holders:
+                for lit in literals(ast.Tuple(elts=[holder], ctx=ast.Load())):
+                    value = lit.value if isinstance(lit, ast.Constant) else "<f-string>"
+                    if (file, value) not in ALLOWED:
+                        check(False, f"{path}:{lit.lineno}: wording in the code: {value!r}")
+
+    for file, path in python_files():
+        if file in WHOLE_FILES:
             continue
-        value = node.value
-        if not has_letters(value) or (value.isidentifier() and (value.islower() or "_" in value)):
-            continue  # a name (a key, an attribute), or no letters at all (symbols, separators)
+        with open(path, encoding="utf-8") as f:
+            tree = ast.parse(f.read())
+        skip = docstring_ids(tree)
+        for node in ast.walk(tree):
+            if not (isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in skip):
+                continue
+            value = node.value
+            if not has_letters(value) or (value.isidentifier() and (value.islower() or "_" in value)):
+                continue  # a name (a key, an attribute), or no letters at all (symbols, separators)
 
-        if value in EXCEPTIONS.get(file, ()) or value.startswith(EXCEPTION_PREFIXES.get(file, ("\0",))):
-            continue
+            if value in EXCEPTIONS.get(file, ()) or value.startswith(EXCEPTION_PREFIXES.get(file, ("\0",))):
+                continue
 
-        check(False, f"{path}:{node.lineno}: a literal that is not in pcg/strings or the exceptions: {value!r}")
+            check(False, f"{path}:{node.lineno}: a literal that is not in pcg/strings or the exceptions: {value!r}")
 
+
+test_no_literal_text()
 check.finish()

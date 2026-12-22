@@ -19,35 +19,13 @@
 #
 """Several windows, through the real MainWindow and AppMenus (with fake Qt): what one window does to the menus of the
 others (the Window menu, Open Recent), and choosing a window in the Window menu."""
-from helpers import Checks
+from helpers import patched, Checks
 import qt_stubs  # noqa: F401
 
 import pcg.ui.main_window as mw
 import pcg.ui.menus as menus
 
-####################################################################################################
-##  APPLICATION SHELL  >  Windows and start-up
-####################################################################################################
 check = Checks()
-
-mw.MainWindow._set_default_window = lambda self: None  # needs a real screen
-mw.MainWindow.x = mw.MainWindow.y = lambda self: 0
-mw.MainWindow.move = lambda self, x, y: None
-
-refreshed, rebuilt = [], []  # (the AppMenus objects asked to redo a menu)
-real_refresh, real_rebuild = menus.AppMenus.refresh_window_menu, menus.AppMenus.rebuild_recent
-menus.AppMenus.refresh_window_menu = lambda self: refreshed.append(self) or real_refresh(self)
-menus.AppMenus.rebuild_recent = lambda self, paths: rebuilt.append(self) or real_rebuild(self, paths)
-
-first = mw.MainWindow()
-refreshed.clear()
-second = first.new_window()
-check(mw.MainWindow.windows == [first, second], "two windows")
-check(first._menus in refreshed and second._menus in refreshed, "a new window: both Window menus are redone")
-
-rebuilt.clear()
-first._recent.add("/tmp/a.pcg")
-check(first._menus in rebuilt and second._menus in rebuilt, "a new recent file: both Open Recent menus are rebuilt")
 
 
 class Signal:
@@ -77,18 +55,43 @@ class Menu:
         self.actions.append(action)
 
 
-menus.QAction = Action
-window_menu = first._menus._window_menu = Menu()
-first._menus._fill_window_menu()
-check([a.checked for a in window_menu.actions] == [True, False], "one item per window, this window's checked")
-raised = []
-second.raise_ = lambda: raised.append(second)
-window_menu.actions[1].triggered.slot()
-check(raised == [second], "choosing a window brings it forward")
+####################################################################################################
+##  APPLICATION SHELL  >  Windows and start-up
+####################################################################################################
+def test_several_windows():
+    refreshed, rebuilt = [], []  # (the AppMenus objects asked to redo a menu)
+    real_refresh, real_rebuild = menus.AppMenus.refresh_window_menu, menus.AppMenus.rebuild_recent
+    window = dict(  # (the window's size and place need a real screen)
+        _set_default_window=lambda self: None, x=lambda self: 0, y=lambda self: 0, move=lambda self, x, y: None)
+    app_menus = dict(
+        refresh_window_menu=lambda self: refreshed.append(self) or real_refresh(self),
+        rebuild_recent=lambda self, paths: rebuilt.append(self) or real_rebuild(self, paths))
+    with patched(mw.MainWindow, **window), patched(menus.AppMenus, **app_menus):
 
-refreshed.clear()
-second.close_file()
-second.closeEvent(type("Event", (), {"accept": lambda s: None, "ignore": lambda s: None})())
-check(mw.MainWindow.windows == [first] and first._menus in refreshed, "closing a window: the Window menu is redone")
+        first = mw.MainWindow()
+        refreshed.clear()
+        second = first.new_window()
+        check(mw.MainWindow.windows == [first, second], "two windows")
+        check(first._menus in refreshed and second._menus in refreshed, "a new window: both Window menus are redone")
 
+        rebuilt.clear()
+        first._recent.add("/tmp/a.pcg")
+        check(first._menus in rebuilt and second._menus in rebuilt, "a new recent file: both Open Recent menus are rebuilt")
+
+        with patched(menus, QAction=Action):
+            window_menu = first._menus._window_menu = Menu()
+            first._menus._fill_window_menu()
+            check([a.checked for a in window_menu.actions] == [True, False], "one item per window, this window's checked")
+            raised = []
+            second.raise_ = lambda: raised.append(second)
+            window_menu.actions[1].triggered.slot()
+            check(raised == [second], "choosing a window brings it forward")
+
+        refreshed.clear()
+        second.close_file()
+        second.closeEvent(type("Event", (), {"accept": lambda s: None, "ignore": lambda s: None})())
+        check(mw.MainWindow.windows == [first] and first._menus in refreshed, "closing a window: the Window menu is redone")
+
+
+test_several_windows()
 check.finish()

@@ -28,50 +28,58 @@ from pcg.core import data_paths
 from pcg.presentation.help_text import heading_slug, using_guide
 from pcg.strings import terms
 
+check = Checks()
+TOKEN = re.compile(r"\{\w+\}")
+PRODUCT_NAMES = ("Plate Curve Grapher", "Plate Curve Graph", "Plate Graph Template")  # (they keep their words)
+
+
 ####################################################################################################
 ##  PROJECT CONVENTIONS  >  Terms and user guide
 ####################################################################################################
-check = Checks()
-TOKEN = re.compile(r"\{\w+\}")
-guide_path = data_paths.HELP_PATH
-check(os.path.isfile(guide_path), f"the guide exists: {guide_path}")
-source = open(guide_path, encoding="utf-8").read()
+def test_guide_is_read():
+    guide_path = data_paths.HELP_PATH
+    check(os.path.isfile(guide_path), f"the guide exists: {guide_path}")
+    source = open(guide_path, encoding="utf-8").read()
 
-# ---- it is read, and the tokens are replaced by what the program is set to
-shown = using_guide(guide_path)
-check(shown == terms.resolve(source), "the guide is the file with its tokens replaced")
-check(not TOKEN.findall(shown), f"a token is left in the text, or one is misspelled: {TOKEN.findall(shown)}")
+    # ---- it is read, and the tokens are replaced by what the program is set to
+    shown = using_guide(guide_path)
+    check(shown == terms.resolve(source), "the guide is the file with its tokens replaced")
+    check(not TOKEN.findall(shown), f"a token is left in the text, or one is misspelled: {TOKEN.findall(shown)}")
 
-# ---- every link to a heading of the guide (`#name`) finds one
-slugs = {heading_slug(match.group(1)) for match in re.finditer(r"^#+ +(.+)$", shown, re.MULTILINE)}
-links = re.findall(r"\]\(#([^)]*)\)", shown)
-check(bool(links), "the guide has a link to one of its headings")
-for link in links:
-    check(link in slugs, f"the link #{link} has no heading")
-check(heading_slug("Grid Tangents") == "grid-tangents" and heading_slug("AC Load Line (and more!)") == "ac-load-line-and-more",
-      "heading_slug: GitHub's way")
+    # ---- every link to a heading of the guide (`#name`) finds one
+    slugs = {heading_slug(match.group(1)) for match in re.finditer(r"^#+ +(.+)$", shown, re.MULTILINE)}
+    links = re.findall(r"\]\(#([^)]*)\)", shown)
+    check(bool(links), "the guide has a link to one of its headings")
+    for link in links:
+        check(link in slugs, f"the link #{link} has no heading")
+    check(heading_slug("Grid Tangents") == "grid-tangents" and heading_slug("AC Load Line (and more!)") == "ac-load-line-and-more",
+          "heading_slug: GitHub's way")
 
-# ---- with every choice set to a marker, none of the default wording is left
-marker = terms.Term(**{role: f"<{role}>" for role in terms.Term._fields})
-marked = terms.resolve(source, marker)
-check(not TOKEN.findall(marked), "no token is left with every role replaced")
-PRODUCT_NAMES = ("Plate Curve Grapher", "Plate Curve Graph", "Plate Graph Template")  # (they keep their words)
-unmarked = TOKEN.sub("", source)
-for name in PRODUCT_NAMES:
-    unmarked = unmarked.replace(name, "")
-words = [r"plates?", r"anodes?", r"tubes?", r"valves?"]
-symbols = sorted({symbol for role, choices in terms.CHOICES.items() if role not in terms.WORD_ROLES for symbol in choices})
-for word in words:
-    check(not re.search(rf"\b{word}\b", unmarked, re.IGNORECASE), f"the word '{word}' is written as it is, not as a token")
-for symbol in symbols:
-    check(not re.search(rf"(?<![\w]){re.escape(symbol)}(?![\w])", unmarked), f"the symbol {symbol!r} is written as it is")
+    # ---- with every choice set to a marker, none of the default wording is left
+    marker = terms.Term(**{role: f"<{role}>" for role in terms.Term._fields})
+    marked = terms.resolve(source, marker)
+    check(not TOKEN.findall(marked), "no token is left with every role replaced")
+    unmarked = TOKEN.sub("", source)
+    for name in PRODUCT_NAMES:
+        unmarked = unmarked.replace(name, "")
+    words = [r"plates?", r"anodes?", r"tubes?", r"valves?"]
+    symbols = sorted({symbol for role, choices in terms.CHOICES.items() if role not in terms.WORD_ROLES for symbol in choices})
+    for word in words:
+        check(not re.search(rf"\b{word}\b", unmarked, re.IGNORECASE), f"the word '{word}' is written as it is, not as a token")
+    for symbol in symbols:
+        check(not re.search(rf"(?<![\w]){re.escape(symbol)}(?![\w])", unmarked), f"the symbol {symbol!r} is written as it is")
 
-# ---- a file that cannot be read raises OSError (the window shows a notice)
-missing = os.path.join(tempfile.mkdtemp(), "none.md")
-try:
-    using_guide(missing)
-    check(False, "a missing file raises OSError")
-except OSError:
-    check(True, "a missing file raises OSError")
 
+def test_unreadable_guide_raises():
+    # ---- a file that cannot be read raises OSError (the window shows a notice)
+    missing = os.path.join(tempfile.mkdtemp(), "none.md")
+    try:
+        using_guide(missing)
+        check(False, "a missing file raises OSError")
+    except OSError:
+        check(True, "a missing file raises OSError")
+
+
+test_guide_is_read()
+test_unreadable_guide_raises()
 check.finish()

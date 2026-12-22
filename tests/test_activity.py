@@ -28,14 +28,8 @@ from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.document import Document
 from pcg.core.load_line_model import GridTangent, LoadLine
 
-####################################################################################################
-##  APPLICATION SHELL  >  Modes and what is allowed
-####################################################################################################
 check = Checks()
 cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
-line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
-gridded = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
-gridded.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.25)]
 
 
 def allowed(axes=None, load_line=None, image_open=True, activity=Activity.IDLE) -> AllowedOperations:
@@ -47,34 +41,45 @@ NOTHING = AllowedOperations(
         axis_points_lock_reason=None,
         draw_load_line=False, load_line_commands=False, context_menu=False)
 
-# no file open: nothing (opening is not among these operations)
-check(allowed(image_open=False) == NOTHING, "no file")
 
-# an image, no axes: define them, close; nothing that needs axes
-a = allowed()
-check(a.close and a.define_axes and a.context_menu, "image: close, define, right-click")
-check(not (a.save or a.draw_load_line or a.load_line_commands), "image: rest")
+####################################################################################################
+##  APPLICATION SHELL  >  Modes and what is allowed
+####################################################################################################
+def test_allowed_operations():
+    line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
+    gridded = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
+    gridded.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.25)]
 
-# axes only
-a = allowed(axes=cal)
-check(a.save and a.draw_load_line and a.close, "axes: the graph is editable")
-check(not a.define_axes and not a.load_line_commands and a.axis_points_lock_reason is None, "axes: no load line yet")
+    # no file open: nothing (opening is not among these operations)
+    check(allowed(image_open=False) == NOTHING, "no file")
 
-# a load line
-a = allowed(axes=cal, load_line=line)
-check(a.load_line_commands and a.axis_points_lock_reason is None, "load line, no tangents")
+    # an image, no axes: define them, close; nothing that needs axes
+    a = allowed()
+    check(a.close and a.define_axes and a.context_menu, "image: close, define, right-click")
+    check(not (a.save or a.draw_load_line or a.load_line_commands), "image: rest")
 
-# grid voltage tangents lock the axis points, and say why
-a = allowed(axes=cal, load_line=gridded)
-check(a.axis_points_lock_reason == STR.AXES_LOCKED_BY_TANGENTS, "tangents lock the axes")
-check(a.save and a.load_line_commands and not a.draw_load_line, "tangents: the rest is allowed, no second line")
+    # axes only
+    a = allowed(axes=cal)
+    check(a.save and a.draw_load_line and a.close, "axes: the graph is editable")
+    check(not a.define_axes and not a.load_line_commands and a.axis_points_lock_reason is None, "axes: no load line yet")
 
-# anything underway: nothing but the activity's own work
-for activity in (Activity.PICKING_AXES, Activity.CHOOSING_OPERATING_POINT, Activity.GRID_SESSION):
-    for doc_line in (None, line, gridded):
-        a = allowed(axes=cal, load_line=doc_line, activity=activity)
-        check(a == NOTHING, f"{activity} with {doc_line}: nothing else is allowed")
-a = allowed(activity=Activity.PICKING_AXES)  # defining the axes
-check(a == NOTHING, "picking the axes of a fresh image")
+    # a load line
+    a = allowed(axes=cal, load_line=line)
+    check(a.load_line_commands and a.axis_points_lock_reason is None, "load line, no tangents")
 
+    # grid voltage tangents lock the axis points, and say why
+    a = allowed(axes=cal, load_line=gridded)
+    check(a.axis_points_lock_reason == STR.AXES_LOCKED_BY_TANGENTS, "tangents lock the axes")
+    check(a.save and a.load_line_commands and not a.draw_load_line, "tangents: the rest is allowed, no second line")
+
+    # anything underway: nothing but the activity's own work
+    for activity in (Activity.PICKING_AXES, Activity.CHOOSING_OPERATING_POINT, Activity.GRID_SESSION):
+        for doc_line in (None, line, gridded):
+            a = allowed(axes=cal, load_line=doc_line, activity=activity)
+            check(a == NOTHING, f"{activity} with {doc_line}: nothing else is allowed")
+    a = allowed(activity=Activity.PICKING_AXES)  # defining the axes
+    check(a == NOTHING, "picking the axes of a fresh image")
+
+
+test_allowed_operations()
 check.finish()

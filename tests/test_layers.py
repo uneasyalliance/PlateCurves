@@ -30,9 +30,6 @@ import sys
 
 from helpers import Checks
 
-####################################################################################################
-##  PROJECT CONVENTIONS  >  Package layers and nested definitions
-####################################################################################################
 check = Checks()
 root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pcg")
 # (RI#39: strings, the wording, imports only itself, and no Qt, like the three below it; every package may use it)
@@ -77,35 +74,47 @@ def imported_packages(path):
     return found, qt
 
 
-# ---- every file has its place: only __init__ sits directly in pcg
-loose = [f for f in os.listdir(root) if f.endswith(".py") and f != "__init__.py"]
-check(not loose, f"files directly in pcg (put them in core, calc, presentation or ui): {loose}")
+####################################################################################################
+##  PROJECT CONVENTIONS  >  Package layers and nested definitions
+####################################################################################################
+def test_every_file_has_its_place():
+    # ---- every file has its place: only __init__ sits directly in pcg
+    loose = [f for f in os.listdir(root) if f.endswith(".py") and f != "__init__.py"]
+    check(not loose, f"files directly in pcg (put them in core, calc, presentation or ui): {loose}")
 
-# ---- the imports go the allowed way
-for package, allowed in ALLOWED.items():
-    folder = os.path.join(root, package)
-    for name in sorted(os.listdir(folder)):
-        if not name.endswith(".py"):
-            continue
 
-        found, qt = imported_packages(os.path.join(folder, name))
-        others = found - allowed - {"strings"}
-        check(not others, f"pcg/{package}/{name} imports from {sorted(others)}, but may only use {sorted(allowed)}")
-        check(not qt, f"pcg/{package}/{name} imports PySide6")
+def test_imports_go_the_allowed_way():
+    # ---- the imports go the allowed way
+    for package, allowed in ALLOWED.items():
+        folder = os.path.join(root, package)
+        for name in sorted(os.listdir(folder)):
+            if not name.endswith(".py"):
+                continue
 
-# ---- and really: loading all of core, calc and presentation brings no Qt in
-modules = []
-for package in ALLOWED:
-    for name in sorted(os.listdir(os.path.join(root, package))):
-        if name.endswith(".py") and name != "__init__.py":
-            modules.append(f"pcg.{package}.{name[:-3]}")
+            found, qt = imported_packages(os.path.join(folder, name))
+            others = found - allowed - {"strings"}
+            check(not others, f"pcg/{package}/{name} imports from {sorted(others)}, but may only use {sorted(allowed)}")
+            check(not qt, f"pcg/{package}/{name} imports PySide6")
 
-script = "import sys, importlib\nfor m in %r: importlib.import_module(m)\nprint(any(q in sys.modules for q in %r))" % (modules, sorted(QT_PACKAGES))
-result = subprocess.run(
-    [sys.executable, "-c", script],
-    cwd=os.path.dirname(root), capture_output=True, text=True,
-    env={**os.environ, "PYTHONPATH": os.path.dirname(root)})
-loaded_qt = result.stdout.strip() != "False"
-check(result.returncode == 0 and not loaded_qt, f"core, calc or presentation load Qt: {result.stdout} {result.stderr}")
 
+def test_loading_brings_in_no_qt():
+    # ---- and really: loading all of core, calc and presentation brings no Qt in
+    modules = []
+    for package in ALLOWED:
+        for name in sorted(os.listdir(os.path.join(root, package))):
+            if name.endswith(".py") and name != "__init__.py":
+                modules.append(f"pcg.{package}.{name[:-3]}")
+
+    script = "import sys, importlib\nfor m in %r: importlib.import_module(m)\nprint(any(q in sys.modules for q in %r))" % (modules, sorted(QT_PACKAGES))
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=os.path.dirname(root), capture_output=True, text=True,
+        env={**os.environ, "PYTHONPATH": os.path.dirname(root)})
+    loaded_qt = result.stdout.strip() != "False"
+    check(result.returncode == 0 and not loaded_qt, f"core, calc or presentation load Qt: {result.stdout} {result.stderr}")
+
+
+test_every_file_has_its_place()
+test_imports_go_the_allowed_way()
+test_loading_brings_in_no_qt()
 check.finish()

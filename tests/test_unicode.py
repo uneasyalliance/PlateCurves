@@ -26,49 +26,55 @@ import re
 
 from helpers import Checks
 
-####################################################################################################
-##  PROJECT CONVENTIONS  >  Wording
-####################################################################################################
 check = Checks()
 root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pcg")
 SECTION = "# ---- Unicode characters"
 ESCAPE = re.compile(r"\\u[0-9a-fA-F]{4}|\\U[0-9a-fA-F]{8}|\\N\{")
-sections_found = []
 
-for folder, folders, names in os.walk(root):
-    folders[:] = [d for d in folders if d != "__pycache__"]
-    for name in sorted(names):
-        if not name.endswith(".py"):
-            continue
 
-        path = os.path.join(folder, name)
-        lines = open(path, encoding="utf-8").read().split("\n")
-        inside = False
-        defined = []
-        for number, line in enumerate(lines, start=1):
-            if line.startswith(SECTION):
-                inside = True
-                sections_found.append(name)
+####################################################################################################
+##  PROJECT CONVENTIONS  >  Wording
+####################################################################################################
+def test_unicode_only_in_named_constants():
+    sections_found = []
+
+    for folder, folders, names in os.walk(root):
+        folders[:] = [d for d in folders if d != "__pycache__"]
+        for name in sorted(names):
+            if not name.endswith(".py"):
                 continue
 
-            if inside and line.startswith("# ----"):
-                inside = False
-            if inside:
-                match = re.match(r"([A-Za-z_]\w*) = ", line)
-                if match:
-                    defined.append(match.group(1))
-                    check(match.group(1).startswith("U_"), f"{path}:{number}: a character's name starts with U_")
-                    value = eval(line.split(" = ", 1)[1].split("  #")[0])
-                    check(len(value) == 1 and ord(value) > 127, f"{path}:{number}: {match.group(1)} is one character")
-                continue
+            path = os.path.join(folder, name)
+            lines = open(path, encoding="utf-8").read().split("\n")
+            inside = False
+            defined = []
+            for number, line in enumerate(lines, start=1):
+                if line.startswith(SECTION):
+                    inside = True
+                    sections_found.append(name)
+                    continue
 
-            check(not ESCAPE.search(line), f"{path}:{number}: a unicode escape (use the U_ name)")
-            check(line.isascii(), f"{path}:{number}: a unicode character (use the U_ name)")
+                if inside and line.startswith("# ----"):
+                    inside = False
+                if inside:
+                    match = re.match(r"([A-Za-z_]\w*) = ", line)
+                    if match:
+                        defined.append(match.group(1))
+                        check(match.group(1).startswith("U_"), f"{path}:{number}: a character's name starts with U_")
+                        value = eval(line.split(" = ", 1)[1].split("  #")[0])
+                        check(len(value) == 1 and ord(value) > 127, f"{path}:{number}: {match.group(1)} is one character")
+                    continue
 
-        # the names are not defined anywhere else
-        for number, line in enumerate(lines, start=1):
-            if re.match(r"U_\w* = ", line) and line.split(" ")[0] not in defined:
-                check(False, f"{path}:{number}: a U_ name outside the Unicode characters section")
+                check(not ESCAPE.search(line), f"{path}:{number}: a unicode escape (use the U_ name)")
+                check(line.isascii(), f"{path}:{number}: a unicode character (use the U_ name)")
 
-check(sorted(sections_found) == ["domain.py", "general.py", "terms.py"], f"the three sections: {sections_found}")
+            # the names are not defined anywhere else
+            for number, line in enumerate(lines, start=1):
+                if re.match(r"U_\w* = ", line) and line.split(" ")[0] not in defined:
+                    check(False, f"{path}:{number}: a U_ name outside the Unicode characters section")
+
+    check(sorted(sections_found) == ["domain.py", "general.py", "terms.py"], f"the three sections: {sections_found}")
+
+
+test_unicode_only_in_named_constants()
 check.finish()

@@ -18,7 +18,8 @@
 #  along with Plate Curve Grapher. If not, see <http://www.gnu.org/licenses/>.
 #
 
-"""Shortcuts for building test documents. No Qt."""
+"""Shortcuts for building test documents and faking parts of the program. Importing it loads no Qt."""
+import contextlib
 import os
 import sys
 
@@ -39,6 +40,59 @@ def limits(power=None, voltage=None, current=None, hidden=()):
             shown = LabeledElementVisibility.HIDDEN if key in hidden else LabeledElementVisibility.SHOWN
             result[key] = DefinedLimit(value=value, visibility=shown)
     return result
+
+
+@contextlib.contextmanager
+def patched(target, **replacements):
+    """Replace attributes of a module or class for the `with` block. Every one of them is put back at the end, also
+    one that was assigned again inside the block."""
+    missing = object()
+    saved = {name: vars(target).get(name, missing) for name in replacements}
+    for name, value in replacements.items():
+        setattr(target, name, value)
+    try:
+        yield
+    finally:
+        for name, value in saved.items():
+            if value is missing:
+                delattr(target, name)
+            else:
+                setattr(target, name, value)
+
+
+class GridPopups:
+    """The popups of the grid tangent tool, faked: what they were asked, and what they answer."""
+
+    def __init__(self) -> None:
+        self.probes = []  # what the popup's check said for a few values, when the popup was open
+        self.asked = []  # (default text, check, extra_button, near, clearance, title, parent) of every popup
+        self.answers = []  # what the popup answers, in order: (value, used_extra) or None
+        self.notices = []  # the texts of the popups that only say what is wrong (OK button)
+        self.warnings = []  # the texts of the "accept anyway?" popups
+        self.anyway_answers = []  # what those answer, in order (True: Accept anyway); True when the list is empty
+
+    def ask(self, parent, title, fields, near, clearance, check, extra_button=None, **kw):
+        from pcg.ui.dialogs import NumbersAnswer
+        self.asked.append((fields[0].text, check, extra_button, near, clearance, title, parent))
+        self.probes.append({value: check([value]) for value in (1.0, -1.0, -1.5, -3.0, -5.0)})  # (the popup is open)
+        answer = self.answers.pop(0)
+        return None if answer is None else NumbersAnswer(numbers=[answer[0]], used_extra=answer[1])
+
+    def notice(self, parent, title, message):
+        self.notices.append((title, message))
+
+    def anyway(self, parent, title, message, anyway, keep):
+        self.warnings.append((title, message, anyway, keep))
+        return self.anyway_answers.pop(0) if self.anyway_answers else True
+
+
+@contextlib.contextmanager
+def grid_popups():
+    """The grid tangent tool's popups replaced by a `GridPopups`, which the `with` gives."""
+    import pcg.ui.tools.grid_tool as gt
+    popups = GridPopups()
+    with patched(gt, ask_numbers_or_extra=popups.ask, show_notice=popups.notice, ask_anyway=popups.anyway):
+        yield popups
 
 
 class Checks:

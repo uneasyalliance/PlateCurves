@@ -34,41 +34,47 @@ from pcg.core.aliases import ViewportSize
 from pcg.core.filekinds import IMAGE_FILE
 from pcg.core.graph_type import GraphType
 from pcg.core.mode_id import ModeId
+from helpers import patched
+
+tmp = tempfile.mkdtemp()
+
 
 ####################################################################################################
 ##  APPLICATION SHELL  >  Windows and start-up
 ####################################################################################################
-mw.MainWindow._set_default_window = lambda self: None  # needs a real screen
-w = mw.MainWindow()
-assert w._mode_id == ModeId.EMPTY and w._overlay._scene is w.scene and w._recent.paths == []
+def test_start_up():
+    fake_pixmap = type("P", (), {"fromImage": staticmethod(lambda i: i)})
+    first_choice = lambda **k: ChoiceAnswer(option=0, number=None)  # (the graph type popup: the first choice)
+    with patched(mw.MainWindow, _set_default_window=lambda self: None), patched(  # (needs a real screen)
+            mw, QPixmap=fake_pixmap, QRectF=lambda *a: a, ask_choice=first_choice):
+        w = mw.MainWindow()
+        assert w._mode_id == ModeId.EMPTY and w._overlay._scene is w.scene and w._recent.paths == []
 
-shown = []
-w.statusBar = lambda: type("Bar", (), {"showMessage": staticmethod(shown.append)})()
-w.setWindowTitle = lambda t: shown.append(("title", t))
+        shown = []
+        w.statusBar = lambda: type("Bar", (), {"showMessage": staticmethod(shown.append)})()
+        w.setWindowTitle = lambda t: shown.append(("title", t))
+        img = os.path.join(tmp, "g.png")
+        open(img, "wb").write(b"fake")
+        w.scene = type("S", (), {
+            "clear": lambda s: None, "setSceneRect": lambda s, r: None,
+            "addPixmap": lambda s, p: type(
+                "I", (), {"setTransformationMode": lambda s, m: None, "setZValue": lambda s, z: None})()})()
+        w.view = type("V", (), {"resetTransform": lambda s: None, "fit_item": lambda s, i: None, "hide_tip": lambda s: None,
+                                  "stop_animation": lambda s: None,
+                                  "viewport_extent": lambda s: ViewportSize(900, 600), "set_picking": lambda s, on: None})()
+        w._overlay._scene = w.scene
 
-tmp = tempfile.mkdtemp()
-img = os.path.join(tmp, "g.png")
-open(img, "wb").write(b"fake")
-mw.QPixmap = type("P", (), {"fromImage": staticmethod(lambda i: i)})
-w.scene = type("S", (), {
-    "clear": lambda s: None, "setSceneRect": lambda s, r: None,
-    "addPixmap": lambda s, p: type(
-        "I", (), {"setTransformationMode": lambda s, m: None, "setZValue": lambda s, z: None})()})()
-w.view = type("V", (), {"resetTransform": lambda s: None, "fit_item": lambda s, i: None, "hide_tip": lambda s: None,
-                          "stop_animation": lambda s: None,
-                          "viewport_extent": lambda s: ViewportSize(900, 600), "set_picking": lambda s, on: None})()
-w._overlay._scene = w.scene
-mw.QRectF = lambda *a: a
+        w.open_file(IMAGE_FILE, img)  # the real loader, tool, renderer and recent list together
+        assert w._mode_id == ModeId.GRAPH and w.doc.title_name == "g.png" and w._recent.paths == [img]
+        assert STR.MSG_IMAGE_IMPORTED in shown and w.doc.graph_type is GraphType.TRIODE
+        w.image = FakeImage(450, 450)
+        w.redraw_overlays()  # nothing to draw without axes
+        w.mode._axis_tool.cancel(message=STR.AXES_MSG_CANCELLED)
+        assert shown[-1] == STR.AXES_MSG_CANCELLED
+        assert w.mode._axis_tool.near_point is None and w.mode._axis_tool.picking is False
+        w.close_file()
+        assert w._mode_id == ModeId.EMPTY and w.image is None
 
-mw.ask_choice = lambda **k: ChoiceAnswer(option=0, number=None)  # (the graph type popup: the first choice)
-w.open_file(IMAGE_FILE, img)  # the real loader, tool, renderer and recent list together
-assert w._mode_id == ModeId.GRAPH and w.doc.title_name == "g.png" and w._recent.paths == [img]
-assert STR.MSG_IMAGE_IMPORTED in shown and w.doc.graph_type is GraphType.TRIODE
-w.image = FakeImage(450, 450)
-w.redraw_overlays()  # nothing to draw without axes
-w.mode._axis_tool.cancel(message=STR.AXES_MSG_CANCELLED)
-assert shown[-1] == STR.AXES_MSG_CANCELLED
-assert w.mode._axis_tool.near_point is None and w.mode._axis_tool.picking is False
-w.close_file()
-assert w._mode_id == ModeId.EMPTY and w.image is None
+
+test_start_up()
 print("ALL OK")

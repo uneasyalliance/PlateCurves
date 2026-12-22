@@ -25,9 +25,6 @@ import ast
 import glob
 import os
 
-####################################################################################################
-##  PROJECT CONVENTIONS  >  Package layers and nested definitions
-####################################################################################################
 here = os.path.dirname(os.path.abspath(__file__))
 root = os.path.dirname(here)
 DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
@@ -96,8 +93,15 @@ def problems(path: str) -> list[str]:
     return found
 
 
-files = sorted(glob.glob(os.path.join(root, "pcg", "**", "*.py"), recursive=True))
-files.append(os.path.join(root, "plate_curve_grapher.py"))
-errors = [line for path in files for line in problems(path)]
-assert not errors, "\n".join(errors)
+####################################################################################################
+##  PROJECT CONVENTIONS  >  Package layers and nested definitions
+####################################################################################################
+def test_nested_definitions_come_first():
+    files = sorted(glob.glob(os.path.join(root, "pcg", "**", "*.py"), recursive=True))
+    files.append(os.path.join(root, "plate_curve_grapher.py"))
+    errors = [line for path in files for line in problems(path)]
+    assert not errors, "\n".join(errors)
+
+
+test_nested_definitions_come_first()
 print("ALL OK")

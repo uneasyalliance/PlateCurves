@@ -19,21 +19,19 @@
 #
 
 """Tests of the press-and-hold label drag (pcg/ui/tools/label_drag.py) with a fake timer, window, view and scene."""
+import contextlib
 from qt_stubs import close  # noqa: F401  (installs the fake PySide6)
 
 import types
 
 import pcg.ui.tools.label_drag as ld
-from helpers import label_of
+from helpers import patched, label_of
 from pcg.core.aliases import ImagePoint, ImageVector, ViewportPoint
 from pcg.core.display import Background
 from pcg.core.document import Document
 from pcg.core.load_line_model import LoadLine
 
 
-####################################################################################################
-##  DISPLAY OF THE GRAPH'S ELEMENTS  >  Labels: dragging
-####################################################################################################
 class Rect:
     def __init__(self, left, top, width, height):
         self.l, self.t, self.w, self.h = left, top, width, height
@@ -42,9 +40,6 @@ class Rect:
     def top(self): return self.t
     def right(self): return self.l + self.w
     def bottom(self): return self.t + self.h
-
-
-ld.QRectF = Rect
 
 
 class Item:
@@ -163,91 +158,121 @@ def offset(host):
     return p.offset
 
 
-# Press on nothing, or where editing is not allowed: ignored
-host, drag, timer = make()
-assert not drag.on_press(ImagePoint(0.0, 0.0), ViewportPoint(0.0, 0.0)) and not drag.active
-host.mode.editable = False
-assert not drag.on_press(ImagePoint(115.0, 65.0), ViewportPoint(5.0, 5.0)) and not drag.active
-host.mode.editable = True
-host.view.animating = True
-assert not drag.on_press(ImagePoint(115.0, 65.0), ViewportPoint(5.0, 5.0))
-host.view.animating = False
+@contextlib.contextmanager
+def fakes():
+    """The script's fakes in the program's modules, for the length of a test."""
+    with patched(ld, QRectF=Rect):
+        yield
 
-# A quick release (before the hold time): nothing happens
-assert drag.on_press(ImagePoint(115.0, 65.0), ViewportPoint(5.0, 5.0)) and drag.active and timer.running
-assert drag.on_release(ImagePoint(115.0, 65.0)) and not drag.active and not timer.running
-assert not host.commits and not host.scene.items and not host.view.moving
 
-# Moving away during the hold cancels it (and the event goes on as an ordinary one)
-drag.on_press(ImagePoint(115.0, 65.0), ViewportPoint(5.0, 5.0))
-assert drag.on_move(ImagePoint(116.0, 66.0), ViewportPoint(7.0, 7.0))  # within the drag distance: still waiting
-assert drag.active
-assert not drag.on_move(ImagePoint(130.0, 70.0), ViewportPoint(30.0, 9.0)) and not drag.active and not timer.running
+####################################################################################################
+##  DISPLAY OF THE GRAPH'S ELEMENTS  >  Labels: dragging
+####################################################################################################
+def test_press_on_nothing_or_where_editing():
+    with fakes():
+        # Press on nothing, or where editing is not allowed: ignored
+        host, drag, timer = make()
+        assert not drag.on_press(ImagePoint(0.0, 0.0), ViewportPoint(0.0, 0.0)) and not drag.active
+        host.mode.editable = False
+        assert not drag.on_press(ImagePoint(115.0, 65.0), ViewportPoint(5.0, 5.0)) and not drag.active
+        host.mode.editable = True
+        host.view.animating = True
+        assert not drag.on_press(ImagePoint(115.0, 65.0), ViewportPoint(5.0, 5.0))
+        host.view.animating = False
 
-# Held: outline, move pointer; releasing without moving changes nothing
-drag.on_press(ImagePoint(115.0, 65.0), ViewportPoint(5.0, 5.0))
-timer.fire()
-assert drag._state is ld.DragState.ARMED and host.view.moving
-assert len(host.scene.items) == 1 and host.scene.items[0].z is not None
-drag.on_release(ImagePoint(115.0, 65.0))
-assert not drag.active and not host.view.moving and not host.scene.items and not host.commits
-assert offset(host) == (0.0, 0.0)
+        # A quick release (before the hold time): nothing happens
+        assert drag.on_press(ImagePoint(115.0, 65.0), ViewportPoint(5.0, 5.0)) and drag.active and timer.running
+        assert drag.on_release(ImagePoint(115.0, 65.0)) and not drag.active and not timer.running
+        assert not host.commits and not host.scene.items and not host.view.moving
 
-# Held, then dragged: the label follows and the outline with it; the release commits the new offset
-drag.on_press(ImagePoint(115.0, 65.0), ViewportPoint(5.0, 5.0))
-timer.fire()
-drag.on_move(ImagePoint(135.0, 75.0), ViewportPoint(25.0, 15.0))
-assert drag._state is ld.DragState.DRAGGING and (host.item.x, host.item.y) == (130.0, 70.0)
-assert host.scene.items[0].rect.l == 128.0  # 2 left of the label
-drag.on_release(ImagePoint(135.0, 75.0))
-assert not host.scene.items and not host.view.moving and not drag.active
-assert offset(host) == (30.0, 20.0)  # from the unmoved position (100, 50)
-assert host.commits == [None], host.commits  # (no status message)
+        # Moving away during the hold cancels it (and the event goes on as an ordinary one)
+        drag.on_press(ImagePoint(115.0, 65.0), ViewportPoint(5.0, 5.0))
+        assert drag.on_move(ImagePoint(116.0, 66.0), ViewportPoint(7.0, 7.0))  # within the drag distance: still waiting
+        assert drag.active
+        assert not drag.on_move(ImagePoint(130.0, 70.0), ViewportPoint(30.0, 9.0)) and not drag.active and not timer.running
 
-# The background is kept
-host.doc.load_line.label_settings.offset = ImageVector(30.0, 20.0)
-host.doc.load_line.label_settings.background = Background.OPAQUE
-drag.on_press(ImagePoint(135.0, 75.0), ViewportPoint(5.0, 5.0))
-timer.fire()
-drag.on_move(ImagePoint(125.0, 75.0), ViewportPoint(0.0, 15.0))
-drag.on_release(ImagePoint(125.0, 75.0))
-settings = host.doc.load_line.label_settings
-assert settings.background is Background.OPAQUE and settings.offset == (20.0, 20.0)
+        # Held: outline, move pointer; releasing without moving changes nothing
+        drag.on_press(ImagePoint(115.0, 65.0), ViewportPoint(5.0, 5.0))
+        timer.fire()
+        assert drag._state is ld.DragState.ARMED and host.view.moving
+        assert len(host.scene.items) == 1 and host.scene.items[0].z is not None
+        drag.on_release(ImagePoint(115.0, 65.0))
+        assert not drag.active and not host.view.moving and not host.scene.items and not host.commits
+        assert offset(host) == (0.0, 0.0)
 
-# The label is kept on the image
-host, drag, timer = make()
-drag.on_press(ImagePoint(115.0, 65.0), ViewportPoint(5.0, 5.0))
-timer.fire()
-drag.on_move(ImagePoint(1115.0, 5065.0), ViewportPoint(900.0, 900.0))
-assert (host.item.x, host.item.y) == (380.0, 290.0)
-drag.on_move(ImagePoint(-1000.0, -1000.0), ViewportPoint(0.0, 0.0))
-assert (host.item.x, host.item.y) == (0.0, 0.0)
-drag.on_release(ImagePoint(-1000.0, -1000.0))
-assert offset(host) == (-100.0, -50.0)
+        # Held, then dragged: the label follows and the outline with it; the release commits the new offset
+        drag.on_press(ImagePoint(115.0, 65.0), ViewportPoint(5.0, 5.0))
+        timer.fire()
+        drag.on_move(ImagePoint(135.0, 75.0), ViewportPoint(25.0, 15.0))
+        assert drag._state is ld.DragState.DRAGGING and (host.item.x, host.item.y) == (130.0, 70.0)
+        assert host.scene.items[0].rect.l == 128.0  # 2 left of the label
+        drag.on_release(ImagePoint(135.0, 75.0))
+        assert not host.scene.items and not host.view.moving and not drag.active
+        assert offset(host) == (30.0, 20.0)  # from the unmoved position (100, 50)
+        assert host.commits == [None], host.commits  # (no status message)
 
-# Esc cancels (a pending press is not an armed drag, so Esc leaves it alone)
-host, drag, timer = make()
-drag.on_press(ImagePoint(115.0, 65.0), ViewportPoint(5.0, 5.0))
-assert not drag.handle_escape() and drag.active
-timer.fire()
-drag.on_move(ImagePoint(135.0, 75.0), ViewportPoint(25.0, 15.0))
-assert drag.handle_escape() and not drag.active and host.redraws == 1
-assert not host.scene.items and not host.view.moving and not host.commits and offset(host) == (0.0, 0.0)
-assert not drag.on_release(ImagePoint(135.0, 75.0))  # the late release is ignored
+        # The background is kept
+        host.doc.load_line.label_settings.offset = ImageVector(30.0, 20.0)
+        host.doc.load_line.label_settings.background = Background.OPAQUE
+        drag.on_press(ImagePoint(135.0, 75.0), ViewportPoint(5.0, 5.0))
+        timer.fire()
+        drag.on_move(ImagePoint(125.0, 75.0), ViewportPoint(0.0, 15.0))
+        drag.on_release(ImagePoint(125.0, 75.0))
+        settings = host.doc.load_line.label_settings
+        assert settings.background is Background.OPAQUE and settings.offset == (20.0, 20.0)
 
-# cancel() (focus lost, file closed) while pending or idle
-host, drag, timer = make()
-drag.cancel()
-assert host.redraws == 0 and timer.stops == 0  # idle: the timer is not touched
-drag.on_press(ImagePoint(115.0, 65.0), ViewportPoint(5.0, 5.0))
-drag.cancel()
-assert not drag.active and not timer.running and host.redraws == 0
 
-# The label disappeared while waiting
-host, drag, timer = make()
-drag.on_press(ImagePoint(115.0, 65.0), ViewportPoint(5.0, 5.0))
-host.graph_labels.present = False
-timer.fire()
-assert not drag.active and not host.scene.items
+def test_label_stays_on_the_image():
+    with fakes():
+        # The label is kept on the image
+        host, drag, timer = make()
+        drag.on_press(ImagePoint(115.0, 65.0), ViewportPoint(5.0, 5.0))
+        timer.fire()
+        drag.on_move(ImagePoint(1115.0, 5065.0), ViewportPoint(900.0, 900.0))
+        assert (host.item.x, host.item.y) == (380.0, 290.0)
+        drag.on_move(ImagePoint(-1000.0, -1000.0), ViewportPoint(0.0, 0.0))
+        assert (host.item.x, host.item.y) == (0.0, 0.0)
+        drag.on_release(ImagePoint(-1000.0, -1000.0))
+        assert offset(host) == (-100.0, -50.0)
 
+
+def test_esc_cancels():
+    with fakes():
+        # Esc cancels (a pending press is not an armed drag, so Esc leaves it alone)
+        host, drag, timer = make()
+        drag.on_press(ImagePoint(115.0, 65.0), ViewportPoint(5.0, 5.0))
+        assert not drag.handle_escape() and drag.active
+        timer.fire()
+        drag.on_move(ImagePoint(135.0, 75.0), ViewportPoint(25.0, 15.0))
+        assert drag.handle_escape() and not drag.active and host.redraws == 1
+        assert not host.scene.items and not host.view.moving and not host.commits and offset(host) == (0.0, 0.0)
+        assert not drag.on_release(ImagePoint(135.0, 75.0))  # the late release is ignored
+
+
+def test_cancel_while_pending_or_idle():
+    with fakes():
+        # cancel() (focus lost, file closed) while pending or idle
+        host, drag, timer = make()
+        drag.cancel()
+        assert host.redraws == 0 and timer.stops == 0  # idle: the timer is not touched
+        drag.on_press(ImagePoint(115.0, 65.0), ViewportPoint(5.0, 5.0))
+        drag.cancel()
+        assert not drag.active and not timer.running and host.redraws == 0
+
+
+def test_label_removed_while_waiting():
+    with fakes():
+        # The label disappeared while waiting
+        host, drag, timer = make()
+        drag.on_press(ImagePoint(115.0, 65.0), ViewportPoint(5.0, 5.0))
+        host.graph_labels.present = False
+        timer.fire()
+        assert not drag.active and not host.scene.items
+
+
+test_press_on_nothing_or_where_editing()
+test_label_stays_on_the_image()
+test_esc_cancels()
+test_cancel_while_pending_or_idle()
+test_label_removed_while_waiting()
 print("ALL OK")
