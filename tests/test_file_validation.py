@@ -32,7 +32,7 @@ from pcg.core.aliases import ImageVector
 from pcg.core.graph_type import GraphType
 from pcg import strings as STR  # noqa: E402
 from pcg.core.axis_calibration import AXIS_FIELDS, AxisCalibration as AC  # noqa: E402
-from pcg.core.display import Background, LabelAdjustment, LabelDisplay  # noqa: E402
+from pcg.core.display import Background, LabelAdjustment  # noqa: E402
 from pcg.core.document import Document  # noqa: E402
 from pcg.core.electrical_limits import POWER  # noqa: E402
 from pcg.core.filekinds import GRAPH_FILE, OPEN_KINDS, TEMPLATE_FILE, kind_for_path  # noqa: E402
@@ -140,9 +140,9 @@ every = Document(axes=level, limits=limits(power=2.0, current=5.0, hidden=("curr
                  load_line=LoadLine.constant_current(current_mA=3.0))
 assert every.set_label_backgrounds(Background.OPAQUE) is True
 assert every.axes.x_title_adjustment.background is every.axes.y_title_adjustment.background is Background.OPAQUE
-assert all(d.display.adjustment.background is Background.OPAQUE for d in every.limits.values())
-assert every.limits["current"].display.visibility.value == "hidden"  # nothing else about them changes
-assert every.load_line.label.adjustment.background is Background.OPAQUE
+assert all(d.label_adjustment.background is Background.OPAQUE for d in every.limits.values())
+assert every.limits["current"].visibility.value == "hidden"  # nothing else about them changes
+assert every.load_line.label_adjustment.background is Background.OPAQUE
 assert every.set_label_backgrounds(Background.OPAQUE) is False  # already
 assert Document().set_label_backgrounds(Background.OPAQUE) is False  # no labels at all
 assert Document().set_label_backgrounds(Background.TRANSPARENT) is False
@@ -193,9 +193,7 @@ saved["load_line"] = {"kind": "current", "current_mA": 5.0, "rk_kohm": 0.5}
 assert STR.FILE_RK_RESISTOR_ONLY in validate_document(saved, G)
 
 # the load line's label: shown or hidden, moved, backgrounds
-res.label = LabelDisplay(
-        visible=False,
-        adjustment=LabelAdjustment(offset=ImageVector(-8.0, 3.5), background=Background.TRANSLUCENT))
+res.label_visible, res.label_adjustment = False, LabelAdjustment(offset=ImageVector(-8.0, 3.5), background=Background.TRANSLUCENT)
 assert res.to_dict()["label"] == {"visible": False, "dx_px": -8.0, "dy_px": 3.5, "background": "translucent"}
 assert LoadLine.from_dict(json.loads(json.dumps(res.to_dict()))) == res
 styled = json.loads(json.dumps(Document(
@@ -206,7 +204,7 @@ back = Document.from_dict(styled, G, "/a/b.pcg")
 assert back.load_line == res
 styled["load_line"]["label"] = {"dx_px": 5}  # only the given values; the others are the defaults
 assert validate_document(styled, G) == []
-assert Document.from_dict(styled, G, "/a/b.pcg").load_line.label == LabelDisplay(adjustment=LabelAdjustment(offset=ImageVector(5.0, 0.0)))
+assert Document.from_dict(styled, G, "/a/b.pcg").load_line.label_adjustment == LabelAdjustment(offset=ImageVector(5.0, 0.0))
 for where, junk, word in (
         ("label", {"visible": "yes"}, STR.FILE_NOT_TRUE_FALSE.format(label="visible")),
         ("label", {"dx_px": None}, "numbers"),

@@ -28,7 +28,7 @@ from .. import strings as STR
 from .ac_load import AcLoad, AcSwing, rac_kohm, swing
 from .aliases import DataPoint, JsonDict, Segment
 from .axis_calibration import AxisCalibration
-from .display import LabelDisplay
+from .display import LabelAdjustment
 from .grid_tangent import GridTangent
 from .geometry import clip_segment
 from .grid_rules import calculable, grid_ordered
@@ -76,7 +76,8 @@ class LoadLine:
     current_mA: float = 0.0
     rk_kohm: float = 0.0  # the cathode resistor of a resistor line (0: none)
     operating_point_plate_V: float | None = None
-    label: LabelDisplay = field(default_factory=LabelDisplay)  # the label with the line's Ra (and Rk) or Ip
+    label_visible: bool = True  # the label with the line's Ra (and Rk) or Ip
+    label_adjustment: LabelAdjustment = field(default_factory=LabelAdjustment)  # of that label
     # Where the line crosses the grid voltage curves, with their tangents, always by increasing plate voltage (marking
     # inserts in place, a file is checked, and editing a grid voltage keeps the plate voltage), so the grid voltages
     # should decrease; see grid_rules.py and `grid_tangents_ordered`. They are valid for this line only and go with it.
@@ -142,7 +143,11 @@ class LoadLine:
         """The saved form. A resistor line has its cathode resistor (null if none), a constant current line its
         current; the chosen operating point is null when there is none and absent with a cathode resistor (the point is
         calculated); grid_tangents only when there are any; what is hidden is written as false."""
-        data: JsonDict = {"kind": self.kind, "label": self.label.to_dict()}
+        label = self.label_adjustment.to_dict()
+        if not self.label_visible:  # (written only when hidden)
+            label["visible"] = False
+
+        data: JsonDict = {"kind": self.kind, "label": label}
         if self.is_constant_current():
             data["current_mA"] = self.current_mA
         else:
@@ -172,7 +177,10 @@ class LoadLine:
                     b_plus_V=float(data["b_plus_V"]),
                     rk_kohm=float(data.get("rk_kohm") or 0.0))
 
-        line.label = LabelDisplay.from_dict(data.get("label"))
+        label = data.get("label") or {}  # (it may be left out)
+        line.label_adjustment = LabelAdjustment.from_dict(label)
+        # RI#23: `visible` is taken as it is, without bool(...) (validation has checked it is true or false)
+        line.label_visible = label.get("visible", True)
         if data.get("operating_point_plate_V") is not None and not line.has_cathode_resistor():
             line.operating_point_plate_V = float(data["operating_point_plate_V"])
 

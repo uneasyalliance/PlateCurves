@@ -33,7 +33,7 @@ from typing import NamedTuple
 from .. import strings as STR
 from ..core.document import Document
 from ..core.electrical_limits import ELECTRICAL_LIMITS, ElectricalLimit
-from ..core.display import Visibility
+from ..core.display import LabeledElementVisibility
 from ..core.graph_type import GraphType
 
 
@@ -222,21 +222,21 @@ def _read(doc: Document) -> dict[Key, bool]:
     for limit in ELECTRICAL_LIMITS:
         defined = limit.defined(doc)
         if defined is not None:  # (a hidden limit forgets its label's setting: the label comes back with it)
-            states[Key(Part.LIMIT_LINE, limit.key)] = defined.display.visibility.element_shown()
-            label_shown = defined.display.visibility is not Visibility.LABEL_HIDDEN
+            states[Key(Part.LIMIT_LINE, limit.key)] = defined.visibility.element_shown()
+            label_shown = defined.visibility is not LabeledElementVisibility.LABEL_HIDDEN
             states[Key(Part.LIMIT_LABEL, limit.key)] = label_shown
     line = doc.load_line
     if line is not None:
         states.update({KEY_LOAD_LINE: line.line_visible,
-                       KEY_LOAD_LABEL: line.label.visible,
+                       KEY_LOAD_LABEL: line.label_visible,
                        KEY_LOAD_OPERATING: line.operating_point_visible,
                        KEY_GRID_TANGENTS: line.grid_tangents_visible,
                        KEY_GRID_INTERPOLATED: line.interpolated_tangent_visible,
                        KEY_GRID_LABELS: line.grid_labels_visible})
         if line.ac_load is not None:
-            visibility = line.ac_load.display.visibility
+            visibility = line.ac_load.visibility
             states[KEY_AC_LINE] = visibility.element_shown()
-            states[KEY_AC_LABEL] = visibility is not Visibility.LABEL_HIDDEN
+            states[KEY_AC_LABEL] = visibility is not LabeledElementVisibility.LABEL_HIDDEN
             states[KEY_AC_GRID_TANGENTS] = line.ac_load.grid_tangents_visible
             states[KEY_AC_GRID_LABELS] = line.ac_load.grid_labels_visible
     return states
@@ -307,25 +307,25 @@ class VisibilityModel:
                 continue
 
             if not s[Key(Part.LIMIT_LINE, limit.key)]:
-                visibility = Visibility.HIDDEN
+                visibility = LabeledElementVisibility.HIDDEN
             elif s[Key(Part.LIMIT_LABEL, limit.key)]:
-                visibility = Visibility.SHOWN
+                visibility = LabeledElementVisibility.SHOWN
             else:
-                visibility = Visibility.LABEL_HIDDEN
-            doc.limits[limit.key] = replace(defined, display=replace(defined.display, visibility=visibility))
+                visibility = LabeledElementVisibility.LABEL_HIDDEN
+            doc.limits[limit.key] = replace(defined, visibility=visibility)
         line = doc.load_line
         if line is not None:
             line.line_visible = s[KEY_LOAD_LINE]
             line.operating_point_visible = s[KEY_LOAD_OPERATING]
-            line.label = replace(line.label, visible=s[KEY_LOAD_LABEL])
+            line.label_visible = s[KEY_LOAD_LABEL]
             if line.ac_load is not None:
                 if not s[KEY_AC_LINE]:
-                    visibility = Visibility.HIDDEN
+                    visibility = LabeledElementVisibility.HIDDEN
                 elif s[KEY_AC_LABEL]:
-                    visibility = Visibility.SHOWN
+                    visibility = LabeledElementVisibility.SHOWN
                 else:
-                    visibility = Visibility.LABEL_HIDDEN
-                line.ac_load = replace(line.ac_load, display=replace(line.ac_load.display, visibility=visibility))
+                    visibility = LabeledElementVisibility.LABEL_HIDDEN
+                line.ac_load = replace(line.ac_load, visibility=visibility)
                 if line.ac_load.grid_tangents:
                     line.ac_load.grid_tangents_visible = s[KEY_AC_GRID_TANGENTS]
                     line.ac_load.grid_labels_visible = s[KEY_AC_GRID_LABELS]

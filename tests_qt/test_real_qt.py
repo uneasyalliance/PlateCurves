@@ -66,7 +66,7 @@ from pcg.core.activity import Activity  # noqa: E402
 from pcg.core.data_paths import HELP_PATH  # noqa: E402
 from pcg.core.axis_calibration import AXIS_POINT_NAMES, AxisPoint  # noqa: E402
 from pcg.core.electrical_limits import CURRENT, POWER, VOLTAGE  # noqa: E402
-from pcg.core.display import Background, Visibility  # noqa: E402
+from pcg.core.display import Background, LabeledElementVisibility  # noqa: E402
 from pcg.core.load_line_model import GridTangent  # noqa: E402
 from pcg.ui.style import Z_GRID_TICK  # noqa: E402
 from pcg.core.filekinds import GRAPH_FILE, IMAGE_FILE, TEMPLATE_FILE  # noqa: E402
@@ -481,7 +481,7 @@ assert [a.text() for a in submenu.actions()] == [STR.BACKGROUND_OPAQUE, STR.BACK
 win.set_modified(False)
 submenu.actions()[0].trigger()
 assert win.doc.modified and backgrounds(win) >= 1, backgrounds(win)  # at least the voltage label
-assert VOLTAGE.defined(win.doc).display.adjustment.background is Background.OPAQUE
+assert VOLTAGE.defined(win.doc).label_adjustment.background is Background.OPAQUE
 assert win.doc.axes.x_title_adjustment.background is Background.OPAQUE
 submenu = graph_items(win)[STR.LABELS_ALL_BACKGROUNDS].menu()  # (the menu is rebuilt after each change)
 submenu.actions()[2].trigger()
@@ -501,9 +501,9 @@ win._show_context_menu(global_of(win, center.x(), center.y()))
 assert menus_seen[-1] == [STR.LABEL_BACKGROUND, STR.LABEL_BORDER, STR.VISIBILITY_MENU], menus_seen[-1]
 entries = win.mode.context_menu_entries(global_of(win, center.x(), center.y()))
 entries[0].items[0].slot()  # Label background > Opaque
-assert VOLTAGE.defined(win.doc).display.adjustment.background is Background.OPAQUE and backgrounds(win) >= 1
+assert VOLTAGE.defined(win.doc).label_adjustment.background is Background.OPAQUE and backgrounds(win) >= 1
 defined = win.doc.limits["voltage"]  # hide the label (the popup does this): the line stays
-win.doc.limits["voltage"] = replace(defined, display=replace(defined.display, visibility=Visibility.LABEL_HIDDEN))
+win.doc.limits["voltage"] = replace(defined, visibility=LabeledElementVisibility.LABEL_HIDDEN)
 win.redraw_overlays()
 assert STR.LIMIT_TAG_VOLTAGE.format(volts=STR.volts(150)) not in label_texts(win) and VOLTAGE.visible(win.doc)
 ax = win.doc.axes
@@ -980,7 +980,7 @@ settle()
 # QTest.mouseRelease(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start - QPoint(60, 0))
 # settle()
 # assert not win3.label_drag.active and viewport.cursor().shape() == Qt.CursorShape.ArrowCursor
-# assert load_line_tag(win3).pos().x() < before.x() and win3.doc.load_line.label.adjustment.offset.x < 0
+# assert load_line_tag(win3).pos().x() < before.x() and win3.doc.load_line.label_adjustment.offset.x < 0
 # assert win3.doc.modified
 #
 # # a quick click on it moves nothing; Esc while holding puts it back

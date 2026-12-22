@@ -50,7 +50,7 @@ from PySide6.QtWidgets import (
 from .. import strings as STR
 from ..core.aliases import DataPoint, ImagePoint, ImageSize, ImageVector, Segment
 from ..core.axis_calibration import AxisCalibration
-from ..core.display import ElementDisplay, LabelAdjustment
+from ..core.display import LabelAdjustment, LabeledElementVisibility
 from ..core.document import Document
 from ..core.graph_type import GraphType
 from ..core.electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE
@@ -152,7 +152,7 @@ class OverlayRenderer:
         self._load_line_highlighted = False
         self._ac_line_highlighted = False
         self._fit_scale = 1.0  # the zoom at which the whole image fits the view (set by redraw)
-        self._limit_drawers: dict[str, Callable[[float, ElementDisplay], None]] = {
+        self._limit_drawers: dict[str, Callable[[float, LabeledElementVisibility, LabelAdjustment], None]] = {
                 POWER.key: self._draw_power_curve,
                 VOLTAGE.key: self._draw_voltage_line,
                 CURRENT.key: self._draw_current_line}
@@ -232,8 +232,8 @@ class OverlayRenderer:
 
         for limit in ELECTRICAL_LIMITS:
             defined = limit.defined(doc)
-            if defined is not None and defined.display.visibility.element_shown():
-                self._limit_drawers[limit.key](defined.value, defined.display)
+            if defined is not None and defined.visibility.element_shown():
+                self._limit_drawers[limit.key](defined.value, defined.visibility, defined.label_adjustment)
 
         line = doc.load_line
         if line is not None:
@@ -264,7 +264,7 @@ class OverlayRenderer:
                 if load_line_forced or line.operating_point_visible:
                     self._draw_operating_point(plate_V=plate_V, marking=gauge is not None)
                 if (line.ac_load is not None and hidden_line is not LineKind.AC
-                        and (load_line_forced or line.ac_load.display.visibility.element_shown())):
+                        and (load_line_forced or line.ac_load.visibility.element_shown())):
                     self._draw_ac_load_line(plate_V)
 
         for free in doc.free_labels:
@@ -492,7 +492,7 @@ class OverlayRenderer:
         if part is None:
             return  # no part of the line is inside the plot rectangle
 
-        if not ll.label.visible:
+        if not ll.label_visible:
             return
 
         q1, q2 = sorted((a.to_image(part.start), a.to_image(part.end)))  # (left to right)
@@ -513,7 +513,7 @@ class OverlayRenderer:
                             x=(q1[0] + q2[0]) / 2 + pad + lift.x,
                             y=(q1[1] + q2[1]) / 2 - pad - br.height() + lift.y),
                     group=Section.DC,
-                    adjustment=ll.label.adjustment))
+                    adjustment=ll.label_adjustment))
         else:
             # above the right-hand end of the line
             self.graph_labels.draw(LabelSpec(
@@ -523,7 +523,7 @@ class OverlayRenderer:
                             x=q2[0] - br.width() - pad + lift.x,
                             y=q2[1] - pad - br.height() + lift.y),
                     group=Section.DC,
-                    adjustment=ll.label.adjustment))
+                    adjustment=ll.label_adjustment))
 
     def _draw_ac_load_line(self, plate_V: float) -> None:
         """The AC load line through the operating point (at `plate_V`), dashed over a pale halo and clipped to the plot
@@ -549,7 +549,7 @@ class OverlayRenderer:
                     make_child=lambda parent: QGraphicsLineItem(QLineF(p1, p2), parent),
                     pen=cosmetic_pen(color=color, width=width))
         rac = ll.ac_rac_kohm()
-        if rac is None or not ll.ac_load.display.visibility.label_shown():
+        if rac is None or not ll.ac_load.visibility.label_shown():
             return
 
         q2 = max((p1.x(), p1.y()), (p2.x(), p2.y()))  # (the right-hand end)
@@ -559,7 +559,7 @@ class OverlayRenderer:
                 color=AC_LOAD_COLOR,
                 place=lambda br: ImagePoint(x=q2[0] - br.width() - pad, y=q2[1] - pad - br.height()),
                 group=Section.AC,
-                adjustment=ll.ac_load.display.adjustment))
+                adjustment=ll.ac_load.label_adjustment))
 
     def _label_lift(self, d: ImageVector) -> ImageVector:
         """How far the load line label's default place is moved off the line (line direction `d`, rightward): straight
@@ -771,10 +771,11 @@ class OverlayRenderer:
     def _draw_power_curve(
             self,
             watts: float,
-            display: ElementDisplay | None = None) -> None:
+            visibility: LabeledElementVisibility = LabeledElementVisibility.SHOWN,
+            label_adjustment: LabelAdjustment | None = None) -> None:
         """Draw I(mA) = 1000 * P / V, clipped to the plot rectangle (the label is not clipped, and is left out
-        when `display` hides it)."""
-        display = display or ElementDisplay()
+        when `visibility` hides it)."""
+        label_adjustment = label_adjustment or LabelAdjustment()
         a = self._axes()
         size = self._image_size()
         plot = a.data_rect()
@@ -806,18 +807,18 @@ class OverlayRenderer:
 
         self._add_limit_stroke(make_child=lambda parent: QGraphicsPathItem(path, parent))
 
-        if last_visible is not None and display.visibility.label_shown():
+        if last_visible is not None and visibility.label_shown():
             self._limit_label(
                     text=STR.LIMIT_TAG_POWER.format(watts=STR.watts(watts)),
                     position=lambda br, pad: ImagePoint(x=last_visible[0] - br.width() - pad, y=last_visible[1] + pad),
-                    display=display)
+                    label_adjustment=label_adjustment)
 
     def _limit_label(
             self,
             text: str,
             position: Callable[[QRectF, float], ImagePoint],
-            display: ElementDisplay) -> None:
-        """The label of an electrical limit, in LIMIT_COLOR (the caller checks that `display` shows it).
+            label_adjustment: LabelAdjustment) -> None:
+        """The label of an electrical limit, in LIMIT_COLOR (the caller checks that it is shown).
         `position(br, pad)` is the label's top-left corner, given its bounding rectangle and the gap to keep from the
         limit (image pixels)."""
         pad = self._font_px() * 0.3
@@ -826,15 +827,16 @@ class OverlayRenderer:
                 color=LIMIT_COLOR,
                 place=lambda br: position(br, pad),
                 group=Section.LIMITS,
-                adjustment=display.adjustment))
+                adjustment=label_adjustment))
 
     def _draw_voltage_line(
             self,
             volts: float,
-            display: ElementDisplay | None = None) -> None:
+            visibility: LabeledElementVisibility = LabeledElementVisibility.SHOWN,
+            label_adjustment: LabelAdjustment | None = None) -> None:
         """A vertical line at `volts`, clipped to the plot rectangle and labeled at its top end (the label is left
-        out when `display` hides it)."""
-        display = display or ElementDisplay()
+        out when `visibility` hides it)."""
+        label_adjustment = label_adjustment or LabelAdjustment()
         a = self._axes()
         plot = a.data_rect()
         if not plot.left <= volts <= plot.right:
@@ -843,19 +845,20 @@ class OverlayRenderer:
         q1 = a.to_image(DataPoint(x=volts, y=plot.top))
         q2 = a.to_image(DataPoint(x=volts, y=plot.bottom))
         self._add_limit_stroke(make_child=lambda parent: QGraphicsLineItem(QLineF(qpointf(q1), qpointf(q2)), parent))
-        if display.visibility.label_shown():
+        if visibility.label_shown():
             self._limit_label(
                     text=STR.LIMIT_TAG_VOLTAGE.format(volts=STR.volts(volts)),
                     position=lambda br, pad: ImagePoint(x=q2[0] - br.width() - pad, y=q2[1] + pad),
-                    display=display)
+                    label_adjustment=label_adjustment)
 
     def _draw_current_line(
             self,
             ma: float,
-            display: ElementDisplay | None = None) -> None:
+            visibility: LabeledElementVisibility = LabeledElementVisibility.SHOWN,
+            label_adjustment: LabelAdjustment | None = None) -> None:
         """A horizontal line at `ma`, clipped to the plot rectangle and labeled above its left end (the label is left
-        out when `display` hides it)."""
-        display = display or ElementDisplay()
+        out when `visibility` hides it)."""
+        label_adjustment = label_adjustment or LabelAdjustment()
         a = self._axes()
         plot = a.data_rect()
         if not plot.top <= ma <= plot.bottom:
@@ -864,8 +867,8 @@ class OverlayRenderer:
         q1 = a.to_image(DataPoint(x=plot.left, y=ma))
         q2 = a.to_image(DataPoint(x=plot.right, y=ma))
         self._add_limit_stroke(make_child=lambda parent: QGraphicsLineItem(QLineF(qpointf(q1), qpointf(q2)), parent))
-        if display.visibility.label_shown():
+        if visibility.label_shown():
             self._limit_label(
                     text=STR.LIMIT_TAG_CURRENT.format(ma=STR.milliamps(ma)),
                     position=lambda br, pad: ImagePoint(x=q1[0] + pad, y=q1[1] - pad - br.height()),
-                    display=display)
+                    label_adjustment=label_adjustment)

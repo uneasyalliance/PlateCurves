@@ -26,7 +26,7 @@ from dataclasses import replace
 from helpers import limits
 from pcg.core.aliases import DataPoint, ImagePoint, ViewportPoint
 from pcg.core.axis_calibration import AxisCalibration as AC
-from pcg.core.display import ElementDisplay, Visibility
+from pcg.core.display import LabeledElementVisibility
 from pcg.core.document import Document
 from pcg.core.electrical_limits import CURRENT, POWER, VOLTAGE, DefinedLimit
 from pcg.calc.limit_geometry import limit_segments, nearest_limit, on_axes
@@ -75,9 +75,9 @@ assert nearest_limit(doc, identity, ViewportPoint(px + 1, py + 1), 5.0) in (POWE
 on_curve = cal.to_image(DataPoint(x=250.0, y=20.0))  # the max power curve at 250 V
 assert nearest_limit(doc, identity, ViewportPoint(on_curve[0], on_curve[1] + 1), 5.0) is POWER
 assert nearest_limit(Document(axes=None), identity, ViewportPoint(0.0, 0.0), 5.0) is None
-doc.limits["voltage"] = DefinedLimit(200.0, ElementDisplay(Visibility.HIDDEN))  # a hidden line can't be hit
+doc.limits["voltage"] = DefinedLimit(200.0, visibility=LabeledElementVisibility.HIDDEN)  # a hidden line can't be hit
 assert nearest_limit(doc, identity, ViewportPoint(v_x, 20.0), 5.0) is None
-doc.limits["voltage"] = DefinedLimit(200.0, ElementDisplay(Visibility.LABEL_HIDDEN))
+doc.limits["voltage"] = DefinedLimit(200.0, visibility=LabeledElementVisibility.LABEL_HIDDEN)
 assert nearest_limit(doc, identity, ViewportPoint(v_x, 20.0), 5.0) is VOLTAGE
 zoomed = lambda point: ViewportPoint(x=2 * point.x, y=2 * point.y)  # the tolerance is in viewport pixels
 assert nearest_limit(doc, zoomed, ViewportPoint(2 * v_x + 4, 40.0), 5.0) is VOLTAGE

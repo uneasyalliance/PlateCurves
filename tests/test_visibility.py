@@ -33,7 +33,7 @@ from pcg.core.aliases import ImagePoint, ViewportPoint
 from pcg.core.graph_type import GraphType
 from pcg import strings as STR
 from pcg.core.axis_calibration import AxisCalibration as AC
-from pcg.core.display import Visibility
+from pcg.core.display import LabeledElementVisibility
 from pcg.core.document import Document
 from pcg.core.electrical_limits import CURRENT, POWER, VOLTAGE
 from pcg.core.file_validation import validate_document
@@ -79,17 +79,17 @@ model.set_leaf(power_line, False)
 check(not model.displayed(power_label) and not model.enabled(power_label), "no line, no label: grayed out, unchecked")
 check(model.states[power_label] is True, "but the label's own setting is kept")
 model.apply(doc)
-check(POWER.visibility(doc) is Visibility.HIDDEN, "hidden")
+check(POWER.visibility(doc) is LabeledElementVisibility.HIDDEN, "hidden")
 model.set_leaf(power_line, True)
 model.set_leaf(power_label, False)
 check(model.check(model.tree.children[1]) is Check.PARTIAL, "the group of limits is partly checked")
 model.apply(doc)
-check(POWER.visibility(doc) is Visibility.LABEL_HIDDEN, "the line alone")
+check(POWER.visibility(doc) is LabeledElementVisibility.LABEL_HIDDEN, "the line alone")
 check(VisibilityModel(doc).states[power_label] is False and VisibilityModel(doc).states[power_line] is True,
       "read back from the document")
 model.set_leaf(power_label, True)
 model.apply(doc)
-check(POWER.visibility(doc) is Visibility.SHOWN, "both")
+check(POWER.visibility(doc) is LabeledElementVisibility.SHOWN, "both")
 check(VisibilityModel(replace(doc, limits=limits(power=5.0, hidden=("power",)))).states[power_label] is True,
       "a hidden limit's label comes back with it (the document has no separate setting)")
 
@@ -115,7 +115,7 @@ check(all(not limit.visible(doc) for limit in (POWER, VOLTAGE, CURRENT)), "limit
 line = doc.load_line
 check((line.line_visible, line.operating_point_visible, line.grid_tangents_visible,
         line.interpolated_tangent_visible) == (
-    False, False, False, False) and line.label.visible is False and line.grid_labels_visible is False,
+    False, False, False, False) and line.label_visible is False and line.grid_labels_visible is False,
       "load line written")
 back = VisibilityModel(doc)
 check(not back.displayed(KEY_LOAD_LINE) and back.displayed(KEY_AXIS_LINES), "and read back")

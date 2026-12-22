@@ -81,11 +81,11 @@ class Document:
         found = []
         if self.axes is not None:
             found += [self.axes.x_title_adjustment, self.axes.y_title_adjustment]
-        found += [defined.display.adjustment for defined in self.limits.values()]
+        found += [defined.label_adjustment for defined in self.limits.values()]
         if self.load_line is not None:
-            found.append(self.load_line.label.adjustment)
+            found.append(self.load_line.label_adjustment)
             if self.load_line.ac_load is not None:
-                found.append(self.load_line.ac_load.display.adjustment)
+                found.append(self.load_line.ac_load.label_adjustment)
         return found + [label.adjustment for label in self.free_labels]
 
     def set_label_backgrounds(self, background: Background) -> bool:

@@ -40,7 +40,6 @@ from ...core import grid_rules, operating_params
 from ...core.aliases import DataPoint, Segment, ViewportPoint
 from ...core.ac_load import AcLoad
 from ..dialogs import NumberField, OneOfField, ask_numbers, ask_numbers_or_extra, ask_one_of, show_notice
-from ...core.display import ElementDisplay
 from ...core.geometry import point_segment_distance, segment_fraction
 from ...core.load_line_model import LoadLine
 from ...core.operating_params import Span
@@ -224,7 +223,7 @@ class LoadLineTool:
             return self.near_operating_point(here)
 
         ac = line.ac_load
-        if not line.line_visible or ac is None or not ac.display.visibility.element_shown():
+        if not line.line_visible or ac is None or not ac.visibility.element_shown():
             return False
 
         axes, plate_V = self.host.doc.axes, line.operating_V()
@@ -534,8 +533,7 @@ class LoadLineTool:
 
         line.ac_load = AcLoad(
                 rl_kohm=None if answer.toggled else answer.numbers[0],
-                rk_bypassed=not answer.used_extra,
-                display=ElementDisplay())
+                rk_bypassed=not answer.used_extra)
         rac = line.ac_rac_kohm()
         assert rac is not None
         self.host.commit(message=STR.AC_LOAD_MSG_SET.format(rac=STR.kilohms(rac)))

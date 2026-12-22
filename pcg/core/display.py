@@ -23,7 +23,7 @@ visible, where its label has been moved to, and what is behind the label. These 
 together with the thing they belong to. No Qt."""
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
 
 from .aliases import ImageVector, JsonDict
@@ -40,8 +40,7 @@ class Background(Enum):
 DEFAULT_BACKGROUND = Background.TRANSPARENT
 
 
-# TODO name is too generic maybe LabeledEltVisibility or LabeledItemVisibility?
-class Visibility(Enum):
+class LabeledElementVisibility(Enum):
     """The three states of an element that has a label: both shown, the element alone shown, or both
     hidden. (A label can't be shown without its element, so there is no fourth state.)"""
 
@@ -50,10 +49,15 @@ class Visibility(Enum):
     HIDDEN = "hidden"
 
     def element_shown(self) -> bool:
-        return self is not Visibility.HIDDEN
+        return self is not LabeledElementVisibility.HIDDEN
 
     def label_shown(self) -> bool:
-        return self is Visibility.SHOWN
+        return self is LabeledElementVisibility.SHOWN
+
+    @classmethod
+    def from_dict(cls, data: JsonDict) -> LabeledElementVisibility:
+        """From the saved object of the element (a limit, the AC load line); shown if it is left out."""
+        return cls(data.get("visibility", cls.SHOWN.value))
 
 
 @dataclass
@@ -89,46 +93,6 @@ class LabelAdjustment:
                 border=bool(data.get("border", False)))
 
 
-# TODO should this be LabeledElementDisplay or LabeledItemDisplay?
-@dataclass(frozen=True)
-class ElementDisplay:
-    """How an element that can be hidden (a max power / voltage / current limit) and its label are shown."""
-
-    visibility: Visibility = Visibility.SHOWN
-    adjustment: LabelAdjustment = field(default_factory=LabelAdjustment)  # of the element's label
-
-    def to_dict(self) -> JsonDict:
-        return {"visibility": self.visibility.value, "label": self.adjustment.to_dict()}
-
-    @classmethod
-    def from_dict(cls, data: JsonDict) -> ElementDisplay:
-        # RI#23: `data` is never None: it is the element's own saved object (a limit, the AC load line), which the
-        # callers have found present (null there means the element is not defined). LabelAdjustment.from_dict and
-        # LabelDisplay.from_dict take None because a label's adjustment may be left out of a file.
-        return cls(
-                visibility=Visibility(data.get("visibility", Visibility.SHOWN.value)),
-                adjustment=LabelAdjustment.from_dict(data.get("label")))
-
-
-# TODO this feels almost redundant to ElementDisplay
-@dataclass(frozen=True)
-class LabelDisplay:
-    """How a label that belongs to something that is always shown (the load line, the operating point) is
-    shown: whether it is, and what the user has changed about it."""
-
-    visible: bool = True
-    adjustment: LabelAdjustment = field(default_factory=LabelAdjustment)
-
-    def to_dict(self) -> JsonDict:
-        data: JsonDict = self.adjustment.to_dict()
-        if not self.visible:  # (written only when hidden)
-            data["visible"] = False
-        return data
-
-    @classmethod
-    def from_dict(cls, data: JsonDict | None) -> LabelDisplay:
-        if data is None:
-            return cls()
-
-        # RI#23: `visible` is taken as it is, without bool(...) (validation has checked it is true or false)
-        return cls(visible=data.get("visible", True), adjustment=LabelAdjustment.from_dict(data))
+def labeled_element_to_dict(visibility: LabeledElementVisibility, label_adjustment: LabelAdjustment) -> JsonDict:
+    """The saved keys of an element that has a label: what is shown of the two, and the label's adjustment."""
+    return {"visibility": visibility.value, "label": label_adjustment.to_dict()}

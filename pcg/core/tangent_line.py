@@ -172,7 +172,7 @@ class AcTangentLine:
 
     def line_visible(self) -> bool:
         assert self._line.ac_load is not None
-        return self._line.ac_load.display.visibility.element_shown()
+        return self._line.ac_load.visibility.element_shown()
 
     def current_at(self, plate_V: float) -> float:
         current = self._line.ac_current_at(plate_V)

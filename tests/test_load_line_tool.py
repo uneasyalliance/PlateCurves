@@ -33,7 +33,7 @@ from pcg.ui.dialogs import OneOfAnswer
 from pcg import strings as STR
 from pcg.core.ac_load import AcLoad
 from pcg.core.axis_calibration import AxisCalibration as AC
-from pcg.core.display import ElementDisplay, Visibility
+from pcg.core.display import LabeledElementVisibility
 from pcg.core.document import Document
 from pcg.core.load_line_model import GridTangent, LoadLine
 from pcg.ui.tools.modes import mode_for
@@ -218,7 +218,7 @@ assert STR.VISIBILITY_MENU in [e.text for e in mode.context_menu_entries(at_dot)
 h.doc.load_line.line_visible = False  # a hidden line: nothing to point at
 assert not mode.load_lines.on_operating_point(at_dot)
 h.doc.load_line.line_visible = True
-h.doc.load_line.ac_load = AcLoad(rl_kohm=20.0, display=ElementDisplay(Visibility.HIDDEN))
+h.doc.load_line.ac_load = AcLoad(rl_kohm=20.0, visibility=LabeledElementVisibility.HIDDEN)
 assert not mode.load_lines.on_operating_point(at_dot)
 h.doc.load_line.ac_load = AcLoad(rl_kohm=20.0)
 h.doc.load_line.operating_point_visible = True

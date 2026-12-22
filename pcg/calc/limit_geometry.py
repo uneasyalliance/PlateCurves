@@ -89,7 +89,7 @@ def nearest_limit(
     best, best_distance = None, tolerance
     for limit in ELECTRICAL_LIMITS:
         defined = limit.defined(doc)
-        if defined is None or not defined.display.visibility.element_shown():
+        if defined is None or not defined.visibility.element_shown():
             continue
 
         for start, end in limit_segments(limit=limit, value=defined.value, axes=axes):

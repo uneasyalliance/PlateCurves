@@ -35,11 +35,12 @@
 - Naming: numbers carry their unit in the key (`_px` image pixels, `_deg`, `_V`, `_mA`, `_W`, `_kohm`); container keys
   (`axes`, `max_power`, `load_line`, `label`, `labels`) are plain. A true / false setting is `visible` or `<thing>_visible`,
   a setting with more than two values is `visibility`; no key is named `shown`. The Python fields of `AxisCalibration`,
-  `LabelDisplay`, `FreeLabel` and `LoadLine` have the same names as their keys (no translation table),
+  `FreeLabel` and `LoadLine` have the same names as their keys (no translation table),
   except for label adjustments: `LabelAdjustment.offset` is written as `dx_px` and `dy_px`, and a field that holds a
-  `LabelAdjustment` is not a key: its contents are written as `label` (`ElementDisplay`), as
-  `x_title` / `y_title` (`x_title_adjustment` / `y_title_adjustment`), or as keys of the object that has it
-  (`LabelDisplay`, `FreeLabel`). Only the enum member `Visibility.SHOWN` has the value `"shown"`, and the limits table maps its `key` (`power`) to
+  `LabelAdjustment` is not a key: its contents are written as `label` (limits, AC and DC load lines:
+  `label_adjustment`), as `x_title` / `y_title` (`x_title_adjustment` / `y_title_adjustment`), or as keys of the object
+  that has it (`FreeLabel`). `LoadLine.label_visible` is written as `visible` inside its `label`. Only the enum member
+  `LabeledElementVisibility.SHOWN` has the value `"shown"`, and the limits table maps its `key` (`power`) to
   its `file_key` (`max_power`) and `value_key`.
 - Writing: enums (`visibility`, `background`, `kind`), numbers (also `dx_px`, `dy_px`) and strings are always
   written, lists only when they have items; `null` means no value set (not 0), `""` an empty string. True / false settings are written only when they

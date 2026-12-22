@@ -150,7 +150,7 @@ h = make_host(S.GRAPH, limits=limits(power=2.0))
 h.show_status_message = lambda text: None
 sub_entries = [e for e in h.mode.graph_menu_entries() if e and e.text == STR.LABELS_ALL_BACKGROUNDS][0].items
 sub_entries[0].slot()
-assert POWER.defined(h.doc).display.adjustment.background.value == "opaque"
+assert POWER.defined(h.doc).label_adjustment.background.value == "opaque"
 assert h.doc.axes.x_title_adjustment.background.value == "opaque"
 assert h.committed == [None], h.committed  # (no status message)
 sub_entries[0].slot()  # nothing to change: no edit
@@ -319,14 +319,14 @@ def labeled(mode_id=S.GRAPH, **kw):
 
 # a label: choose its background (the checked one is the current background); "Visibility..." for its group
 h = labeled(limits=limits(power=2.0))
-h.label_under = label_of(h.doc.limits["power"].display.adjustment, Section.LIMITS)
+h.label_under = label_of(h.doc.limits["power"].label_adjustment, Section.LIMITS)
 entries = h.mode.context_menu_entries(FAR)  # the label wins over everything else under the pointer
 assert texts(entries) == [STR.LABEL_BACKGROUND, STR.LABEL_BORDER, "--", STR.VISIBILITY_MENU]
 background = entries[0]
 assert background.slot is None and [(e.text, e.checked) for e in background.items] == [
     (STR.BACKGROUND_OPAQUE, False), (STR.BACKGROUND_TRANSLUCENT, False), (STR.BACKGROUND_TRANSPARENT, True)]
 background.items[0].slot()
-assert POWER.defined(h.doc).display.adjustment.background is Background.OPAQUE
+assert POWER.defined(h.doc).label_adjustment.background is Background.OPAQUE
 assert h.committed == [None], h.committed
 background.items[0].slot()  # already: nothing changes
 assert len(h.committed) == 1
@@ -357,14 +357,14 @@ assert not make_host(S.EMPTY).mode.can_edit_labels()
 
 # Border: a checkable item, off to begin with; each change is one edit
 h = labeled(limits=limits(power=2.0))
-h.label_under = label_of(h.doc.limits["power"].display.adjustment, Section.LIMITS)
+h.label_under = label_of(h.doc.limits["power"].label_adjustment, Section.LIMITS)
 border = h.mode.context_menu_entries(FAR)[1]  # Border: a checkable item, off to begin with
 assert (border.text, border.checked, border.items) == (STR.LABEL_BORDER, False, ())
 border.slot()
-assert POWER.defined(h.doc).display.adjustment.border is True and h.committed == [None]
+assert POWER.defined(h.doc).label_adjustment.border is True and h.committed == [None]
 assert h.mode.context_menu_entries(FAR)[1].checked is True
 h.mode.context_menu_entries(FAR)[1].slot()
-assert POWER.defined(h.doc).display.adjustment.border is False
+assert POWER.defined(h.doc).label_adjustment.border is False
 assert len(h.committed) == 2
 
 # the load line's label: its menu has "Visibility..." for the DC load line
@@ -372,7 +372,7 @@ line = LoadLine.constant_current(current_mA=50.0)
 h = labeled(load_line=line)
 shown = []
 h.mode.visibility.start = lambda section=None, near=None: shown.append((section, near))
-h.label_under = label_of(line.label.adjustment, Section.DC)
+h.label_under = label_of(line.label_adjustment, Section.DC)
 entries = h.mode.context_menu_entries(FAR)
 assert texts(entries) == [STR.LABEL_BACKGROUND, STR.LABEL_BORDER, "--", STR.VISIBILITY_MENU]
 entries[-1].slot()

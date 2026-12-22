@@ -401,7 +401,7 @@ assert r._items == []
 print("redraw: ok")
 
 # ---------------------------------------------------------------- labels: offsets, backgrounds, visibility
-from pcg.core.display import Background, ElementDisplay, LabelAdjustment, LabelDisplay, Visibility
+from pcg.core.display import Background, LabelAdjustment, LabeledElementVisibility
 from pcg.core.electrical_limits import DefinedLimit  # noqa: E402
 
 
@@ -423,45 +423,45 @@ plain = texts_drawn(Document(axes=hid, limits=limits(voltage=100.0)))
 assert tag_v(100) in plain and backgrounds == []  # transparent: no background item
 x0, y0 = plain[tag_v(100)]
 moved = Document(axes=hid, limits=limits(voltage=100.0))
-moved.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(adjustment=LabelAdjustment(offset=ImageVector(7.0, -4.0))))
+moved.limits["voltage"] = DefinedLimit(100.0, label_adjustment=LabelAdjustment(offset=ImageVector(7.0, -4.0)))
 assert texts_drawn(moved)[tag_v(100)] == (round(x0 + 7.0, 2), round(y0 - 4.0, 2))  # offset from where it would be
-moved.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(adjustment=LabelAdjustment(offset=ImageVector(-9999.0, 9999.0))))
+moved.limits["voltage"] = DefinedLimit(100.0, label_adjustment=LabelAdjustment(offset=ImageVector(-9999.0, 9999.0)))
 x, y = texts_drawn(moved)[tag_v(100)]
 assert x == 0.0 and y == 450.0 - 10.0  # kept on the image (the fake text is 20 x 10)
 for background, count in ((Background.OPAQUE, 1), (Background.TRANSLUCENT, 1), (Background.TRANSPARENT, 0)):
-    moved.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(adjustment=LabelAdjustment(background=background)))
+    moved.limits["voltage"] = DefinedLimit(100.0, label_adjustment=LabelAdjustment(background=background))
     texts_drawn(moved)
     assert len(backgrounds) == count, background
 # a border is a rectangle too, even behind a transparent label; the pen is as wide as the text is tall / 15
-moved.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(adjustment=LabelAdjustment(border=True)))
+moved.limits["voltage"] = DefinedLimit(100.0, label_adjustment=LabelAdjustment(border=True))
 texts_drawn(moved)
 assert len(backgrounds) == 1, "a transparent label with a border has a rectangle"
 # the label hidden or the element hidden: the line (if shown) but no label
-for visibility, line_drawn, label_drawn in ((Visibility.SHOWN, True, True), (Visibility.LABEL_HIDDEN, True, False),
-                                            (Visibility.HIDDEN, False, False)):
-    moved.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(visibility))
+for visibility, line_drawn, label_drawn in ((LabeledElementVisibility.SHOWN, True, True), (LabeledElementVisibility.LABEL_HIDDEN, True, False),
+                                            (LabeledElementVisibility.HIDDEN, False, False)):
+    moved.limits["voltage"] = DefinedLimit(100.0, visibility=visibility)
     shown = texts_drawn(moved)
     assert (tag_v(100) in shown) == label_drawn, visibility
     assert any(e[:2] == ("item", "GPoly") for e in scene.log) == line_drawn, visibility
 for key, tag in (("power", tag_w(5)), ("current", tag_ma(20))):  # the other limits work the same way
     both = Document(axes=hid, limits=limits(power=5.0, current=20.0))
     assert tag in texts_drawn(both)
-    both.limits[key] = DefinedLimit(both.limits[key].value, ElementDisplay(Visibility.LABEL_HIDDEN))
+    both.limits[key] = DefinedLimit(both.limits[key].value, visibility=LabeledElementVisibility.LABEL_HIDDEN)
     assert tag not in texts_drawn(both)
 
 # the load line's label: moved, with a background, or hidden
 line = LoadLine.constant_current(current_mA=20.0)
 doc = Document(axes=hid, load_line=line)
 x0, y0 = texts_drawn(doc)[STR.LOAD_LINE_TAG_CURRENT.format(current=STR.milliamps(20))]
-line.label = LabelDisplay(adjustment=LabelAdjustment(offset=ImageVector(3.0, 5.0), background=Background.OPAQUE))
+line.label_adjustment = LabelAdjustment(offset=ImageVector(3.0, 5.0), background=Background.OPAQUE)
 assert texts_drawn(doc)[STR.LOAD_LINE_TAG_CURRENT.format(current=STR.milliamps(20))] == (
         round(x0 + 3.0, 2), round(y0 + 5.0, 2)) and len(backgrounds) == 1
-line.label = LabelDisplay(visible=False)
+line.label_visible = False
 assert STR.LOAD_LINE_TAG_CURRENT.format(current=STR.milliamps(20)) not in texts_drawn(doc)
 line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0)
 doc = Document(axes=hid, load_line=line)
 assert "Ra = 2 k\u03a9" in texts_drawn(doc)
-line.label = LabelDisplay(visible=False)
+line.label_visible = False
 assert "Ra = 2 k\u03a9" not in texts_drawn(doc)
 doc = Document(axes=hid, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0, rk_kohm=0.5))
 assert "Ra = 2 k\u03a9\nRk = 500 \u03a9" in texts_drawn(doc), list(texts_drawn(doc))  # a second line for Rk
@@ -493,8 +493,8 @@ line.operating_point_plate_V = 200.0
 doc = Document(axes=level, limits=limits(power=5.0, voltage=100.0, current=20.0), load_line=line)
 positions = texts_drawn(doc)
 by_text = {
-    tag_w(5): doc.limits["power"].display.adjustment, tag_v(100): doc.limits["voltage"].display.adjustment,
-    tag_ma(20): doc.limits["current"].display.adjustment, "Ra = 2 k\u03a9": line.label.adjustment,
+    tag_w(5): doc.limits["power"].label_adjustment, tag_v(100): doc.limits["voltage"].label_adjustment,
+    tag_ma(20): doc.limits["current"].label_adjustment, "Ra = 2 k\u03a9": line.label_adjustment,
     STR.AXIS_X_UNITS: doc.axes.x_title_adjustment, STR.AXIS_Y_UNITS: doc.axes.y_title_adjustment}
 assert set(by_text) <= set(positions), set(by_text) - set(positions)
 for drawn_text, adjustment in by_text.items():
@@ -507,21 +507,21 @@ x, y = positions[tag_v(100)]
 below = r.graph_labels.label_at((x + 5, y + 40))  # well below its text
 assert below is None or below.text != tag_v(100)
 # labels that are not drawn can't be found: hidden ones, and none after the scene is forgotten
-power = doc.limits["power"].display.adjustment
-doc.limits["power"] = DefinedLimit(5.0, ElementDisplay(Visibility.LABEL_HIDDEN, power))
+power = doc.limits["power"].label_adjustment
+doc.limits["power"] = DefinedLimit(5.0, visibility=LabeledElementVisibility.LABEL_HIDDEN, label_adjustment=power)
 texts_drawn(doc)
 assert r.graph_labels.drawn_label(power) is None
 r.clear()
 assert r.graph_labels._drawn == [] and r.graph_labels.label_at(positions[tag_v(100)]) is None
-doc.limits["power"] = DefinedLimit(5.0, ElementDisplay(Visibility.SHOWN, power))
+doc.limits["power"] = DefinedLimit(5.0, visibility=LabeledElementVisibility.SHOWN, label_adjustment=power)
 voltage = LabelAdjustment(offset=ImageVector(7.0, 3.0))  # moved
-doc.limits["voltage"] = DefinedLimit(100.0, ElementDisplay(adjustment=voltage))
+doc.limits["voltage"] = DefinedLimit(100.0, label_adjustment=voltage)
 positions = texts_drawn(doc)
 drawn_one = r.graph_labels.drawn_label(voltage)  # the unmoved place, to compute an offset from
 item, default = drawn_one.item, drawn_one.default
 assert item.text == tag_v(100) and item.pos == positions[tag_v(100)]
 assert (round(default[0] + 7.0, 2), round(default[1] + 3.0, 2)) == item.pos
-assert r.graph_labels.drawn_label(doc.limits["current"].display.adjustment) is not None
+assert r.graph_labels.drawn_label(doc.limits["current"].label_adjustment) is not None
 assert r.graph_labels.drawn_label(power) is not None
 assert r.graph_labels.drawn_label(doc.axes.x_title_adjustment).item.text == STR.AXIS_X_UNITS
 doc.limits.pop("voltage")
@@ -704,12 +704,12 @@ for fit in (1.0, 0.5):
 # a smaller fit zoom (a bigger window ratio the other way) lifts it further: the label height is on the screen
 assert texts_drawn(doc, fit=0.5)[tag][1] < texts_drawn(doc, fit=1.0)[tag][1]
 # a drag is an offset from that place and nothing else moves it
-line.label = LabelDisplay(adjustment=LabelAdjustment(offset=ImageVector(7.0, 3.0)))
+line.label_adjustment = LabelAdjustment(offset=ImageVector(7.0, 3.0))
 dragged = texts_drawn(doc)[tag]
 assert round(dragged[0] - home[0], 6) == 7.0 and round(dragged[1] - home[1], 6) == 3.0
 line.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=200.0, slope_mA_per_V=0.5)]
 assert texts_drawn(doc)[tag] == dragged
-line.label = LabelDisplay()
+line.label_visible, line.label_adjustment = True, LabelAdjustment()
 line.grid_tangents = []
 print("load line label lifted: ok")
 # what of the load line is drawn (the visibility dialog): a label only with the item it belongs to

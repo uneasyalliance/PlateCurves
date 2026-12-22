@@ -30,7 +30,7 @@ from pcg.core.aliases import ImageVector
 from pcg.core.graph_type import GraphType
 from pcg import strings as STR  # noqa: E402
 from pcg.core.axis_calibration import AxisCalibration as AC  # noqa: E402
-from pcg.core.display import Background, ElementDisplay, LabelAdjustment, Visibility
+from pcg.core.display import Background, LabelAdjustment, LabeledElementVisibility
 from pcg.core.document import Document  # noqa: E402
 from pcg.core.electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE, DefinedLimit  # noqa: E402
 from pcg.core.file_validation import validate_document  # noqa: E402
@@ -62,15 +62,15 @@ for limit in ELECTRICAL_LIMITS:
     assert limit.key not in doc.limits
 # the three visibility states: hiding hides the label too, showing brings both back; a moved label stays put
 moved = LabelAdjustment(offset=ImageVector(5.0, -3.0), background=Background.OPAQUE)
-doc.limits["power"] = DefinedLimit(value=2.0, display=ElementDisplay(Visibility.LABEL_HIDDEN, moved))
-assert POWER.visible(doc) and POWER.visibility(doc) is Visibility.LABEL_HIDDEN
+doc.limits["power"] = DefinedLimit(value=2.0, visibility=LabeledElementVisibility.LABEL_HIDDEN, label_adjustment=moved)
+assert POWER.visible(doc) and POWER.visibility(doc) is LabeledElementVisibility.LABEL_HIDDEN
 POWER.toggle_visible(doc)
-assert not POWER.visible(doc) and doc.limits["power"].display == ElementDisplay(Visibility.HIDDEN, moved)
+assert not POWER.visible(doc) and doc.limits["power"] == DefinedLimit(value=2.0, visibility=LabeledElementVisibility.HIDDEN, label_adjustment=moved)
 POWER.toggle_visible(doc)
-assert doc.limits["power"].display == ElementDisplay(Visibility.SHOWN, moved)
-doc.limits["power"] = DefinedLimit(value=2.0, display=ElementDisplay(Visibility.HIDDEN, moved))
+assert doc.limits["power"] == DefinedLimit(value=2.0, visibility=LabeledElementVisibility.SHOWN, label_adjustment=moved)
+doc.limits["power"] = DefinedLimit(value=2.0, visibility=LabeledElementVisibility.HIDDEN, label_adjustment=moved)
 POWER.define(doc, 3.0)  # redefining shows it, and keeps the moved label's adjustment
-assert doc.limits["power"] == DefinedLimit(value=3.0, display=ElementDisplay(Visibility.SHOWN, moved))
+assert doc.limits["power"] == DefinedLimit(value=3.0, visibility=LabeledElementVisibility.SHOWN, label_adjustment=moved)
 print("table: ok")
 
 # ---------------------------------------------------------------- completely off the graph?
@@ -103,7 +103,7 @@ d = Document(
     image_path="g.png", image_sha256="x", graph_type=GraphType.TRIODE,
         axes=a, limits=limits(power=2.0, voltage=250.0, current=60.0,
                                                                 hidden=("power", "current")))
-d.limits["voltage"] = DefinedLimit(value=250.0, display=ElementDisplay(Visibility.LABEL_HIDDEN, moved))
+d.limits["voltage"] = DefinedLimit(value=250.0, visibility=LabeledElementVisibility.LABEL_HIDDEN, label_adjustment=moved)
 for kind in (TEMPLATE_FILE, GRAPH_FILE):
     data = d.to_dict(kind)
     assert data["max_power"] == {"value_W": 2.0, "visibility": "hidden",

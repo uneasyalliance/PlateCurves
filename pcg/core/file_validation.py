@@ -26,7 +26,7 @@ from typing import TypeGuard
 from .. import strings as STR
 from .aliases import JsonDict
 from .axis_calibration import AXIS_FIELDS, AXIS_VISIBLE_FIELDS, AxisCalibration
-from .display import Background, Visibility
+from .display import Background, LabeledElementVisibility
 from .graph_type import GraphType
 from .electrical_limits import ELECTRICAL_LIMITS, ElectricalLimit
 from .filekinds import SAVED_KINDS, FileKind
@@ -173,10 +173,10 @@ def _adjustment_problems(label: str, adjustment: object, optional: Sequence[str]
     return problems
 
 
-def _label_display_problems(label: str, display: object) -> list[str]:
+def _load_line_label_problems(label: str, data: object) -> list[str]:
     """Problems with a label that is shown or hidden on its own: its adjustment and a true / false `visible`."""
-    problems = _adjustment_problems(label, display, optional=("visible",))
-    if isinstance(display, dict) and "visible" in display and not isinstance(display["visible"], bool):
+    problems = _adjustment_problems(label, data, optional=("visible",))
+    if isinstance(data, dict) and "visible" in data and not isinstance(data["visible"], bool):
         problems.append(STR.FILE_NOT_TRUE_FALSE.format(label=f"{label}: visible"))
     return problems
 
@@ -223,14 +223,14 @@ def _limit_problems(limit: ElectricalLimit, defined: object) -> list[str]:
     value = defined.get(limit.value_key)
     if _is_finite_number(value) and value <= 0:  # RI#2: a limit is above zero
         problems.append(STR.FILE_LIMIT_POSITIVE.format(label=label, key=limit.value_key))
-    return problems + _element_display_problems(label, defined)
+    return problems + _labeled_element_problems(label, defined)
 
 
-def _element_display_problems(label: str, data: JsonDict) -> list[str]:
+def _labeled_element_problems(label: str, data: JsonDict) -> list[str]:
     """Problems with the `visibility` and `label` of an element that has them (a limit, the AC load line)."""
     problems = []
     visibility = data.get("visibility")
-    if "visibility" in data and visibility not in [v.value for v in Visibility]:
+    if "visibility" in data and visibility not in [v.value for v in LabeledElementVisibility]:
         problems.append(STR.FILE_UNKNOWN_VISIBILITY.format(label=label, value=visibility))
     return problems + _adjustment_problems(f"{label} label", data.get("label"))
 
@@ -259,7 +259,7 @@ def _ac_load_problems(load_line: JsonDict) -> list[str]:
         problems.append(STR.FILE_AC_NO_LOAD_CURRENT)
     if "rk_bypassed" in ac and not isinstance(ac["rk_bypassed"], bool):
         problems.append(STR.FILE_NOT_TRUE_FALSE.format(label=STR.FILE_AC_LOAD_FIELD.format(key="rk_bypassed")))
-    problems += _element_display_problems(label, ac)
+    problems += _labeled_element_problems(label, ac)
     for key in ("grid_tangents_visible", "grid_labels_visible"):
         if key in ac and not isinstance(ac[key], bool):
             problems.append(STR.FILE_NOT_TRUE_FALSE.format(label=STR.FILE_AC_LOAD_FIELD.format(key=key)))
@@ -307,7 +307,7 @@ def _load_line_problems(load_line: object) -> list[str]:
             {k: v for k, v in load_line.items() if k not in LOAD_LINE_OPTIONAL},
             fields=fields,
             numeric=fields[1:])
-    problems += _label_display_problems("load_line label", load_line.get("label"))
+    problems += _load_line_label_problems("load_line label", load_line.get("label"))
     if line_kind == "resistor" and _is_number(load_line.get("ra_kohm")) and load_line["ra_kohm"] <= 0:
         problems.append(STR.FILE_RA_POSITIVE)
     problems += _rk_problems(load_line, line_kind)
