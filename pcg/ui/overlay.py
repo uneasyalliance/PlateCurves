@@ -413,15 +413,15 @@ class OverlayRenderer:
         halo_dash = (EVEN_DASH[0] * LIMIT_WIDTH / halo_width, EVEN_DASH[1] * LIMIT_WIDTH / halo_width)  # (the same
         # lengths in pixels: the dash lengths are in line widths)
         self._add_clipped(
-            clip=self._plot_clip_polygon(),
-            z=Z_LIMIT - 0.01,
-            make_child=make_child,
-            pen=dashed_cosmetic_pen(color=LIMIT_HALO_COLOR, width=halo_width, dash=halo_dash))
+                clip=self._plot_clip_polygon(),
+                z=Z_LIMIT - 0.01,
+                make_child=make_child,
+                pen=dashed_cosmetic_pen(color=LIMIT_HALO_COLOR, width=halo_width, dash=halo_dash))
         self._add_clipped(
-            clip=self._plot_clip_polygon(),
-            z=Z_LIMIT,
-            make_child=make_child,
-            pen=dashed_cosmetic_pen(color=LIMIT_COLOR, width=LIMIT_WIDTH, dash=EVEN_DASH))
+                clip=self._plot_clip_polygon(),
+                z=Z_LIMIT,
+                make_child=make_child,
+                pen=dashed_cosmetic_pen(color=LIMIT_COLOR, width=LIMIT_WIDTH, dash=EVEN_DASH))
 
     def _draw_ticks(
             self,

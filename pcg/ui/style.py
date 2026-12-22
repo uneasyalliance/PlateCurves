@@ -42,8 +42,8 @@ OPERATING_DOT_RING_COLOR =  QColor(255, 255, 255)  # white: the ring around the 
 GAUGE_COLOR =               QColor(255, 122, 0)  # orange: the tangent being fitted (not the blue of the load line)
 GAUGE_HALO_COLOR =          QColor(255, 255, 255, 170)
 LABEL_BACKGROUND_COLORS = {  # behind a label's text (the transparent background has none)
-    Background.OPAQUE: QColor(255, 255, 255),
-    Background.TRANSLUCENT: QColor(255, 255, 255, 170)}
+        Background.OPAQUE: QColor(255, 255, 255),
+        Background.TRANSLUCENT: QColor(255, 255, 255, 170)}
 OPERATING_DOT_COLOR = GAUGE_COLOR  # the operating point's dot, except while grid tangents are marked
 WARNING_COLOR =             QColor(176, 0, 32)  # dark red: warnings (a popup, the status bar, a readout row)
 WARNING_DARK_MODE_COLOR =   QColor(255, 120, 120)  # RI#38: light red, for warnings on a dark (dark mode) background

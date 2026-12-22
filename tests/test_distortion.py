@@ -110,6 +110,7 @@ check(curve.degree == 4 and all(near(g, w, 1e-6) for g, w in zip(curve.coefficie
 
 # ---- too few points: nothing
 check(_transfer(made_up([4, -4]), 150.0) is None, "two points: no estimate")
+check(_transfer(made_up([4, -4, -4.000001]), 150.0) is None, "points too close to fit: no estimate")
 
 # ---- the output level that gives an input peak, and back
 curve = _transfer(made_up([4, 2, 0, -2, -4], a1=a1, a2=a2, a3=a3, a4=a4), 150.0)
@@ -339,11 +340,7 @@ host.status.clear()
 host.mode._set_distortion_level()
 check(not host.status, "no level again: no change message")
 
-# RI#3: a fit through points with the same input voltage twice has no single answer: the assert catches it
-try:
-    distortion._fit([1.0, 1.0, 2.0], [0.0, 1.0, 2.0], 2)
-    check(False, "a singular fit is caught")
-except AssertionError:
-    check(True, "a singular fit is caught")
+# RI#3: a fit through points with the same input voltage twice has no single answer
+check(distortion._fit([1.0, 1.0, 2.0], [0.0, 1.0, 2.0], 2) is None, "a singular fit gives no answer")
 
 check.finish()

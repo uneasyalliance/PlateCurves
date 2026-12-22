@@ -90,6 +90,9 @@
     tooltip still works. Lines and operating points are changed by removing and adding again, never moved. The
     DC load line can't be removed while the AC load line exists either: "Remove DC load line" is grayed out in the Load
     Line menu and disabled in the line's right-click menu and left out of the dot's (the AC load line is removed from the Load Line menu or from its own right-click menu).
+  - With a cathode resistor the DC line's grid tangents give the operating point, so they are locked too
+    (`LoadLine.dc_tangents_locked`, `GridTool.locked`): mark, add, edit grid voltage, adjust, remove and remove all are
+    disabled and do nothing. The AC tangents stay free, and so do the DC tangents of a line without a cathode resistor.
 - The grid voltage of the operating point has to be negative. When the grid tangents run up to 0 V
   (`operating_params._zero_grid_V`: the plate voltage where the interpolated Ec reaches zero; when the first tangent is
   at or above 0 V and the last below), plate voltages below `_first_allowed_V` (that plus `ZERO_GRID_MARGIN_V` = 0.1 V,

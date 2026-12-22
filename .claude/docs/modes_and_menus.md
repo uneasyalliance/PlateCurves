@@ -122,7 +122,9 @@
   - DC load line menu: Set operating point and (when the grid tangents give it) Set operating point for maximum swing
     while the point is chosen, or the disabled "Operating point (locked by the AC load line)" once an AC load line
     exists; Mark DC grid voltage tangents... (only while there are none, starting at the click); Add DC grid voltage
-    tangent here; Remove DC load line (disabled while the AC load line exists); a separator; Visibility... (DC).
+    tangent here; Remove DC load line (disabled while the AC load line exists); a separator; Visibility... (DC). With a
+    cathode resistor and an AC load line, Mark and Add are disabled, as are "Remove DC grid voltage tangents" and the
+    Edit / Adjust / Remove entries of a DC tangent (the dot's menu leaves the disabled ones out).
   - AC load line menu: Mark AC grid voltage tangents... (only while there are none), Add AC grid voltage tangent here,
     Remove AC load line, a separator, Visibility... (AC).
   - **Operating point menu** (`_operating_point_entries`): the commands of both load lines in one menu, in groups with a

@@ -95,7 +95,7 @@ class LoadLineTool:
         return line is not None and not line.has_cathode_resistor()
 
     def reset(self) -> None:
-        """Drop a operating point being chosen (called before the scene is cleared and when the mode is exited)."""
+        """Drop an operating point being chosen (called before the scene is cleared and when the mode is exited)."""
         if self.picking:
             self.picking = False
             self.preview = None
@@ -552,6 +552,10 @@ class LoadLineTool:
         """Remove every grid tangent of the DC (or the AC) load line."""
         line = tangent_line_of(line=self._line(), kind=kind)
         if line is None or not line.tangents():
+            return
+
+        dc = self._line()
+        if kind is LoadLineKind.DC and dc is not None and dc.dc_tangents_locked():
             return
 
         line.set_tangents([])

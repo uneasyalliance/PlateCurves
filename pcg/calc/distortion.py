@@ -91,22 +91,18 @@ class Estimate:
         return self.distortion is None
 
 
-def _solve(matrix: list[list[float]], right: list[float]) -> list[float]:
-    """Solve the linear equations (Gaussian elimination with the largest pivot first)."""
+def _solve(matrix: list[list[float]], right: list[float]) -> list[float] | None:
+    """Solve the linear equations (Gaussian elimination with the largest pivot first); None if they are singular."""
     size = len(right)
     rows = [[*row, value] for row, value in zip(matrix, right)]
     for column in range(size):
         pivot = max(range(column, size), key=lambda r: abs(rows[r][column]))
         rows[column], rows[pivot] = rows[pivot], rows[column]
-        # RI#3: the matrix of `_fit` is never singular, because the input voltages of its points are all different.
-        # What enforces that: `_transfer` only gets a DynamicLine from `swing_limits.dynamic_line`, whose tangents come
-        # from `calculable_tangents()`, which gives none unless their grid voltages strictly fall along the list
-        # (`grid_rules.grid_ordered`). The list is in strictly rising plate voltage: the grid tool keeps it so, and a
-        # file that breaks it is refused (`grid_rules.plate_order_problem` in file validation). The input voltage is
-        # the grid voltage plus Rk times the line current, and the current never rises with the plate voltage along a
-        # load line (it falls on a resistor or AC line, and is fixed on a constant current line), so the input
-        # voltages strictly fall too.
-        assert abs(rows[column][column]) > SINGULAR_PIVOT
+        # RI#3: the input voltages of the points are all different (see `calculable_tangents`), but two can be so
+        # nearly equal (from a hand-edited file) that there is no usable fit
+        if abs(rows[column][column]) <= SINGULAR_PIVOT:
+            return None
+
         for r in range(column + 1, size):
             factor = rows[r][column] / rows[column][column]
             for c in range(column, size + 1):
@@ -118,19 +114,24 @@ def _solve(matrix: list[list[float]], right: list[float]) -> list[float]:
     return result
 
 
-def _fit(xs: list[float], ys: list[float], degree: int) -> list[float]:
+def _fit(xs: list[float], ys: list[float], degree: int) -> list[float] | None:
     """The coefficients (constant term first) of the polynomial that fits the points best (exactly through them if
-    there are degree + 1)."""
+    there are degree + 1); None if no single polynomial does."""
     scale = max(abs(x) for x in xs) or 1.0
     us = [x / scale for x in xs]
     size = degree + 1
     normal = [[sum(u ** (row + column) for u in us) for column in range(size)] for row in range(size)]
     right = [sum(y * u ** row for u, y in zip(us, ys)) for row in range(size)]
-    return [value / scale ** k for k, value in enumerate(_solve(normal, right))]
+    solved = _solve(normal, right)
+    if solved is None:
+        return None
+
+    return [value / scale ** k for k, value in enumerate(solved)]
 
 
 def _transfer(dynamic: DynamicLine, plate_V: float) -> Transfer | None:
-    """The fitted transfer curve of the line around the operating point (None with fewer than MIN_POINTS tangents)."""
+    """The fitted transfer curve of the line around the operating point (None with fewer than MIN_POINTS tangents, or
+    with tangents too close together to fit)."""
     points = dynamic.tangents
     if len(points) < MIN_POINTS:
         return None
@@ -146,6 +147,9 @@ def _transfer(dynamic: DynamicLine, plate_V: float) -> Transfer | None:
             xs=xs,
             ys=[output_at(dynamic, point.plate_V) - output_here for point in points],
             degree=degree)
+    if coefficients is None:
+        return None
+
     return Transfer(coefficients=tuple(coefficients), degree=degree)
 
 
@@ -224,9 +228,7 @@ def estimate(dynamic: DynamicLine, plate_V: float, onset_V: float, level: Signal
         input_peak: float | None = level.peak_V()
     else:
         input_peak = _input_peak_for_output(curve=curve, output_peak_V=level.peak_V(), most_V=most_input)
-    if input_peak is not None and input_peak > most_input * (1.0 + _TOLERANCE):
-        distortion = None
-    elif input_peak is None:
+    if input_peak is None or input_peak > most_input * (1.0 + _TOLERANCE):
         distortion = None
     else:
         distortion = _analyze(curve, input_peak)

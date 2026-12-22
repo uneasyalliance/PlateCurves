@@ -213,11 +213,11 @@ class GridTangentPanel(QFrame):
                 step.setFocusPolicy(Qt.FocusPolicy.NoFocus)
                 step.setFocusProxy(self._view)
                 step.clicked.connect(
-                    lambda _checked=False, k=step_column.kind, d=btn_defn.direction: self._pressed(
-                            lambda *args: self._on_step(*args),
-                            k,
-                            d,
-                            self._shift_held()))
+                        lambda _checked=False, k=step_column.kind, d=btn_defn.direction: self._pressed(
+                                self._on_step,
+                                k,
+                                d,
+                                self._shift_held()))
                 steps.addWidget(step)
 
             steps.addStretch(1)

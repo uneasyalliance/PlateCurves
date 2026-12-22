@@ -296,5 +296,13 @@ for kind_of in GraphType:
 assert Document().to_dict(G)["graph_type"] is None  # (nothing chosen: not a valid file)
 print("document and files: ok")
 
+# an integer too large for a float is refused, not a crash
+huge = 10 ** 400
+assert validate_document(dict(mini(T.format), grid_current_V=-huge), T), "a huge number"
+ac_line = {"kind": "resistor", "ra_kohm": 50.0, "b_plus_V": 300.0, "operating_point_plate_V": 150.0,
+           "ac_load_line": {"rl_kohm": huge}}
+assert STR.FILE_AC_RL_POSITIVE in validate_document(dict(mini(T.format), load_line=ac_line), T)
+print("huge numbers: ok")
+
 assert "PySide6" not in sys.modules, "a logic module imported Qt"
 print("ALL OK")

@@ -60,7 +60,14 @@ def _is_number(v: object) -> bool:
 
 
 def _is_finite_number(v: object) -> TypeGuard[int | float]:  # (RI#8: a TypeGuard, so callers need no isinstance)
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    if not isinstance(v, (int, float)) or isinstance(v, bool):
+        return False
+
+    try:
+        return math.isfinite(v)
+
+    except OverflowError:  # an integer too large for a float
+        return False
 
 
 def _field_problems(
@@ -253,7 +260,7 @@ def _ac_load_problems(load_line: JsonDict) -> list[str]:
             fields=(),
             numeric=("rl_kohm",),
             optional=("rl_kohm", "rk_bypassed", "visibility", "label", *AC_TANGENT_FIELDS))
-    if load is not None and _is_number(load) and not (math.isfinite(load) and load > 0):
+    if load is not None and _is_number(load) and not (_is_finite_number(load) and load > 0):
         problems.append(STR.FILE_AC_RL_POSITIVE)
     if load is None and load_line.get("kind") == "current":
         problems.append(STR.FILE_AC_NO_LOAD_CURRENT)

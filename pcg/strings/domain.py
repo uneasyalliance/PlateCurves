@@ -347,7 +347,7 @@ LIMIT_VOLTAGE_NAME = "max {anode} voltage"
 LIMIT_CURRENT_NAME = "max {anode} current"
 LIMIT_NOUN_CURVE = "curve"
 LIMIT_NOUN_LINE = "line"
-LIMIT_POWER_FIELD = "Max {anode} dissipation (watts):"
+LIMIT_POWER_FIELD = "Max {anode} dissipation ({unit}):"
 LIMIT_VOLTAGE_FIELD = "Max {anode} voltage ({unit}):"
 LIMIT_CURRENT_FIELD = "Max {anode} current ({unit}):"
 GRID_CURRENT_FIELD = "Grid current starts at ({unit}):"
@@ -564,8 +564,7 @@ READOUT_INFO_CONSTANT_CURRENT = (
 READOUT_INFO_Rk_LINE = (
         "The cathode resistor, as entered when the load line was drawn. It adds to {sym_external_R} in the slope of "
         "the load line, and sets the operating point: where the grid voltage is -{sym_anode_I} * {sym_cathode_R}, "
-        "between the grid voltage tangents."
-)
+        "between the grid voltage tangents.")
 
 # ---- Data readout of the side panel: Operating Point
 READOUT_HEADING_OPERATING = "Operating Point"

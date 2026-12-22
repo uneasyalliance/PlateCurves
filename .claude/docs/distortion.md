@@ -33,7 +33,7 @@ usual last hint). An output level is turned into the input peak
 by bisection (`_input_peak_for_output`; it assumes the fundamental rises with the input over the range, which holds for
 these nearly straight fits but is not checked, RI#6). The fit solves its normal equations by Gaussian elimination
 (`_solve`); the tangents' input voltages are all different (the grid voltage strictly falls along the line), so the
-matrix is never singular, and an assert (`SINGULAR_PIVOT`) says so (RI#3). A level beyond the swing limits (the input peak above `SwingLimits.input_peak_V`,
+matrix is only singular when two are nearly equal (`SINGULAR_PIVOT`, RI#3; a hand-edited file): then nothing is estimated. A level beyond the swing limits (the input peak above `SwingLimits.input_peak_V`,
 or an output the largest input can't give) would clip: `Estimate.distortion` is None, and the readout shows only the row
 "Test level: beyond the swing limits" (its explanation gives the largest levels).
 

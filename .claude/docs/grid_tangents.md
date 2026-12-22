@@ -195,6 +195,8 @@ ones; the tool does not branch on the kind of line.
   `grid_tangents_visible` and `interpolated_tangent_visible` are switched off. The visibility popup shows them again.
 - Locks: AC tangents also lock the axis points (`core/activity.py`), and "Set AC Load Line" (editing RL / Rk bypass) does
   nothing while they exist. Removing the AC load line takes its tangents with it.
+- Locks: while an AC load line exists on a DC line with a cathode resistor, the DC tangents can't be changed at all
+  (they give the operating point; `GridTool.locked`, see `.claude/docs/operating_point.md`).
 - Not in this version: an interpolated AC tangent of its own. (The small-signal values are calculated from the AC tangents
   when the DC line has no usable ones: `.claude/docs/small_signal.md`; the interpolated tangent that is then drawn is the one of the DC
   group's setting.)

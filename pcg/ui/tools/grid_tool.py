@@ -660,6 +660,11 @@ class GridTool:
         """The line of this kind that can have tangents now (None if there is none: no load line, or no AC load)."""
         return tangent_line_of(line=self.host.doc.load_line, kind=kind)
 
+    def locked(self, kind: LoadLineKind) -> bool:
+        """True while the tangents of this kind of line can't be changed (see `LoadLine.dc_tangents_locked`)."""
+        line = self.host.doc.load_line
+        return kind is LoadLineKind.DC and line is not None and line.dc_tangents_locked()
+
     def hidden_kind(self) -> LoadLineKind | None:
         """While a session runs, the kind of line that is hidden (with its tangents and labels) so that the one being
         marked shows clearly: the other one. None when no session runs."""
@@ -698,9 +703,9 @@ class GridTool:
 
     def _locate(self, tangent: GridTangent, kind: LoadLineKind) -> Located | None:
         """The tangent in the line of this kind, if it can be changed now: None if the line is gone, a session runs
-        (RI#11) or the tangent is not there any more."""
+        (RI#11), the tangents are locked or the tangent is not there any more."""
         line = self.line_of(kind)
-        if line is None or self.session is not None:
+        if line is None or self.session is not None or self.locked(kind):
             return None
 
         position = _position(line.tangents(), tangent)
@@ -717,7 +722,10 @@ class GridTool:
         to the middle. `kind` is the line the tangents are marked on."""
         doc = self.host.doc
         line = self.line_of(kind)
-        if line is None or doc.axes is None or line.visible_part(doc.axes) is None or self.session is not None:
+        if line is None or doc.axes is None or line.visible_part(doc.axes) is None:
+            return
+
+        if self.session is not None or self.locked(kind):
             return
 
         session = MarkingSession(
@@ -1124,7 +1132,7 @@ class GridTool:
         """Add grid tangent here: wait for the click that places it (the gauge starts at viewport position `here` on
         the line of this kind); the popup for its grid voltage follows the click."""
         line = self.line_of(kind)
-        if line is None or self.session is not None:
+        if line is None or self.session is not None or self.locked(kind):
             return
 
         plate_V = self._line_tool.snapped_on(line=line, here=here)

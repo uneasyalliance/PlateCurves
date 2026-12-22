@@ -148,7 +148,7 @@ POWER = ElectricalLimit(
         name=STR.LIMIT_POWER_NAME,
         noun=STR.LIMIT_NOUN_CURVE,
         unit=STR.UNIT_WATT,
-        field_label=STR.LIMIT_POWER_FIELD,
+        field_label=STR.LIMIT_POWER_FIELD.format(unit=STR.UNIT_WATT),
         file_key="max_power",
         value_key="value_W",
         off_graph=_power_off_graph)

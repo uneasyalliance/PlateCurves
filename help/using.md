@@ -123,7 +123,8 @@ with all tangents. Tangents may be added, removed or edited individually afterwa
 If you are selecting tangents for a DC load line that had the cathode resistor
 pre-defined, you will see hints that the operating point is within a range. The
 operating point will be known once grid tangents are placed on either side of
-it.
+it. Because those tangents set the operating point, they can't be changed while
+an AC load line exists: remove the AC load line first.
 
 ## Visibility of graph elements
 

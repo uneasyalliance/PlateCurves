@@ -121,6 +121,11 @@ class LoadLine:
         removed then (remove the AC load line first)."""
         return self.ac_load is not None
 
+    def dc_tangents_locked(self) -> bool:
+        """True while the DC line's grid tangents can't be changed: with a cathode resistor they give the operating
+        point, which an AC load line locks. (Without one the point is the user's own, and they stay free.)"""
+        return self.has_cathode_resistor() and self.operating_locked()
+
     def operating_V(self) -> float | None:
         """The plate voltage of the operating point (None if there is none): for a line with a cathode resistor, the
         one where -Ec = Rk * Ib between the grid tangents (None until they allow it); otherwise the one the user

@@ -93,11 +93,11 @@ from .dialogs import (
         show_notice,
         show_text)
 from .files import (
-    ask_save_path,
-    load_image_document,
-    load_saved_document,
-    report_display_error,
-    write_document)
+        ask_save_path,
+        load_image_document,
+        load_saved_document,
+        report_display_error,
+        write_document)
 
 MIN_GRAPH_WIDTH = 400  # narrowest the graph area can get when the window is made narrower
 NEW_WINDOW_OFFSET = 30  # screen pixels a new window is moved right and down from the one it was made from
