@@ -55,7 +55,7 @@ DC_GRID_MARK = STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_DC)
 REMOVE_DC_LINE = STR.MENU_REMOVE_LINE.format(line=STR.LINE_DC)
 import pcg.ui.dialogs as dialogs  # noqa: E402
 import pcg.ui.tools.grid_tool as grid_tool  # noqa: E402
-import pcg.ui.tools.label_drag as label_drag  # noqa: E402,F401  (used by the disabled label drag test)
+import pcg.ui.tools.hold_drag as hold_drag  # noqa: E402,F401  (used by the disabled label drag test)
 import pcg.ui.tools.load_line_tool as load_line_tool  # noqa: E402
 from pcg.calc.gauge_geometry import StepKind  # noqa: E402
 from pcg.core.load_line_model import LoadLine  # noqa: E402
@@ -980,8 +980,8 @@ settle()
 # start = win3.view.mapFromScene(load_line_tag(win3).sceneBoundingRect().center())
 # viewport = win3.view.viewport()
 # QTest.mousePress(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start)
-# QTest.qWait(label_drag.HOLD_MS + 200)
-# assert win3.label_drag.state is label_drag.DragState.ARMED
+# QTest.qWait(hold_drag.HOLD_MS + 200)
+# assert win3.label_drag.state is hold_drag.DragState.ARMED
 # assert viewport.cursor().shape() == Qt.CursorShape.SizeAllCursor
 # QTest.mouseMove(viewport, start - QPoint(60, 0))
 # QTest.mouseRelease(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start - QPoint(60, 0))
@@ -996,7 +996,7 @@ settle()
 # QTest.mouseClick(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start)
 # assert load_line_tag(win3).pos() == placed
 # QTest.mousePress(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start)
-# QTest.qWait(label_drag.HOLD_MS + 200)
+# QTest.qWait(hold_drag.HOLD_MS + 200)
 # QTest.mouseMove(viewport, start + QPoint(0, 40))
 # QTest.keyClick(win3, Qt.Key.Key_Escape)
 # QTest.mouseRelease(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start + QPoint(0, 40))

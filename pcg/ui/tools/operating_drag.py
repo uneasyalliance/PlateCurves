@@ -18,122 +18,44 @@
 #  along with Plate Curve Grapher. If not, see <http://www.gnu.org/licenses/>.
 #
 
-"""Moving the operating point along the load line by press-and-hold on its dot, then drag.
+"""Moving the operating point along the load line by press-and-hold on its dot, then drag (hold_drag.py).
 
-Like the label drag (label_drag.py): the button has to be held on the dot for a moment (HOLD_MS) without the pointer
-leaving the spot, so that a dot is not moved by accident. The pointer then turns into the four-arrow move pointer and
-moving it drags the dot along the load line (the readout follows). Releasing the button leaves the point there, Esc
-puts it back; a press released early, or moved away before the time is up, does nothing at all.
+Once the button has been held on the dot long enough, moving the pointer drags the dot along the load line (the readout
+follows). Releasing the button leaves the point there, Esc puts it back.
 
-`OperatingDrag(host)`: the host is the main window (`image`, `view` with `set_moving_label(on)` and `is_animating()`,
-`mode` with `can_drag_operating`, `drag_operating_to`, `finish_operating_drag` and `cancel_operating_drag`). The view
-forwards the left button presses, moves and releases as scene and viewport positions (x, y); each method answers True
-if the event was used."""
+`OperatingDrag(host)`: the host is the main window; besides what `HoldDrag` uses it provides `mode` with
+`can_drag_operating`, `drag_operating_to`, `finish_operating_drag` and `cancel_operating_drag`. The view forwards the
+left button presses, moves and releases as viewport positions (x, y); each method answers True if the event was used."""
 from __future__ import annotations
 
-from collections.abc import Callable
-from typing import TYPE_CHECKING
-
-from PySide6.QtWidgets import QApplication
-
 from ...core.aliases import ViewportPoint
-from .label_drag import DragState, Timer, qt_timer
-
-if TYPE_CHECKING:
-    from ..main_window import MainWindow
+from .hold_drag import DragState, HoldDrag
 
 
-class OperatingDrag:
-    def __init__(
-            self,
-            host: MainWindow,
-            make_timer: Callable[[Callable[[], None]], Timer] = qt_timer,
-            drag_distance: Callable[[], int] = QApplication.startDragDistance) -> None:
-        self.host = host
-        self.state = DragState.IDLE
-        self._drag_distance = drag_distance
-        self._timer = make_timer(self._held)
-        self._pressed_in_viewport = ViewportPoint(x=0.0, y=0.0)
-
-    @property
-    def active(self) -> bool:
-        """True from the press on the dot until the button is released (or Esc)."""
-        return self.state is not DragState.IDLE
-
+class OperatingDrag(HoldDrag):
     # ---- the mouse
     def on_press(self, viewport_pt: ViewportPoint) -> bool:
-        host = self.host
         if self.active:
             return True  # (a second button pressed meanwhile)
 
-        if host.image is None or host.view.is_animating() or not host.mode.can_drag_operating(viewport_pt):
+        if not self._may_start() or not self.host.mode.can_drag_operating(viewport_pt):
             return False
 
-        self.state = DragState.PENDING
-        self._pressed_in_viewport = viewport_pt
-        self._timer.start()
+        self._start_hold(viewport_pt)
         return True
 
     def on_move(self, viewport_pt: ViewportPoint) -> bool:
-        if self.state is DragState.PENDING:
-            moved = max(
-                    abs(viewport_pt[0] - self._pressed_in_viewport[0]),
-                    abs(viewport_pt[1] - self._pressed_in_viewport[1]))
-            if moved > self._drag_distance():  # moved away before the time was up: not a drag
-                self._end()
-                return False
-
-            return True
-
-        if self.state is DragState.ARMED:
-            self.state = DragState.DRAGGING
-        if self.state is DragState.DRAGGING:
-            self.host.mode.drag_operating_to(viewport_pt)
-            return True
-
-        return False
+        return self._track(viewport_pt=viewport_pt, drag=lambda: self.host.mode.drag_operating_to(viewport_pt))
 
     def on_release(self, viewport_pt: ViewportPoint) -> bool:
-        state = self.state
-        if state is DragState.IDLE:
-            return False
-
-        if state is DragState.DRAGGING:
-            self.host.mode.drag_operating_to(viewport_pt)
-            self.host.mode.finish_operating_drag()
-
-        self._end()
-        return True
-
-    def handle_escape(self) -> bool:
-        """Esc: the dot goes back. True if a drag was cancelled."""
-        if self.state in (DragState.ARMED, DragState.DRAGGING):
-            self.cancel()
-            return True
-
-        return False
-
-    def cancel(self) -> None:
-        """Stop without moving anything."""
-        if not self.active:
-            return  # (at shutdown the timer may already be deleted, so it must not be touched)
-
-        if self.state is DragState.DRAGGING:
-            self.host.mode.cancel_operating_drag()
-        self._end()
+        return self._release(lambda: self._drop(viewport_pt))
 
     # ---- the steps
-    def _held(self) -> None:
-        """The hold time is up: show the move pointer."""
-        if self.state is not DragState.PENDING:
-            return
+    def _drop(self, viewport_pt: ViewportPoint) -> None:
+        self.host.mode.drag_operating_to(viewport_pt)
+        self.host.mode.finish_operating_drag()
+        self._end()
 
-        self.state = DragState.ARMED
-        self.host.view.set_moving_label(True)
-
-    def _end(self) -> None:
-        """Back to idle: stop the timer, restore the pointer."""
-        self._timer.stop()
-        if self.state in (DragState.ARMED, DragState.DRAGGING):
-            self.host.view.set_moving_label(False)
-        self.state = DragState.IDLE
+    def _cancelled(self, state: DragState) -> None:
+        if state is DragState.DRAGGING:
+            self.host.mode.cancel_operating_drag()

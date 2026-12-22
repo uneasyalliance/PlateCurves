@@ -41,7 +41,7 @@
   behind a transparent label); the pen is `LABEL_BORDER_FRACTION` (1/15) of the text height wide, at least
   `LABEL_BORDER_LEAST` image pixels, so the border zooms like the text. A label whose visibility setting says hidden is not drawn. The axis titles use their
   settings the same way; the tick values have none. Labels scale with the image (font size from the image).
-- Moving a label: press and hold the left button on it (`LabelDrag` in `label_drag.py`, `HOLD_MS` = 350), then drag.
+- Moving a label: press and hold the left button on it (`LabelDrag` in `label_drag.py`; the press-and-hold steps are in `hold_drag.py`, `HOLD_MS` = 350), then drag.
   States IDLE > PENDING (button down; moving more than `QApplication.startDragDistance()` or releasing cancels it) >
   ARMED (dashed `MARKER_COLOR` outline, four-arrow pointer via `GraphView.set_moving_label`) > DRAGGING (the item
   moves live, kept on the image). Release stores the new offset from the label's unmoved position
