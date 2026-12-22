@@ -19,6 +19,11 @@ How to read the user's messages:
 - An upload (including pushed commits) always gets a confirmation plus the results of the diff, build and test. TODOs
   in it get analysis back, unless it comes with "go" (then implement them).
 
+## Delivery
+- Deliver changes only through GitHub: commits pushed to the `claude` branch, never to `main`. No zip files.
+- One commit per change set. The user merges to `main` and wants a clean history: force-push only when asked.
+- Before a change set, fetch and fast-forward to `origin/main`.
+
 ## Working agreement
 - **Do not invent requirements.** If something is ambiguous, ask first. Make only the change
   requested; list other ideas instead of doing them.
