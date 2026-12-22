@@ -64,7 +64,7 @@ def qt_key_sequence(shortcut: Shortcut) -> QKeySequence:
     return QKeySequence(shortcut)
 
 
-def add_action(
+def _add_action(
         parent: QWidget,
         menu: QMenu,
         text: str,
@@ -93,7 +93,7 @@ def add_entries(parent: QWidget, menu: QMenu, entries: Iterable[MenuEntry | None
             continue
 
         assert entry.slot is not None
-        act = add_action(
+        act = _add_action(
                 parent=parent,
                 menu=menu,
                 text=entry.text,
@@ -105,14 +105,14 @@ def add_entries(parent: QWidget, menu: QMenu, entries: Iterable[MenuEntry | None
 
 
 class AppMenus:
-    """Builds the menu bar of `window` and keeps it right for the mode. The window must have
+    """Builds the menu bar of `_window` and keeps it right for the mode. The window must have
     these methods: open_file(kind=), open_recent(path), clear_recent(), save, save_as, save_as_template, close_file,
     new_window, quit_all, zoom_in, zoom_out, fit_to_window, show_using, show_about, show_mouse_help,
     show_keyboard_help (the items of the Graph and Load Line menus call whatever their entries say).
     Which menus and items are on or enabled is decided by the modes (modes.MenuState), not here."""
 
     def __init__(self, window: MainWindow) -> None:
-        self.window = window
+        self._window = window
         w = window
         mb = w.menuBar()
 
@@ -210,8 +210,8 @@ class AppMenus:
             text: str,
             slot: Callable[[], object],
             shortcut: Shortcut | list[Shortcut] | None = None) -> QAction:
-        return add_action(
-                parent=self.window,
+        return _add_action(
+                parent=self._window,
                 menu=menu,
                 text=text,
                 slot=slot,
@@ -225,18 +225,18 @@ class AppMenus:
         """Window menu: one item per open window, the one this menu belongs to checked."""
         menu = self._window_menu
         menu.clear()
-        windows = list(self.window.windows)
+        windows = list(self._window.windows)
         texts = window_item_texts([win.window_name() for win in windows])
         for win, text in zip(windows, texts):
             act = QAction(text.replace("&", "&&"), menu)  # RI#14: owned by the menu, so clear() deletes it
             act.setCheckable(True)
-            act.setChecked(win is self.window)
+            act.setChecked(win is self._window)
             act.triggered.connect(lambda _checked=False, target=win: target.bring_forward())
             menu.addAction(act)
 
     def rebuild_recent(self, paths: list[str]) -> None:
         """Fill File > Open Recent with these file paths."""
-        w = self.window
+        w = self._window
         self._recent_menu.clear()
         for p in paths:
             act = QAction(os.path.basename(p).replace("&", "&&"), self._recent_menu)  # RI#14: clear() deletes it
@@ -290,7 +290,7 @@ class AppMenus:
         for act in menu.actions():
             menu.removeAction(act)
             act.deleteLater()
-        add_entries(parent=self.window, menu=menu, entries=entries)
+        add_entries(parent=self._window, menu=menu, entries=entries)
 
     def _refresh_menubar(self, names: Sequence[str]) -> None:
         """Put exactly these menus on the menu bar, in order.
@@ -299,11 +299,11 @@ class AppMenus:
         because hiding top-level menus is not reliable on every platform."""
         self._names = names
         names = list(names)
-        if len(self.window.windows) > 1 and "help" in names:  # the Window menu is there with several windows
+        if len(self._window.windows) > 1 and "help" in names:  # the Window menu is there with several windows
             self._fill_window_menu()  # (filled now: macOS does not show a menu that has no items)
             names.insert(names.index("help"), "window")
         wanted = [self._top_menus[name] for name in names]
-        mb = self.window.menuBar()
+        mb = self._window.menuBar()
         if mb.actions() == [m.menuAction() for m in wanted]:
             return
 

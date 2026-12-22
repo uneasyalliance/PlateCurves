@@ -60,23 +60,23 @@ class Fakes:
 def make_window(mode_id=S.GRAPH, axes=cal, **doc_kw):
     w = mw.MainWindow.__new__(mw.MainWindow)
     f = w.f = Fakes()
-    f.status, f.titles, f.menu_updates, f.recent, f.redraws, f.calls = [], [], [], [], [], []
+    f.status, f.titles, f.menu_updates, f._recent, f.redraws, f.calls = [], [], [], [], [], []
     w.doc = Document(axes=axes, **doc_kw)
     w.image = None if mode_id == S.EMPTY else FakeImage(450, 450)
     w.image_item = None
     w._menu_open = False
     w.statusBar = lambda: types.SimpleNamespace(showMessage=f.status.append)
     w.setWindowTitle = f.titles.append
-    w.menus = types.SimpleNamespace(
+    w._menus = types.SimpleNamespace(
         update=lambda **k: f.menu_updates.append(k), rebuild_recent=lambda paths: None)
-    w.recent = types.SimpleNamespace(
-        add=f.recent.append, remove=lambda p: f.calls.append(("forget", p)), clear=lambda: None)
+    w._recent = types.SimpleNamespace(
+        add=f._recent.append, remove=lambda p: f.calls.append(("forget", p)), clear=lambda: None)
     f.axis_tool = types.SimpleNamespace(
         picking=False, near_point=None,
         cancel=lambda message: f.calls.append(("cancel", message)),
         set_near=lambda which: f.calls.append(("near", which)),
         update_near=lambda pt: None)
-    w.overlay = types.SimpleNamespace(
+    w._overlay = types.SimpleNamespace(
         clear=lambda: f.calls.append("overlay cleared"), redraw=lambda **k: f.redraws.append(k))
     w.graph_labels = GraphLabels(scene=None, host=w)
     w.graph_labels.label_at = lambda pt: None
@@ -86,7 +86,7 @@ def make_window(mode_id=S.GRAPH, axes=cal, **doc_kw):
         set_readout=lambda groups, info, warned=frozenset(): f.readouts.append(groups), show_prompt=f.prompts.append,
         clear_prompt=lambda: f.prompts.append(""), set_hint=f.hints.append)
     f.warnings = []  # (the text of the red label in the status bar, each time it was set)
-    w.warning_label = types.SimpleNamespace(setText=f.warnings.append, setToolTip=lambda text: None)
+    w._warning_label = types.SimpleNamespace(setText=f.warnings.append, setToolTip=lambda text: None)
     w.scene = types.SimpleNamespace(clear=lambda: None, setSceneRect=lambda r: None)
     w.view = types.SimpleNamespace(
         hide_tip=lambda: f.calls.append("hide_tip"),
@@ -109,12 +109,12 @@ assert w.f.titles[-1] == STR.APP_NAME
 w = make_window(axes=None, title_name="g.png")
 w._update_title()
 assert w.f.titles[-1] == "Plate Curve Grapher — g.png"
-w.set_modified(True)  # a change to a freshly imported image: from now on an unsaved graph
+w._set_modified(True)  # a change to a freshly imported image: from now on an unsaved graph
 assert w.f.titles[-1] == "Plate Curve Grapher — (Untitled) (modified)", w.f.titles
 assert w.f.menu_updates and "graph" in w.f.menu_updates[-1]["menu_state"].menus
 w.doc.file_paths["graph"] = "/x.pcg"
 w.doc.title_name = "x.pcg"
-w.set_modified(True)
+w._set_modified(True)
 assert w.doc.title_name == "x.pcg"  # a saved graph keeps its name
 w.commit(message="hello")
 assert w.f.redraws and w.f.status[-1] == "hello" and w.doc.modified
@@ -139,15 +139,15 @@ assert w.doc.graph_type is GraphType.PENTODE and w.doc.screen_grid_V == 250.0
 assert asked_type[-1]["number"].option == 1 and asked_type[-1]["number"].label == STR.SCREEN_GRID_PROMPT
 assert asked_type[-1]["options"] == [t.title for t in GraphType]
 assert asked_type[-1]["title"] == STR.GRAPH_TYPE_DIALOG_TITLE and asked_type[-1]["picture"] is not None
-assert w.mode_id == S.GRAPH and w.doc.title_name == "g.png" and w.doc.image_path == img
+assert w._mode_id == S.GRAPH and w.doc.title_name == "g.png" and w.doc.image_path == img
 assert len(w.doc.image_sha256) == 64 and not w.doc.modified and w.doc.axes is None
-assert w.f.recent == [img] and ("set_image", "g.png") in w.f.calls and w.f.status[-1].startswith("Image imported")
+assert w.f._recent == [img] and ("set_image", "g.png") in w.f.calls and w.f.status[-1].startswith("Image imported")
 w = make_window(S.EMPTY, axes=None)  # cancelling the graph type popup: the image is not imported
 saved_offers = []
 w._maybe_save = lambda: saved_offers.append(1) or True
 mw.ask_choice = lambda **k: None
 w.open_file(IMAGE_FILE, img)
-assert w.mode_id == S.EMPTY and w.doc.image_path == "" and w.f.recent == [] and saved_offers == []
+assert w._mode_id == S.EMPTY and w.doc.image_path == "" and w.f._recent == [] and saved_offers == []
 mw.ask_choice = lambda **k: ChoiceAnswer(option=0, number=None)
 w = make_window(S.EMPTY, axes=None)  # a triode: no screen grid voltage
 w._maybe_save = lambda: True
@@ -156,7 +156,7 @@ assert w.doc.graph_type is GraphType.TRIODE and w.doc.screen_grid_V is None
 w = make_window(S.EMPTY, axes=None)  # an unreadable file: told so, nothing changes
 MSGS.clear()
 w.open_file(IMAGE_FILE, os.path.join(tmp, "missing.png"))
-assert w.mode_id == S.EMPTY and MSGS and MSGS[0][0] == STR.IMPORT_FAILED_TITLE and w.f.recent == []
+assert w._mode_id == S.EMPTY and MSGS and MSGS[0][0] == STR.IMPORT_FAILED_TITLE and w.f._recent == []
 # a window that already has a graph opens the new one in a new window, without any offer to save
 mw.ask_choice = lambda **k: ChoiceAnswer(option=0, number=None)
 w = make_window(S.GRAPH, title_name="old", modified=True)
@@ -166,17 +166,17 @@ w.new_window = lambda: made.append(1) or fresh
 w._maybe_save = lambda: made.append("asked") or True
 w.open_file(IMAGE_FILE, img)
 assert made == [1] and w.doc.title_name == "old" and w.doc.modified  # (this window is untouched)
-assert fresh.mode_id == S.GRAPH and fresh.doc.image_path == img and fresh.f.status[-1].startswith("Image imported")
-assert w.f.recent == [img]
+assert fresh._mode_id == S.GRAPH and fresh.doc.image_path == img and fresh.f.status[-1].startswith("Image imported")
+assert w.f._recent == [img]
 w = make_window(S.EMPTY, axes=None)  # an empty window is used itself
 made.clear()
 w.new_window = lambda: made.append(1) or fresh
 w.open_file(IMAGE_FILE, img)
-assert made == [] and w.mode_id == S.GRAPH
+assert made == [] and w._mode_id == S.GRAPH
 w = make_window(S.EMPTY, axes=None)  # no file name chosen in the dialog
 QFileDialog.result = ""
 w.open_file(IMAGE_FILE)
-assert w.mode_id == S.EMPTY
+assert w._mode_id == S.EMPTY
 w = make_window(S.GRAPH)  # a recent file that is gone
 MSGS.clear()
 w.open_recent(os.path.join(tmp, "gone.pcg"))
@@ -192,7 +192,7 @@ for kind, name, expected in [(TEMPLATE_FILE, "t.pcg_tmpl", STR.TITLE_UNTITLED), 
     mw.load_saved_document = lambda parent, kind, path, name=name: (
         Document(axes=cal, title_name=name, file_paths={kind.key: path}), FakeImage(450, 450))
     w._open_saved(kind, os.path.join(tmp, name))
-    assert w.mode_id == S.GRAPH and w.doc.title_name == expected, (kind, w.doc.title_name)
+    assert w._mode_id == S.GRAPH and w.doc.title_name == expected, (kind, w.doc.title_name)
     assert ("set_image", expected) in w.f.calls and not w.doc.modified
     w._update_title()
     assert w.f.titles[-1] == f"Plate Curve Grapher — {expected}"
@@ -221,7 +221,7 @@ mw.load_saved_document = lambda parent, kind, path: (Document(axes=cal, title_na
 fresh = make_window(S.EMPTY, axes=None)
 other.new_window = lambda: shown.append("NEW WINDOW") or fresh
 other._open_saved(TEMPLATE_FILE, os.path.join(tmp, "t.pcg_tmpl"))
-assert shown[-1] == "NEW WINDOW" and fresh.mode_id == S.GRAPH and fresh.doc.title_name == STR.TITLE_UNTITLED
+assert shown[-1] == "NEW WINDOW" and fresh._mode_id == S.GRAPH and fresh.doc.title_name == STR.TITLE_UNTITLED
 mw.MainWindow.windows.clear()
 mw.load_saved_document = real_load
 print("open saved: ok")
@@ -237,7 +237,7 @@ w.save()  # (a graph without a load line is saved too)
 data = json.load(open(dialog["path"]))
 assert data["format"] == GRAPH_FILE.format and data["image_path"] == "/x" and data["load_line"] is None
 assert (w.doc.title_name, w.doc.modified, w.doc.file_paths["graph"]) == ("g1.pcg", False, dialog["path"])
-assert w.f.recent[-1] == dialog["path"]
+assert w.f._recent[-1] == dialog["path"]
 assert w.f.status[-1] == "Saved: " + dialog["path"]
 w.doc.modified = True
 n = len(dialog["asked"])
@@ -263,7 +263,7 @@ w4 = make_window(S.GRAPH, modified=True)
 dialog["path"] = os.path.join(tmp, "nope.pcg")
 w4.save()
 w4.save_as_template()
-assert w4.doc.modified and w4.doc.file_paths == {} and w4.f.recent == []
+assert w4.doc.modified and w4.doc.file_paths == {} and w4.f._recent == []
 mw.write_document = real_write_document
 
 # grid voltage tangents out of order: a warning before any save; "Don't save" writes nothing
@@ -311,7 +311,7 @@ assert data["format"] == TEMPLATE_FILE.format and data["load_line"] == line.to_d
 assert data["load_line"]["operating_point_plate_V"] == 200.0 and data["max_power"] is not None
 assert w3.doc.modified and w3.doc.title_name == "g.png" and GRAPH_FILE.key not in w3.doc.file_paths
 assert w3.doc.file_paths["template"] == dialog["path"]
-assert w3.f.recent[-1] == dialog["path"] and w3.f.status[-1] == STR.SAVED_TEMPLATE.format(path=dialog["path"])
+assert w3.f._recent[-1] == dialog["path"] and w3.f.status[-1] == STR.SAVED_TEMPLATE.format(path=dialog["path"])
 w3.save_as_template()  # offers the name it has
 assert dialog["asked"][-1] == ("template", dialog["path"])
 dialog["path"] = os.path.join(tmp, "g3.pcg")  # a graph saved afterwards
@@ -358,7 +358,7 @@ print("unsaved changes: ok")
 w = make_window(S.GRAPH, modified=False, title_name="g.png")
 w._maybe_save = lambda: True
 w.close_file()
-assert w.mode_id == S.EMPTY and w.doc == Document() and w.image is None and w.f.status[-1] == STR.MSG_EMPTY
+assert w._mode_id == S.EMPTY and w.doc == Document() and w.image is None and w.f.status[-1] == STR.MSG_EMPTY
 assert ("cancel", None) in w.f.calls and "overlay cleared" in w.f.calls and "stop_animation" in w.f.calls  # (RI#15)
 w = make_window(S.EMPTY, axes=None)
 w.close_file()  # nothing open: nothing happens
@@ -366,7 +366,7 @@ assert w.f.status == []
 w = make_window(S.GRAPH)
 w._maybe_save = lambda: False
 w.close_file()
-assert w.mode_id == S.GRAPH
+assert w._mode_id == S.GRAPH
 
 
 # RI#12: closing the window drops a session in progress only on the way out: before saving and when it closes, not
@@ -440,7 +440,7 @@ assert w.f.hints[-1] == STR.HINT_LOAD_LINE
 w = make_window(S.EMPTY, axes=None)
 w.doc = Document(axes=cal)
 w.image = FakeImage(450, 450)
-w.set_mode(S.GRAPH)  # entering the mode shows the hint (and the readout) of the new document
+w._set_mode(S.GRAPH)  # entering the mode shows the hint (and the readout) of the new document
 assert w.f.hints[-1] == STR.HINT_AXES and w.f.readouts
 print("hint: ok")
 
@@ -596,7 +596,7 @@ assert w.f.status[-1] == STR.NO_CHANGE and w.f.prompts[-1] == STR.OPERATING_PICK
 w.commit(message=STR.NO_CHANGE)  # an edit ends whatever was being asked
 assert w.f.prompts[-1] == "" and w.f.status[-1] == STR.NO_CHANGE
 w.show_prompt(STR.OPERATING_PICK_PROMPT)
-w.set_mode(S.GRAPH)  # leaving a mode ends it too
+w._set_mode(S.GRAPH)  # leaving a mode ends it too
 assert w.f.prompts[-1] == ""
 print("side panel: ok")
 print("ALL OK")

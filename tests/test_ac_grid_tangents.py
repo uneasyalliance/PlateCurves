@@ -125,7 +125,7 @@ def make(points=(), labels_shown=True, operating=None, ac_points=None):
         h.committed.append(message)
 
     h.commit = commit
-    h.set_modified = lambda m: setattr(h.doc, "modified", m)
+    h._set_modified = lambda m: setattr(h.doc, "modified", m)
     h.scene = None
     h.mode = mode_for(ModeId.GRAPH, h)
     h.panels = []

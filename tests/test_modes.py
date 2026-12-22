@@ -68,8 +68,8 @@ def make_host(mode_id=S.GRAPH, axes=cal, axes_visible=True, **doc_kw):
     calls.clear()
     h.image = None if mode_id == S.EMPTY else FakeImage(450, 450)
     h.save = lambda: calls.append("save")
-    h.set_mode = lambda st: (h.mode.leave(), setattr(h, "mode", mode_for(st, h)))
-    h.set_modified = lambda m: setattr(h.doc, "modified", m)
+    h._set_mode = lambda st: (h.mode.leave(), setattr(h, "mode", mode_for(st, h)))
+    h._set_modified = lambda m: setattr(h.doc, "modified", m)
     h.commit = lambda message=None: h.committed.append(message)
     fake_tool = types.SimpleNamespace(
         picking=False,
@@ -162,10 +162,10 @@ assert len(h.committed) == 1
 h = make_host(S.GRAPH)
 h.shown = []
 h.show_status_message = h.shown.append
-h.graph_labels.set_all_backgrounds(Background.TRANSPARENT)  # (they are transparent already)
+h.graph_labels._set_all_backgrounds(Background.TRANSPARENT)  # (they are transparent already)
 assert h.shown == [] and h.committed == []
 h = make_host(S.GRAPH, axes=None)
-h.graph_labels.set_all_backgrounds(Background.OPAQUE)  # no axes: no labels
+h.graph_labels._set_all_backgrounds(Background.OPAQUE)  # no axes: no labels
 assert h.committed == []
 assert not any(e and e.items for e in make_host(S.GRAPH, axes=None).mode.graph_menu_entries())  # (no submenu)
 

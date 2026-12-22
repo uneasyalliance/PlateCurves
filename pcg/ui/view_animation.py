@@ -43,11 +43,11 @@ AUTO_ZOOM_MS = 1000  # duration of one automatic zoom / pan
 
 class ViewAnimator:
     """Animates `view` (a QGraphicsView that also has `zoom_scale()`) to a new zoom and center.
-    `on_finished()` is called when an animation ends by itself (not when it is stopped or replaced)."""
+    `_on_finished()` is called when an animation ends by itself (not when it is stopped or replaced)."""
 
     def __init__(self, view: GraphView, on_finished: Callable[[], None]) -> None:
-        self.view = view
-        self.on_finished = on_finished
+        self._view = view
+        self._on_finished = on_finished
         self._animation: QVariantAnimation | None = None
 
     def is_running(self) -> bool:
@@ -81,7 +81,7 @@ class ViewAnimator:
             view.centerOn(QPointF(cx, cy))
 
         self.stop()
-        view = self.view
+        view = self._view
         size = view.viewport().size()
         if bounds.isEmpty() or size.width() <= 0 or size.height() <= 0:
             return
@@ -119,4 +119,4 @@ class ViewAnimator:
         if current is not None and current is animation:  # not one that was replaced or stopped
             self._animation = None
             current.deleteLater()
-            self.on_finished()
+            self._on_finished()

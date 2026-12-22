@@ -60,7 +60,7 @@ def last_msg():
 
 
 # ================================================================ images
-assert files.read_image_file(png).width() == 100  # (the fake reader gives a 100 x 80 image)
+assert files._read_image_file(png).width() == 100  # (the fake reader gives a 100 x 80 image)
 
 
 class NullImage(FakeImage):
@@ -77,7 +77,7 @@ class BadReader:
 good_reader = files.QImageReader
 files.QImageReader = BadReader
 try:
-    files.read_image_file(png)
+    files._read_image_file(png)
     raise AssertionError("an unreadable image was accepted")
 except ValueError as exc:
     assert str(exc) == "unsupported format"
@@ -273,7 +273,7 @@ def fake_add_action(parent, menu, text, slot, shortcut=None):
     return act
 
 
-menus.add_action = fake_add_action
+menus._add_action = fake_add_action
 entry_menu = EntryMenu()
 real_add_entries(parent=None, menu=entry_menu, entries=[
     MenuEntry("a", print), None, MenuEntry("b", print, enabled=False), MenuEntry("c", print, checked=False),
@@ -292,7 +292,7 @@ menus.add_entries = lambda parent, menu, entries: setattr(menu, "entries", entri
 bar = MenuBar()
 m = menus.AppMenus.__new__(menus.AppMenus)
 windows = []  # (the open windows: the Window menu is on the menu bar when there are several)
-m.window = types.SimpleNamespace(menuBar=lambda: bar, windows=windows)
+m._window = types.SimpleNamespace(menuBar=lambda: bar, windows=windows)
 m._top_menus = {}
 for key, attr in (("file", "_file_menu"), ("graph", "_graph_menu"), ("load_line", "_load_line_menu"),
                   ("view", "_view_menu"), ("window", "_window_menu"), ("help", "_help_menu")):

@@ -104,14 +104,14 @@ NEW_WINDOW_OFFSET = 30  # screen pixels a new window is moved right and down fro
 MENU_ZOOM_STEP = 1.25  # View > Zoom in multiplies the zoom by this, Zoom out divides by it
 
 
-def instruction_texts() -> list[str]:
+def _instruction_texts() -> list[str]:
     """Every hint and prompt that is shown in the instructions section (it is made tall enough for the longest)."""
     return [*IDLE_HINTS, *all_prompts(), STR.OPERATING_PICK_PROMPT]
 
 
 class MainWindow(QMainWindow):
     windows: list[MainWindow] = []  # every open window (each has its own graph); keeps them alive
-    shared_recent: RecentFiles | None = None  # RI#16: one list of recent files for all the windows
+    _shared_recent: RecentFiles | None = None  # RI#16: one list of recent files for all the windows
 
     def __init__(self) -> None:
         super().__init__()
@@ -131,15 +131,15 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(with_side_panel(view=self.view, side=self.side_panel))
         self._grid_panel: GridTangentPanel | None = None  # made when the first session needs it (`grid_panel`)
         self._fit_instructions()
-        self.warning_label = QLabel()  # at the right of the status bar: what is outside a limit, in red
-        self.warning_label.setStyleSheet(warning_style(self))  # RI#38
-        self.statusBar().addPermanentWidget(self.warning_label)
+        self._warning_label = QLabel()  # at the right of the status bar: what is outside a limit, in red
+        self._warning_label.setStyleSheet(warning_style(self))  # RI#38
+        self.statusBar().addPermanentWidget(self._warning_label)
         self.graph_labels = GraphLabels(scene=self.scene, host=self)
-        self.overlay = OverlayRenderer(scene=self.scene, graph_labels=self.graph_labels)  # draws the graph
-        self.label_drag = LabelDrag(self)  # moving a label by press-and-hold, then drag
-        self.view.label_drag = self.label_drag
-        self.operating_drag = OperatingDrag(self)  # moving the operating point by press-and-hold on its dot
-        self.view.operating_drag = self.operating_drag
+        self._overlay = OverlayRenderer(scene=self.scene, graph_labels=self.graph_labels)  # draws the graph
+        self._label_drag = LabelDrag(self)  # moving a label by press-and-hold, then drag
+        self.view.label_drag = self._label_drag
+        self._operating_drag = OperatingDrag(self)  # moving the operating point by press-and-hold on its dot
+        self.view.operating_drag = self._operating_drag
         self.view.gauge_input = self  # the keys and the wheel that slide and turn the tangent gauge
         self.view.clicked.connect(self._on_click)
         self.view.dragged.connect(self._on_drag)
@@ -149,21 +149,21 @@ class MainWindow(QMainWindow):
         self.view.setFocus()
         self.view.context_requested.connect(self._show_context_menu)
 
-        if MainWindow.shared_recent is None:
-            MainWindow.shared_recent = RecentFiles(MainWindow.refresh_recent_menus)  # remembered between runs
-        self.recent = MainWindow.shared_recent
-        self.menus = AppMenus(self)
-        self.menus.rebuild_recent(self.recent.paths)
+        if MainWindow._shared_recent is None:
+            MainWindow._shared_recent = RecentFiles(MainWindow._refresh_recent_menus)  # remembered between runs
+        self._recent = MainWindow._shared_recent
+        self._menus = AppMenus(self)
+        self._menus.rebuild_recent(self._recent.paths)
         self.update_menus()  # also decides which menus are on the menu bar
         self.statusBar().showMessage(STR.MSG_EMPTY)
         self._update_title()
         self._update_side_panel()
-        MainWindow.refresh_window_menus()  # (the Window menu appears with the second window)
+        MainWindow._refresh_window_menus()  # (the Window menu appears with the second window)
 
     @staticmethod
-    def refresh_recent_menus() -> None:
+    def _refresh_recent_menus() -> None:
         """RI#16: the recent files changed: rebuild File > Open Recent in every window."""
-        recent = MainWindow.shared_recent
+        recent = MainWindow._shared_recent
         assert recent is not None
         for win in MainWindow.windows:
             menus = getattr(win, "menus", None)
@@ -171,7 +171,7 @@ class MainWindow(QMainWindow):
                 menus.rebuild_recent(recent.paths)
 
     @staticmethod
-    def refresh_window_menus() -> None:
+    def _refresh_window_menus() -> None:
         """Show or hide the Window menu of every window (it is there while there are several windows)."""
         for win in MainWindow.windows:
             menus = getattr(win, "menus", None)
@@ -180,10 +180,10 @@ class MainWindow(QMainWindow):
 
     def window_name(self) -> str:
         """What the Window menu calls this window: its graph's name, marked when modified."""
-        name = self.doc.title_name or (STR.WINDOW_EMPTY if self.mode_id == ModeId.EMPTY else STR.TITLE_UNTITLED)
+        name = self.doc.title_name or (STR.WINDOW_EMPTY if self._mode_id == ModeId.EMPTY else STR.TITLE_UNTITLED)
         return name + (STR.TITLE_MODIFIED if self.doc.modified else "")
 
-    def bring_forward(self) -> None:
+    def _bring_forward(self) -> None:
         """Show this window on top of the others and give it the keyboard."""
         self.show()
         self.raise_()
@@ -191,7 +191,7 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------- What the tools use (their "host")
     @property
-    def mode_id(self) -> ModeId:
+    def _mode_id(self) -> ModeId:
         return self.mode.mode_id
 
     def show_status_message(self, text: str) -> None:
@@ -221,14 +221,14 @@ class MainWindow(QMainWindow):
     def _fit_instructions(self) -> None:
         """Set the height of the side panel's instructions section for the longest hint or prompt (a tool's own panel
         sets its height when it is shown)."""
-        self.side_panel.fit_instructions(instruction_texts())
+        self.side_panel.fit_instructions(_instruction_texts())
 
     def commit(self, message: str | None = None) -> None:
         """Finish an edit command: redraw the overlays, mark the document modified, and show
         an optional status message."""
         self.clear_prompt()
         self.redraw_overlays()
-        self.set_modified(True)
+        self._set_modified(True)
         if message:
             self.statusBar().showMessage(message)
 
@@ -240,8 +240,8 @@ class MainWindow(QMainWindow):
                 groups=graph_data_groups(doc=self.doc, operating_preview=preview),
                 info=readout_info(doc=self.doc, operating_preview=preview),
                 warned=frozenset(warning.row for warning in warnings if warning.row is not None))
-        self.warning_label.setText(warning_summary(warnings))
-        self.warning_label.setToolTip("\n".join(warning.text for warning in warnings))
+        self._warning_label.setText(warning_summary(warnings))
+        self._warning_label.setToolTip("\n".join(warning.text for warning in warnings))
         idle = self.mode.activity() is Activity.IDLE
         hint = idle_hint(doc=self.doc, image_open=self.image is not None) if idle else ""
         self.side_panel.set_hint(hint)
@@ -249,7 +249,7 @@ class MainWindow(QMainWindow):
     def redraw_overlays(self) -> None:
         preview = self.mode.operating_preview()
         self._update_side_panel()
-        self.overlay.redraw(
+        self._overlay.redraw(
                 doc=self.doc,
                 image=self.image,
                 axes_forced=self.mode.axes_forced(),
@@ -305,7 +305,7 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------ Menus and mode
     def update_menus(self) -> None:
         """Bring the menus up to date with the mode (the tools call this when their state changes)."""
-        self.menus.update(
+        self._menus.update(
                 menu_state=self.mode.menu_state(),
                 graph_entries=self.mode.graph_menu_entries(),
                 load_line_entries=self.mode.load_line_menu_entries(),
@@ -313,12 +313,12 @@ class MainWindow(QMainWindow):
                 can_save_as=self._can_save_as())
 
     def clear_recent(self) -> None:
-        self.recent.clear()
+        self._recent.clear()
 
     def open_recent(self, path: str) -> None:
         if not os.path.exists(path):
             QMessageBox.warning(self, STR.MENU_OPEN_RECENT, STR.OPEN_RECENT_MISSING.format(path=path))
-            self.recent.remove(path)
+            self._recent.remove(path)
             return
 
         self.open_file(kind=kind_for_path(path), path=path)
@@ -336,7 +336,7 @@ class MainWindow(QMainWindow):
 
     def _graph_window(self) -> MainWindow:
         """The window a graph that is being opened goes in: this one if it is empty, otherwise a new one."""
-        if self.mode_id == ModeId.EMPTY:
+        if self._mode_id == ModeId.EMPTY:
             return self
 
         return self.new_window()
@@ -346,28 +346,28 @@ class MainWindow(QMainWindow):
         here = os.path.realpath(path)
         for win in MainWindow.windows:
             opened = win.doc.file_paths.get(GRAPH_FILE.key)
-            if win.mode_id != ModeId.EMPTY and opened and os.path.realpath(opened) == here:
+            if win._mode_id != ModeId.EMPTY and opened and os.path.realpath(opened) == here:
                 return win
 
         return None
 
     def close_file(self) -> None:
         """File > Close: warn about unsaved changes, then return to Empty mode."""
-        if self.mode_id == ModeId.EMPTY or not self._maybe_save():
+        if self._mode_id == ModeId.EMPTY or not self._maybe_save():
             return
 
         self.mode.reset()
-        self.label_drag.cancel()
-        self.operating_drag.cancel()
+        self._label_drag.cancel()
+        self._operating_drag.cancel()
         self.view.stop_animation()  # RI#15: a zoom or pan under way would go on with the old graph's targets
-        self.overlay.clear()
+        self._overlay.clear()
         self.scene.clear()
         self.scene.setSceneRect(QRectF())
         self.view.hide_tip()
         self.image = None
         self.image_item = None
         self.doc = Document()
-        self.set_mode(ModeId.EMPTY)
+        self._set_mode(ModeId.EMPTY)
         self._update_title()
         self.statusBar().showMessage(STR.MSG_EMPTY)
 
@@ -377,14 +377,14 @@ class MainWindow(QMainWindow):
     def _can_save(self) -> bool:
         return self.doc.modified and self._can_save_as()
 
-    def set_mode(self, mode_id: ModeId) -> None:
+    def _set_mode(self, mode_id: ModeId) -> None:
         self.mode.leave()
         self.clear_prompt()
         self.mode = mode_for(mode_id=mode_id, host=self)
         self.update_menus()
         self._update_side_panel()
 
-    def set_modified(self, modified: bool) -> None:
+    def _set_modified(self, modified: bool) -> None:
         self.doc.modified = modified
         if modified:
             self.mode.document_modified()
@@ -442,7 +442,7 @@ class MainWindow(QMainWindow):
             self.mode.reset()
             if self in MainWindow.windows:
                 MainWindow.windows.remove(self)
-            MainWindow.refresh_window_menus()
+            MainWindow._refresh_window_menus()
             event.accept()
         else:
             event.ignore()
@@ -455,7 +455,7 @@ class MainWindow(QMainWindow):
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         escape_used = event.key() == Qt.Key.Key_Escape and (
-                self.label_drag.handle_escape() or self.operating_drag.handle_escape() or self.mode.handle_escape())
+                self._label_drag.handle_escape() or self._operating_drag.handle_escape() or self.mode.handle_escape())
         if escape_used:
             event.accept()
             return
@@ -497,9 +497,9 @@ class MainWindow(QMainWindow):
                 title=STR.MENU_ABOUT,
                 text=STR.ABOUT_TEXT.format(version=VERSION),
                 link_text=STR.LICENSE_TITLE,
-                on_link=self.show_license)
+                on_link=self._show_license)
 
-    def show_license(self) -> None:
+    def _show_license(self) -> None:
         """The About box's license link: the LICENSE file of the program folder, in a window of its own."""
         try:
             with open(LICENSE_PATH, encoding="utf-8", errors="replace") as file:
@@ -527,10 +527,10 @@ class MainWindow(QMainWindow):
     def _set_image(self, img: QImage) -> None:
         """Display a new image. self.doc must already be the new document."""
         self.mode.reset()
-        self.label_drag.cancel()
-        self.operating_drag.cancel()
+        self._label_drag.cancel()
+        self._operating_drag.cancel()
         self.view.stop_animation()  # RI#15
-        self.overlay.clear()
+        self._overlay.clear()
         self.scene.clear()
 
         self.image = img
@@ -590,16 +590,16 @@ class MainWindow(QMainWindow):
         target = self._graph_window()
         target.doc = doc
         target._set_image(img)
-        target.set_mode(ModeId.GRAPH)
-        self.recent.add(path)
+        target._set_mode(ModeId.GRAPH)
+        self._recent.add(path)
         target.statusBar().showMessage(STR.MSG_IMAGE_IMPORTED)
 
     def _open_saved(self, kind: FileKind, path: str) -> None:
         """Open a template or a .pcg graph file (kind says which)."""
         already = None if kind.is_template else self._window_with_file(path)
         if already is not None:  # a graph file is open in one window only: bring that one forward
-            already.bring_forward()
-            if self.mode_id == ModeId.EMPTY:  # (an empty window has nothing to save: it is not needed any more)
+            already._bring_forward()
+            if self._mode_id == ModeId.EMPTY:  # (an empty window has nothing to save: it is not needed any more)
                 self.close()
             return
 
@@ -615,8 +615,8 @@ class MainWindow(QMainWindow):
             target.doc = doc
             target._set_image(img)  # the title shows the file just opened
             target.redraw_overlays()
-            target.set_mode(ModeId.GRAPH)
-            self.recent.add(path)
+            target._set_mode(ModeId.GRAPH)
+            self._recent.add(path)
             target.statusBar().showMessage(STR.OPENED.format(kind=kind.name.capitalize(), path=path))
         except Exception as exc:  # a bug in the program, not a bad file: say where
             report_display_error(
@@ -667,7 +667,7 @@ class MainWindow(QMainWindow):
             return
 
         self.doc.file_paths[TEMPLATE_FILE.key] = path
-        self.recent.add(path)
+        self._recent.add(path)
         self.statusBar().showMessage(STR.SAVED_TEMPLATE.format(path=path))
 
     def _confirm_tangent_order(self) -> bool:
@@ -695,8 +695,8 @@ class MainWindow(QMainWindow):
 
         self.doc.file_paths[GRAPH_FILE.key] = path
         self.doc.title_name = os.path.basename(path)  # the file saved last is shown in the title
-        self.recent.add(path)  # a file you just saved goes on the recent list too
-        self.set_modified(False)
+        self._recent.add(path)  # a file you just saved goes on the recent list too
+        self._set_modified(False)
         self.statusBar().showMessage(STR.SAVED.format(path=path))
 
     # ------------------------------------------------------------------ Pointer

@@ -157,7 +157,7 @@ def number_edit(default: str = "") -> QLineEdit:
     return edit
 
 
-def note_label(note: str) -> QLabel:
+def _note_label(note: str) -> QLabel:
     """The label for a popup's note: on one line per line of the text, unless a line is wider than NOTE_CHARS
     characters (of the font's average width): then the text wraps at that width, so a long note doesn't make the popup
     wide."""
@@ -177,7 +177,7 @@ def new_popup(parent: QWidget, title: str, note: str | None = None) -> NewPopup:
     dlg.setWindowTitle(title)
     form = QFormLayout(dlg)
     if note is not None:
-        form.addRow(note_label(note))
+        form.addRow(_note_label(note))
 
     return NewPopup(dlg=dlg, form=form)
 
@@ -208,7 +208,7 @@ def number_in(edit: QLineEdit) -> float | None:
     return value if math.isfinite(value) else None
 
 
-def accepted_number(
+def _accepted_number(
         dlg: QDialog,
         title: str,
         label: str,
@@ -234,7 +234,7 @@ def accepted_number(
     return None
 
 
-def place_popup(dlg: QDialog, near: GlobalPoint | None, clearance: int) -> None:
+def _place_popup(dlg: QDialog, near: GlobalPoint | None, clearance: int) -> None:
     """Move a popup so that it does not cover the screen position `near` (see popup_position);
     nothing is done if `near` is None."""
     if near is None:
@@ -250,7 +250,7 @@ def place_popup(dlg: QDialog, near: GlobalPoint | None, clearance: int) -> None:
     dlg.move(round(x), round(y))
 
 
-def number_boxes(form: QFormLayout, fields: list[NumberField]) -> list[NumberBox]:
+def _number_boxes(form: QFormLayout, fields: list[NumberField]) -> list[NumberBox]:
     """Add one text box per field to `form`, in order."""
     boxes = []
     for field in fields:
@@ -358,7 +358,7 @@ def ask_numbers_or_extra(
                 values.append(0.0)
                 continue
 
-            v = accepted_number(
+            v = _accepted_number(
                     dlg=dlg,
                     title=title,
                     label=box.field.label,
@@ -388,7 +388,7 @@ def ask_numbers_or_extra(
 
     dlg, form = new_popup(parent=parent, title=title, note=note)
 
-    boxes = number_boxes(form=form, fields=fields)
+    boxes = _number_boxes(form=form, fields=fields)
     toggle_box: QCheckBox | None = None
     if toggle is not None:
         toggle_box = QCheckBox(toggle)
@@ -415,7 +415,7 @@ def ask_numbers_or_extra(
         extra.clicked.connect(on_extra)
     boxes[0].edit.setFocus()
     boxes[0].edit.selectAll()
-    place_popup(dlg=dlg, near=near, clearance=clearance)
+    _place_popup(dlg=dlg, near=near, clearance=clearance)
     if dlg.exec() == QDialog.DialogCode.Accepted:
         return NumbersAnswer(
                 numbers=list(result),
@@ -535,7 +535,7 @@ def ask_optional_numbers(
                 values.append(None)
                 continue
 
-            v = accepted_number(
+            v = _accepted_number(
                     dlg=dlg,
                     title=title,
                     label=box.field.label,
@@ -550,7 +550,7 @@ def ask_optional_numbers(
         dlg.accept()
 
     dlg, form = new_popup(parent=parent, title=title, note=note)
-    boxes = number_boxes(form=form, fields=fields)
+    boxes = _number_boxes(form=form, fields=fields)
     buttons, _ = add_footer(dlg=dlg, form=form, with_warning=False)
     result: list[float | None] = []
     buttons.accepted.connect(on_accept)
@@ -778,7 +778,7 @@ def show_text(parent: QWidget, title: str, text: str) -> None:
     dialog.show()
 
 
-def scroll_to_heading(view: QTextBrowser, slug: str) -> None:
+def _scroll_to_heading(view: QTextBrowser, slug: str) -> None:
     """Scroll `view` (Markdown text) so that the heading called `slug` (see `heading_slug`) is at its top; nothing
     happens if there is no such heading."""
     block = view.document().begin()
@@ -792,14 +792,14 @@ def scroll_to_heading(view: QTextBrowser, slug: str) -> None:
         block = block.next()
 
 
-def follow_link(view: QTextBrowser, url: QUrl) -> None:
+def _follow_link(view: QTextBrowser, url: QUrl) -> None:
     """A link in `view` was clicked: one to the web opens in the browser, one to a heading of the text (`#name`)
     scrolls to it."""
     if url.scheme():
         QDesktopServices.openUrl(url)
         return
 
-    scroll_to_heading(view=view, slug=url.fragment())
+    _scroll_to_heading(view=view, slug=url.fragment())
 
 
 def show_markdown(parent: QWidget, title: str, text: str) -> None:
@@ -812,7 +812,7 @@ def show_markdown(parent: QWidget, title: str, text: str) -> None:
 
     view = QTextBrowser()
     view.setOpenLinks(False)
-    view.anchorClicked.connect(lambda url: follow_link(view=view, url=url))
+    view.anchorClicked.connect(lambda url: _follow_link(view=view, url=url))
     view.setStyleSheet(GUIDE_DARK_STYLE if dark_mode(view) else GUIDE_LIGHT_STYLE)
     view.setMarkdown(text)
 

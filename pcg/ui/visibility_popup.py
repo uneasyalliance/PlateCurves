@@ -78,11 +78,11 @@ class VisibilityPopup(QDialog):
         self._window = window
         self._closing = False
         self._near = near  # (screen position of the right-click that opened it, or None: over the side panel)
-        self.model = model
+        self._model = model
         self._on_change = on_change
         self._on_ok = on_ok
         self._on_cancel = on_cancel
-        self.boxes: list[tuple[QCheckBox, Leaf | Group]] = []
+        self._boxes: list[tuple[QCheckBox, Leaf | Group]] = []
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)  # (the gap above the buttons is their own top margin)
@@ -108,7 +108,7 @@ class VisibilityPopup(QDialog):
             line.addStretch(1)
             column.addLayout(line)
             box.clicked.connect(lambda checked=False, node=row.node: self._clicked(node=node, checked=checked))
-            self.boxes.append((box, row.node))
+            self._boxes.append((box, row.node))
         column.addStretch(1)
         area = QScrollArea()
         area.setWidgetResizable(True)
@@ -131,11 +131,11 @@ class VisibilityPopup(QDialog):
                 MARGIN)
         buttons.setSpacing(BUTTON_SPACING)
         buttons.addStretch(1)
-        self.ok_button = QPushButton(STR.BTN_OK)
-        self.ok_button.setObjectName("ok")
-        self.cancel_button = QPushButton(STR.BTN_CANCEL)
-        self.cancel_button.setObjectName("cancel")
-        for button, slot in ((self.ok_button, on_ok), (self.cancel_button, on_cancel)):
+        self._ok_button = QPushButton(STR.BTN_OK)
+        self._ok_button.setObjectName("ok")
+        self._cancel_button = QPushButton(STR.BTN_CANCEL)
+        self._cancel_button.setObjectName("cancel")
+        for button, slot in ((self._ok_button, on_ok), (self._cancel_button, on_cancel)):
             button.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # (Esc and Enter do their work; Tab visits the boxes)
             button.clicked.connect(lambda checked=False, slot=slot: slot())
             buttons.addWidget(button)
@@ -145,7 +145,7 @@ class VisibilityPopup(QDialog):
         self._place(available)
         self.show()
         self.raise_()
-        first = next((box for box, node in self.boxes if isinstance(node, Leaf) and box.isEnabled()), None)
+        first = next((box for box, node in self._boxes if isinstance(node, Leaf) and box.isEnabled()), None)
         if first is not None:
             first.setFocus()
 
@@ -160,8 +160,8 @@ class VisibilityPopup(QDialog):
 
     def _refresh(self) -> None:
         """Show the model's states in the boxes."""
-        model = self.model
-        for box, node in self.boxes:
+        model = self._model
+        for box, node in self._boxes:
             box.blockSignals(True)
             if isinstance(node, Leaf):
                 box.setCheckState(Qt.CheckState.Checked if model.displayed(node.key) else Qt.CheckState.Unchecked)
@@ -174,9 +174,9 @@ class VisibilityPopup(QDialog):
 
     def _clicked(self, node: Leaf | Group, checked: bool) -> None:
         if isinstance(node, Leaf):
-            self.model.set_leaf(key=node.key, shown=checked)
+            self._model.set_leaf(key=node.key, shown=checked)
         else:
-            self.model.set_group(group=node, shown=self.model.check(node) is not Check.ON)
+            self._model.set_group(group=node, shown=self._model.check(node) is not Check.ON)
         self._refresh()
         self._on_change()
 

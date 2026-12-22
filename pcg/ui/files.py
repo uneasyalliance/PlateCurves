@@ -44,7 +44,7 @@ from .. import strings as STR
 TEMPORARY_SUFFIX = ".saving"  # RI#4: a file is written as <its name>.saving, then renamed
 
 
-def read_image_file(path: str) -> QImage:
+def _read_image_file(path: str) -> QImage:
     """Load an image file (EXIF orientation applied) as ARGB32. Raises ValueError if unreadable."""
     reader = QImageReader(path)
     reader.setAutoTransform(True)
@@ -74,7 +74,7 @@ def load_image_document(parent: QWidget, path: str) -> LoadedDocument | None:
     and checksum."""
     path = os.path.abspath(path)
     try:
-        img = read_image_file(path)
+        img = _read_image_file(path)
         sha = file_sha256(path)
     except (OSError, ValueError) as exc:
         QMessageBox.warning(parent, STR.IMPORT_FAILED_TITLE, STR.IMPORT_FAILED.format(detail=exc))
@@ -107,7 +107,7 @@ def _load_referenced_image(parent: QWidget, data: JsonDict) -> ReferencedImage |
                         actual=actual))
         return None
 
-    return ReferencedImage(path=stored, sha256=actual, image=read_image_file(stored))
+    return ReferencedImage(path=stored, sha256=actual, image=_read_image_file(stored))
 
 
 def _reject_constant(name: str) -> float:

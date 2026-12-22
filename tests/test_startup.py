@@ -37,7 +37,7 @@ from pcg.core.mode_id import ModeId
 
 mw.MainWindow._set_default_window = lambda self: None  # needs a real screen
 w = mw.MainWindow()
-assert w.mode_id == ModeId.EMPTY and w.overlay.scene is w.scene and w.recent.paths == []
+assert w._mode_id == ModeId.EMPTY and w._overlay._scene is w.scene and w._recent.paths == []
 
 shown = []
 w.statusBar = lambda: type("Bar", (), {"showMessage": staticmethod(shown.append)})()
@@ -54,12 +54,12 @@ w.scene = type("S", (), {
 w.view = type("V", (), {"resetTransform": lambda s: None, "fit_item": lambda s, i: None, "hide_tip": lambda s: None,
                           "stop_animation": lambda s: None,
                           "viewport_extent": lambda s: ViewportSize(900, 600), "set_picking": lambda s, on: None})()
-w.overlay.scene = w.scene
+w._overlay._scene = w.scene
 mw.QRectF = lambda *a: a
 
 mw.ask_choice = lambda **k: ChoiceAnswer(option=0, number=None)  # (the graph type popup: the first choice)
 w.open_file(IMAGE_FILE, img)  # the real loader, tool, renderer and recent list together
-assert w.mode_id == ModeId.GRAPH and w.doc.title_name == "g.png" and w.recent.paths == [img]
+assert w._mode_id == ModeId.GRAPH and w.doc.title_name == "g.png" and w._recent.paths == [img]
 assert STR.MSG_IMAGE_IMPORTED in shown and w.doc.graph_type is GraphType.TRIODE
 w.image = FakeImage(450, 450)
 w.redraw_overlays()  # nothing to draw without axes
@@ -67,5 +67,5 @@ w.mode.axis_tool.cancel(message=STR.AXES_MSG_CANCELLED)
 assert shown[-1] == STR.AXES_MSG_CANCELLED
 assert w.mode.axis_tool.near_point is None and w.mode.axis_tool.picking is False
 w.close_file()
-assert w.mode_id == ModeId.EMPTY and w.image is None
+assert w._mode_id == ModeId.EMPTY and w.image is None
 print("ALL OK")

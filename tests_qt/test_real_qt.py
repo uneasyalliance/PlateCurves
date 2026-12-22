@@ -170,18 +170,18 @@ NO_AXES_MENUS = {"File", "Graph", "View", "Help"}  # no Load Line menu until the
 
 def graph_items(win):
     """The Graph menu's items by text."""
-    return {act.text(): act for act in win.menus._graph_menu.actions() if act.text()}
+    return {act.text(): act for act in win._menus._graph_menu.actions() if act.text()}
 
 
 def load_line_items(win):
     """The Load Line menu's items by text."""
-    return {act.text(): act for act in win.menus._load_line_menu.actions() if act.text()}
+    return {act.text(): act for act in win._menus._load_line_menu.actions() if act.text()}
 
 
 def graph_states(win):
     return [
         None if a.isSeparator() else (a.text(), a.isEnabled(), a.isChecked() if a.isCheckable() else None)
-        for a in win.menus._graph_menu.actions()]
+        for a in win._menus._graph_menu.actions()]
 
 
 def general_states(win):
@@ -234,7 +234,7 @@ def warned_rows(panel):
 
 def readout_info_icons(panel):
     """The explanation behind each info icon of the readout, by the name of its row."""
-    return {icon.name: icon.text for icon in panel._icons}
+    return {icon._name: icon.text for icon in panel._icons}
 
 
 def readout_headings_bold(panel):
@@ -279,22 +279,22 @@ win = main_window.MainWindow()
 win.resize(900, 700)
 win.show()
 settle()
-assert win.mode_id == ModeId.EMPTY and top_menus(win) == {"File", "Help"}, top_menus(win)
+assert win._mode_id == ModeId.EMPTY and top_menus(win) == {"File", "Help"}, top_menus(win)
 print("start-up: ok")
 
 # several windows: New Window, and opening into a window that has a graph
 n_windows = len(main_window.MainWindow.windows)
 extra = win.new_window()
 settle()
-assert len(main_window.MainWindow.windows) == n_windows + 1 and extra.mode_id == ModeId.EMPTY
+assert len(main_window.MainWindow.windows) == n_windows + 1 and extra._mode_id == ModeId.EMPTY
 assert "Window" in all_top_menus(win) and "Window" in all_top_menus(extra)  # (the menu is there with several windows)
-assert len(win.menus._window_menu.actions()) == n_windows + 1  # (filled when it went on the menu bar, not when shown)
-win.menus._fill_window_menu()
-items = [(a.text(), a.isChecked()) for a in win.menus._window_menu.actions()]
+assert len(win._menus._window_menu.actions()) == n_windows + 1  # (filled when it went on the menu bar, not when shown)
+win._menus._fill_window_menu()
+items = [(a.text(), a.isChecked()) for a in win._menus._window_menu.actions()]
 # (both windows are empty, so the second is numbered)
 assert len(items) == n_windows + 1 and sum(checked for _, checked in items) == 1, items
 assert items[-1][0] == "(Empty) (2)", items
-win.menus._window_menu.actions()[-1].trigger()  # choosing a window shows it
+win._menus._window_menu.actions()[-1].trigger()  # choosing a window shows it
 settle()
 assert extra.x() == win.x() + main_window.NEW_WINDOW_OFFSET
 extra.close()
@@ -340,25 +340,25 @@ guide_title = open(HELP_PATH, encoding="utf-8").readline().lstrip("# ").strip() 
 assert guide_view is not None and guide_title in guide_view.toPlainText(), "the guide's text is shown"
 assert "{" not in guide_view.toPlainText(), "no token is left in the shown guide"
 assert guide_view.verticalScrollBar().value() == 0
-dialogs.follow_link(view=guide_view, url=QUrl("#grid-tangents"))  # a link to a heading scrolls to it
+dialogs._follow_link(view=guide_view, url=QUrl("#grid-tangents"))  # a link to a heading scrolls to it
 assert guide_view.textCursor().block().text() == "Grid Tangents" and guide_view.verticalScrollBar().value() > 0
-dialogs.follow_link(view=guide_view, url=QUrl("#no-such-heading"))  # (nothing happens)
+dialogs._follow_link(view=guide_view, url=QUrl("#no-such-heading"))  # (nothing happens)
 assert guide_view.textCursor().block().text() == "Grid Tangents"
 assert "background-color" in guide_view.styleSheet(), "the guide has its own colors (light or dark mode)"
 assert guide_view.document().firstBlock().blockFormat().headingLevel() == 1, "the first line is a heading"
 using_windows[0].close()
 settle()
-assert [a.text() for a in win.menus._help_menu.actions()][0] == STR.MENU_USING
+assert [a.text() for a in win._menus._help_menu.actions()][0] == STR.MENU_USING
 print("using: ok")
 
 open_image(win, image_path, choice=None)  # cancelling the type popup: nothing is imported
 settle()
-assert win.mode_id == ModeId.EMPTY and getattr(win, "image_item", None) is None and win.doc.graph_type is None
+assert win._mode_id == ModeId.EMPTY and getattr(win, "image_item", None) is None and win.doc.graph_type is None
 assert open_image(win, image_path, choice=0)[1] is True  # OK is allowed once a type is chosen
 settle()
 assert win.doc.graph_type is GraphType.TRIODE
 assert readout_groups(win.side_panel)[0] == ("Triode Plate Curves", [])  # (the heading alone)
-assert win.mode_id == ModeId.GRAPH and win.image_item is not None
+assert win._mode_id == ModeId.GRAPH and win.image_item is not None
 assert top_menus(win) == NO_AXES_MENUS, top_menus(win)
 items = graph_items(win)  # no axes yet: only "Define axes" is usable, and only one axes item is shown
 assert items[STR.AXES_DEFINE].isEnabled()
@@ -416,15 +416,15 @@ page = vis_tool._popup
 assert page is not None and page.isVisible() and vis_tool.active, "the popup is shown"
 assert page.parent() is win and not page.isModal(), "a popup of the window that does not block it"
 assert all(section.isVisible() for section in side._sections), "the readout stays"
-assert page.windowTitle() == STR.VISIBILITY_TITLE and all(box.isVisible() for box, _node in page.boxes), "all rows"
-assert not win.menus._graph_menu.menuAction().isEnabled() and not win.menus._open_acts[0].isEnabled(), "busy menus"
+assert page.windowTitle() == STR.VISIBILITY_TITLE and all(box.isVisible() for box, _node in page._boxes), "all rows"
+assert not win._menus._graph_menu.menuAction().isEnabled() and not win._menus._open_acts[0].isEnabled(), "busy menus"
 assert win.mode.context_menu_entries(GlobalPoint(0, 0)) == [], "no right-click menus while it is open"
-vboxes = {node.text: box for box, node in page.boxes}
-assert page.ok_button.isVisible() and page.cancel_button.isVisible()
-all_box = page.boxes[0][0]
+vboxes = {node.text: box for box, node in page._boxes}
+assert page._ok_button.isVisible() and page._cancel_button.isVisible()
+all_box = page._boxes[0][0]
 assert all_box.isTristate() and all_box.checkState() == Qt.CheckState.Checked
 assert all_box.isEnabled(), "RI#25: the All box holds only groups, and is still usable"
-limit_vboxes = [box for box, node in page.boxes if getattr(node, "text", "") == STR.LABEL_NAME_FREE]
+limit_vboxes = [box for box, node in page._boxes if getattr(node, "text", "") == STR.LABEL_NAME_FREE]
 assert limit_vboxes and not limit_vboxes[0].isEnabled(), "an undefined limit's label is grayed out"
 axes_box, lines_box, numbers_box = (vboxes[STR.AXES_MENU], vboxes[STR.AXES_LINES], vboxes[STR.AXES_NUMBERS])
 assert lines_box.focusPolicy() != Qt.FocusPolicy.NoFocus, "the vboxes can take the keyboard"
@@ -440,22 +440,22 @@ assert win.doc.axes.lines_visible is False, "Space toggles the focused box"
 QTest.keyClick(lines_box, Qt.Key.Key_Escape)  # Esc is Cancel wherever the keyboard is
 assert not vis_tool.active and win.doc.axes.lines_visible, "Esc: everything back"
 assert not page.isVisible(), "the popup is gone"
-assert win.menus._graph_menu.menuAction().isEnabled()
+assert win._menus._graph_menu.menuAction().isEnabled()
 win.mode.edit_visibility()
 page = vis_tool._popup
-vboxes = {node.text: box for box, node in page.boxes}
+vboxes = {node.text: box for box, node in page._boxes}
 vboxes[STR.AXES_NUMBERS].click()
-page.ok_button.click()
+page._ok_button.click()
 assert not win.doc.axes.numbers_visible and win.doc.modified and not vis_tool.active, "OK keeps it"
 win.doc.axes.numbers_visible = True
 win.redraw_overlays()
 win.mode.edit_visibility()
 page = vis_tool._popup
-{node.text: box for box, node in page.boxes}[STR.AXES_NUMBERS].click()
+{node.text: box for box, node in page._boxes}[STR.AXES_NUMBERS].click()
 win.mode.reset()  # leaving the graph counts as Cancel
 assert win.doc.axes.numbers_visible and not vis_tool.active
 win.mode.edit_visibility()  # the popup's close button is Cancel
-{node.text: box for box, node in vis_tool._popup.boxes}[STR.AXES_NUMBERS].click()
+{node.text: box for box, node in vis_tool._popup._boxes}[STR.AXES_NUMBERS].click()
 vis_tool._popup.close()
 settle()
 assert not vis_tool.active and win.doc.axes.numbers_visible
@@ -463,11 +463,11 @@ assert not vis_tool.active and win.doc.axes.numbers_visible
 click = GlobalPoint(120, 140)
 win.mode.edit_visibility(section=Section.AXES, near=click)
 page = vis_tool._popup
-assert [node.text for box, node in page.boxes] == [STR.AXES_MENU, STR.AXES_LINES, STR.AXES_NUMBERS, STR.AXES_LABELS]
+assert [node.text for box, node in page._boxes] == [STR.AXES_MENU, STR.AXES_LINES, STR.AXES_NUMBERS, STR.AXES_LABELS]
 display = page.screen().availableGeometry()
 assert page.x() >= display.left() and page.y() >= display.top() and page.x() + page.width() <= display.right() + 1
 assert abs(page.x() - click.x) < 5 or page.x() + page.width() >= display.right() - 1, "its corner is at the click"
-page.cancel_button.click()
+page._cancel_button.click()
 assert not vis_tool.active
 print("visibility panel: ok")
 
@@ -509,7 +509,7 @@ assert backgrounds(win) == 0  # transparent by default
 submenu = graph_items(win)[STR.LABELS_ALL_BACKGROUNDS].menu()
 assert [a.text() for a in submenu.actions()] == [STR.BACKGROUND_OPAQUE, STR.BACKGROUND_TRANSLUCENT,
         STR.BACKGROUND_TRANSPARENT]
-win.set_modified(False)
+win._set_modified(False)
 submenu.actions()[0].trigger()
 assert win.doc.modified and backgrounds(win) >= 1, backgrounds(win)  # at least the voltage label
 assert VOLTAGE.defined(win.doc).label_settings.background is Background.OPAQUE
@@ -547,7 +547,7 @@ win.redraw_overlays()
 assert STR.LIMIT_TAG_VOLTAGE.format(volts=STR.volts(150)) in label_texts(win)
 win._show_context_menu(far_pos)
 assert menu_states[-1] == general_states(win)  # elsewhere: the general menu
-win.graph_labels.set_all_backgrounds(Background.TRANSPARENT)
+win.graph_labels._set_all_backgrounds(Background.TRANSPARENT)
 
 # the real number popup: a value that is completely off the graph is warned about and can't be accepted
 seen = []
@@ -816,15 +816,15 @@ win.save_as_template()
 assert os.path.isfile(template_path) and win.doc.modified == modified_before and win.windowTitle() == title_before
 assert win.statusBar().currentMessage() == STR.SAVED_TEMPLATE.format(
     path=template_path)
-assert win.menus._save_template_act.isEnabled()
+assert win._menus._save_template_act.isEnabled()
 print("save template: ok")
 
 win2 = main_window.MainWindow()
-assert win2.recent is win.recent  # RI#16: one list of recent files for all the windows
+assert win2._recent is win._recent  # RI#16: one list of recent files for all the windows
 win2.show()
 win2.open_file(TEMPLATE_FILE, template_path)
 settle()
-assert win2.mode_id == ModeId.GRAPH and win2.doc.axes == a2
+assert win2._mode_id == ModeId.GRAPH and win2.doc.axes == a2
 assert STR.TITLE_UNTITLED in win2.windowTitle() and not win2.doc.modified
 assert top_menus(win2) == GRAPH_MODE_MENUS, top_menus(win2)
 assert hasattr(win2.mode, "axis_tool")  # a template opens into the same mode as everything else
@@ -893,8 +893,8 @@ assert operating_readout(win2) == line2.readout_rows(operating)  # the data read
 # every value has an info icon (a calculated one explains itself, the others say where they come from); a click opens it
 icons = readout_info_icons(win2.side_panel)
 assert {STR.READOUT_Ra, STR.READOUT_B_PLUS, STR.READOUT_Eb, STR.READOUT_Ib} <= set(icons), icons
-icon = [i for i in win2.side_panel._icons if i.name == STR.READOUT_Ib][0]
-icon.show_explanation()
+icon = [i for i in win2.side_panel._icons if i._name == STR.READOUT_Ib][0]
+icon._show_explanation()
 assert icon._popup is not None and icon._popup.isVisible()
 icon._popup.close()
 # resting the pointer on the icon shows the explanation as a note; leaving closes it
@@ -917,18 +917,18 @@ panel.set_readout(shown_groups, shown_info, warned=frozenset({STR.READOUT_Ib}))
 assert warned_rows(panel) == [STR.READOUT_Ib] and readout_groups(panel) == shown_groups
 panel.set_readout(shown_groups, shown_info)
 assert warned_rows(panel) == [], "back to normal"
-assert win2.statusBar().isAncestorOf(win2.warning_label) and win2.warning_label.text() == ""
+assert win2.statusBar().isAncestorOf(win2._warning_label) and win2._warning_label.text() == ""
 saved_tangents = win2.doc.load_line.grid_tangents
 win2.doc.load_line.grid_tangents = [GridTangent(grid_V=g, plate_V=p, slope_mA_per_V=0.1)
                                     for g, p in ((-2, 100.0), (-4, 130.0), (-6, 160.0))]
 win2.redraw_overlays()  # (the operating point at 250 V is outside these)
-assert win2.warning_label.text() == STR.WARN_OUTSIDE_TANGENTS, win2.warning_label.text()
-assert win2.warning_label.toolTip() == STR.WARN_OUTSIDE_TANGENTS
+assert win2._warning_label.text() == STR.WARN_OUTSIDE_TANGENTS, win2._warning_label.text()
+assert win2._warning_label.toolTip() == STR.WARN_OUTSIDE_TANGENTS
 win2.statusBar().showMessage("a message")
-assert not win2.warning_label.isHidden(), "a status message leaves it"
+assert not win2._warning_label.isHidden(), "a status message leaves it"
 win2.doc.load_line.grid_tangents = saved_tangents
 win2.redraw_overlays()
-assert win2.warning_label.text() == "" and win2.warning_label.toolTip() == ""
+assert win2._warning_label.text() == "" and win2._warning_label.toolTip() == ""
 print("warnings: ok")
 assert win2.side_panel._prompt.text() == ""  # (the prompt went when the point was set)
 assert win2.view.geometry().right() < win2.side_panel.geometry().left()  # the panel is right of the graph
@@ -990,7 +990,7 @@ win3 = main_window.MainWindow()
 win3.show()
 win3.open_file(GRAPH_FILE, graph_path)
 settle()
-assert win3.mode_id == ModeId.GRAPH and win3.doc.load_line == saved_line
+assert win3._mode_id == ModeId.GRAPH and win3.doc.load_line == saved_line
 assert "g.pcg" in win3.windowTitle()
 assert win3.doc.load_line.operating_point_plate_V == 220.0 and circles(win3) == 1
 assert operating_readout(win3) == win3.doc.load_line.readout_rows(220.0)
@@ -1007,12 +1007,12 @@ settle()
 # viewport = win3.view.viewport()
 # QTest.mousePress(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start)
 # QTest.qWait(hold_drag.HOLD_MS + 200)
-# assert win3.label_drag.state is hold_drag.DragState.ARMED
+# assert win3._label_drag.state is hold_drag.DragState.ARMED
 # assert viewport.cursor().shape() == Qt.CursorShape.SizeAllCursor
 # QTest.mouseMove(viewport, start - QPoint(60, 0))
 # QTest.mouseRelease(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start - QPoint(60, 0))
 # settle()
-# assert not win3.label_drag.active and viewport.cursor().shape() == Qt.CursorShape.ArrowCursor
+# assert not win3._label_drag.active and viewport.cursor().shape() == Qt.CursorShape.ArrowCursor
 # assert load_line_tag(win3).pos().x() < before.x() and win3.doc.load_line.label_settings.offset.x < 0
 # assert win3.doc.modified
 #
@@ -1027,7 +1027,7 @@ settle()
 # QTest.keyClick(win3, Qt.Key.Key_Escape)
 # QTest.mouseRelease(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start + QPoint(0, 40))
 # settle()
-# assert load_line_tag(win3).pos() == placed and not win3.label_drag.active
+# assert load_line_tag(win3).pos() == placed and not win3._label_drag.active
 # print("label drag: ok")
 
 # the instructions section is sized for the longest hint when the grid tangent panel is not showing, and the panel is
@@ -1130,7 +1130,7 @@ for _ in range(2):  # panning and zooming the picture (as the automatic zoom doe
     settle()
     assert panel.isVisible()
 assert STR.MENU_GRID_DONE in load_line_items(win3) and DC_GRID_MARK not in load_line_items(win3)
-assert not win3.menus._open_acts[0].isEnabled() and not win3.menus._graph_menu.menuAction().isEnabled()
+assert not win3._menus._open_acts[0].isEnabled() and not win3._menus._graph_menu.menuAction().isEnabled()
 grid_answers[:] = [(-1.0, False), (-3.0, False)]
 click_scene(win3, *spot_xy[0])
 assert not line.grid_tangents  # (a click only pins the gauge)
@@ -1213,7 +1213,7 @@ accept_at(win3, *spot_xy[1])
 settle()
 assert [p.grid_V for p in line.grid_tangents] == [-1.0, -3.0] and not panel.isVisible()
 assert line.grid_labels_visible is True and "-1" in label_texts(win3) and circles(win3) == 1
-assert win3.doc.modified and win3.menus._open_acts[0].isEnabled()
+assert win3.doc.modified and win3._menus._open_acts[0].isEnabled()
 items = load_line_items(win3)
 assert STR.MENU_GRID_REMOVE_ALL.format(kind=STR.LINE_KIND_DC) in items and DC_GRID_MARK not in items  # (Remove replaces Mark)
 grid_pos = global_of(win3, *spot_xy[0])
@@ -1254,7 +1254,7 @@ print("load line: ok")
 # ================================================================ drawing from the Template mode, and closing
 answers[:] = [[3.0]]
 win.mode.draw_constant_current_load_line()  # drawing on a graph that was saved as a template: no question, same mode
-assert win.mode_id == ModeId.GRAPH and STR.TITLE_UNTITLED in win.windowTitle()
+assert win._mode_id == ModeId.GRAPH and STR.TITLE_UNTITLED in win.windowTitle()
 assert win.doc.load_line == LoadLine.constant_current(current_mA=3.0) and hasattr(win.mode, "axis_tool")
 assert top_menus(win) == GRAPH_MODE_MENUS, top_menus(win)
 save_to[:] = [template_path]
@@ -1305,11 +1305,11 @@ try:
     _InputDialog.getMultiLineText = staticmethod(lambda parent, title, prompt, text="": ("x", False))
     assert dialogs.ask_text(win, "t", "p") is None  # cancelled
     _InputDialog.getMultiLineText = staticmethod(lambda parent, title, prompt, text="": ("Class A\nstage", True))
-    win.graph_labels.add(ImagePoint(120.0, 90.0))
+    win.graph_labels._add(ImagePoint(120.0, 90.0))
     settle()
     assert [(item.x_px, item.y_px, item.text) for item in win.doc.free_labels] == [(120.0, 90.0, "Class A\nstage")]
     assert any(isinstance(i, _Text) and i.text() == "Class A\nstage" for i in win.scene.items())
-    win.graph_labels.delete(win.doc.free_labels[0])
+    win.graph_labels._delete(win.doc.free_labels[0])
     settle()
     assert not win.doc.free_labels
     assert not any(isinstance(i, _Text) and i.text() == "Class A\nstage" for i in win.scene.items())
@@ -1338,7 +1338,7 @@ win4.side_panel.clear_prompt()
 assert win4.side_panel._hint.isVisible()
 win4.close_file()
 settle()
-assert win4.mode_id == ModeId.EMPTY and top_menus(win4) == {"File", "Help"}, top_menus(win4)
+assert win4._mode_id == ModeId.EMPTY and top_menus(win4) == {"File", "Help"}, top_menus(win4)
 assert win4.side_panel._hint.text() == STR.HINT_NO_FILE
 assert readout_groups(win4.side_panel) == []  # (no file: nothing)
 print("close: ok")

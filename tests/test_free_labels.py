@@ -159,14 +159,14 @@ check(h.doc.free_labels == [], "deleting what is gone does nothing")
 # of two labels that look the same, the one that was meant is removed
 twins = [FreeLabel(text="A", x_px=1.0, y_px=2.0) for _ in range(2)]
 h = make(twins)
-h.graph_labels.delete(twins[1])
+h.graph_labels._delete(twins[1])
 check(len(h.doc.free_labels) == 1 and h.doc.free_labels[0] is twins[0], "the other one stays")
 
 # no axes: no Add entry (and no label)
 h = make()
 h.doc.axes = None
 check(all(e is None or e.text != STR.LABEL_ADD for e in h.mode.context_menu_entries((200.0, 100.0))), "needs axes")
-h.graph_labels.add((1.0, 2.0))
+h.graph_labels._add((1.0, 2.0))
 check(h.doc.free_labels == [], "and adds nothing")
 
 check.finish()

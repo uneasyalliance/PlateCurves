@@ -262,7 +262,7 @@ def make_host(**doc_kw):
     h = types.SimpleNamespace(doc=Document(axes=cal, **doc_kw), status=[], scene=None, redraws=0)
     h.view = types.SimpleNamespace(set_picking=lambda on, small_cursor=False: None, viewport_point=lambda point: ViewportPoint(*point),
                                    focus_view=lambda: None)
-    h.overlay = types.SimpleNamespace(label_at=lambda pt: None)
+    h._overlay = types.SimpleNamespace(label_at=lambda pt: None)
     h.show_status_message = h.status.append
     h.show_prompt = lambda text: None
     h.clear_prompt = lambda: None
@@ -270,7 +270,7 @@ def make_host(**doc_kw):
     h.redraw_overlays = lambda: None
     h.image = FakeImage(450, 450)
     h.save = lambda: None
-    h.set_modified = lambda m: setattr(h.doc, "modified", m)
+    h._set_modified = lambda m: setattr(h.doc, "modified", m)
 
     def commit(message=None):
         h.doc.modified = True

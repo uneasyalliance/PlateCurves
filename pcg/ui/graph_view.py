@@ -89,7 +89,7 @@ class GraphView(QGraphicsView):
     viewport_exited = Signal()  # pointer left the viewport (not emitted for the other reasons below)
     pointer_exited = Signal()  # pointer left the viewport, or a pan started
     context_requested = Signal(object)  # right click: a GlobalPoint (not while picking)
-    resized = Signal()  # the view changed size
+    _resized = Signal()  # the view changed size
 
     def __init__(self, scene: QGraphicsScene) -> None:
         super().__init__(scene)
@@ -173,7 +173,7 @@ class GraphView(QGraphicsView):
 
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
-        self.resized.emit()
+        self._resized.emit()
 
     def viewport_extent(self) -> ViewportSize:
         """The size of the viewport in pixels."""
@@ -416,7 +416,7 @@ class GraphView(QGraphicsView):
         drag = self.label_drag
         if left and not self._picking and drag is not None:
             pos = event.position().toPoint()
-            if drag.on_press(scene_pt=self.scene_pos(pos), viewport_pt=viewport_point_of(pos)):
+            if drag.on_press(scene_pt=self._scene_pos(pos), viewport_pt=viewport_point_of(pos)):
                 self.pointer_exited.emit()  # hide the readout
                 event.accept()
                 return
@@ -427,7 +427,7 @@ class GraphView(QGraphicsView):
                 return
 
             self._press_picked = True  # (dragging goes on telling where the pointer is, see mouseMoveEvent)
-            self.clicked.emit(self.scene_pos(event.position().toPoint()))
+            self.clicked.emit(self._scene_pos(event.position().toPoint()))
             event.accept()
             return
 
@@ -437,7 +437,7 @@ class GraphView(QGraphicsView):
         """Take the keyboard focus (the arrow keys, Space and Enter of a grid tangent session need it here)."""
         self.setFocus(Qt.FocusReason.OtherFocusReason)
 
-    def scene_pos(self, viewport_pos: QPoint) -> ImagePoint:
+    def _scene_pos(self, viewport_pos: QPoint) -> ImagePoint:
         return image_point_of(self.mapToScene(viewport_pos))
 
     def contextMenuEvent(self, event: QContextMenuEvent) -> None:
@@ -467,16 +467,16 @@ class GraphView(QGraphicsView):
 
         drag = self.label_drag
         if drag is not None and drag.active:
-            if drag.on_move(scene_pt=self.scene_pos(pos), viewport_pt=viewport_point_of(pos)):
+            if drag.on_move(scene_pt=self._scene_pos(pos), viewport_pt=viewport_point_of(pos)):
                 event.accept()
                 return
 
         if self._press_picked and self._picking and event.buttons() & Qt.MouseButton.LeftButton:
-            self.dragged.emit(self.scene_pos(pos))
+            self.dragged.emit(self._scene_pos(pos))
             event.accept()
             return
 
-        self.hovered.emit(self.scene_pos(pos), viewport_point_of(pos))
+        self.hovered.emit(self._scene_pos(pos), viewport_point_of(pos))
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
@@ -490,7 +490,7 @@ class GraphView(QGraphicsView):
 
         drag = self.label_drag
         if event.button() == Qt.MouseButton.LeftButton and drag is not None and drag.active:
-            drag.on_release(self.scene_pos(event.position().toPoint()))
+            drag.on_release(self._scene_pos(event.position().toPoint()))
             event.accept()
             return
 

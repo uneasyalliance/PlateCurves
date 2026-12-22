@@ -105,13 +105,13 @@ class InfoIcon(QWidget):
 
     def __init__(self, name: str, text: str) -> None:
         super().__init__()
-        self.name, self.text = name, text
+        self._name, self.text = name, text
         self._popup: InfoPopup | None = None  # the one opened by a click
         self._note: InfoPopup | None = None  # the one shown by hovering
         self._hover_timer = QTimer(self)
         self._hover_timer.setSingleShot(True)
         self._hover_timer.setInterval(HOVER_DELAY_MS)
-        self._hover_timer.timeout.connect(self.show_note)
+        self._hover_timer.timeout.connect(self._show_note)
         self.setFixedSize(ICON_SIZE, ICON_SIZE)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # the keyboard stays with the graph view
@@ -141,29 +141,29 @@ class InfoIcon(QWidget):
         super().enterEvent(event)
 
     def leaveEvent(self, event: QEvent) -> None:
-        self.hide_note()
+        self._hide_note()
         super().leaveEvent(event)
 
     def hideEvent(self, event: QHideEvent) -> None:
-        self.hide_note()
-        self.close_popup()  # RI#26: the explanation of an icon that is no longer shown goes too
+        self._hide_note()
+        self._close_popup()  # RI#26: the explanation of an icon that is no longer shown goes too
         super().hideEvent(event)
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
-            self.hide_note()
-            self.show_explanation()
+            self._hide_note()
+            self._show_explanation()
 
-    def show_note(self) -> None:
+    def _show_note(self) -> None:
         """Show the explanation as a note where the click popup would be (not while the click popup is open)."""
         if self._popup is not None and self._popup.isVisible():
             return
 
-        self.hide_note()
-        self._note = InfoPopup(self, self.name, self.text, hover=True)
+        self._hide_note()
+        self._note = InfoPopup(self, self._name, self.text, hover=True)
         self._note.show_beside(self)
 
-    def hide_note(self) -> None:
+    def _hide_note(self) -> None:
         """Close the note, and cancel it if it has not shown yet."""
         self._hover_timer.stop()
         if self._note is not None:
@@ -171,15 +171,15 @@ class InfoIcon(QWidget):
             self._note.deleteLater()
             self._note = None
 
-    def close_popup(self) -> None:
+    def _close_popup(self) -> None:
         """RI#26: close the popup opened by a click, if there is one, and let Qt delete it."""
         if self._popup is not None:
             self._popup.close()
             self._popup.deleteLater()
             self._popup = None
 
-    def show_explanation(self) -> None:
+    def _show_explanation(self) -> None:
         """Open the popup with the explanation (the one opened before is closed first, RI#26)."""
-        self.close_popup()
-        self._popup = InfoPopup(self, self.name, self.text)
+        self._close_popup()
+        self._popup = InfoPopup(self, self._name, self.text)
         self._popup.show_beside(self)

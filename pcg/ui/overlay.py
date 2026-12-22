@@ -137,7 +137,7 @@ def _fixed_place(at: ImagePoint) -> Callable[[QRectF], ImagePoint]:
     return lambda br: at
 
 
-def resistor_tag(line: LoadLine) -> str:
+def _resistor_tag(line: LoadLine) -> str:
     """The text beside a resistor load line: Ra, and on a second line Rk if the line has a cathode resistor."""
     if line.has_cathode_resistor():
         return STR.LOAD_LINE_TAG_RK.format(ra=STR.kilohms(line.ra_kohm), rk=STR.kilohms(line.rk_kohm))
@@ -151,10 +151,10 @@ class OverlayRenderer:
     and makes new ones, so no item outlives a redraw."""
 
     def __init__(self, scene: QGraphicsScene, graph_labels: GraphLabels) -> None:
-        self.scene = scene
-        self.graph_labels = graph_labels  # draws the labels the user can change
-        self.doc = Document()  # the document and image being drawn (set by redraw)
-        self.image: QImage | None = None
+        self._scene = scene
+        self._graph_labels = graph_labels  # draws the labels the user can change
+        self._doc = Document()  # the document and image being drawn (set by redraw)
+        self._image: QImage | None = None
         self._items: list[QGraphicsItem] = []  # the overlay items now in the scene
         self._load_line_highlighted = False
         self._ac_line_highlighted = False
@@ -166,22 +166,22 @@ class OverlayRenderer:
 
     def _axes(self) -> AxisCalibration:
         """The axes of the document being drawn (the drawing methods run only when there are some)."""
-        axes = self.doc.axes
+        axes = self._doc.axes
         assert axes is not None
         return axes
 
     def _image_size(self) -> ImageSize:
-        image = self.image
+        image = self._image
         assert image is not None
         return image_size_of(image)
 
     def _font_px(self) -> int:
         """The text height of every label (image pixels)."""
-        return label_height(self.image)
+        return label_height(self._image)
 
     def _overlay_text(self, text: str, color: QColor = AXIS_COLOR) -> QGraphicsSimpleTextItem:
         item = text_item(
-                scene=self.scene,
+                scene=self._scene,
                 text=text,
                 color=color,
                 pixel_size=self._font_px())
@@ -189,7 +189,7 @@ class OverlayRenderer:
         return item
 
     def _overlay_line(self, line: Segment[ImagePoint], pen: QPen) -> QGraphicsLineItem:
-        item = self.scene.addLine(line.start.x, line.start.y, line.end.x, line.end.y, pen)
+        item = self._scene.addLine(line.start.x, line.start.y, line.end.x, line.end.y, pen)
         item.setZValue(Z_LINE)
         self._items.append(item)
         return item
@@ -199,9 +199,9 @@ class OverlayRenderer:
         drawn on next, if any."""
         for item in self._items:
             if item.scene() is not None:
-                self.scene.removeItem(item)
+                self._scene.removeItem(item)
         self._items.clear()
-        self.graph_labels.clear(image)
+        self._graph_labels.clear(image)
 
     def redraw(
             self,
@@ -228,7 +228,7 @@ class OverlayRenderer:
         drawn when `load_line_forced` (a tool is working on it), whatever the visibility settings say. The DC or the
         AC load line (`hidden_line`) is left out with its tangents and labels while the tangents of the other one are
         marked (the operating point stays)."""
-        self.doc, self.image = doc, image
+        self._doc, self._image = doc, image
         self._fit_scale = fit_scale if fit_scale > 0 else 1.0
         self._load_line_highlighted = load_line_highlighted
         self._ac_line_highlighted = ac_line_highlighted
@@ -275,7 +275,7 @@ class OverlayRenderer:
                     self._draw_ac_load_line(plate_V)
 
         for free in doc.free_labels:
-            self.graph_labels.draw(LabelSpec(
+            self._graph_labels.draw(LabelSpec(
                     text=free.text,
                     color=TEXT_LABEL_COLOR,
                     # (a free label starts at a fixed place, whatever its size)
@@ -378,7 +378,7 @@ class OverlayRenderer:
             return ImagePoint(x=cx - br.center().x(), y=cy - br.center().y())
 
         a = self._axes()
-        self.graph_labels.draw(
+        self._graph_labels.draw(
                 label=LabelSpec(
                         text=text,
                         color=TEXT_LABEL_COLOR,
@@ -402,7 +402,7 @@ class OverlayRenderer:
         clip_item.setZValue(z)
         child = make_child(clip_item)
         child.setPen(pen)
-        self.scene.addItem(clip_item)
+        self._scene.addItem(clip_item)
         self._items.append(clip_item)
         return clip_item
 
@@ -466,7 +466,7 @@ class OverlayRenderer:
         of where grid tangents will go: `_label_lift`; no line, no label), and (with `band`) the band where the
         operating point will be."""
         a = self._axes()
-        ll = self.doc.load_line
+        ll = self._doc.load_line
         assert ll is not None
         (v1, i1), (v2, i2) = ll.data_ends(a)
         p1 = qpointf(a.to_image(DataPoint(x=v1, y=i1)))
@@ -513,8 +513,8 @@ class OverlayRenderer:
         lift = self._label_lift(d)
         if not ll.is_constant_current():
             # just above and to the right of the midpoint of the visible part of the line
-            self.graph_labels.draw(LabelSpec(
-                    text=resistor_tag(ll),
+            self._graph_labels.draw(LabelSpec(
+                    text=_resistor_tag(ll),
                     color=DC_LOAD_COLOR,
                     place=lambda br: ImagePoint(
                             x=(q1[0] + q2[0]) / 2 + pad + lift.x,
@@ -523,7 +523,7 @@ class OverlayRenderer:
                     settings=ll.label_settings))
         else:
             # above the right-hand end of the line
-            self.graph_labels.draw(LabelSpec(
+            self._graph_labels.draw(LabelSpec(
                     text=STR.LOAD_LINE_TAG_CURRENT.format(current=STR.milliamps(ll.current_mA)),
                     color=DC_LOAD_COLOR,
                     place=lambda br: ImagePoint(
@@ -536,7 +536,7 @@ class OverlayRenderer:
         """The AC load line through the operating point (at `plate_V`), solid over a pale halo and clipped to the plot
         rectangle, and its label (with the line's visibility) above its right-hand end."""
         a = self._axes()
-        ll = self.doc.load_line
+        ll = self._doc.load_line
         assert ll is not None and ll.ac_load is not None
         part = ll.ac_visible_part(axes=a, plate_V=plate_V)
         if part is None:
@@ -561,7 +561,7 @@ class OverlayRenderer:
 
         q2 = max((p1.x(), p1.y()), (p2.x(), p2.y()))  # (the right-hand end)
         pad = self._font_px() * 0.3
-        self.graph_labels.draw(LabelSpec(
+        self._graph_labels.draw(LabelSpec(
                 text=STR.AC_LOAD_TAG.format(rac=STR.kilohms(rac)),
                 color=AC_LOAD_COLOR,
                 place=lambda br: ImagePoint(x=q2[0] - br.width() - pad, y=q2[1] - pad - br.height()),
@@ -573,8 +573,8 @@ class OverlayRenderer:
         to its upper side (the normal pointing up the screen), by half a tangent plus a grid label's height, so
         that it is clear of any tangent and its label wherever one is marked later. The label's height is a size on
         the screen, so it is taken as when the whole image fits the window (`fit_scale`)."""
-        assert self.image is not None
-        away = tangent_length(self.image.height()) / 2 + GRID_LABEL_PIXELS / self._fit_scale
+        assert self._image is not None
+        away = tangent_length(self._image.height()) / 2 + GRID_LABEL_PIXELS / self._fit_scale
         return ImageVector(x=d.y * away, y=-d.x * away)
 
     def _draw_grid_tangents(self, line: TangentLine, labels: bool, gauge: Gauge | None, tangents: bool = True) -> None:
@@ -586,9 +586,9 @@ class OverlayRenderer:
         if not line.tangents() and gauge is None:
             return
 
-        assert self.image is not None
+        assert self._image is not None
         a = self._axes()
-        length = tangent_length(self.image.height())
+        length = tangent_length(self._image.height())
         color = AC_LOAD_COLOR if line.kind is LoadLineKind.AC else DC_LOAD_COLOR
         for point in line.tangents() if tangents else []:
             at = a.to_image(DataPoint(x=point.plate_V, y=line.current_at(point.plate_V)))
@@ -607,17 +607,17 @@ class OverlayRenderer:
         tangents the point is between (the slope that gives rp): dashed, in the tangents' color and of their length,
         and with `labels` its grid voltage Ec written beyond its upper end like theirs. Nothing is drawn if the
         operating point is not between two tangents or the curve does not rise, or the graph is a pentode's."""
-        if self.doc.graph_type is GraphType.PENTODE:  # (its slope gives rp, which is not calculated for a pentode)
+        if self._doc.graph_type is GraphType.PENTODE:  # (its slope gives rp, which is not calculated for a pentode)
             return
 
-        ll = self.doc.load_line
-        assert ll is not None and self.image is not None
+        ll = self._doc.load_line
+        assert ll is not None and self._image is not None
         values = small_signal(line=ll, plate_V=plate_V)
         if values is None or values.slope_mA_per_V <= 0:
             return
 
         a = self._axes()
-        length = tangent_length(self.image.height())
+        length = tangent_length(self._image.height())
         at = a.to_image(DataPoint(x=plate_V, y=ll.current_at(plate_V)))
         self._draw_tangent(
                 at=at,
@@ -668,7 +668,7 @@ class OverlayRenderer:
         item.setPen(pen)
         item.setPos(qpointf(at))
         item.setZValue(z)
-        self.scene.addItem(item)
+        self._scene.addItem(item)
         self._items.append(item)
 
     def _draw_tangent(
@@ -752,7 +752,7 @@ class OverlayRenderer:
             label.setTransform(transform)
             label.setPos(qpointf(at))
             label.setZValue(z)
-            self.scene.addItem(label)
+            self._scene.addItem(label)
             self._items.append(label)
 
     def _draw_operating_point(self, plate_V: float, marking: bool = False) -> None:
@@ -762,7 +762,7 @@ class OverlayRenderer:
         r = OPERATING_DOT_DIAMETER / 2  # screen pixels
         dot = QGraphicsEllipseItem(-r, -r, 2 * r, 2 * r)
         dot.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
-        ll = self.doc.load_line
+        ll = self._doc.load_line
         assert ll is not None
         dot.setPos(qpointf(self._axes().to_image(DataPoint(x=plate_V, y=ll.current_at(plate_V)))))
         if self._load_line_highlighted or self._ac_line_highlighted:
@@ -772,7 +772,7 @@ class OverlayRenderer:
 
         dot.setBrush(QBrush(DC_LOAD_COLOR if marking else OPERATING_DOT_COLOR))
         dot.setZValue(Z_OPERATING_POINT)
-        self.scene.addItem(dot)
+        self._scene.addItem(dot)
         self._items.append(dot)
 
     def _draw_power_curve(self, defined: DefinedLimit) -> None:
@@ -825,7 +825,7 @@ class OverlayRenderer:
         `position(br, pad)` is the label's top-left corner, given its bounding rectangle and the gap to keep from the
         limit (image pixels)."""
         pad = self._font_px() * 0.3
-        self.graph_labels.draw(LabelSpec(
+        self._graph_labels.draw(LabelSpec(
                 text=text,
                 color=LIMIT_COLOR,
                 place=lambda br: position(br, pad),

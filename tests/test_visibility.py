@@ -208,14 +208,14 @@ seen = []  # what the graph showed (numbers, voltage line) at each redraw while 
 
 class FakePanel:
     def __init__(self, model, on_change, on_ok, on_cancel):
-        self.model, self.on_change, self.on_ok, self.on_cancel = model, on_change, on_ok, on_cancel
+        self._model, self.on_change, self.on_ok, self.on_cancel = model, on_change, on_ok, on_cancel
         self.dismissed = False
 
     def dismiss(self):
         self.dismissed = True
 
     def click(self, key, shown):
-        self.model.set_leaf(key, shown)
+        self._model.set_leaf(key, shown)
         self.on_change()  # (a click on the box: the graph shows it at once)
 
 
@@ -336,18 +336,18 @@ check(axes_keys == {KEY_AXIS_LINES, KEY_AXIS_NUMBERS, KEY_AXIS_LABELS}, "axes se
 check(VisibilityModel(full, Section.DC).states == VisibilityModel(full).states, "the states are all there either way")
 h = make(full)
 h.mode.edit_visibility(section=Section.DC, near=(30, 40))
-check(panels[-1].model.tree.text == STR.LINE_DC and panels[-1].near == (30, 40), "opened for DC near the click")
+check(panels[-1]._model.tree.text == STR.LINE_DC and panels[-1].near == (30, 40), "opened for DC near the click")
 panels[-1].click(KEY_LOAD_LINE, False)
 check(not h.doc.load_line.line_visible and h.doc.axes.lines_visible, "live, and only what was clicked")
 panels[-1].on_cancel()
 check(h.doc.load_line.line_visible, "Cancel puts it back")
 h.mode.edit_visibility()
-check(panels[-1].near is None and panels[-1].model.tree.text == STR.VIS_ALL, "from the menu: all, no position")
+check(panels[-1].near is None and panels[-1]._model.tree.text == STR.VIS_ALL, "from the menu: all, no position")
 panels[-1].on_cancel()
 entry = h.mode._visibility_entry(section=Section.AXES, global_pos=(7, 8))
 check(entry.text == STR.VISIBILITY_MENU, "the menu item")
 entry.slot()
-check(panels[-1].near == (7, 8) and panels[-1].model.tree.text == STR.AXES_MENU, "the item opens the axes group")
+check(panels[-1].near == (7, 8) and panels[-1]._model.tree.text == STR.AXES_MENU, "the item opens the axes group")
 panels[-1].on_cancel()
 
 check.finish()

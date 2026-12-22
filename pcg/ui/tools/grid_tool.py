@@ -601,7 +601,7 @@ class AdjustingSession(GridTanSession):
 class GridTool:
     """The grid tangents of the open graph's load lines: marking, adding, moving, editing and removing them.
 
-    There is one per `GraphMode`, so one per opened graph: `MainWindow.set_mode(ModeId.GRAPH)` makes a new mode, and
+    There is one per `GraphMode`, so one per opened graph: `MainWindow._set_mode(ModeId.GRAPH)` makes a new mode, and
     with it a new tool, each time a graph is imported or opened in a window, and the tool is dropped when that window
     opens another graph, closes its file or closes. During that time it runs any number of sessions, one at a time,
     each a `GridTanSession` object that exists only while it runs (`session` is None between them) and that knows

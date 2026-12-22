@@ -62,8 +62,8 @@ def make_host(mode_id=S.GRAPH, axes=cal, **doc_kw):
     h.redraw_overlays = lambda: setattr(h, "redraws", h.redraws + 1)
     h.image = None if mode_id == S.EMPTY else FakeImage(450, 450)
     h.save = lambda: None
-    h.set_mode = lambda st: (h.mode.leave(), setattr(h, "mode", mode_for(st, h)))
-    h.set_modified = lambda m: setattr(h.doc, "modified", m)
+    h._set_mode = lambda st: (h.mode.leave(), setattr(h, "mode", mode_for(st, h)))
+    h._set_modified = lambda m: setattr(h.doc, "modified", m)
 
     def commit(message=None):
         h.doc.modified = True

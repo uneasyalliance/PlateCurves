@@ -115,8 +115,8 @@ class GraphLabels:
     label."""
 
     def __init__(self, scene: QGraphicsScene, host: MainWindow) -> None:
-        self.scene = scene
-        self.host = host  # for the commands: the document, commit, and the parent of the text popup
+        self._scene = scene
+        self._host = host  # for the commands: the document, commit, and the parent of the text popup
         self._image: QImage | None = None  # the image being drawn on (set by clear)
         self._drawn: list[DrawnLabel] = []  # in the order drawn: the last is on top
 
@@ -125,7 +125,7 @@ class GraphLabels:
         """Take the labels out of the scene. `image` is the one that will be drawn on next, if any."""
         for drawn in self._drawn:
             if drawn.item.scene() is not None:
-                self.scene.removeItem(drawn.item)
+                self._scene.removeItem(drawn.item)
         self._drawn.clear()
         self._image = image
 
@@ -136,7 +136,7 @@ class GraphLabels:
         """Add a label's text at its default place moved by its offset, with its background. Labels are not clipped
         to the axes rectangle. One that is not turned is kept on the image."""
         item = text_item(
-                scene=self.scene,
+                scene=self._scene,
                 text=label.text,
                 color=label.color,
                 pixel_size=label_height(self._image))
@@ -207,8 +207,8 @@ class GraphLabels:
         settings = label.settings
         free = label.free
         if free is not None:
-            entries.append(MenuEntry(STR.LABEL_EDIT_TEXT, lambda: self.edit_text(free)))
-            entries.append(MenuEntry(STR.LABEL_REMOVE, lambda: self.delete(free)))
+            entries.append(MenuEntry(STR.LABEL_EDIT_TEXT, lambda: self._edit_text(free)))
+            entries.append(MenuEntry(STR.LABEL_REMOVE, lambda: self._delete(free)))
         entries.append(
                 MenuEntry(
                         STR.LABEL_BACKGROUND,
@@ -217,7 +217,7 @@ class GraphLabels:
         entries.append(
                 MenuEntry(
                         STR.LABEL_BORDER,
-                        lambda: self.toggle_border(settings),
+                        lambda: self._toggle_border(settings),
                         checked=settings.border))
         return entries
 
@@ -225,12 +225,12 @@ class GraphLabels:
         """One background choice for one label, checked if it is the current one."""
         return MenuEntry(
                 STR.background_name(value=background.value, capital=True),
-                lambda: self.set_background(settings=settings, background=background),
+                lambda: self._set_background(settings=settings, background=background),
                 checked=background is settings.background)
 
     def add_entry(self, at: ImagePoint) -> MenuEntry:
         """The item "Add label here..." for this place on the image."""
-        return MenuEntry(STR.LABEL_ADD, lambda: self.add(at))
+        return MenuEntry(STR.LABEL_ADD, lambda: self._add(at))
 
     def all_backgrounds_entry(self) -> MenuEntry:
         """The item with the submenu that gives every label the same background."""
@@ -242,12 +242,12 @@ class GraphLabels:
     def _all_background_entry(self, background: Background) -> MenuEntry:
         return MenuEntry(
                 STR.background_name(value=background.value, capital=True),
-                lambda: self.set_all_backgrounds(background))
+                lambda: self._set_all_backgrounds(background))
 
     # ---- commands
-    def add(self, at: ImagePoint) -> None:
+    def _add(self, at: ImagePoint) -> None:
         """Add a label of the user's own, starting at this place on the image (the text is asked for)."""
-        host = self.host
+        host = self._host
         if host.doc.axes is None or not host.mode.can_edit_labels():
             return
 
@@ -258,9 +258,9 @@ class GraphLabels:
         host.doc.free_labels.append(FreeLabel(text=text, x_px=at.x, y_px=at.y))
         host.commit()
 
-    def edit_text(self, label: FreeLabel) -> None:
+    def _edit_text(self, label: FreeLabel) -> None:
         """Change the text of one of the user's own labels."""
-        host = self.host
+        host = self._host
         text = ask_text(
                 parent=host,
                 title=STR.LABEL_NAME_FREE,
@@ -272,31 +272,31 @@ class GraphLabels:
         label.text = text
         host.commit()
 
-    def delete(self, label: FreeLabel) -> None:
+    def _delete(self, label: FreeLabel) -> None:
         """Remove one of the user's own labels."""
-        host = self.host
+        host = self._host
         if label not in host.doc.free_labels:
             return
 
         host.doc.free_labels.remove(label)
         host.commit()
 
-    def set_background(self, settings: LabelSettings, background: Background) -> None:
+    def _set_background(self, settings: LabelSettings, background: Background) -> None:
         """Choose the background of one label."""
         if settings.background is background:
             return
 
         settings.background = background
-        self.host.commit()
+        self._host.commit()
 
-    def toggle_border(self, settings: LabelSettings) -> None:
+    def _toggle_border(self, settings: LabelSettings) -> None:
         """Turn the border of one label on or off."""
         settings.border = not settings.border
-        self.host.commit()
+        self._host.commit()
 
-    def set_all_backgrounds(self, background: Background) -> None:
+    def _set_all_backgrounds(self, background: Background) -> None:
         """Give every label the same background."""
-        host = self.host
+        host = self._host
         if host.doc.axes is None:
             return
 
