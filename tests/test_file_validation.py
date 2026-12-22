@@ -71,7 +71,7 @@ for kind in (T, G):  # round trip, and the ways a file can be wrong
     assert validate_document(data, kind) == [], kind.key
     r = Document.from_dict(data, kind, "/a/b" + kind.ext)
     assert r.axes == hidden_axes and r.axes.lines_visible is False and r.axes.y_title_adjustment == LabelAdjustment()
-    assert (POWER.visible(r), POWER.value(r)) == (False, 2.0)
+    assert (r.limits["power"].visibility.value, POWER.value(r)) == ("hidden", 2.0)
     assert r.load_line == LoadLine.constant_current(current_mA=3.0)  # both kinds hold the load line
     bad = dict(data, axes=dict(data["axes"], lines_visible="yes"))
     field = STR.FILE_AXES_FIELD.format(key="lines_visible")

@@ -49,27 +49,18 @@ assert [limit.description for limit in ELECTRICAL_LIMITS] == [
 
 doc = Document()
 for limit in ELECTRICAL_LIMITS:
-    assert limit.value(doc) is None and limit.visible(doc)
+    assert limit.value(doc) is None
     limit.define(doc, 5.0)
-    limit.toggle_visible(doc)
-    assert limit.value(doc) == 5.0 and not limit.visible(doc)
+    assert limit.value(doc) == 5.0 and doc.limits[limit.key].visibility is LabeledElementVisibility.SHOWN
+    doc.limits[limit.key] = DefinedLimit(value=5.0, visibility=LabeledElementVisibility.HIDDEN)
     limit.define(doc, 7.0)  # replaces the value and shows the limit again
-    assert limit.value(doc) == 7.0 and limit.visible(doc)
-    limit.toggle_visible(doc)
+    assert limit.value(doc) == 7.0 and doc.limits[limit.key].visibility is LabeledElementVisibility.SHOWN
     limit.remove(doc)
-    assert limit.value(doc) is None and limit.visible(doc) and limit.key not in doc.limits
-    limit.toggle_visible(doc)  # nothing to hide
-    assert limit.key not in doc.limits
-# the three visibility states: hiding hides the label too, showing brings both back; a moved label stays put
+    assert limit.value(doc) is None and limit.key not in doc.limits
+# redefining a hidden limit shows it, and keeps the moved label's adjustment
 moved = LabelAdjustment(offset=ImageVector(5.0, -3.0), background=Background.OPAQUE)
-doc.limits["power"] = DefinedLimit(value=2.0, visibility=LabeledElementVisibility.LABEL_HIDDEN, label_adjustment=moved)
-assert POWER.visible(doc) and POWER.visibility(doc) is LabeledElementVisibility.LABEL_HIDDEN
-POWER.toggle_visible(doc)
-assert not POWER.visible(doc) and doc.limits["power"] == DefinedLimit(value=2.0, visibility=LabeledElementVisibility.HIDDEN, label_adjustment=moved)
-POWER.toggle_visible(doc)
-assert doc.limits["power"] == DefinedLimit(value=2.0, visibility=LabeledElementVisibility.SHOWN, label_adjustment=moved)
 doc.limits["power"] = DefinedLimit(value=2.0, visibility=LabeledElementVisibility.HIDDEN, label_adjustment=moved)
-POWER.define(doc, 3.0)  # redefining shows it, and keeps the moved label's adjustment
+POWER.define(doc, 3.0)
 assert doc.limits["power"] == DefinedLimit(value=3.0, visibility=LabeledElementVisibility.SHOWN, label_adjustment=moved)
 print("table: ok")
 

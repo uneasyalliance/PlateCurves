@@ -463,9 +463,9 @@ assert (VOLTAGE.value(win.doc), CURRENT.value(win.doc), POWER.value(win.doc)) ==
 assert len(win.scene.items()) > items_before + 3  # a clipped line (and a label) for each
 items = graph_items(win)
 assert items[STR.LIMITS_EDIT].isEnabled()
-CURRENT.toggle_visible(win.doc)  # (hidden from the popup: there is no menu item for it)
+# (hidden from the popup: there is no menu item for it)
+win.doc.limits["current"] = replace(win.doc.limits["current"], visibility=LabeledElementVisibility.HIDDEN)
 win.redraw_overlays()
-assert not CURRENT.visible(win.doc)
 win._show_context_menu(far_pos)
 assert menu_states[-1] == general_states(win), (menu_states[-1], general_states(win))
 win.remove_limit(CURRENT)
@@ -505,7 +505,7 @@ assert VOLTAGE.defined(win.doc).label_adjustment.background is Background.OPAQUE
 defined = win.doc.limits["voltage"]  # hide the label (the popup does this): the line stays
 win.doc.limits["voltage"] = replace(defined, visibility=LabeledElementVisibility.LABEL_HIDDEN)
 win.redraw_overlays()
-assert STR.LIMIT_TAG_VOLTAGE.format(volts=STR.volts(150)) not in label_texts(win) and VOLTAGE.visible(win.doc)
+assert STR.LIMIT_TAG_VOLTAGE.format(volts=STR.volts(150)) not in label_texts(win)
 ax = win.doc.axes
 line_x, line_y = ax.to_image(DataPoint(x=150.0, y=(ax.y0_mA + ax.y1_mA) / 2))
 on_line = global_of(win, line_x, line_y)

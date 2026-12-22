@@ -34,7 +34,7 @@ from pcg.core.aliases import DataPoint, ImagePoint, ViewportPoint
 from pcg import strings as STR
 from pcg.core.axis_calibration import AXIS_POINT_NAMES, AxisCalibration as AC, AxisPoint
 from pcg.core.constants import DEFAULT_GRID_CURRENT_V
-from pcg.core.display import Background
+from pcg.core.display import Background, LabeledElementVisibility
 from pcg.core.document import Document
 from pcg.core.electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE
 from pcg.core.load_line_model import GridTangent, LoadLine
@@ -397,7 +397,8 @@ assert texts(h.mode.context_menu_entries(on_current)) == [limit_text("remove", "
 h.mode.context_menu_entries(on_voltage)[0].slot()
 assert VOLTAGE.value(h.doc) is None and h.committed[-1] == "Max plate voltage line removed."
 VOLTAGE.define(h.doc, 200.0)
-VOLTAGE.toggle_visible(h.doc)  # a hidden line isn't there to click
+# a hidden line isn't there to click
+h.doc.limits["voltage"] = replace(h.doc.limits["voltage"], visibility=LabeledElementVisibility.HIDDEN)
 assert texts(h.mode.context_menu_entries(on_voltage))[0] == STR.VISIBILITY_MENU
 # the load line wins over a limit line under the same pointer
 h = labeled(load_line=LoadLine.constant_current(current_mA=50.0), limits=limits(voltage=200.0))
@@ -513,7 +514,7 @@ def edit(reply, mode_id=S.GRAPH, anyway=True, grid_current=None, **kw):
 
 
 h, shown, asked = edit([12.5, None, None])
-assert POWER.value(h.doc) == 12.5 and POWER.visible(h.doc) and VOLTAGE.value(h.doc) is None
+assert POWER.value(h.doc) == 12.5 and h.doc.limits["power"].visibility.element_shown() and VOLTAGE.value(h.doc) is None
 assert h.committed == [STR.LIMIT_MSG_SET.format(description="Max plate dissipation curve", value=STR.watts(12.5))]
 GRID_FIELD = (STR.GRID_CURRENT_FIELD.format(unit=STR.UNIT_VOLT), "")
 assert shown[0]["title"] == STR.LIMITS_TITLE
@@ -531,8 +532,8 @@ h, shown, asked = edit(
     [2.0, 250.0, None], limits=limits(power=2.0, voltage=100.0, current=10.0, hidden=("power", "voltage")))
 assert shown[0]["fields"] == [
     (POWER.field_label, "2"), (VOLTAGE.field_label, "100"), (CURRENT.field_label, "10"), GRID_FIELD]
-assert POWER.value(h.doc) == 2.0 and not POWER.visible(h.doc), "unchanged: untouched"
-assert VOLTAGE.value(h.doc) == 250.0 and VOLTAGE.visible(h.doc) and CURRENT.value(h.doc) is None
+assert POWER.value(h.doc) == 2.0 and not h.doc.limits["power"].visibility.element_shown(), "unchanged: untouched"
+assert VOLTAGE.value(h.doc) == 250.0 and h.doc.limits["voltage"].visibility.element_shown() and CURRENT.value(h.doc) is None
 assert h.committed == [" ".join([
     STR.LIMIT_MSG_SET.format(description="Max plate voltage line", value=STR.volts(250)),
     STR.LIMIT_MSG_REMOVED.format(description="Max plate current line")])], h.committed
@@ -590,9 +591,9 @@ assert h4.committed == [" ".join([
     STR.LIMIT_MSG_SET.format(description="Max plate voltage line", value=STR.volts(150))])], h4.committed
 
 h = make_host(S.GRAPH, limits=limits(power=2.0, voltage=100.0))
-VOLTAGE.toggle_visible(h.doc)
+h.doc.limits["voltage"] = replace(h.doc.limits["voltage"], visibility=LabeledElementVisibility.HIDDEN)
 h.mode.remove_limit(VOLTAGE)
-assert VOLTAGE.value(h.doc) is None and VOLTAGE.visible(h.doc) and h.committed[-1] == "Max plate voltage line removed."
+assert VOLTAGE.value(h.doc) is None and h.committed[-1] == "Max plate voltage line removed."
 h.mode.remove_limit(CURRENT)  # not defined: nothing
 assert len(h.committed) == 1
 h = make_host(S.GRAPH)  # (axes that are already defined are not defined again)

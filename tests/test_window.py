@@ -452,7 +452,7 @@ w.edit_limits()
 assert POWER.value(w.doc) == 12.5 and w.f.status[-1] == STR.LIMIT_MSG_SET.format(
         description="Max plate dissipation curve", value=STR.watts(12.5))
 w.remove_limit(POWER)
-assert POWER.value(w.doc) is None and POWER.visible(w.doc)
+assert POWER.value(w.doc) is None
 w = make_window(S.GRAPH)  # the same commands with a load line present
 answers[0] = [None, 150.0, None, None]
 w.edit_limits()

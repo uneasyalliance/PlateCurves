@@ -24,7 +24,7 @@ alike. No Qt in here."""
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from .. import strings as STR
@@ -115,19 +115,6 @@ class ElectricalLimit:
 
         return defined.value
 
-    # TODO why is an undefined limit SHOWN?
-    def visibility(self, doc: Document) -> LabeledElementVisibility:
-        """How the limit is shown (SHOWN for one that is not defined)."""
-        defined = self.defined(doc)
-        if defined is None:
-            return LabeledElementVisibility.SHOWN
-
-        return defined.visibility
-
-    def visible(self, doc: Document) -> bool:
-        """True unless the limit is hidden (also true for one that is not defined)."""
-        return self.visibility(doc).element_shown()
-
     def define(self, doc: Document, value: float) -> None:
         """Set the value (replacing any earlier one) and show the limit. A label that was moved stays
         where it was put (relative to its new default position)."""
@@ -137,19 +124,6 @@ class ElectricalLimit:
 
     def remove(self, doc: Document) -> None:
         doc.limits.pop(self.key, None)
-
-    def toggle_visible(self, doc: Document) -> None:
-        """Hide a limit that is shown (with its label), or show one that is hidden (with its label)."""
-        defined = self.defined(doc)
-        if defined is None:
-            return
-
-        if defined.visibility.element_shown():
-            shown = LabeledElementVisibility.HIDDEN
-        else:
-            shown = LabeledElementVisibility.SHOWN
-
-        doc.limits[self.key] = replace(defined, visibility=shown)
 
     def to_dict(self, defined: DefinedLimit) -> JsonDict:
         return {

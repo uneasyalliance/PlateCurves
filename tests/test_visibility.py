@@ -35,7 +35,7 @@ from pcg import strings as STR
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.display import LabeledElementVisibility
 from pcg.core.document import Document
-from pcg.core.electrical_limits import CURRENT, POWER, VOLTAGE
+from pcg.core.electrical_limits import POWER
 from pcg.core.file_validation import validate_document
 from pcg.core.filekinds import GRAPH_FILE
 from pcg.core.load_line_model import GridTangent, LoadLine
@@ -79,17 +79,17 @@ model.set_leaf(power_line, False)
 check(not model.displayed(power_label) and not model.enabled(power_label), "no line, no label: grayed out, unchecked")
 check(model.states[power_label] is True, "but the label's own setting is kept")
 model.apply(doc)
-check(POWER.visibility(doc) is LabeledElementVisibility.HIDDEN, "hidden")
+check(doc.limits["power"].visibility is LabeledElementVisibility.HIDDEN, "hidden")
 model.set_leaf(power_line, True)
 model.set_leaf(power_label, False)
 check(model.check(model.tree.children[1]) is Check.PARTIAL, "the group of limits is partly checked")
 model.apply(doc)
-check(POWER.visibility(doc) is LabeledElementVisibility.LABEL_HIDDEN, "the line alone")
+check(doc.limits["power"].visibility is LabeledElementVisibility.LABEL_HIDDEN, "the line alone")
 check(VisibilityModel(doc).states[power_label] is False and VisibilityModel(doc).states[power_line] is True,
       "read back from the document")
 model.set_leaf(power_label, True)
 model.apply(doc)
-check(POWER.visibility(doc) is LabeledElementVisibility.SHOWN, "both")
+check(doc.limits["power"].visibility is LabeledElementVisibility.SHOWN, "both")
 check(VisibilityModel(replace(doc, limits=limits(power=5.0, hidden=("power",)))).states[power_label] is True,
       "a hidden limit's label comes back with it (the document has no separate setting)")
 
@@ -111,7 +111,7 @@ check(model.check(model.tree) is Check.PARTIAL and model.check(model.tree.childr
 model.apply(doc)
 axes = doc.axes
 check((axes.lines_visible, axes.numbers_visible, axes.titles_visible) == (True, False, False), "axes written")
-check(all(not limit.visible(doc) for limit in (POWER, VOLTAGE, CURRENT)), "limits written")
+check(all(not doc.limits[key].visibility.element_shown() for key in ("power", "voltage", "current")), "limits written")
 line = doc.load_line
 check((line.line_visible, line.operating_point_visible, line.grid_tangents_visible,
         line.interpolated_tangent_visible) == (
@@ -232,7 +232,7 @@ def make(doc_):
 
     def redraw():
         h.redraws += 1
-        seen.append((h.doc.axes.numbers_visible, VOLTAGE.visible(h.doc)))
+        seen.append((h.doc.axes.numbers_visible, h.doc.limits["voltage"].visibility.element_shown()))
 
     h.redraw_overlays = redraw
     h.update_menus = lambda: setattr(h, "menu_updates", h.menu_updates + 1)
@@ -278,7 +278,7 @@ p.click(KEY_AXIS_NUMBERS, False)
 p.click(Key(Part.LIMIT_LINE, "voltage"), False)
 check(seen[-2:] == [(False, True), (False, False)], f"live: each click redrew the graph: {seen[-2:]}")
 p.on_ok()
-check(h.committed == [None] and not h.doc.axes.numbers_visible and not VOLTAGE.visible(h.doc),
+check(h.committed == [None] and not h.doc.axes.numbers_visible and not h.doc.limits["voltage"].visibility.element_shown(),
       "OK: one edit, no message")
 check(p.dismissed and h.focused == 1 and h.mode.activity() is Activity.IDLE, "closed, the view has the keyboard")
 

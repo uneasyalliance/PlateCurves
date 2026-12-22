@@ -76,10 +76,8 @@ class Document:
         axes = self.axes
         return axes is not None and not (axes.lines_visible or axes.numbers_visible or axes.titles_visible)
 
-    # TODO the docstring/name/code do not agree: nothing in the code
-    # mentions background, but perhaps that's implicit
     def label_adjustments(self) -> list[LabelAdjustment]:
-        """Those of all the labels with a background (the axis tick values have none), shown or not."""
+        """The adjustments of all the labels the user can change, shown or not (the axis tick values have none)."""
         found = []
         if self.axes is not None:
             found += [self.axes.x_title_adjustment, self.axes.y_title_adjustment]
