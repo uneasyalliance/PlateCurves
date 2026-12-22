@@ -799,33 +799,24 @@ class GraphMode(EmptyMode):
 
         return entries
 
-    def _dc_grid_entries(self, here: ViewportPoint) -> list[MenuEntry]:
-        """Right-click items for the DC load line's grid tangents: mark them (only if there are none, as marking
-        replaces points; it starts at the click) and add one."""
-        line = self.host.doc.load_line
+    def _grid_entries(self, here: ViewportPoint, kind: LineKind) -> list[MenuEntry]:
+        """Right-click items for the grid tangents of this kind of load line: mark them (only if there are none, as
+        marking replaces points; it starts at the click) and add one."""
+        line = self.grid_tool.line_of(kind)
+        name = STR.LINE_KIND_DC if kind is LineKind.DC else STR.LINE_KIND_AC
         entries: list[MenuEntry] = []
-        if line is None or not line.grid_tangents:
+        if line is None or not line.tangents():
             entries.append(
                     MenuEntry(
-                            STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_DC),
-                            lambda: self.mark_grid_tangents_at(here)))
+                            STR.MENU_GRID_MARK.format(kind=name),
+                            lambda: self.mark_grid_tangents_at(here=here, kind=kind)))
         entries.append(
-                MenuEntry(STR.MENU_GRID_ADD.format(kind=STR.LINE_KIND_DC), lambda: self.grid_tool.start_add(here)))
+                MenuEntry(STR.MENU_GRID_ADD.format(kind=name), lambda: self.grid_tool.start_add(here=here, kind=kind)))
         return entries
 
     def _ac_line_entries(self, here: ViewportPoint) -> list[MenuEntry]:
-        """Right-click items for an AC load line that is there: mark (only if it has none) or add its grid tangents, and
-        remove it."""
-        entries: list[MenuEntry] = []
-        if not self.load_lines.ac_tangents():
-            entries.append(
-                    MenuEntry(
-                            STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_AC),
-                            lambda: self.mark_ac_grid_tangents_at(here)))
-        entries.append(
-                MenuEntry(
-                        STR.MENU_GRID_ADD.format(kind=STR.LINE_KIND_AC),
-                        lambda: self.grid_tool.start_add(here=here, kind=LineKind.AC)))
+        """Right-click items for an AC load line that is there: those of its grid tangents, and remove it."""
+        entries = self._grid_entries(here=here, kind=LineKind.AC)
         entries.append(MenuEntry(STR.MENU_REMOVE_LINE.format(line=STR.LINE_AC), self.remove_ac_load_line))
         return entries
 
@@ -845,7 +836,7 @@ class GraphMode(EmptyMode):
                             self.set_operating_point_by_parameters,
                             enabled=operating_params.may_be_defined(self.host.doc.load_line)))
             entries.append(MenuEntry(STR.MENU_OPERATING_REMOVE, self.remove_operating_point))
-        entries += self._dc_grid_entries(here)
+        entries += self._grid_entries(here=here, kind=LineKind.DC)
         entries.append(
                 MenuEntry(
                         STR.MENU_REMOVE_LINE.format(line=STR.LINE_DC),
@@ -879,7 +870,7 @@ class GraphMode(EmptyMode):
         line = self.host.doc.load_line
         assert line is not None  # RI#9: on the operating point, or where both lines are: there is a load line
 
-        dc = self._dc_grid_entries(here)
+        dc = self._grid_entries(here=here, kind=LineKind.DC)
         if not self.load_lines.operating_locked():
             dc.append(MenuEntry(STR.MENU_REMOVE_LINE.format(line=STR.LINE_DC), self.clear_load_line))
 
@@ -908,19 +899,14 @@ class GraphMode(EmptyMode):
         if self.allowed_operations().load_line_commands:
             self.grid_tool.start_marking(kind=LineKind.AC)
 
-    def mark_ac_grid_tangents_at(self, here: ViewportPoint) -> None:
-        """Mark AC grid tangents... chosen from the right-click menu: the first pin starts where the click was."""
-        if self.allowed_operations().load_line_commands:
-            self.grid_tool.start_marking(here=here, kind=LineKind.AC)
-
     def remove_ac_grid_tangents(self) -> None:
         if self.allowed_operations().load_line_commands:
             self.load_lines.remove_grid_tangents(kind=LineKind.AC)
 
-    def mark_grid_tangents_at(self, here: ViewportPoint) -> None:
+    def mark_grid_tangents_at(self, here: ViewportPoint, kind: LineKind) -> None:
         """Mark grid tangents... chosen from the right-click menu: the first pin starts where the click was."""
         if self.allowed_operations().load_line_commands:
-            self.grid_tool.start_marking(here=here)
+            self.grid_tool.start_marking(here=here, kind=kind)
 
     def finish_marking_grid(self) -> None:
         self.grid_tool.finish()
