@@ -733,9 +733,13 @@ class GridTool:
         else:
             session.center = clicked
             session.moved = True  # (the user chose the place)
+        self._open_session()
+
+    def _open_session(self) -> None:
+        """What every start does once `session` is set: clicks place the pin, the panel shows, the screen is redrawn."""
         self.host.view.set_picking(on=True, arrow_cursor=True)
         self._show_panel()
-        session.refresh_done()
+        self._current.refresh_done()
         self.host.redraw_overlays()
         self.host.update_menus()
 
@@ -1018,11 +1022,14 @@ class GridTool:
         self._current.restore()
 
     def end_session(self) -> None:
-        self.session = None
+        self._close_session()
+        self.host.update_menus()
+
+    def _close_session(self) -> None:
+        self.session = None  # (RI#11: nothing of the session is left, the line it worked on included)
         self.host.view.set_picking(on=False)
         if self.panel is not None:
             self.panel.hide_panel()
-        self.host.update_menus()
 
     def reset(self) -> None:
         """Drop a session without touching the scene (called before the scene is cleared and when the mode is
@@ -1031,10 +1038,7 @@ class GridTool:
             return
 
         self._restore()
-        self.session = None  # (RI#11: nothing of the session is left, the line it worked on included)
-        self.host.view.set_picking(on=False)
-        if self.panel is not None:
-            self.panel.hide_panel()
+        self._close_session()
 
     def handle_escape(self) -> bool:
         """Esc in the session that runs (marking steps back one level at a time, the others cancel). False if none
@@ -1071,10 +1075,7 @@ class GridTool:
         axes = self.host.doc.axes
         if axes is not None:
             session.theta = gauge_math.theta_of(axes=axes, slope_ma_per_v=tangent.slope_mA_per_V)
-        self.host.view.set_picking(on=True, arrow_cursor=True)
-        self._show_panel()
-        self.host.redraw_overlays()
-        self.host.update_menus()
+        self._open_session()
 
     def edit_voltage(self, tangent: GridTangent, kind: LineKind = LineKind.DC) -> None:
         """Edit the grid voltage of this tangent: the popup starts with the voltage it has. Any number is accepted;
@@ -1136,8 +1137,5 @@ class GridTool:
             return
 
         self.session = AddingSession(tool=self, target=line, center=plate_V)
-        self.host.view.set_picking(on=True, arrow_cursor=True)
-        self._show_panel()
-        self.host.redraw_overlays()
-        self.host.update_menus()
+        self._open_session()
 
