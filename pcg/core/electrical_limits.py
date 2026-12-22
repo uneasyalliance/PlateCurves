@@ -115,6 +115,7 @@ class ElectricalLimit:
 
         return defined.value
 
+    # TODO why is an undefined limit SHOWN?
     def visibility(self, doc: Document) -> LabeledElementVisibility:
         """How the limit is shown (SHOWN for one that is not defined)."""
         defined = self.defined(doc)
@@ -177,6 +178,7 @@ POWER = ElectricalLimit(
         file_key="max_power",
         value_key="value_W",
         off_graph=_power_off_graph)
+
 VOLTAGE = ElectricalLimit(
         key="voltage",
         name=STR.LIMIT_VOLTAGE_NAME,
@@ -189,6 +191,7 @@ VOLTAGE = ElectricalLimit(
                 low=lambda a: a.data_rect().left,
                 high=lambda a: a.data_rect().right,
                 unit=STR.UNIT_VOLT))
+
 CURRENT = ElectricalLimit(
         key="current",
         name=STR.LIMIT_CURRENT_NAME,
