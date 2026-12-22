@@ -71,34 +71,26 @@ def _box_text(value: float | None) -> str:
     return STR.exact(value)
 
 
+def _separated(groups: Sequence[Sequence[MenuEntry | None]]) -> list[MenuEntry | None]:
+    """The menu items of these groups, with a separator between one group and the next; an empty group is left out."""
+    entries: list[MenuEntry | None] = []
+    for group in groups:
+        if group:
+            if entries:
+                entries.append(None)
+            entries.extend(group)
+
+    return entries
+
+
 @dataclass(frozen=True)
 class MenuState:
     """The menu bar for a mode: `menus` are the top-level menus present, in order ("file", "graph",
-    "load_line", "view", "help"); the other fields say which items are enabled. (The contents of the
-    Graph menu come from `graph_menu_entries()`.)"""
+    "load_line", "view", "help"); the other fields say what is enabled in the File menu and the Graph menu. (The
+    contents of the Graph and Load Line menus come from `graph_menu_entries()` and `load_line_menu_entries()`.)"""
 
     menus: tuple
-    can_draw: bool = False  # Load Line > Draw DC Load Line is enabled (shown while there is no DC load line)
-    has_load_line: bool = False  # the DC load line is there: Remove DC load line is shown, not Draw
-    clear_load_line: bool = False  # Load Line > Remove DC load line is enabled
-    select_operating_point: bool = False  # Load Line > Select operating point
-    set_operating_by_parameters: bool = False  # Load Line > Set operating point by parameters (2+ grid tangents)
-    set_operating_max_swing: bool = False  # Load Line > Set operating point for maximum swing (grid tangents give it)
-    set_distortion_level: bool = False  # Load Line > Distortion test level... (the distortion can be estimated)
-    remove_operating_point: bool = False
-    set_ac_load: bool = False  # Load Line > AC load line... is enabled (shown while there is no AC load line)
-    has_ac_load: bool = False  # the AC load line is there: Remove AC load line is shown, not AC load line...
-    remove_ac_load: bool = False  # Load Line > Remove AC load line is enabled
-    mark_grid: bool = False  # Load Line > Mark DC grid tangents... is enabled (shown while there are none)
-    has_grid_tangents: bool = False  # the DC load line has grid tangents: Remove is shown, not Mark
-    remove_grid_tangents: bool = False  # Load Line > Remove DC grid tangents is enabled
-    mark_ac_grid: bool = False  # Load Line > Mark AC grid tangents... is enabled (shown while there are none)
-    has_ac_grid_tangents: bool = False  # the AC load line has grid tangents: Remove is shown, not Mark
-    remove_ac_grid_tangents: bool = False  # Load Line > Remove AC grid tangents is enabled
-    done_grid: bool = False  # Done marking is enabled (there are enough points) ...
-    cancel_grid: bool = False  # ... Cancel marking is (always, while marking)
-    marking_grid: bool = False  # ... replaced by Done marking grid tangents while they are marked
-    busy: bool = False  # a grid session runs: only View, Help, Done / Cancel and Quit work
+    busy: bool = False  # a tool runs: only View, Help, its own Load Line items and Quit work
     close: bool = False  # File > Close
 
 
@@ -215,6 +207,10 @@ class EmptyMode:
         list, with `add_label` (Add label here...) above the label backgrounds."""
         return []
 
+    def load_line_menu_entries(self) -> list[MenuEntry | None]:
+        """The items of the Load Line menu (MenuEntry, None for a separator)."""
+        return []
+
     def context_menu_entries(self, global_pos: GlobalPoint) -> list[MenuEntry | None]:
         """The right-click menu as a list of MenuEntry, with None for a separator."""
         return []
@@ -230,57 +226,6 @@ class EmptyMode:
         pass
 
     def remove_limit(self, limit: ElectricalLimit) -> None:
-        pass
-
-    def draw_resistor_load_line(self) -> None:
-        pass
-
-    def draw_resistor_cathode_load_line(self) -> None:
-        pass
-
-    def draw_constant_current_load_line(self) -> None:
-        pass
-
-    def clear_load_line(self) -> None:
-        pass
-
-    def select_operating_point(self) -> None:
-        pass
-
-    def set_operating_point_by_parameters(self) -> None:
-        pass
-
-    def set_operating_point_for_maximum_swing(self) -> None:
-        pass
-
-    def set_distortion_level(self) -> None:
-        pass
-
-    def remove_operating_point(self) -> None:
-        pass
-
-    def set_ac_load_line(self) -> None:
-        pass
-
-    def remove_ac_load_line(self) -> None:
-        pass
-
-    def remove_grid_tangents(self) -> None:
-        pass
-
-    def mark_grid_tangents(self) -> None:
-        pass
-
-    def mark_ac_grid_tangents(self) -> None:
-        pass
-
-    def remove_ac_grid_tangents(self) -> None:
-        pass
-
-    def finish_marking_grid(self) -> None:
-        pass
-
-    def cancel_marking_grid(self) -> None:
         pass
 
 
@@ -325,11 +270,9 @@ class GraphMode(EmptyMode):
         return allowed_operations(doc=self.host.doc, image_open=self.host.image is not None, activity=self.activity())
 
     def menu_state(self) -> MenuState:
-        d = self.host.doc
-        line = d.load_line
         can = self.allowed_operations()
         busy = self.activity() is not Activity.IDLE
-        if d.axes is None:  # (the Load Line menu appears once there are axes to draw on)
+        if self.host.doc.axes is None:  # (the Load Line menu appears once there are axes to draw on)
             return MenuState(
                     menus=("file",
                            "graph",
@@ -338,42 +281,12 @@ class GraphMode(EmptyMode):
                     busy=busy,
                     close=can.close)
 
-        shown = line is not None and line.is_visible(d.axes)
-        commands = can.load_line_commands
-        tangents = line is not None and bool(line.grid_tangents)
-        has_ac = line is not None and line.ac_load is not None
-        ac_tangents = self.load_lines.ac_tangents()
-        chosen = self.load_lines.operating_chosen()  # (the operating point of a line with Rk is calculated)
-        locked = self.load_lines.operating_locked()  # (an AC load line goes through it)
         return MenuState(
                 menus=("file",
                        "graph",
                        "load_line",
                        "view",
                        "help"),
-                can_draw=can.draw_load_line,
-                has_load_line=line is not None,
-                clear_load_line=commands and not locked,
-                select_operating_point=commands and shown and chosen and not locked,
-                set_operating_by_parameters=(
-                        commands and shown and chosen and not locked and operating_params.may_be_defined(line)),
-                set_operating_max_swing=(
-                        commands and shown and self.load_lines.maximum_swing_V() is not None),
-                set_distortion_level=commands and shown and self.load_lines.distortion_available(),
-                remove_operating_point=(
-                        commands and line is not None and line.operating_point_plate_V is not None and not locked),
-                set_ac_load=commands and line is not None and line.operating_V() is not None,
-                has_ac_load=has_ac,
-                remove_ac_load=commands and has_ac,
-                mark_grid=commands,
-                has_grid_tangents=tangents,
-                remove_grid_tangents=commands and tangents,
-                mark_ac_grid=commands and has_ac,
-                has_ac_grid_tangents=ac_tangents,
-                remove_ac_grid_tangents=commands and ac_tangents,
-                marking_grid=self.grid_tool.marking,
-                done_grid=self.grid_tool.can_finish(),
-                cancel_grid=self.grid_tool.can_cancel(),
                 busy=busy,
                 close=can.close)
 
@@ -446,6 +359,112 @@ class GraphMode(EmptyMode):
                 label_entries.insert(0, add_label)
             groups.append(label_entries)
         return [entry for group in groups for entry in group]
+
+    def load_line_menu_entries(self) -> list[MenuEntry | None]:
+        """The Load Line menu (nothing without axes, when it is not on the menu bar), in groups separated by lines. For
+        the DC and the AC load line and for the grid tangents of each there is only an Add item while the thing is
+        absent, or only a Remove item while it is there; an item is grayed out when it can't be done for another
+        reason."""
+        doc = self.host.doc
+        if doc.axes is None:
+            return []
+
+        line = doc.load_line
+        tool = self.load_lines
+        can = self.allowed_operations()
+        commands = can.load_line_commands
+        shown = line is not None and line.is_visible(doc.axes)
+        locked = tool.operating_locked()  # (an AC load line goes through the operating point)
+        # (the operating point of a line with Rk is calculated, not chosen)
+        movable = commands and shown and tool.operating_chosen() and not locked
+        marking = self.grid_tool.marking
+
+        dc: list[MenuEntry] = []
+        if can.draw_load_line:
+            dc.append(
+                    MenuEntry(
+                            STR.MENU_DRAW_LOAD_LINE,
+                            None,
+                            items=(MenuEntry(STR.MENU_DRAW_RESISTOR, self.draw_resistor_load_line),
+                                   MenuEntry(STR.MENU_DRAW_RESISTOR_RK, self.draw_resistor_cathode_load_line),
+                                   MenuEntry(STR.MENU_DRAW_CONSTANT_CURRENT, self.draw_constant_current_load_line))))
+        elif line is None:
+            dc.append(MenuEntry(STR.MENU_DRAW_LOAD_LINE, lambda: None, enabled=False))
+
+        if line is not None:
+            dc.append(
+                    MenuEntry(
+                            STR.MENU_REMOVE_LINE.format(line=STR.LINE_DC),
+                            self.clear_load_line,
+                            enabled=commands and not locked))
+
+        operating = [
+                MenuEntry(STR.MENU_OPERATING_SELECT, self.select_operating_point, enabled=movable),
+                MenuEntry(
+                        STR.MENU_OPERATING_BY_PARAMETERS,
+                        self.set_operating_point_by_parameters,
+                        enabled=movable and operating_params.may_be_defined(line)),
+                MenuEntry(
+                        STR.MENU_OPERATING_MAX_SWING,
+                        self.set_operating_point_for_maximum_swing,
+                        enabled=commands and shown and tool.maximum_swing_V() is not None),
+                MenuEntry(
+                        STR.MENU_OPERATING_REMOVE,
+                        self.remove_operating_point,
+                        enabled=commands and line is not None and line.operating_point_plate_V is not None
+                        and not locked)]
+
+        if line is None or line.ac_load is None:
+            ac_line = MenuEntry(
+                    STR.MENU_AC_LOAD,
+                    self.set_ac_load_line,
+                    enabled=commands and line is not None and line.operating_V() is not None)
+        else:
+            ac_line = MenuEntry(
+                    STR.MENU_REMOVE_LINE.format(line=STR.LINE_AC),
+                    self.remove_ac_load_line,
+                    enabled=commands)
+
+        distortion = MenuEntry(
+                STR.MENU_DISTORTION_LEVEL,
+                self.set_distortion_level,
+                enabled=commands and shown and tool.distortion_available())
+
+        dc_grid: list[MenuEntry] = []
+        if line is not None and not line.grid_tangents and not marking:
+            dc_grid.append(
+                    MenuEntry(
+                            STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_DC),
+                            self.mark_grid_tangents,
+                            enabled=commands))
+
+        if marking:
+            dc_grid += [
+                    MenuEntry(STR.MENU_GRID_DONE, self.finish_marking_grid, enabled=self.grid_tool.can_finish()),
+                    MenuEntry(STR.MENU_GRID_CANCEL, self.cancel_marking_grid, enabled=self.grid_tool.can_cancel())]
+
+        if line is not None and line.grid_tangents:
+            dc_grid.append(
+                    MenuEntry(
+                            STR.MENU_GRID_REMOVE_ALL.format(kind=STR.LINE_KIND_DC),
+                            self.remove_grid_tangents,
+                            enabled=commands))
+
+        ac_grid: list[MenuEntry] = []
+        if tool.ac_tangents():
+            ac_grid.append(
+                    MenuEntry(
+                            STR.MENU_GRID_REMOVE_ALL.format(kind=STR.LINE_KIND_AC),
+                            self.remove_ac_grid_tangents,
+                            enabled=commands))
+        elif line is not None and not marking:
+            ac_grid.append(
+                    MenuEntry(
+                            STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_AC),
+                            self.mark_ac_grid_tangents,
+                            enabled=commands and line.ac_load is not None))
+
+        return _separated([dc, operating, [ac_line, distortion], dc_grid, ac_grid])
 
     def can_edit_labels(self) -> bool:
         return self.allowed_operations().context_menu
@@ -860,13 +879,11 @@ class GraphMode(EmptyMode):
                             lambda: grid.start_add(here=here, kind=LineKind.AC)))
             ac.append(MenuEntry(STR.MENU_REMOVE_LINE.format(line=STR.LINE_AC), self.remove_ac_load_line))
 
-        entries: list[MenuEntry | None] = []
-        for group in (operating, dc, ac, [self._visibility_entry(section=Section.LOAD_LINES, global_pos=global_pos)]):
-            if group:
-                if entries:
-                    entries.append(None)
-                entries.extend(group)
-        return entries
+        return _separated(
+                [operating,
+                 dc,
+                 ac,
+                 [self._visibility_entry(section=Section.LOAD_LINES, global_pos=global_pos)]])
 
     def _ac_load_line_entries(self, here: ViewportPoint, global_pos: GlobalPoint) -> list[MenuEntry | None]:
         """On the AC load line: mark or add its grid tangents, remove the line (with its tangents)."""

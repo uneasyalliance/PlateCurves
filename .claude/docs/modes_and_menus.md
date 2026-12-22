@@ -4,23 +4,26 @@
   `grid_tool`) and what can be done follows from what the document has (axes -> limits and a load line; a load line ->
   grid tangents and an operating point; grid tangents and the operating point can come in either order, and an operating
   point set by parameters needs at least two grid tangents). `Document.modified` drives the "(modified)" title suffix.
-  Load Line > "Distortion test level..." (`MenuState.set_distortion_level`: enabled when the distortion can be estimated, i.e. the dynamic line has 3+ grid voltage tangents and there is an operating point) opens the test level popup; see `.claude/docs/distortion.md`.
+  The Load Line menu, like the Graph menu, is plain data: `GraphMode.load_line_menu_entries()` builds its `MenuEntry`
+  list on every update (which items there are, which are grayed out, and the mode method each one calls), in groups
+  separated by lines: the DC load line, the operating point, the AC load line and the distortion test level, the DC grid
+  voltage tangents (with Done / Cancel while marking), the AC grid voltage tangents.
+  Load Line > "Distortion test level..." (enabled when the distortion can be estimated, i.e. the dynamic line has 3+ grid voltage tangents and there is an operating point) opens the test level popup; see `.claude/docs/distortion.md`.
   **One item for each thing in the menu bar.** For the DC load line, the AC load line, the DC grid voltage tangents and the
-  AC grid voltage tangents the Load Line menu shows only an Add item while the thing is absent, or only a Remove item while it
-  is present (`MenuState.has_load_line` / `has_ac_load` / `has_grid_tangents` / `has_ac_grid_tangents` choose which; the
-  `can_draw` / `set_ac_load` / `mark_grid` / `mark_ac_grid` / `clear_load_line` / `remove_*` flags only gray it out when it
-  can't be done for other reasons, for example "AC load line..." without an operating point). There is one load line of each
+  AC grid voltage tangents the Load Line menu has only an Add item while the thing is absent, or only a Remove item while it
+  is present; it is grayed out when it can't be done for other reasons, for example "AC load line..." without an operating
+  point. "Draw DC Load Line" is a submenu (resistor, resistor with Rk, constant current). There is one load line of each
   kind: to change a line or its tangents the user removes it and adds it again (drawing over a line, and changing the AC
   load line in place, are gone; with them the old "Replace DC Load Line" question). The operating point is not affected: it
   keeps Select / Set by parameters / Set for maximum swing / Remove, and the distortion test level keeps its item.
-  The AC load line (menu items "AC load line..." / "Remove AC load line", `MenuState.set_ac_load` / `remove_ac_load`) is
+  The AC load line (menu items "AC load line..." / "Remove AC load line") is
   available once an operating point exists (see `.claude/docs/operating_point.md`). Its grid voltage tangents have their own
-  Load Line items, "Mark AC grid voltage tangents..." (visible while nothing is being marked and it has none; enabled with an AC load line;
-  `MenuState.mark_ac_grid`) and "Remove AC grid voltage tangents" (`remove_ac_grid_tangents`), and a right-click menu of the
+  Load Line items, "Mark AC grid voltage tangents..." (there while nothing is being marked and it has none; enabled with an
+  AC load line) and "Remove AC grid voltage tangents", and a right-click menu of the
   AC line (where it alone is under the pointer, see "a load line" below; `GraphMode._ac_load_line_entries`): Mark AC grid
   voltage tangents... (only while it has none, starting at the click), Add AC grid voltage tangent here, Remove AC load line,
   then a separator and "Visibility..." (see below). An AC tangent has the usual Edit grid voltage / Adjust / Remove entries (`GridTool.nearest_point` returns a
-  `TangentHit`: which line, and the tangent itself). "Draw DC Load Line" is off (`AllowedOperations.draw_load_line`, `MenuState.can_draw`) while a DC load line exists (with it its AC load line). See `.claude/docs/grid_tangents.md` > AC load line. Wording that exists for both lines is one text with a parameter (`strings/domain.py`): `MENU_REMOVE_LINE` / `LINE_MSG_REMOVED` take `line` (`LINE_DC` = "DC load line", `LINE_AC`); `MENU_GRID_MARK` / `MENU_GRID_ADD` / `MENU_GRID_REMOVE_ALL` take `kind` (`LINE_KIND_DC` = "DC", `LINE_KIND_AC`). The tests build the texts in `tests/helpers.py`. Things are "removed", never "deleted", in the user's wording.
+  `TangentHit`: which line, and the tangent itself). "Draw DC Load Line" is off (`AllowedOperations.draw_load_line`) while a DC load line exists (with it its AC load line). See `.claude/docs/grid_tangents.md` > AC load line. Wording that exists for both lines is one text with a parameter (`strings/domain.py`): `MENU_REMOVE_LINE` / `LINE_MSG_REMOVED` take `line` (`LINE_DC` = "DC load line", `LINE_AC`); `MENU_GRID_MARK` / `MENU_GRID_ADD` / `MENU_GRID_REMOVE_ALL` take `kind` (`LINE_KIND_DC` = "DC", `LINE_KIND_AC`). The tests build the texts in `tests/helpers.py`. Things are "removed", never "deleted", in the user's wording.
 - Menus are really added to / removed from the menu bar per mode (hiding top-level menus is unreliable;
   `AppMenus._refresh_menubar`, the rules are the mode's `menu_state()`): File always; Graph when a graph is open (its
   items are rebuilt from the mode's `graph_menu_entries()` on every update: "Visibility..." (`GraphMode.edit_visibility`, the visibility popup in `.claude/docs/display_data.md`; "Define axes"

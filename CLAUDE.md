@@ -197,8 +197,9 @@ just `mode.mode_id`. `GraphMode` owns the tools `axis_tool` (an `AxisTool`), `lo
 `pointer_exited_viewport`, `axes_forced`, `handle_escape`, `handle_enter(finish=)`, `hover` (returns the tooltip text),
 `context_menu_entries` (list of (text, slot), None = separator), the commands, `start_load_line` (False without
 axes), `reset()` (drop a picking in progress; the window calls it before
-clearing the scene) and `menu_state()` (a `MenuState`: which top-level menus are on the menu bar and which items are
-enabled; `AppMenus.update` only applies it). Outside `modes.py` nothing compares modes.
+clearing the scene), `menu_state()` (a `MenuState`: which top-level menus are on the menu bar, busy, close),
+`graph_menu_entries()` and `load_line_menu_entries()` (the items of those two menus, `MenuEntry` lists, which call the
+mode's methods); `AppMenus.update` only applies them. Outside `modes.py` nothing compares modes.
 
 Menu rule: for any one thing (the DC load line, the AC load line, the grid voltage tangents of each) the menu bar has only an
 Add item while it is absent or a Remove item while it is present, grayed out when it can't be done for other reasons. A thing

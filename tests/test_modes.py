@@ -113,21 +113,25 @@ ALL = ("file", "graph", "load_line", "view", "help")
 NO_LOAD_LINE = ("file", "graph", "view", "help")  # no axes: nothing to draw on yet
 assert make_host(S.EMPTY).mode.menu_state() == MenuState(menus=("file", "help"))
 assert make_host(S.GRAPH, axes=None).mode.menu_state() == MenuState(menus=NO_LOAD_LINE, close=True)
-assert make_host(S.GRAPH).mode.menu_state() == MenuState(menus=ALL, can_draw=True, close=True)
-assert make_host(S.GRAPH).mode.menu_state() == MenuState(menus=ALL, can_draw=True, close=True)
-assert make_host(S.GRAPH, load_line=LoadLine.constant_current(current_mA=1.0)).mode.menu_state() == MenuState(
-    menus=ALL, has_load_line=True, clear_load_line=True, select_operating_point=True, mark_grid=True, close=True)
+assert make_host(S.GRAPH).mode.menu_state() == MenuState(menus=ALL, close=True)
+
+
+def load_items(**kw):
+    """The texts of the Load Line menu's items that are not grayed out."""
+    return [e.text for e in make_host(S.GRAPH, **kw).mode.load_line_menu_entries() if e is not None and e.enabled]
+
+
+assert make_host(S.EMPTY).mode.load_line_menu_entries() == [] == make_host(S.GRAPH, axes=None).mode.load_line_menu_entries()
+assert load_items() == [STR.MENU_DRAW_LOAD_LINE]
+assert load_items(load_line=LoadLine.constant_current(current_mA=1.0)) == [
+    REMOVE_DC_LINE, STR.MENU_OPERATING_SELECT, DC_GRID_MARK]
 res = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
-assert make_host(S.GRAPH, load_line=res).mode.menu_state() == MenuState(
-    menus=ALL, has_load_line=True, clear_load_line=True, select_operating_point=True,
-    mark_grid=True, close=True)
+assert load_items(load_line=res) == [REMOVE_DC_LINE, STR.MENU_OPERATING_SELECT, DC_GRID_MARK]
 res.operating_point_plate_V = res.volts_at_ma(plate_mA=40.0)
-assert make_host(S.GRAPH, load_line=res).mode.menu_state() == MenuState(
-    menus=ALL, has_load_line=True, clear_load_line=True, select_operating_point=True,
-    remove_operating_point=True, set_ac_load=True, mark_grid=True, close=True)
+assert load_items(load_line=res) == [
+    REMOVE_DC_LINE, STR.MENU_OPERATING_SELECT, STR.MENU_OPERATING_REMOVE, STR.MENU_AC_LOAD, DC_GRID_MARK]
 off_plot = LoadLine.constant_current(current_mA=500.0)  # no part of it in the plot: nothing to put a point on
-assert make_host(S.GRAPH, load_line=off_plot).mode.menu_state() == MenuState(
-    menus=ALL, has_load_line=True, clear_load_line=True, mark_grid=True, close=True)
+assert load_items(load_line=off_plot) == [REMOVE_DC_LINE, DC_GRID_MARK]
 
 
 def graph(mode_id, **kw):

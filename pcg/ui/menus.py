@@ -107,12 +107,8 @@ def add_entries(parent: QWidget, menu: QMenu, entries: Iterable[MenuEntry | None
 class AppMenus:
     """Builds the menu bar of `window` and keeps it right for the mode. The window must have
     these methods: open_file(kind=), open_recent(path), clear_recent(), save, save_as, save_as_template, close_file,
-    new_window, quit_all, draw_resistor_load_line, draw_resistor_cathode_load_line, draw_constant_current_load_line,
-    clear_load_line, select_operating_point, set_operating_point_by_parameters, remove_operating_point,
-    remove_grid_tangents, mark_grid_tangents, mark_ac_grid_tangents, remove_ac_grid_tangents, finish_marking_grid,
-    cancel_marking_grid, zoom_in, zoom_out,
-    fit_to_window, show_using, show_about, show_mouse_help, show_keyboard_help (the Graph menu's items call
-    whatever its entries say).
+    new_window, quit_all, zoom_in, zoom_out, fit_to_window, show_using, show_about, show_mouse_help,
+    show_keyboard_help (the items of the Graph and Load Line menus call whatever their entries say).
     Which menus and items are on or enabled is decided by the modes (modes.MenuState), not here."""
 
     def __init__(self, window: MainWindow) -> None:
@@ -168,75 +164,9 @@ class AppMenus:
         # from the mode (graph_menu_entries) and are rebuilt by update().
         self._graph_menu = mb.addMenu(STR.MENU_GRAPH)
 
-        # "Load Line" menu: DC load line items (once there are axes)
-        self._load_line_top_menu = load_menu = mb.addMenu(STR.MENU_LOAD_LINE)
-        self._load_line_menu = load_menu.addMenu(STR.MENU_DRAW_LOAD_LINE)
-        self._add(menu=self._load_line_menu, text=STR.MENU_DRAW_RESISTOR, slot=w.draw_resistor_load_line)
-        self._add(
-                menu=self._load_line_menu,
-                text=STR.MENU_DRAW_RESISTOR_RK,
-                slot=w.draw_resistor_cathode_load_line)
-        self._add(
-                menu=self._load_line_menu,
-                text=STR.MENU_DRAW_CONSTANT_CURRENT,
-                slot=w.draw_constant_current_load_line)
-
-        # Same idea as "Define axes": a plain disabled item stands in for the submenu when
-        # drawing isn't available.
-        self._draw_off_act = QAction(STR.MENU_DRAW_LOAD_LINE, w)
-        self._draw_off_act.setEnabled(False)
-        load_menu.addAction(self._draw_off_act)
-        self._clear_load_line_act = self._add(
-                menu=load_menu,
-                text=STR.MENU_REMOVE_LINE.format(line=STR.LINE_DC),
-                slot=w.clear_load_line)
-        load_menu.addSeparator()
-        self._select_operating_act = self._add(
-                menu=load_menu,
-                text=STR.MENU_OPERATING_SELECT,
-                slot=w.select_operating_point)
-        self._operating_by_parameters_act = self._add(
-                menu=load_menu,
-                text=STR.MENU_OPERATING_BY_PARAMETERS,
-                slot=w.set_operating_point_by_parameters)
-        self._operating_max_swing_act = self._add(
-                menu=load_menu,
-                text=STR.MENU_OPERATING_MAX_SWING,
-                slot=w.set_operating_point_for_maximum_swing)
-        self._remove_operating_act = self._add(
-                menu=load_menu,
-                text=STR.MENU_OPERATING_REMOVE,
-                slot=w.remove_operating_point)
-        load_menu.addSeparator()
-        self._ac_load_act = self._add(menu=load_menu, text=STR.MENU_AC_LOAD, slot=w.set_ac_load_line)
-        self._remove_ac_load_act = self._add(
-                menu=load_menu,
-                text=STR.MENU_REMOVE_LINE.format(line=STR.LINE_AC),
-                slot=w.remove_ac_load_line)
-        self._distortion_level_act = self._add(
-                menu=load_menu,
-                text=STR.MENU_DISTORTION_LEVEL,
-                slot=w.set_distortion_level)
-        load_menu.addSeparator()
-        self._mark_grid_act = self._add(
-                menu=load_menu,
-                text=STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_DC),
-                slot=w.mark_grid_tangents)
-        self._done_grid_act = self._add(menu=load_menu, text=STR.MENU_GRID_DONE, slot=w.finish_marking_grid)
-        self._cancel_grid_act = self._add(menu=load_menu, text=STR.MENU_GRID_CANCEL, slot=w.cancel_marking_grid)
-        self._remove_grid_act = self._add(
-                menu=load_menu,
-                text=STR.MENU_GRID_REMOVE_ALL.format(kind=STR.LINE_KIND_DC),
-                slot=w.remove_grid_tangents)
-        load_menu.addSeparator()
-        self._mark_ac_grid_act = self._add(
-                menu=load_menu,
-                text=STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_AC),
-                slot=w.mark_ac_grid_tangents)
-        self._remove_ac_grid_act = self._add(
-                menu=load_menu,
-                text=STR.MENU_GRID_REMOVE_ALL.format(kind=STR.LINE_KIND_AC),
-                slot=w.remove_ac_grid_tangents)
+        # "Load Line" menu (once there are axes): like the Graph menu, its items come from the mode
+        # (load_line_menu_entries) and are rebuilt by update().
+        self._load_line_menu = mb.addMenu(STR.MENU_LOAD_LINE)
 
         self._view_menu = view_menu = mb.addMenu(STR.MENU_VIEW)
         self._add(
@@ -268,7 +198,7 @@ class AppMenus:
         self._top_menus = {
                 "file": self._file_menu,
                 "graph": self._graph_menu,
-                "load_line": self._load_line_top_menu,
+                "load_line": self._load_line_menu,
                 "view": self._view_menu,
                 "window": self._window_menu,
                 "help": self._help_menu}
@@ -325,47 +255,16 @@ class AppMenus:
             self,
             menu_state: MenuState,
             graph_entries: list[MenuEntry | None],
+            load_line_entries: list[MenuEntry | None],
             can_save: bool,  # File > Save is enabled
             can_save_as: bool) -> None:  # File > Save As is enabled
-        """Put on the menu bar the menus the mode wants, fill the Graph menu with `graph_entries` and
-        enable / gray out the items. `menu_state` is a modes.MenuState; the rules for both are in the
+        """Put on the menu bar the menus the mode wants, fill the Graph and Load Line menus with their entries and
+        enable / gray out the File menu's items. `menu_state` is a modes.MenuState; the rules for all of it are in the
         modes."""
+        self._fill_menu(menu=self._graph_menu, entries=graph_entries)
+        self._fill_menu(menu=self._load_line_menu, entries=load_line_entries)
         self._refresh_menubar(menu_state.menus)
-        self._fill_graph_menu(graph_entries)
-
-        # One item for each thing: Add while it is not there, Remove while it is (grayed out where it can't be done).
-        # The Draw submenu is replaced by a plain disabled item when drawing isn't available.
-        can_draw = menu_state.can_draw
-        self._load_line_menu.setEnabled(can_draw)
-        self._load_line_menu.menuAction().setEnabled(can_draw)
-        self._load_line_menu.menuAction().setVisible(can_draw)
-        self._draw_off_act.setVisible(not can_draw and not menu_state.has_load_line)
-        self._clear_load_line_act.setVisible(menu_state.has_load_line)
-        self._clear_load_line_act.setEnabled(menu_state.clear_load_line)
-        self._select_operating_act.setEnabled(menu_state.select_operating_point)
-        self._operating_by_parameters_act.setEnabled(menu_state.set_operating_by_parameters)
-        self._operating_max_swing_act.setEnabled(menu_state.set_operating_max_swing)
-        self._remove_operating_act.setEnabled(menu_state.remove_operating_point)
-        self._ac_load_act.setVisible(not menu_state.has_ac_load)
-        self._ac_load_act.setEnabled(menu_state.set_ac_load)
-        self._remove_ac_load_act.setVisible(menu_state.has_ac_load)
-        self._remove_ac_load_act.setEnabled(menu_state.remove_ac_load)
-        self._distortion_level_act.setEnabled(menu_state.set_distortion_level)
-        self._mark_grid_act.setVisible(
-                menu_state.has_load_line and not menu_state.has_grid_tangents and not menu_state.marking_grid)
-        self._mark_grid_act.setEnabled(menu_state.mark_grid)
-        self._done_grid_act.setVisible(menu_state.marking_grid)
-        self._done_grid_act.setEnabled(menu_state.done_grid)
-        self._cancel_grid_act.setVisible(menu_state.marking_grid)
-        self._cancel_grid_act.setEnabled(menu_state.cancel_grid)
         self._set_busy(menu_state.busy)
-        self._remove_grid_act.setVisible(menu_state.has_grid_tangents)
-        self._remove_grid_act.setEnabled(menu_state.remove_grid_tangents)
-        self._mark_ac_grid_act.setVisible(
-                menu_state.has_load_line and not menu_state.has_ac_grid_tangents and not menu_state.marking_grid)
-        self._mark_ac_grid_act.setEnabled(menu_state.mark_ac_grid)
-        self._remove_ac_grid_act.setVisible(menu_state.has_ac_grid_tangents)
-        self._remove_ac_grid_act.setEnabled(menu_state.remove_ac_grid_tangents)
 
         self._save_act.setEnabled(can_save)
         self._save_as_act.setEnabled(can_save_as)
@@ -373,7 +272,7 @@ class AppMenus:
         self._close_act.setEnabled(menu_state.close)
 
     def _set_busy(self, busy: bool) -> None:
-        """While grid tangents are marked only Quit is left in the File menu, and the Graph menu is off."""
+        """While a tool is busy only Quit is left in the File menu, and the Graph menu is off."""
         for act in self._open_acts:
             act.setEnabled(not busy)
         self._busy = busy
@@ -385,8 +284,7 @@ class AppMenus:
         menu is the menu's action, which is what is turned on and off; the menu itself stays enabled.)"""
         self._recent_menu.menuAction().setEnabled(not self._busy and bool(self._recent_menu.actions()))
 
-    def _fill_graph_menu(self, entries: list[MenuEntry | None]) -> None:
-        menu = self._graph_menu
+    def _fill_menu(self, menu: QMenu, entries: list[MenuEntry | None]) -> None:
         for submenu in menu.findChildren(QMenu):  # (the submenus made by the last fill)
             submenu.deleteLater()
         for act in menu.actions():

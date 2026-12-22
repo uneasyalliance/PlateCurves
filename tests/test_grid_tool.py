@@ -26,7 +26,7 @@ from dataclasses import replace
 
 from qt_stubs import PF, FakeImage  # noqa: F401  (installs the fake PySide6)
 
-from helpers import Checks, DC_GRID_ADD, DC_GRID_MARK
+from helpers import Checks, DC_GRID_ADD, DC_GRID_MARK, menu_item, offered
 
 from pcg.ui.graph_labels import GraphLabels
 from pcg.core.aliases import DataPoint, GlobalPoint, ImagePoint, ViewportPoint, ViewportSize, ViewportVector
@@ -205,7 +205,8 @@ def grid(h):
 # ---- marking: start
 h = make(points=[(0.0, 80.0)], labels_shown=True)
 tool = h.mode.grid_tool
-check(h.mode.menu_state().mark_grid and not h.mode.menu_state().busy, "idle menu state")
+check(offered(h.mode, STR.MENU_GRID_REMOVE_ALL.format(kind=STR.LINE_KIND_DC)) and not h.mode.menu_state().busy,
+      "idle menu state")
 h.mode.mark_grid_tangents()
 check(kind_of(tool) is gt.MarkingSession and tool.active, "marking")
 check(h.doc.load_line.grid_tangents == [], "the session starts empty")
@@ -213,7 +214,7 @@ check(("picking", True, True) in h.log and h.panels[0].shown and h.panels[0].cou
 check(h.panels[0].setup is gt.MarkingSession.panel_setup and not h.status, "the instructions are the panel, not the status line")
 check(not any(e[0] == "zoom" for e in h.log if isinstance(e, tuple)), "the view is not zoomed")
 state = h.mode.menu_state()
-check(state.busy and state.marking_grid and not state.mark_grid and not state.close, "busy menu state")
+check(state.busy and menu_item(h.mode, STR.MENU_GRID_CANCEL) and not offered(h.mode, DC_GRID_MARK) and not state.close, "busy menu state")
 check(h.mode.grid_labels_forced(), "labels forced")
 check(not h.mode.can_save_as() and not h.mode.can_edit_labels(), "no saving or label moving")
 check(h.mode.context_menu_entries(at(200.0)) == [], "no right-click menu")
@@ -272,13 +273,13 @@ tool = h.mode.grid_tool
 check(h.mode.handle_enter() is False and h.mode.handle_escape() is False, "nothing to end")
 h.mode.mark_grid_tangents()
 state = h.mode.menu_state()
-check(state.cancel_grid and not state.done_grid, "no points: Cancel is enabled, Done is not")
+check(offered(h.mode, STR.MENU_GRID_CANCEL) and not offered(h.mode, STR.MENU_GRID_DONE), "no points: Cancel is enabled, Done is not")
 asked.clear()
 answers[:] = [(-1.0, False)]
 click(h, 150.0)
 check(asked[-1][2] == STR.GRID_DONE_SELECTING, "the first point's popup has the Done button: one is enough")
 state = h.mode.menu_state()
-check(state.cancel_grid and state.done_grid, "one point: Done and Cancel")
+check(offered(h.mode, STR.MENU_GRID_CANCEL) and offered(h.mode, STR.MENU_GRID_DONE), "one point: Done and Cancel")
 h.mode.cancel_marking_grid()  # Cancel: the earlier points come back, nothing is committed
 check(grid(h) == [(0.0, 80.0)] and tool.session is None and h.status[-1] == STR.GRID_MSG_CANCELLED,
       "cancelled with one point")
@@ -314,7 +315,7 @@ h.panels[0].on_accept()
 check(grid(h) == [(-1.0, 150.0), (-2.0, 200.0)] and kind_of(tool) is gt.MarkingSession, "the Accept button")
 check(asked[-1][2] == STR.GRID_DONE_SELECTING, "the second point's popup has the Done button")
 state = h.mode.menu_state()
-check(state.done_grid and state.cancel_grid, "two points: Done and Cancel are both enabled")
+check(offered(h.mode, STR.MENU_GRID_DONE) and offered(h.mode, STR.MENU_GRID_CANCEL), "two points: Done and Cancel are both enabled")
 n = len(warnings)
 anyway_answers[:] = [False]
 h.mode.cancel_marking_grid()
@@ -380,7 +381,7 @@ check(tick_texts == [STR.MENU_GRID_EDIT_VOLTAGE, STR.MENU_GRID_ADJUST, STR.MENU_
 tick[1].slot()
 check(kind_of(tool) is gt.AdjustingSession and h.mode.menu_state().busy, "moving")
 check(h.panels[0].shown and h.panels[0].setup is gt.AdjustingSession.panel_setup, "the panel is shown for an adjustment")
-check(not h.mode.menu_state().marking_grid, "no Done / Cancel items when moving")
+check(menu_item(h.mode, STR.MENU_GRID_CANCEL) is None, "no Done / Cancel items when moving")
 check(not any(e[0] == "zoom" for e in h.log if isinstance(e, tuple)), "no zoom to the tick")
 click(h, 220.0)
 check(notices[-1][1] == STR.GRID_BETWEEN_NEIGHBOURS and kind_of(tool) is gt.AdjustingSession, "beyond the next point")
@@ -865,12 +866,12 @@ answers[:] = [(-1.0, False)]
 tool.rotate(5.0)
 tool.accept()
 check(grid(h) == [(-1.0, 150.0)] and tool.gauge().adjusted is False, "after Accept the next gauge is a guess again")
-check(h.panels[0].done_enabled is True and h.mode.menu_state().cancel_grid, "one point: Done and Cancel are on")
+check(h.panels[0].done_enabled is True and offered(h.mode, STR.MENU_GRID_CANCEL), "one point: Done and Cancel are on")
 check(h.panels[0].hint == STR.GRID_HINT_DONE_SKIPS, "and Done will skip the untouched gauge")
 
 # one point and an adjusted gauge: Done is possible and places the gauge (the grid voltage is always asked)
 tool.rotate(5.0)
-check(h.panels[0].done_enabled is True and h.mode.menu_state().done_grid and h.mode.menu_state().cancel_grid,
+check(h.panels[0].done_enabled is True and offered(h.mode, STR.MENU_GRID_DONE) and offered(h.mode, STR.MENU_GRID_CANCEL),
       "an adjusted gauge counts as a point")
 check(h.panels[0].hint == STR.GRID_HINT_DONE_PLACES, "and Done will place it")
 asked.clear()

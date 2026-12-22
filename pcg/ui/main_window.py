@@ -309,6 +309,7 @@ class MainWindow(QMainWindow):
         self.menus.update(
                 menu_state=self.mode.menu_state(),
                 graph_entries=self.mode.graph_menu_entries(),
+                load_line_entries=self.mode.load_line_menu_entries(),
                 can_save=self._can_save(),
                 can_save_as=self._can_save_as())
 
@@ -726,57 +727,6 @@ class MainWindow(QMainWindow):
 
     def remove_limit(self, limit: ElectricalLimit) -> None:
         self.mode.remove_limit(limit)
-
-    def draw_resistor_load_line(self) -> None:
-        self.mode.draw_resistor_load_line()
-
-    def draw_resistor_cathode_load_line(self) -> None:
-        self.mode.draw_resistor_cathode_load_line()
-
-    def draw_constant_current_load_line(self) -> None:
-        self.mode.draw_constant_current_load_line()
-
-    def clear_load_line(self) -> None:
-        self.mode.clear_load_line()
-
-    def select_operating_point(self) -> None:
-        self.mode.select_operating_point()
-
-    def set_operating_point_by_parameters(self) -> None:
-        self.mode.set_operating_point_by_parameters()
-
-    def set_operating_point_for_maximum_swing(self) -> None:
-        self.mode.set_operating_point_for_maximum_swing()
-
-    def set_distortion_level(self) -> None:
-        self.mode.set_distortion_level()
-
-    def remove_operating_point(self) -> None:
-        self.mode.remove_operating_point()
-
-    def set_ac_load_line(self) -> None:
-        self.mode.set_ac_load_line()
-
-    def remove_ac_load_line(self) -> None:
-        self.mode.remove_ac_load_line()
-
-    def remove_grid_tangents(self) -> None:
-        self.mode.remove_grid_tangents()
-
-    def mark_grid_tangents(self) -> None:
-        self.mode.mark_grid_tangents()
-
-    def mark_ac_grid_tangents(self) -> None:
-        self.mode.mark_ac_grid_tangents()
-
-    def remove_ac_grid_tangents(self) -> None:
-        self.mode.remove_ac_grid_tangents()
-
-    def finish_marking_grid(self) -> None:
-        self.mode.finish_marking_grid()
-
-    def cancel_marking_grid(self) -> None:
-        self.mode.cancel_marking_grid()
 
     def _show_context_menu(self, global_pos: GlobalPoint) -> None:
         """Right-click menu, available anywhere on the image; the mode says what is in it."""

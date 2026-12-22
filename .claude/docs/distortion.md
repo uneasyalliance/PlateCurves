@@ -44,7 +44,7 @@ through and how to get more harmonics. `graph_data.distortion_estimate(doc, prev
 is made (the groups, the explanations and the popup all use it; `level` tries another level than the document's).
 
 Setting the level: Load Line > "Distortion test level..." (`LoadLineTool.ask_distortion_level`, enabled by
-`MenuState.set_distortion_level` = `distortion_available()`). The popup (`pcg/ui/level_dialog.ask_signal_level`) is an
+its menu entry's `enabled`, from `distortion_available()`). The popup (`pcg/ui/level_dialog.ask_signal_level`) is an
 instruction ("Enter the test level in any one box. The others are calculated from it.") over four number boxes (at most
 3 significant figures, like all number boxes) in two columns: the input's peak and RMS at the left, the output's at the
 right (`distortion_data.level_in_box`: 0 input peak, 1 input RMS, 2 output peak, 3 output RMS). Editing one makes it THE

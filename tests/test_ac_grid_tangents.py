@@ -27,7 +27,7 @@ import types
 
 from qt_stubs import PF, FakeImage  # noqa: F401  (installs the fake PySide6)
 
-from helpers import Checks, AC_GRID_ADD, AC_GRID_MARK, DC_GRID_ADD, REMOVE_AC_LINE
+from helpers import Checks, AC_GRID_ADD, AC_GRID_MARK, DC_GRID_ADD, REMOVE_AC_LINE, offered
 
 from pcg.ui.graph_labels import GraphLabels
 from pcg.core.aliases import DataPoint, GlobalPoint, ImagePoint, ViewportPoint, ViewportSize
@@ -285,7 +285,7 @@ check(any("finite" in p for p in problems_of(tangents=[{**good[0], "slope_mA_per
 answers[:] = [(0.0, False), (-2.0, False), (-4.0, False)]
 h = make(points=[(0.0, 100.0), (-2.0, 200.0)], operating=150.0, ac_points=[])
 tool = h.mode.grid_tool
-check(h.mode.menu_state().mark_ac_grid and not h.mode.menu_state().remove_ac_grid_tangents, "menu: mark only")
+check(offered(h.mode, AC_GRID_MARK) and not offered(h.mode, STR.MENU_GRID_REMOVE_ALL.format(kind=STR.LINE_KIND_AC)), "menu: mark only")
 h.mode.mark_ac_grid_tangents()
 check(kind_of(tool) is gt.MarkingSession and tool.session.target.kind is LineKind.AC and tool.hidden_kind() is LineKind.DC,
       "an AC session hides the DC line")
@@ -380,14 +380,14 @@ check(len(h.doc.load_line.grid_tangents) == 2, "the DC tangents were not touched
 # ---- the menus: right-click on the AC line and the Load Line menu
 h = make(points=[(0.0, 100.0), (-2.0, 200.0)], operating=150.0, ac_points=[])
 state = h.mode.menu_state()
-check(state.mark_ac_grid and not state.remove_ac_grid_tangents, "menu state without AC tangents")
+check(offered(h.mode, AC_GRID_MARK) and not offered(h.mode, STR.MENU_GRID_REMOVE_ALL.format(kind=STR.LINE_KIND_AC)), "menu state without AC tangents")
 texts = [e.text if e else None for e in h.mode.context_menu_entries(at_ac(200.0))]
 check(texts == [AC_GRID_MARK, AC_GRID_ADD, REMOVE_AC_LINE, None, STR.VISIBILITY_MENU],
       f"AC line menu {texts}")
 texts = [e.text if e else None for e in h.mode.context_menu_entries(at(250.0))]
 check(AC_GRID_MARK not in texts and DC_GRID_ADD in texts, "the DC line keeps its own menu")
 h.doc.load_line.ac_load.grid_tangents = [GridTangent(grid_V=0.0, plate_V=60.0, slope_mA_per_V=0.3)]
-check(h.mode.menu_state().remove_ac_grid_tangents, "menu state with AC tangents")
+check(offered(h.mode, STR.MENU_GRID_REMOVE_ALL.format(kind=STR.LINE_KIND_AC)), "menu state with AC tangents")
 texts = [e.text if e else None for e in h.mode.context_menu_entries(at_ac(200.0))]
 check(AC_GRID_MARK not in texts and AC_GRID_ADD in texts, "marking replaces: only when none")
 texts = [e.text for e in h.mode.context_menu_entries(at_ac(60.0))]

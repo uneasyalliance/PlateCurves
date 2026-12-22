@@ -34,7 +34,7 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   stores the kind a second time. Whether the line had no tangents before is not stored either: marking derives it from
   `saved`, adding reads its points before it stores the new one. `GridTool.session` holds it while it runs and is None
   otherwise (there is no idle state), so a new session always starts from nothing: no field of the last one is left.
-- Menu bar rule: Load Line shows "Mark ... grid voltage tangents..." only while the line has none and "Remove ... grid voltage tangents" only while it has some (`MenuState.has_grid_tangents` / `has_ac_grid_tangents`); changing them is remove and mark again (see `.claude/docs/modes_and_menus.md`).
+- Menu bar rule: Load Line shows "Mark ... grid voltage tangents..." only while the line has none and "Remove ... grid voltage tangents" only while it has some (`GraphMode.load_line_menu_entries`); changing them is remove and mark again (see `.claude/docs/modes_and_menus.md`).
 - Load Line > "Mark grid tangents..." (a load line exists) becomes "Done marking grid tangents" while marking. Marking picks points left to right, at least `GRID_MIN_SPACING` (1 screen pixel, `grid_tool.py`) apart in the viewport. Each accept opens
   a popup up and to the right of the point (empty box for the first two points, then the last step is pre-filled;
   buttons OK, "Done selecting grid tangents", Cancel). Ctrl/Cmd + Enter or Done keeps the session's points (a new session replaces the old points) and the view zooms smoothly back to the whole image (`host.animate_to_fit()`, at the end of `GridTool.finish()`: the DC and the AC load line alike; Cancel, moving and adding leave the zoom alone).

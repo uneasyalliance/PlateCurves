@@ -171,6 +171,11 @@ def graph_items(win):
     return {act.text(): act for act in win.menus._graph_menu.actions() if act.text()}
 
 
+def load_line_items(win):
+    """The Load Line menu's items by text."""
+    return {act.text(): act for act in win.menus._load_line_menu.actions() if act.text()}
+
+
 def graph_states(win):
     return [
         None if a.isSeparator() else (a.text(), a.isEnabled(), a.isChecked() if a.isCheckable() else None)
@@ -805,11 +810,12 @@ print("open template: ok")
 
 # ================================================================ load line, save, reopen
 answers[:] = [[300.0, 2.0]]  # B+, then Ra
-win2.draw_resistor_load_line()
-assert win2.doc.load_line == LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0) and win2.doc.modified
-draw_items = [a.text() for a in win2.menus._load_line_menu.actions()]
+draw_items = [a.text() for a in load_line_items(win2)[STR.MENU_DRAW_LOAD_LINE].menu().actions()]
 draw_order = [STR.MENU_DRAW_RESISTOR, STR.MENU_DRAW_RESISTOR_RK, STR.MENU_DRAW_CONSTANT_CURRENT]
 assert draw_items == draw_order, draw_items  # in this order
+win2.mode.draw_resistor_load_line()
+assert win2.doc.load_line == LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0) and win2.doc.modified
+assert STR.MENU_DRAW_LOAD_LINE not in load_line_items(win2) and REMOVE_DC_LINE in load_line_items(win2)
 graph_path = os.path.join(tmp, "g.pcg")
 save_to[:] = [graph_path]
 win2.save_as()
@@ -841,7 +847,7 @@ assert win2.side_panel.readout_headings_bold()  # bold headings, plain cells
 load_rows = dict(win2.side_panel.readout_groups())[STR.READOUT_HEADING_DC_LOAD_LINE]
 assert [name for name, _value in load_rows] == [STR.READOUT_Ra, STR.READOUT_B_PLUS]
 assert win2.side_panel.prompt() == ""
-win2.select_operating_point()
+win2.mode.select_operating_point()
 assert win2.view.viewport().cursor().shape() == Qt.CursorShape.CrossCursor
 assert win2.side_panel.prompt() == STR.OPERATING_PICK_PROMPT  # the instructions, not the status line
 win2.mode.hover(ImagePoint(*on_line))
@@ -851,7 +857,7 @@ win2.mode.handle_escape()  # Esc cancels
 assert win2.doc.load_line.operating_point_plate_V is None and not circles(win2)
 assert operating_readout(win2) == [] and win2.side_panel.prompt() == ""
 assert win2.view.viewport().cursor().shape() != Qt.CursorShape.CrossCursor
-win2.select_operating_point()
+win2.mode.select_operating_point()
 click_scene(win2, *on_line)
 line2 = win2.doc.load_line
 operating = line2.operating_point_plate_V
@@ -904,7 +910,7 @@ assert not any(i.text().startswith("Vp") for i in win2.scene.items() if isinstan
 readout = win2.mode.hover(a2.to_image(DataPoint(x=operating, y=line2.current_at(operating))))
 assert readout.startswith("Operating point:\n" + line2.text(operating))
 win2.mode.hover(ImagePoint(*on_line))
-win2.set_operating_point_by_parameters()  # (no grid tangents: nothing happens)
+win2.mode.set_operating_point_by_parameters()  # (no grid tangents: nothing happens)
 assert line2.operating_point_plate_V == operating
 win2.mode.load_lines.set_operating_point(220.0)
 assert line2.current_at(line2.operating_point_plate_V) == 40.0 and line2.operating_point_plate_V == 220.0
@@ -921,14 +927,15 @@ def kind_of(tool):
 win2.mode.load_lines.remove_ac_load()
 assert line2.ac_load is None
 line2.ac_load = AcLoad(rl_kohm=line2.ra_kohm)
-assert win2.mode.menu_state().remove_ac_load and win2.mode.menu_state().set_ac_load
 win2.update_menus()  # (the AC load line was set directly, not through a command)
-assert not win2.menus._remove_operating_act.isEnabled() and not win2.menus._select_operating_act.isEnabled()
+items = load_line_items(win2)
+assert items[STR.MENU_REMOVE_LINE.format(line=STR.LINE_AC)].isEnabled() and STR.MENU_AC_LOAD not in items
+assert not items[STR.MENU_OPERATING_REMOVE].isEnabled() and not items[STR.MENU_OPERATING_SELECT].isEnabled()
 win2.mode.load_lines.remove_operating_point()
 win2.mode.load_lines.set_operating_point(100.0)
 assert line2.ac_load is not None and line2.operating_point_plate_V == 220.0, "locked"
 win2.mode.load_lines.remove_ac_load()
-assert win2.menus._remove_operating_act.isEnabled(), "unlocked without the AC load line"
+assert load_line_items(win2)[STR.MENU_OPERATING_REMOVE].isEnabled(), "unlocked without the AC load line"
 # moving the operating point changes the values in place: the same labels and icons stay (no flicker), and the
 # tables never ask for more width than the panel has
 panel = win2.side_panel
@@ -1025,7 +1032,7 @@ line.grid_labels_visible = True
 win3.redraw_overlays()
 settle()
 assert "-1" in label_texts(win3)
-win3.remove_grid_tangents()
+win3.mode.remove_grid_tangents()
 settle()
 assert not grid_ticks(win3) and not line.grid_tangents
 print("grid tangents: ok")
@@ -1062,7 +1069,7 @@ def accept_at(win, x, y):
 
 
 assert circles(win3) == 1
-win3.mark_grid_tangents()
+win3.mode.mark_grid_tangents()
 settle()
 panel = win3.mode.grid_tool.panel
 assert panel is win3.grid_panel and win3.side_panel._panels == [panel]  # the window's one panel, never a second
@@ -1096,7 +1103,7 @@ for _ in range(2):  # panning and zooming the picture (as the automatic zoom doe
     win3.view.verticalScrollBar().setValue(win3.view.verticalScrollBar().maximum())
     settle()
     assert panel.isVisible()
-assert win3.menus._done_grid_act.isVisible() and not win3.menus._mark_grid_act.isVisible()
+assert STR.MENU_GRID_DONE in load_line_items(win3) and DC_GRID_MARK not in load_line_items(win3)
 assert not win3.menus._open_acts[0].isEnabled() and not win3.menus._graph_menu.menuAction().isEnabled()
 grid_answers[:] = [(-1.0, False), (-3.0, False)]
 click_scene(win3, *spot_xy[0])
@@ -1172,7 +1179,7 @@ settle()
 QTest.keyClick(win3, Qt.Key.Key_Escape)  # then, with nothing placed, Esc cancels; nothing was there before
 settle()
 assert not line.grid_tangents and not panel.isVisible() and circles(win3) == 1
-win3.mark_grid_tangents()
+win3.mode.mark_grid_tangents()
 settle()
 grid_answers[:] = [(-1.0, False), (-3.0, True)]
 accept_at(win3, *spot_xy[0])
@@ -1181,7 +1188,8 @@ settle()
 assert [p.grid_V for p in line.grid_tangents] == [-1.0, -3.0] and not panel.isVisible()
 assert line.grid_labels_visible is True and "-1" in label_texts(win3) and circles(win3) == 1
 assert win3.doc.modified and win3.menus._open_acts[0].isEnabled()
-assert win3.menus._remove_grid_act.isVisible() and not win3.menus._mark_grid_act.isVisible()  # (Remove replaces Mark)
+items = load_line_items(win3)
+assert STR.MENU_GRID_REMOVE_ALL.format(kind=STR.LINE_KIND_DC) in items and DC_GRID_MARK not in items  # (Remove replaces Mark)
 grid_pos = global_of(win3, *spot_xy[0])
 win3._show_context_menu(grid_pos)
 assert menus_seen[-1] == [STR.MENU_GRID_EDIT_VOLTAGE, STR.MENU_GRID_ADJUST, STR.MENU_GRID_REMOVE], menus_seen[-1]
@@ -1205,21 +1213,21 @@ assert win3.mode.grid_tool.session is None and not panel.isVisible()
 # (the click is on a whole pixel of the fitted view, so the new place is only near the one aimed at)
 assert abs(line.grid_tangents[0].plate_V - midway) < 0.02 * abs(axes.x1_V - axes.x0_V)
 assert line.grid_tangents[0].plate_V != spots[0] and line.spans(line.grid_tangents[0].plate_V)
-win3.remove_grid_tangents()
+win3.mode.remove_grid_tangents()
 settle()
 assert not line.grid_tangents
 print("marking grid tangents: ok")
-win3.remove_operating_point()
+win3.mode.remove_operating_point()
 assert win3.doc.load_line.operating_point_plate_V is None and not circles(win3)
 assert operating_readout(win3) == []
-win3.clear_load_line()
+win3.mode.clear_load_line()
 assert STR.READOUT_HEADING_DC_LOAD_LINE not in readout_headings(win3)  # the line is gone from it
 assert win3.doc.load_line is None
 print("load line: ok")
 
 # ================================================================ drawing from the Template mode, and closing
 answers[:] = [[3.0]]
-win.draw_constant_current_load_line()  # drawing on a graph that was saved as a template: no question, same mode
+win.mode.draw_constant_current_load_line()  # drawing on a graph that was saved as a template: no question, same mode
 assert win.mode_id == ModeId.GRAPH and STR.TITLE_UNTITLED in win.windowTitle()
 assert win.doc.load_line == LoadLine.constant_current(current_mA=3.0) and hasattr(win.mode, "axis_tool")
 assert top_menus(win) == GRAPH_MODE_MENUS, top_menus(win)

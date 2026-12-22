@@ -29,7 +29,7 @@ Eb = 112.5 - 10 Ec."""
 import json
 import types
 
-from helpers import Checks
+from helpers import Checks, offered
 from qt_stubs import FakeImage
 
 import pcg.ui.tools.load_line_tool as llt
@@ -308,12 +308,12 @@ check(asked[-1]["toggle"] is None, "a constant current line has no No load")
 mh = make_host(load_line=dc_line([0, -2, -4, -6, -8, -10, -15]))
 tool = mh.mode.load_lines
 check(near(tool.maximum_swing_V(), (340 / 3 + 300.0) / 2), "the plate voltage of the maximum swing")
-check(mh.mode.menu_state().set_operating_max_swing, "the menu item is on")
+check(offered(mh.mode, STR.MENU_OPERATING_MAX_SWING), "the menu item is on")
 mh.mode.set_operating_point_for_maximum_swing()
 check(near(mh.doc.load_line.operating_point_plate_V, (340 / 3 + 300.0) / 2), "the operating point is there")
 check(mh.status[-1].startswith("Operating point set for maximum swing: "), mh.status[-1])
 mh.doc.load_line.ac_load = AcLoad(rl_kohm=20.0)
-check(tool.maximum_swing_V() is None and not mh.mode.menu_state().set_operating_max_swing, "locked by an AC line")
+check(tool.maximum_swing_V() is None and not offered(mh.mode, STR.MENU_OPERATING_MAX_SWING), "locked by an AC line")
 mh.doc.load_line.ac_load = None
 check(make_host(load_line=dc_line([-2])).mode.load_lines.maximum_swing_V() is None, "one tangent: none")
 rk_host = make_host(load_line=dc_line([0, -2, -4, -6], rk=2.0))

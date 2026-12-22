@@ -25,7 +25,7 @@ import types
 from qt_stubs import FakeImage
 
 from helpers import (
-    AC_GRID_ADD, AC_GRID_MARK, DC_GRID_ADD, DC_GRID_MARK, LINE_REMOVED_DC, REMOVE_AC_LINE, REMOVE_DC_LINE)
+        AC_GRID_ADD, AC_GRID_MARK, DC_GRID_ADD, DC_GRID_MARK, LINE_REMOVED_DC, REMOVE_AC_LINE, REMOVE_DC_LINE, offered)
 from pcg.ui.graph_labels import GraphLabels
 import pcg.ui.tools.load_line_tool as llt
 from pcg.core.aliases import DataPoint, ImagePoint, ViewportPoint
@@ -130,10 +130,11 @@ llt.ask_numbers = lambda **k: None
 h.mode.draw_constant_current_load_line()
 assert h.doc.load_line is None
 
-for h in (make_host(S.GRAPH, axes=None), make_host(S.EMPTY, axes=None)):  # drawing needs axes
-    llt.ask_numbers = lambda **k: [1.0]
-    h.mode.draw_constant_current_load_line()
-    assert h.doc.load_line is None
+h = make_host(S.GRAPH, axes=None)  # drawing needs axes
+llt.ask_numbers = lambda **k: [1.0]
+h.mode.draw_constant_current_load_line()
+assert h.doc.load_line is None and h.mode.load_line_menu_entries() == []
+assert make_host(S.EMPTY, axes=None).mode.load_line_menu_entries() == []
 h = make_host(S.GRAPH)
 h.mode.clear_load_line()  # nothing to clear
 assert h.status == []
@@ -259,7 +260,7 @@ mode.hover(ImagePoint(*far_end))
 assert mode.load_line_highlighted() is True and mode.ac_line_highlighted() is False
 # the DC line can't be deleted while the AC load line is there: the menu item is off, the right-click one is
 # disabled (the AC load line's removal is in its own right-click menu and the Load Line menu, not here)
-assert not mode.menu_state().clear_load_line and mode.menu_state().remove_ac_load
+assert not offered(mode, REMOVE_DC_LINE) and offered(mode, REMOVE_AC_LINE)
 on_line = {e.text: e for e in mode.context_menu_entries(far_end) if e is not None}
 assert not on_line[REMOVE_DC_LINE].enabled and REMOVE_AC_LINE not in on_line, on_line.keys()
 tool_class._distance_to = real_distance
@@ -267,7 +268,7 @@ mode.pointer_exited_viewport()
 mode.clear_load_line()
 assert h.doc.load_line is not None, "not deleted"
 h.doc.load_line.ac_load = None
-assert mode.menu_state().clear_load_line and mode.can_drag_operating((dot[0] + 2, dot[1])) is True
+assert offered(mode, REMOVE_DC_LINE) and mode.can_drag_operating((dot[0] + 2, dot[1])) is True
 assert REMOVE_AC_LINE not in [e.text for e in mode.context_menu_entries(far_end) if e is not None]
 
 # right-click on the line: set the point there (replacing the old one); remove it only on the dot; deleting the line
@@ -300,7 +301,7 @@ h.doc.load_line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_m
 mode.set_operating_point_by_parameters()  # one tangent is not enough
 assert not asked
 h.doc.load_line.grid_tangents.append(GridTangent(grid_V=-6.0, plate_V=260.0, slope_mA_per_V=0.1))
-assert h.mode.menu_state().set_operating_by_parameters
+assert offered(h.mode, STR.MENU_OPERATING_BY_PARAMETERS)
 mode.set_operating_point_by_parameters()
 fields, outside = asked[0]["fields"], asked[0]["check"]
 assert [f[2] for f in fields] == [True, True, True] and "-2" in fields[2][1] and "-6" in fields[2][1], fields
@@ -466,7 +467,7 @@ assert bias is not None and abs(bias - expected) < 1e-6, bias
 grid = -2.0 + (bias - 100.0) * (-4.0 / 160.0)
 assert abs(-grid - line.rk_kohm * line.current_at(bias)) < 1e-9
 state = h.mode.menu_state()
-assert not state.select_operating_point and not state.set_operating_by_parameters and not state.remove_operating_point
+assert not offered(h.mode, STR.MENU_OPERATING_SELECT) and not offered(h.mode, STR.MENU_OPERATING_BY_PARAMETERS) and not offered(h.mode, STR.MENU_OPERATING_REMOVE)
 h.mode.select_operating_point()
 assert not h.mode.load_lines.picking, "nothing to pick"
 asked.clear()

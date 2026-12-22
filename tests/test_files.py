@@ -28,7 +28,7 @@ from dataclasses import replace
 
 from qt_stubs import MSGS, FakeImage, QFileDialog, QMessageBox
 
-from helpers import limits
+from helpers import limits, REMOVE_DC_LINE, DC_GRID_MARK
 
 from pcg.ui.graph_labels import GraphLabels
 from pcg.core.graph_type import GraphType
@@ -294,19 +294,15 @@ m = menus.AppMenus.__new__(menus.AppMenus)
 windows = []  # (the open windows: the Window menu is on the menu bar when there are several)
 m.window = types.SimpleNamespace(menuBar=lambda: bar, windows=windows)
 m._top_menus = {}
-for key, attr in (("file", "_file_menu"), ("graph", "_graph_menu"), ("load_line", "_load_line_top_menu"),
+for key, attr in (("file", "_file_menu"), ("graph", "_graph_menu"), ("load_line", "_load_line_menu"),
                   ("view", "_view_menu"), ("window", "_window_menu"), ("help", "_help_menu")):
     m._top_menus[key] = Menu(key)
     setattr(m, attr, m._top_menus[key])
-m._load_line_menu = Menu("draw")
 m._open_acts = [Act(), Act()]
 filled = []
 m._fill_window_menu = lambda: filled.append(1)
 m._recent_menu = Menu("recent")
-for name in ("save", "save_as", "save_template", "close", "draw_off", "clear_load_line", "select_operating",
-             "operating_by_parameters", "operating_max_swing", "distortion_level", "remove_operating", "ac_load",
-             "remove_ac_load", "remove_grid", "mark_grid", "done_grid", "cancel_grid", "mark_ac_grid",
-             "remove_ac_grid"):
+for name in ("save", "save_as", "save_template", "close"):
     setattr(m, f"_{name}_act", Act())
 
 
@@ -317,12 +313,31 @@ def present(mode_id, axes=None, can_save=True, axes_visible=True, **doc_kw):
     host = types.SimpleNamespace(doc=doc, image=object(), view=None, scene=None)
     host.graph_labels = GraphLabels(scene=None, host=host)
     mode = mode_for(mode_id, host)
-    m.update(menu_state=mode.menu_state(), graph_entries=mode.graph_menu_entries(), can_save=can_save, can_save_as=True)
+    m.update(
+        menu_state=mode.menu_state(),
+        graph_entries=mode.graph_menu_entries(),
+        load_line_entries=mode.load_line_menu_entries(),
+        can_save=can_save,
+        can_save_as=True)
     return [mm.name for mm in bar.menus]
 
 
 def graph_texts():
     return ["--" if e is None else e.text for e in m._graph_menu.entries]
+
+
+def load_item(text):
+    return next((e for e in m._load_line_menu.entries if e is not None and e.text == text), None)
+
+
+def on(*texts):
+    """For each Load Line item: enabled or grayed out (None: not in the menu)."""
+    return tuple(None if load_item(text) is None else load_item(text).enabled for text in texts)
+
+
+OPERATING = (STR.MENU_OPERATING_SELECT, STR.MENU_OPERATING_BY_PARAMETERS, STR.MENU_OPERATING_REMOVE)
+MARKING = (DC_GRID_MARK, STR.MENU_GRID_DONE, STR.MENU_GRID_CANCEL)
+DC_GRID_REMOVE = STR.MENU_GRID_REMOVE_ALL.format(kind=STR.LINE_KIND_DC)
 
 
 assert present(ModeId.EMPTY) == ["file", "help"] and m._graph_menu.entries == []
@@ -338,79 +353,52 @@ windows.clear()
 present(ModeId.GRAPH)  # no axes yet: only "Define axes"; the limits are grayed out
 assert graph_texts() == [STR.AXES_DEFINE, STR.LIMITS_EDIT]
 assert [e.enabled for e in m._graph_menu.entries if e] == [True, False]
-assert m._load_line_menu.act.enabled is False and m._load_line_menu.act.visible is False
-assert m._draw_off_act.visible is True
+assert m._load_line_menu.entries == []
 present(ModeId.GRAPH, axes=True, electrical_limits=limits(power=2.0, hidden=("power",)))
 assert graph_texts() == [STR.VISIBILITY_MENU, STR.LIMITS_EDIT, STR.LABELS_ALL_BACKGROUNDS]
 assert m._graph_menu.entries[1].enabled is True  # Electrical limits...
-assert m._load_line_menu.act.enabled and m._load_line_menu.act.visible and m._draw_off_act.visible is False
-assert m._clear_load_line_act.enabled is False  # there is no load line to clear
+draw = load_item(STR.MENU_DRAW_LOAD_LINE)
+assert draw.enabled and [e.text for e in draw.items] == [
+    STR.MENU_DRAW_RESISTOR, STR.MENU_DRAW_RESISTOR_RK, STR.MENU_DRAW_CONSTANT_CURRENT]
+assert on(REMOVE_DC_LINE) == (None,)  # there is no load line to remove
 present(ModeId.GRAPH, axes=True, load_line=LoadLine.constant_current(current_mA=1.0))
-assert m._clear_load_line_act.enabled is True
-operating_acts = (m._select_operating_act, m._operating_by_parameters_act, m._remove_operating_act)
-assert tuple(a.enabled for a in operating_acts) == (True, False, False)
+assert on(REMOVE_DC_LINE, STR.MENU_DRAW_LOAD_LINE) == (True, None)
+assert on(*OPERATING) == (True, False, False)
 present(ModeId.GRAPH, axes=True, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0))
-assert tuple(a.enabled for a in operating_acts) == (True, False, False)  # (by parameters needs 2 grid tangents)
-assert m._remove_grid_act.enabled is False  # no grid tangents
+assert on(*OPERATING) == (True, False, False)  # (by parameters needs 2 grid tangents)
+assert on(DC_GRID_REMOVE) == (None,)  # no grid tangents
 gridded = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
 gridded.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.25)]
 present(ModeId.GRAPH, axes=True, load_line=gridded)
-assert m._operating_by_parameters_act.enabled is False  # one tangent
+assert on(STR.MENU_OPERATING_BY_PARAMETERS) == (False,)  # one tangent
 gridded.grid_tangents.append(GridTangent(grid_V=-4.0, plate_V=150.0, slope_mA_per_V=0.25))
 present(ModeId.GRAPH, axes=True, load_line=gridded)
-assert m._operating_by_parameters_act.enabled is True
-assert m._operating_max_swing_act.enabled is True  # two tangents give the swing's ends
+assert on(STR.MENU_OPERATING_BY_PARAMETERS, STR.MENU_OPERATING_MAX_SWING) == (True, True)  # two give the swing's ends
 del gridded.grid_tangents[1]
 present(ModeId.GRAPH, axes=True, load_line=gridded)
-assert m._operating_max_swing_act.enabled is False  # one is not enough
-present(ModeId.GRAPH, axes=True, load_line=gridded)
-assert m._remove_grid_act.enabled is True
+assert on(STR.MENU_OPERATING_MAX_SWING, DC_GRID_REMOVE, DC_GRID_MARK) == (False, True, None)  # one is not enough
 assert STR.AXES_DEFINE not in graph_texts() and graph_texts()[0] == STR.VISIBILITY_MENU  # axes can't be defined here
 assert m._graph_menu.entries[1].enabled is True  # the limits can be defined here too
-present(ModeId.GRAPH, axes=True)
-assert m._clear_load_line_act.enabled is False
-assert not any(a.enabled for a in operating_acts)
 # grid tangents being marked: only Quit is left in the File menu, the Graph menu is off, Done is shown
 present(ModeId.GRAPH, axes=True, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0))
 assert not m._recent_menu.act.enabled  # RI#16: no recent files, so Open Recent is off (busy or not)
 m._recent_menu.actions = lambda: ["a recent file"]
+m._recent_menu.removeAction = lambda act: None
 present(ModeId.GRAPH, axes=True, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0))
-assert (m._mark_grid_act.visible, m._done_grid_act.visible) == (True, False)
+assert on(*MARKING) == (True, None, None)
 assert all(act.enabled for act in m._open_acts) and m._recent_menu.act.enabled and m._graph_menu.act.enabled
 m.update(
-    menu_state=MenuState(menus=("file", "graph", "load_line", "view", "help"), busy=True, marking_grid=True),
+    menu_state=MenuState(menus=("file", "graph", "load_line", "view", "help"), busy=True),
     graph_entries=[],
+    load_line_entries=[],
     can_save=False,
     can_save_as=False)
-assert (m._mark_grid_act.visible, m._done_grid_act.visible, m._cancel_grid_act.visible) == (False, True, True)
-assert (m._done_grid_act.enabled, m._cancel_grid_act.enabled) == (False, False)  # (neither is asked for here)
-m.update(
-    menu_state=MenuState(menus=("file", "graph", "load_line", "view", "help"), busy=True, marking_grid=True,
-                         done_grid=True),
-    graph_entries=[],
-    can_save=False,
-    can_save_as=False)
-assert (m._done_grid_act.enabled, m._cancel_grid_act.enabled) == (True, False)  # enough points: Done only
-m.update(
-    menu_state=MenuState(menus=("file", "graph", "load_line", "view", "help"), busy=True, marking_grid=True,
-                         cancel_grid=True),
-    graph_entries=[],
-    can_save=False,
-    can_save_as=False)
-assert (m._done_grid_act.enabled, m._cancel_grid_act.enabled) == (False, True)  # too few: Cancel only
 assert not any(act.enabled for act in m._open_acts) and m._recent_menu.act.enabled is False
 assert m._graph_menu.act.enabled is False and m._close_act.enabled is False and m._save_act.enabled is False
-assert (m._select_operating_act.enabled, m._clear_load_line_act.enabled) == (False, False)
-m.update(
-    menu_state=MenuState(menus=("file", "graph", "load_line", "view", "help"), busy=True),  # moving a point
-    graph_entries=[],
-    can_save=False,
-    can_save_as=False)
-assert m._done_grid_act.visible is False and m._cancel_grid_act.visible is False
 present(ModeId.GRAPH, axes=True, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0))
 assert all(act.enabled for act in m._open_acts) and m._graph_menu.act.enabled is True  # back to normal
 present(ModeId.GRAPH, axes=True)
-assert m._mark_grid_act.visible is False  # no load line: no Mark item
+assert on(*MARKING) == (None, None, None)  # no load line: no Mark item
 present(ModeId.EMPTY)
 assert m._close_act.enabled is False and m._save_act.enabled is True  # (Save follows what the window says)
 present(ModeId.GRAPH, can_save=False)

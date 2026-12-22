@@ -94,6 +94,17 @@ AC_GRID_MARK = STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_AC)
 AC_GRID_ADD = STR.MENU_GRID_ADD.format(kind=STR.LINE_KIND_AC)
 
 
+def menu_item(mode, text):
+    """The item with this text in the mode's Load Line menu, or None."""
+    return next((e for e in mode.load_line_menu_entries() if e is not None and e.text == text), None)
+
+
+def offered(mode, text):
+    """True if the mode's Load Line menu has this item and it is not grayed out."""
+    item = menu_item(mode, text)
+    return item is not None and item.enabled
+
+
 def label_of(settings, group=None, free=None):
     """A label with these settings, as GraphLabels.label_at gives it (for the tests with a stand-in for it)."""
     from pcg.ui.graph_labels import LabelSpec

@@ -29,7 +29,7 @@ import json
 import math
 import types
 
-from helpers import Checks
+from helpers import Checks, offered
 from qt_stubs import FakeImage
 
 import pcg.ui.tools.load_line_tool as llt
@@ -314,9 +314,9 @@ asked = []
 reply = [None]
 llt.ask_signal_level = lambda **k: asked.append(k) or reply[0]
 host = make_host(load_line=line_with([4, 0, -2, -4], a1=a1, a2=a2, a3=a3, a4=a4))
-check(host.mode.menu_state().set_distortion_level, "the command is enabled with three or more tangents")
-check(not make_host(load_line=line_with([4, -4])).mode.menu_state().set_distortion_level, "not with two")
-check(not make_host(load_line=LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)).mode.menu_state().set_distortion_level,
+check(offered(host.mode, STR.MENU_DISTORTION_LEVEL), "the command is enabled with three or more tangents")
+check(not offered(make_host(load_line=line_with([4, -4])).mode, STR.MENU_DISTORTION_LEVEL), "not with two")
+check(not offered(make_host(load_line=LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)).mode, STR.MENU_DISTORTION_LEVEL),
       "not without tangents")
 host.mode.set_distortion_level()
 check(len(asked) == 1 and host.doc.distortion_level is None and not host.status, "cancelled: nothing changes")

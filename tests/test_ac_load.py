@@ -24,7 +24,7 @@ import json
 import types
 from dataclasses import replace
 
-from helpers import Checks, LINE_REMOVED_AC
+from helpers import Checks, LINE_REMOVED_AC, menu_item, offered, REMOVE_DC_LINE, REMOVE_AC_LINE
 from qt_stubs import FakeImage
 
 import pcg.ui.tools.load_line_tool as llt
@@ -247,17 +247,17 @@ llt.ask_numbers_or_extra = lambda **k: asked.append(k) or NumbersAnswer(numbers=
 h = make_host(load_line=LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0))
 h.mode.set_ac_load_line()
 check(h.doc.load_line.ac_load is None and asked == [], "no operating point: nothing to go through")
-check(not h.mode.menu_state().set_ac_load and not h.mode.menu_state().remove_ac_load, "menu items off")
+check(not offered(h.mode, STR.MENU_AC_LOAD) and not offered(h.mode, REMOVE_AC_LINE), "menu items off")
 h.doc.load_line.operating_point_plate_V = 150.0
-check(h.mode.menu_state().set_ac_load and not h.mode.menu_state().remove_ac_load, "set on, remove off")
+check(offered(h.mode, STR.MENU_AC_LOAD) and not offered(h.mode, REMOVE_AC_LINE), "set on, remove off")
 h.mode.set_ac_load_line()
 check(h.doc.load_line.ac_load == AcLoad(rl_kohm=20.0) and h.doc.modified, "set")
 check(h.status[-1] == STR.AC_LOAD_MSG_SET.format(rac=STR.kilohms(10.0)), f"message: {h.status[-1]}")
 check(asked[0]["extra_button"] is None and asked[0]["positive"], "no bypass question without Rk")
 check(asked[0]["note"] == STR.AC_LOAD_NOTE + " " + STR.AC_LOAD_NOTE_NO_LOAD, "the note offers no load")
 check(asked[0]["toggle"] == STR.AC_LOAD_NO_LOAD, "the No load checkbox")
-check(h.mode.menu_state().remove_ac_load, "remove is on")
-check(not h.mode.menu_state().set_ac_load or h.mode.menu_state().has_ac_load, "one AC load line: Remove shows")
+check(offered(h.mode, REMOVE_AC_LINE), "remove is on")
+check(menu_item(h.mode, STR.MENU_AC_LOAD) is None, "one AC load line: Remove shows")
 before = len(asked)
 h.mode.set_ac_load_line()
 check(len(asked) == before and h.doc.load_line.ac_load == AcLoad(rl_kohm=20.0), "a second one is not asked for")
@@ -277,10 +277,10 @@ check(line.operating_point_plate_V == before and not tool.picking, "not moved or
 tool.ask_operating_by_parameters()
 check(line.operating_point_plate_V == before, "not set by parameters")
 state = h.mode.menu_state()
-check(not state.select_operating_point and not state.set_operating_by_parameters and not state.remove_operating_point
-      and state.remove_ac_load, "the menu items are off; removing the AC load line is on")
+check(not offered(h.mode, STR.MENU_OPERATING_SELECT) and not offered(h.mode, STR.MENU_OPERATING_BY_PARAMETERS) and not offered(h.mode, STR.MENU_OPERATING_REMOVE)
+      and offered(h.mode, REMOVE_AC_LINE), "the menu items are off; removing the AC load line is on")
 h.mode.remove_ac_load_line()
-check(not line.operating_locked() and h.mode.menu_state().remove_operating_point, "unlocked without the AC load line")
+check(not line.operating_locked() and offered(h.mode, STR.MENU_OPERATING_REMOVE), "unlocked without the AC load line")
 h.mode.remove_operating_point()
 check(line.operating_point_plate_V is None and h.status[-1] == STR.OPERATING_MSG_REMOVED, "removed")
 line.operating_point_plate_V = 150.0
@@ -298,11 +298,11 @@ check(near(rk_host.doc.load_line.ac_rac_kohm(), 10.5), "Rac with the unbypassed 
 asked_replace = []
 llt.ask_anyway = lambda **k: asked_replace.append(k) or True
 llt.ask_numbers = lambda **k: [300.0, 2.0]
-check(not rk_host.mode.menu_state().can_draw and rk_host.mode.menu_state().has_load_line, "Draw is off")
+check(not offered(rk_host.mode, STR.MENU_DRAW_LOAD_LINE) and menu_item(rk_host.mode, REMOVE_DC_LINE) is not None, "Draw is off")
 old_line = rk_host.doc.load_line
 rk_host.mode.draw_resistor_load_line()
 check(rk_host.doc.load_line is old_line and old_line.ac_load is not None and not asked_replace, "nothing replaced")
 rk_host.mode.remove_ac_load_line()
-check(not rk_host.mode.menu_state().can_draw, "still off: the DC load line is there")
+check(not offered(rk_host.mode, STR.MENU_DRAW_LOAD_LINE), "still off: the DC load line is there")
 
 check.finish()
