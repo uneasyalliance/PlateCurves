@@ -231,7 +231,7 @@ class AppMenus:
             act = QAction(text.replace("&", "&&"), menu)  # RI#14: owned by the menu, so clear() deletes it
             act.setCheckable(True)
             act.setChecked(win is self._window)
-            act.triggered.connect(lambda _checked=False, target=win: target.bring_forward())
+            act.triggered.connect(lambda _checked=False, target=win: target._bring_forward())
             menu.addAction(act)
 
     def rebuild_recent(self, paths: list[str]) -> None:

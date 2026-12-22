@@ -166,7 +166,7 @@ class MainWindow(QMainWindow):
         recent = MainWindow._shared_recent
         assert recent is not None
         for win in MainWindow.windows:
-            menus = getattr(win, "menus", None)
+            menus = getattr(win, "_menus", None)
             if menus is not None:
                 menus.rebuild_recent(recent.paths)
 
@@ -174,7 +174,7 @@ class MainWindow(QMainWindow):
     def _refresh_window_menus() -> None:
         """Show or hide the Window menu of every window (it is there while there are several windows)."""
         for win in MainWindow.windows:
-            menus = getattr(win, "menus", None)
+            menus = getattr(win, "_menus", None)
             if menus is not None:
                 menus.refresh_window_menu()
 

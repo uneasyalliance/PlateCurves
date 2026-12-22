@@ -36,7 +36,7 @@ SINKS = {
     "getSaveFileName", "cancel_pick", "show_tip",
     # RI#40: the newer popups and the widgets and painters that show text
     "ask_choice", "ask_optional_numbers", "ask_anyway", "ask_signal_level", "ask_text", "ask_save_path", "show_notice",
-    "show_about", "show_text", "show_markdown", "show_prompt", "new_popup", "note_label", "NumberField", "OneOfField",
+    "show_about", "show_text", "show_markdown", "show_prompt", "new_popup", "_note_label", "NumberField", "OneOfField",
     "QCheckBox", "QRadioButton", "QGroupBox", "drawText", "setPlaceholderText", "setTitle", "addItem"}
 # Literals that are allowed (file name, text): not wording
 ALLOWED = {("recent.py", "PlateCurveGrapher"), ("info_icon.py", "i")}  # (the letter drawn as the info icon, RI#40)
