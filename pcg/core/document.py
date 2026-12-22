@@ -56,6 +56,7 @@ class Document:
     # and no estimate)
     distortion_level: SignalLevel | None = None
     # The defined limits by ElectricalLimit.key ("power", "voltage", "current"); one that is absent is not defined
+    # TODO: rename electrical_limits
     limits: dict[str, DefinedLimit] = field(default_factory=dict)
     # DC load line (with its grid tangents and operating point, if any), or None
     load_line: LoadLine | None = None
@@ -79,13 +80,17 @@ class Document:
     def label_adjustments(self) -> list[LabelAdjustment]:
         """The adjustments of all the labels the user can change, shown or not (the axis tick values have none)."""
         found = []
+
         if self.axes is not None:
             found += [self.axes.x_title_adjustment, self.axes.y_title_adjustment]
-        found += [defined.label_adjustment for defined in self.limits.values()]
+
+        found += [v.label_adjustment for v in self.limits.values()]
+
         if self.load_line is not None:
             found.append(self.load_line.label_adjustment)
             if self.load_line.ac_load is not None:
                 found.append(self.load_line.ac_load.label_adjustment)
+
         return found + [label.adjustment for label in self.free_labels]
 
     def set_label_backgrounds(self, background: Background) -> bool:

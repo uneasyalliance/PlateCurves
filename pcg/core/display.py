@@ -61,7 +61,7 @@ class LabeledElementVisibility(Enum):
 
 
 @dataclass
-class LabelAdjustment:
+class LabelAdjustment: # TODO could this have a better name like `LabelEdits`? some variable names referencing it would need to change too.
     """What the user has changed about one label. Whatever has the label (a limit, a load line, the axes, a free
     label) holds one, and code that works on a label keeps a reference to it: it is changed in place, so the
     reference means the same label after a change. Which label is tested by `is`; `==` compares the contents (as
