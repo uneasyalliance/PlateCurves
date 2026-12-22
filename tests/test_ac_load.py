@@ -80,15 +80,15 @@ def ac_line(rl=20.0, bypassed=True, plate_V=150.0, rk=0.0):
 
 # ---- the geometry: through the operating point with the slope -1 / Rac, across the plot
 line = ac_line()
-(v1, i1), (v2, i2) = line.ac_data_ends(cal)
+(v1, i1), (v2, i2) = line._ac_data_ends(cal)
 at_150 = i1 + (150.0 - v1) * (i2 - i1) / (v2 - v1)
 check(near((i2 - i1) / (v2 - v1), -1 / 10.0) and near(at_150, line.current_at(150.0)), "slope -1/Rac, through (Eb, Ib)")
 part = line.ac_visible_part(cal)
 check(part is not None and all(0 <= v <= 400 and 0 <= i <= 100 for v, i in part), "clipped to the plot")
-check(replace(line, operating_point_plate_V=None).ac_data_ends(cal) is None, "no operating point: no line")
-check(replace(line, ac_load=None).ac_data_ends(cal) is None and replace(line, ac_load=None).ac_swing() is None,
+check(replace(line, operating_point_plate_V=None)._ac_data_ends(cal) is None, "no operating point: no line")
+check(replace(line, ac_load=None)._ac_data_ends(cal) is None and replace(line, ac_load=None).ac_swing() is None,
       "no AC load: no line")
-check(near(line.ac_data_ends(cal, plate_V=100.0)[0][1] - (line.current_at(100.0) + (100.0 - 0.0) / 10.0), 0.0, 1e-6),
+check(near(line._ac_data_ends(cal, plate_V=100.0)[0][1] - (line.current_at(100.0) + (100.0 - 0.0) / 10.0), 0.0, 1e-6),
       "a preview plate voltage moves the line")
 
 # ---- the loaded gain (an ideal triode with mu = 20, rp = 10 kilohms, gm = 2 mA/V)
@@ -157,7 +157,7 @@ check(validate_document(rk_data, GRAPH_FILE) == [], "a line with Rk calculates i
 doc = Document(axes=cal, load_line=ac_line())
 moved = LabelSettings(offset=ImageVector(5.0, 6.0))
 settings = doc.load_line.ac_load.label_settings
-check(any(each is settings for each in doc.all_label_settings()), "listed with the others")
+check(any(each is settings for each in doc._all_label_settings()), "listed with the others")
 settings.offset = moved.offset
 check(doc.load_line.ac_load.to_dict()["label"] == moved.to_dict(), "moved, and saved")
 doc.set_label_backgrounds(Background.OPAQUE)

@@ -708,10 +708,10 @@ check(warnings[-1][1] == STR.GRID_WARN_NOT_TURNED and len(grid(h)) == 2, "carrie
 # the limit: never vertical in the data
 for _ in range(40):
     tool.step(StepKind.TURN, 1, True)
-check(abs(gg.graph_angle(cal, tool.gauge().theta)) <= gg.GAUGE_LIMIT + 1e-9, "the angle is limited")
+check(abs(gg._graph_angle(cal, tool.gauge().theta)) <= gg.GAUGE_LIMIT + 1e-9, "the angle is limited")
 for _ in range(80):
     tool.step(StepKind.TURN, -1, True)
-check(abs(gg.graph_angle(cal, tool.gauge().theta)) <= gg.GAUGE_LIMIT + 1e-9, "and in the other direction")
+check(abs(gg._graph_angle(cal, tool.gauge().theta)) <= gg.GAUGE_LIMIT + 1e-9, "and in the other direction")
 
 # idle: nothing is used
 h = make(points=base)

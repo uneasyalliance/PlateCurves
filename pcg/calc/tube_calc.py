@@ -100,7 +100,7 @@ class TangentPair(NamedTuple):
     second: GridTangent
 
 
-def bracketing(points: list[GridTangent], plate_V: float) -> TangentPair | None:
+def _bracketing(points: list[GridTangent], plate_V: float) -> TangentPair | None:
     """The two neighboring tangents (of the list, by increasing plate voltage) that the plate voltage is between (on
     one counts), or None if there are none."""
     for first, second in zip(points, points[1:]):
@@ -162,7 +162,7 @@ def small_signal(line: LoadLine, plate_V: float, graph_type: GraphType = GraphTy
     if source is None:
         return None
 
-    pair = bracketing(source.tangents, plate_V)
+    pair = _bracketing(source.tangents, plate_V)
     if pair is None:
         return None
 

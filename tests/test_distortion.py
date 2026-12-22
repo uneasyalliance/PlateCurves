@@ -47,7 +47,7 @@ from pcg.presentation.graph_data import distortion_estimate, distortion_possible
 from pcg.ui.level_dialog import LevelAnswer
 from pcg.ui.tools.modes import mode_for
 from pcg.calc import distortion
-from pcg.calc.distortion import MAX_DEGREE, analyze, estimate, fundamental_V, input_peak_for_output, possible, transfer
+from pcg.calc.distortion import MAX_DEGREE, _analyze, estimate, _fundamental_V, _input_peak_for_output, possible, _transfer
 from pcg.calc.swing_limits import DynamicLine, dynamic_line
 from pcg.core.constants import DEFAULT_GRID_CURRENT_V
 from pcg.core.load_line_model import GridTangent, LoadLine
@@ -72,24 +72,24 @@ def made_up(xs, a1=-10.0, a2=0.5, a3=0.0, a4=0.0):
 
 # ---- three points: a parabola, H2 only
 dyn = made_up([4, 0, -4])
-curve = transfer(dyn, 150.0)
+curve = _transfer(dyn, 150.0)
 check(curve is not None and curve.degree == 2, "three points: degree 2")
 check(near(curve.coefficients[1], -10.0) and near(curve.coefficients[2], 0.5), f"coefficients {curve.coefficients}")
-result = analyze(curve, 2.0)
+result = _analyze(curve, 2.0)
 check(near(result.output_peak_V, 20.0) and near(result.gain, -10.0), f"gain {result.gain} out {result.output_peak_V}")
 check(len(result.harmonics) == 1 and near(result.harmonics[0], 0.05), f"H2 {result.harmonics}")
 check(near(result.thd, 0.05), "THD = H2")
-check(near(analyze(curve, 4.0).harmonics[0], 0.1), "H2 grows with the level")
+check(near(_analyze(curve, 4.0).harmonics[0], 0.1), "H2 grows with the level")
 
 # ---- five points: an exact fourth degree curve
 a1, a2, a3, a4 = -10.0, 0.5, 0.1, -0.02
 dyn = made_up([4, 2, 0, -2, -4], a1=a1, a2=a2, a3=a3, a4=a4)
-curve = transfer(dyn, 150.0)
+curve = _transfer(dyn, 150.0)
 check(curve.degree == 4 == MAX_DEGREE, "five points: degree 4")
 for got, want in zip(curve.coefficients[1:], (a1, a2, a3, a4)):
     check(near(got, want, 1e-7), f"coefficient {got} vs {want}")
 level = 3.0
-result = analyze(curve, level)
+result = _analyze(curve, level)
 fundamental = abs(a1 * level + 0.75 * a3 * level ** 3)
 h2 = abs(a2 * level ** 2 + a4 * level ** 4) / 2
 h3 = abs(a3 * level ** 3) / 4
@@ -100,22 +100,22 @@ for got, want in zip(result.harmonics, (h2, h3, h4)):
     check(near(got, want * 1 / fundamental, 1e-7), f"harmonic {got} vs {want / fundamental}")
 check(near(result.thd, math.hypot(h2, h3, h4) / fundamental, 1e-7), "THD from the three")
 check(result.gain < 0, "inverting")
-check(near(fundamental_V(curve, level), fundamental, 1e-7), "fundamental_V")
+check(near(_fundamental_V(curve, level), fundamental, 1e-7), "fundamental_V")
 
 # ---- more than five points: fitted, and a curve of degree 4 is found exactly
 dyn = made_up([4, 3, 2, 1, 0, -1, -2, -3, -4], a1=a1, a2=a2, a3=a3, a4=a4)
-curve = transfer(dyn, 150.0)
+curve = _transfer(dyn, 150.0)
 check(curve.degree == 4 and all(near(g, w, 1e-6) for g, w in zip(curve.coefficients[1:], (a1, a2, a3, a4))),
       f"nine points: {curve.coefficients}")
 
 # ---- too few points: nothing
-check(transfer(made_up([4, -4]), 150.0) is None, "two points: no estimate")
+check(_transfer(made_up([4, -4]), 150.0) is None, "two points: no estimate")
 
 # ---- the output level that gives an input peak, and back
-curve = transfer(made_up([4, 2, 0, -2, -4], a1=a1, a2=a2, a3=a3, a4=a4), 150.0)
-found = input_peak_for_output(curve, fundamental_V(curve, 2.5), 4.0)
+curve = _transfer(made_up([4, 2, 0, -2, -4], a1=a1, a2=a2, a3=a3, a4=a4), 150.0)
+found = _input_peak_for_output(curve, _fundamental_V(curve, 2.5), 4.0)
 check(near(found, 2.5, 1e-7), f"input for output {found}")
-check(input_peak_for_output(curve, 1000.0, 4.0) is None, "an output that is too large")
+check(_input_peak_for_output(curve, 1000.0, 4.0) is None, "an output that is too large")
 
 # ---- an ideal triode (a straight transfer): no distortion; the levels
 line = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
@@ -163,7 +163,7 @@ check(gain_rk < gain_plain, f"Rk lowers the gain ({gain_rk} < {gain_plain})")
 check(STR.percent(0.0052) == "0.52 %" and STR.percent(0.123) == "12 %" and STR.percent(0) == "0 %", "percent")
 check(STR.percent(0.00001) == "0.001 %" and STR.percent(0.5) == "50 %", "percent, small and large")
 check(len(distortion_data._HARMONIC_NAMES) == MAX_DEGREE - 1, "a name for every harmonic from the 2nd to the highest")
-check(distortion_data.peak_text(math.sqrt(2)) == "1.41 V pk (1 V rms)", "a level as peak and RMS")
+check(distortion_data._peak_text(math.sqrt(2)) == "1.41 V pk (1 V rms)", "a level as peak and RMS")
 rms_level = SignalLevel(LevelSide.OUTPUT, LevelKind.RMS, 5.0)
 check(distortion_data.level_label(rms_level) == "Output 5 V rms (7.07 V pk)", distortion_data.level_label(rms_level))
 check(distortion_data.level_label(SignalLevel(LevelSide.INPUT, LevelKind.PEAK, 1.0)) == "Input 1 V pk (707 mV rms)",
@@ -197,7 +197,7 @@ check(used is not None and used.level == TEST_LEVEL, "the level set")
 check(list(rows) == [STR.READOUT_DIST_INPUT, STR.READOUT_DIST_OUTPUT, STR.READOUT_DIST_GAIN, STR.READOUT_DIST_H2,
                      STR.READOUT_DIST_H3, STR.READOUT_DIST_H4, STR.READOUT_DIST_THD], f"five tangents: {list(rows)}")
 check(rows[STR.READOUT_DIST_THD] == STR.percent(used.distortion.thd), "THD")
-check(rows[STR.READOUT_DIST_OUTPUT] == distortion_data.peak_text(used.distortion.output_peak_V), "output level")
+check(rows[STR.READOUT_DIST_OUTPUT] == distortion_data._peak_text(used.distortion.output_peak_V), "output level")
 check(rows[STR.READOUT_DIST_GAIN] == STR.gain(used.distortion.gain), "gain")
 check(near(used.distortion.output_peak_V, 5.0, 1e-6), "the output level is the level")
 info = readout_info(five)
@@ -225,7 +225,7 @@ check(STR.READOUT_HEADING_DISTORTION not in readout(no_point), "no operating poi
 
 five.distortion_level = SignalLevel(LevelSide.INPUT, LevelKind.RMS, 1.0)
 rows = readout(five)[STR.READOUT_HEADING_DISTORTION]
-check(rows[STR.READOUT_DIST_INPUT] == distortion_data.peak_text(math.sqrt(2)), f"input RMS 1 V: {rows}")
+check(rows[STR.READOUT_DIST_INPUT] == distortion_data._peak_text(math.sqrt(2)), f"input RMS 1 V: {rows}")
 check("Input 1 V rms (1.41 V pk)" in readout_info(five)[STR.READOUT_DIST_INPUT], "the info says the level was set")
 five.distortion_level = SignalLevel(LevelSide.INPUT, LevelKind.PEAK, 100.0)
 rows = readout(five)[STR.READOUT_HEADING_DISTORTION]

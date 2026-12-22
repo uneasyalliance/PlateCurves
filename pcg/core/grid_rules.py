@@ -63,7 +63,7 @@ class GridLimits(NamedTuple):
     below: float | None  # and above this (that of the point to its right)
 
 
-def allowed_range(
+def _allowed_range(
         points: Sequence[GridTangent],
         plate_V: float,
         skip: int | None = None) -> GridLimits:
@@ -83,7 +83,7 @@ def grid_problem(
         grid_V: float,
         skip: int | None = None) -> str | None:
     """Why a point with this grid voltage can't be at this plate voltage (None if it can)."""
-    above, below = allowed_range(points=points, plate_V=plate_V, skip=skip)
+    above, below = _allowed_range(points=points, plate_V=plate_V, skip=skip)
     if (above is None or grid_V < above) and (below is None or grid_V > below):
         return None
 

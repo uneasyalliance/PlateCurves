@@ -126,7 +126,7 @@ def _limit_leaves(limit: ElectricalLimit, doc: Document) -> tuple[Leaf, Leaf]:
                  indent=1))
 
 
-def build_tree(doc: Document) -> Group:
+def _build_tree(doc: Document) -> Group:
     """The tree for this document (what is there to show or hide). An item's label is below it, indented."""
     line = doc.load_line
     there = line is not None
@@ -213,7 +213,7 @@ def leaves(node: Leaf | Group) -> list[Leaf]:
 
 def _read(doc: Document) -> dict[Key, bool]:
     """The settings now in the document (true for what is not there)."""
-    states = {leaf.key: True for leaf in leaves(build_tree(doc))}
+    states = {leaf.key: True for leaf in leaves(_build_tree(doc))}
     axes = doc.axes
     if axes is not None:
         states.update({KEY_AXIS_LINES: axes.lines_visible,
@@ -259,7 +259,7 @@ class VisibilityModel:
     def __init__(self, doc: Document, section: Section | None = None) -> None:
         """The whole tree, or (for the popup opened from a right-click menu) only `section` of it; the states are
         always all of them, so that apply writes everything back."""
-        self.tree = build_tree(doc)
+        self.tree = _build_tree(doc)
         if section is Section.LOAD_LINES:
             dc, ac = self.tree.children[Section.DC.value], self.tree.children[Section.AC.value]
             self.tree = Group(text=STR.VIS_LOAD_LINES, children=(dc, ac))

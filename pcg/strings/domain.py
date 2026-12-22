@@ -174,7 +174,7 @@ _LADDERS = {
 READOUT_BOTH_UNITS = "{given} ({scaled})"
 
 
-def quantity(number: float | str, unit: str) -> str:
+def _quantity(number: float | str, unit: str) -> str:
     """A number with its unit: "200 V". A number is written the short way (`:g`); text is used as it is."""
     return f"{number if isinstance(number, str) else format(number, 'g')} {unit}"
 
@@ -219,12 +219,12 @@ def scaled(number: float, unit: str) -> str:
     zero) is as given."""
     rounded = float(format(number, ".3g"))
     steps, shown = _ladder_step(rounded=rounded, unit=unit)
-    return quantity(significant(rounded / 1000 ** steps), shown)
+    return _quantity(significant(rounded / 1000 ** steps), shown)
 
 
 def given(number: float, unit: str) -> str:
     """A calculated number in the unit it was calculated in (3 significant figures): the operands of a formula."""
-    return quantity(significant(number), unit)
+    return _quantity(significant(number), unit)
 
 
 def both_units(number: float, unit: str) -> str:
@@ -250,7 +250,7 @@ def gain(ratio: float) -> str:
 def percent(fraction: float) -> str:
     """A part (0.0052 is 0.52 %) as a percentage with two significant figures, without an exponent: 0.52 %, 12 %."""
     rounded = _Decimal(format(100 * fraction, ".2g"))
-    return quantity("0" if rounded == 0 else format(rounded, "f"), UNIT_PERCENT)
+    return _quantity("0" if rounded == 0 else format(rounded, "f"), UNIT_PERCENT)
 
 
 def exact(number: float) -> str:

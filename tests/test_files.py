@@ -123,7 +123,7 @@ assert asked == [(STR.DIALOG_SAVE_TEMPLATE, "d.pcg_tmpl", STR.KIND_TEMPLATE_FILT
 QFileDialog.result = os.path.join(tmp, "new")  # the extension is added; a new name needs no question
 asked.clear()
 assert files.ask_save_path(parent=None, kind=GRAPH_FILE, default="") == os.path.join(tmp, "new.pcg") and len(asked) == 1
-assert asked[0][1] == data_paths.data_folder("graph") and os.path.isdir(asked[0][1]), "starts in data/graphs, made"
+assert asked[0][1] == data_paths._data_folder("graph") and os.path.isdir(asked[0][1]), "starts in data/graphs, made"
 QFileDialog.result = os.path.join(tmp, "a")  # a.pcg_tmpl exists: asked before replacing
 for answer, expected in ((Btn.No, None), (Btn.Yes, os.path.join(tmp, "a.pcg_tmpl"))):
     QMessageBox.answer = answer

@@ -30,7 +30,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   `_show_expected_point`, `key=` for `keyboard_help_rows`. Qt/library calls stay positional
   (so `GraphView(self.scene)`). These calls stay positional too, because names add nothing to them: interchangeable
   parameters (`parallel(ra_kohm, rl_kohm)`); a number with a `UNIT_` constant (`STR.scaled(v, STR.UNIT_VOLT)`, also `given`,
-  `both_units`, `quantity`); a `MenuEntry`'s text and slot (its other fields stay named: `enabled=`, `checked=`,
+  `both_units`); a `MenuEntry`'s text and slot (its other fields stay named: `enabled=`, `checked=`,
   `items=`); `_explained(STR.READOUT_INFO_..., numbers)`; `_optional(value, formatter)`; `Key(Part.X, limit.key)`
   and `Row(node, depth)`.
 - **Layout rules** (production code only; not applied to `tests/`, `tests_qt/`, `qt_stubs.py`). There is **no
@@ -135,7 +135,7 @@ macOS so far (Linux and Windows not tried yet) and does not want to distribute a
   `ZOOM_MAX` in `graph_view`, `AUTO_ZOOM` in `axis_tool`); `constants.py` keeps only shared ones
   (`VERSION`, `WINDOW_FRAME_HEIGHT`; the axis unit names "Plate Volts" / "Plate milliamps" are wording, in `STR`); `MARKER_SIZE` and `PICK_CURSOR_SIZE` are in `style.py`.
 - Units are V and mA. Unit symbols (`UNIT_VOLT`, `UNIT_MILLIAMP`, `UNIT_WATT`, `UNIT_OHM`, `UNIT_KILOHM`) and the
-  helpers that write a number with its unit (`STR.volts(200)`, `milliamps`, `watts`, `kilohms`, `quantity`) are in
+  helpers that write a number with its unit (`STR.volts(200)`, `milliamps`, `watts`, `kilohms`) are in
   `pcg/strings/domain.py`; no other text or code writes a unit (`tests/test_strings.py` and the scan test check this).
 
 ## Structure (top to bottom)

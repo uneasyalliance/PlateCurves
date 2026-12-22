@@ -31,7 +31,7 @@ from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.document import Document
 from pcg.presentation.graph_data import graph_data_groups, readout_info
 from pcg.core.load_line_model import GridTangent, LoadLine
-from pcg.calc.tube_calc import bracketing, small_signal
+from pcg.calc.tube_calc import _bracketing, small_signal
 
 check = Checks()
 cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
@@ -94,11 +94,11 @@ many.grid_tangents = [
     GridTangent(grid_V=0.0, plate_V=100.0, slope_mA_per_V=0.5),
     *line.grid_tangents,
     GridTangent(grid_V=-8.0, plate_V=250.0, slope_mA_per_V=0.01)]
-pair = bracketing(many.grid_tangents, 140.0)
+pair = _bracketing(many.grid_tangents, 140.0)
 check(pair is not None and (pair[0].grid_V, pair[1].grid_V) == (-2.0, -4.0), "the neighbors on either side")
 check(near(small_signal(many, 140.0).transconductance_mA_per_V, 2.0), "the same values")
-check(bracketing(many.grid_tangents, 99.0) is None and bracketing(many.grid_tangents, 251.0) is None, "none outside")
-check(bracketing(many.grid_tangents, 250.0)[1].grid_V == -8.0, "the last tangent ends the last pair")
+check(_bracketing(many.grid_tangents, 99.0) is None and _bracketing(many.grid_tangents, 251.0) is None, "none outside")
+check(_bracketing(many.grid_tangents, 250.0)[1].grid_V == -8.0, "the last tangent ends the last pair")
 
 # a slope that is not positive: no plate resistance, so nothing that needs it
 flat_curve = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)

@@ -56,11 +56,11 @@ points = [point(0.0, 50.0), point(-2.0, 100.0), point(-4.0, 150.0)]
 check(rules.insert_index(points, 10.0) == 0 and rules.insert_index(points, 120.0) == 2, "insert_index")
 check(rules.insert_index(points, 400.0) == 3 and rules.insert_index([], 5.0) == 0, "insert_index ends")
 check(rules.insert_index(points, 100.0, skip=1) == 1, "skip leaves the point out")
-check(rules.allowed_range(points, 120.0) == (-2.0, -4.0), "range between")
-check(rules.allowed_range(points, 10.0) == (None, 0.0), "range before the first")
-check(rules.allowed_range(points, 400.0) == (-4.0, None), "range after the last")
-check(rules.allowed_range([], 5.0) == (None, None), "no points, no limit")
-check(rules.allowed_range(points, 100.0, skip=1) == (0.0, -4.0), "range of a point being moved")
+check(rules._allowed_range(points, 120.0) == (-2.0, -4.0), "range between")
+check(rules._allowed_range(points, 10.0) == (None, 0.0), "range before the first")
+check(rules._allowed_range(points, 400.0) == (-4.0, None), "range after the last")
+check(rules._allowed_range([], 5.0) == (None, None), "no points, no limit")
+check(rules._allowed_range(points, 100.0, skip=1) == (0.0, -4.0), "range of a point being moved")
 check(rules.grid_problem(points, 120.0, -3.0) is None, "inside the range")
 check(rules.grid_problem(points, 120.0, -2.0) == STR.GRID_RANGE_BETWEEN.format(above=STR.volts(-2.0),
         below=STR.volts(-4.0)),

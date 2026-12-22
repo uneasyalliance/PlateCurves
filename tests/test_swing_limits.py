@@ -35,7 +35,7 @@ from qt_stubs import FakeImage
 import pcg.ui.tools.load_line_tool as llt
 from pcg.core.aliases import ViewportPoint
 from pcg import strings as STR
-from pcg.calc.swing_limits import Limit, bounds, dynamic_line, grid_at, maximum_swing_plate_V, swing_limits
+from pcg.calc.swing_limits import Limit, _bounds, dynamic_line, _grid_at, maximum_swing_plate_V, swing_limits
 from pcg.core.ac_load import AcLoad, plate_load_kohm, rac_kohm
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.constants import DEFAULT_GRID_CURRENT_V
@@ -80,15 +80,15 @@ def ac_line(grids, rl=20.0, bypassed=True, plate_V=150.0):
 line = dc_line([0, -2, -4, -6, -8, -10, -15])
 dyn = dynamic_line(line)
 check(dyn is not None and len(dyn.tangents) == 7, "a dynamic line from the DC line")
-check(near(grid_at(dyn, 166.0 + 2 / 3), -5.0), "interpolated between -4 and -6")
-check(grid_at(dyn, 50.0) == 0 and grid_at(dyn, 400.0) == -15, "the nearest tangent's outside them")
+check(near(_grid_at(dyn, 166.0 + 2 / 3), -5.0), "interpolated between -4 and -6")
+check(_grid_at(dyn, 50.0) == 0 and _grid_at(dyn, 400.0) == -15, "the nearest tangent's outside them")
 
 # ---- the two ends of the swing
-ends = bounds(dyn, ONSET)
+ends = _bounds(dyn, ONSET)
 check(near(ends.down_V, 340 / 3) and ends.down_limit is Limit.GRID_CURRENT, f"down: Ec = -1 at 113.33 V: {ends}")
 check(near(ends.up_V, 300.0) and ends.up_limit is Limit.CUTOFF, "up: the last tangent is the cutoff curve")
-check(near(bounds(dyn, 0.0).down_V, 100.0), "an onset of 0 V: at the first tangent")
-check(near(bounds(dyn, -5.0).down_V, 500 / 3), "an onset of -5: at 166.67 V")
+check(near(_bounds(dyn, 0.0).down_V, 100.0), "an onset of 0 V: at the first tangent")
+check(near(_bounds(dyn, -5.0).down_V, 500 / 3), "an onset of -5: at 166.67 V")
 
 # ---- the swing around an operating point at 166.67 V (Ec = -5, Ib = 6.67 mA)
 values = swing_limits(dyn, 500 / 3, ONSET)
@@ -104,15 +104,15 @@ check(at_cutoff_side.limited_by is Limit.CUTOFF and near(at_cutoff_side.peak_V, 
 
 # ---- the tangents end before a limit: they limit it
 short = dynamic_line(dc_line([0, -2, -4, -6]))  # to 180 V, 6 mA: not near cutoff
-ends = bounds(short, ONSET)
+ends = _bounds(short, ONSET)
 check(ends.up_limit is Limit.TANGENTS and near(ends.up_V, 180.0), "up: the last tangent, before cutoff")
 values = swing_limits(short, 500 / 3, ONSET)
 check(values.limited_by is Limit.TANGENTS and near(values.peak_V, 40 / 3), "limited by the tangents")
 first_low = dynamic_line(dc_line([-2, -4, -6, -8]))  # the first tangent is already past the onset of -1 V
-ends = bounds(first_low, ONSET)
+ends = _bounds(first_low, ONSET)
 check(ends.down_limit is Limit.TANGENTS and near(ends.down_V, 380 / 3), "down: the first tangent, past the onset")
 all_above = dynamic_line(dc_line([0, -0.5]))
-check(bounds(all_above, ONSET).down_limit is Limit.GRID_CURRENT, "every tangent in the grid current region")
+check(_bounds(all_above, ONSET).down_limit is Limit.GRID_CURRENT, "every tangent in the grid current region")
 check(near(swing_limits(all_above, 103.0, ONSET).peak_V, 0.0), "no swing there")
 
 # ---- what the tangents have to be
@@ -125,7 +125,7 @@ check(dynamic_line(None) is None and dynamic_line(LoadLine.resistor(ra_kohm=20.0
 const = LoadLine.constant_current(current_mA=5.0)
 const.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1),
                        GridTangent(grid_V=-4.0, plate_V=150.0, slope_mA_per_V=0.1)]
-ends = bounds(dynamic_line(const), ONSET)
+ends = _bounds(dynamic_line(const), ONSET)
 check(ends.up_limit is Limit.TANGENTS and near(ends.up_V, 150.0), "a constant current line has no cutoff")
 
 # ---- an unbypassed cathode resistor: the input is the grid voltage plus the voltage across Rk
@@ -133,17 +133,17 @@ rk_line = dc_line([0, -2, -4, -8], rk=2.0)
 rk_dyn = dynamic_line(rk_line)
 check(rk_dyn.rk_kohm == 2.0, "the DC line with Rk counts as not bypassed")
 with_rk = swing_limits(rk_dyn, 150.0, ONSET)
-up = bounds(rk_dyn, ONSET).up_V  # (the last tangent: Ec = -8 at 206.67 V)
-here = grid_at(rk_dyn, 150.0) + 2.0 * rk_line.current_at(150.0)
-fall = here - (grid_at(rk_dyn, up) + 2.0 * rk_line.current_at(up))
-grid_only = grid_at(rk_dyn, 150.0) - grid_at(rk_dyn, up)
+up = _bounds(rk_dyn, ONSET).up_V  # (the last tangent: Ec = -8 at 206.67 V)
+here = _grid_at(rk_dyn, 150.0) + 2.0 * rk_line.current_at(150.0)
+fall = here - (_grid_at(rk_dyn, up) + 2.0 * rk_line.current_at(up))
+grid_only = _grid_at(rk_dyn, 150.0) - _grid_at(rk_dyn, up)
 check(near(with_rk.input_up_V, fall) and fall > grid_only, "the feedback widens the input swing")
 
 # ---- the AC line: its own tangents, its own cutoff
 ac = ac_line([0, -2, -4, -6, -8, -11.25])
 ac_dyn = dynamic_line(ac)
 check(ac_dyn is not None and near(ac_dyn.end_V, 225.0), "the AC line ends at Eb + Ib Rac")
-ends = bounds(ac_dyn, ONSET)
+ends = _bounds(ac_dyn, ONSET)
 check(near(ends.down_V, 122.5) and ends.down_limit is Limit.GRID_CURRENT, "down at Ec = -1")
 check(near(ends.up_V, 225.0) and ends.up_limit is Limit.CUTOFF, "up at cutoff")
 values = swing_limits(ac_dyn, 150.0, ONSET)
@@ -338,7 +338,7 @@ rk_dyn = dynamic_line(rk_line)
 check(rk_dyn is not None and rk_dyn.rk_kohm == 2.0, "the dynamic line has the Rk")
 rk_plate_V = 125.0  # B+ = 180 V puts the point where -Ec = Rk Ib on the curve of Ec = -5 (Ib = 2.5 mA)
 rk_values = swing_limits(rk_dyn, rk_plate_V, ONSET)
-rk_ends = bounds(rk_dyn, ONSET)
+rk_ends = _bounds(rk_dyn, ONSET)
 check(near(rk_values.output_V, rk_plate_V + 2.0 * rk_line.current_at(rk_plate_V)), "the output voltage from ground")
 check(near(rk_values.up_V, (rk_ends.up_V - rk_plate_V) * 20 / 22), "swing up at the output: Eb swing x Ra / (Ra + Rk)")
 check(near(rk_values.down_V, (rk_plate_V - rk_ends.down_V) * 20 / 22), "swing down at the output")
@@ -359,7 +359,7 @@ rk_ac_line.ac_load.grid_tangents = [  # (the curves meet the AC line, Rac = 12 k
 ac_dyn = dynamic_line(rk_ac_line)
 ac_degenerated = -20.0 * 10.0 / (10.0 + 10.0 + 21.0 * 2.0)
 ac_values = swing_limits(ac_dyn, rk_plate_V, ONSET)
-ac_ends = bounds(ac_dyn, ONSET)
+ac_ends = _bounds(ac_dyn, ONSET)
 check(near(ac_values.up_V, (ac_ends.up_V - rk_plate_V) * 10 / 12), "AC swing up at the output: x (Ra || RL) / Rac")
 ac_estimate = estimate(ac_dyn, rk_plate_V, ONSET, SignalLevel(LevelSide.INPUT, LevelKind.PEAK, 0.5))
 check(ac_estimate is not None and ac_estimate.distortion is not None

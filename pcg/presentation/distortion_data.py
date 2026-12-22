@@ -33,7 +33,7 @@ Info = dict[str, str]
 _HARMONIC_NAMES = (STR.READOUT_DIST_H2, STR.READOUT_DIST_H3, STR.READOUT_DIST_H4)  # the harmonics from the 2nd up
 
 
-def peak_text(peak_V: float) -> str:
+def _peak_text(peak_V: float) -> str:
     """A level as its peak and, in brackets, the RMS value of a sine wave with that peak: "1.41 V pk (1 V rms)"."""
     return STR.READOUT_SWING_VALUE.format(peak=STR.volts(peak_V), rms=STR.volts(peak_V / SINE_PEAK_TO_RMS))
 
@@ -45,7 +45,7 @@ def _rms_text(peak_V: float) -> str:
 
 def level_label(level: SignalLevel) -> str:
     """A level the way it was given: "Output 5 V pk (3.54 V rms)"."""
-    text = peak_text(level.peak_V()) if level.kind is LevelKind.PEAK else _rms_text(level.peak_V())
+    text = _peak_text(level.peak_V()) if level.kind is LevelKind.PEAK else _rms_text(level.peak_V())
     side = STR.DIST_SIDE_INPUT if level.side is LevelSide.INPUT else STR.DIST_SIDE_OUTPUT
     return STR.DIST_LEVEL_TEXT.format(side=side, value=text)
 
@@ -57,8 +57,8 @@ def rows(estimate: Estimate) -> Rows:
         return [(STR.READOUT_DIST_LEVEL, STR.READOUT_DIST_TOO_LARGE)]
 
     harmonics = [(name, STR.percent(value)) for name, value in zip(_HARMONIC_NAMES, result.harmonics)]
-    return [(STR.READOUT_DIST_INPUT, peak_text(result.input_peak_V)),
-            (STR.READOUT_DIST_OUTPUT, peak_text(result.output_peak_V)),
+    return [(STR.READOUT_DIST_INPUT, _peak_text(result.input_peak_V)),
+            (STR.READOUT_DIST_OUTPUT, _peak_text(result.output_peak_V)),
             (STR.READOUT_DIST_GAIN, STR.gain(result.gain)),
             *harmonics,
             (STR.READOUT_DIST_THD, STR.percent(result.thd))]
@@ -74,8 +74,8 @@ def info(estimate: Estimate, tangents: int) -> Info:
     if result is None:
         return {STR.READOUT_DIST_LEVEL: STR.READOUT_INFO_DIST_TOO_LARGE.format(
                 level=level_label(estimate.level),
-                input=peak_text(estimate.limit_input_peak_V),
-                output=peak_text(estimate.limit_output_peak_V))}
+                input=_peak_text(estimate.limit_input_peak_V),
+                output=_peak_text(estimate.limit_output_peak_V))}
 
     explained = {
             STR.READOUT_DIST_INPUT: STR.READOUT_INFO_DIST_INPUT.format(source=_source(estimate)),
@@ -137,8 +137,8 @@ def level_boxes(estimate: Estimate | None) -> LevelBoxes:
         input_peak = estimate.input_peak_V
         output_peak = estimate.level.peak_V() if estimate.level.side is LevelSide.OUTPUT else None
         warning = STR.DIST_TOO_LARGE_WARNING.format(
-                input=peak_text(estimate.limit_input_peak_V),
-                output=peak_text(estimate.limit_output_peak_V))
+                input=_peak_text(estimate.limit_input_peak_V),
+                output=_peak_text(estimate.limit_output_peak_V))
     return LevelBoxes(
             texts=(_box_text(peak_V=input_peak, rms=False),
                    _box_text(peak_V=input_peak, rms=True),

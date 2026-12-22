@@ -112,7 +112,7 @@ class LoadLine:
         """True for a resistor line with a cathode resistor: its operating point is calculated, not chosen."""
         return self.rk_kohm > 0
 
-    def dc_kohm(self) -> float:
+    def _dc_kohm(self) -> float:
         """The resistance the plate current flows through between B+ and the plate-to-cathode voltage: Ra + Rk."""
         return self.ra_kohm + self.rk_kohm
 
@@ -213,7 +213,7 @@ class LoadLine:
 
         return self.current_at(oper_plate_V) - (plate_V - oper_plate_V) / rac
 
-    def ac_data_ends(self, axes: AxisCalibration, plate_V: float | None = None) -> Segment[DataPoint] | None:
+    def _ac_data_ends(self, axes: AxisCalibration, plate_V: float | None = None) -> Segment[DataPoint] | None:
         """Endpoints (volts, mA) of the AC load line across the whole plot, before it is clipped (None unless there is
         an AC load and an operating point; `plate_V` is a plate voltage to use instead of the operating point's)."""
         rac = self.ac_rac_kohm()
@@ -229,7 +229,7 @@ class LoadLine:
 
     def ac_visible_part(self, axes: AxisCalibration, plate_V: float | None = None) -> Segment[DataPoint] | None:
         """The part of the AC load line inside the plot rectangle as two (volts, mA) points (None if none of it)."""
-        ends = self.ac_data_ends(axes=axes, plate_V=plate_V)
+        ends = self._ac_data_ends(axes=axes, plate_V=plate_V)
         if ends is None:
             return None
 
@@ -254,7 +254,7 @@ class LoadLine:
         from (0 V, B+/(Ra + Rk) mA) to (B+ V, 0 mA); a constant current line goes across the whole plot."""
         if not self.is_constant_current():
             return Segment(
-                    start=DataPoint(x=0.0, y=self.b_plus_V / self.dc_kohm()),
+                    start=DataPoint(x=0.0, y=self.b_plus_V / self._dc_kohm()),
                     end=DataPoint(x=self.b_plus_V, y=0.0))
 
         plot = axes.data_rect()
@@ -296,13 +296,13 @@ class LoadLine:
         if self.is_constant_current():
             return self.current_mA
 
-        return (self.b_plus_V - plate_V) / self.dc_kohm()
+        return (self.b_plus_V - plate_V) / self._dc_kohm()
 
     def volts_at_ma(self, plate_mA: float) -> float:
         """The plate voltage of a resistor line at this current. (A constant current line has the same current
         everywhere.)"""
         assert not self.is_constant_current()
-        return self.b_plus_V - plate_mA * self.dc_kohm()
+        return self.b_plus_V - plate_mA * self._dc_kohm()
 
     def spans(self, plate_V: float) -> bool:
         """True if the line has a place at this plate voltage: a resistor line runs from 0 V to B+, a constant

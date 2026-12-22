@@ -99,7 +99,7 @@ def _solve(matrix: list[list[float]], right: list[float]) -> list[float]:
         pivot = max(range(column, size), key=lambda r: abs(rows[r][column]))
         rows[column], rows[pivot] = rows[pivot], rows[column]
         # RI#3: the matrix of `_fit` is never singular, because the input voltages of its points are all different.
-        # What enforces that: `transfer` only gets a DynamicLine from `swing_limits.dynamic_line`, whose tangents come
+        # What enforces that: `_transfer` only gets a DynamicLine from `swing_limits.dynamic_line`, whose tangents come
         # from `calculable_tangents()`, which gives none unless their grid voltages strictly fall along the list
         # (`grid_rules.grid_ordered`). The list is in strictly rising plate voltage: the grid tool keeps it so, and a
         # file that breaks it is refused (`grid_rules.plate_order_problem` in file validation). The input voltage is
@@ -129,7 +129,7 @@ def _fit(xs: list[float], ys: list[float], degree: int) -> list[float]:
     return [value / scale ** k for k, value in enumerate(_solve(normal, right))]
 
 
-def transfer(dynamic: DynamicLine, plate_V: float) -> Transfer | None:
+def _transfer(dynamic: DynamicLine, plate_V: float) -> Transfer | None:
     """The fitted transfer curve of the line around the operating point (None with fewer than MIN_POINTS tangents)."""
     points = dynamic.tangents
     if len(points) < MIN_POINTS:
@@ -165,12 +165,12 @@ def _components(curve: Transfer, input_peak_V: float) -> list[Component]:
     return parts
 
 
-def fundamental_V(curve: Transfer, input_peak_V: float) -> float:
+def _fundamental_V(curve: Transfer, input_peak_V: float) -> float:
     """The peak of the output's fundamental for a sine wave at the input of this peak."""
     return _components(curve, input_peak_V)[0].peak
 
 
-def analyze(curve: Transfer, input_peak_V: float) -> Distortion | None:
+def _analyze(curve: Transfer, input_peak_V: float) -> Distortion | None:
     """The distortion for a sine wave at the input of this peak (None if there is no output)."""
     parts = _components(curve, input_peak_V)
     first = parts[0].peak
@@ -186,19 +186,19 @@ def analyze(curve: Transfer, input_peak_V: float) -> Distortion | None:
             thd=math.sqrt(sum(h * h for h in harmonics)))
 
 
-def input_peak_for_output(curve: Transfer, output_peak_V: float, most_V: float) -> float | None:
+def _input_peak_for_output(curve: Transfer, output_peak_V: float, most_V: float) -> float | None:
     """The input peak that gives this output peak (of the fundamental), by bisection; None if even `most_V` at the input
     gives less. RI#6: the bisection assumes the fundamental rises with the input peak over 0 .. `most_V`. That holds
     for the transfer curves met here (fitted through tangents on one side of cutoff and grid current, nearly straight
     over the swing), but is not checked: on a curve where it fails, the answer is one of the input peaks that give the
     output, not necessarily the smallest."""
-    if fundamental_V(curve, most_V) < output_peak_V * (1.0 - _TOLERANCE):
+    if _fundamental_V(curve, most_V) < output_peak_V * (1.0 - _TOLERANCE):
         return None
 
     low, high = 0.0, most_V
     for _ in range(_SEARCH_STEPS):
         middle = (low + high) / 2.0
-        if fundamental_V(curve, middle) < output_peak_V:
+        if _fundamental_V(curve, middle) < output_peak_V:
             low = middle
         else:
             high = middle
@@ -208,14 +208,14 @@ def input_peak_for_output(curve: Transfer, output_peak_V: float, most_V: float) 
 def possible(dynamic: DynamicLine, plate_V: float, onset_V: float) -> bool:
     """True if the distortion can be estimated at the operating point for some level (see `estimate`)."""
     swing = swing_limits(dynamic=dynamic, plate_V=plate_V, onset_V=onset_V)
-    return transfer(dynamic, plate_V) is not None and swing is not None and swing.input_peak_V > 0 and swing.peak_V > 0
+    return _transfer(dynamic, plate_V) is not None and swing is not None and swing.input_peak_V > 0 and swing.peak_V > 0
 
 
 def estimate(dynamic: DynamicLine, plate_V: float, onset_V: float, level: SignalLevel) -> Estimate | None:
     """The distortion at the operating point for the level.
     None where nothing can be estimated: too few tangents, the operating point outside them, or no swing."""
     swing = swing_limits(dynamic=dynamic, plate_V=plate_V, onset_V=onset_V)
-    curve = transfer(dynamic, plate_V)
+    curve = _transfer(dynamic, plate_V)
     if swing is None or curve is None or swing.input_peak_V <= 0 or swing.peak_V <= 0:
         return None
 
@@ -223,13 +223,13 @@ def estimate(dynamic: DynamicLine, plate_V: float, onset_V: float, level: Signal
     if level.side is LevelSide.INPUT:
         input_peak: float | None = level.peak_V()
     else:
-        input_peak = input_peak_for_output(curve=curve, output_peak_V=level.peak_V(), most_V=most_input)
+        input_peak = _input_peak_for_output(curve=curve, output_peak_V=level.peak_V(), most_V=most_input)
     if input_peak is not None and input_peak > most_input * (1.0 + _TOLERANCE):
         distortion = None
     elif input_peak is None:
         distortion = None
     else:
-        distortion = analyze(curve, input_peak)
+        distortion = _analyze(curve, input_peak)
     return Estimate(
             level=level,
             limit_input_peak_V=most_input,

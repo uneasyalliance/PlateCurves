@@ -27,8 +27,8 @@ only the part of the line between the outermost grid tangents is covered (no ext
 the values that can be had, `plate_V_for` the plate voltage of a value.
 
 The grid voltage of an operating point has to be negative (a grid at or above zero volts draws current, which these
-calculations don't cover): `zero_grid_V` is where the line's grid voltage reaches zero when the tangents run up to
-it, and the point has to be at least ZERO_GRID_MARGIN_V past it (`first_allowed_V`): plate voltages below that are
+calculations don't cover): `_zero_grid_V` is where the line's grid voltage reaches zero when the tangents run up to
+it, and the point has to be at least ZERO_GRID_MARGIN_V past it (`_first_allowed_V`): plate voltages below that are
 refused everywhere, and the ranges of the parameters start there."""
 from __future__ import annotations
 
@@ -67,7 +67,7 @@ def may_be_defined(line: LoadLine | None) -> bool:
     return len(tangents) >= MIN_TANGENTS and tangents[-1].grid_V < 0
 
 
-def zero_grid_V(line: LoadLine | None) -> float | None:
+def _zero_grid_V(line: LoadLine | None) -> float | None:
     """The plate voltage where the grid voltage along the line reaches zero, or None if the grid tangents don't
     run up to zero volts (then nothing is refused)."""
     if line is None or len(line.calculable_tangents()) < MIN_TANGENTS:
@@ -80,10 +80,10 @@ def zero_grid_V(line: LoadLine | None) -> float | None:
     return _plate_V_for_grid_V(line=line, grid_V=0.0)
 
 
-def first_allowed_V(line: LoadLine | None) -> float | None:
+def _first_allowed_V(line: LoadLine | None) -> float | None:
     """The lowest plate voltage an operating point may have (a margin past the zero volt grid place), or None if
     there is no such limit."""
-    zero = zero_grid_V(line)
+    zero = _zero_grid_V(line)
     if zero is None:
         return None
 
@@ -91,15 +91,15 @@ def first_allowed_V(line: LoadLine | None) -> float | None:
 
 
 def plate_V_too_low(line: LoadLine | None, plate_V: float) -> bool:
-    """True if `plate_V` is below the lowest plate voltage an operating point may have (see `first_allowed_V`): its
+    """True if `plate_V` is below the lowest plate voltage an operating point may have (see `_first_allowed_V`): its
     grid voltage would not be negative, or would be too near zero volts."""
-    lowest = first_allowed_V(line)
+    lowest = _first_allowed_V(line)
     return lowest is not None and plate_V < lowest
 
 
 def allowed_plate_V(line: LoadLine | None, plate_V: float) -> float:
     """`plate_V` itself, or if it is too low (see `plate_V_too_low`) the lowest plate voltage that is allowed."""
-    lowest = first_allowed_V(line)
+    lowest = _first_allowed_V(line)
     if lowest is None:
         return plate_V
 
@@ -134,7 +134,7 @@ def value_range(line: LoadLine, parameter: Parameter) -> Span | None:
 
     ordered = line.calculable_tangents()
     near = ordered[0].plate_V
-    lowest = first_allowed_V(line)
+    lowest = _first_allowed_V(line)
     if lowest is not None:
         near = lowest
     far = ordered[-1].plate_V
@@ -229,7 +229,7 @@ def rk_too_small(line: LoadLine) -> bool:
     """True for a line with a cathode resistor whose bias point would have a grid voltage too near zero volts (or
     above): the tangents run up to zero volts, and Rk is below the Rk of the first place that is allowed (which Rk
     increases to the right from). More tangents can't help; Rk is too small."""
-    if not line.has_cathode_resistor() or zero_grid_V(line) is None:
+    if not line.has_cathode_resistor() or _zero_grid_V(line) is None:
         return False
 
     # RI#32: when no allowed place is left between the tangents (`value_range` is None) this is False, which is right:

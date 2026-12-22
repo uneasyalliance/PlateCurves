@@ -36,7 +36,7 @@ def close(a, b, tol=1e-9):
 # ---------------------------------------------------------------- geometry helpers
 assert geometry.tick_values(a=0, b=400) == [0, 50, 100, 150, 200, 250, 300, 350, 400]
 assert geometry.tick_values(a=5, b=5) == []
-assert geometry.nice_step(0.0) == 1.0 and geometry.nice_step(float("nan")) == 1.0  # (no span: no step of its own)
+assert geometry._nice_step(0.0) == 1.0 and geometry._nice_step(float("nan")) == 1.0  # (no span: no step of its own)
 square = Rect(top_left=ImagePoint(0, 0), bottom_right=ImagePoint(8, 8))
 clipped = geometry.clip_segment(segment=Segment(start=ImagePoint(-10, 5), end=ImagePoint(10, 5)), area=square)
 assert clipped == Segment(start=ImagePoint(0.0, 5.0), end=ImagePoint(8.0, 5.0)) and type(clipped.start) is ImagePoint
@@ -78,9 +78,9 @@ except AssertionError:
 print("geometry: ok")
 
 # entered numbers: at most 3 significant figures
-from pcg.core.geometry import significant_digits, entered_number_allowed  # noqa: E402
+from pcg.core.geometry import _significant_digits, entered_number_allowed  # noqa: E402
 
-assert [significant_digits(t) for t in ("0.0123", "12.3", "123", "1230", "100.5", "-0.50", "0", "1200.0")] == \
+assert [_significant_digits(t) for t in ("0.0123", "12.3", "123", "1230", "100.5", "-0.50", "0", "1200.0")] == \
     [3, 3, 3, 3, 4, 1, 0, 2]
 assert all(entered_number_allowed(t) for t in ("", "-", ".", "-.5", "12.5", "250", "1250", "0.0123", "+3", "100000"))
 assert not any(entered_number_allowed(t) for t in ("1235", "12.34", "1e3", "abc", "1.2.3", "--1", "0.01234", "12 5"))

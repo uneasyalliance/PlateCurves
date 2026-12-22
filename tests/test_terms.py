@@ -49,12 +49,12 @@ check(len(symbols) == len(set(symbols)), "a symbol is a choice of one role only,
 check(not set(terms.FIXED) & set(terms.CHOICES), "a role is either fixed or a choice")
 RESERVED = ("A", "R", "I", "t")  # (symbols the wording writes itself: no role may be set to one)
 check(not set(RESERVED) & set(symbols), f"a choice is a symbol the wording uses itself: {set(RESERVED) & set(symbols)}")
-check(terms.settings_path() == "", "the tests run without a terms file")
+check(terms._settings_path() == "", "the tests run without a terms file")
 SHIPPED = os.path.join(data_paths.APP_DIR, "config", "terms.conf")
 project = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(terms.__file__))))
 check(project == data_paths.APP_DIR, "the terms file is looked for in the folder of core.data_paths.APP_DIR")
 os.environ.pop("PCG_TERMS_FILE")
-check(terms.settings_path() == SHIPPED, "without PCG_TERMS_FILE it is config/terms.conf in the program's folder")
+check(terms._settings_path() == SHIPPED, "without PCG_TERMS_FILE it is config/terms.conf in the program's folder")
 os.environ["PCG_TERMS_FILE"] = ""
 
 # ---------------------------------------------------------------- the replacement
@@ -67,11 +67,11 @@ check(terms.resolve(device, defaults) == "tube Tube a tube", "the device name")
 check(terms.resolve(device, defaults._replace(device_name="valve")) == "valve Valve a valve", "valve")
 fixed = "{sym_cathode_R} {sym_load_R} {sym_output_Z}"
 check(terms.resolve(fixed, defaults) == "Rk RL Zout" and terms.resolve(fixed, anode) == "Rk RL Zout", "fixed symbols")
-check(terms.article("plate") == "a" and terms.article("anode") == "an", "the article follows the first letter")
-check(terms.resolve_value({"k": ["{anode}", ("{Anode}", 3)]}) == {"k": ["plate", ("Plate", 3)]}, "containers")
+check(terms._article("plate") == "a" and terms._article("anode") == "an", "the article follows the first letter")
+check(terms._resolve_value({"k": ["{anode}", ("{Anode}", 3)]}) == {"k": ["plate", ("Plate", 3)]}, "containers")
 
 # ---------------------------------------------------------------- the terms file
-parsed, problems = terms.parse_settings("""# a comment
+parsed, problems = terms._parse_settings("""# a comment
 anode = anode  # trailing comment
 
   anode_V   =   Va
@@ -90,23 +90,23 @@ with tempfile.TemporaryDirectory() as folder:
             out.write(content)
         return path
 
-    check(terms.load_term("") == (defaults, []), "no file name")
-    check(terms.load_term(os.path.join(folder, "none.conf")) == (defaults, []), "no file")
-    term, problems = terms.load_term(write("anode = anode\nanode_V = Va  # the Va\nmu = mu\ndevice_name = valve\n"))
+    check(terms._load_term("") == (defaults, []), "no file name")
+    check(terms._load_term(os.path.join(folder, "none.conf")) == (defaults, []), "no file")
+    term, problems = terms._load_term(write("anode = anode\nanode_V = Va  # the Va\nmu = mu\ndevice_name = valve\n"))
     chosen = defaults._replace(anode="anode", anode_V="Va", mu="mu", device_name="valve")
     check(term == chosen and problems == [], f"some roles {term}")
-    term, problems = terms.load_term(write("anode = tube\ncolour = x\ngm = S\nnonsense\nRk = 1\ncathode_R = Rk\n"))
+    term, problems = terms._load_term(write("anode = tube\ncolour = x\ngm = S\nnonsense\nRk = 1\ncathode_R = Rk\n"))
     check(term == defaults._replace(gm="S") and len(problems) == 5, f"a wrong value, role and line {problems}")
     check(sum("is not a setting" in problem for problem in problems) == 1, "a fixed symbol is not a setting")
     named = os.path.join(folder, "terms.conf") + ": line "
     check(all(problem.startswith(named) for problem in problems), "each problem names the file and the line")
-    term, problems = terms.load_term(write(""))
+    term, problems = terms._load_term(write(""))
     check(term == defaults and problems == [], "an empty file")
-    term, problems = terms.load_term(write("\ufeffanode = anode\n"))
+    term, problems = terms._load_term(write("\ufeffanode = anode\n"))
     check(term.anode == "anode" and problems == [], "a byte order mark at the start is ignored")
 
 # the file that comes with the program holds the defaults, and says what each name is and what the choices are
-term, problems = terms.load_term(SHIPPED)
+term, problems = terms._load_term(SHIPPED)
 check(term == defaults and problems == [], f"the shipped file is the defaults {problems}")
 with open(SHIPPED, encoding="utf-8") as shipped:
     shipped_lines = shipped.read().splitlines()

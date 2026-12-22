@@ -91,7 +91,7 @@ FIXED = {
 DEFAULT_TERM = Term(**{role: choices[0] for role, choices in CHOICES.items()})
 
 
-def settings_path() -> str:
+def _settings_path() -> str:
     """The settings file ("" for none): PCG_TERMS_FILE if that is set (the tests set it to ""), else
     `config/terms.conf` in the folder that holds plate_curve_grapher.py (the same folder as
     `core.data_paths.APP_DIR`)."""
@@ -104,7 +104,7 @@ def settings_path() -> str:
     return os.path.join(folder, "config", "terms.conf")
 
 
-def parse_settings(text: str) -> tuple[dict[str, tuple[int, str]], list[str]]:
+def _parse_settings(text: str) -> tuple[dict[str, tuple[int, str]], list[str]]:
     """The lines `name = value  # comment` of a settings text: each name with its line number and value, and what was
     wrong (a line that is not of that form, an empty value, a name given again: the first is kept). Everything from a
     # on is a comment; blank lines are skipped."""
@@ -127,7 +127,7 @@ def parse_settings(text: str) -> tuple[dict[str, tuple[int, str]], list[str]]:
     return found, problems
 
 
-def load_term(path: str) -> tuple[Term, list[str]]:
+def _load_term(path: str) -> tuple[Term, list[str]]:
     """The term the file at `path` asks for, and what was wrong with the file (empty if nothing). No file, or "", is
     the default term; each line that can't be used leaves its role at the default."""
     if not path or not os.path.isfile(path):
@@ -139,7 +139,7 @@ def load_term(path: str) -> tuple[Term, list[str]]:
     except (OSError, ValueError) as error:
         return DEFAULT_TERM, [f"{path}: can't be read ({error}); the default terms are used"]
 
-    found, problems = parse_settings(text)
+    found, problems = _parse_settings(text)
     chosen = DEFAULT_TERM._asdict()
     for role, (number, value) in found.items():
         if role in FIXED:
@@ -155,12 +155,12 @@ def load_term(path: str) -> tuple[Term, list[str]]:
     return Term(**chosen), [f"{path}: {problem}" for problem in problems]
 
 
-TERM, PROBLEMS = load_term(settings_path())
+TERM, PROBLEMS = _load_term(_settings_path())
 for _problem in PROBLEMS:
     print(_problem, file=sys.stderr)
 
 
-def article(word: str) -> str:
+def _article(word: str) -> str:
     """The article of a word ("a" or "an"), by its first letter."""
     assert word  # RI#37: the words are from fixed choices (CHOICES), none empty
     if word[0].lower() in "aeiou":
@@ -175,7 +175,7 @@ def resolve(text: str, term: Term | None = None) -> str:
     replacements = {}
     for role, token in WORD_ROLES.items():
         word = getattr(term, role)
-        replacements["{a_" + token + "}"] = f"{article(word)} {word}"
+        replacements["{a_" + token + "}"] = f"{_article(word)} {word}"
         replacements["{" + token + "}"] = word
         replacements["{" + token[0].upper() + token[1:] + "}"] = word[0].upper() + word[1:]
     for role in Term._fields:
@@ -189,20 +189,20 @@ def resolve(text: str, term: Term | None = None) -> str:
     return text
 
 
-def resolve_value(value: object) -> object:
+def _resolve_value(value: object) -> object:
     """A text with its tokens replaced; a dict, list or tuple of texts with each of them replaced (keys are kept);
     anything else as it is."""
     if isinstance(value, str):
         return resolve(value)
 
     if isinstance(value, dict):
-        return {key: resolve_value(item) for key, item in value.items()}
+        return {key: _resolve_value(item) for key, item in value.items()}
 
     if type(value) is list:
-        return [resolve_value(item) for item in value]
+        return [_resolve_value(item) for item in value]
 
     if type(value) is tuple:
-        return tuple(resolve_value(item) for item in value)
+        return tuple(_resolve_value(item) for item in value)
 
     return value
 
@@ -212,4 +212,4 @@ def resolve_module(namespace: dict[str, object]) -> None:
     call it with `globals()` at its end."""
     for name, value in list(namespace.items()):
         if not name.startswith("_"):
-            namespace[name] = resolve_value(value)
+            namespace[name] = _resolve_value(value)

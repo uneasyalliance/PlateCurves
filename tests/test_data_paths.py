@@ -38,8 +38,8 @@ check(os.path.isfile(program), "APP_DIR is the folder of plate_curve_grapher.py"
 app = os.path.realpath(tempfile.mkdtemp())
 dp.APP_DIR = app  # (the project's own folder is left alone)
 images, templates, graphs = (os.path.join(app, "data", name) for name in ("images", "templates", "graphs"))
-check(dp.data_folder("image") == images and dp.data_folder("template") == templates
-      and dp.data_folder("graph") == graphs, "the three folders are under data in the program's folder")
+check(dp._data_folder("image") == images and dp._data_folder("template") == templates
+      and dp._data_folder("graph") == graphs, "the three folders are under data in the program's folder")
 
 # ---- writing: a file directly in its default folder is stored by bare name, anything else in full
 outside = os.path.join(app, "elsewhere", "g.png")

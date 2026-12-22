@@ -64,11 +64,11 @@ class ViewAnimator:
             x: Anchor,  # what is in the middle of the window: a scene coordinate, or "low" / "high"
             y: Anchor,
             bounds: QRectF,  # scene rectangle to fit
-            magnification: float) -> None:  # times the zoom that fits `bounds`
+            magnification: float) -> None:  # times the zoom that fits `_bounds`
         """Smoothly zoom and pan (taking AUTO_ZOOM_MS) to `magnification` times the zoom that
-        fits `bounds` (a QRectF) in the window. x and y say what is in the middle of the window
+        fits `_bounds` (a QRectF) in the window. x and y say what is in the middle of the window
         horizontally and vertically: a scene coordinate, or "low" / "high" to put that edge of
-        `bounds` against that edge of the window (see anchored_center)."""
+        `_bounds` against that edge of the window (see anchored_center)."""
 
         def step(t: float) -> None:
             scale, cx, cy = blend_view(

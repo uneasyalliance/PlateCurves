@@ -135,7 +135,7 @@ def _kilohms(value: float) -> str:
     return STR.scaled(value, STR.UNIT_KILOHM)
 
 
-def small_signal_rows(values: SmallSignal, with_rk: bool = True) -> Rows:
+def _value_rows(values: SmallSignal, with_rk: bool = True) -> Rows:
     """The rows of the small-signal values (the gains as the factor and in decibels on one line). The calculated Rk
     row is left out (`with_rk` False) for a line that has its own Rk: there is only one Rk."""
     rk_rows: Rows = []
@@ -178,7 +178,7 @@ def _small_signal_rows(doc: Document, operating_preview: float | None) -> Rows:
     if values is None:
         return []
 
-    return small_signal_rows(values=values, with_rk=not line.has_cathode_resistor())
+    return _value_rows(values=values, with_rk=not line.has_cathode_resistor())
 
 
 def _ac_swing(line: LoadLine, operating_preview: float | None) -> AcSwing | None:

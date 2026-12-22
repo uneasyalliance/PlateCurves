@@ -309,8 +309,8 @@ class GraphView(QGraphicsView):
             x: Anchor,  # what is in the middle of the window: a scene coordinate, or "low" / "high"
             y: Anchor,
             bounds: QRectF,  # scene rectangle to fit
-            magnification: float) -> None:  # times the zoom that fits `bounds`
-        """Smoothly zoom and pan to `magnification` times the zoom that fits `bounds` (see
+            magnification: float) -> None:  # times the zoom that fits `_bounds`
+        """Smoothly zoom and pan to `magnification` times the zoom that fits `_bounds` (see
         ViewAnimator.start)."""
         self._animator.start(
                 x=x,

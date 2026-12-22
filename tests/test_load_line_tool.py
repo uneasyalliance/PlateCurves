@@ -415,7 +415,7 @@ print("operating point: grid voltage below zero, dragging: ok")
 # ---------------------------------------------------------------- a cathode resistor
 # the geometry: the line runs from (0 V, B+/(Ra + Rk)) to (B+, 0 mA)
 rk_line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0, rk_kohm=0.5)
-assert rk_line.has_cathode_resistor() and rk_line.dc_kohm() == 2.5
+assert rk_line.has_cathode_resistor() and rk_line._dc_kohm() == 2.5
 assert rk_line.data_ends(cal) == ((0.0, 120.0), (300.0, 0.0)), rk_line.data_ends(cal)
 assert rk_line.current_at(100.0) == 80.0 and rk_line.volts_at_ma(80.0) == 100.0
 assert not LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0).has_cathode_resistor()

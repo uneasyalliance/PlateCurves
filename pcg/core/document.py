@@ -76,7 +76,7 @@ class Document:
         axes = self.axes
         return axes is not None and not (axes.lines_visible or axes.numbers_visible or axes.titles_visible)
 
-    def all_label_settings(self) -> list[LabelSettings]:
+    def _all_label_settings(self) -> list[LabelSettings]:
         """The settings of all the labels the user can change, shown or not (the axis tick values have none)."""
         found = []
 
@@ -95,7 +95,7 @@ class Document:
     def set_label_backgrounds(self, background: Background) -> bool:
         """Give every label the same background. Returns True if any label changed."""
         changed = False
-        for settings in self.all_label_settings():
+        for settings in self._all_label_settings():
             changed = changed or settings.background is not background
             settings.background = background
         return changed

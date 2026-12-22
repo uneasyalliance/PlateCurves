@@ -87,7 +87,7 @@ check(len(problems(labels=[{"text": "a", "x_px": 1, "y_px": 2, "dx_px": "no"}]))
 # ---- its settings, as the drag and the menu hold it
 two = doc.free_labels[1]
 held = two.settings
-check(held is doc.all_label_settings()[-1] and doc.all_label_settings()[-2] is one.settings, "listed with the others")
+check(held is doc._all_label_settings()[-1] and doc._all_label_settings()[-2] is one.settings, "listed with the others")
 held.offset = ImageVector(9.0, 1.0)
 check(doc.free_labels[1].settings.offset.x == 9.0 and doc.free_labels[1].x_px == 1.0, "offset set (a drag)")
 check(one.settings == moved and two is not one, "the other label is as it was")

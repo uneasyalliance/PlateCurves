@@ -35,7 +35,7 @@ on two sides, and each side has its own limit:
 The swing is the signal at the output, which the next stage sees from the circuit ground: the plate voltage measured
 from ground (`output_at`), which is the plate-to-cathode voltage the graph is drawn in plus, for a cathode resistor that
 is not bypassed, the voltage across it. Without such a resistor the two are the same. The places where the swing ends
-(`bounds`) are plate-to-cathode voltages, places on the curves. The largest symmetric swing is the smaller of the two
+(`_bounds`) are plate-to-cathode voltages, places on the curves. The largest symmetric swing is the smaller of the two
 distances from the operating point. The largest input swing is found the same way in the input voltage, which is the
 grid voltage plus, for a cathode resistor that is not bypassed, the voltage across it (its feedback adds to what the
 input must supply)."""
@@ -143,7 +143,7 @@ def dynamic_line(line: LoadLine | None) -> DynamicLine | None:
             rk_kohm=signal_rk_kohm(line))
 
 
-def grid_at(dynamic: DynamicLine, plate_V: float) -> float:
+def _grid_at(dynamic: DynamicLine, plate_V: float) -> float:
     """The grid voltage at a plate voltage, interpolated between the tangents (that of the nearest tangent outside
     them)."""
     tangents = dynamic.tangents
@@ -170,7 +170,7 @@ def _plate_V_at_grid(dynamic: DynamicLine, grid_V: float) -> float:
     raise ValueError(grid_V)  # (callers check that it is between the ends)
 
 
-def bounds(dynamic: DynamicLine, onset_V: float) -> Bounds:
+def _bounds(dynamic: DynamicLine, onset_V: float) -> Bounds:
     """Where the swing ends on each side; `onset_V` is the grid voltage where grid current starts."""
     first, last = dynamic.tangents[0], dynamic.tangents[-1]
     if first.grid_V < onset_V:  # (even the first tangent is past the onset: the tangents end before it)
@@ -189,7 +189,7 @@ def bounds(dynamic: DynamicLine, onset_V: float) -> Bounds:
 
 def input_at(dynamic: DynamicLine, plate_V: float) -> float:
     """The input voltage at a plate voltage: the grid voltage plus the voltage across an unbypassed cathode resistor."""
-    return grid_at(dynamic, plate_V) + dynamic.rk_kohm * dynamic.current_at(plate_V)
+    return _grid_at(dynamic, plate_V) + dynamic.rk_kohm * dynamic.current_at(plate_V)
 
 
 def output_at(dynamic: DynamicLine, plate_V: float) -> float:
@@ -206,7 +206,7 @@ def swing_limits(dynamic: DynamicLine, plate_V: float, onset_V: float) -> SwingL
     if not first.plate_V <= plate_V <= last.plate_V:
         return None
 
-    ends = bounds(dynamic, onset_V)
+    ends = _bounds(dynamic, onset_V)
     output = output_at(dynamic, plate_V)
     up_end = output_at(dynamic, ends.up_V)
     down_end = output_at(dynamic, ends.down_V)
@@ -217,7 +217,7 @@ def swing_limits(dynamic: DynamicLine, plate_V: float, onset_V: float) -> SwingL
     input_up = max(0.0, here - input_at(dynamic, ends.up_V))
     input_down = max(0.0, input_at(dynamic, ends.down_V) - here)
     return SwingLimits(
-            grid_V=grid_at(dynamic, plate_V),
+            grid_V=_grid_at(dynamic, plate_V),
             output_V=output,
             up_end_V=up_end,
             down_end_V=down_end,
@@ -233,7 +233,7 @@ def swing_limits(dynamic: DynamicLine, plate_V: float, onset_V: float) -> SwingL
 def maximum_swing_plate_V(dynamic: DynamicLine, onset_V: float) -> float | None:
     """The plate voltage where the largest symmetric swing is possible: halfway between the two ends of the swing (kept
     inside the tangents). None where no swing is possible there (the ends meet)."""
-    ends = bounds(dynamic, onset_V)
+    ends = _bounds(dynamic, onset_V)
     if not ends.up_V > ends.down_V:
         return None
 

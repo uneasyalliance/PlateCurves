@@ -43,20 +43,20 @@ FOLDERS = {
         "graph": "graphs"}  # by FileKind.key
 
 
-def data_folder(kind_key: str) -> str:
+def _data_folder(kind_key: str) -> str:
     """The default folder for files of this kind (the full path; it may not exist yet)."""
     return os.path.join(APP_DIR, DATA_DIR, FOLDERS[kind_key])
 
 
 def existing_folder(kind_key: str) -> str:
     """The default folder of this kind if it exists, else "" (a file dialog then starts where it likes)."""
-    folder = data_folder(kind_key)
+    folder = _data_folder(kind_key)
     return folder if os.path.isdir(folder) else ""
 
 
 def make_folder(kind_key: str) -> str:
     """The default folder of this kind, made if needed; "" if it can't be made."""
-    folder = data_folder(kind_key)
+    folder = _data_folder(kind_key)
     try:
         os.makedirs(folder, exist_ok=True)
     except OSError:
@@ -79,7 +79,7 @@ def stored_form(path: str, kind_key: str) -> str:
     if not path or not os.path.isabs(path):
         return path
 
-    if _same_folder(os.path.dirname(path), data_folder(kind_key)):
+    if _same_folder(os.path.dirname(path), _data_folder(kind_key)):
         return os.path.basename(path)
 
     return path
@@ -93,4 +93,4 @@ def resolve(stored: str, kind_key: str) -> str:
     if _has_folder_part(stored):
         return os.path.normpath(os.path.join(APP_DIR, stored))
 
-    return os.path.join(data_folder(kind_key), stored)
+    return os.path.join(_data_folder(kind_key), stored)

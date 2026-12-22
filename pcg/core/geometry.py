@@ -28,7 +28,7 @@ from .aliases import Anchor, FramePoint, GlobalPoint, GlobalSize, ImagePoint, Re
 from .constants import WINDOW_FRAME_HEIGHT
 
 
-def nice_step(span: float, target: int = 8) -> float:
+def _nice_step(span: float, target: int = 8) -> float:
     """A round step (1, 2, 5 or 10 times a power of 10) that divides `span` into about `target` parts. A span of zero
     (or one that is not a number) has no step of its own, and 1 is returned; `tick_values`, the only caller, asks
     only about a span above zero."""
@@ -52,7 +52,7 @@ def tick_values(a: float, b: float, target: int = 8) -> list[float]:
     if hi - lo <= 0:
         return []
 
-    step = nice_step(span=hi - lo, target=target)
+    step = _nice_step(span=hi - lo, target=target)
     n0 = math.ceil(lo / step - 1e-9)
     n1 = math.floor(hi / step + 1e-9)
     # rounded to drop floating point noise (0.30000000000000004)
@@ -63,7 +63,7 @@ MAX_ENTERED_DIGITS = 3  # significant figures a number entered into a box may ha
 _ENTERED_NUMBER = re.compile(r"[+-]?\d*\.?\d*")
 
 
-def significant_digits(text: str) -> int:
+def _significant_digits(text: str) -> int:
     """How many significant figures an entered number has: the digits from the first one that is not zero to the last
     one that is not (so "0.0123", "12.3", "123" and "1230" all have 3)."""
     digits = re.sub(r"\D", "", text).strip("0")
@@ -73,7 +73,7 @@ def significant_digits(text: str) -> int:
 def entered_number_allowed(text: str) -> bool:
     """True if `text` can be the start of a number the boxes accept: a sign, digits and a decimal point only, with
     at most MAX_ENTERED_DIGITS significant figures."""
-    return _ENTERED_NUMBER.fullmatch(text) is not None and significant_digits(text) <= MAX_ENTERED_DIGITS
+    return _ENTERED_NUMBER.fullmatch(text) is not None and _significant_digits(text) <= MAX_ENTERED_DIGITS
 
 
 def clip_segment(segment: Segment[FramePoint], area: Rect[FramePoint]) -> Segment[FramePoint] | None:
