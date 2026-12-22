@@ -48,7 +48,7 @@ class AcLoad:
 
     rl_kohm: float | None  # the load in parallel with Ra, through the coupling capacitor (None: no load)
     rk_bypassed: bool = True  # the cathode resistor (if there is one) is bypassed by a capacitor
-    display: ElementDisplay = ElementDisplay()
+    display: ElementDisplay = field(default_factory=ElementDisplay)
     grid_tangents: list[GridTangent] = field(default_factory=list)  # always by increasing plate voltage
     grid_tangents_visible: bool = True
     grid_labels_visible: bool = True  # the grid voltages are written next to the tangents

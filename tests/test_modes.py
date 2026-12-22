@@ -20,6 +20,7 @@
 
 """Tests of the modes (pcg/ui/tools/modes.py) with a fake host window: what each mode allows, the menus, the
 right-click menu entries, the pointer, Esc, and the commands."""
+import copy
 import types
 from dataclasses import replace
 
@@ -52,7 +53,7 @@ calls = []
 def make_host(mode_id=S.GRAPH, axes=cal, axes_visible=True, **doc_kw):
     h = types.SimpleNamespace(
         doc=Document(axes=None if axes is None else replace(
-            axes, lines_visible=axes_visible, numbers_visible=axes_visible, titles_visible=axes_visible), **doc_kw),
+            copy.deepcopy(axes), lines_visible=axes_visible, numbers_visible=axes_visible, titles_visible=axes_visible), **doc_kw),
         calls=calls, committed=[], scene=None,
         view=types.SimpleNamespace(
             set_picking=lambda on, small_cursor=False: None, viewport_point=lambda point: ViewportPoint(*point),
@@ -148,8 +149,8 @@ h = make_host(S.GRAPH, limits=limits(power=2.0))
 h.show_status_message = lambda text: None
 sub_entries = [e for e in h.mode.graph_menu_entries() if e and e.text == STR.LABELS_ALL_BACKGROUNDS][0].items
 sub_entries[0].slot()
-assert POWER.defined(h.doc).display.label.background.value == "opaque"
-assert h.doc.axes.x_title.background.value == "opaque"
+assert POWER.defined(h.doc).display.adjustment.placement.background.value == "opaque"
+assert h.doc.axes.x_title_adjustment.placement.background.value == "opaque"
 assert h.committed == [None], h.committed  # (no status message)
 sub_entries[0].slot()  # nothing to change: no edit
 assert len(h.committed) == 1
@@ -324,7 +325,7 @@ background = entries[0]
 assert background.slot is None and [(e.text, e.checked) for e in background.items] == [
     (STR.BACKGROUND_OPAQUE, False), (STR.BACKGROUND_TRANSLUCENT, False), (STR.BACKGROUND_TRANSPARENT, True)]
 background.items[0].slot()
-assert POWER.defined(h.doc).display.label.background is Background.OPAQUE
+assert POWER.defined(h.doc).display.adjustment.placement.background is Background.OPAQUE
 assert h.committed == [None], h.committed
 background.items[0].slot()  # already: nothing changes
 assert len(h.committed) == 1
@@ -336,7 +337,7 @@ assert shown == [(Section.LIMITS, FAR)], shown
 h.label_under = X_TITLE_LABEL  # an axis title: the background, the border, and the axes' popup
 assert texts(h.mode.context_menu_entries(FAR)) == [STR.LABEL_BACKGROUND, STR.LABEL_BORDER, "--", STR.VISIBILITY_MENU]
 h.mode.context_menu_entries(FAR)[0].items[1].slot()
-assert h.doc.axes.x_title.background is Background.TRANSLUCENT
+assert h.doc.axes.x_title_adjustment.placement.background is Background.TRANSLUCENT
 assert h.committed[-1] is None
 h.mode.context_menu_entries(FAR)[-1].slot()
 assert shown[-1] == (Section.AXES, FAR), shown
@@ -359,10 +360,10 @@ h.label_under = limit_label("power")
 border = h.mode.context_menu_entries(FAR)[1]  # Border: a checkable item, off to begin with
 assert (border.text, border.checked, border.items) == (STR.LABEL_BORDER, False, ())
 border.slot()
-assert POWER.defined(h.doc).display.label.border is True and h.committed == [None]
+assert POWER.defined(h.doc).display.adjustment.placement.border is True and h.committed == [None]
 assert h.mode.context_menu_entries(FAR)[1].checked is True
 h.mode.context_menu_entries(FAR)[1].slot()
-assert POWER.defined(h.doc).display.label.border is False
+assert POWER.defined(h.doc).display.adjustment.placement.border is False
 assert len(h.committed) == 2
 
 # the load line's label: its menu has "Visibility..." for the DC load line

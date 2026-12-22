@@ -29,7 +29,7 @@ from helpers import limits, limit_text  # noqa: E402
 from pcg.core.graph_type import GraphType
 from pcg import strings as STR  # noqa: E402
 from pcg.core.axis_calibration import AxisCalibration as AC  # noqa: E402
-from pcg.core.display import Background, ElementDisplay, Placement, Visibility  # noqa: E402
+from pcg.core.display import Background, ElementDisplay, LabelAdjustment, Placement, Visibility
 from pcg.core.document import Document  # noqa: E402
 from pcg.core.electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE, DefinedLimit  # noqa: E402
 from pcg.core.file_validation import validate_document  # noqa: E402
@@ -60,7 +60,7 @@ for limit in ELECTRICAL_LIMITS:
     limit.toggle_visible(doc)  # nothing to hide
     assert limit.key not in doc.limits
 # the three visibility states: hiding hides the label too, showing brings both back; a moved label stays put
-moved = Placement(dx_px=5.0, dy_px=-3.0, background=Background.OPAQUE)
+moved = LabelAdjustment(Placement(dx_px=5.0, dy_px=-3.0, background=Background.OPAQUE))
 doc.limits["power"] = DefinedLimit(value=2.0, display=ElementDisplay(Visibility.LABEL_HIDDEN, moved))
 assert POWER.visible(doc) and POWER.visibility(doc) is Visibility.LABEL_HIDDEN
 POWER.toggle_visible(doc)

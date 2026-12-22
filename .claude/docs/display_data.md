@@ -4,16 +4,20 @@
 - `Placement(dx_px, dy_px, background, border)`: a label's offset (image pixels) from where it would go by default, so a moved label
   follows its element when the element changes; (0, 0) = not moved. `Background` is opaque / translucent / transparent
   (default transparent).
+- `LabelAdjustment(placement)`: what the user has changed about one label. Whatever has the label holds one (the
+  fields below, `FreeLabel.adjustment`), and it is changed in place, so a kept reference means the same label after a
+  change (which label goes by `is`, `==` compares contents). A field holding one needs `default_factory`. `replace()`
+  keeps the same object. `Document.label_adjustments()` lists them all.
 - `Visibility` (SHOWN / LABEL_HIDDEN / HIDDEN) is the three states of an element with a label: both shown, element
-  alone, both hidden. `ElementDisplay(visibility, label: Placement)` goes with each defined limit
+  alone, both hidden. `ElementDisplay(visibility, adjustment)` goes with each defined limit
   (`DefinedLimit(value, display)`; `Document.limits` maps `ElectricalLimit.key` to it; an undefined limit is simply
   absent). Hiding an element hides its label too; showing it brings both back.
-- `LabelDisplay(shown, placement)` is for a label of something that is always shown: `LoadLine.label` (the Ra / Rk or Ip
+- `LabelDisplay(visible, adjustment)` is for a label of something that is always shown: `LoadLine.label` (the Ra / Rk or Ip
   text, belongs to the load line). (The operating point's values are not a label: they are the data readout of the side
   panel, see `.claude/docs/side_panel.md`.)
 - Axes: three separate settings, `AxisCalibration.visible` (the two axis lines with their tick marks),
   `numbers_visible` (the tick numbers) and `titles_visible` (both axis titles together, always), and the two title
-  placements `x_title`, `y_title`. `Document.axes_hidden()` says axes exist but all three are hidden. Pointing at an
+  adjustments `x_title_adjustment`, `y_title_adjustment`. `Document.axes_hidden()` says axes exist but all three are hidden. Pointing at an
   axis point forces all three into view (`axes_forced`). What is not shown still counts in the layout (the titles do
   not move when the numbers are hidden). The axis titles are drawn in `TEXT_LABEL_COLOR` (near black, as the free
   labels), the lines and numbers in `AXIS_COLOR`.
@@ -38,8 +42,8 @@
   menu is ignored while a drag is active. `GraphView` forwards the left button events through `view.label_drag` (and, before it, `view.operating_drag`: the operating point's dot, see `.claude/docs/operating_point.md`).
 
 ## The user's own labels (`pcg/core/free_label.py`)
-`FreeLabel(text, x, y, placement)`: text of several lines the user added with "Add label here..." (right-click, see
-`.claude/docs/modes_and_menus.md`), at the image position (x, y) of its top-left corner, with the usual `Placement` (a drag offset
+`FreeLabel(text, x_px, y_px, adjustment)`: text of several lines the user added with "Add label here..." (right-click, see
+`.claude/docs/modes_and_menus.md`), at the image position (x, y) of its top-left corner, with the usual `LabelAdjustment` (a drag offset
 and a background). They are in `Document.free_labels`, saved as the optional `labels` list (`.claude/docs/file_formats.md`),
 drawn by `OverlayRenderer.redraw` with a `LabelRef` that holds the label itself (`LabelRef.free`) so that hit-testing,
 dragging and the background menus work as for the other labels. A `FreeLabel` is changed in place and compared by

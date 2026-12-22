@@ -76,7 +76,7 @@ class LoadLine:
     current_mA: float = 0.0
     rk_kohm: float = 0.0  # the cathode resistor of a resistor line (0: none)
     operating_point_plate_V: float | None = None
-    label: LabelDisplay = LabelDisplay()  # the label with the line's Ra (and Rk) or Ip
+    label: LabelDisplay = field(default_factory=LabelDisplay)  # the label with the line's Ra (and Rk) or Ip
     # Where the line crosses the grid voltage curves, with their tangents, always by increasing plate voltage (marking
     # inserts in place, a file is checked, and editing a grid voltage keeps the plate voltage), so the grid voltages
     # should decrease; see grid_rules.py and `grid_tangents_ordered`. They are valid for this line only and go with it.

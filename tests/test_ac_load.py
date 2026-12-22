@@ -34,7 +34,7 @@ from pcg import strings as STR
 from pcg.core.ac_load import AcLoad, plate_load_kohm, rac_kohm, swing
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.ui.dialogs import NumbersAnswer
-from pcg.core.display import Background, ElementDisplay, Placement, Visibility
+from pcg.core.display import Background, ElementDisplay, LabelAdjustment, Placement, Visibility
 from pcg.core.document import Document
 from pcg.core.file_validation import validate_document
 from pcg.core.filekinds import GRAPH_FILE
@@ -122,7 +122,7 @@ styled = ac_line()
 styled.ac_load = AcLoad(
     rl_kohm=47.0,
     rk_bypassed=False,
-    display=ElementDisplay(Visibility.LABEL_HIDDEN, Placement(dx_px=4.0, dy_px=-2.0, background=Background.OPAQUE)))
+    display=ElementDisplay(Visibility.LABEL_HIDDEN, LabelAdjustment(Placement(dx_px=4.0, dy_px=-2.0, background=Background.OPAQUE))))
 check(LoadLine.from_dict(json.loads(json.dumps(styled.to_dict()))) == styled, "round trip")
 doc = Document(image_path="/x.png", image_sha256="ab", graph_type=GraphType.TRIODE, axes=cal, load_line=styled)
 data = json.loads(json.dumps(doc.to_dict(GRAPH_FILE)))
@@ -158,7 +158,7 @@ check(validate_document(rk_data, GRAPH_FILE) == [], "a line with Rk calculates i
 doc = Document(axes=cal, load_line=ac_line())
 moved = Placement(dx_px=5.0, dy_px=6.0)
 set_placement(doc, AC_LOAD_LABEL, moved)
-check(placement(doc, AC_LOAD_LABEL) == moved and doc.load_line.ac_load.display.label == moved, "moved")
+check(placement(doc, AC_LOAD_LABEL) == moved and doc.load_line.ac_load.display.adjustment.placement == moved, "moved")
 set_background(doc, AC_LOAD_LABEL, Background.OPAQUE)
 check(background(doc, AC_LOAD_LABEL) is Background.OPAQUE, "background")
 doc.set_label_backgrounds(Background.TRANSLUCENT)

@@ -20,6 +20,7 @@
 
 """Tests of the label references (pcg/core/labels.py) and of finding the limit curve or line under a pointer
 (pcg/calc/limit_geometry.py). No Qt."""
+import copy
 import sys
 from dataclasses import replace
 
@@ -43,15 +44,15 @@ assert LabelRef(kind=LabelKind.LIMIT, key="power") == limit_label("power") != li
 # ---------------------------------------------------------------- reading and changing a label's display data
 moved = Placement(dx_px=3.0, dy_px=-2.0, background=Background.TRANSLUCENT)
 for ref in (limit_label("current"), LOAD_LINE_LABEL, X_TITLE_LABEL, Y_TITLE_LABEL):
-    doc = Document(axes=replace(cal), limits=limits(current=5.0), load_line=LoadLine.constant_current(current_mA=5.0))
+    doc = Document(axes=copy.deepcopy(cal), limits=limits(current=5.0), load_line=LoadLine.constant_current(current_mA=5.0))
     assert placement(doc, ref) == Placement()
     set_placement(doc, ref, moved)
     assert placement(doc, ref) == moved, ref
     set_background(doc, ref, Background.OPAQUE)
     assert placement(doc, ref) == Placement(3.0, -2.0, Background.OPAQUE), ref
-doc = Document(axes=replace(cal), limits=limits(current=5.0), load_line=LoadLine.constant_current(current_mA=5.0))
+doc = Document(axes=copy.deepcopy(cal), limits=limits(current=5.0), load_line=LoadLine.constant_current(current_mA=5.0))
 set_placement(doc, X_TITLE_LABEL, moved)  # only that label changes
-assert doc.axes.y_title == Placement() and doc.load_line.label == LabelDisplay()
+assert doc.axes.y_title_adjustment.placement == Placement() and doc.load_line.label == LabelDisplay()
 nothing = Document()  # a label of something that isn't there: nothing happens
 for ref in (limit_label("power"), LOAD_LINE_LABEL, X_TITLE_LABEL):
     set_placement(nothing, ref, moved)

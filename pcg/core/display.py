@@ -23,7 +23,7 @@ visible, where its label has been moved to, and what is behind the label. These 
 together with the thing they belong to. No Qt."""
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from enum import Enum
 
 from .aliases import ImageVector, JsonDict
@@ -98,18 +98,25 @@ class Placement:
                 border=bool(data.get("border", False)))
 
 
+@dataclass
+class LabelAdjustment:
+    """What the user has changed about one label. Whatever has the label (a limit, a load line, the axes, a free
+    label) holds one, and code that works on a label keeps a reference to it: it is changed in place, so the
+    reference means the same label after a change. Which label it is goes by `is`; `==` compares the contents (as
+    the limits, load lines and axes that hold one do)."""
+
+    placement: Placement = Placement()
+
+
 @dataclass(frozen=True)
 class ElementDisplay:
     """How an element that can be hidden (a max power / voltage / current limit) and its label are shown."""
 
     visibility: Visibility = Visibility.SHOWN
-    label: Placement = Placement()
-
-    def with_background(self, background: Background) -> ElementDisplay:
-        return replace(self, label=self.label.with_background(background))
+    adjustment: LabelAdjustment = field(default_factory=LabelAdjustment)  # of the element's label
 
     def to_dict(self) -> JsonDict:
-        return {"visibility": self.visibility.value, "label": self.label.to_dict()}
+        return {"visibility": self.visibility.value, "label": self.adjustment.placement.to_dict()}
 
     @classmethod
     def from_dict(cls, data: JsonDict) -> ElementDisplay:
@@ -118,22 +125,19 @@ class ElementDisplay:
         # LabelDisplay.from_dict take None because a label's placement may be left out of a file.
         return cls(
                 visibility=Visibility(data.get("visibility", Visibility.SHOWN.value)),
-                label=Placement.from_dict(data.get("label")))
+                adjustment=LabelAdjustment(Placement.from_dict(data.get("label"))))
 
 
 @dataclass(frozen=True)
 class LabelDisplay:
     """How a label that belongs to something that is always shown (the load line, the operating point) is
-    shown: whether it is, and its placement."""
+    shown: whether it is, and what the user has changed about it."""
 
     visible: bool = True
-    placement: Placement = Placement()
-
-    def with_background(self, background: Background) -> LabelDisplay:
-        return replace(self, placement=self.placement.with_background(background))
+    adjustment: LabelAdjustment = field(default_factory=LabelAdjustment)
 
     def to_dict(self) -> JsonDict:
-        data: JsonDict = self.placement.to_dict()
+        data: JsonDict = self.adjustment.placement.to_dict()
         if not self.visible:  # (written only when hidden)
             data["visible"] = False
         return data
@@ -144,4 +148,4 @@ class LabelDisplay:
             return cls()
 
         # RI#23: `visible` is taken as it is, without bool(...) (validation has checked it is true or false)
-        return cls(visible=data.get("visible", True), placement=Placement.from_dict(data))
+        return cls(visible=data.get("visible", True), adjustment=LabelAdjustment(Placement.from_dict(data)))

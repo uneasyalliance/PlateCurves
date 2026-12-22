@@ -24,13 +24,13 @@ alike. No Qt in here."""
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
 from .. import strings as STR
 from .aliases import JsonDict
 from .axis_calibration import AxisCalibration
-from .display import ElementDisplay, Visibility
+from .display import ElementDisplay, LabelAdjustment, Visibility
 
 if TYPE_CHECKING:
     from .document import Document
@@ -81,7 +81,7 @@ class DefinedLimit:
     is not defined is simply absent from `Document.limits`, so there is no "hidden but not defined".)"""
 
     value: float
-    display: ElementDisplay = ElementDisplay()
+    display: ElementDisplay = field(default_factory=ElementDisplay)
 
 
 @dataclass(frozen=True)
@@ -130,8 +130,8 @@ class ElectricalLimit:
         """Set the value (replacing any earlier one) and show the limit. A label that was moved stays
         where it was put (relative to its new default position)."""
         defined = self.defined(doc)
-        label = ElementDisplay().label if defined is None else defined.display.label
-        doc.limits[self.key] = DefinedLimit(value=value, display=ElementDisplay(label=label))
+        adjustment = LabelAdjustment() if defined is None else defined.display.adjustment
+        doc.limits[self.key] = DefinedLimit(value=value, display=ElementDisplay(adjustment=adjustment))
 
     def remove(self, doc: Document) -> None:
         doc.limits.pop(self.key, None)

@@ -23,13 +23,13 @@ from __future__ import annotations
 
 import hashlib
 import os
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 
 from .aliases import JsonDict
 from .axis_calibration import AxisCalibration
 from .constants import DEFAULT_GRID_CURRENT_V
 from .data_paths import resolve, stored_form
-from .display import Background
+from .display import Background, LabelAdjustment
 from .electrical_limits import ELECTRICAL_LIMITS, DefinedLimit
 from .filekinds import IMAGE_FILE, FileKind
 from .graph_type import GraphType
@@ -76,30 +76,26 @@ class Document:
         axes = self.axes
         return axes is not None and not (axes.lines_visible or axes.numbers_visible or axes.titles_visible)
 
-    def _label_displays(self) -> tuple[object, ...]:
-        """Everything about how the labels with a background are shown (to compare before and after a change)."""
-        axes = self.axes
-        titles = None if axes is None else (axes.x_title, axes.y_title)
-        line_label = None if self.load_line is None else self.load_line.label
-        ac = None if self.load_line is None else self.load_line.ac_load
-        return titles, dict(self.limits), line_label, ac, [label.placement for label in self.free_labels]
+    def label_adjustments(self) -> list[LabelAdjustment]:
+        """Those of all the labels with a background (the axis tick values have none), shown or not."""
+        found = []
+        if self.axes is not None:
+            found += [self.axes.x_title_adjustment, self.axes.y_title_adjustment]
+        found += [defined.display.adjustment for defined in self.limits.values()]
+        if self.load_line is not None:
+            found.append(self.load_line.label.adjustment)
+            if self.load_line.ac_load is not None:
+                found.append(self.load_line.ac_load.display.adjustment)
+        return found + [label.adjustment for label in self.free_labels]
 
     def set_label_backgrounds(self, background: Background) -> bool:
-        """Give every label the same background (the axis tick values have none). Returns True if any label changed."""
-        before = self._label_displays()
-        if self.axes is not None:
-            self.axes.x_title = self.axes.x_title.with_background(background)
-            self.axes.y_title = self.axes.y_title.with_background(background)
-        for key, defined in self.limits.items():
-            self.limits[key] = replace(defined, display=defined.display.with_background(background))
-        if self.load_line is not None:
-            self.load_line.label = self.load_line.label.with_background(background)
-            ac = self.load_line.ac_load
-            if ac is not None:
-                self.load_line.ac_load = replace(ac, display=ac.display.with_background(background))
-        for label in self.free_labels:
-            label.placement = label.placement.with_background(background)
-        return self._label_displays() != before
+        """Give every label the same background. Returns True if any label changed."""
+        changed = False
+        for adjustment in self.label_adjustments():
+            new = adjustment.placement.with_background(background)
+            changed = changed or new != adjustment.placement
+            adjustment.placement = new
+        return changed
 
     def to_dict(self, kind: FileKind) -> JsonDict:
         """The contents of a saved file of this kind. The image itself is not stored, only its

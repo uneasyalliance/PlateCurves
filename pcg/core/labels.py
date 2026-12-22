@@ -29,8 +29,7 @@ from dataclasses import dataclass, replace
 from enum import Enum, auto
 from typing import TYPE_CHECKING
 
-from .ac_load import AcLoad
-from .display import Background, ElementDisplay, Placement
+from .display import Background, LabelAdjustment, Placement
 from .free_label import FreeLabel
 
 if TYPE_CHECKING:
@@ -71,69 +70,40 @@ def is_axis_title(ref: LabelRef) -> bool:
     return ref.kind in (LabelKind.X_TITLE, LabelKind.Y_TITLE)
 
 
-def _ac_load(doc: Document) -> AcLoad | None:
-    if doc.load_line is None:
-        return None
-
-    return doc.load_line.ac_load
-
-
-def _set_ac_display(doc: Document, display: ElementDisplay) -> None:
-    ac = _ac_load(doc)
-    if ac is not None and doc.load_line is not None:
-        doc.load_line.ac_load = replace(ac, display=display)
-
-
-def placement(doc: Document, ref: LabelRef) -> Placement:
-    if ref.kind is LabelKind.LIMIT:
-        defined = doc.limits.get(ref.key)
-        if defined is None:
-            return Placement()
-
-        return defined.display.label
-
-    if ref.kind is LabelKind.LOAD_LINE:
-        if doc.load_line is None:
-            return Placement()
-
-        return doc.load_line.label.placement
-
-    if ref.kind is LabelKind.AC_LOAD_LINE:
-        ac = _ac_load(doc)
-        if ac is None:
-            return Placement()
-
-        return ac.display.label
-
+def _adjustment(doc: Document, ref: LabelRef) -> LabelAdjustment | None:
+    """The one of the label that is meant (None if there is no such label)."""
     if ref.free is not None:
-        return ref.free.placement
+        return ref.free.adjustment
 
-    axes = doc.axes
-    if axes is None:
-        return Placement()
-
-    return axes.x_title if ref.kind is LabelKind.X_TITLE else axes.y_title
-
-
-def set_placement(doc: Document, ref: LabelRef, new: Placement) -> None:
+    line = doc.load_line
     if ref.kind is LabelKind.LIMIT:
         defined = doc.limits.get(ref.key)
         if defined is not None:
-            doc.limits[ref.key] = replace(defined, display=replace(defined.display, label=new))
+            return defined.display.adjustment
     elif ref.kind is LabelKind.LOAD_LINE:
-        if doc.load_line is not None:
-            doc.load_line.label = replace(doc.load_line.label, placement=new)
+        if line is not None:
+            return line.label.adjustment
     elif ref.kind is LabelKind.AC_LOAD_LINE:
-        ac = _ac_load(doc)
-        if ac is not None:
-            _set_ac_display(doc, replace(ac.display, label=new))
-    elif ref.free is not None:
-        ref.free.placement = new
+        if line is not None and line.ac_load is not None:
+            return line.ac_load.display.adjustment
     elif doc.axes is not None:
-        if ref.kind is LabelKind.X_TITLE:
-            doc.axes.x_title = new
-        else:
-            doc.axes.y_title = new
+        return doc.axes.x_title_adjustment if ref.kind is LabelKind.X_TITLE else doc.axes.y_title_adjustment
+
+    return None
+
+
+def placement(doc: Document, ref: LabelRef) -> Placement:
+    adjustment = _adjustment(doc=doc, ref=ref)
+    if adjustment is None:
+        return Placement()
+
+    return adjustment.placement
+
+
+def set_placement(doc: Document, ref: LabelRef, new: Placement) -> None:
+    adjustment = _adjustment(doc=doc, ref=ref)
+    if adjustment is not None:
+        adjustment.placement = new
 
 
 def background(doc: Document, ref: LabelRef) -> Background:

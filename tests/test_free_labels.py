@@ -34,7 +34,7 @@ from pcg.core.graph_type import GraphType
 from pcg import strings as STR
 from pcg.core import labels
 from pcg.core.axis_calibration import AxisCalibration as AC
-from pcg.core.display import Background, Placement
+from pcg.core.display import Background, LabelAdjustment, Placement
 from pcg.core.document import Document
 from pcg.core.file_validation import validate_document
 from pcg.core.filekinds import GRAPH_FILE, TEMPLATE_FILE
@@ -48,7 +48,7 @@ cal = AC(origin_x_px=50, origin_y_px=400, angle_deg=0, x_len_px=300, y_len_px=35
 
 # ---- the data and the file
 moved = Placement(dx_px=3.0, dy_px=-4.0, background=Background.OPAQUE)
-one = FreeLabel(text="Class A\nstage", x_px=120.5, y_px=80.0, placement=moved)
+one = FreeLabel(text="Class A\nstage", x_px=120.5, y_px=80.0, adjustment=LabelAdjustment(moved))
 copy = FreeLabel.from_dict(one.to_dict())
 check(copy.to_dict() == one.to_dict(), "a label survives its saved form")
 check(copy != one, "the same text and place, but another label")
@@ -92,14 +92,14 @@ check(ref.free is two and labels.LOAD_LINE_LABEL.free is None, "free or not")
 check(ref == free_label(two) and free_label(one) != free_label(copy), "a reference means one label, not its contents")
 check(labels.placement(doc, free_label(one)) == moved, "its placement")
 labels.set_background(doc, ref, Background.OPAQUE)
-check(doc.free_labels[1].placement.background is Background.OPAQUE and doc.free_labels[1].x_px == 1.0, "background set")
+check(doc.free_labels[1].adjustment.placement.background is Background.OPAQUE and doc.free_labels[1].x_px == 1.0, "background set")
 labels.set_placement(doc, ref, Placement(dx_px=9.0, dy_px=1.0))
-check(doc.free_labels[1].placement.dx_px == 9.0, "placement set (a drag)")
-check(ref.free is two and one.placement == moved, "the reference still means it; the other label is as it was")
+check(doc.free_labels[1].adjustment.placement.dx_px == 9.0, "placement set (a drag)")
+check(ref.free is two and one.adjustment.placement == moved, "the reference still means it; the other label is as it was")
 
 # every label gets the same background, the free ones too
 check(doc.set_label_backgrounds(Background.TRANSLUCENT) is True, "changed")
-check(all(label.placement.background is Background.TRANSLUCENT for label in doc.free_labels), "all backgrounds")
+check(all(label.adjustment.placement.background is Background.TRANSLUCENT for label in doc.free_labels), "all backgrounds")
 check(doc.set_label_backgrounds(Background.TRANSLUCENT) is False, "already: no change")
 
 # ---- the commands of the graph mode
@@ -152,9 +152,9 @@ check(h.committed == [None], "edit: the same text is no change")
 answers[:] = ["Anode volts"]
 entries[0].slot()
 check(h.doc.free_labels[0].text == "Anode volts" and h.committed[-1] is None, "edit: changed")
-check(h.doc.free_labels[0].x_px == 200.0 and h.doc.free_labels[0].placement == Placement(), "and it stays where it is")
+check(h.doc.free_labels[0].x_px == 200.0 and h.doc.free_labels[0].adjustment.placement == Placement(), "and it stays where it is")
 entries[2].items[0].slot()
-check(h.doc.free_labels[0].placement.background is Background.OPAQUE, "the background menu")
+check(h.doc.free_labels[0].adjustment.placement.background is Background.OPAQUE, "the background menu")
 entries[1].slot()
 check(h.doc.free_labels == [] and h.committed[-1] is None, "deleted")
 entries[1].slot()

@@ -305,7 +305,7 @@ class OverlayRenderer:
                     text=text_label.text,
                     color=TEXT_LABEL_COLOR,
                     position=lambda br: ImagePoint(x=text_label.x_px, y=text_label.y_px),  # (a free label starts at a fixed place, whatever its size)
-                    placement=text_label.placement,
+                    placement=text_label.adjustment.placement,
                     ref=free_label(text_label))
 
         axes = doc.axes
@@ -377,7 +377,7 @@ class OverlayRenderer:
                 out=x_out,
                 clearance=tick + pad + x_label_h + pad,
                 angle=-a.angle_deg,
-                placement=a.x_title,
+                placement=a.x_title_adjustment.placement,
                 ref=X_TITLE_LABEL)
         self._draw_axis_title(
                 text=STR.AXIS_Y_UNITS,
@@ -385,7 +385,7 @@ class OverlayRenderer:
                 out=u.scaled(-1.0),
                 clearance=tick + pad + y_label_w + pad,
                 angle=-(90 + a.angle_deg),
-                placement=a.y_title,
+                placement=a.y_title_adjustment.placement,
                 ref=Y_TITLE_LABEL)
 
     def _draw_axis_title(
@@ -581,7 +581,7 @@ class OverlayRenderer:
                     position=lambda br: ImagePoint(
                             x=(q1[0] + q2[0]) / 2 + pad + lift.x,
                             y=(q1[1] + q2[1]) / 2 - pad - br.height() + lift.y),
-                    placement=ll.label.placement,
+                    placement=ll.label.adjustment.placement,
                     ref=LOAD_LINE_LABEL)
         else:
             # above the right-hand end of the line
@@ -591,7 +591,7 @@ class OverlayRenderer:
                     position=lambda br: ImagePoint(
                             x=q2[0] - br.width() - pad + lift.x,
                             y=q2[1] - pad - br.height() + lift.y),
-                    placement=ll.label.placement,
+                    placement=ll.label.adjustment.placement,
                     ref=LOAD_LINE_LABEL)
 
     def _draw_ac_load_line(self, plate_V: float) -> None:
@@ -627,7 +627,7 @@ class OverlayRenderer:
                 text=STR.AC_LOAD_TAG.format(rac=STR.kilohms(rac)),
                 color=AC_LOAD_COLOR,
                 position=lambda br: ImagePoint(x=q2[0] - br.width() - pad, y=q2[1] - pad - br.height()),
-                placement=ll.ac_load.display.label,
+                placement=ll.ac_load.display.adjustment.placement,
                 ref=AC_LOAD_LABEL)
 
     def _label_lift(self, d: ImageVector) -> ImageVector:
@@ -840,10 +840,11 @@ class OverlayRenderer:
     def _draw_power_curve(
             self,
             watts: float,
-            display: ElementDisplay = ElementDisplay(),
+            display: ElementDisplay | None = None,
             ref: LabelRef | None = None) -> None:
         """Draw I(mA) = 1000 * P / V, clipped to the plot rectangle (the label is not clipped, and is left out
         when `display` hides it)."""
+        display = display or ElementDisplay()
         a = self._axes()
         size = self._image_size()
         plot = a.data_rect()
@@ -896,16 +897,17 @@ class OverlayRenderer:
                 text=text,
                 color=LIMIT_COLOR,
                 position=lambda br: position(br, pad),
-                placement=display.label,
+                placement=display.adjustment.placement,
                 ref=ref)
 
     def _draw_voltage_line(
             self,
             volts: float,
-            display: ElementDisplay = ElementDisplay(),
+            display: ElementDisplay | None = None,
             ref: LabelRef | None = None) -> None:
         """A vertical line at `volts`, clipped to the plot rectangle and labeled at its top end (the label is left
         out when `display` hides it)."""
+        display = display or ElementDisplay()
         a = self._axes()
         plot = a.data_rect()
         if not plot.left <= volts <= plot.right:
@@ -924,10 +926,11 @@ class OverlayRenderer:
     def _draw_current_line(
             self,
             ma: float,
-            display: ElementDisplay = ElementDisplay(),
+            display: ElementDisplay | None = None,
             ref: LabelRef | None = None) -> None:
         """A horizontal line at `ma`, clipped to the plot rectangle and labeled above its left end (the label is left
         out when `display` hides it)."""
+        display = display or ElementDisplay()
         a = self._axes()
         plot = a.data_rect()
         if not plot.top <= ma <= plot.bottom:
