@@ -55,6 +55,8 @@ class Visibility(Enum):
         return self is Visibility.SHOWN
 
 
+# TODO is this name misleading, because it contains the background too?
+# either this should be renamed or the background should be stored separately?
 @dataclass(frozen=True)
 class Placement:
     """Where a label is relative to its default position (image pixels; 0, 0 = not moved), and what

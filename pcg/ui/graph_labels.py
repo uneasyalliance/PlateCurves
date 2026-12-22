@@ -58,7 +58,7 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True)
-class Label:
+class Label: # TODO a better name that doesn't imply this is a graphics element
     """A label on the graph, made each time it is drawn. Only its `adjustment` lasts from one drawing to the next."""
     text: str
     color: QColor
@@ -69,12 +69,13 @@ class Label:
 
 
 class DrawnLabel(NamedTuple):
-    """A label in the scene."""
+    """A label in the scene.""" # TODO a better class comment indicating how this fits into the overall scheme of things
     label: Label
-    item: QGraphicsSimpleTextItem
-    default: ImagePoint  # where it would be unmoved
+    item: QGraphicsSimpleTextItem # TODO comment
+    default: ImagePoint  # where it would be unmoved # TODO better comment here, maybe 'reference point user moves are relative to' if that's correct
 
 
+# TODO rename default_label_font, labels will probably have user modifiable fonts later.
 def label_font(pixel_size: float) -> QFont:
     """The one font of every label: the system default, not bold, `pixel_size` pixels high."""
     font = QFont()
@@ -106,6 +107,7 @@ def text_item(
     return item
 
 
+# TODO comment this class
 class GraphLabels:
     def __init__(self, scene: QGraphicsScene, host: MainWindow) -> None:
         self.scene = scene

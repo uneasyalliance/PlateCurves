@@ -138,6 +138,7 @@ def resistor_tag(line: LoadLine) -> str:
     return STR.LOAD_LINE_TAG_RESISTOR.format(ra=STR.kilohms(line.ra_kohm))
 
 
+# TODO: comment the purpose of this class and how it relates to Qt
 class OverlayRenderer:
     def __init__(self, scene: QGraphicsScene, graph_labels: GraphLabels) -> None:
         self.scene = scene

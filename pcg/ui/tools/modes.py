@@ -554,6 +554,7 @@ class GraphMode(EmptyMode):
 
         return self.graph_menu_entries(add_label=add_label)
 
+    # TODO: go back to the more appropriately descriptive _label_menu_entries name here.
     def _label_entries(self, label: Label, global_pos: GlobalPoint) -> list[MenuEntry | None]:
         """The right-click menu of a label: its own items, and (not for the user's own labels) "Visibility..." for
         the group it belongs to."""
