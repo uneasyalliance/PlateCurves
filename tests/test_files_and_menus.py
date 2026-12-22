@@ -1,5 +1,5 @@
 #
-#  test_files.py
+#  test_files_and_menus.py
 #  Copyright (C) John Fetkovich 2026
 #
 #  This file is part of Plate Curve Grapher.
