@@ -294,29 +294,6 @@ class SidePanel(QWidget):
         for label in (labels.name, labels.value):
             label.setStyleSheet(WARNED_STYLE if warned else "")
 
-    def warned_rows(self) -> list[str]:
-        """The names of the rows that are shown in red now, read back from their labels."""
-        return [labels.name.text() for table in self._tables for labels in table.rows
-                if WARNED_STYLE in (labels.name.styleSheet(), labels.value.styleSheet())]
-
-    def readout_groups(self) -> Groups:
-        """What the readout shows, read back from its labels: (heading, rows of (name, value))."""
-        groups: Groups = []
-        for table in self._tables:
-            rows = [(labels.name.text(), labels.value.text()) for labels in table.rows]
-            groups.append(Group(heading=table.heading.text(), rows=rows))
-        return groups
-
-    def readout_info_icons(self) -> Info:
-        """The explanation behind each info icon of the readout, by the name of its row."""
-        return {icon.name: icon.text for icon in self._icons}
-
-    def readout_headings_bold(self) -> bool:
-        """True if every heading is bold and no table cell is."""
-        headings = [table.heading for table in self._tables]
-        cells = [cell for table in self._tables for labels in table.rows for cell in labels]
-        return all(heading.font().bold() for heading in headings) and not any(cell.font().bold() for cell in cells)
-
     # ------------------------------------------------- the instructions
     def show_prompt(self, text: str) -> None:
         self._prompt.setText(text)
@@ -329,15 +306,8 @@ class SidePanel(QWidget):
         self._hint.setText(text)
         self._hint.setVisible(bool(text) and not self._prompt.text())
 
-    def hint(self) -> str:
-        """The hint, whether or not it is visible now."""
-        return self._hint.text()
-
     def clear_prompt(self) -> None:
         self.show_prompt("")
-
-    def prompt(self) -> str:
-        return self._prompt.text()
 
     def instructions_parent(self) -> QWidget:
         """The widget a tool's panel is made with as its parent (see `add_instructions`)."""

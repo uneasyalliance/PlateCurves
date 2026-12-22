@@ -45,15 +45,13 @@
     bracketed part has no brackets and one after an operator does (`STR.operand`), and a formula with a definition
     (Ec) puts it after "where:" on an indented line. The texts are `STR.READOUT_INFO_*`;
     `graph_data.readout_info(doc, operating_preview)` builds them by row name (so the names are unique across groups)
-    and `set_readout` shows an icon for each row whose name is in that dict. Tests read the icons back with
-    `readout_info_icons()`. Groups, in this order, each only when it has data:
+    and `set_readout` shows an icon for each row whose name is in that dict. Groups, in this order, each only when it has data:
     (1) Electrical Limits (the limits that are defined, hidden ones too, in the `ELECTRICAL_LIMITS` order: Max power,
     Max voltage, Max current); (2) Load Line (`Ra`, `Rk` only when the line has one, `B+`, or `Constant current`); (3) Operating Point (`Eb`, `Ib`, from
     `LoadLine.readout_rows`); (4) Small-Signal Values (only when the operating point is between two grid voltage
     tangents; see `.claude/docs/small_signal.md`); (5) AC Load Line; (6) Swing Limits (the dynamic line's tangents; see
     `.claude/docs/swing_limits.md`); (7) Distortion (an estimate for the test level; see `.claude/docs/distortion.md`). Texts are `STR.READOUT_*`. Add new data as a group in `graph_data.py` at the place in
-    that order where it is defined or derived. Tests read it back with `readout_groups()` and
-    `readout_headings_bold()`.
+    that order where it is defined or derived.
   - **Instructions** (bottom): the prompt label (`show_prompt(text)`, `clear_prompt()`) and, while grid tangents are
     marked, moved or added, the grid tangent panel (`.claude/docs/grid_tangents.md`; it has no frame or title of its own, it
     sits on the section's background).

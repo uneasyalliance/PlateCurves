@@ -776,11 +776,6 @@ class GridTool:
         plate_V = session.center
         return session.position_problem(points=session.points(), plate_V=plate_V)
 
-    def adjust_warning(self) -> str | None:
-        """The warning for a gauge that was not adjusted (marking: moved and turned; adding, moving: turned), or
-        None if it was."""
-        return self._current.adjust_warning()
-
     def update(self) -> None:
         """The gauge changed: redraw, and tell the panel (and the menus) what Done can do."""
         self.host.redraw_overlays()

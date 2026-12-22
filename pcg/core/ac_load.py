@@ -98,7 +98,6 @@ class AcSwing(NamedTuple):
     the plate voltage from ground: with a cathode resistor that is not bypassed the plate-to-cathode swing is larger,
     as the resistor takes its part of it."""
     rac_kohm: float
-    slope_mA_per_V: float  # -1 / Rac
     current_at_zero_V_mA: float  # the plate current where it reaches 0 V: Ib + Eb / Rac
     rk_kohm: float  # the cathode resistor that is not bypassed (0 if none)
     peak_eb_V: float  # the largest symmetric swing of the plate-to-cathode voltage before cutoff or 0 V: the smaller of
@@ -150,7 +149,6 @@ def swing(plate_V: float, plate_mA: float, rac: float, rk_kohm: float = 0.0) -> 
     peak_mA = peak / rac
     return AcSwing(
             rac_kohm=rac,
-            slope_mA_per_V=-1.0 / rac,
             current_at_zero_V_mA=plate_mA + plate_V / rac,
             rk_kohm=rk_kohm,
             peak_eb_V=peak,

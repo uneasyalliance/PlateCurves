@@ -23,7 +23,7 @@ Where it shows:
   side panel's fixed cream. It shows the first warning's text, "(+n more)" after it when there are several (`warning_summary`), and the
   tooltip lists all of them. It is empty when nothing is wrong. It is updated with the readout (`_update_side_panel`).
 - The readout row (`SidePanel.set_readout(..., warned=)`: the names of the rows) is red, name and value
-  (`WARNED_STYLE`, own style sheet on the two labels; `warned_rows()` reads it back).
+  (`WARNED_STYLE`, own style sheet on the two labels).
 - The explanation of that row (`readout_info`) has the warning's explanation added after the usual one.
 
 Later (not done): the power limit (a point or a load line past the plate dissipation curve; for a push-pull stage the

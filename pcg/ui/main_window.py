@@ -54,7 +54,6 @@ from ..core.constants import WINDOW_FRAME_HEIGHT
 from ..core.data_paths import HELP_PATH, LICENSE_PATH, existing_folder
 from ..core.document import Document
 from ..core.version import VERSION
-from ..core.electrical_limits import ElectricalLimit
 from ..core.geometry import default_window_size
 from ..core.graph_type import GraphType
 from ..core.aliases import GlobalPoint, ImagePoint, ViewportPoint
@@ -719,15 +718,6 @@ class MainWindow(QMainWindow):
             self.view.show_tip(text=text, vp_pos=vp_pos)
 
     # ------------------------------------------------------ Commands (what they do depends on the mode)
-    def start_define_axes(self) -> None:
-        self.mode.start_define_axes()
-
-    def edit_limits(self) -> None:
-        self.mode.edit_limits()
-
-    def remove_limit(self, limit: ElectricalLimit) -> None:
-        self.mode.remove_limit(limit)
-
     def _show_context_menu(self, global_pos: GlobalPoint) -> None:
         """Right-click menu, available anywhere on the image; the mode says what is in it."""
         entries = self.mode.context_menu_entries(global_pos)

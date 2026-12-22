@@ -68,6 +68,8 @@ from pcg.core.axis_calibration import AXIS_POINT_NAMES, AxisPoint  # noqa: E402
 from pcg.core.electrical_limits import CURRENT, POWER, VOLTAGE  # noqa: E402
 from pcg.core.display import Background, LabeledElementVisibility  # noqa: E402
 from pcg.core.load_line_model import GridTangent  # noqa: E402
+from pcg.presentation.graph_data import Group  # noqa: E402
+from pcg.ui.side_panel import WARNED_STYLE  # noqa: E402
 from pcg.ui.style import Z_GRID_TICK  # noqa: E402
 from pcg.core.filekinds import GRAPH_FILE, IMAGE_FILE, TEMPLATE_FILE  # noqa: E402
 from pcg.core.mode_id import ModeId  # noqa: E402
@@ -217,9 +219,33 @@ def label_texts(win):
     return [i.text() for i in win.scene.items() if isinstance(i, QGraphicsSimpleTextItem)]
 
 
+def readout_groups(panel):
+    """What the readout shows, read back from its labels: (heading, rows of (name, value))."""
+    return [Group(heading=table.heading.text(),
+                  rows=[(labels.name.text(), labels.value.text()) for labels in table.rows])
+            for table in panel._tables]
+
+
+def warned_rows(panel):
+    """The names of the rows that are shown in red now."""
+    return [labels.name.text() for table in panel._tables for labels in table.rows
+            if WARNED_STYLE in (labels.name.styleSheet(), labels.value.styleSheet())]
+
+
+def readout_info_icons(panel):
+    """The explanation behind each info icon of the readout, by the name of its row."""
+    return {icon.name: icon.text for icon in panel._icons}
+
+
+def readout_headings_bold(panel):
+    """True if every heading is bold and no table cell is."""
+    cells = [cell for table in panel._tables for labels in table.rows for cell in labels]
+    return all(table.heading.font().bold() for table in panel._tables) and not any(cell.font().bold() for cell in cells)
+
+
 def operating_readout(win):
     """The rows of the operating point's group in the side panel's data readout ([] when there is none)."""
-    for heading, rows in win.side_panel.readout_groups():
+    for heading, rows in readout_groups(win.side_panel):
         if heading == STR.READOUT_HEADING_OPERATING:
             return rows
 
@@ -227,7 +253,7 @@ def operating_readout(win):
 
 
 def readout_headings(win):
-    return [heading for heading, _rows in win.side_panel.readout_groups()]
+    return [heading for heading, _rows in readout_groups(win.side_panel)]
 
 
 def load_line_tag(win):
@@ -331,7 +357,7 @@ assert win.mode_id == ModeId.EMPTY and getattr(win, "image_item", None) is None 
 assert open_image(win, image_path, choice=0)[1] is True  # OK is allowed once a type is chosen
 settle()
 assert win.doc.graph_type is GraphType.TRIODE
-assert win.side_panel.readout_groups()[0] == ("Triode Plate Curves", [])  # (the heading alone)
+assert readout_groups(win.side_panel)[0] == ("Triode Plate Curves", [])  # (the heading alone)
 assert win.mode_id == ModeId.GRAPH and win.image_item is not None
 assert top_menus(win) == NO_AXES_MENUS, top_menus(win)
 items = graph_items(win)  # no axes yet: only "Define axes" is usable, and only one axes item is shown
@@ -463,7 +489,7 @@ print("select new: ok")
 # ================================================================ the electrical limits (Graph menu commands)
 items_before = len(win.scene.items())
 answers[:] = [[2.0, 150.0, 20.0, None]]  # one popup for the three limits (power, voltage, current) and the grid current
-win.edit_limits()
+win.mode.edit_limits()
 assert (VOLTAGE.value(win.doc), CURRENT.value(win.doc), POWER.value(win.doc)) == (150.0, 20.0, 2.0)
 assert len(win.scene.items()) > items_before + 3  # a clipped line (and a label) for each
 items = graph_items(win)
@@ -473,8 +499,8 @@ win.doc.electrical_limits["current"] = replace(win.doc.electrical_limits["curren
 win.redraw_overlays()
 win._show_context_menu(far_pos)
 assert menu_states[-1] == general_states(win), (menu_states[-1], general_states(win))
-win.remove_limit(CURRENT)
-win.remove_limit(POWER)
+win.mode.remove_limit(CURRENT)
+win.mode.remove_limit(POWER)
 assert CURRENT.value(win.doc) is None and POWER.value(win.doc) is None
 print("electrical limits: ok")
 
@@ -843,19 +869,19 @@ assert STR.LIMITS_EDIT in menus_seen[-1] and REMOVE_DC_LINE not in menus_seen[-1
 # choosing the operating point: the cross-hair pointer, a click puts the dot on the line, a readout in the corner
 assert operating_readout(win2) == [] and not circles(win2)
 assert readout_headings(win2)[-1] == STR.READOUT_HEADING_DC_LOAD_LINE  # (no operating point yet)
-assert win2.side_panel.readout_headings_bold()  # bold headings, plain cells
-load_rows = dict(win2.side_panel.readout_groups())[STR.READOUT_HEADING_DC_LOAD_LINE]
+assert readout_headings_bold(win2.side_panel)  # bold headings, plain cells
+load_rows = dict(readout_groups(win2.side_panel))[STR.READOUT_HEADING_DC_LOAD_LINE]
 assert [name for name, _value in load_rows] == [STR.READOUT_Ra, STR.READOUT_B_PLUS]
-assert win2.side_panel.prompt() == ""
+assert win2.side_panel._prompt.text() == ""
 win2.mode.select_operating_point()
 assert win2.view.viewport().cursor().shape() == Qt.CursorShape.CrossCursor
-assert win2.side_panel.prompt() == STR.OPERATING_PICK_PROMPT  # the instructions, not the status line
+assert win2.side_panel._prompt.text() == STR.OPERATING_PICK_PROMPT  # the instructions, not the status line
 win2.mode.hover(ImagePoint(*on_line))
 assert len(operating_readout(win2)) == 2  # where it would go
 assert circles(win2) == 1  # the preview dot
 win2.mode.handle_escape()  # Esc cancels
 assert win2.doc.load_line.operating_point_plate_V is None and not circles(win2)
-assert operating_readout(win2) == [] and win2.side_panel.prompt() == ""
+assert operating_readout(win2) == [] and win2.side_panel._prompt.text() == ""
 assert win2.view.viewport().cursor().shape() != Qt.CursorShape.CrossCursor
 win2.mode.select_operating_point()
 click_scene(win2, *on_line)
@@ -865,7 +891,7 @@ assert operating is not None and abs(operating - 250) < 1.5 and abs(line2.curren
 assert line2.spans(operating) and win2.doc.modified and circles(win2) == 1
 assert operating_readout(win2) == line2.readout_rows(operating)  # the data readout beside the graph
 # every value has an info icon (a calculated one explains itself, the others say where they come from); a click opens it
-icons = win2.side_panel.readout_info_icons()
+icons = readout_info_icons(win2.side_panel)
 assert {STR.READOUT_Ra, STR.READOUT_B_PLUS, STR.READOUT_Eb, STR.READOUT_Ib} <= set(icons), icons
 icon = [i for i in win2.side_panel._icons if i.name == STR.READOUT_Ib][0]
 icon.show_explanation()
@@ -886,11 +912,11 @@ assert icon._note is None, "no note if the pointer left before the delay"
 print("info icon hover: ok")
 # a row outside a limit is red, and normal again; the red label at the right of the status bar
 panel = win2.side_panel
-shown_groups, shown_info = panel.readout_groups(), dict(panel._info)
+shown_groups, shown_info = readout_groups(panel), dict(panel._info)
 panel.set_readout(shown_groups, shown_info, warned=frozenset({STR.READOUT_Ib}))
-assert panel.warned_rows() == [STR.READOUT_Ib] and panel.readout_groups() == shown_groups
+assert warned_rows(panel) == [STR.READOUT_Ib] and readout_groups(panel) == shown_groups
 panel.set_readout(shown_groups, shown_info)
-assert panel.warned_rows() == [], "back to normal"
+assert warned_rows(panel) == [], "back to normal"
 assert win2.statusBar().isAncestorOf(win2.warning_label) and win2.warning_label.text() == ""
 saved_tangents = win2.doc.load_line.grid_tangents
 win2.doc.load_line.grid_tangents = [GridTangent(grid_V=g, plate_V=p, slope_mA_per_V=0.1)
@@ -904,7 +930,7 @@ win2.doc.load_line.grid_tangents = saved_tangents
 win2.redraw_overlays()
 assert win2.warning_label.text() == "" and win2.warning_label.toolTip() == ""
 print("warnings: ok")
-assert win2.side_panel.prompt() == ""  # (the prompt went when the point was set)
+assert win2.side_panel._prompt.text() == ""  # (the prompt went when the point was set)
 assert win2.view.geometry().right() < win2.side_panel.geometry().left()  # the panel is right of the graph
 assert not any(i.text().startswith("Vp") for i in win2.scene.items() if isinstance(i, QGraphicsSimpleTextItem))
 readout = win2.mode.hover(a2.to_image(DataPoint(x=operating, y=line2.current_at(operating))))
@@ -941,12 +967,12 @@ assert load_line_items(win2)[STR.MENU_OPERATING_REMOVE].isEnabled(), "unlocked w
 panel = win2.side_panel
 before_labels = [label for _, cells in panel._tables for pair in cells for label in pair]
 before_icons = list(panel._icons)
-eb_before = dict(dict(panel.readout_groups())[STR.READOUT_HEADING_OPERATING])[STR.READOUT_Eb]
+eb_before = dict(dict(readout_groups(panel))[STR.READOUT_HEADING_OPERATING])[STR.READOUT_Eb]
 win2.mode.load_lines.set_operating_point(230.0)
 settle()
 assert [label for _, cells in panel._tables for pair in cells for label in pair] == before_labels
 assert panel._icons == before_icons
-assert dict(dict(panel.readout_groups())[STR.READOUT_HEADING_OPERATING])[STR.READOUT_Eb] != eb_before
+assert dict(dict(readout_groups(panel))[STR.READOUT_HEADING_OPERATING])[STR.READOUT_Eb] != eb_before
 win2.mode.load_lines.set_operating_point(220.0)
 settle()
 print("readout updated in place: ok")
@@ -1089,7 +1115,7 @@ assert [b.text() for b in buttons if b.isDefault()] == [STR.BTN_ACCEPT]
 accept_button = panel.findChild(QPushButton, "accept")
 assert accept_button.isEnabled()  # (always; a popup says what is wrong)
 assert panel.parent() is win3.side_panel.instructions_parent()  # in the instructions section, not over the graph
-assert win3.side_panel.prompt() == ""  # (the panel carries the instructions)
+assert win3.side_panel._prompt.text() == ""  # (the panel carries the instructions)
 # the instructions section is just tall enough for the panel: it needs no scrolling (the test window is too small to
 # say anything about the readout's height)
 instructions_section = win3.side_panel._sections[1]
@@ -1296,8 +1322,8 @@ win5.show()
 open_image(win5, image_path, choice=1, screen="250")
 settle()
 assert win5.doc.graph_type is GraphType.PENTODE and win5.doc.screen_grid_V == 250.0
-assert win5.side_panel.readout_groups()[0] == ("Pentode Plate Curves", [(STR.READOUT_Ec2, "250 V")])
-assert STR.READOUT_Ec2 in win5.side_panel.readout_info_icons()
+assert readout_groups(win5.side_panel)[0] == ("Pentode Plate Curves", [(STR.READOUT_Ec2, "250 V")])
+assert STR.READOUT_Ec2 in readout_info_icons(win5.side_panel)
 win5.close()
 
 win4 = main_window.MainWindow()
@@ -1305,16 +1331,16 @@ win4.show()
 open_image(win4, image_path)
 settle()
 assert top_menus(win4) == NO_AXES_MENUS
-assert win4.side_panel.hint() == STR.HINT_NO_AXES and win4.side_panel._hint.isVisible()  # what to do next
+assert win4.side_panel._hint.text() == STR.HINT_NO_AXES and win4.side_panel._hint.isVisible()  # what to do next
 win4.side_panel.show_prompt("a prompt")
-assert not win4.side_panel._hint.isVisible() and win4.side_panel.prompt() == "a prompt"  # a prompt replaces it
+assert not win4.side_panel._hint.isVisible() and win4.side_panel._prompt.text() == "a prompt"  # a prompt replaces it
 win4.side_panel.clear_prompt()
 assert win4.side_panel._hint.isVisible()
 win4.close_file()
 settle()
 assert win4.mode_id == ModeId.EMPTY and top_menus(win4) == {"File", "Help"}, top_menus(win4)
-assert win4.side_panel.hint() == STR.HINT_NO_FILE
-assert win4.side_panel.readout_groups() == []  # (no file: nothing)
+assert win4.side_panel._hint.text() == STR.HINT_NO_FILE
+assert readout_groups(win4.side_panel) == []  # (no file: nothing)
 print("close: ok")
 
 # menu zoom keeps a scene point still on the screen

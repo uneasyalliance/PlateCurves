@@ -448,24 +448,24 @@ print("hint: ok")
 answers = [[12.5, None, None, None]]  # (power, voltage, current, grid current onset)
 modes.ask_optional_numbers = lambda **k: answers[0]
 w = make_window(S.GRAPH)
-w.edit_limits()
+w.mode.edit_limits()
 assert POWER.value(w.doc) == 12.5 and w.f.status[-1] == STR.LIMIT_MSG_SET.format(
         description="Max plate dissipation curve", value=STR.watts(12.5))
-w.remove_limit(POWER)
+w.mode.remove_limit(POWER)
 assert POWER.value(w.doc) is None
 w = make_window(S.GRAPH)  # the same commands with a load line present
 answers[0] = [None, 150.0, None, None]
-w.edit_limits()
+w.mode.edit_limits()
 assert VOLTAGE.value(w.doc) == 150.0 and w.f.status[-1] == STR.LIMIT_MSG_SET.format(
         description="Max plate voltage line", value=STR.volts(150))
 answers[0] = [None, 150.0, 20.0, None]
-w.edit_limits()
+w.mode.edit_limits()
 assert CURRENT.value(w.doc) == 20.0 and w.doc.modified
-w.remove_limit(VOLTAGE)
+w.mode.remove_limit(VOLTAGE)
 assert VOLTAGE.value(w.doc) is None and CURRENT.value(w.doc) == 20.0
 w = make_window(S.EMPTY, axes=None)
-w.edit_limits()
-w.remove_limit(POWER)
+w.mode.edit_limits()
+w.mode.remove_limit(POWER)
 assert POWER.value(w.doc) is None and w.f.status == []
 print("electrical limits: ok")
 

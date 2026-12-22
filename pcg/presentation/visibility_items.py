@@ -270,9 +270,6 @@ class VisibilityModel:
         self.states = _read(doc)
         self._leaves = {leaf.key: leaf for leaf in leaves(self.tree)}
 
-    def leaf(self, key: Key) -> Leaf:
-        return self._leaves[key]
-
     def enabled(self, key: Key) -> bool:
         """True if the checkbox can be changed: the item is there, and so is what it belongs to."""
         leaf = self._leaves[key]
