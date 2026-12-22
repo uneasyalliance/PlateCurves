@@ -21,6 +21,7 @@
 """Popups: number entry (plain text boxes), the help tables, and popup placement."""
 import html
 import math
+from dataclasses import dataclass
 from collections.abc import Callable, Sequence
 from typing import NamedTuple
 
@@ -85,6 +86,14 @@ class OneOfBox(NamedTuple):
     """A box of ask_one_of on screen: what it asks, and its text edit."""
     field: OneOfField
     edit: QLineEdit
+
+
+@dataclass
+class LinkedBoxesState:
+    """Which box of a popup whose boxes calculate each other (ask_one_of, the level popup) is being edited."""
+    changed: int | None = None  # the box the others are calculated from (None: none edited, or changed back)
+    last: int | None = None  # the box being edited now: it keeps what is entered until focus leaves it
+    updating: bool = False  # True while the other boxes are being filled in (their edits are not user input)
 
 
 class OneOfAnswer(NamedTuple):
@@ -432,8 +441,8 @@ def ask_one_of(
 
     def current_answer() -> OneOfAnswer | None:
         """The changed box and its value, or None if there is none or it holds no number."""
-        index = state["changed"]
-        if not isinstance(index, int):
+        index = state.changed
+        if index is None:
             return None
 
         value = number_in(boxes[index].edit)
@@ -443,14 +452,14 @@ def ask_one_of(
         return OneOfAnswer(box=index, value=value)
 
     def show_texts(texts: list[str]) -> None:
-        state["updating"] = True
+        state.updating = True
         for index, box in enumerate(boxes):
-            if index not in (state["changed"], state["last"]) and box.edit.text() != texts[index]:
+            if index not in (state.changed, state.last) and box.edit.text() != texts[index]:
                 box.edit.setText(texts[index])
-        state["updating"] = False
+        state.updating = False
 
     def refresh() -> None:
-        changed = state["changed"]
+        changed = state.changed
         for index, box in enumerate(boxes):
             box.edit.setEnabled(box.field.usable and (changed is None or changed == index))
 
@@ -464,15 +473,15 @@ def ask_one_of(
         ok_button.setEnabled(entry is not None and problem is None)
 
     def edited(index: int, text: str) -> None:
-        if state["updating"]:
+        if state.updating:
             return
 
-        state["last"] = index  # (the box being edited keeps what is entered, whatever the others show)
+        state.last = index  # (the box being edited keeps what is entered, whatever the others show)
         if text.strip() == boxes[index].field.start.strip() or not text.strip():
-            if state["changed"] == index:
-                state["changed"] = None  # (changed back, or cleared: the others come back)
+            if state.changed == index:
+                state.changed = None  # (changed back, or cleared: the others come back)
         else:
-            state["changed"] = index
+            state.changed = index
         refresh()
 
     def on_accept() -> None:
@@ -494,10 +503,7 @@ def ask_one_of(
         boxes.append(OneOfBox(field=field, edit=edit))
     buttons, warning = add_footer(dlg=dlg, form=form, with_warning=True)
     ok_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
-    state: dict[str, int | bool | None] = {
-            "changed": None,
-            "last": None,
-            "updating": False}
+    state = LinkedBoxesState()
 
     for number, box in enumerate(boxes):
         box.edit.textChanged.connect(lambda text, n=number: edited(index=n, text=text))

@@ -29,7 +29,7 @@ from PySide6.QtWidgets import QDialog, QDialogButtonBox, QGridLayout, QLabel, QW
 from .. import strings as STR
 from ..core.signal_level import SignalLevel
 from ..presentation.distortion_data import LevelBoxes, level_in_box
-from .dialogs import add_footer, new_popup, number_edit, number_in
+from .dialogs import LinkedBoxesState, add_footer, new_popup, number_edit, number_in
 from .style import warning_style
 
 BOX_WIDTH = 100  # pixels: the least width of a box
@@ -72,7 +72,7 @@ def ask_signal_level(
 
     def current_entry() -> SignalLevel | None:
         """The level now chosen: the one entered, or `start` while nothing is changed (None: none)."""
-        index = state["changed"]
+        index = state.changed
         if index is None:
             return start
 
@@ -83,11 +83,11 @@ def ask_signal_level(
         return level_in_box(index=index, value=value)
 
     def show_texts(texts: tuple[str, str, str, str]) -> None:
-        state["updating"] = True
+        state.updating = True
         for index, edit in enumerate(edits):
-            if index not in (state["changed"], state["last"]) and edit.text() != texts[index]:
+            if index not in (state.changed, state.last) and edit.text() != texts[index]:
                 edit.setText(texts[index])
-        state["updating"] = False
+        state.updating = False
 
     def refresh() -> None:
         entered = current_entry()
@@ -95,27 +95,27 @@ def ask_signal_level(
             show_texts(start_boxes.texts)
             shown.setText("")
         else:
-            boxes = start_boxes if state["changed"] is None else describe(entered)
+            boxes = start_boxes if state.changed is None else describe(entered)
             show_texts(boxes.texts)
             shown.setText(boxes.warning)
         ok_button.setEnabled(entered is not None)
 
     def edited(index: int, text: str) -> None:
-        if state["updating"]:
+        if state.updating:
             return
 
-        state["last"] = index  # (the box being edited keeps what is entered, whatever the others show)
+        state.last = index  # (the box being edited keeps what is entered, whatever the others show)
         if not text.strip() or text.strip() == start_boxes.texts[index]:
-            state["changed"] = None  # (cleared, or changed back to the level in use: the others come back)
+            state.changed = None  # (cleared, or changed back to the level in use: the others come back)
         else:
-            state["changed"] = index  # (the box edited last is the one the others are calculated from)
+            state.changed = index  # (the box edited last is the one the others are calculated from)
         refresh()
 
     def focus_lost(index: int) -> None:
         """A box lost the focus: if it was the one being edited, it shows what the level gives like the others (a
         box that was cleared is filled in again)."""
-        if state["last"] == index:
-            state["last"] = None
+        if state.last == index:
+            state.last = None
             refresh()
 
     def on_accept() -> None:
@@ -133,10 +133,7 @@ def ask_signal_level(
     else:
         start_boxes = LevelBoxes(texts=("", "", "", ""), warning="")
 
-    state: dict[str, int | bool | None] = {
-            "changed": None,  # the box the others are calculated from (None: none edited, or back to the level in use)
-            "last": None,  # the box being edited now: it keeps what is entered until focus leaves it
-            "updating": False}  # True while the other boxes are being filled in (their edits are not user input)
+    state = LinkedBoxesState()
     dlg, form = new_popup(parent=parent, title=title, note=note)
     grid = QGridLayout()
     for column, heading in enumerate((STR.DIST_SIDE_INPUT, STR.DIST_SIDE_OUTPUT), 1):
