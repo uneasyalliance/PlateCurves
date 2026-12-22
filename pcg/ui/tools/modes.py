@@ -489,7 +489,7 @@ class GraphMode(EmptyMode):
             return self._ac_load_line_entries(here=here, global_pos=global_pos)
 
         if lines == (LoadLineKind.DC,):
-            return self._load_line_entries(here=here, global_pos=global_pos)
+            return self._dc_load_line_entries(here=here, global_pos=global_pos)
 
         return None
 
@@ -814,14 +814,24 @@ class GraphMode(EmptyMode):
                 MenuEntry(STR.MENU_GRID_ADD.format(kind=name), lambda: self.grid_tool.start_add(here=here, kind=kind)))
         return entries
 
-    # TODO should this and the next function have matching names?
+    def _dc_line_entries(self, here: ViewportPoint) -> list[MenuEntry]:
+        """Right-click items for the DC load line itself: those of its grid tangents, and remove it (disabled while the
+        operating point is locked)."""
+        entries = self._grid_entries(here=here, kind=LoadLineKind.DC)
+        entries.append(
+                MenuEntry(
+                        STR.MENU_REMOVE_LINE.format(line=STR.LINE_DC),
+                        self.clear_load_line,
+                        enabled=not self.load_lines.operating_locked()))
+        return entries
+
     def _ac_line_entries(self, here: ViewportPoint) -> list[MenuEntry]:
         """Right-click items for an AC load line that is there: those of its grid tangents, and remove it."""
         entries = self._grid_entries(here=here, kind=LoadLineKind.AC)
         entries.append(MenuEntry(STR.MENU_REMOVE_LINE.format(line=STR.LINE_AC), self.remove_ac_load_line))
         return entries
 
-    def _load_line_entries(self, here: ViewportPoint, global_pos: GlobalPoint) -> list[MenuEntry | None]:
+    def _dc_load_line_entries(self, here: ViewportPoint, global_pos: GlobalPoint) -> list[MenuEntry | None]:
         """On the DC load line: set the operating point there, edit or remove it (on the operating point), mark or add
         grid tangents, remove the line."""
         tool = self.load_lines
@@ -839,12 +849,7 @@ class GraphMode(EmptyMode):
                             enabled=operating_params.may_be_defined(self.host.doc.load_line)))
             entries.append(MenuEntry(STR.MENU_OPERATING_REMOVE, self.remove_operating_point))
 
-        entries += self._grid_entries(here=here, kind=LoadLineKind.DC)
-        entries.append(
-                MenuEntry(
-                        STR.MENU_REMOVE_LINE.format(line=STR.LINE_DC),
-                        self.clear_load_line,
-                        enabled=not tool.operating_locked()))
+        entries += self._dc_line_entries(here)
         entries.append(None)
         entries.append(self._visibility_entry(section=Section.DC, global_pos=global_pos))
         return entries
@@ -873,9 +878,7 @@ class GraphMode(EmptyMode):
         line = self.host.doc.load_line
         assert line is not None  # RI#9: on the operating point, or where both lines are: there is a load line
 
-        dc = self._grid_entries(here=here, kind=LoadLineKind.DC)
-        if not self.load_lines.operating_locked():
-            dc.append(MenuEntry(STR.MENU_REMOVE_LINE.format(line=STR.LINE_DC), self.clear_load_line))
+        dc = [entry for entry in self._dc_line_entries(here) if entry.enabled]
 
         if line.ac_load is None:
             ac = [MenuEntry(STR.MENU_AC_LOAD, self.set_ac_load_line)]
