@@ -63,7 +63,7 @@ import pcg.ui.tools.modes as modes  # noqa: E402
 import pcg.ui.recent as recent  # noqa: E402
 from pcg.core.activity import Activity  # noqa: E402
 from pcg.core.data_paths import HELP_PATH  # noqa: E402
-from pcg.core.axis_calibration import AXIS_POINT_NAMES  # noqa: E402
+from pcg.core.axis_calibration import AXIS_POINT_NAMES, AxisPoint  # noqa: E402
 from pcg.core.electrical_limits import CURRENT, POWER, VOLTAGE  # noqa: E402
 from pcg.core.display import Background  # noqa: E402
 from pcg.core.load_line_model import GridTangent  # noqa: E402
@@ -357,11 +357,11 @@ print("define axes: ok")
 before = circles(win)
 origin_vp = win.view.viewport_point(a.origin())  # on the screen, the blue circle has a radius of 24.5 pixels
 win.mode.axis_tool.update_near(image_point_of(win.view.mapToScene(round(origin_vp[0]) + 20, round(origin_vp[1]))))
-assert win.mode.axis_tool.near_point == "origin" and circles(win) == before + 1
+assert win.mode.axis_tool.near_point is AxisPoint.ORIGIN and circles(win) == before + 1
 win.mode.axis_tool.update_near(image_point_of(win.view.mapToScene(round(origin_vp[0]) + 30, round(origin_vp[1]))))
 assert win.mode.axis_tool.near_point is None and circles(win) == before
 win.mode.axis_tool.update_near(image_point_of(win.view.mapToScene(round(origin_vp[0]) + 10, round(origin_vp[1]) - 10)))
-assert win.mode.axis_tool.near_point == "origin" and circles(win) == before + 1
+assert win.mode.axis_tool.near_point is AxisPoint.ORIGIN and circles(win) == before + 1
 win.mode.axis_tool.update_near(ImagePoint(200, 200))
 assert win.mode.axis_tool.near_point is None and circles(win) == before
 global_pos = global_point_of(win.view.viewport().mapToGlobal(win.view.mapFromScene(QPointF(a.origin_x_px, a.origin_y_px))))
@@ -369,7 +369,7 @@ win._show_context_menu(global_pos)
 # (30 pixels off the axis line, which has a menu of its own)
 far_pos = global_point_of(win.view.viewport().mapToGlobal(
         win.view.mapFromScene(QPointF(a.origin_x_px, a.origin_y_px)) + QPoint(30, -30)))
-name = AXIS_POINT_NAMES["origin"]
+name = AXIS_POINT_NAMES[AxisPoint.ORIGIN]
 # only the point's commands (and the axes' "Visibility...")
 assert menus_seen[-1] == [f"Edit {name}", f"Select new {name}", STR.VISIBILITY_MENU], menus_seen
 win._show_context_menu(far_pos)  # outside the circle: the general menu, identical to the Graph menu
@@ -442,7 +442,7 @@ assert not vis_tool.active
 print("visibility panel: ok")
 
 # ================================================================ Select new (X point), with a real click
-win.mode.axis_tool.select_new_axis_point("x")
+win.mode.axis_tool.select_new_axis_point(AxisPoint.X)
 assert win.mode.axis_tool.picking and win.mode.axis_tool.near_point is None
 win.mode.axis_tool.on_pick_hover(ImagePoint(360, 380))
 answers[:] = [[300.0]]  # the popup with the point's value (filled in) comes up; OK
@@ -451,7 +451,7 @@ assert not answers
 a2 = win.doc.axes
 assert not win.mode.axis_tool.picking and 3.0 < a2.angle_deg < 4.6, a2
 assert "moved" in win.statusBar().currentMessage()
-win.mode.axis_tool.select_new_axis_point("y")  # Esc cancels
+win.mode.axis_tool.select_new_axis_point(AxisPoint.Y)  # Esc cancels
 QTest.keyClick(win, Qt.Key.Key_Escape)
 assert not win.mode.axis_tool.picking and win.doc.axes == a2
 print("select new: ok")
@@ -1252,8 +1252,8 @@ print("busy menus: ok")
 locked_notices = []
 modes.show_notice = lambda parent, title, message: locked_notices.append((title, message))
 win.doc.load_line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.25)]
-win.mode._select_new_axis_point("x")
-win.mode._edit_axis_point("x")
+win.mode._select_new_axis_point(AxisPoint.X)
+win.mode._edit_axis_point(AxisPoint.X)
 assert locked_notices == [(STR.AXES_LOCKED_TITLE, STR.AXES_LOCKED_BY_TANGENTS)] * 2
 assert not win.mode.axis_tool.picking
 win.doc.load_line.grid_tangents = []

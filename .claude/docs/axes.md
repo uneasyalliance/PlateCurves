@@ -8,6 +8,9 @@
   positive); `x_len_px` (> 0, origin to X reference point); `y_len_px` (signed, origin to Y reference
   point along the Y axis = X axis turned 90 degrees counterclockwise; negative = other side);
   and the data values `x0_V, y0_mA` (at the origin), `x1_V` (at the X point), `y1_mA` (at the Y point).
+- The three points that define the axes are `AxisPoint.ORIGIN`, `X` and `Y` (an enum; `axis_points()` gives the positions
+  by it, `nearest_axis_point` and the axis tool's `which` / `near_point` use it). `AXIS_POINT_NAMES` and
+  `SELECT_NEW_WARNINGS` map it to wording.
 - All later calculations go through `to_image(DataPoint)` and `to_data(ImagePoint)` (plus `corners`,
   `data_rect`, `contains`). Load line and power curve are stored in data units and follow the
   calibration. Clipping to the plot is done with a polygon of the four corners, and in data units

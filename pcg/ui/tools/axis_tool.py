@@ -47,6 +47,7 @@ from ...core.axis_calibration import (
         AXIS_POINT_NAMES,
         MIN_AXIS_FRACTION,
         AxisCalibration,
+        AxisPoint,
         axes_acceptable,
         axis_directions,
         nearest_axis_point)
@@ -68,9 +69,9 @@ AXIS_POINT_STEPS = [
         (STR.AXIS_POINT_X, STR.AXIS_X_UNITS),
         (STR.AXIS_POINT_Y, STR.AXIS_Y_UNITS)]
 SELECT_NEW_WARNINGS = {  # shown in the message area at the bottom of the window
-        "origin": STR.AXIS_WARNING_ORIGIN,
-        "x": STR.AXIS_WARNING_X,
-        "y": STR.AXIS_WARNING_Y}
+        AxisPoint.ORIGIN: STR.AXIS_WARNING_ORIGIN,
+        AxisPoint.X: STR.AXIS_WARNING_X,
+        AxisPoint.Y: STR.AXIS_WARNING_Y}
 
 
 def all_prompts() -> list[str]:
@@ -365,7 +366,7 @@ class SelectNewTool:
 
     def __init__(self, owner: AxisTool) -> None:
         self.owner = owner  # the AxisTool
-        self.which: str | None = None  # "origin", "x" or "y" while choosing, else None
+        self.which: AxisPoint | None = None  # the axis point being moved while choosing, else None
         self.original: AxisCalibration | None = None  # the axes before the move
         self.guide: QGraphicsLineItem | None = None  # the line the other point goes on
         self.cross: QGraphicsLineItem | None = None  # the line across it, at the other point's new position
@@ -376,7 +377,7 @@ class SelectNewTool:
         self.guide = None
         self.cross = None
 
-    def begin(self, which: str) -> None:
+    def begin(self, which: AxisPoint) -> None:
         """Zoom in on the point (no circle is shown); the next click on the image is the new
         position, and the view zooms back out (Esc cancels and keeps the zoom). Like defining a
         point, a guide shows where the other reference point will go, and the warning is in the
@@ -388,7 +389,7 @@ class SelectNewTool:
         image_item = owner.host.image_item
         assert image_item is not None
         pt = owner.axis_point_position(which)
-        if which != "origin":
+        if which is not AxisPoint.ORIGIN:
             self._start_guide()
         owner.host.show_prompt(
                 STR.AXIS_SELECT_NEW_PROMPT.format(
@@ -404,9 +405,9 @@ class SelectNewTool:
         """The axes with the point being moved put at scene position `pt`."""
         original, which = self.original, self.which
         assert original is not None and which is not None
-        move = {"origin": original.with_origin_at,
-                "x": original.with_x_end_at,
-                "y": original.with_y_end_at}[which]
+        move = {AxisPoint.ORIGIN: original.with_origin_at,
+                AxisPoint.X: original.with_x_end_at,
+                AxisPoint.Y: original.with_y_end_at}[which]
         return move(pt)
 
     def _acceptable(self, candidate: AxisCalibration) -> bool:
@@ -416,7 +417,7 @@ class SelectNewTool:
                 axes=candidate,
                 width=image.width(),
                 height=image.height(),
-                lengths=self.which != "origin")
+                lengths=self.which is not AxisPoint.ORIGIN)
 
     def _start_guide(self) -> None:
         """Two image-sized lines, drawn when the pointer moves: the line the other reference point
@@ -430,13 +431,13 @@ class SelectNewTool:
         candidate = self._candidate(pt)
         self.owner.view.set_blocked(not self._acceptable(candidate))
         guide, cross = self.guide, self.cross
-        if self.which == "origin" or guide is None or cross is None:
+        if self.which is AxisPoint.ORIGIN or guide is None or cross is None:
             return
 
         # the other point and the direction of the axis being moved, after the move
         u, v = candidate.directions()
         ox, oy = candidate.origin_x_px, candidate.origin_y_px
-        if self.which == "x":
+        if self.which is AxisPoint.X:
             other, along, across = candidate.y_end(), v, u
         else:
             other, along, across = candidate.x_end(), u, v
@@ -473,7 +474,7 @@ class SelectNewTool:
             host.show_status_message(STR.NO_CHANGE)
         else:
             accepted: AxisCalibration | None = candidate
-            if not (which == "origin" and original.x0_V == 0 and original.y0_mA == 0):
+            if not (which is AxisPoint.ORIGIN and original.x0_V == 0 and original.y0_mA == 0):
                 accepted = owner.ask_point_values(axes=candidate, which=which, at=pt)
 
             if accepted is None:
@@ -495,7 +496,7 @@ class AxisTool:
         self.define = DefineAxesTool(self)
         self.select_new = SelectNewTool(self)
         self._active: DefineAxesTool | SelectNewTool | None = None  # the picking tool in use, or None
-        self.near_point: str | None = None  # the axis point the pointer is near ("origin", "x", "y")
+        self.near_point: AxisPoint | None = None  # the axis point the pointer is near
         self._near_marker: QGraphicsEllipseItem | None = None  # its circle and cross-hairs
 
     @property
@@ -523,7 +524,7 @@ class AxisTool:
         self.define.begin()
         self.host.update_menus()
 
-    def select_new_axis_point(self, which: str) -> None:
+    def select_new_axis_point(self, which: AxisPoint) -> None:
         """Start choosing a new position for an axis point (see SelectNewTool)."""
         if not self.can_edit():
             return
@@ -585,18 +586,18 @@ class AxisTool:
 
         return QLineF(qpointf(seg.start), qpointf(seg.end))
 
-    def axis_point_position(self, which: str) -> ImagePoint:
-        """Scene position of the "origin", "x" or "y" axis point."""
+    def axis_point_position(self, which: AxisPoint) -> ImagePoint:
+        """Scene position of an axis point."""
         a = self.host.doc.axes
         assert a is not None
         return a.axis_points()[which]
 
-    def _point_at(self, here: ViewportPoint) -> str | None:
+    def _point_at(self, here: ViewportPoint) -> AxisPoint | None:
         """Which axis point (if any) the viewport position `here` ((x, y) in pixels) is on: within the
         radius of the blue circle shown at a point (NEAR_RADIUS screen pixels, whatever the zoom)."""
         axes = self.host.doc.axes
         assert axes is not None
-        points = {name: self.view.viewport_point(point) for name, point in axes.axis_points().items()}
+        points = {which: self.view.viewport_point(point) for which, point in axes.axis_points().items()}
         return nearest_axis_point(
                 points=points,
                 point=here,
@@ -606,11 +607,11 @@ class AxisTool:
     def can_edit(self) -> bool:
         return self.host.doc.axes is not None and self.host.image is not None and self._active is None
 
-    def axis_point_near(self, global_pos: GlobalPoint) -> str | None:
+    def axis_point_near(self, global_pos: GlobalPoint) -> AxisPoint | None:
         """Which axis point (if any) a right click at this screen position is on."""
         return self._point_at(self.view.viewport_point_of_global(global_pos))
 
-    def edit_axis_point(self, which: str) -> None:
+    def edit_axis_point(self, which: AxisPoint) -> None:
         """Change the data value(s) of an axis point, with the popup used to define it (but filled in
         with the current values)."""
         if not self.can_edit():
@@ -629,18 +630,18 @@ class AxisTool:
         self.host.doc.axes = new
         self.host.commit(message=STR.AXIS_MSG_VALUES_CHANGED.format(name=AXIS_POINT_NAMES[which].capitalize()))
 
-    def ask_point_values(self, axes: AxisCalibration, which: str, at: ImagePoint) -> AxisCalibration | None:
+    def ask_point_values(self, axes: AxisCalibration, which: AxisPoint, at: ImagePoint) -> AxisCalibration | None:
         """The popup for the data value(s) of axis point `which` of `axes`, filled in with the
         current values; a marker shows the point at scene position `at`. Returns the axes with the
         new values, or None if the popup was cancelled or the values are not valid (a warning is
         shown then)."""
         marker = self.items.marker(at)
         near, clearance = self.popup_anchor(at)
-        if which == "origin":
+        if which is AxisPoint.ORIGIN:
             title = STR.AXIS_ORIGIN_TITLE
             fields = [NumberField(label=f"{STR.AXIS_X_UNITS}:", text=repr(float(axes.x0_V))),
                       NumberField(label=f"{STR.AXIS_Y_UNITS}:", text=repr(float(axes.y0_mA)))]
-        elif which == "x":
+        elif which is AxisPoint.X:
             title, units = AXIS_POINT_STEPS[0]
             fields = [NumberField(label=f"{units}:", text=repr(float(axes.x1_V)))]
         else:
@@ -657,9 +658,9 @@ class AxisTool:
         if vals is None:
             return None
 
-        if which == "origin":
+        if which is AxisPoint.ORIGIN:
             new = replace(axes, x0_V=vals[0], y0_mA=vals[1])
-        elif which == "x":
+        elif which is AxisPoint.X:
             new = replace(axes, x1_V=vals[0])
         else:
             new = replace(axes, y1_mA=vals[0])
@@ -676,7 +677,7 @@ class AxisTool:
         return new
 
     # --------------------------------------------- The circle shown near an axis point
-    def set_near(self, which: str | None) -> None:
+    def set_near(self, which: AxisPoint | None) -> None:
         """Note which axis point the pointer is near (None = none): its circle and cross-hairs are
         shown, and the axes too if they are hidden."""
         if which == self.near_point:

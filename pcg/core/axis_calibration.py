@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, replace
+from enum import Enum
 
 from .. import strings as STR
 from .aliases import DataPoint, Directions, FramePoint, ImagePoint, ImageVector, JsonDict, Rect, assert_same_frame
@@ -32,6 +33,13 @@ from .display import Placement
 # Shortest allowed axis, as a fraction of the image width (X axis) or height (Y axis): short
 # reference distances make the calibration less accurate.
 MIN_AXIS_FRACTION = 0.2
+
+
+class AxisPoint(Enum):
+    """The three points that define the axes: the origin, the X reference point and the Y reference point."""
+    ORIGIN = 1
+    X = 2
+    Y = 3
 
 
 def axis_directions(angle: float) -> Directions:
@@ -137,11 +145,11 @@ class AxisCalibration:
         """The Y reference point."""
         return self.origin().moved(vector=self.directions().y, factor=self.y_len_px)
 
-    def axis_points(self) -> dict[str, ImagePoint]:
-        """The three axis points by name ("origin", "x", "y")."""
-        return {"origin": self.origin(),
-                "x": self.x_end(),
-                "y": self.y_end()}
+    def axis_points(self) -> dict[AxisPoint, ImagePoint]:
+        """The three axis points."""
+        return {AxisPoint.ORIGIN: self.origin(),
+                AxisPoint.X: self.x_end(),
+                AxisPoint.Y: self.y_end()}
 
     def corners(self) -> list[ImagePoint]:
         """The four corners of the plot rectangle (origin, X end, far corner, Y end)."""
@@ -216,23 +224,23 @@ class AxisCalibration:
 
 # The three axis points, as named in menus
 AXIS_POINT_NAMES = {
-        "origin": STR.AXIS_POINT_ORIGIN,
-        "x": STR.AXIS_POINT_X,
-        "y": STR.AXIS_POINT_Y}
+        AxisPoint.ORIGIN: STR.AXIS_POINT_ORIGIN,
+        AxisPoint.X: STR.AXIS_POINT_X,
+        AxisPoint.Y: STR.AXIS_POINT_Y}
 
 
 def nearest_axis_point(
-        points: dict[str, FramePoint],
+        points: dict[AxisPoint, FramePoint],
         point: FramePoint,  # in the same frame as `points`
-        radius: float) -> str | None:  # in that frame's units
-    """Which of the named points (AxisCalibration.axis_points(), perhaps converted to another frame) is nearest
+        radius: float) -> AxisPoint | None:  # in that frame's units
+    """Which of the axis points (AxisCalibration.axis_points(), perhaps converted to another frame) is nearest
     `point`, if one is within `radius` of it (the edge counts); else None."""
     assert_same_frame(point, *points.values())
     best, best_distance = None, None
-    for name, (px, py) in points.items():
+    for which, (px, py) in points.items():
         distance = math.hypot(point.x - px, point.y - py)
         if distance <= radius and (best_distance is None or distance < best_distance):
-            best, best_distance = name, distance
+            best, best_distance = which, distance
     return best
 
 

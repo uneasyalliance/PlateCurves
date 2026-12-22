@@ -30,6 +30,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from pcg.core.aliases import DataPoint, ImagePoint
 from pcg.core.axis_calibration import (  # noqa: E402
     AxisCalibration as AC,
+    AxisPoint,
     axes_acceptable,
     axis_directions,
     nearest_axis_point)
@@ -103,15 +104,15 @@ print("calibration math: ok")
 
 # ---------------------------------------------------------------- hit test (within a radius of the point)
 near = lambda cal, x, y: nearest_axis_point(points=cal.axis_points(), point=ImagePoint(x=x, y=y), radius=24.5)
-assert level.axis_points() == {"origin": (50, 400), "x": level.x_end(), "y": level.y_end()}
-assert near(level, 50 + 24.5, 400) == "origin"  # the edge of the circle counts
+assert level.axis_points() == {AxisPoint.ORIGIN: (50, 400), AxisPoint.X: level.x_end(), AxisPoint.Y: level.y_end()}
+assert near(level, 50 + 24.5, 400) is AxisPoint.ORIGIN  # the edge of the circle counts
 assert near(level, 50 + 24.6, 400) is None and near(level, 50, 400 - 24.6) is None
-assert near(level, 50 + 17, 400 - 17) == "origin" and near(level, 50 + 18, 400 - 18) is None  # a radius, not a box
-assert near(level, 340, 420) == "x" and near(level, 45, 60) == "y" and near(level, 200, 200) is None
+assert near(level, 50 + 17, 400 - 17) is AxisPoint.ORIGIN and near(level, 50 + 18, 400 - 18) is None  # a radius, not a box
+assert near(level, 340, 420) is AxisPoint.X and near(level, 45, 60) is AxisPoint.Y and near(level, 200, 200) is None
 short = AC(origin_x_px=50, origin_y_px=400, angle_deg=0, x_len_px=20, y_len_px=350, x0_V=0, y0_mA=0, x1_V=300,
         y1_mA=50)  # origin and X point close
-assert near(short, 62, 400) == "x" and near(short, 56, 400) == "origin"  # the nearest one wins
-assert near(tilted, *tilted.y_end()) == "y"
+assert near(short, 62, 400) is AxisPoint.X and near(short, 56, 400) is AxisPoint.ORIGIN  # the nearest one wins
+assert near(tilted, *tilted.y_end()) is AxisPoint.Y
 print("hit test: ok")
 
 # ---------------------------------------------------------------- moving the points

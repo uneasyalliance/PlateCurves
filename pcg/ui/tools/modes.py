@@ -38,7 +38,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 
 from ...core.activity import Activity, AllowedOperations, allowed_operations
-from ...core.axis_calibration import AXIS_POINT_NAMES
+from ...core.axis_calibration import AXIS_POINT_NAMES, AxisPoint
 from ...core.constants import DEFAULT_GRID_CURRENT_V
 from .axis_tool import AxisTool
 from ..dialogs import NumberField, ask_anyway, ask_optional_numbers, ask_text, show_notice
@@ -522,13 +522,13 @@ class GraphMode(EmptyMode):
         show_notice(parent=self.host, title=STR.AXES_LOCKED_TITLE, message=reason)
         return True
 
-    def _edit_axis_point(self, index: str) -> None:
+    def _edit_axis_point(self, which: AxisPoint) -> None:
         if not self._axis_points_locked():
-            self.axis_tool.edit_axis_point(index)
+            self.axis_tool.edit_axis_point(which)
 
-    def _select_new_axis_point(self, index: str) -> None:
+    def _select_new_axis_point(self, which: AxisPoint) -> None:
         if not self._axis_points_locked():
-            self.axis_tool.select_new_axis_point(index)
+            self.axis_tool.select_new_axis_point(which)
 
     def _limit_at(self, global_pos: GlobalPoint) -> ElectricalLimit | None:
         """The shown limit curve / line the screen position is on, if any."""

@@ -30,7 +30,7 @@ from qt_stubs import MSGS, FakeItem, FakeScene, FakeImage, PF, close  # noqa: F4
 import pcg.ui.tools.axis_tool as at
 from pcg.core.aliases import ImagePoint, ViewportPoint
 from pcg import strings as STR
-from pcg.core.axis_calibration import AxisCalibration as AC, axis_directions
+from pcg.core.axis_calibration import AxisCalibration as AC, AxisPoint, axis_directions
 from pcg.core.document import Document
 
 level = AC(origin_x_px=50, origin_y_px=400, angle_deg=0, x_len_px=300, y_len_px=350, x0_V=0, y0_mA=0, x1_V=300,
@@ -216,28 +216,28 @@ def edit(which, reply, axes=level):
     return list(log)
 
 
-lg = edit("origin", [10.0, 5.0])
+lg = edit(AxisPoint.ORIGIN, [10.0, 5.0])
 assert asked[0][:2] == (STR.AXIS_ORIGIN_TITLE, [("Plate Volts:", "0.0"), ("Plate milliamps:", "0.0")]), asked
 assert asked[0][2:] == ("near", 49), asked
 assert markers == [("marker", 50, 400), "dropped"], markers
 assert (host.doc.axes.x0_V, host.doc.axes.y0_mA) == (10.0, 5.0) and ("commit",
         STR.AXIS_MSG_VALUES_CHANGED.format(name=STR.AXIS_ORIGIN_TITLE)) in lg
-lg = edit("x", [250.0])
+lg = edit(AxisPoint.X, [250.0])
 assert asked[0][:2] == (STR.AXIS_POINT_X, [("Plate Volts:", "300.0")]) and host.doc.axes.x1_V == 250.0
 assert markers[0] == ("marker", 350, 400)
-lg = edit("y", [80.0])
+lg = edit(AxisPoint.Y, [80.0])
 assert asked[0][:2] == (STR.AXIS_POINT_Y, [("Plate milliamps:", "50.0")]) and host.doc.axes.y1_mA == 80.0
 assert markers[0] == ("marker", 50, 50)
-lg = edit("x", [300.0])  # the same value: no change, not marked modified
+lg = edit(AxisPoint.X, [300.0])  # the same value: no change, not marked modified
 assert host.doc.axes == level and lg == [("status", STR.NO_CHANGE)], lg
-lg = edit("x", None)  # cancelled
+lg = edit(AxisPoint.X, None)  # cancelled
 assert host.doc.axes == level and lg == [] and markers[-1] == "dropped"
-lg = edit("x", [0.0])  # the same as the origin's value
+lg = edit(AxisPoint.X, [0.0])  # the same as the origin's value
 same_value_msg = (STR.AXES_EDIT, STR.AXIS_REFERENCE_SAME_VALUE)
 assert host.doc.axes == level and lg == [] and MSGS == [same_value_msg], (lg, MSGS)
-lg = edit("origin", [300.0, 0.0])  # the origin's volts would equal the X point's
+lg = edit(AxisPoint.ORIGIN, [300.0, 0.0])  # the origin's volts would equal the X point's
 assert host.doc.axes == level and len(MSGS) == 1
-lg = edit("origin", [0.0, 0.0], axes=AC(origin_x_px=50, origin_y_px=400, angle_deg=1.5, x_len_px=300, y_len_px=350,
+lg = edit(AxisPoint.ORIGIN, [0.0, 0.0], axes=AC(origin_x_px=50, origin_y_px=400, angle_deg=1.5, x_len_px=300, y_len_px=350,
         x0_V=0.1, y0_mA=-2.5, x1_V=300, y1_mA=50))
 assert asked[0][1] == [("Plate Volts:", "0.1"), ("Plate milliamps:", "-2.5")], asked  # the exact stored numbers
 print("edit points: ok")
@@ -264,21 +264,21 @@ def committed():
     return [e for e in log if isinstance(e, tuple) and e[0] == "commit"]
 
 
-start("x")  # starting: zoom in on the point, picking cursor, the warning in the message area, no circle
+start(AxisPoint.X)  # starting: zoom in on the point, picking cursor, the warning in the message area, no circle
 assert ("picking", True) in log and ("zoom", 350.0, 400.0, at.AUTO_ZOOM) in log, log
 status = [e[1] for e in log if isinstance(e, tuple) and e[0] == "prompt"][0]
 assert status.startswith(STR.AXIS_SELECT_NEW_PROMPT.format(name=STR.AXIS_POINT_X, warning="").rstrip())
-assert at.SELECT_NEW_WARNINGS["x"] in status
+assert at.SELECT_NEW_WARNINGS[AxisPoint.X] in status
 assert [m for m in markers if m != "dropped"] == [], markers
 assert tool.select_new.cross is not None and tool.select_new.guide is not None
-start("origin")
-assert at.SELECT_NEW_WARNINGS["origin"] in [e[1] for e in log if e[0] == "prompt"][0] and tool.select_new.cross is None
-start("y")
-assert at.SELECT_NEW_WARNINGS["y"] in [e[1] for e in log if e[0] == "prompt"][0]
-assert at.SELECT_NEW_WARNINGS["x"] == (
+start(AxisPoint.ORIGIN)
+assert at.SELECT_NEW_WARNINGS[AxisPoint.ORIGIN] in [e[1] for e in log if e[0] == "prompt"][0] and tool.select_new.cross is None
+start(AxisPoint.Y)
+assert at.SELECT_NEW_WARNINGS[AxisPoint.Y] in [e[1] for e in log if e[0] == "prompt"][0]
+assert at.SELECT_NEW_WARNINGS[AxisPoint.X] == (
     "Adjusting the X axis reference point may change the Y axis reference point, "
     "check for best fit to underlying graph")
-assert at.SELECT_NEW_WARNINGS["origin"].startswith(
+assert at.SELECT_NEW_WARNINGS[AxisPoint.ORIGIN].startswith(
     "Adjusting the origin reference point will change the X and Y axis reference point, check")
 tool.handle_escape()
 assert not tool.picking and ("status", STR.AXES_MSG_SELECT_CANCELLED) in log
@@ -287,7 +287,7 @@ assert not tool.picking and ("status", STR.AXES_MSG_SELECT_CANCELLED) in log
 # tests can see where it goes and which way.) Moving X: a line through the origin along the new Y
 # axis, and a line across it, parallel to the X axis, at the new Y point.
 tool.image_line = lambda x, y, dx, dy: (x, y, dx, dy)
-start("x")
+start(AxisPoint.X)
 tool.on_pick_hover(ImagePoint(345, 380))
 cand = level.with_x_end_at(ImagePoint(x=345, y=380))
 (ux, uy), (vx, vy) = cand.directions()
@@ -296,7 +296,7 @@ assert guide[:2] == (50, 400) and close(guide[2], vx) and close(guide[3], vy)
 assert close(cross[0], cand.y_end()[0]) and close(cross[1], cand.y_end()[1])
 assert close(cross[2], ux) and close(cross[3], uy)
 assert log[-1] == ("blocked", False)
-start("y")  # moving Y: the mirror image
+start(AxisPoint.Y)  # moving Y: the mirror image
 tool.on_pick_hover(ImagePoint(40, 70))
 cand = level.with_y_end_at(ImagePoint(x=40, y=70))
 (ux, uy), (vx, vy) = cand.directions()
@@ -304,62 +304,62 @@ guide, cross = tool.select_new.guide.line, tool.select_new.cross.line
 assert close(guide[2], ux) and close(guide[3], uy) and close(cross[2], vx) and close(cross[3], vy)
 assert close(cross[0], cand.x_end()[0]) and close(cross[1], cand.x_end()[1])
 # the "not allowed" cursor over a spot that is too short or off the image
-for which, pos, expect in (("x", (60, 400), True), ("x", (500, 400), True), ("x", (345, 380), False),
-                           ("origin", (-5, 400), True), ("origin", (60, 390), False), ("y", (50, 399), True)):
+for which, pos, expect in ((AxisPoint.X, (60, 400), True), (AxisPoint.X, (500, 400), True), (AxisPoint.X, (345, 380), False),
+                           (AxisPoint.ORIGIN, (-5, 400), True), (AxisPoint.ORIGIN, (60, 390), False), (AxisPoint.Y, (50, 399), True)):
     start(which)
     tool.on_pick_hover(ImagePoint(*pos))
     assert log[-1] == ("blocked", expect), (which, pos, log[-1])
 
 # a click: the value popup (filled in) comes up; accepting it keeps the move, and the view zooms back out
 answer = [level.x1_V]  # OK with the values as they are
-pick("x", (345, 380))
+pick(AxisPoint.X, (345, 380))
 assert close(host.doc.axes.x_end()[0], 345) and close(host.doc.axes.x_end()[1], 380)
 assert host.doc.axes.y_len_px == level.y_len_px
-assert committed() == [("commit", "X axis reference point moved.  " + at.SELECT_NEW_WARNINGS["x"])] and "fit" in log
+assert committed() == [("commit", "X axis reference point moved.  " + at.SELECT_NEW_WARNINGS[AxisPoint.X])] and "fit" in log
 assert not tool.picking and host.doc.axes.lines_visible is False
 assert len(asked) == 1 and asked[0][:2] == (STR.AXIS_POINT_X, [("Plate Volts:", "300.0")]), asked
 assert markers == [("marker", 345, 380), "dropped"], markers  # the marker is at the new position
-pick("origin", (60, 390))  # the origin was (0, 0): no popup
+pick(AxisPoint.ORIGIN, (60, 390))  # the origin was (0, 0): no popup
 assert (host.doc.axes.origin_x_px, host.doc.axes.origin_y_px) == (60,
         390) and committed()[0][1].startswith("Origin moved.")
 assert asked == [] and "fit" in log
 answer = [level.y1_mA]
-pick("y", (40, 60))
+pick(AxisPoint.Y, (40, 60))
 assert close(host.doc.axes.y_end()[0], 40) and close(host.doc.axes.y_end()[1], 60)
 assert host.doc.axes.x_len_px == level.x_len_px
 assert committed()[0][1].startswith("Y axis reference point moved.")
-for which, pos in (("x", (500, 400)), ("x", (60, 400)), ("origin", (-5, 400)), ("y", (50, 399))):
+for which, pos in ((AxisPoint.X, (500, 400)), (AxisPoint.X, (60, 400)), (AxisPoint.ORIGIN, (-5, 400)), (AxisPoint.Y, (50, 399))):
     pick(which, pos)  # refused: nothing changes, and it is still picking
     assert MSGS and host.doc.axes == hidden_level and tool.picking and not committed(), (which, pos)
 # the move and the values are accepted or rejected together
 answer = [400.0]
-pick("x", (345, 380))
+pick(AxisPoint.X, (345, 380))
 assert close(host.doc.axes.x_end()[0], 345) and host.doc.axes.x1_V == 400.0
-assert committed()[0][1] == "X axis reference point moved and its values changed.  " + at.SELECT_NEW_WARNINGS["x"]
+assert committed()[0][1] == "X axis reference point moved and its values changed.  " + at.SELECT_NEW_WARNINGS[AxisPoint.X]
 answer = None  # cancelled
-pick("x", (345, 380))
+pick(AxisPoint.X, (345, 380))
 assert host.doc.axes == hidden_level and not committed() and not tool.picking and "fit" in log
 assert ("status", STR.AXIS_MSG_NOT_MOVED.format(name=STR.AXIS_POINT_X)) in log
 assert markers == [("marker", 345, 380), "dropped"], markers
 answer = [level.x0_V]  # a value equal to the origin's: refused with a warning
 MSGS.clear()
-pick("x", (345, 380))
+pick(AxisPoint.X, (345, 380))
 assert host.doc.axes == hidden_level and not committed() and MSGS
 assert ("status", STR.AXIS_MSG_NOT_MOVED.format(name=STR.AXIS_POINT_X)) in log
 nonzero = replace(level, x0_V=1.0, y0_mA=2.0)
 answer = [1.0, 2.0]  # an origin that was not (0, 0) does get the popup, with its values
-pick("origin", (60, 390), axes=nonzero)
+pick(AxisPoint.ORIGIN, (60, 390), axes=nonzero)
 assert asked[0][:2] == (STR.AXIS_ORIGIN_TITLE, [("Plate Volts:", "1.0"), ("Plate milliamps:", "2.0")]), asked
 assert (host.doc.axes.origin_x_px, host.doc.axes.origin_y_px) == (60, 390)
 answer = None
-pick("origin", (60, 390), axes=nonzero)
+pick(AxisPoint.ORIGIN, (60, 390), axes=nonzero)
 assert host.doc.axes == replace(nonzero, lines_visible=False, numbers_visible=False,
         titles_visible=False) and not committed()
 answer = [level.x1_V]
-pick("origin", (50, 400))  # the same place: no change
+pick(AxisPoint.ORIGIN, (50, 400))  # the same place: no change
 assert host.doc.axes == hidden_level and ("status", STR.NO_CHANGE) in log
 assert not committed() and not tool.picking
-start("x")
+start(AxisPoint.X)
 tool.on_click(ImagePoint(345, 380))
 assert tool.define.origin is None and tool.define.x_axis is None and tool.select_new.which is None
 assert tool.select_new.cross is None and tool.select_new.guide is None
@@ -385,24 +385,24 @@ assert tool.near_point is None and made == [] and log == []
 hover(50 + 25, 400)  # just outside the blue circle (radius 24.5): not near
 assert tool.near_point is None and made == []
 hover(50 + 24, 400)
-assert tool.near_point == "origin" and made == [(50, 400)]
+assert tool.near_point == AxisPoint.ORIGIN and made == [(50, 400)]
 hover(200, 200)
 made.clear(); dropped.clear()
 host.doc.axes = level
-for pos, expect in (((60, 390), "origin"), ((50 + 25, 400), None), ((350, 400 - 24), "x"), ((200, 200), None)):
+for pos, expect in (((60, 390), AxisPoint.ORIGIN), ((50 + 25, 400), None), ((350, 400 - 24), AxisPoint.X), ((200, 200), None)):
     clicked[0] = pos  # a right click at this screen position (the viewport is the image here)
     assert tool.axis_point_near(pos) == expect, pos
 hover(60, 390)  # near the origin, axes visible: the circle, no redraw
-assert tool.near_point == "origin" and made == [(50, 400)] and log == []
+assert tool.near_point == AxisPoint.ORIGIN and made == [(50, 400)] and log == []
 hover(62, 388)
 assert len(made) == 1  # still near: nothing new
 hover(340, 420)  # moves on to the X point
-assert tool.near_point == "x" and made[-1] == (350, 400) and dropped == [("marker", 1)] and log == []
+assert tool.near_point == AxisPoint.X and made[-1] == (350, 400) and dropped == [("marker", 1)] and log == []
 hover(200, 200)  # away: the circle goes
 assert tool.near_point is None and dropped[-1] == ("marker", 2)
 made.clear(); dropped.clear(); log.clear()  # hidden axes are shown while near, and hidden again
 hover(60, 390, visible=False)
-assert log == [("redraw", False)] and tool.near_point == "origin"
+assert log == [("redraw", False)] and tool.near_point == AxisPoint.ORIGIN
 hover(340, 420, visible=False)  # from point to point: the axes stay shown, no extra redraw
 assert log == [("redraw", False)]
 hover(200, 200, visible=False)
@@ -412,8 +412,8 @@ host.doc.axes = None
 tool.update_near(ImagePoint(60, 390))
 assert tool.near_point is None
 hover(60, 390)
-assert tool.near_point == "origin"
-tool.select_new_axis_point("x")  # starting to pick takes the circle away
+assert tool.near_point == AxisPoint.ORIGIN
+tool.select_new_axis_point(AxisPoint.X)  # starting to pick takes the circle away
 assert tool.near_point is None
 tool._active = tool.select_new
 hover(60, 390)  # and none is shown while picking
@@ -424,7 +424,7 @@ print("near point circle: ok")
 # the axis point near a right click
 host.doc.axes = level
 clicked[0] = (60.0, 395.0)
-assert tool.axis_point_near("pos") == "origin"
+assert tool.axis_point_near("pos") is AxisPoint.ORIGIN
 clicked[0] = (200.0, 200.0)
 assert tool.axis_point_near("pos") is None
 print("ALL OK")

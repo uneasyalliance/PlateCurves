@@ -30,7 +30,7 @@ from helpers import limits, limit_text, DC_GRID_ADD, DC_GRID_MARK, LINE_REMOVED_
 import pcg.ui.tools.modes as modes
 from pcg.core.aliases import DataPoint, ImagePoint, ViewportPoint
 from pcg import strings as STR
-from pcg.core.axis_calibration import AXIS_POINT_NAMES, AxisCalibration as AC
+from pcg.core.axis_calibration import AXIS_POINT_NAMES, AxisCalibration as AC, AxisPoint
 from pcg.core.constants import DEFAULT_GRID_CURRENT_V
 from pcg.core.display import Background
 from pcg.core.document import Document
@@ -178,7 +178,7 @@ print("titles: ok")
 # ---------------------------------------------------------------- Esc, leaving, and the pointer
 h = make_host()
 assert h.mode.axes_forced() is False
-h.mode.axis_tool.near_point = "origin"  # the pointer is near an axis point: hidden axes are drawn
+h.mode.axis_tool.near_point = AxisPoint.ORIGIN  # the pointer is near an axis point: hidden axes are drawn
 assert h.mode.axes_forced() is True
 calls.clear()
 h.mode.axis_tool.on_click = lambda pt: calls.append(("click", pt.x))
@@ -246,8 +246,8 @@ assert texts(make_host(S.GRAPH, axes=None).mode.context_menu_entries(FAR))[0] ==
 GENERAL = texts(make_host(S.GRAPH).mode.graph_menu_entries())
 # on an axis point: only the commands for that point, none of the general ones
 h = make_host(limits=limits(power=1.0))
-h.mode.axis_tool.axis_point_near = lambda pos: "x"
-name = AXIS_POINT_NAMES["x"]
+h.mode.axis_tool.axis_point_near = lambda pos: AxisPoint.X
+name = AXIS_POINT_NAMES[AxisPoint.X]
 assert texts(h.mode.context_menu_entries(FAR)) == [f"Edit {name}", f"Select new {name}", "--", STR.VISIBILITY_MENU]
 h = make_host()
 h.mode.axis_tool.picking = True
@@ -259,7 +259,7 @@ gridded = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
 gridded.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.25)]
 h = make_host(load_line=gridded)
 picked = []
-h.mode.axis_tool.axis_point_near = lambda pos: "x"
+h.mode.axis_tool.axis_point_near = lambda pos: AxisPoint.X
 h.mode.axis_tool.edit_axis_point = lambda which: picked.append(("edit", which))
 h.mode.axis_tool.select_new_axis_point = lambda which: picked.append(("new", which))
 h.mode.grid_tool.nearest_point = lambda here: None
@@ -342,7 +342,7 @@ h.mode.context_menu_entries(FAR)[-1].slot()
 assert shown[-1] == (Section.AXES, FAR), shown
 h = labeled()  # a label wins over an axis point too
 h.label_under = X_TITLE_LABEL
-h.mode.axis_tool.axis_point_near = lambda pos: "x"
+h.mode.axis_tool.axis_point_near = lambda pos: AxisPoint.X
 assert texts(h.mode.context_menu_entries(FAR)) == [STR.LABEL_BACKGROUND, STR.LABEL_BORDER, "--", STR.VISIBILITY_MENU]
 h = labeled(S.GRAPH)
 h.label_under = X_TITLE_LABEL
@@ -402,7 +402,7 @@ h = labeled(load_line=LoadLine.constant_current(current_mA=50.0), limits=limits(
 assert texts(h.mode.context_menu_entries((volts_line[0], on_line[1] + 1))) == ON_LINE_MENU
 h = labeled(S.GRAPH, limits=limits(voltage=200.0))
 assert texts(h.mode.context_menu_entries(on_voltage))[0] == limit_text("remove", "voltage")
-h.mode.axis_tool.axis_point_near = lambda pos: "x"  # an axis point wins over a limit line
+h.mode.axis_tool.axis_point_near = lambda pos: AxisPoint.X  # an axis point wins over a limit line
 assert texts(h.mode.context_menu_entries(on_voltage)) == [
     f"Edit {name}", f"Select new {name}", "--", STR.VISIBILITY_MENU]
 power_curve = cal.to_image(DataPoint(x=200, y=1000.0 * 5.0 / 200))  # the max power curve passes here
