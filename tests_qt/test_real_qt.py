@@ -1275,7 +1275,7 @@ try:
     settle()
     assert [(item.x_px, item.y_px, item.text) for item in win.doc.free_labels] == [(120.0, 90.0, "Class A\nstage")]
     assert any(isinstance(i, _Text) and i.text() == "Class A\nstage" for i in win.scene.items())
-    win.mode.delete_label(modes.labels.free_label(0))
+    win.mode.delete_label(win.doc.free_labels[0])
     settle()
     assert not win.doc.free_labels
     assert not any(isinstance(i, _Text) and i.text() == "Class A\nstage" for i in win.scene.items())

@@ -82,7 +82,7 @@ class Document:
         titles = None if axes is None else (axes.x_title, axes.y_title)
         line_label = None if self.load_line is None else self.load_line.label
         ac = None if self.load_line is None else self.load_line.ac_load
-        return titles, dict(self.limits), line_label, ac, list(self.free_labels)
+        return titles, dict(self.limits), line_label, ac, [label.placement for label in self.free_labels]
 
     def set_label_backgrounds(self, background: Background) -> bool:
         """Give every label the same background (the axis tick values have none). Returns True if any label changed."""
@@ -97,7 +97,8 @@ class Document:
             ac = self.load_line.ac_load
             if ac is not None:
                 self.load_line.ac_load = replace(ac, display=ac.display.with_background(background))
-        self.free_labels = [label.with_background(background) for label in self.free_labels]
+        for label in self.free_labels:
+            label.placement = label.placement.with_background(background)
         return self._label_displays() != before
 
     def to_dict(self, kind: FileKind) -> JsonDict:

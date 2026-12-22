@@ -31,6 +31,7 @@ from typing import TYPE_CHECKING
 
 from .ac_load import AcLoad
 from .display import Background, ElementDisplay, Placement
+from .free_label import FreeLabel
 
 if TYPE_CHECKING:
     from .document import Document
@@ -48,15 +49,16 @@ class LabelKind(Enum):
 @dataclass(frozen=True)
 class LabelRef:
     kind: LabelKind
-    key: str = ""  # for a limit: its ElectricalLimit.key; for a free label: its index in Document.free_labels
+    key: str = ""  # for a limit: its ElectricalLimit.key
+    free: FreeLabel | None = None  # for a free label: the label itself
 
 
 def limit_label(key: str) -> LabelRef:
     return LabelRef(kind=LabelKind.LIMIT, key=key)
 
 
-def free_label(index: int) -> LabelRef:
-    return LabelRef(kind=LabelKind.FREE, key=str(index))
+def free_label(label: FreeLabel) -> LabelRef:
+    return LabelRef(kind=LabelKind.FREE, free=label)
 
 
 LOAD_LINE_LABEL = LabelRef(kind=LabelKind.LOAD_LINE)
@@ -67,19 +69,6 @@ Y_TITLE_LABEL = LabelRef(kind=LabelKind.Y_TITLE)
 
 def is_axis_title(ref: LabelRef) -> bool:
     return ref.kind in (LabelKind.X_TITLE, LabelKind.Y_TITLE)
-
-
-def is_free(ref: LabelRef) -> bool:
-    return ref.kind is LabelKind.FREE
-
-
-def free_index(doc: Document, ref: LabelRef) -> int | None:
-    """The index in `doc.free_labels` of a free label (None if there is no such label)."""
-    if ref.kind is not LabelKind.FREE:
-        return None
-
-    index = int(ref.key)
-    return index if 0 <= index < len(doc.free_labels) else None
 
 
 def _ac_load(doc: Document) -> AcLoad | None:
@@ -116,12 +105,8 @@ def placement(doc: Document, ref: LabelRef) -> Placement:
 
         return ac.display.label
 
-    if ref.kind is LabelKind.FREE:
-        index = free_index(doc, ref)
-        if index is None:
-            return Placement()
-
-        return doc.free_labels[index].placement
+    if ref.free is not None:
+        return ref.free.placement
 
     axes = doc.axes
     if axes is None:
@@ -142,10 +127,8 @@ def set_placement(doc: Document, ref: LabelRef, new: Placement) -> None:
         ac = _ac_load(doc)
         if ac is not None:
             _set_ac_display(doc, replace(ac.display, label=new))
-    elif ref.kind is LabelKind.FREE:
-        index = free_index(doc, ref)
-        if index is not None:
-            doc.free_labels[index] = replace(doc.free_labels[index], placement=new)
+    elif ref.free is not None:
+        ref.free.placement = new
     elif doc.axes is not None:
         if ref.kind is LabelKind.X_TITLE:
             doc.axes.x_title = new

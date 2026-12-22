@@ -22,27 +22,24 @@
 
 It has its text (several lines allowed), the place of its top-left corner on the image (image pixels), and the usual
 `Placement` (the offset it has been dragged by, and its background). Being on the image and not on the axes, it stays
-where it was put."""
+where it was put.
+
+It is changed in place, and compared by identity (eq=False): two labels with the same text and place are still two
+labels, and whoever holds one (a `LabelRef`) still means it after a change."""
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 from .aliases import JsonDict
-from .display import Background, Placement
+from .display import Placement
 
 
-@dataclass(frozen=True)
+@dataclass(eq=False)
 class FreeLabel:
     text: str
     x_px: float
     y_px: float
     placement: Placement = Placement()
-
-    def with_text(self, text: str) -> FreeLabel:
-        return replace(self, text=text)
-
-    def with_background(self, background: Background) -> FreeLabel:
-        return replace(self, placement=self.placement.with_background(background))
 
     def to_dict(self) -> JsonDict:
         return {"text": self.text,

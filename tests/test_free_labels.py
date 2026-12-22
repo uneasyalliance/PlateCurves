@@ -49,8 +49,9 @@ cal = AC(origin_x_px=50, origin_y_px=400, angle_deg=0, x_len_px=300, y_len_px=35
 # ---- the data and the file
 moved = Placement(dx_px=3.0, dy_px=-4.0, background=Background.OPAQUE)
 one = FreeLabel(text="Class A\nstage", x_px=120.5, y_px=80.0, placement=moved)
-check(FreeLabel.from_dict(one.to_dict()) == one, "a label survives its saved form")
-check(one.with_text("x").text == "x" and one.with_background(Background.TRANSLUCENT).placement.dx_px == 3.0, "changes")
+copy = FreeLabel.from_dict(one.to_dict())
+check(copy.to_dict() == one.to_dict(), "a label survives its saved form")
+check(copy != one, "the same text and place, but another label")
 
 doc = Document(image_path="/x.png", image_sha256="ab", graph_type=GraphType.TRIODE,
     axes=cal, free_labels=[one, FreeLabel(text="B", x_px=1.0,
@@ -59,7 +60,7 @@ for kind in (GRAPH_FILE, TEMPLATE_FILE):
     data = json.loads(json.dumps(doc.to_dict(kind)))
     check(validate_document(data, kind) == [] and len(data["labels"]) == 2, f"{kind.key}: written, valid")
     again = Document.from_dict(data, kind, "/tmp/a.pcg")
-    check(again.free_labels == doc.free_labels, f"{kind.key}: read back")
+    check([label.to_dict() for label in again.free_labels] == data["labels"], f"{kind.key}: read back")
 bare = Document(image_path="/x.png", image_sha256="ab", graph_type=GraphType.TRIODE, axes=cal)
 check("labels" not in bare.to_dict(GRAPH_FILE), "none: not written")
 
@@ -85,19 +86,19 @@ check(len(problems(labels=[{"text": "a", "x_px": 1, "y_px": 2, "background": "pi
 check(len(problems(labels=[{"text": "a", "x_px": 1, "y_px": 2, "dx_px": "no"}])) >= 1, "dx not a number")
 
 # ---- the label references
-ref = free_label(1)
-check(labels.is_free(ref) and not labels.is_free(labels.LOAD_LINE_LABEL), "free or not")
-check(labels.free_index(doc, ref) == 1 and labels.free_index(doc, free_label(2)) is None, "its index")
-check(labels.placement(doc, free_label(0)) == one.placement, "its placement")
-labels.set_background(doc, free_label(1), Background.OPAQUE)
+two = doc.free_labels[1]
+ref = free_label(two)
+check(ref.free is two and labels.LOAD_LINE_LABEL.free is None, "free or not")
+check(ref == free_label(two) and free_label(one) != free_label(copy), "a reference means one label, not its contents")
+check(labels.placement(doc, free_label(one)) == moved, "its placement")
+labels.set_background(doc, ref, Background.OPAQUE)
 check(doc.free_labels[1].placement.background is Background.OPAQUE and doc.free_labels[1].x_px == 1.0, "background set")
-labels.set_placement(doc, free_label(1), Placement(dx_px=9.0, dy_px=1.0))
+labels.set_placement(doc, ref, Placement(dx_px=9.0, dy_px=1.0))
 check(doc.free_labels[1].placement.dx_px == 9.0, "placement set (a drag)")
-labels.set_placement(doc, free_label(9), Placement(dx_px=9.0))  # (nothing there)
-check(len(doc.free_labels) == 2, "no change")
+check(ref.free is two and one.placement == moved, "the reference still means it; the other label is as it was")
 
 # every label gets the same background, the free ones too
-doc.set_label_backgrounds(Background.TRANSLUCENT)
+check(doc.set_label_backgrounds(Background.TRANSLUCENT) is True, "changed")
 check(all(label.placement.background is Background.TRANSLUCENT for label in doc.free_labels), "all backgrounds")
 check(doc.set_label_backgrounds(Background.TRANSLUCENT) is False, "already: no change")
 
@@ -132,11 +133,12 @@ add.slot()
 check(not h.doc.free_labels and not h.committed, "a cancelled popup adds nothing")
 answers[:] = ["Plate\nvoltage"]
 add.slot()
-check(h.doc.free_labels == [FreeLabel(text="Plate\nvoltage", x_px=200.0, y_px=100.0)] and
+check([label.to_dict() for label in h.doc.free_labels] ==
+      [FreeLabel(text="Plate\nvoltage", x_px=200.0, y_px=100.0).to_dict()] and
       h.committed == [None], f"added at the click: {h.doc.free_labels}")
 check(asked[-1] == (STR.LABEL_NAME_FREE, STR.LABEL_TEXT_PROMPT, ""), "the popup")
 
-h.label_under = free_label(0)
+h.label_under = free_label(h.doc.free_labels[0])
 entries = h.mode.context_menu_entries((200.0, 100.0))
 check([e.text if e else None for e in entries] == [STR.LABEL_EDIT_TEXT, STR.LABEL_REMOVE, STR.LABEL_BACKGROUND,
                                               STR.LABEL_BORDER],
@@ -157,6 +159,12 @@ entries[1].slot()
 check(h.doc.free_labels == [] and h.committed[-1] is None, "deleted")
 entries[1].slot()
 check(h.doc.free_labels == [], "deleting what is gone does nothing")
+
+# of two labels that look the same, the one that was meant is removed
+twins = [FreeLabel(text="A", x_px=1.0, y_px=2.0) for _ in range(2)]
+h = make(twins)
+h.mode.delete_label(twins[1])
+check(len(h.doc.free_labels) == 1 and h.doc.free_labels[0] is twins[0], "the other one stays")
 
 # no axes: no Add entry (and no label)
 h = make()

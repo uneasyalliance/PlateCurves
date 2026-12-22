@@ -529,8 +529,9 @@ doc = Document(axes=level, free_labels=[FreeLabel(text="Class A", x_px=150.0, y_
                                                  dy_px=3.0))])
 positions = texts_drawn(doc)
 assert positions["Class A"] == (150.0, 60.0) and positions["B"] == (207.0, 93.0), positions
-assert r.label_at((155.0, 64.0)) == free_label(0) and r.label_at((210.0, 96.0)) == free_label(1)
-item, default = r.label_geometry(free_label(1))
+first, second = (free_label(label) for label in doc.free_labels)
+assert r.label_at((155.0, 64.0)) == first and r.label_at((210.0, 96.0)) == second
+item, default = r.label_geometry(second)
 assert default == (200.0, 90.0) and item.pos == (207.0, 93.0)
 print("free labels: ok")
 

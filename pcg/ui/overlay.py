@@ -300,13 +300,13 @@ class OverlayRenderer:
                         and (load_line_forced or line.ac_load.display.visibility.element_shown())):
                     self._draw_ac_load_line(plate_V)
 
-        for index, text_label in enumerate(doc.free_labels):
+        for text_label in doc.free_labels:
             self._overlay_label(
                     text=text_label.text,
                     color=TEXT_LABEL_COLOR,
                     position=lambda br: ImagePoint(x=text_label.x_px, y=text_label.y_px),  # (a free label starts at a fixed place, whatever its size)
                     placement=text_label.placement,
-                    ref=free_label(index))
+                    ref=free_label(text_label))
 
         axes = doc.axes
         if axes_forced:

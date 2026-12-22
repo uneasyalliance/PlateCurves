@@ -41,8 +41,9 @@
 `FreeLabel(text, x, y, placement)`: text of several lines the user added with "Add label here..." (right-click, see
 `.claude/docs/modes_and_menus.md`), at the image position (x, y) of its top-left corner, with the usual `Placement` (a drag offset
 and a background). They are in `Document.free_labels`, saved as the optional `labels` list (`.claude/docs/file_formats.md`),
-drawn by `OverlayRenderer.redraw` with `LabelRef(LabelKind.FREE, key=str(index))` so that hit-testing, dragging and the
-background menus work as for the other labels. They cannot be hidden, only removed.
+drawn by `OverlayRenderer.redraw` with a `LabelRef` that holds the label itself (`LabelRef.free`) so that hit-testing,
+dragging and the background menus work as for the other labels. A `FreeLabel` is changed in place and compared by
+identity, so a reference still means the same label after a change. They cannot be hidden, only removed.
 
 ## The visibility popup (`pcg/presentation/visibility_items.py`, `visibility_popup.py`, `visibility_tool.py`)
 - Graph > "Visibility..." (also in the general right-click menu, which is the Graph menu) opens the visibility popup: a

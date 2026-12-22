@@ -584,9 +584,10 @@ class GraphMode(EmptyMode):
         """The menu of a label: edit its text or remove it (a label of the user's own), choose its background and
         border, and (not for the user's own labels) "Visibility..." for the group it belongs to."""
         entries: list[MenuEntry | None] = []
-        if labels.is_free(ref):
-            entries.append(MenuEntry(STR.LABEL_EDIT_TEXT, lambda: self.edit_label_text(ref)))
-            entries.append(MenuEntry(STR.LABEL_REMOVE, lambda: self.delete_label(ref)))
+        free = ref.free
+        if free is not None:
+            entries.append(MenuEntry(STR.LABEL_EDIT_TEXT, lambda: self.edit_label_text(free)))
+            entries.append(MenuEntry(STR.LABEL_REMOVE, lambda: self.delete_label(free)))
         current = labels.background(doc=self.host.doc, ref=ref)
         entries.append(
                 MenuEntry(
@@ -732,33 +733,27 @@ class GraphMode(EmptyMode):
         host.doc.free_labels.append(FreeLabel(text=text, x_px=at.x, y_px=at.y))
         host.commit()
 
-    def edit_label_text(self, ref: LabelRef) -> None:
+    def edit_label_text(self, label: FreeLabel) -> None:
         """Change the text of one of the user's own labels."""
         host = self.host
-        index = labels.free_index(doc=host.doc, ref=ref)
-        if index is None:
-            return
-
-        current = host.doc.free_labels[index]
         text = ask_text(
                 parent=host,
                 title=STR.LABEL_NAME_FREE,
                 prompt=STR.LABEL_TEXT_PROMPT,
-                text=current.text)
-        if text is None or text == current.text:
+                text=label.text)
+        if text is None or text == label.text:
             return
 
-        host.doc.free_labels[index] = current.with_text(text)
+        label.text = text
         host.commit()
 
-    def delete_label(self, ref: LabelRef) -> None:
+    def delete_label(self, label: FreeLabel) -> None:
         """Remove one of the user's own labels."""
         host = self.host
-        index = labels.free_index(doc=host.doc, ref=ref)
-        if index is None:
+        if label not in host.doc.free_labels:
             return
 
-        del host.doc.free_labels[index]
+        host.doc.free_labels.remove(label)
         host.commit()
 
     def set_label_background(self, ref: LabelRef, background: Background) -> None:

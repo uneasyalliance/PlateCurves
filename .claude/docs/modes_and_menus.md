@@ -136,7 +136,7 @@
     nothing) and a label of the user's own (`free_label.FreeLabel`, `Document.free_labels`) at the click. Such a label is
     not attached to anything: its place is image pixels, it has the usual placement (drag, background) and is never
     hidden. Its menu: "Edit label text..." (`edit_label_text`), "Remove label" (`delete_label`, no question), "Label
-    background" and "Border"; `LabelKind.FREE` with the index as key (`labels.free_label`, `free_index`). Drawn near
+    background" and "Border"; `LabelKind.FREE`, with the label itself in `LabelRef.free` (`labels.free_label`). Drawn near
     black (`TEXT_LABEL_COLOR`, which the axis titles use too) in the usual label size; included in "Change all labels
     background". A free label's menu has no "Visibility...".
   - Label menu: the submenu "Label background" (Opaque / Translucent / Transparent, current one checked) and the
