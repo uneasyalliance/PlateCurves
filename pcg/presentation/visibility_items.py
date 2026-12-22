@@ -242,6 +242,17 @@ def _read(doc: Document) -> dict[Key, bool]:
     return states
 
 
+def _element_visibility(line: bool, label: bool) -> LabeledElementVisibility:
+    """What the line's and the label's checkboxes come to."""
+    if not line:
+        return LabeledElementVisibility.HIDDEN
+
+    if label:
+        return LabeledElementVisibility.SHOWN
+
+    return LabeledElementVisibility.LABEL_HIDDEN
+
+
 class VisibilityModel:
     """The tree and the states of its checkboxes while the panel is open; `apply` writes them to the document."""
 
@@ -306,12 +317,9 @@ class VisibilityModel:
             if defined is None:
                 continue
 
-            if not s[Key(Part.LIMIT_LINE, limit.key)]:
-                visibility = LabeledElementVisibility.HIDDEN
-            elif s[Key(Part.LIMIT_LABEL, limit.key)]:
-                visibility = LabeledElementVisibility.SHOWN
-            else:
-                visibility = LabeledElementVisibility.LABEL_HIDDEN
+            visibility = _element_visibility(
+                    line=s[Key(Part.LIMIT_LINE, limit.key)],
+                    label=s[Key(Part.LIMIT_LABEL, limit.key)])
             doc.electrical_limits[limit.key] = replace(defined, visibility=visibility)
         line = doc.load_line
         if line is not None:
@@ -319,12 +327,7 @@ class VisibilityModel:
             line.operating_point_visible = s[KEY_LOAD_OPERATING]
             line.label_visible = s[KEY_LOAD_LABEL]
             if line.ac_load is not None:
-                if not s[KEY_AC_LINE]:
-                    visibility = LabeledElementVisibility.HIDDEN
-                elif s[KEY_AC_LABEL]:
-                    visibility = LabeledElementVisibility.SHOWN
-                else:
-                    visibility = LabeledElementVisibility.LABEL_HIDDEN
+                visibility = _element_visibility(line=s[KEY_AC_LINE], label=s[KEY_AC_LABEL])
                 line.ac_load = replace(line.ac_load, visibility=visibility)
                 if line.ac_load.grid_tangents:
                     line.ac_load.grid_tangents_visible = s[KEY_AC_GRID_TANGENTS]

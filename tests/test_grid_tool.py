@@ -107,7 +107,6 @@ def make(points=(), labels_shown=True, operating=None):
         focus_view=lambda: h.log.append(("focus",)),
         viewport_point=lambda point: ViewportPoint(*point), viewport_point_of_global=lambda pos: ViewportPoint(*pos),
         scene_point_of_global=lambda pos: ImagePoint(*pos), global_point=lambda point: GlobalPoint(*point),
-        visible_scene_rect=lambda: Rect(40.0),
         viewport_extent=lambda: ViewportSize(600.0, 400.0),
         animate_to=lambda x, y, bounds, magnification: h.log.append(("zoom", round(x, 1), round(y, 1), magnification)))
     h.label_under = None
@@ -208,7 +207,7 @@ h = make(points=[(0.0, 80.0)], labels_shown=True)
 tool = h.mode.grid_tool
 check(h.mode.menu_state().mark_grid and not h.mode.menu_state().busy, "idle menu state")
 h.mode.mark_grid_tangents()
-check(kind_of(tool) is gt.MarkingSession and tool.active and tool.busy, "marking")
+check(kind_of(tool) is gt.MarkingSession and tool.active, "marking")
 check(h.doc.load_line.grid_tangents == [], "the session starts empty")
 check(("picking", True, True) in h.log and h.panels[0].shown and h.panels[0].count == 0, "cross-hair and panel")
 check(h.panels[0].setup is gt.MarkingSession.panel_setup and not h.status, "the instructions are the panel, not the status line")
@@ -260,7 +259,7 @@ check(len(asked) == n + 1, "nothing asked for a click left of the points")
 # ---- Done by the popup button
 answers[:] = [(-5.0, True)]
 click(h, 280.0)
-check(grid(h)[-1] == (-5.0, 280.0) and tool.session is None and not tool.busy, "done by the popup")
+check(grid(h)[-1] == (-5.0, 280.0) and tool.session is None and not tool.active, "done by the popup")
 check(h.committed[-1] == STR.GRID_MSG_MARKED.format(count=4), h.committed)
 check(h.doc.load_line.grid_labels_visible is True, "the labels setting is left alone when marking ends")
 check(not h.panels[0].shown and h.log.count("fit") == 1, "panel gone, the view zooms back to the whole image")

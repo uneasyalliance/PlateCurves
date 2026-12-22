@@ -36,6 +36,7 @@ from pcg.core.ac_load import AcLoad
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg import strings as STR
 from pcg.core.document import Document
+from pcg.core.electrical_limits import DefinedLimit
 from pcg.core.graph_type import GraphType
 from pcg.core.load_line_model import GridTangent, LoadLine
 
@@ -160,7 +161,7 @@ for label, cal in [("level", level), ("tilted", tilted), ("rotated", rotated), (
     assert close(x_title.rot, -cal.angle_deg), (label, x_title.rot)  # both titles follow the tilt
     assert close(titles[STR.AXIS_Y_UNITS].rot, -(90 + cal.angle_deg)), (label, titles[STR.AXIS_Y_UNITS].rot)
     doc.electrical_limits = limits(power=5.0)
-    assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_power_curve, doc, 5.0)), label
+    assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_power_curve, doc, DefinedLimit(value=5.0))), label
     for ll in (LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0), LoadLine.constant_current(current_mA=5.0)):
         doc.load_line = ll
         assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_dc_load_line, doc)), (label, ll)
@@ -231,7 +232,7 @@ real_dashed = ov.dashed_cosmetic_pen
 ov.dashed_cosmetic_pen = lambda color, width, dash=None: dashes.append((color, width, dash)) or real_dashed(
     color=color, width=width, dash=dash)
 r.graph_labels.draw = lambda label, angle=None: labels.append((label.text, label.place(BR()), label.color))
-drawn(r._draw_power_curve, Document(axes=level, electrical_limits=limits(power=5.0)), 5.0)
+drawn(r._draw_power_curve, Document(axes=level, electrical_limits=limits(power=5.0)), DefinedLimit(value=5.0))
 assert labels and labels[0][0] == "5 W max", labels
 # the limits are thin dashed light brown lines, and their tags the same color, two thirds of the usual text height
 halo_width = ov.LIMIT_WIDTH + ov.LIMIT_HALO_EXTRA
@@ -247,8 +248,8 @@ assert r._font_px() == max(gl.LABEL_SIZE_LEAST, int(side * gl.LABEL_SIZE_FRACTIO
 assert not hasattr(r, "_limit_font_px") and not hasattr(r, "_font")
 del r.graph_labels.draw
 dashes.clear()
-drawn(r._draw_voltage_line, Document(axes=level, electrical_limits=limits(voltage=100.0)), 100.0)
-drawn(r._draw_current_line, Document(axes=level, electrical_limits=limits(current=5.0)), 5.0)
+drawn(r._draw_voltage_line, Document(axes=level, electrical_limits=limits(voltage=100.0)), DefinedLimit(value=100.0))
+drawn(r._draw_current_line, Document(axes=level, electrical_limits=limits(current=5.0)), DefinedLimit(value=5.0))
 assert dashes == stroke * 2, dashes
 ov.dashed_cosmetic_pen = real_dashed
 
@@ -355,12 +356,12 @@ for label, cal in [("level", level), ("tilted", tilted), ("rotated", rotated), (
     mid_v, mid_ma = (x_lo + x_hi) / 2, (y_lo + y_hi) / 2
     labels.clear()
     r.graph_labels.draw = lambda label, angle=None: labels.append(label.text)
-    assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_voltage_line, Document(axes=cal), mid_v)), label
-    assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_current_line, Document(axes=cal), mid_ma)), label
+    assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_voltage_line, Document(axes=cal), DefinedLimit(value=mid_v))), label
+    assert any(e[:2] == ("item", "GPoly") for e in drawn(r._draw_current_line, Document(axes=cal), DefinedLimit(value=mid_ma))), label
     assert labels == [tag_v(mid_v), tag_ma(mid_ma)], (label, labels)
     labels.clear()
-    assert drawn(r._draw_voltage_line, Document(axes=cal), x_hi + 1) == []  # axes changed after it was set
-    assert drawn(r._draw_current_line, Document(axes=cal), y_lo - 1) == [] and labels == []
+    assert drawn(r._draw_voltage_line, Document(axes=cal), DefinedLimit(value=x_hi + 1)) == []  # axes changed after it was set
+    assert drawn(r._draw_current_line, Document(axes=cal), DefinedLimit(value=y_lo - 1)) == [] and labels == []
     del r.graph_labels.draw
 print("limit lines: ok")
 
@@ -402,7 +403,6 @@ print("redraw: ok")
 
 # ---------------------------------------------------------------- labels: offsets, backgrounds, visibility
 from pcg.core.display import Background, LabelSettings, LabeledElementVisibility
-from pcg.core.electrical_limits import DefinedLimit  # noqa: E402
 
 
 def texts_drawn(doc, preview=None, fit=1.0):

@@ -57,8 +57,8 @@
 - Activity (`pcg/core/activity.py`, Qt-free): `Activity` is IDLE, PICKING_AXES, CHOOSING_OPERATING_POINT, GRID_SESSION or
   EDITING_VISIBILITY;
   `GraphMode.activity()` computes it from the tools (nothing is stored twice). `allowed_operations(doc, image_open,
-  activity)` returns the frozen `AllowedOperations` (open_files, save, close, define_axes, edit_axis_points,
-  axis_points_lock_reason, edit_graph, draw_load_line, load_line_commands, context_menu). `GraphMode.allowed_operations()` is the one
+  activity)` returns the frozen `AllowedOperations` (save, close, define_axes, axis_points_lock_reason,
+  draw_load_line, load_line_commands, context_menu). `GraphMode.allowed_operations()` is the one
   source for the menus (`menu_state`, including `busy`), the commands (a command refuses when not allowed), the
   right-click menu and label dragging, `can_save_as` and the idle hint. While not IDLE only that activity's own
   finish/cancel, View, Help and Quit work: Open/Recent, Save*, Close, the Graph menu, the Load Line items and the

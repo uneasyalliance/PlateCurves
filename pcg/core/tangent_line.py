@@ -52,8 +52,6 @@ class TangentLine(Protocol):
 
     def tangents_visible(self) -> bool: ...
 
-    def set_tangents_visible(self, visible: bool) -> None: ...
-
     def labels_visible(self) -> bool: ...
 
     def set_labels_visible(self, visible: bool) -> None: ...
@@ -76,10 +74,6 @@ class TangentLine(Protocol):
 
     def operating_V(self) -> float | None:
         """The operating point's plate voltage (both lines go through it)."""
-        ...
-
-    def needs_operating_between(self) -> bool:
-        """True if calculations rest on these tangents, so the operating point has to lie between two of them."""
         ...
 
 
@@ -107,9 +101,6 @@ class DcTangentLine:
     def tangents_visible(self) -> bool:
         return self._line.grid_tangents_visible
 
-    def set_tangents_visible(self, visible: bool) -> None:
-        self._line.grid_tangents_visible = visible
-
     def labels_visible(self) -> bool:
         return self._line.grid_labels_visible
 
@@ -134,9 +125,6 @@ class DcTangentLine:
     def operating_V(self) -> float | None:
         return self._line.operating_V()
 
-    def needs_operating_between(self) -> bool:
-        return True
-
 
 class AcTangentLine:
     """The AC load line's tangents (the line must have an AC load: `tangent_lines` makes one only then)."""
@@ -157,10 +145,6 @@ class AcTangentLine:
     def tangents_visible(self) -> bool:
         assert self._line.ac_load is not None
         return self._line.ac_load.grid_tangents_visible
-
-    def set_tangents_visible(self, visible: bool) -> None:
-        assert self._line.ac_load is not None
-        self._line.ac_load.grid_tangents_visible = visible
 
     def labels_visible(self) -> bool:
         assert self._line.ac_load is not None
@@ -195,9 +179,6 @@ class AcTangentLine:
 
     def operating_V(self) -> float | None:
         return self._line.operating_V()
-
-    def needs_operating_between(self) -> bool:
-        return True  # (the swing limits, the distortion estimate and the small-signal values all need it)
 
 
 def tangent_lines(line: LoadLine | None) -> list[TangentLine]:

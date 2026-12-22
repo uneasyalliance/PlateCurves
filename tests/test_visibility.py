@@ -266,7 +266,7 @@ check(h.menu_updates == 1 and h.redraws == 1, "menus and side panel updated on o
 state = h.mode.menu_state()
 check(state.busy and not state.close, "busy: the menus are limited")
 can = h.mode.allowed_operations()
-check(not (can.open_files or can.save or can.close or can.edit_graph or can.draw_load_line or can.context_menu
+check(not (can.save or can.close or can.draw_load_line or can.context_menu
            or can.define_axes), "nothing but the panel's own work is allowed")
 check(h.mode.context_menu_entries((0, 0)) == [], "no right-click menu")
 h.mode.edit_visibility()

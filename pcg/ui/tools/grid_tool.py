@@ -406,7 +406,7 @@ class MarkingSession(GridTanSession):
             self.accept(finish=True)  # (it comes back here, with the gauge placed and a new untouched one)
             return
 
-        if len(line.tangents()) >= rules.MIN_TANGENTS and line.needs_operating_between() and rules.misplaced(
+        if len(line.tangents()) >= rules.MIN_TANGENTS and rules.misplaced(
                 points=line.tangents(),
                 operating_V=line.operating_V()) and not ask_anyway(
                 parent=host,
@@ -639,11 +639,6 @@ class GridTool:
     @property
     def active(self) -> bool:
         """A marking, moving or adding session is running: most commands are off, and clicks belong to the tool."""
-        return self.session is not None
-
-    @property
-    def busy(self) -> bool:
-        """Something is going on with the grid voltage tangents that wants their labels shown."""
         return self.session is not None
 
     @property

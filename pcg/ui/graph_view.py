@@ -180,10 +180,6 @@ class GraphView(QGraphicsView):
         size = self.viewport().size()
         return ViewportSize(width=float(size.width()), height=float(size.height()))
 
-    def visible_scene_rect(self) -> QRectF:
-        """The part of the scene now shown in the view."""
-        return self.mapToScene(self.viewport().rect()).boundingRect()
-
     def global_point(self, point: ImagePoint) -> GlobalPoint:
         """The screen position of an image position."""
         return global_point_of(self.viewport().mapToGlobal(self.mapFromScene(qpointf(point))))

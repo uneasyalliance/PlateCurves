@@ -138,7 +138,6 @@ class GridTangentPanel(QFrame):
         outer.setSpacing(0)
 
         body = QWidget()
-        self._body = body
 
         layout = QVBoxLayout(body)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -190,8 +189,6 @@ class GridTangentPanel(QFrame):
                 self._cancel = button
             elif name == "done":
                 self._done = button
-            elif name == "accept":
-                self._accept = button
         layout.addLayout(btn_row)
 
         outer.addWidget(body)

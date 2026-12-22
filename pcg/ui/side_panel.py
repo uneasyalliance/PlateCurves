@@ -149,7 +149,6 @@ class SidePanel(QWidget):
         self._instructions.addWidget(self._hint)
         self._instructions.addStretch(1)
 
-        self._outer = outer
         self._sections = [
                 _section(name="readout", body=readout_body),
                 _section(name="instructions", body=self._instructions_body)]

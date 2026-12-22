@@ -92,26 +92,24 @@ class AcLoad:
 
 
 class AcSwing(NamedTuple):
-    """What the AC load line says about the swing, from the operating point and Rac alone: where it ends on the axes,
-    and how far the plate can swing each way before the current is cut off or the plate voltage reaches 0 V. The knee
-    of the curves and grid current are not known here, so these are upper bounds. The swing is that of the output, the
-    plate voltage from ground: with a cathode resistor that is not bypassed the plate-to-cathode swing is larger, as
-    the resistor takes its part of it."""
+    """What the AC load line says about the swing, from the operating point and Rac alone: where it ends on the current
+    axis, and how far the plate can swing each way before the current is cut off or the plate voltage reaches 0 V. The
+    knee of the curves and grid current are not known here, so these are upper bounds. The swing is that of the output,
+    the plate voltage from ground: with a cathode resistor that is not bypassed the plate-to-cathode swing is larger,
+    as the resistor takes its part of it."""
     rac_kohm: float
     slope_mA_per_V: float  # -1 / Rac
-    cutoff_V: float  # the plate voltage where the line reaches 0 mA: Eb + Ib * Rac
     current_at_zero_V_mA: float  # the plate current where it reaches 0 V: Ib + Eb / Rac
     rk_kohm: float  # the cathode resistor that is not bypassed (0 if none)
     peak_eb_V: float  # the largest symmetric swing of the plate-to-cathode voltage before cutoff or 0 V: the smaller of
     # Eb and Ib * Rac
     peak_V: float  # the output swing (from ground) that goes with it: the same without an Rk, else less
     peak_mA: float  # the plate current swing that goes with it
-    power_mW: float  # the signal power into Rac (the plate load and Rk) at that swing: peak_eb^2 / (2 Rac)
 
 
 def parallel(a: float, b: float) -> float:
-    """Two resistances in parallel. RI#5: used only for Ra and RL, which are validated above zero, so the sum is never
-    zero."""
+    """Two resistances in parallel. RI#5: both are above zero where it is used (Ra and RL are validated above zero, and
+    rp is 1 / a positive slope), so the sum is never zero."""
     assert a > 0 and b > 0  # RI#5
     return a * b / (a + b)
 
@@ -153,10 +151,8 @@ def swing(plate_V: float, plate_mA: float, rac: float, rk_kohm: float = 0.0) -> 
     return AcSwing(
             rac_kohm=rac,
             slope_mA_per_V=-1.0 / rac,
-            cutoff_V=plate_V + plate_mA * rac,
             current_at_zero_V_mA=plate_mA + plate_V / rac,
             rk_kohm=rk_kohm,
             peak_eb_V=peak,
             peak_V=peak_mA * (rac - rk_kohm),
-            peak_mA=peak_mA,
-            power_mW=peak * peak / (2.0 * rac))
+            peak_mA=peak_mA)

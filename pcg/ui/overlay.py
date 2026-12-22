@@ -50,10 +50,17 @@ from PySide6.QtWidgets import (
 from .. import strings as STR
 from ..core.aliases import DataPoint, ImagePoint, ImageSize, ImageVector, Segment
 from ..core.axis_calibration import AxisCalibration
-from ..core.display import LabelSettings, LabeledElementVisibility
+from ..core.display import LabelSettings
 from ..core.document import Document
 from ..core.graph_type import GraphType
-from ..core.electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE
+from ..calc.limit_geometry import limit_segments
+from ..core.electrical_limits import (
+        CURRENT,
+        ELECTRICAL_LIMITS,
+        POWER,
+        VOLTAGE,
+        DefinedLimit,
+        ElectricalLimit)
 from ..core.geometry import tick_values
 from ..calc.gauge_geometry import Gauge
 from ..calc.grid_geometry import label_style, tangent_direction, tangent_length
@@ -152,7 +159,7 @@ class OverlayRenderer:
         self._load_line_highlighted = False
         self._ac_line_highlighted = False
         self._fit_scale = 1.0  # the zoom at which the whole image fits the view (set by redraw)
-        self._limit_drawers: dict[str, Callable[[float, LabeledElementVisibility, LabelSettings], None]] = {
+        self._limit_drawers: dict[str, Callable[[DefinedLimit], None]] = {
                 POWER.key: self._draw_power_curve,
                 VOLTAGE.key: self._draw_voltage_line,
                 CURRENT.key: self._draw_current_line}
@@ -233,7 +240,7 @@ class OverlayRenderer:
         for limit in ELECTRICAL_LIMITS:
             defined = limit.defined(doc)
             if defined is not None and defined.visibility.element_shown():
-                self._limit_drawers[limit.key](defined.value, defined.visibility, defined.label_settings)
+                self._limit_drawers[limit.key](defined)
 
         line = doc.load_line
         if line is not None:
@@ -526,7 +533,7 @@ class OverlayRenderer:
                     settings=ll.label_settings))
 
     def _draw_ac_load_line(self, plate_V: float) -> None:
-        """The AC load line through the operating point (at `plate_V`), dashed over a pale halo and clipped to the plot
+        """The AC load line through the operating point (at `plate_V`), solid over a pale halo and clipped to the plot
         rectangle, and its label (with the line's visibility) above its right-hand end."""
         a = self._axes()
         ll = self.doc.load_line
@@ -768,14 +775,10 @@ class OverlayRenderer:
         self.scene.addItem(dot)
         self._items.append(dot)
 
-    def _draw_power_curve(
-            self,
-            watts: float,
-            visibility: LabeledElementVisibility = LabeledElementVisibility.SHOWN,
-            label_settings: LabelSettings | None = None) -> None:
+    def _draw_power_curve(self, defined: DefinedLimit) -> None:
         """Draw I(mA) = 1000 * P / V, clipped to the plot rectangle (the label is not clipped, and is left out
-        when `visibility` hides it)."""
-        label_settings = label_settings or LabelSettings()
+        when the limit's visibility hides it)."""
+        watts = defined.value
         a = self._axes()
         size = self._image_size()
         plot = a.data_rect()
@@ -807,11 +810,11 @@ class OverlayRenderer:
 
         self._add_limit_stroke(make_child=lambda parent: QGraphicsPathItem(path, parent))
 
-        if last_visible is not None and visibility.label_shown():
+        if last_visible is not None and defined.visibility.label_shown():
             self._limit_label(
                     text=STR.LIMIT_TAG_POWER.format(watts=STR.watts(watts)),
                     position=lambda br, pad: ImagePoint(x=last_visible[0] - br.width() - pad, y=last_visible[1] + pad),
-                    label_settings=label_settings)
+                    label_settings=defined.label_settings)
 
     def _limit_label(
             self,
@@ -829,46 +832,36 @@ class OverlayRenderer:
                 group=Section.LIMITS,
                 settings=label_settings))
 
-    def _draw_voltage_line(
-            self,
-            volts: float,
-            visibility: LabeledElementVisibility = LabeledElementVisibility.SHOWN,
-            label_settings: LabelSettings | None = None) -> None:
-        """A vertical line at `volts`, clipped to the plot rectangle and labeled at its top end (the label is left
-        out when `visibility` hides it)."""
-        label_settings = label_settings or LabelSettings()
-        a = self._axes()
-        plot = a.data_rect()
-        if not plot.left <= volts <= plot.right:
-            return  # not on the graph (the axes were changed after the value was set)
+    def _draw_straight_limit(self, limit: ElectricalLimit, value: float) -> Segment[ImagePoint] | None:
+        """The line of a max voltage or max current limit: draws it and returns its ends, or None if it is not on the
+        graph (the axes were changed after the value was set)."""
+        pieces = limit_segments(limit=limit, value=value, axes=self._axes())
+        if not pieces:
+            return None
 
-        q1 = a.to_image(DataPoint(x=volts, y=plot.top))
-        q2 = a.to_image(DataPoint(x=volts, y=plot.bottom))
-        self._add_limit_stroke(make_child=lambda parent: QGraphicsLineItem(QLineF(qpointf(q1), qpointf(q2)), parent))
-        if visibility.label_shown():
+        ends = pieces[0]
+        line = QLineF(qpointf(ends.start), qpointf(ends.end))
+        self._add_limit_stroke(make_child=lambda parent: QGraphicsLineItem(line, parent))
+        return ends
+
+    def _draw_voltage_line(self, defined: DefinedLimit) -> None:
+        """A vertical line at the limit's volts, clipped to the plot rectangle and labeled at its top end (the label is
+        left out when the limit's visibility hides it)."""
+        ends = self._draw_straight_limit(limit=VOLTAGE, value=defined.value)
+        if ends is not None and defined.visibility.label_shown():
+            bottom = ends.end
             self._limit_label(
-                    text=STR.LIMIT_TAG_VOLTAGE.format(volts=STR.volts(volts)),
-                    position=lambda br, pad: ImagePoint(x=q2[0] - br.width() - pad, y=q2[1] + pad),
-                    label_settings=label_settings)
+                    text=STR.LIMIT_TAG_VOLTAGE.format(volts=STR.volts(defined.value)),
+                    position=lambda br, pad: ImagePoint(x=bottom.x - br.width() - pad, y=bottom.y + pad),
+                    label_settings=defined.label_settings)
 
-    def _draw_current_line(
-            self,
-            ma: float,
-            visibility: LabeledElementVisibility = LabeledElementVisibility.SHOWN,
-            label_settings: LabelSettings | None = None) -> None:
-        """A horizontal line at `ma`, clipped to the plot rectangle and labeled above its left end (the label is left
-        out when `visibility` hides it)."""
-        label_settings = label_settings or LabelSettings()
-        a = self._axes()
-        plot = a.data_rect()
-        if not plot.top <= ma <= plot.bottom:
-            return
-
-        q1 = a.to_image(DataPoint(x=plot.left, y=ma))
-        q2 = a.to_image(DataPoint(x=plot.right, y=ma))
-        self._add_limit_stroke(make_child=lambda parent: QGraphicsLineItem(QLineF(qpointf(q1), qpointf(q2)), parent))
-        if visibility.label_shown():
+    def _draw_current_line(self, defined: DefinedLimit) -> None:
+        """A horizontal line at the limit's milliamps, clipped to the plot rectangle and labeled above its left end
+        (the label is left out when the limit's visibility hides it)."""
+        ends = self._draw_straight_limit(limit=CURRENT, value=defined.value)
+        if ends is not None and defined.visibility.label_shown():
+            left = ends.start
             self._limit_label(
-                    text=STR.LIMIT_TAG_CURRENT.format(ma=STR.milliamps(ma)),
-                    position=lambda br, pad: ImagePoint(x=q1[0] + pad, y=q1[1] - pad - br.height()),
-                    label_settings=label_settings)
+                    text=STR.LIMIT_TAG_CURRENT.format(ma=STR.milliamps(defined.value)),
+                    position=lambda br, pad: ImagePoint(x=left.x + pad, y=left.y - pad - br.height()),
+                    label_settings=defined.label_settings)

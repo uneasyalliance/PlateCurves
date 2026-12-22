@@ -250,7 +250,7 @@ check(not boxes.warning and boxes.texts[:2] == ("1.41", "1"), f"input RMS: {boxe
 check(distortion_data.level_boxes(None) == distortion_data.LevelBoxes(texts=("", "", "", ""), warning=""), "nothing")
 for index in range(4):
     again = distortion_data.level_in_box(index, 2.0)
-    check(distortion_data.box_index(again) == index and again.value == 2.0, f"box {index} and its level agree")
+    check(again.value == 2.0, f"box {index} keeps the number")
 check(distortion_data.level_in_box(1, 2.0) == SignalLevel(LevelSide.INPUT, LevelKind.RMS, 2.0), "box 1: input RMS")
 check(distortion_data.level_in_box(2, 2.0) == SignalLevel(LevelSide.OUTPUT, LevelKind.PEAK, 2.0), "box 2: output peak")
 

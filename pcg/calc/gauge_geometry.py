@@ -33,12 +33,11 @@ from dataclasses import dataclass
 from enum import Enum, auto
 from typing import NamedTuple
 
-from ..core.aliases import FrameVector, ViewportPoint, ViewportSize
+from ..core.aliases import FrameVector, ViewportSize
 from ..core.axis_calibration import AxisCalibration
 from ..core.tangent_line import LineKind
 
 GAUGE_LIMIT = 89.0  # degrees from the volts axis (in the axes' frame) the gauge may be turned to, at most
-AIM_MIN_DISTANCE = 6.0  # screen pixels: nearer to the center than this, the pointer gives no direction
 
 
 class StepKind(Enum):
@@ -128,15 +127,6 @@ def perpendicular(direction: FrameVector) -> float:
     """The picture angle of the line at right angles to the vector `direction` (the same on the image and on the
     screen: the view only scales)."""
     return normalize(math.degrees(math.atan2(direction.y, direction.x)) + 90.0)
-
-
-def aim(center: ViewportPoint, pointer: ViewportPoint) -> float | None:
-    """The picture angle of the line from `center` toward `pointer`, or None if the pointer is too near."""
-    toward = center.vector_to(pointer)
-    if toward.length < AIM_MIN_DISTANCE:
-        return None
-
-    return normalize(math.degrees(math.atan2(toward.y, toward.x)))
 
 
 def end_step(half_length: float) -> float:

@@ -103,7 +103,6 @@ def make(points=(), labels_shown=True, operating=None, ac_points=None):
         focus_view=lambda: h.log.append(("focus",)),
         viewport_point=lambda point: ViewportPoint(*point), viewport_point_of_global=lambda pos: ViewportPoint(*pos),
         scene_point_of_global=lambda pos: ImagePoint(*pos), global_point=lambda point: GlobalPoint(*point),
-        visible_scene_rect=lambda: Rect(40.0),
         viewport_extent=lambda: ViewportSize(600.0, 400.0),
         animate_to=lambda x, y, bounds, magnification: h.log.append(("zoom", round(x, 1), round(y, 1), magnification)))
     h.label_under = None
@@ -250,8 +249,7 @@ check(tangent_line_of(h.doc.load_line, LineKind.DC).kind is LineKind.DC and
 check(tangent_line_of(None, LineKind.DC) is None, "no load line")
 check(abs(ac_line.current_at(140.0) - 85.0) < 1e-9 and ac_line.spans(200.0) and not ac_line.spans(230.0), "AC spans")
 check(ac_line.spans(0.0) and not ac_line.spans(-1.0), "AC from 0 V on")
-check(ac_line.needs_operating_between() and dc.needs_operating_between(), "both lines need the point between")
-ac_line.set_tangents_visible(False)
+h.doc.load_line.ac_load.grid_tangents_visible = False
 check(h.doc.load_line.ac_load.grid_tangents_visible is False and h.doc.load_line.grid_tangents_visible, "own flags")
 
 
@@ -400,9 +398,9 @@ check(h.doc.load_line.ac_load.grid_tangents == [] and h.committed[-1] == STR.GRI
 
 # ---- what the tangents lock
 h = make(points=[], operating=150.0, ac_points=[(0.0, 140.0)])
-check(not h.mode.allowed_operations().edit_axis_points, "AC tangents lock the axis points")
+check(h.mode.allowed_operations().axis_points_lock_reason, "AC tangents lock the axis points")
 h.doc.load_line.ac_load.grid_tangents = []
-check(h.mode.allowed_operations().edit_axis_points, "without them: not locked")
+check(h.mode.allowed_operations().axis_points_lock_reason is None, "without them: not locked")
 h.doc.load_line.ac_load.grid_tangents = [GridTangent(grid_V=0.0, plate_V=140.0, slope_mA_per_V=0.3)]
 asked_before = len(asked)
 h.mode.set_ac_load_line()

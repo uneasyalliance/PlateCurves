@@ -144,12 +144,6 @@ def calculable(points: list[GridTangent]) -> list[GridTangent]:
     return points if grid_ordered(points) else []
 
 
-def order_problem(points: Sequence[GridTangent]) -> str | None:
-    """Why a whole list is not right (None if it is): the plate voltages must increase, and the grid voltages
-    decrease."""
-    return plate_order_problem(points) or grid_order_problem(points)
-
-
 def unordered_lines(line: LoadLine | None) -> str | None:
     """The name of the load line (or "DC and AC load lines") whose grid voltage tangents are not in order, for the
     warning that says so (`STR.GRID_UNORDERED`); None if they all are."""
@@ -193,9 +187,6 @@ def misplaced(points: Sequence[GridTangent], operating_V: float | None) -> bool:
 
 
 def operating_misplaced(line: LoadLine) -> bool:
-    """True if the line has grid voltage tangents and an operating point, but the operating point is not between two
-    of the tangents (what any calculation based on the tangents needs)."""
-    plate_V = line.operating_V()
-    return (bool(line.grid_tangents)
-            and plate_V is not None
-            and not operating_between(points=line.grid_tangents, plate_V=plate_V))
+    """`misplaced` for the DC load line's tangents and operating point."""
+    return misplaced(points=line.grid_tangents, operating_V=line.operating_V())
+

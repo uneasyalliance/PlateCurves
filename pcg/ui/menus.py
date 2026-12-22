@@ -158,7 +158,7 @@ class AppMenus:
                 slot=w.close_file,
                 shortcut=SC_CLOSE)
         file_menu.addSeparator()
-        self._quit_act = self._add(
+        self._add(
                 menu=file_menu,
                 text=STR.MENU_QUIT,
                 slot=w.quit_all,

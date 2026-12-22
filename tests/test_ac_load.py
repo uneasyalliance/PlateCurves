@@ -62,8 +62,8 @@ check(near(rac_kohm(None, 0.0, AcLoad(rl_kohm=47.0)), 47.0), "constant current: 
 
 # ---- the swing numbers
 s = swing(plate_V=150.0, plate_mA=1.5, rac=50.0)
-check(near(s.slope_mA_per_V, -0.02) and near(s.cutoff_V, 225.0) and near(s.current_at_zero_V_mA, 4.5), "ends")
-check(near(s.peak_V, 75.0) and near(s.peak_mA, 1.5) and near(s.power_mW, 56.25), "peak: the smaller of Eb, Ib Rac")
+check(near(s.slope_mA_per_V, -0.02) and near(s.current_at_zero_V_mA, 4.5), "ends")
+check(near(s.peak_V, 75.0) and near(s.peak_mA, 1.5), "peak: the smaller of Eb, Ib Rac")
 s = swing(plate_V=40.0, plate_mA=5.0, rac=50.0)
 check(near(s.peak_V, 40.0) and near(s.peak_mA, 0.8), "limited by 0 V when Eb is the smaller")
 check(swing(0.0, 1.0, 10.0) is None and swing(100.0, 0.0, 10.0) is None and swing(100.0, 1.0, 0.0) is None,

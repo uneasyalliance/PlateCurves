@@ -739,7 +739,7 @@ class GraphMode(EmptyMode):
         return self.grid_tool.handle_enter(finish=finish)
 
     def grid_labels_forced(self) -> bool:
-        return self.grid_tool.busy
+        return self.grid_tool.active
 
     def grid_hidden_line(self) -> LineKind | None:
         return self.grid_tool.hidden_kind()
@@ -771,8 +771,8 @@ class GraphMode(EmptyMode):
         return entries
 
     def _load_line_entries(self, here: ViewportPoint, global_pos: GlobalPoint) -> list[MenuEntry | None]:
-        """On the DC load line: set the operating point there, remove it (on the operating point), show or hide the
-        line's label, remove the line."""
+        """On the DC load line: set the operating point there, edit or remove it (on the operating point), mark or add
+        grid tangents, remove the line."""
         tool = self.load_lines
         grid = self.grid_tool
         entries: list[MenuEntry | None] = []
@@ -869,7 +869,7 @@ class GraphMode(EmptyMode):
         return entries
 
     def _ac_load_line_entries(self, here: ViewportPoint, global_pos: GlobalPoint) -> list[MenuEntry | None]:
-        """On the AC load line: mark or add its grid tangents, show or hide its label, remove it (with its tangents)."""
+        """On the AC load line: mark or add its grid tangents, remove the line (with its tangents)."""
         grid = self.grid_tool
         entries: list[MenuEntry | None] = []
         if not self.load_lines.ac_tangents():  # (marking replaces points, so only if none)

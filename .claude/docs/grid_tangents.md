@@ -179,16 +179,15 @@ The AC load line (`.claude/docs/operating_point.md`) can have grid voltage tange
 ones; the tool does not branch on the kind of line.
 - Interface (`core/tangent_line.py`, Qt-free): `TangentLine` (a Protocol: `tangents()`, `set_tangents`, `tangents_visible`,
   `labels_visible` and their setters, `line_visible`, `current_at`, `spans`, `visible_part`, `volts_at_fraction`,
-  `operating_V`, `needs_operating_between`) with `DcTangentLine` and `AcTangentLine`, thin objects made from the
+  `operating_V`) with `DcTangentLine` and `AcTangentLine`, thin objects made from the
   `LoadLine` by `tangent_lines(line)` (the DC one, plus the AC one when there is an AC load and an operating point). The
   data stays in `LoadLine` (DC) and `AcLoad` (`grid_tangents`, `grid_tangents_visible`, `grid_labels_visible`; saved with
   the AC line, see `.claude/docs/file_formats.md`). `GridTool` works on `GridTool.target`, `GridTangent` lives in
   `core/grid_tangent.py`. AC `spans(v)`: `v >= 0` and the AC current at `v` is not negative.
 - Same rules (increasing plate voltage, decreasing grid voltage, `GRID_MIN_SPACING`, Done with at least one), the same
   popups, panel and gauge. The AC marking asks the same question as the DC marking when the operating point is not
-  between two of the tangents (`needs_operating_between()` is True for both lines: the swing limits, the distortion
-  estimate and, when the DC tangents can't be used, the small-signal values all need it, and without it the Swing
-  Limits group is not shown at all).
+  between two of the tangents (for both lines the swing limits, the distortion estimate and, when the DC tangents can't
+  be used, the small-signal values all need it, and without it the Swing Limits group is not shown at all).
 - Hiding while a session runs (display only, no flag changes): marking on the AC line hides the DC line, its tangents and
   labels; marking on the DC line hides the AC line, its tangents and labels (`GridTool.hidden_kind()` ->
   `Mode.grid_hidden_line()` -> `redraw(hidden_line=)`); the operating dot stays.

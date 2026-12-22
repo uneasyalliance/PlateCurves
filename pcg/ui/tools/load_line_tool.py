@@ -145,10 +145,6 @@ class LoadLineTool:
                 start=view.viewport_point(axes.to_image(part.start)),
                 end=view.viewport_point(axes.to_image(part.end)))
 
-    def viewport_ends(self) -> Segment[ViewportPoint] | None:
-        """The ends, in viewport pixels, of the part of the load line inside the plot rectangle (None if none)."""
-        return self._viewport_part()
-
     def lines_at(self, here: ViewportPoint) -> tuple[LineKind, ...]:
         """The load lines the viewport position `here` ((x, y) in pixels) is on: a line counts when `here` is within
         NEAR_LINE_PIXELS of the part of it that is drawn (the part inside the plot rectangle; a hidden line is not there

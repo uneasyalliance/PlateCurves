@@ -49,13 +49,10 @@ class Activity(Enum):
 class AllowedOperations:
     """Which operations are allowed now."""
 
-    open_files: bool  # Import, Load, Open, Open Recent
     save: bool  # Save, Save As, Save as Template
     close: bool  # File > Close
     define_axes: bool  # the axes do not exist yet
-    edit_axis_points: bool  # Edit <point>, Select new <point>
-    axis_points_lock_reason: str | None  # why they can't be edited, when grid voltage tangents are the reason
-    edit_graph: bool  # show / hide the axes, the electrical limits, the label backgrounds
+    axis_points_lock_reason: str | None  # why the axis points can't be edited, when grid voltage tangents are the reason
     draw_load_line: bool
     load_line_commands: bool  # everything about an existing load line: remove it, operating point, grid tangents
     context_menu: bool  # the right-click menus, and moving a label with the mouse
@@ -75,13 +72,10 @@ def allowed_operations(doc: Document, image_open: bool, activity: Activity) -> A
     editable = idle and has_axes
 
     return AllowedOperations(
-            open_files=activity is Activity.IDLE,
             save=editable,
             close=idle,
             define_axes=idle and not has_axes,
-            edit_axis_points=editable and not has_tangents,
             axis_points_lock_reason=STR.AXES_LOCKED_BY_TANGENTS if editable and has_tangents else None,
-            edit_graph=editable,
             draw_load_line=editable and not has_line,  # (one load line: remove it to draw another)
             load_line_commands=idle and has_line,
             context_menu=idle)

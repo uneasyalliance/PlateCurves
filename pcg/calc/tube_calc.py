@@ -56,7 +56,7 @@ from dataclasses import dataclass
 from functools import partial
 from typing import NamedTuple
 
-from ..core.ac_load import plate_load_kohm
+from ..core.ac_load import parallel, plate_load_kohm
 from ..core.graph_type import GraphType
 from ..core.grid_rules import operating_between
 from ..core.load_line_model import GridTangent, LoadLine
@@ -130,13 +130,6 @@ def _source(line: LoadLine, plate_V: float) -> _Source | None:
     return None
 
 
-def _parallel(a: float, b: float) -> float:
-    """Two resistances in parallel. RI#5: both are above zero where it is used (rp is 1 / a positive slope, Ra and
-    the plate load are validated above zero), so the sum is never zero."""
-    assert a > 0 and b > 0  # RI#5
-    return a * b / (a + b)
-
-
 def loaded_gain(values: SmallSignal, line: LoadLine) -> float | None:
     """The small-signal gain with the line's AC load (None without one, or where the values can't be calculated). With
     R = Ra || RL (RL alone for a constant current line) the plate sees R, and a bypassed (or no) cathode resistor
@@ -159,7 +152,7 @@ def loaded_gain(values: SmallSignal, line: LoadLine) -> float | None:
     if line.has_cathode_resistor() and not ac.rk_bypassed:
         return -mu * plate_load / (rp + plate_load + (mu + 1.0) * line.rk_kohm)
 
-    return -gm * _parallel(rp, plate_load)
+    return -gm * parallel(rp, plate_load)
 
 
 def small_signal(line: LoadLine, plate_V: float, graph_type: GraphType = GraphType.TRIODE) -> SmallSignal | None:
@@ -212,7 +205,7 @@ def small_signal(line: LoadLine, plate_V: float, graph_type: GraphType = GraphTy
     elif line.is_constant_current():
         zout = rp
     else:
-        zout = _parallel(rp, line.ra_kohm)
+        zout = parallel(rp, line.ra_kohm)
 
     current = line.current_at(plate_V)
     rk = -grid_bias / current if grid_bias < 0 < current else None

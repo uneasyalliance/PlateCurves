@@ -100,10 +100,10 @@ misplaced.grid_tangents = points[:1]
 check(rules.operating_misplaced(misplaced), "one tangent is not enough")
 misplaced.operating_point_plate_V = None
 check(not rules.operating_misplaced(misplaced), "no operating point: nothing to place")
-check(rules.order_problem(points) is None and rules.order_problem([]) is None, "a good list")
-check(rules.order_problem([points[1], points[0]]) is not None, "plate voltages must increase")
-check(rules.order_problem([points[0], replace(points[1], grid_V=0.0)]) is not None, "grid voltages must decrease")
-check(rules.order_problem([points[0], replace(points[1], plate_V=50.0)]) is not None, "same place")
+check(rules.plate_order_problem(points) is None and rules.grid_order_problem(points) is None, "a good list")
+check(rules.plate_order_problem([points[1], points[0]]) is not None, "plate voltages must increase")
+check(rules.grid_order_problem([points[0], replace(points[1], grid_V=0.0)]) is not None, "grid voltages must decrease")
+check(rules.plate_order_problem([points[0], replace(points[1], plate_V=50.0)]) is not None, "same place")
 
 # ---- geometry: which end of a tangent is up, and how the label is turned
 # (an axes frame with equal scales and no tilt: 1 mA per V on the screen is 45 degrees, y pointing down)
