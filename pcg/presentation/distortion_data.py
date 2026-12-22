@@ -30,10 +30,7 @@ from ..core.signal_level import LevelKind, LevelSide, SignalLevel
 
 Rows = list[tuple[str, str]]
 Info = dict[str, str]
-_HARMONIC_NAMES = {
-        2: STR.READOUT_DIST_H2,
-        3: STR.READOUT_DIST_H3,
-        4: STR.READOUT_DIST_H4}
+_HARMONIC_NAMES = (STR.READOUT_DIST_H2, STR.READOUT_DIST_H3, STR.READOUT_DIST_H4)  # the harmonics from the 2nd up
 
 
 def peak_text(peak_V: float) -> str:
@@ -59,7 +56,7 @@ def rows(estimate: Estimate) -> Rows:
     if result is None:
         return [(STR.READOUT_DIST_LEVEL, STR.READOUT_DIST_TOO_LARGE)]
 
-    harmonics = [(_HARMONIC_NAMES[order], STR.percent(value)) for order, value in enumerate(result.harmonics, 2)]
+    harmonics = [(name, STR.percent(value)) for name, value in zip(_HARMONIC_NAMES, result.harmonics)]
     return [(STR.READOUT_DIST_INPUT, peak_text(result.input_peak_V)),
             (STR.READOUT_DIST_OUTPUT, peak_text(result.output_peak_V)),
             (STR.READOUT_DIST_GAIN, STR.gain(result.gain)),
@@ -90,8 +87,7 @@ def info(estimate: Estimate, tangents: int) -> Info:
             STR.READOUT_DIST_THD: STR.READOUT_INFO_DIST_THD}
     more = STR.READOUT_INFO_DIST_MORE.format(most=MAX_DEGREE + 1) if tangents - 1 < MAX_DEGREE else ""
     degree = min(MAX_DEGREE, tangents - 1)
-    for order, value in enumerate(result.harmonics, 2):
-        name = _HARMONIC_NAMES[order]
+    for order, (name, value) in enumerate(zip(_HARMONIC_NAMES, result.harmonics), 2):
         text = STR.READOUT_INFO_DIST_HARMONIC.format(name=name, degree=degree, tangents=tangents) + more
         explained[name] = text + "\n" + STR.READOUT_INFO_DIST_HARMONIC_NUMBERS.format(
                 number=order,

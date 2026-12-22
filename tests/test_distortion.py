@@ -162,6 +162,7 @@ check(gain_rk < gain_plain, f"Rk lowers the gain ({gain_rk} < {gain_plain})")
 # ---- the texts
 check(STR.percent(0.0052) == "0.52 %" and STR.percent(0.123) == "12 %" and STR.percent(0) == "0 %", "percent")
 check(STR.percent(0.00001) == "0.001 %" and STR.percent(0.5) == "50 %", "percent, small and large")
+check(len(distortion_data._HARMONIC_NAMES) == MAX_DEGREE - 1, "a name for every harmonic from the 2nd to the highest")
 check(distortion_data.peak_text(math.sqrt(2)) == "1.41 V pk (1 V rms)", "a level as peak and RMS")
 rms_level = SignalLevel(LevelSide.OUTPUT, LevelKind.RMS, 5.0)
 check(distortion_data.level_label(rms_level) == "Output 5 V rms (7.07 V pk)", distortion_data.level_label(rms_level))
