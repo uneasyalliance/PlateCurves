@@ -10,6 +10,15 @@ and saves templates (`.pcg_tmpl`) and load line graphs (`.pcg`).
 Run: `pip install PySide6` then `python plate_curve_grapher.py`. The user runs it from source on
 macOS so far (Linux and Windows not tried yet) and does not want to distribute a compiled app.
 
+## Interaction protocol
+How to read the user's messages:
+- "go": implement the code.
+- "plan": plan or design the feature; no code.
+- A "?": answer that specific question.
+- None of these: more is coming, so don't reply unless something the user stated is incorrect.
+- An upload (including pushed commits) always gets a confirmation plus the results of the diff, build and test. TODOs
+  in it get analysis back, unless it comes with "go" (then implement them).
+
 ## Working agreement
 - **Do not invent requirements.** If something is ambiguous, ask first. Make only the change
   requested; list other ideas instead of doing them.
