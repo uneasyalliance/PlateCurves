@@ -40,6 +40,7 @@ class Background(Enum):
 DEFAULT_BACKGROUND = Background.TRANSPARENT
 
 
+# TODO name is too generic maybe LabeledEltVisibility or LabeledItemVisibility?
 class Visibility(Enum):
     """The three states of an element that has a label: both shown, the element alone shown, or both
     hidden. (A label can't be shown without its element, so there is no fourth state.)"""
@@ -59,9 +60,9 @@ class Visibility(Enum):
 class LabelAdjustment:
     """What the user has changed about one label. Whatever has the label (a limit, a load line, the axes, a free
     label) holds one, and code that works on a label keeps a reference to it: it is changed in place, so the
-    reference means the same label after a change. Which label it is goes by `is`; `==` compares the contents (as
-    the limits, load lines and axes that hold one do). Being an offset, a move is kept when the element changes: the
-    label follows it."""
+    reference means the same label after a change. Which label is tested by `is`; `==` compares the contents (as
+    the limits, load lines and axes that hold one do). Being an offset from the default position, a move is kept
+    when the element changes: the label follows it."""
 
     offset: ImageVector = ImageVector(x=0.0, y=0.0)  # how far it has been moved from its default place
     background: Background = DEFAULT_BACKGROUND  # what is behind its text
@@ -88,6 +89,7 @@ class LabelAdjustment:
                 border=bool(data.get("border", False)))
 
 
+# TODO should this be LabeledElementDisplay or LabeledItemDisplay?
 @dataclass(frozen=True)
 class ElementDisplay:
     """How an element that can be hidden (a max power / voltage / current limit) and its label are shown."""
@@ -108,6 +110,7 @@ class ElementDisplay:
                 adjustment=LabelAdjustment.from_dict(data.get("label")))
 
 
+# TODO this feels almost redundant to ElementDisplay
 @dataclass(frozen=True)
 class LabelDisplay:
     """How a label that belongs to something that is always shown (the load line, the operating point) is
