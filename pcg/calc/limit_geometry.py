@@ -99,29 +99,35 @@ def nearest_limit(
     return best
 
 
-def on_axes(
+def on_or_outside_axes(
         doc: Document,
         to_viewport: Callable[[ImagePoint], ViewportPoint],
         here: ViewportPoint,
         tolerance: float) -> bool:
-    """True if `here` is on the axes. The axes are taken to run from the origin through their end points and on
-    without limit: `here` is on them if it is within `tolerance` (viewport pixels) of either, or on the far side of
-    either (left of the Y axis, below the X axis), however far along the axes, past their ends too. Everywhere else
-    is the quadrant the axes bound, past their ends included, and is not on them (RI#21). Whether the axis lines (or
-    anything else of the axes) are shown does not matter."""
+    """True if `here` is on either axis, within `tolerance` (viewport pixels), or outside them: left of the Y axis or
+    below the X axis. False with no axes, or axes of no length."""
     axes = doc.axes
     if axes is None:
         return False
 
+    # the axes on the screen: work in viewport pixels, so that the tolerance doesn't depend on the zoom
     origin = to_viewport(axes.origin())
     x_end = to_viewport(axes.x_end())
     y_end = to_viewport(axes.y_end())
+    # the length of each axis, to divide by below (an axis of no length has no direction)
     x_length = math.hypot(x_end[0] - origin[0], x_end[1] - origin[1])
     y_length = math.hypot(y_end[0] - origin[0], y_end[1] - origin[1])
     if x_length == 0 or y_length == 0:
         return False
 
+    # how far `here` is along each axis, in pixels from the origin: the dot product of the vector from the origin to
+    # `here` with the axis's vector, over the axis's length. The axes are at right angles, so the distance along one
+    # axis is also the distance from the other; it is negative on the far side of that other axis. Turned or mirrored
+    # axes need nothing extra
     dx, dy = here[0] - origin[0], here[1] - origin[1]
-    along_x = (dx * (x_end[0] - origin[0]) + dy * (x_end[1] - origin[1])) / x_length  # (the axes are at right angles)
+    along_x = (dx * (x_end[0] - origin[0]) + dy * (x_end[1] - origin[1])) / x_length
     along_y = (dx * (y_end[0] - origin[0]) + dy * (y_end[1] - origin[1])) / y_length
+    # the axes are taken to run on without limit (RI#21), so the only places that are not at or outside them are in the
+    # quadrant they bound, more than the tolerance from both, however far along (past their ends too). Whether the
+    # axis items are shown does not matter
     return not (along_x > tolerance and along_y > tolerance)

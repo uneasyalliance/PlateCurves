@@ -101,8 +101,8 @@
      by `SAME_PLACE_PIXELS` (a line width: they are drawn on top of each other there, as with similar slopes near the
      operating point). The DC line's menu, the AC line's menu, or for both one menu of both lines'
      commands (`_both_lines_entries`, the operating point menu without its operating point group);
-  6. the **axes** (`limit_geometry.on_axes`: the axes are taken to run from the origin through their end points and on
-     without limit: within `NEAR_LIMIT_PIXELS` of either, or left of the Y axis or below the X axis, but not in the
+  6. the **axes** (`limit_geometry.on_or_outside_axes`: the axes are taken to run from the origin through their end points
+     and on without limit: within `NEAR_LIMIT_PIXELS` of either, or left of the Y axis or below the X axis, but not in the
      rest of the quadrant they bound, past their ends included; whether or not the axis items are shown):
      "Visibility..." (Axes), "Add label here...", "Change all labels background";
   7. a **limit** curve or line (`limit_geometry.nearest_limit`, `NEAR_LIMIT_PIXELS`): "Remove <limit>", a separator and

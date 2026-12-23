@@ -54,7 +54,7 @@ from ...presentation.visibility_items import Section
 from .visibility_tool import VisibilityTool
 from ..graph_labels import LabelSpec
 from ..menu_entry import MenuEntry
-from ...calc.limit_geometry import nearest_limit, on_axes
+from ...calc.limit_geometry import nearest_limit, on_or_outside_axes
 from .load_line_tool import LoadLineTool
 from ...core.mode_id import ModeId
 from ..style import NEAR_LIMIT_PIXELS
@@ -559,7 +559,7 @@ class GraphMode(EmptyMode):
 
         at = host.view.scene_point_of_global(global_pos)
         add_label = host.graph_labels.add_entry(at)
-        if on_axes(
+        if on_or_outside_axes(
                 doc=host.doc,
                 to_viewport=host.view.viewport_point,
                 here=host.view.viewport_point_of_global(global_pos),
