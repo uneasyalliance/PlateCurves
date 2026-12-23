@@ -27,12 +27,13 @@ from ..core.display import Background
 
 AXIS_COLOR =                QColor(200, 30, 30)
 LIMIT_COLOR =               QColor(185, 135, 75)  # light brown: the electrical limit lines and curve, and their text
-LINE_HALO_COLOR =           QColor(255, 255, 255, 170)  # the pale band under the limit dashes and the AC load line, so they show on black
+LIMIT_HALO_COLOR =          QColor(255, 255, 255, 170)  # the pale band under the limit dashes, so they show on black
 GRID_HALO_COLOR =           QColor(255, 255, 255, 170)  # the pale layer under the grid tangents and their labels
 TEXT_LABEL_COLOR =          QColor(20, 20, 20)  # the user's own labels and the axis titles: near black
 LABEL_BORDER_COLOR =        QColor(0, 0, 0)  # the border some labels have
 MARKER_COLOR =              QColor(0, 120, 255)  # blue: the picked-point marker, and the outline of a label being moved
 AC_LOAD_LINE_COLOR =        QColor(20, 160, 80)  # emerald green: the AC load line (solid) and its label
+AC_LOAD_LINE_HALO_COLOR =   QColor(255, 255, 255, 170)  # the pale band under the AC load line, so it shows on black
 DC_LOAD_LINE_COLOR =        QColor(30, 115, 255)  # bright blue: the DC load line, and its label
 AC_LOAD_LINE_GLOW_COLOR =   QColor(20, 160, 80, 30)  # the AC load line's green, translucent like DC_LOAD_LINE_GLOW_COLOR
 DC_LOAD_LINE_GLOW_COLOR =   QColor(30, 115, 255, 30)  # the load line's blue; 4th value is alpha (0-255), per layer
@@ -50,7 +51,8 @@ WARNING_DARK_MODE_COLOR =   QColor(255, 120, 120)  # RI#38: light red, for warni
 HINT_COLOR =                QColor(128, 128, 128)  # gray: the range hints beside a popup's boxes
 
 LIMIT_WIDTH = 1.5  # screen pixels
-LINE_HALO_EXTRA = 2.0  # screen pixels: how much wider the halo is than the line
+LIMIT_HALO_EXTRA = 2.0  # screen pixels: how much wider the limit's halo is than its line
+AC_LOAD_LINE_HALO_EXTRA = 2.0  # screen pixels: how much wider the AC load line's halo is than the line
 GRID_HALO_EXTRA = 2.0  # screen pixels: how much wider than the tangent's line the layer under it is
 GRID_LABEL_HALO_WIDTH = 3.0  # screen pixels: the thickness of the outline behind a grid voltage label's digits
 EVEN_DASH = (4.0, 4.0)  # the dash and the gap of a dashed line, in line widths: equal

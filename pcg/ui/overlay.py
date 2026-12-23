@@ -88,13 +88,15 @@ from .style import (
         GAUGE_HALO_WIDTH,
         GAUGE_WIDTH,
         AC_LOAD_LINE_COLOR,
+        AC_LOAD_LINE_HALO_COLOR,
+        AC_LOAD_LINE_HALO_EXTRA,
         LIMIT_COLOR,
         GRID_HALO_COLOR,
         GRID_HALO_EXTRA,
         GRID_LABEL_HALO_WIDTH,
         EVEN_DASH,
-        LINE_HALO_COLOR,
-        LINE_HALO_EXTRA,
+        LIMIT_HALO_COLOR,
+        LIMIT_HALO_EXTRA,
         LIMIT_WIDTH,
         DC_LOAD_LINE_COLOR,
         AC_LOAD_LINE_GLOW_COLOR,
@@ -404,15 +406,15 @@ class OverlayRenderer:
 
     def _add_limit_stroke(self, make_child: Callable[[QGraphicsItem], Any]) -> None:
         """The stroke of an electrical limit line or curve (made by make_child(parent), clipped to the plot): dashes in
-        LIMIT_COLOR over a pale halo of the same dashes, LINE_HALO_EXTRA wider, so that they show on black curves."""
-        halo_width = LIMIT_WIDTH + LINE_HALO_EXTRA
+        LIMIT_COLOR over a pale halo of the same dashes, LIMIT_HALO_EXTRA wider, so that they show on black curves."""
+        halo_width = LIMIT_WIDTH + LIMIT_HALO_EXTRA
         halo_dash = (EVEN_DASH[0] * LIMIT_WIDTH / halo_width, EVEN_DASH[1] * LIMIT_WIDTH / halo_width)  # (the same
         # lengths in pixels: the dash lengths are in line widths)
         self._add_clipped(
                 clip=self._plot_clip_polygon(),
                 z=Z_LIMIT - 0.01,
                 make_child=make_child,
-                pen=dashed_cosmetic_pen(color=LINE_HALO_COLOR, width=halo_width, dash=halo_dash))
+                pen=dashed_cosmetic_pen(color=LIMIT_HALO_COLOR, width=halo_width, dash=halo_dash))
         self._add_clipped(
                 clip=self._plot_clip_polygon(),
                 z=Z_LIMIT,
@@ -470,7 +472,7 @@ class OverlayRenderer:
 
         layers: list[tuple[QColor, float, float]] = [(color, LOAD_LINE_WIDTH, Z_LINE)]  # (color, width, z)
         if kind is LoadLineKind.AC:
-            layers.insert(0, (LINE_HALO_COLOR, LOAD_LINE_WIDTH + LINE_HALO_EXTRA, Z_LINE - 0.01))
+            layers.insert(0, (AC_LOAD_LINE_HALO_COLOR, LOAD_LINE_WIDTH + AC_LOAD_LINE_HALO_EXTRA, Z_LINE - 0.01))
         for layer_color, width, z in layers:
             self._add_clipped(
                     clip=self._plot_clip_polygon(),

@@ -53,8 +53,8 @@
   rectangle; their labels are not clipped but kept on the image. Axis ticks point away from the plot, perpendicular to
   each axis; tick labels stay upright; the X and Y titles are rotated to run along their axes. Load line labels:
   `Ra = {} kΩ` (with a second line `Rk = {} kΩ` when the line has a cathode resistor, `overlay._resistor_tag`) and `Ip = {} mA`. Load line width 2 px, bright blue; axes use cosmetic pens.
-- The electrical limits are thin (`LIMIT_WIDTH`, 1.5 px) dashed (`style.dashed_cosmetic_pen`, dash and gap equal: `EVEN_DASH` = 4 line widths each, also used for the interpolated tangent) opaque light brown (`LIMIT_COLOR`) lines over a pale halo (`LINE_HALO_COLOR`, the same dashes
-  `LINE_HALO_EXTRA` px wider, a second item under the dashes: `OverlayRenderer._add_limit_stroke`), so they show on black
+- The electrical limits are thin (`LIMIT_WIDTH`, 1.5 px) dashed (`style.dashed_cosmetic_pen`, dash and gap equal: `EVEN_DASH` = 4 line widths each, also used for the interpolated tangent) opaque light brown (`LIMIT_COLOR`) lines over a pale halo (`LIMIT_HALO_COLOR`, the same dashes
+  `LIMIT_HALO_EXTRA` px wider, a second item under the dashes: `OverlayRenderer._add_limit_stroke`), so they show on black
   curves and on the paper; their tags use the same color and the same text size as every other label
   (see Label font below). The three limit drawers share `OverlayRenderer._limit_label` (each caller checks that the label is shown). The pointer
   counts as on a limit within `NEAR_LIMIT_PIXELS` (5, fixed, so the thin line is as easy to hit as the old thick one).
