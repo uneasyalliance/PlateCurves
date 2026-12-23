@@ -38,7 +38,7 @@ from typing import TYPE_CHECKING, NamedTuple
 from ... import strings as STR
 from ...core import grid_rules, operating_params
 from ...core.aliases import DataPoint, Segment, ViewportPoint
-from ...core.ac_load import AcLoadLine
+from ...core.ac_load_line import AcLoadLine
 from ..dialogs import NumberField, OneOfField, ask_numbers, ask_numbers_or_extra, ask_one_of, show_notice
 from ...core.geometry import point_segment_distance, segment_fraction
 from ...core.load_line_model import LoadLine
@@ -218,7 +218,7 @@ class LoadLineTool:
         if line is None or line.operating_point_visible:
             return self.near_operating_point(here)
 
-        ac = line.ac_load
+        ac = line.ac_load_line
         if not line.line_visible or ac is None or not ac.visibility.element_shown():
             return False
 
@@ -501,52 +501,52 @@ class LoadLineTool:
         self._host.commit(message=STR.OPERATING_MSG_REMOVED)
 
     # ---- the AC load line
-    def ask_ac_load(self) -> None:
+    def ask_ac_load_line(self) -> None:
         """Ask for the load RL (and, for a line with a cathode resistor, whether Rk is bypassed) and set the AC load
         line through the operating point. Without an operating point there is nothing to go through."""
         line = self._line()
-        if line is None or line.operating_V() is None or line.ac_load is not None:
+        if line is None or line.operating_V() is None or line.ac_load_line is not None:
             return  # (one AC load line: remove it to set another)
 
         has_rk = line.has_cathode_resistor()
-        note = STR.AC_LOAD_NOTE
+        note = STR.AC_LOAD_LINE_NOTE
         if not line.is_constant_current():  # (a current source needs RL)
-            note += " " + STR.AC_LOAD_NOTE_NO_LOAD
+            note += " " + STR.AC_LOAD_LINE_NOTE_NO_LOAD
         if has_rk:
-            note += "\n" + STR.AC_LOAD_NOTE_RK
+            note += "\n" + STR.AC_LOAD_LINE_NOTE_RK
         answer = ask_numbers_or_extra(
                 parent=self._host,
-                title=STR.AC_LOAD_TITLE,
+                title=STR.AC_LOAD_LINE_TITLE,
                 fields=[NumberField(
-                        label=STR.AC_LOAD_RL.format(unit=STR.UNIT_KILOHM),
+                        label=STR.AC_LOAD_LINE_RL.format(unit=STR.UNIT_KILOHM),
                         text="")],
                 positive=True,
-                extra_button=STR.AC_LOAD_UNBYPASSED if has_rk else None,
+                extra_button=STR.AC_LOAD_LINE_UNBYPASSED if has_rk else None,
                 note=note,
-                toggle=None if line.is_constant_current() else STR.AC_LOAD_NO_LOAD)
+                toggle=None if line.is_constant_current() else STR.AC_LOAD_LINE_NO_LOAD)
         if answer is None:
             return
 
-        line.ac_load = AcLoadLine(
+        line.ac_load_line = AcLoadLine(
                 rl_kohm=None if answer.toggled else answer.numbers[0],
                 rk_bypassed=not answer.used_extra)
         rac = line.ac_rac_kohm()
         assert rac is not None
-        self._host.commit(message=STR.AC_LOAD_MSG_SET.format(rac=STR.kilohms(rac)))
+        self._host.commit(message=STR.AC_LOAD_LINE_MSG_SET.format(rac=STR.kilohms(rac)))
 
-    def remove_ac_load(self) -> None:
+    def remove_ac_load_line(self) -> None:
         line = self._line()
-        if line is None or line.ac_load is None:
+        if line is None or line.ac_load_line is None:
             return
 
-        line.ac_load = None
+        line.ac_load_line = None
         self._host.commit(message=STR.LINE_MSG_REMOVED.format(line=STR.LINE_AC))
 
     # ---- the grid tangents
     def ac_tangents(self) -> bool:
         """True if the AC load line has grid voltage tangents."""
         line = self._line()
-        return line is not None and line.ac_load is not None and bool(line.ac_load.tangents.points)
+        return line is not None and line.ac_load_line is not None and bool(line.ac_load_line.tangents.points)
 
     def remove_grid_tangents(self, kind: LoadLineKind = LoadLineKind.DC) -> None:
         """Remove every grid tangent of the DC (or the AC) load line."""

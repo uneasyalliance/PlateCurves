@@ -152,7 +152,7 @@ def unordered_lines(line: LoadLine | None) -> str | None:
         return None
 
     dc = not line.tangents.ordered()
-    ac = line.ac_load is not None and not line.ac_load.tangents.ordered()
+    ac = line.ac_load_line is not None and not line.ac_load_line.tangents.ordered()
     if dc and ac:
         return STR.GRID_LINES_BOTH
 

@@ -415,9 +415,9 @@ class GraphMode(EmptyMode):
                         enabled=commands and line is not None and line.operating_point_plate_V is not None
                         and not locked)]
 
-        if line is None or line.ac_load is None:
+        if line is None or line.ac_load_line is None:
             ac_line = MenuEntry(
-                    STR.MENU_AC_LOAD,
+                    STR.MENU_AC_LOAD_LINE,
                     self._set_ac_load_line,
                     enabled=commands and line is not None and line.operating_V() is not None)
         else:
@@ -463,7 +463,7 @@ class GraphMode(EmptyMode):
                     MenuEntry(
                             STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_AC),
                             self._mark_ac_grid_tangents,
-                            enabled=commands and line.ac_load is not None))
+                            enabled=commands and line.ac_load_line is not None))
 
         return _separated([dc, operating, [ac_line, distortion], dc_grid, ac_grid])
 
@@ -896,8 +896,8 @@ class GraphMode(EmptyMode):
 
         dc = [entry for entry in self._dc_line_entries(here) if entry.enabled]
 
-        if line.ac_load is None:
-            ac = [MenuEntry(STR.MENU_AC_LOAD, self._set_ac_load_line)]
+        if line.ac_load_line is None:
+            ac = [MenuEntry(STR.MENU_AC_LOAD_LINE, self._set_ac_load_line)]
         else:
             ac = self._ac_line_entries(here)
 
@@ -964,11 +964,11 @@ class GraphMode(EmptyMode):
 
     def _set_ac_load_line(self) -> None:
         if self._allowed_operations().load_line_commands:
-            self._load_lines.ask_ac_load()
+            self._load_lines.ask_ac_load_line()
 
     def _remove_ac_load_line(self) -> None:
         if self._allowed_operations().load_line_commands:
-            self._load_lines.remove_ac_load()
+            self._load_lines.remove_ac_load_line()
 
     def _remove_grid_tangents(self) -> None:
         if self._allowed_operations().load_line_commands:  # RI#10

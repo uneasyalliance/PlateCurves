@@ -1,5 +1,5 @@
 #
-#  test_ac_load.py
+#  test_ac_load_line.py
 #  Copyright (C) John Fetkovich 2026
 #
 #  This file is part of Plate Curve Grapher.
@@ -18,7 +18,7 @@
 #  along with Plate Curve Grapher. If not, see <http://www.gnu.org/licenses/>.
 #
 
-"""Tests of the AC load line: the numbers (pcg/core/ac_load.py), its geometry and loaded gain, the file form and checks,
+"""Tests of the AC load line: the numbers (pcg/core/ac_load_line.py), its geometry and loaded gain, the file form and checks,
 the commands (set, remove, removed with the operating point), the label, the visibility rows and the readout. No Qt."""
 from copy import deepcopy
 import json
@@ -32,7 +32,7 @@ import pcg.ui.tools.load_line_tool as llt
 from pcg.core.aliases import ImageVector, ViewportPoint
 from pcg.core.graph_type import GraphType
 from pcg import strings as STR
-from pcg.core.ac_load import AcLoadLine, plate_load_kohm, rac_kohm, swing
+from pcg.core.ac_load_line import AcLoadLine, plate_load_kohm, rac_kohm, swing
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.ui.dialogs import NumbersAnswer
 from pcg.core.display import Background, LabelSettings, LabeledElementVisibility
@@ -59,7 +59,7 @@ def ac_line(rl=20.0, bypassed=True, plate_V=150.0, rk=0.0):
     line = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0, rk_kohm=rk)
     if not rk:
         line.operating_point_plate_V = plate_V
-    line.ac_load = AcLoadLine(rl_kohm=rl, rk_bypassed=bypassed)
+    line.ac_load_line = AcLoadLine(rl_kohm=rl, rk_bypassed=bypassed)
     return line
 
 
@@ -126,8 +126,8 @@ def test_geometry():
     part = line.ac_visible_part(cal)
     check(part is not None and all(0 <= v <= 400 and 0 <= i <= 100 for v, i in part), "clipped to the plot")
     check(replace(line, operating_point_plate_V=None)._ac_data_ends(cal) is None, "no operating point: no line")
-    check(replace(line, ac_load=None)._ac_data_ends(cal) is None and replace(line, ac_load=None).ac_swing() is None,
-          "no AC load: no line")
+    check(replace(line, ac_load_line=None)._ac_data_ends(cal) is None and replace(line, ac_load_line=None).ac_swing() is None,
+          "no AC load line: no line")
     check(near(line._ac_data_ends(cal, plate_V=100.0)[0][1] - (line.current_at(100.0) + (100.0 - 0.0) / 10.0), 0.0, 1e-6),
           "a preview plate voltage moves the line")
 
@@ -138,19 +138,19 @@ def test_loaded_gain():
     tri.tangents.points = [GridTangent(grid_V=-2.0, plate_V=380 / 3, slope_mA_per_V=0.1),
                          GridTangent(grid_V=-4.0, plate_V=460 / 3, slope_mA_per_V=0.1)]
     values = small_signal(tri, 140.0)
-    check(loaded_gain(values, tri) is None, "no AC load: no loaded gain")
-    tri.ac_load = AcLoadLine(rl_kohm=20.0)
+    check(loaded_gain(values, tri) is None, "no AC load line: no loaded gain")
+    tri.ac_load_line = AcLoadLine(rl_kohm=20.0)
     check(near(loaded_gain(values, tri), -10.0), "bypassed: -gm (rp || Ra || RL) = -2 (10 || 10)")
-    tri.ac_load = AcLoadLine(rl_kohm=1e9)
+    tri.ac_load_line = AcLoadLine(rl_kohm=1e9)
     check(near(loaded_gain(values, tri), values.small_signal_gain, 1e-6), "a huge RL: the unloaded gain")
     rk_line = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0, rk_kohm=1.0)
     rk_values = replace(values, ra_kohm=20.0)
-    rk_line.ac_load = AcLoadLine(rl_kohm=20.0, rk_bypassed=False)
+    rk_line.ac_load_line = AcLoadLine(rl_kohm=20.0, rk_bypassed=False)
     check(near(loaded_gain(rk_values, rk_line), -20 * 10 / (10 + 10 + 21 * 1.0)), "unbypassed Rk: degenerated gain")
-    rk_line.ac_load = AcLoadLine(rl_kohm=20.0, rk_bypassed=True)
+    rk_line.ac_load_line = AcLoadLine(rl_kohm=20.0, rk_bypassed=True)
     check(near(loaded_gain(rk_values, rk_line), -10.0), "bypassed Rk: no effect")
     const = LoadLine.constant_current(current_mA=5.0)
-    const.ac_load = AcLoadLine(rl_kohm=10.0)
+    const.ac_load_line = AcLoadLine(rl_kohm=10.0)
     check(near(loaded_gain(replace(values, ra_kohm=None), const), -2.0 * 5.0), "constant current: rp || RL = 5")
 
 
@@ -162,7 +162,7 @@ def test_saved_in_the_file():
                     "label": {"dx_px": 0.0, "dy_px": 0.0, "background": "transparent"}}, f"saved form: {saved}")
     check(ac_line(bypassed=False).to_dict()["ac_load_line"]["rk_bypassed"] is False, "rk_bypassed written when false")
     styled = ac_line()
-    styled.ac_load = AcLoadLine(
+    styled.ac_load_line = AcLoadLine(
         rl_kohm=47.0,
         rk_bypassed=False,
         visibility=LabeledElementVisibility.LABEL_HIDDEN, label_settings=LabelSettings(offset=ImageVector(4.0, -2.0), background=Background.OPAQUE))
@@ -183,7 +183,7 @@ def test_saved_in_the_file():
     check(problems(rl_kohm=0.0) == [STR.FILE_AC_RL_POSITIVE], "RL > 0")
     check(problems(rl_kohm=-3) == [STR.FILE_AC_RL_POSITIVE], "RL not negative")
     check(len(problems(rl_kohm="x")) == 1, "RL a number")
-    field = STR.FILE_AC_LOAD_FIELD.format(key="rk_bypassed")
+    field = STR.FILE_AC_LOAD_LINE_FIELD.format(key="rk_bypassed")
     check(problems(rk_bypassed="no") == [STR.FILE_NOT_TRUE_FALSE.format(label=field)], "rk_bypassed true or false")
     check(len(problems(visibility="gone")) == 1 and len(problems(extra=1)) == 1, "unknown visibility, extra key")
     check(len(problems(label={"background": "pink"})) == 1, "label checked")
@@ -203,10 +203,10 @@ def test_label():
     # ---- the label
     doc = Document(axes=deepcopy(cal), load_line=ac_line())
     moved = LabelSettings(offset=ImageVector(5.0, 6.0))
-    settings = doc.load_line.ac_load.label_settings
+    settings = doc.load_line.ac_load_line.label_settings
     check(any(each is settings for each in doc._all_label_settings()), "listed with the others")
     settings.offset = moved.offset
-    check(doc.load_line.ac_load.to_dict()["label"] == moved.to_dict(), "moved, and saved")
+    check(doc.load_line.ac_load_line.to_dict()["label"] == moved.to_dict(), "moved, and saved")
     doc.set_label_backgrounds(Background.OPAQUE)
     check(settings.background is Background.OPAQUE and doc.load_line.label_settings.background
           is Background.OPAQUE, "Change all labels' background reaches it")
@@ -218,15 +218,15 @@ def test_visibility_rows():
     model = VisibilityModel(doc)
     texts = [r.node.text for r in rows(model.tree)]
     check(STR.LINE_AC in texts, "the AC row is there")
-    check(model.enabled(KEY_AC_LINE) and model.enabled(KEY_AC_LABEL), "enabled with an AC load")
+    check(model.enabled(KEY_AC_LINE) and model.enabled(KEY_AC_LABEL), "enabled with an AC load line")
     model.set_leaf(KEY_AC_LABEL, False)
     model.apply(doc)
-    check(doc.load_line.ac_load.visibility is LabeledElementVisibility.LABEL_HIDDEN, "label off")
+    check(doc.load_line.ac_load_line.visibility is LabeledElementVisibility.LABEL_HIDDEN, "label off")
     model.set_leaf(KEY_AC_LINE, False)
     model.apply(doc)
-    check(doc.load_line.ac_load.visibility is LabeledElementVisibility.HIDDEN, "line off hides both")
+    check(doc.load_line.ac_load_line.visibility is LabeledElementVisibility.HIDDEN, "line off hides both")
     check(VisibilityModel(doc).states[KEY_AC_LINE] is False, "read back")
-    plain = VisibilityModel(Document(axes=cal, load_line=replace(ac_line(), ac_load=None)))
+    plain = VisibilityModel(Document(axes=cal, load_line=replace(ac_line(), ac_load_line=None)))
     check(not plain.enabled(KEY_AC_LINE) and not plain.enabled(KEY_AC_LABEL), "grayed out with none")
     no_point = VisibilityModel(Document(axes=cal, load_line=replace(ac_line(), operating_point_plate_V=None)))
     check(not no_point.enabled(KEY_AC_LINE), "grayed out without an operating point")
@@ -237,12 +237,12 @@ def test_readout():
     tri.tangents.points = [GridTangent(grid_V=-2.0, plate_V=380 / 3, slope_mA_per_V=0.1),
                          GridTangent(grid_V=-4.0, plate_V=460 / 3, slope_mA_per_V=0.1)]
     const = LoadLine.constant_current(current_mA=5.0)
-    const.ac_load = AcLoadLine(rl_kohm=10.0)
+    const.ac_load_line = AcLoadLine(rl_kohm=10.0)
 
     # ---- the readout
     doc = Document(axes=cal, load_line=ac_line(plate_V=150.0))
     groups = dict(graph_data_groups(doc))
-    ac_rows = dict(groups[STR.READOUT_HEADING_AC_LOAD])
+    ac_rows = dict(groups[STR.READOUT_HEADING_AC_LOAD_LINE])
     check(list(ac_rows) == [STR.READOUT_AC_RL, STR.READOUT_AC_RAC, STR.READOUT_AC_ZERO_V, STR.READOUT_AC_PEAK],
           f"rows: {list(ac_rows)}")
     check(ac_rows[STR.READOUT_AC_RAC] == STR.kilohms(10.0), "Rac")
@@ -251,16 +251,16 @@ def test_readout():
     check(all(row in info for row in ac_rows), "every row has an explanation")
     rac_info = info[STR.READOUT_AC_RAC]
     check("Rac = Ra" in rac_info and "= " in rac_info.split("\n")[-1], "formula and numbers")
-    check(STR.READOUT_HEADING_AC_LOAD not in dict(graph_data_groups(Document(axes=cal, load_line=ac_line(plate_V=None)))),
+    check(STR.READOUT_HEADING_AC_LOAD_LINE not in dict(graph_data_groups(Document(axes=cal, load_line=ac_line(plate_V=None)))),
           "no operating point: no group")
-    check(STR.READOUT_HEADING_AC_LOAD not in dict(graph_data_groups(
-        Document(axes=cal, load_line=replace(ac_line(), ac_load=None)))), "no AC load: no group")
+    check(STR.READOUT_HEADING_AC_LOAD_LINE not in dict(graph_data_groups(
+        Document(axes=cal, load_line=replace(ac_line(), ac_load_line=None)))), "no AC load line: no group")
     rows_rk = dict(dict(graph_data_groups(Document(axes=cal, load_line=ac_line(rk=1.0, bypassed=False)))))
-    check(rows_rk == {} or STR.READOUT_HEADING_AC_LOAD not in rows_rk, "Rk line without tangents: no operating point")
+    check(rows_rk == {} or STR.READOUT_HEADING_AC_LOAD_LINE not in rows_rk, "Rk line without tangents: no operating point")
     tri_doc = Document(axes=cal, load_line=tri)
     tri.operating_point_plate_V = 140.0
-    tri.ac_load = AcLoadLine(rl_kohm=20.0)
-    tri_rows = dict(dict(graph_data_groups(tri_doc))[STR.READOUT_HEADING_AC_LOAD])
+    tri.ac_load_line = AcLoadLine(rl_kohm=20.0)
+    tri_rows = dict(dict(graph_data_groups(tri_doc))[STR.READOUT_HEADING_AC_LOAD_LINE])
     check(tri_rows[STR.READOUT_AC_GAIN] == STR.gain(-10.0), "the gain with the load, next to the unloaded one")
     check(STR.READOUT_AC_GAIN in readout_info(tri_doc) and "in parallel" in readout_info(tri_doc)[STR.READOUT_AC_GAIN],
           "its explanation")
@@ -281,30 +281,30 @@ def test_commands():
     with patched(llt, ask_numbers_or_extra=lambda **k: asked.append(k) or NumbersAnswer(numbers=[20.0], used_extra=False)):
         h = make_host(load_line=LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0))
         h.mode._set_ac_load_line()
-        check(h.doc.load_line.ac_load is None and asked == [], "no operating point: nothing to go through")
-        check(not offered(h.mode, STR.MENU_AC_LOAD) and not offered(h.mode, REMOVE_AC_LINE), "menu items off")
+        check(h.doc.load_line.ac_load_line is None and asked == [], "no operating point: nothing to go through")
+        check(not offered(h.mode, STR.MENU_AC_LOAD_LINE) and not offered(h.mode, REMOVE_AC_LINE), "menu items off")
         h.doc.load_line.operating_point_plate_V = 150.0
-        check(offered(h.mode, STR.MENU_AC_LOAD) and not offered(h.mode, REMOVE_AC_LINE), "set on, remove off")
+        check(offered(h.mode, STR.MENU_AC_LOAD_LINE) and not offered(h.mode, REMOVE_AC_LINE), "set on, remove off")
         h.mode._set_ac_load_line()
-        check(h.doc.load_line.ac_load == AcLoadLine(rl_kohm=20.0) and h.doc.modified, "set")
-        check(h.status[-1] == STR.AC_LOAD_MSG_SET.format(rac=STR.kilohms(10.0)), f"message: {h.status[-1]}")
+        check(h.doc.load_line.ac_load_line == AcLoadLine(rl_kohm=20.0) and h.doc.modified, "set")
+        check(h.status[-1] == STR.AC_LOAD_LINE_MSG_SET.format(rac=STR.kilohms(10.0)), f"message: {h.status[-1]}")
         check(asked[0]["extra_button"] is None and asked[0]["positive"], "no bypass question without Rk")
-        check(asked[0]["note"] == STR.AC_LOAD_NOTE + " " + STR.AC_LOAD_NOTE_NO_LOAD, "the note offers no load")
-        check(asked[0]["toggle"] == STR.AC_LOAD_NO_LOAD, "the No load checkbox")
+        check(asked[0]["note"] == STR.AC_LOAD_LINE_NOTE + " " + STR.AC_LOAD_LINE_NOTE_NO_LOAD, "the note offers no load")
+        check(asked[0]["toggle"] == STR.AC_LOAD_LINE_NO_LOAD, "the No load checkbox")
         check(offered(h.mode, REMOVE_AC_LINE), "remove is on")
-        check(menu_item(h.mode, STR.MENU_AC_LOAD) is None, "one AC load line: Remove shows")
+        check(menu_item(h.mode, STR.MENU_AC_LOAD_LINE) is None, "one AC load line: Remove shows")
         before = len(asked)
         h.mode._set_ac_load_line()
-        check(len(asked) == before and h.doc.load_line.ac_load == AcLoadLine(rl_kohm=20.0), "a second one is not asked for")
+        check(len(asked) == before and h.doc.load_line.ac_load_line == AcLoadLine(rl_kohm=20.0), "a second one is not asked for")
         h.mode._remove_ac_load_line()
-        check(h.doc.load_line.ac_load is None and h.status[-1] == LINE_REMOVED_AC, "removed")
+        check(h.doc.load_line.ac_load_line is None and h.status[-1] == LINE_REMOVED_AC, "removed")
         # while an AC load line goes through the operating point, the point can't be moved, replaced or removed
-        h.doc.load_line.ac_load = AcLoadLine(rl_kohm=20.0)
+        h.doc.load_line.ac_load_line = AcLoadLine(rl_kohm=20.0)
         tool, line = h.mode._load_lines, h.doc.load_line
         check(line.operating_locked() and tool.operating_locked(), "locked")
         before = line.operating_point_plate_V
         h.mode._remove_operating_point()
-        check(line.operating_point_plate_V == before and line.ac_load is not None, "not removed")
+        check(line.operating_point_plate_V == before and line.ac_load_line is not None, "not removed")
         tool._set_operating_point(before + 10.0)
         tool.set_operating_here(ViewportPoint(0.0, 0.0))
         tool.start_pick()
@@ -324,9 +324,9 @@ def test_commands():
         rk_host.doc.load_line.tangents.points = list(tri.tangents.points)
         check(rk_host.doc.load_line.operating_V() is not None, "the Rk line has a calculated point")
         rk_host.mode._set_ac_load_line()
-        check(asked[-1]["extra_button"] == STR.AC_LOAD_UNBYPASSED, "bypass asked")
-        check(asked[-1]["note"] == STR.AC_LOAD_NOTE + " " + STR.AC_LOAD_NOTE_NO_LOAD + "\n" + STR.AC_LOAD_NOTE_RK, "its note")
-        check(rk_host.doc.load_line.ac_load == AcLoadLine(rl_kohm=20.0, rk_bypassed=False), "the extra button: not bypassed")
+        check(asked[-1]["extra_button"] == STR.AC_LOAD_LINE_UNBYPASSED, "bypass asked")
+        check(asked[-1]["note"] == STR.AC_LOAD_LINE_NOTE + " " + STR.AC_LOAD_LINE_NOTE_NO_LOAD + "\n" + STR.AC_LOAD_LINE_NOTE_RK, "its note")
+        check(rk_host.doc.load_line.ac_load_line == AcLoadLine(rl_kohm=20.0, rk_bypassed=False), "the extra button: not bypassed")
         check(near(rk_host.doc.load_line.ac_rac_kohm(), 10.5), "Rac with the unbypassed Rk")
         # the DC line can't be drawn again while the AC line exists (remove the AC load line first)
         asked_replace = []
@@ -335,7 +335,7 @@ def test_commands():
                 check(not offered(rk_host.mode, STR.MENU_DRAW_LOAD_LINE) and menu_item(rk_host.mode, REMOVE_DC_LINE) is not None, "Draw is off")
                 old_line = rk_host.doc.load_line
                 rk_host.mode._draw_resistor_load_line()
-                check(rk_host.doc.load_line is old_line and old_line.ac_load is not None and not asked_replace, "nothing replaced")
+                check(rk_host.doc.load_line is old_line and old_line.ac_load_line is not None and not asked_replace, "nothing replaced")
                 rk_host.mode._remove_ac_load_line()
                 check(not offered(rk_host.mode, STR.MENU_DRAW_LOAD_LINE), "still off: the DC load line is there")
 

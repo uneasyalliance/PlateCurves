@@ -138,20 +138,20 @@ class DcTangentLine(_OwnTangents):
 
 
 class AcTangentLine(_OwnTangents):
-    """The AC load line's tangents (the line must have an AC load: `tangent_lines` makes one only then)."""
+    """The AC load line's tangents (the line must have an AC load line: `tangent_lines` makes one only then)."""
     kind = LoadLineKind.AC
 
     def __init__(self, line: LoadLine) -> None:
-        assert line.ac_load is not None
+        assert line.ac_load_line is not None
         super().__init__(line)
 
     def _set(self) -> TangentSet:
-        assert self._line.ac_load is not None
-        return self._line.ac_load.tangents
+        assert self._line.ac_load_line is not None
+        return self._line.ac_load_line.tangents
 
     def line_visible(self) -> bool:
-        assert self._line.ac_load is not None
-        return self._line.ac_load.visibility.element_shown()
+        assert self._line.ac_load_line is not None
+        return self._line.ac_load_line.visibility.element_shown()
 
     def current_at(self, plate_V: float) -> float:
         current = self._line.ac_current_at(plate_V)
@@ -177,12 +177,12 @@ class AcTangentLine(_OwnTangents):
 
 
 def tangent_lines(line: LoadLine | None) -> list[TangentLine]:
-    """The lines of this load line that can have tangents: the DC line, and the AC line if it has an AC load."""
+    """The lines of this load line that can have tangents: the DC line, and the AC line if it has an AC load line."""
     if line is None:
         return []
 
     lines: list[TangentLine] = [DcTangentLine(line)]
-    if line.ac_load is not None and line.operating_V() is not None:
+    if line.ac_load_line is not None and line.operating_V() is not None:
         lines.append(AcTangentLine(line))
     return lines
 

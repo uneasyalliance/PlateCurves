@@ -26,7 +26,7 @@ from dataclasses import replace
 from helpers import Checks
 
 from pcg import strings as STR
-from pcg.core.ac_load import AcLoadLine
+from pcg.core.ac_load_line import AcLoadLine
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.document import Document
 from pcg.presentation.graph_data import graph_data_groups, readout_info
@@ -50,7 +50,7 @@ def line_with(ac=None, rk=0.0):
     line.tangents.points = list(TANGENTS)
     if not rk:
         line.operating_point_plate_V = 140.0
-    line.ac_load = ac
+    line.ac_load_line = ac
     return line
 
 
@@ -75,7 +75,7 @@ def test_calculated_values():
     check(small_signal(const, 140.0, GraphType.PENTODE).small_signal_gain is None, "constant current: no Ra, no gain")
 
     # ---- the loaded gain
-    check(loaded_gain(pentode, line_with()) is None, "no AC load: none")
+    check(loaded_gain(pentode, line_with()) is None, "no AC load line: none")
     ac = AcLoadLine(rl_kohm=20.0)
     check(near(loaded_gain(pentode, line_with(ac)), -20.0), "-gm (Ra || RL) = -2 x 10")
     rk_line = line_with(AcLoadLine(rl_kohm=20.0, rk_bypassed=False), rk=0.5)
@@ -83,10 +83,10 @@ def test_calculated_values():
     rk_values = small_signal(rk_line, point, GraphType.PENTODE)
     gm = rk_values.transconductance_mA_per_V
     check(near(loaded_gain(rk_values, rk_line), -gm * 10.0 / (1.0 + gm * 0.5)), "unbypassed Rk: -gm R / (1 + gm Rk)")
-    rk_line.ac_load = AcLoadLine(rl_kohm=20.0)
+    rk_line.ac_load_line = AcLoadLine(rl_kohm=20.0)
     check(near(loaded_gain(rk_values, rk_line), -gm * 10.0), "bypassed Rk: no effect")
     const.operating_point_plate_V = 140.0
-    const.ac_load = AcLoadLine(rl_kohm=10.0)
+    const.ac_load_line = AcLoadLine(rl_kohm=10.0)
     const_values = small_signal(const, 140.0, GraphType.PENTODE)
     const_gm = const_values.transconductance_mA_per_V
     check(near(loaded_gain(const_values, const), -const_gm * 10.0), "constant current: -gm RL")
@@ -97,7 +97,7 @@ def test_calculated_values():
     check({STR.READOUT_gm, STR.READOUT_SMALL_SIGNAL_GAIN, STR.READOUT_SWING_GAIN} <= set(rows), "gm and the gains stay")
     check(rows[STR.READOUT_SMALL_SIGNAL_GAIN] == STR.gain(-40.0), "the unloaded gain")
     groups = dict(graph_data_groups(document(line_with(ac), GraphType.PENTODE)))
-    check(dict(groups[STR.READOUT_HEADING_AC_LOAD])[STR.READOUT_AC_GAIN] == STR.gain(-20.0), "the loaded gain")
+    check(dict(groups[STR.READOUT_HEADING_AC_LOAD_LINE])[STR.READOUT_AC_GAIN] == STR.gain(-20.0), "the loaded gain")
     triode_groups = dict(graph_data_groups(document(line_with(ac), GraphType.TRIODE)))
     triode_rows = dict(triode_groups[STR.READOUT_HEADING_SMALL_SIGNAL])
     check({STR.READOUT_rp, STR.READOUT_mu, STR.READOUT_Zout} <= set(triode_rows), "a triode keeps them")

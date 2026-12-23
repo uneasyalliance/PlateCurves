@@ -4,7 +4,7 @@ the DYNAMIC load line. Shown in the readout as the group "Swing Limits" (the las
 
 Swings are relative to the circuit ground, because that is what the next stage receives: the OUTPUT voltage is the plate
 voltage from ground, `output_at` = plate_V + Rk x I with Rk the cathode resistor the signal passes through
-(`signal_rk_kohm`: 0 for none or a bypassed one with an AC load, else the line's Rk). Without such an Rk it is the
+(`signal_rk_kohm`: 0 for none or a bypassed one with an AC load line, else the line's Rk). Without such an Rk it is the
 plate-to-cathode voltage itself. Positions (the ends of the swing, the operating point, the limits' plate voltages, the
 maximum swing operating point) stay plate-to-cathode volts, places on the curves; `SwingLimits.up_end_V`/`down_end_V`
 and `output_V` give the same places and the operating point as output volts, for the explanations. Along a straight

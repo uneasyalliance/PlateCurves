@@ -56,7 +56,7 @@ from dataclasses import dataclass
 from functools import partial
 from typing import NamedTuple
 
-from ..core.ac_load import parallel, plate_load_kohm
+from ..core.ac_load_line import parallel, plate_load_kohm
 from ..core.graph_type import GraphType
 from ..core.grid_rules import operating_between
 from ..core.grid_tangent import GridTangent
@@ -125,7 +125,7 @@ def _source(line: LoadLine, plate_V: float) -> _Source | None:
     if line.tangents.ordered() and operating_between(line.tangents.points, plate_V):
         return _Source(tangents=line.tangents.points, current_at=line.current_at, kind=LoadLineKind.DC)
 
-    ac = line.ac_load
+    ac = line.ac_load_line
     if ac is not None and ac.tangents.ordered() and operating_between(ac.tangents.points, plate_V):
         return _Source(tangents=ac.tangents.points, current_at=partial(ac_current, line), kind=LoadLineKind.AC)
 
@@ -149,7 +149,7 @@ def loaded_gain(values: SmallSignal, line: LoadLine) -> float | None:
     """The small-signal gain with the line's AC load (None without one, or where the values can't be calculated). With
     R = Ra || RL (RL alone for a constant current line) the plate sees R, and a bypassed (or no) cathode resistor
     leaves A = -gm (rp || R). An Rk that is not bypassed degenerates it: A = -mu R / (rp + R + (mu + 1) Rk)."""
-    ac = line.ac_load
+    ac = line.ac_load_line
     rp, gm, mu = values.plate_resistance_kohm, values.transconductance_mA_per_V, values.amplification_factor
     if ac is None or gm is None:
         return None

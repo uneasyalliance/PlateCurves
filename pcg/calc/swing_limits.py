@@ -106,9 +106,9 @@ def ac_current(line: LoadLine, plate_V: float) -> float:
 
 
 def signal_rk_kohm(line: LoadLine) -> float:
-    """The cathode resistor the signal passes through: 0 with none, or with an AC load that has it bypassed, else the
-    line's Rk (a line with no AC load counts as having it not bypassed)."""
-    if line.ac_load is not None and line.ac_load.rk_bypassed:
+    """The cathode resistor the signal passes through: 0 with none, or with an AC load line that has it bypassed, else
+    the line's Rk (a line with no AC load line counts as having it not bypassed)."""
+    if line.ac_load_line is not None and line.ac_load_line.rk_bypassed:
         return 0.0
 
     return line.rk_kohm
@@ -120,13 +120,13 @@ def dynamic_line(line: LoadLine | None) -> DynamicLine | None:
     if line is None:
         return None
 
-    if line.ac_load is not None:
+    if line.ac_load_line is not None:
         plate_V = line.operating_V()
         rac = line.ac_rac_kohm()
         if plate_V is None or rac is None:
             return None
 
-        tangents = line.ac_load.tangents.calculable()
+        tangents = line.ac_load_line.tangents.calculable()
         end_V: float | None = plate_V + line.current_at(plate_V) * rac
         current_at: Callable[[float], float] = partial(ac_current, line)
     else:

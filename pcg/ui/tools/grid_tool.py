@@ -660,7 +660,7 @@ class GridTool:
         return self._current.target
 
     def line_of(self, kind: LoadLineKind) -> TangentLine | None:
-        """The line of this kind that can have tangents now (None if there is none: no load line, or no AC load)."""
+        """The line of this kind that can have tangents now (None if there is none: no load line, or no AC load line)."""
         return tangent_line_of(line=self.host.doc.load_line, kind=kind)
 
     def locked(self, kind: LoadLineKind) -> bool:

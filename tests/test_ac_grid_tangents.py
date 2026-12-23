@@ -36,7 +36,7 @@ import pcg.ui.tools.grid_tool as gt
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.document import Document
 from pcg.core.graph_type import GraphType
-from pcg.core.ac_load import AcLoadLine
+from pcg.core.ac_load_line import AcLoadLine
 from pcg.core.file_validation import validate_document
 from pcg.core.filekinds import GRAPH_FILE
 from pcg.core.grid_tangent import GridTangent
@@ -91,8 +91,8 @@ def make(points=(), labels_shown=True, operating=None, ac_points=None):
     line.tangents.labels_visible = labels_shown
     line.operating_point_plate_V = operating
     if ac_points is not None:  # (an AC load line: RL 2 k with Ra 2 k makes Rac 1 k, 1 mA per V)
-        line.ac_load = AcLoadLine(rl_kohm=2.0)
-        line.ac_load.tangents.points = [GridTangent(grid_V=g, plate_V=v, slope_mA_per_V=0.25) for g, v in ac_points]
+        line.ac_load_line = AcLoadLine(rl_kohm=2.0)
+        line.ac_load_line.tangents.points = [GridTangent(grid_V=g, plate_V=v, slope_mA_per_V=0.25) for g, v in ac_points]
     h = types.SimpleNamespace(doc=Document(axes=cal, load_line=line), image=FakeImage(450, 450), status=[], log=[])
     h.image_item = Rect(0)
     h.view = types.SimpleNamespace(
@@ -182,14 +182,14 @@ def click_ac(h, volts):
 
 
 def ac_grid(h):
-    return [(p.grid_V, round(p.plate_V, 3)) for p in h.doc.load_line.ac_load.tangents.points]
+    return [(p.grid_V, round(p.plate_V, 3)) for p in h.doc.load_line.ac_load_line.tangents.points]
 
 
 # ---- the file: shape and relations are checked
 def document_with(tangents=None, **flags):
     line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
     line.operating_point_plate_V = 150.0
-    line.ac_load = AcLoadLine(rl_kohm=2.0)
+    line.ac_load_line = AcLoadLine(rl_kohm=2.0)
     doc = Document(image_path="/x.png", image_sha256="ab", graph_type=GraphType.TRIODE, axes=cal, load_line=line)
     data = json.loads(json.dumps(doc.to_dict(GRAPH_FILE)))
     data["load_line"]["ac_load_line"].update(flags)
@@ -214,7 +214,7 @@ from pcg.presentation.idle_hint import idle_hint  # noqa: E402
 ####################################################################################################
 def test_data():
     with grid_popups():
-        # ---- the data: kept with the AC load, written only when there, read back
+        # ---- the data: kept with the AC load line, written only when there, read back
         ac = AcLoadLine(rl_kohm=2.0)
         plain = ac.to_dict()
         check("grid_tangents" not in plain and "grid_tangents_visible" not in plain and "grid_labels_visible" not in plain,
@@ -235,8 +235,8 @@ def test_two_lines_as_one_interface():
     with grid_popups():
         # ---- the two lines as one interface
         h = make(operating=150.0)
-        check([line.kind for line in tangent_lines(h.doc.load_line)] == [LoadLineKind.DC], "no AC load: only the DC line")
-        check(tangent_line_of(h.doc.load_line, LoadLineKind.AC) is None, "no AC load: no AC line")
+        check([line.kind for line in tangent_lines(h.doc.load_line)] == [LoadLineKind.DC], "no AC load line: only the DC line")
+        check(tangent_line_of(h.doc.load_line, LoadLineKind.AC) is None, "no AC load line: no AC line")
         h = make(operating=None, ac_points=[])
         check([line.kind for line in tangent_lines(h.doc.load_line)] == [LoadLineKind.DC], "no operating point: only the DC line")
         h = make(operating=150.0, ac_points=[(0.0, 140.0)])
@@ -247,8 +247,8 @@ def test_two_lines_as_one_interface():
         check(tangent_line_of(None, LoadLineKind.DC) is None, "no load line")
         check(abs(ac_line.current_at(140.0) - 85.0) < 1e-9 and ac_line.spans(200.0) and not ac_line.spans(230.0), "AC spans")
         check(ac_line.spans(0.0) and not ac_line.spans(-1.0), "AC from 0 V on")
-        h.doc.load_line.ac_load.tangents.visible = False
-        check(h.doc.load_line.ac_load.tangents.visible is False and h.doc.load_line.tangents.visible, "own flags")
+        h.doc.load_line.ac_load_line.tangents.visible = False
+        check(h.doc.load_line.ac_load_line.tangents.visible is False and h.doc.load_line.tangents.visible, "own flags")
 
         good = [
             {"grid_V": 0.0, "plate_V": 140.0, "slope_mA_per_V": 0.3},
@@ -362,9 +362,9 @@ def test_pointing_at_tangents_on_either_line():
         check(hit is not None and hit.kind is LoadLineKind.AC and hit.tangent is tan(tool, 1, kind=LoadLineKind.AC), f"AC tangent {hit}")
         hit = tool.nearest_point(ViewportPoint(*at(100.0)))
         check(hit is not None and hit.kind is LoadLineKind.DC and hit.tangent is tan(tool, 1), f"DC tangent {hit}")
-        h.doc.load_line.ac_load.tangents.visible = False
+        h.doc.load_line.ac_load_line.tangents.visible = False
         check(tool.nearest_point(ViewportPoint(*at_ac(180.0))) is None, "hidden AC tangents are not there to point at")
-        h.doc.load_line.ac_load.tangents.visible = True
+        h.doc.load_line.ac_load_line.tangents.visible = True
 
         # ---- move and remove one AC tangent
         popups.answers[:] = []
@@ -376,7 +376,7 @@ def test_pointing_at_tangents_on_either_line():
         tool.remove_point(tan(tool, 0, kind=LoadLineKind.AC), kind=LoadLineKind.AC)
         check(ac_grid(h) == [(-2.0, 190.0)], "removed")
         tool.remove_point(tan(tool, 0, kind=LoadLineKind.AC), kind=LoadLineKind.AC)
-        check(ac_grid(h) == [] and h.doc.load_line.ac_load.tangents.labels_visible, "the last one: labels back to the default")
+        check(ac_grid(h) == [] and h.doc.load_line.ac_load_line.tangents.labels_visible, "the last one: labels back to the default")
         check(len(h.doc.load_line.tangents.points) == 2, "the DC tangents were not touched")
 
 
@@ -393,7 +393,7 @@ def test_menus():
               f"AC line menu {texts}")
         texts = [e.text if e else None for e in h.mode.context_menu_entries(at(250.0))]
         check(AC_GRID_MARK not in texts and DC_GRID_ADD in texts, "the DC line keeps its own menu")
-        h.doc.load_line.ac_load.tangents.points = [GridTangent(grid_V=0.0, plate_V=60.0, slope_mA_per_V=0.3)]
+        h.doc.load_line.ac_load_line.tangents.points = [GridTangent(grid_V=0.0, plate_V=60.0, slope_mA_per_V=0.3)]
         check(offered(h.mode, STR.MENU_GRID_REMOVE_ALL.format(kind=STR.LINE_KIND_AC)), "menu state with AC tangents")
         texts = [e.text if e else None for e in h.mode.context_menu_entries(at_ac(200.0))]
         check(AC_GRID_MARK not in texts and AC_GRID_ADD in texts, "marking replaces: only when none")
@@ -401,7 +401,7 @@ def test_menus():
         check(texts == [STR.MENU_GRID_EDIT_VOLTAGE, STR.MENU_GRID_ADJUST, STR.MENU_GRID_REMOVE],
               f"on an AC tangent {texts}")
         h.mode._remove_ac_grid_tangents()
-        check(h.doc.load_line.ac_load.tangents.points == [] and h.committed[-1] == STR.GRID_MSG_REMOVED, "Remove AC tangents")
+        check(h.doc.load_line.ac_load_line.tangents.points == [] and h.committed[-1] == STR.GRID_MSG_REMOVED, "Remove AC tangents")
 
 
 def test_what_the_tangents_lock():
@@ -409,14 +409,14 @@ def test_what_the_tangents_lock():
         # ---- what the tangents lock
         h = make(points=[], operating=150.0, ac_points=[(0.0, 140.0)])
         check(h.mode._allowed_operations().axis_points_lock_reason, "AC tangents lock the axis points")
-        h.doc.load_line.ac_load.tangents.points = []
+        h.doc.load_line.ac_load_line.tangents.points = []
         check(h.mode._allowed_operations().axis_points_lock_reason is None, "without them: not locked")
-        h.doc.load_line.ac_load.tangents.points = [GridTangent(grid_V=0.0, plate_V=140.0, slope_mA_per_V=0.3)]
+        h.doc.load_line.ac_load_line.tangents.points = [GridTangent(grid_V=0.0, plate_V=140.0, slope_mA_per_V=0.3)]
         asked_before = len(popups.asked)
         h.mode._set_ac_load_line()
-        check(len(popups.asked) == asked_before and h.doc.load_line.ac_load.rl_kohm == 2.0, "no AC load change with tangents")
+        check(len(popups.asked) == asked_before and h.doc.load_line.ac_load_line.rl_kohm == 2.0, "no AC load line change with tangents")
         h.mode._remove_ac_load_line()
-        check(h.doc.load_line.ac_load is None, "removing the AC load line takes its tangents with it")
+        check(h.doc.load_line.ac_load_line is None, "removing the AC load line takes its tangents with it")
 
 
 ####################################################################################################
@@ -440,7 +440,7 @@ def test_editing():
         check(popups.asked[-1][0] == "1", "the popup came back with what was entered")
         check([p.grid_V for p in h.doc.load_line.tangents.points] == [0.0, -9.0, -4.0], "kept after the warning")
         check(not grid_rules.grid_ordered(h.doc.load_line.tangents.points), "now out of order")
-        check(small_signal(replace(h.doc.load_line, ac_load=None), 150.0) is None,
+        check(small_signal(replace(h.doc.load_line, ac_load_line=None), 150.0) is None,
               "no small-signal values from tangents out of order")
         check(small_signal(h.doc.load_line, 150.0).source is LoadLineKind.AC, "(with an AC line that has usable tangents, theirs)")
         check(not operating_params.may_be_defined(h.doc.load_line), "no operating point by parameters")
@@ -459,7 +459,7 @@ def test_editing():
               "put right: calculations are back")
         popups.answers[:] = [(-5.0, False)]
         tool.edit_voltage(tan(tool, 0, kind=LoadLineKind.AC), kind=LoadLineKind.AC)
-        check([p.grid_V for p in h.doc.load_line.ac_load.tangents.points] == [-5.0, -2.0] and len(popups.warnings) >= 3,
+        check([p.grid_V for p in h.doc.load_line.ac_load_line.tangents.points] == [-5.0, -2.0] and len(popups.warnings) >= 3,
               "an AC tangent: the same, the DC ones untouched")
         check(popups.warnings[-1][1] == STR.GRID_UNORDERED.format(lines=STR.LINE_AC), "the warning names the AC line")
         popups.answers[:] = [None]

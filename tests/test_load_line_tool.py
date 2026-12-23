@@ -31,7 +31,7 @@ import pcg.ui.tools.load_line_tool as llt
 from pcg.core.aliases import DataPoint, ImagePoint, ViewportPoint
 from pcg.ui.dialogs import OneOfAnswer
 from pcg import strings as STR
-from pcg.core.ac_load import AcLoadLine
+from pcg.core.ac_load_line import AcLoadLine
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.display import LabeledElementVisibility
 from pcg.core.document import Document
@@ -248,7 +248,7 @@ def test_operating_point_menus_and_locking():
     far_end = max(ends, key=lambda e: abs(e[0] - dot[0]) + abs(e[1] - dot[1]))
 
     # with an AC load line the point is locked: no drag, a right-click menu that says so; the tooltip still works
-    h.doc.load_line.ac_load = AcLoadLine(rl_kohm=20.0)
+    h.doc.load_line.ac_load_line = AcLoadLine(rl_kohm=20.0)
     assert mode.can_drag_operating((dot[0] + 2, dot[1])) is False
     assert pointer(h, dot[0] + 2, dot[1]) == readout
     locked = [e.text for e in mode.context_menu_entries((dot[0] + 2, dot[1])) if e is not None]  # the combined menu
@@ -265,9 +265,9 @@ def test_operating_point_menus_and_locking():
     h.doc.load_line.line_visible = False  # a hidden line: nothing to point at
     assert not mode._load_lines.on_operating_point(at_dot)
     h.doc.load_line.line_visible = True
-    h.doc.load_line.ac_load = AcLoadLine(rl_kohm=20.0, visibility=LabeledElementVisibility.HIDDEN)
+    h.doc.load_line.ac_load_line = AcLoadLine(rl_kohm=20.0, visibility=LabeledElementVisibility.HIDDEN)
     assert not mode._load_lines.on_operating_point(at_dot)
-    h.doc.load_line.ac_load = AcLoadLine(rl_kohm=20.0)
+    h.doc.load_line.ac_load_line = AcLoadLine(rl_kohm=20.0)
     h.doc.load_line.operating_point_visible = True
 
     # where the two lines are on top of each other (here along the whole line) the pointer is on both: one combined menu,
@@ -308,7 +308,7 @@ def test_operating_point_menus_and_locking():
     mode.pointer_exited_viewport()
     mode._clear_load_line()
     assert h.doc.load_line is not None, "not deleted"
-    h.doc.load_line.ac_load = None
+    h.doc.load_line.ac_load_line = None
     assert offered(mode, REMOVE_DC_LINE) and mode.can_drag_operating((dot[0] + 2, dot[1])) is True
     assert REMOVE_AC_LINE not in [e.text for e in mode.context_menu_entries(far_end) if e is not None]
 
@@ -323,7 +323,7 @@ def test_operating_point_menus_and_locking():
     # (on the dot: both lines' commands in one menu; "Edit operating point..." needs 2 grid tangents, so it is left out)
     assert [e.text for e in entries if e] == [
         STR.MENU_OPERATING_SET, STR.MENU_OPERATING_REMOVE, DC_GRID_MARK, DC_GRID_ADD, REMOVE_DC_LINE,
-        STR.MENU_AC_LOAD, STR.VISIBILITY_MENU]
+        STR.MENU_AC_LOAD_LINE, STR.VISIBILITY_MENU]
     assert [e is None for e in entries].count(True) == 3, "in four groups"
     mode.context_menu_entries(far_end)[0].slot()
     assert h.doc.load_line.operating_point_plate_V is not None and h.doc.load_line.operating_point_plate_V != point

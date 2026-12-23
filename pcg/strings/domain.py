@@ -436,18 +436,18 @@ OPERATING_GRID_NEGATIVE = "The grid voltage of the operating point must be less 
 OPERATING_PARAM_OUTSIDE = "Outside the grid tangents. This line allows {range}."
 
 # ---- The AC load line: menus, dialog, messages
-MENU_AC_LOAD = "AC load line..."
+MENU_AC_LOAD_LINE = "AC load line..."
 MENU_OPERATING_LOCKED = "Operating point (locked by the AC load line)"
-AC_LOAD_TITLE = "Set AC Load Line"
-AC_LOAD_RL = "Load {sym_load_R} ({unit}):"
-AC_LOAD_NOTE = (
+AC_LOAD_LINE_TITLE = "Set AC Load Line"
+AC_LOAD_LINE_RL = "Load {sym_load_R} ({unit}):"
+AC_LOAD_LINE_NOTE = (
         "The load in parallel with {sym_external_R} through the coupling capacitor, such as the next stage's grid "
         "leak.")
-AC_LOAD_NOTE_NO_LOAD = "Select No load if nothing follows the stage."
-AC_LOAD_NOTE_RK = "OK: {sym_cathode_R} is bypassed by a capacitor."
-AC_LOAD_NO_LOAD = "No load"
-AC_LOAD_UNBYPASSED = "{sym_cathode_R} not bypassed"
-AC_LOAD_MSG_SET = "AC load line set: {sym_external_ac_R} = {rac}."
+AC_LOAD_LINE_NOTE_NO_LOAD = "Select No load if nothing follows the stage."
+AC_LOAD_LINE_NOTE_RK = "OK: {sym_cathode_R} is bypassed by a capacitor."
+AC_LOAD_LINE_NO_LOAD = "No load"
+AC_LOAD_LINE_UNBYPASSED = "{sym_cathode_R} not bypassed"
+AC_LOAD_LINE_MSG_SET = "AC load line set: {sym_external_ac_R} = {rac}."
 
 # ---- Grid voltage tangents: popup and prompts
 GRID_POPUP_TITLE = "Grid Tangent"
@@ -689,7 +689,7 @@ READOUT_INFO_SWING_GAIN_RK = (
 READOUT_INFO_SWING_GAIN_RK_NUMBERS = "A = ({out_second} - {out_first}) / ({in_second} - {in_first}) = {gain}"
 
 # ---- Data readout of the side panel: AC Load Line
-READOUT_HEADING_AC_LOAD = "AC Load Line"
+READOUT_HEADING_AC_LOAD_LINE = "AC Load Line"
 
 READOUT_AC_RL = "{sym_load_R}"
 READOUT_AC_NO_LOAD = "none"
@@ -904,7 +904,7 @@ READOUT_INFO_WARN_PAST_ONSET = (
         "datasheet's onset (Graph > Electrical limits...), changes this.")
 
 # ---- Tags drawn on the graph
-AC_LOAD_TAG = "{sym_external_ac_R} = {rac}"
+AC_LOAD_LINE_TAG = "{sym_external_ac_R} = {rac}"
 LOAD_LINE_TAG_RESISTOR = "{sym_external_R} = {ra}"
 LOAD_LINE_TAG_RK = "{sym_external_R} = {ra}\n{sym_cathode_R} = {rk}"
 LOAD_LINE_TAG_CURRENT = "{sym_anode_I} = {current}"
@@ -961,7 +961,7 @@ FILE_LOAD_LINE_OFF_GRAPH = "load_line: the load line is completely off the graph
 
 # ---- File problems: the AC load line
 FILE_AC_LOAD_LINE = "load_line ac_load_line"
-FILE_AC_LOAD_FIELD = "load_line ac_load_line: {key}"
+FILE_AC_LOAD_LINE_FIELD = "load_line ac_load_line: {key}"
 FILE_AC_RL_POSITIVE = "load_line ac_load_line: rl_kohm must be a number greater than zero"
 FILE_AC_NO_LOAD_CURRENT = "load_line ac_load_line: a constant current load line needs rl_kohm (it can't have no load)"
 FILE_AC_NEEDS_OPERATING = "load_line ac_load_line: needs an operating point"

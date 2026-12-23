@@ -183,7 +183,7 @@ ones; the tool does not branch on the kind of line.
 - Interface (`core/tangent_line.py`, Qt-free): `TangentLine` (a Protocol: `tangents()`, `set_tangents`, `tangents_visible`,
   `labels_visible` and their setters, `line_visible`, `current_at`, `spans`, `visible_part`, `volts_at_fraction`,
   `operating_V`) with `DcTangentLine` and `AcTangentLine`, thin objects made from the
-  `LoadLine` by `tangent_lines(line)` (the DC one, plus the AC one when there is an AC load and an operating point). The
+  `LoadLine` by `tangent_lines(line)` (the DC one, plus the AC one when there is an AC load line and an operating point). The
   data stays in the `TangentSet` of `LoadLine` (DC) and of `AcLoadLine` (`points`, `visible`, `labels_visible`; saved with
   the AC line, see `.claude/docs/file_formats.md`). `GridTool` works on `GridTool.target`, `GridTangent` lives in
   `core/grid_tangent.py`. AC `spans(v)`: `v >= 0` and the AC current at `v` is not negative.

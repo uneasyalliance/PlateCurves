@@ -79,7 +79,7 @@ from pcg.core.mode_id import ModeId  # noqa: E402
 from pcg.presentation.visibility_items import Section  # noqa: E402
 from pcg.core.graph_type import GraphType  # noqa: E402
 import pcg.ui.info_icon as info_icon  # noqa: E402
-from pcg.core.ac_load import AcLoadLine  # noqa: E402
+from pcg.core.ac_load_line import AcLoadLine  # noqa: E402
 from pcg.core.signal_level import LevelKind, LevelSide, SignalLevel  # noqa: E402
 from pcg.presentation.distortion_data import LevelBoxes  # noqa: E402
 from pcg.ui.level_dialog import ask_signal_level  # noqa: E402
@@ -735,7 +735,7 @@ def test_popup_notes():
     """A long note wraps (the popup does not get as wide as its text); a short one stays on one line."""
     with fake_ui():
         win = shown_window()
-        long_note = STR.AC_LOAD_NOTE + " " + STR.AC_LOAD_NOTE_NO_LOAD + "\n" + STR.AC_LOAD_NOTE_RK
+        long_note = STR.AC_LOAD_LINE_NOTE + " " + STR.AC_LOAD_LINE_NOTE_NO_LOAD + "\n" + STR.AC_LOAD_LINE_NOTE_RK
         popup, _form = dialogs.new_popup(parent=win, title="t", note=long_note)
         note_widget = popup.findChildren(QLabel)[0]
         limit = dialogs.NOTE_CHARS * note_widget.fontMetrics().averageCharWidth()
@@ -1274,17 +1274,17 @@ def test_ac_load_line():
     with fake_ui() as ui:
         win2 = operating_window(ui)
         line2 = win2.doc.load_line
-        win2.mode._load_lines.remove_ac_load()
-        assert line2.ac_load is None
-        line2.ac_load = AcLoadLine(rl_kohm=line2.ra_kohm)
+        win2.mode._load_lines.remove_ac_load_line()
+        assert line2.ac_load_line is None
+        line2.ac_load_line = AcLoadLine(rl_kohm=line2.ra_kohm)
         win2.update_menus()  # (the AC load line was set directly, not through a command)
         items = load_line_items(win2)
-        assert items[STR.MENU_REMOVE_LINE.format(line=STR.LINE_AC)].isEnabled() and STR.MENU_AC_LOAD not in items
+        assert items[STR.MENU_REMOVE_LINE.format(line=STR.LINE_AC)].isEnabled() and STR.MENU_AC_LOAD_LINE not in items
         assert not items[STR.MENU_OPERATING_REMOVE].isEnabled() and not items[STR.MENU_OPERATING_SELECT].isEnabled()
         win2.mode._load_lines.remove_operating_point()
         win2.mode._load_lines._set_operating_point(100.0)
-        assert line2.ac_load is not None and line2.operating_point_plate_V == 220.0, "locked"
-        win2.mode._load_lines.remove_ac_load()
+        assert line2.ac_load_line is not None and line2.operating_point_plate_V == 220.0, "locked"
+        win2.mode._load_lines.remove_ac_load_line()
         assert load_line_items(win2)[STR.MENU_OPERATING_REMOVE].isEnabled(), "unlocked without the AC load line"
 
 

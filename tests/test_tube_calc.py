@@ -63,7 +63,7 @@ from pcg.core.electrical_limits import DefinedLimit
 # Tangents on the AC load line only (Ra = 20 k, RL = 20 k: Rac = 10 k; the point at 140 V, 8 mA; the AC line's current
 # is 8 - (V - 140) / 10): the same values are found along that line
 from dataclasses import replace  # noqa: E402
-from pcg.core.ac_load import AcLoadLine  # noqa: E402
+from pcg.core.ac_load_line import AcLoadLine  # noqa: E402
 from pcg.core.graph_type import GraphType  # noqa: E402
 from pcg.core.tangent_line import LoadLineKind  # noqa: E402
 
@@ -297,9 +297,9 @@ def test_info_icon_explanations():
 
     only_ac = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
     only_ac.operating_point_plate_V = 140.0
-    only_ac.ac_load = AcLoadLine(rl_kohm=20.0)
+    only_ac.ac_load_line = AcLoadLine(rl_kohm=20.0)
     check(small_signal(only_ac, 140.0) is None, "an AC line without tangents: nothing")
-    only_ac.ac_load.tangents.points = [
+    only_ac.ac_load_line.tangents.points = [
         GridTangent(grid_V=-2.0, plate_V=120.0, slope_mA_per_V=0.1),
         GridTangent(grid_V=-4.0, plate_V=160.0, slope_mA_per_V=0.1)]
     from_ac = small_signal(only_ac, 140.0)
@@ -315,10 +315,10 @@ def test_info_icon_explanations():
                              GridTangent(grid_V=-2.0, plate_V=460 / 3, slope_mA_per_V=0.1)]
     check(small_signal(only_ac, 140.0).source is LoadLineKind.AC, "DC tangents out of order: the AC ones")
     only_ac.tangents.points = []
-    good_ac = list(only_ac.ac_load.tangents.points)
-    only_ac.ac_load.tangents.points = [replace(good_ac[0], grid_V=-4.0), replace(good_ac[1], grid_V=-2.0)]
+    good_ac = list(only_ac.ac_load_line.tangents.points)
+    only_ac.ac_load_line.tangents.points = [replace(good_ac[0], grid_V=-4.0), replace(good_ac[1], grid_V=-2.0)]
     check(small_signal(only_ac, 140.0) is None, "AC tangents out of order too: nothing")
-    only_ac.ac_load.tangents.points = good_ac
+    only_ac.ac_load_line.tangents.points = good_ac
     shown = info_of(Document(axes=cal, load_line=only_ac))
     check(shown[STR.READOUT_INTERPOLATED] == STR.READOUT_INFO_INTERPOLATED.format(line=STR.LINE_AC)
           + STR.READOUT_INFO_INTERPOLATED_AC, "the explanation names the AC line and why")
@@ -343,7 +343,7 @@ def test_constant_current_line_has_no_ra():
     with_load = LoadLine.constant_current(current_mA=8.0)
     with_load.tangents.points = list(flat.tangents.points)
     with_load.operating_point_plate_V = 140.0
-    with_load.ac_load = AcLoadLine(rl_kohm=20.0)
+    with_load.ac_load_line = AcLoadLine(rl_kohm=20.0)
     current_info = info_of(Document(axes=cal, load_line=with_load))
     check(current_info[STR.READOUT_AC_GAIN].startswith(STR.READOUT_INFO_AC_GAIN_CURRENT),
           f"it names RL alone {current_info[STR.READOUT_AC_GAIN]!r}")

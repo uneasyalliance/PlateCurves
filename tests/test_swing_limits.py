@@ -36,7 +36,7 @@ import pcg.ui.tools.load_line_tool as llt
 from pcg.core.aliases import ViewportPoint
 from pcg import strings as STR
 from pcg.calc.swing_limits import Limit, _bounds, dynamic_line, _grid_at, maximum_swing_plate_V, swing_limits
-from pcg.core.ac_load import AcLoadLine, plate_load_kohm, rac_kohm
+from pcg.core.ac_load_line import AcLoadLine, plate_load_kohm, rac_kohm
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.constants import DEFAULT_GRID_CURRENT_V
 from pcg.core.document import Document
@@ -71,8 +71,8 @@ def dc_line(grids, plate_V=None, rk=0.0):
 def ac_line(grids, rl=20.0, bypassed=True, plate_V=150.0):
     """The same line with an AC line through Eb = 150 V, and tangents on it at these grid voltages."""
     line = dc_line([], plate_V=plate_V)
-    line.ac_load = AcLoadLine(rl_kohm=rl, rk_bypassed=bypassed)
-    line.ac_load.tangents.points = [
+    line.ac_load_line = AcLoadLine(rl_kohm=rl, rk_bypassed=bypassed)
+    line.ac_load_line.tangents.points = [
         GridTangent(grid_V=g, plate_V=112.5 - 10 * g, slope_mA_per_V=0.1) for g in grids]
     return line
 
@@ -199,7 +199,7 @@ def test_grid_voltage_along_the_line():
     no_load_dyn = dynamic_line(ac_line([0, -2], rl=None))
     check(no_load_dyn is not None and near(no_load_dyn.end_V, 300.0), "no load: as steep as Ra alone (Eb + Ib Ra = 300 V)")
     dc_with_ac_but_no_ac_tangents = dc_line([0, -2, -4, -6], plate_V=150.0)
-    dc_with_ac_but_no_ac_tangents.ac_load = AcLoadLine(rl_kohm=20.0)
+    dc_with_ac_but_no_ac_tangents.ac_load_line = AcLoadLine(rl_kohm=20.0)
     check(dynamic_line(dc_with_ac_but_no_ac_tangents) is None, "with an AC line only its tangents count")
 
     # ---- the maximum swing: halfway between the ends
@@ -228,9 +228,9 @@ def test_grid_voltage_along_the_line():
           "the large-signal gain is the degenerated gain on a linear tube")
     check(rk_estimate is not None and near(rk_estimate.limit_output_peak_V, rk_values.peak_V), "its output limit is the swing")
     rk_ac_line = LoadLine.resistor(ra_kohm=20.0, b_plus_V=180.0, rk_kohm=2.0)
-    rk_ac_line.ac_load = AcLoadLine(rl_kohm=20.0, rk_bypassed=False)
+    rk_ac_line.ac_load_line = AcLoadLine(rl_kohm=20.0, rk_bypassed=False)
     rk_ac_line.tangents.points = list(rk_line.tangents.points)
-    rk_ac_line.ac_load.tangents.points = [  # (the curves meet the AC line, Rac = 12 k through (125 V, 2.5 mA), here)
+    rk_ac_line.ac_load_line.tangents.points = [  # (the curves meet the AC line, Rac = 12 k through (125 V, 2.5 mA), here)
         GridTangent(grid_V=g, plate_V=(2.5 + 125 / 12 - 2 * g) / (1 / 10 + 1 / 12), slope_mA_per_V=0.1)
         for g in (-3, -4, -5, -6, -7)]
     ac_dyn = dynamic_line(rk_ac_line)
@@ -291,12 +291,12 @@ def test_readout_with_an_ac_line():
     ac_doc = Document(axes=cal, load_line=ac_line([0, -2, -4, -6, -8, -11.25]))
     ac_groups = {h: dict(r) for h, r in graph_data_groups(ac_doc)}
     check(ac_groups[STR.READOUT_HEADING_SWING][STR.READOUT_SWING_DOWN] == "27.5 V", f"AC: {ac_groups}")
-    check(STR.READOUT_AC_PEAK not in ac_groups[STR.READOUT_HEADING_AC_LOAD], "the AC peak swing is replaced")
+    check(STR.READOUT_AC_PEAK not in ac_groups[STR.READOUT_HEADING_AC_LOAD_LINE], "the AC peak swing is replaced")
     check(STR.READOUT_AC_PEAK not in readout_info(ac_doc), "with its explanation")
     no_tangents = Document(axes=cal, load_line=ac_line([]))
     plain_groups = {h: dict(r) for h, r in graph_data_groups(no_tangents)}
     check(STR.READOUT_HEADING_SWING not in plain_groups, "without AC tangents: no swing group")
-    check(STR.READOUT_AC_PEAK in plain_groups[STR.READOUT_HEADING_AC_LOAD], "the AC peak swing stays")
+    check(STR.READOUT_AC_PEAK in plain_groups[STR.READOUT_HEADING_AC_LOAD_LINE], "the AC peak swing stays")
     check(STR.READOUT_AC_PEAK in readout_info(no_tangents), "with its explanation")
     dc_only = ac_line([])
     dc_only.tangents.points = list(dc_line([0, -2, -4, -6]).tangents.points)
@@ -312,7 +312,7 @@ def test_no_load():
     check("rl_kohm" not in no_load.to_dict() and AcLoadLine.from_dict(no_load.to_dict()) == no_load, "not saved, read back")
     check(AcLoadLine.from_dict({"rl_kohm": None}) == no_load and AcLoadLine.from_dict({"rl_kohm": 33.0}).rl_kohm == 33.0, "null")
     nl_doc = Document(axes=cal, load_line=ac_line([], rl=None))
-    nl_rows = {h: dict(r) for h, r in graph_data_groups(nl_doc)}[STR.READOUT_HEADING_AC_LOAD]
+    nl_rows = {h: dict(r) for h, r in graph_data_groups(nl_doc)}[STR.READOUT_HEADING_AC_LOAD_LINE]
     check(nl_rows[STR.READOUT_AC_RL] == STR.READOUT_AC_NO_LOAD and nl_rows[STR.READOUT_AC_RAC] == "20 kΩ", nl_rows)
     check(readout_info(nl_doc)[STR.READOUT_AC_RL] == STR.READOUT_INFO_AC_NO_LOAD, "its explanation")
     check("Ra" in readout_info(nl_doc)[STR.READOUT_AC_RAC].split("\n")[-2], "Rac = Ra")
@@ -343,12 +343,12 @@ def test_saved_in_the_file():
                        load_line=ac_line([], rl=None))
     data = json.loads(json.dumps(with_ac.to_dict(GRAPH_FILE)))
     check("rl_kohm" not in data["load_line"]["ac_load_line"] and validate_document(data, GRAPH_FILE) == [], "no load")
-    check(Document.from_dict(data, GRAPH_FILE, "a").load_line.ac_load.rl_kohm is None, "read back")
+    check(Document.from_dict(data, GRAPH_FILE, "a").load_line.ac_load_line.rl_kohm is None, "read back")
     data["load_line"]["ac_load_line"]["rl_kohm"] = None
     check(validate_document(data, GRAPH_FILE) == [], "a null RL is no load too")
     const_ac = LoadLine.constant_current(current_mA=5.0)
     const_ac.operating_point_plate_V = 100.0
-    const_ac.ac_load = AcLoadLine(rl_kohm=None)
+    const_ac.ac_load_line = AcLoadLine(rl_kohm=None)
     data = json.loads(json.dumps(Document(
         axes=cal, graph_type=GraphType.TRIODE, image_path="x.png", image_sha256="0" * 64,
         load_line=const_ac).to_dict(GRAPH_FILE)))
@@ -361,15 +361,15 @@ def test_ac_dialog():
     with patched(llt, ask_numbers_or_extra=lambda **k: asked.append(k) or NumbersAnswer(numbers=[0.0], used_extra=False, toggled=True)):
         h = make_host(load_line=dc_line([], plate_V=150.0))
         h.mode._set_ac_load_line()
-        check(h.doc.load_line.ac_load == AcLoadLine(rl_kohm=None), "No load ticked: no RL")
-        check(h.status[-1] == STR.AC_LOAD_MSG_SET.format(rac=STR.kilohms(20.0)), "Rac is Ra")
+        check(h.doc.load_line.ac_load_line == AcLoadLine(rl_kohm=None), "No load ticked: no RL")
+        check(h.status[-1] == STR.AC_LOAD_LINE_MSG_SET.format(rac=STR.kilohms(20.0)), "Rac is Ra")
         asked_before = len(asked)
         h.mode._set_ac_load_line()  # one AC load line: nothing is asked while it is there
         check(len(asked) == asked_before, "no second AC load line")
         llt.ask_numbers_or_extra = lambda **k: asked.append(k) or NumbersAnswer(numbers=[33.0], used_extra=False)
-        h.doc.load_line.ac_load = None
+        h.doc.load_line.ac_load_line = None
         h.mode._set_ac_load_line()
-        check(h.doc.load_line.ac_load == AcLoadLine(rl_kohm=33.0), "a load")
+        check(h.doc.load_line.ac_load_line == AcLoadLine(rl_kohm=33.0), "a load")
         const_host = make_host(load_line=LoadLine.constant_current(current_mA=5.0))
         const_host.doc.load_line.operating_point_plate_V = 100.0
         const_host.mode._set_ac_load_line()
@@ -385,9 +385,9 @@ def test_maximum_swing_operating_point():
     mh.mode._set_operating_point_for_maximum_swing()
     check(near(mh.doc.load_line.operating_point_plate_V, (340 / 3 + 300.0) / 2), "the operating point is there")
     check(mh.status[-1].startswith("Operating point set for maximum swing: "), mh.status[-1])
-    mh.doc.load_line.ac_load = AcLoadLine(rl_kohm=20.0)
+    mh.doc.load_line.ac_load_line = AcLoadLine(rl_kohm=20.0)
     check(tool.maximum_swing_V() is None and not offered(mh.mode, STR.MENU_OPERATING_MAX_SWING), "locked by an AC line")
-    mh.doc.load_line.ac_load = None
+    mh.doc.load_line.ac_load_line = None
     check(make_host(load_line=dc_line([-2])).mode._load_lines.maximum_swing_V() is None, "one tangent: none")
     rk_host = make_host(load_line=dc_line([0, -2, -4, -6], rk=2.0))
     check(rk_host.mode._load_lines.maximum_swing_V() is None, "a line with Rk has a calculated point")

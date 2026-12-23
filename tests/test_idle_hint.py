@@ -22,7 +22,7 @@
 No Qt."""
 from helpers import Checks, limits
 from pcg import strings as STR
-from pcg.core.ac_load import AcLoadLine
+from pcg.core.ac_load_line import AcLoadLine
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.document import Document
 from pcg.presentation.idle_hint import idle_hint
@@ -83,25 +83,25 @@ def test_next_step_hints():
     with_ac = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
     with_ac.tangents.points = list(tangents)
     with_ac.operating_point_plate_V = 150.0
-    with_ac.ac_load = AcLoadLine(rl_kohm=2.0)
+    with_ac.ac_load_line = AcLoadLine(rl_kohm=2.0)
     ac_doc = Document(axes=cal, load_line=with_ac)
     check(idle_hint(ac_doc, image_open=True) == STR.HINT_AC_TANGENTS, "an AC load line without tangents")
-    with_ac.ac_load.tangents.points = [
+    with_ac.ac_load_line.tangents.points = [
         GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.2),
         GridTangent(grid_V=-2.0, plate_V=200.0, slope_mA_per_V=0.2)]
     check(idle_hint(ac_doc, image_open=True) == STR.HINT_LOAD_LINE, "with them: back to the usual hint")
-    with_ac.ac_load.tangents.points[1] = GridTangent(grid_V=-0.5, plate_V=200.0, slope_mA_per_V=0.2)
+    with_ac.ac_load_line.tangents.points[1] = GridTangent(grid_V=-0.5, plate_V=200.0, slope_mA_per_V=0.2)
     check(idle_hint(ac_doc, image_open=True) == STR.GRID_UNORDERED.format(lines=STR.LINE_AC), "AC tangents out of order")
     with_ac.tangents.points = [GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.2),
                              GridTangent(grid_V=-0.5, plate_V=200.0, slope_mA_per_V=0.2)]
     check(idle_hint(ac_doc, image_open=True) == STR.GRID_UNORDERED.format(lines=STR.GRID_LINES_BOTH), "both lines")
-    with_ac.ac_load.tangents.points[1] = GridTangent(grid_V=-2.0, plate_V=200.0, slope_mA_per_V=0.2)
+    with_ac.ac_load_line.tangents.points[1] = GridTangent(grid_V=-2.0, plate_V=200.0, slope_mA_per_V=0.2)
     check(idle_hint(ac_doc, image_open=True) == STR.GRID_UNORDERED.format(lines=STR.LINE_DC), "DC tangents out of order")
     with_ac.tangents.points = []
     rk_ac = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0, rk_kohm=0.1)
     rk_ac.tangents.points = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1),
                            GridTangent(grid_V=-6.0, plate_V=260.0, slope_mA_per_V=0.1)]
-    rk_ac.ac_load = AcLoadLine(rl_kohm=2.0)
+    rk_ac.ac_load_line = AcLoadLine(rl_kohm=2.0)
     check(idle_hint(Document(axes=cal, load_line=rk_ac), image_open=True) == STR.HINT_AC_TANGENTS,
           "a line with Rk and an AC line: the tangents are the next step")
 

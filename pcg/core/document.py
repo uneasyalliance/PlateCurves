@@ -87,8 +87,8 @@ class Document:
 
         if self.load_line is not None:
             found.append(self.load_line.label_settings)
-            if self.load_line.ac_load is not None:
-                found.append(self.load_line.ac_load.label_settings)
+            if self.load_line.ac_load_line is not None:
+                found.append(self.load_line.ac_load_line.label_settings)
 
         return found + [label.settings for label in self.free_labels]
 

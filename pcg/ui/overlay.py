@@ -87,8 +87,8 @@ from .style import (
         GAUGE_HALO_COLOR,
         GAUGE_HALO_WIDTH,
         GAUGE_WIDTH,
-        AC_LOAD_COLOR,
-        AC_LOAD_WIDTH,
+        AC_LOAD_LINE_COLOR,
+        AC_LOAD_LINE_WIDTH,
         LIMIT_COLOR,
         GRID_HALO_COLOR,
         GRID_HALO_EXTRA,
@@ -98,7 +98,7 @@ from .style import (
         LIMIT_HALO_EXTRA,
         LIMIT_WIDTH,
         DC_LOAD_COLOR,
-        AC_LOAD_GLOW_COLOR,
+        AC_LOAD_LINE_GLOW_COLOR,
         DC_LOAD_GLOW_COLOR,
         LOAD_LINE_GLOW_WIDTHS,
         LOAD_LINE_WIDTH,
@@ -270,8 +270,8 @@ class OverlayRenderer:
                     self._draw_interpolated_tangent(plate_V=plate_V, labels=labels)
                 if load_line_forced or line.operating_point_visible:
                     self._draw_operating_point(plate_V=plate_V, marking=gauge is not None)
-                if (line.ac_load is not None and hidden_line is not LoadLineKind.AC
-                        and (load_line_forced or line.ac_load.visibility.element_shown())):
+                if (line.ac_load_line is not None and hidden_line is not LoadLineKind.AC
+                        and (load_line_forced or line.ac_load_line.visibility.element_shown())):
                     self._draw_ac_load_line(plate_V)
 
         for free in doc.free_labels:
@@ -537,7 +537,7 @@ class OverlayRenderer:
         rectangle, and its label (with the line's visibility) above its right-hand end."""
         a = self._axes()
         ll = self._doc.load_line
-        assert ll is not None and ll.ac_load is not None
+        assert ll is not None and ll.ac_load_line is not None
         part = ll.ac_visible_part(axes=a, plate_V=plate_V)
         if part is None:
             return
@@ -545,28 +545,28 @@ class OverlayRenderer:
         p1 = qpointf(a.to_image(part.start))
         p2 = qpointf(a.to_image(part.end))
         if self._ac_line_highlighted:
-            self._draw_glow(p1=p1, p2=p2, color=AC_LOAD_GLOW_COLOR)
-        halo_width = AC_LOAD_WIDTH + LIMIT_HALO_EXTRA
+            self._draw_glow(p1=p1, p2=p2, color=AC_LOAD_LINE_GLOW_COLOR)
+        halo_width = AC_LOAD_LINE_WIDTH + LIMIT_HALO_EXTRA
         for color, width, z in (
                 (LIMIT_HALO_COLOR, halo_width, Z_LINE - 0.01),
-                (AC_LOAD_COLOR, AC_LOAD_WIDTH, Z_LINE)):
+                (AC_LOAD_LINE_COLOR, AC_LOAD_LINE_WIDTH, Z_LINE)):
             self._add_clipped(
                     clip=self._plot_clip_polygon(),
                     z=z,
                     make_child=lambda parent: QGraphicsLineItem(QLineF(p1, p2), parent),
                     pen=cosmetic_pen(color=color, width=width))
         rac = ll.ac_rac_kohm()
-        if rac is None or not ll.ac_load.visibility.label_shown():
+        if rac is None or not ll.ac_load_line.visibility.label_shown():
             return
 
         q2 = max((p1.x(), p1.y()), (p2.x(), p2.y()))  # (the right-hand end)
         pad = self._font_px() * 0.3
         self._graph_labels.draw(LabelSpec(
-                text=STR.AC_LOAD_TAG.format(rac=STR.kilohms(rac)),
-                color=AC_LOAD_COLOR,
+                text=STR.AC_LOAD_LINE_TAG.format(rac=STR.kilohms(rac)),
+                color=AC_LOAD_LINE_COLOR,
                 place=lambda br: ImagePoint(x=q2[0] - br.width() - pad, y=q2[1] - pad - br.height()),
                 group=Section.AC,
-                settings=ll.ac_load.label_settings))
+                settings=ll.ac_load_line.label_settings))
 
     def _label_lift(self, d: ImageVector) -> ImageVector:
         """How far the load line label's default place is moved off the line (line direction `d`, rightward): straight
@@ -589,7 +589,7 @@ class OverlayRenderer:
         assert self._image is not None
         a = self._axes()
         length = tangent_length(self._image.height())
-        color = AC_LOAD_COLOR if line.kind is LoadLineKind.AC else DC_LOAD_COLOR
+        color = AC_LOAD_LINE_COLOR if line.kind is LoadLineKind.AC else DC_LOAD_COLOR
         for point in line.tangents() if tangents else []:
             at = a.to_image(DataPoint(x=point.plate_V, y=line.current_at(point.plate_V)))
             self._draw_tangent(

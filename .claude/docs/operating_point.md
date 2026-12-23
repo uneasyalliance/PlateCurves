@@ -108,7 +108,7 @@
   shows the tooltip `Operating point:` / the reading `X V, Y mA` / `Grid: Ec V` (the grid line only when Ec is known:
   interpolated between the tangents, or -Rk*Ib for a line with Rk).
 
-## The AC load line (`pcg/core/ac_load.py`, Qt-free; `LoadLine.ac_load`)
+## The AC load line (`pcg/core/ac_load_line.py`, Qt-free; `LoadLine.ac_load_line`)
 - Capacitor-coupled stages only (no transformer coupling). It needs an operating point (the chosen one, or the
   calculated one of a line with a cathode resistor) and goes through it with the slope -1/Rac; no position is stored.
   Set with "AC load line..." (the load RL in kilohms; for a line with Rk a second button says Rk is not bypassed),
@@ -118,7 +118,7 @@
 - "No load" (a checkbox in the AC load line popup, not for a constant current line): `rl_kohm` is None, Rac = Ra (plus an
   unbypassed Rk), and the RL row reads "none".
 - Stored: `rl_kohm` (None: no load), `rk_bypassed` (default true), `visibility: LabeledElementVisibility` (one item, the line with its label below;
-  `shown`, `label_hidden`, `hidden`) and `label_settings`. Drawn by `OverlayRenderer._draw_ac_load_line` as a solid emerald green line 2 px wide (`style.AC_LOAD_*`) over a pale halo, clipped by
+  `shown`, `label_hidden`, `hidden`) and `label_settings`. Drawn by `OverlayRenderer._draw_ac_load_line` as a solid emerald green line 2 px wide (`style.AC_LOAD_LINE_*`) over a pale halo, clipped by
   `LoadLine.ac_visible_part`. The visibility popup has the group "AC load line" (a peer of "DC load line") with the rows "Line" and
   its label (`KEY_AC_LINE`, `KEY_AC_LABEL`).
 - Readout group "AC Load Line" (`graph_data._ac_rows`): RL, "AC load" (Rac, in the formulas: the combined load the

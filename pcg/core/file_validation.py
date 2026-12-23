@@ -46,7 +46,7 @@ LOAD_LINE_OPTIONAL = (
         "ac_load_line",
         *VISIBLE_FIELDS)
 LOAD_LINE_WHERE = "load_line"
-AC_LOAD_WHERE = STR.FILE_AC_LOAD_LINE
+AC_LOAD_LINE_WHERE = STR.FILE_AC_LOAD_LINE
 GRID_TANGENT_FIELDS = ("grid_V", "plate_V", "slope_mA_per_V")
 PLACEMENT_FIELDS = (
         "dx_px",
@@ -242,7 +242,7 @@ def _labeled_element_problems(label: str, data: JsonDict) -> list[str]:
     return problems + _settings_problems(f"{label} label", data.get("label"))
 
 
-def _ac_load_problems(load_line: JsonDict) -> list[str]:
+def _ac_load_line_problems(load_line: JsonDict) -> list[str]:
     """What is wrong with the optional AC load line: its load, the cathode bypass, how it is shown, and that it has an
     operating point to go through (a line with a cathode resistor calculates its own)."""
     ac = load_line.get("ac_load_line")
@@ -265,12 +265,12 @@ def _ac_load_problems(load_line: JsonDict) -> list[str]:
     if load is None and load_line.get("kind") == "current":
         problems.append(STR.FILE_AC_NO_LOAD_CURRENT)
     if "rk_bypassed" in ac and not isinstance(ac["rk_bypassed"], bool):
-        problems.append(STR.FILE_NOT_TRUE_FALSE.format(label=STR.FILE_AC_LOAD_FIELD.format(key="rk_bypassed")))
+        problems.append(STR.FILE_NOT_TRUE_FALSE.format(label=STR.FILE_AC_LOAD_LINE_FIELD.format(key="rk_bypassed")))
     problems += _labeled_element_problems(label, ac)
     for key in TANGENT_FLAG_KEYS:
         if key in ac and not isinstance(ac[key], bool):
-            problems.append(STR.FILE_NOT_TRUE_FALSE.format(label=STR.FILE_AC_LOAD_FIELD.format(key=key)))
-    problems += _tangent_list_problems(ac, where=AC_LOAD_WHERE)
+            problems.append(STR.FILE_NOT_TRUE_FALSE.format(label=STR.FILE_AC_LOAD_LINE_FIELD.format(key=key)))
+    problems += _tangent_list_problems(ac, where=AC_LOAD_LINE_WHERE)
     if load_line.get("operating_point_plate_V") is None and not _is_number(load_line.get("rk_kohm")):
         problems.append(STR.FILE_AC_NEEDS_OPERATING)
     return problems
@@ -324,7 +324,7 @@ def _load_line_problems(load_line: object) -> list[str]:
     if operating is not None and _is_number(load_line.get("rk_kohm")):
         problems.append(STR.FILE_OPERATING_WITH_RK)
     problems += _grid_tangents_problems(load_line)
-    problems += _ac_load_problems(load_line)
+    problems += _ac_load_line_problems(load_line)
     if not problems and operating is not None:
         if not LoadLine.from_dict(load_line).spans(float(operating)):
             problems.append(STR.FILE_OPERATING_OFF)
@@ -348,18 +348,18 @@ def _ac_tangent_relation_problems(load_line: JsonDict) -> list[str]:
     """The AC load line's tangents (well formed): on the AC line, and in order. (An AC load line without an operating
     point is reported elsewhere.)"""
     line = LoadLine.from_dict(load_line)
-    ac = line.ac_load
+    ac = line.ac_load_line
     if ac is None or line.operating_V() is None:
         return []
 
     problems = []
     on_line = AcTangentLine(line)
     if not all(on_line.spans(tangent.plate_V) for tangent in ac.tangents.points):
-        problems.append(STR.FILE_TANGENT_OFF.format(where=AC_LOAD_WHERE))
+        problems.append(STR.FILE_TANGENT_OFF.format(where=AC_LOAD_LINE_WHERE))
 
     order = plate_order_problem(ac.tangents.points)
     if order is not None:
-        problems.append(STR.FILE_TANGENT_ORDER.format(where=AC_LOAD_WHERE, order=order))
+        problems.append(STR.FILE_TANGENT_ORDER.format(where=AC_LOAD_LINE_WHERE, order=order))
     return problems
 
 

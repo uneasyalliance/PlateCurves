@@ -139,8 +139,8 @@ def _build_tree(doc: Document) -> Group:
         interpolated = [Leaf(key=KEY_GRID_INTERPOLATED, text=STR.VIS_INTERPOLATED, settable=tangents and operating)]
 
     labels_need = (KEY_GRID_TANGENTS,) if pentode else (KEY_GRID_TANGENTS, KEY_GRID_INTERPOLATED)
-    ac = operating and line is not None and line.ac_load is not None  # (and the AC load line goes through it)
-    ac_tangents = ac and line is not None and line.ac_load is not None and bool(line.ac_load.tangents.points)
+    ac = operating and line is not None and line.ac_load_line is not None  # (and the AC load line goes through it)
+    ac_tangents = ac and line is not None and line.ac_load_line is not None and bool(line.ac_load_line.tangents.points)
     limit_items = tuple(leaf for limit in ELECTRICAL_LIMITS for leaf in _limit_leaves(limit=limit, doc=doc))
     return Group(text=STR.VIS_ALL, children=(
             Group(text=STR.AXES_MENU, children=(
@@ -233,12 +233,12 @@ def _read(doc: Document) -> dict[Key, bool]:
                        KEY_GRID_TANGENTS: line.tangents.visible,
                        KEY_GRID_INTERPOLATED: line.interpolated_tangent_visible,
                        KEY_GRID_LABELS: line.tangents.labels_visible})
-        if line.ac_load is not None:
-            visibility = line.ac_load.visibility
+        if line.ac_load_line is not None:
+            visibility = line.ac_load_line.visibility
             states[KEY_AC_LINE] = visibility.element_shown()
             states[KEY_AC_LABEL] = visibility is not LabeledElementVisibility.LABEL_HIDDEN
-            states[KEY_AC_GRID_TANGENTS] = line.ac_load.tangents.visible
-            states[KEY_AC_GRID_LABELS] = line.ac_load.tangents.labels_visible
+            states[KEY_AC_GRID_TANGENTS] = line.ac_load_line.tangents.visible
+            states[KEY_AC_GRID_LABELS] = line.ac_load_line.tangents.labels_visible
     return states
 
 
@@ -323,12 +323,12 @@ class VisibilityModel:
             line.line_visible = s[KEY_LOAD_LINE]
             line.operating_point_visible = s[KEY_LOAD_OPERATING]
             line.label_visible = s[KEY_LOAD_LABEL]
-            if line.ac_load is not None:
+            if line.ac_load_line is not None:
                 visibility = _element_visibility(line=s[KEY_AC_LINE], label=s[KEY_AC_LABEL])
-                line.ac_load = replace(line.ac_load, visibility=visibility)
-                if line.ac_load.tangents.points:
-                    line.ac_load.tangents.visible = s[KEY_AC_GRID_TANGENTS]
-                    line.ac_load.tangents.labels_visible = s[KEY_AC_GRID_LABELS]
+                line.ac_load_line = replace(line.ac_load_line, visibility=visibility)
+                if line.ac_load_line.tangents.points:
+                    line.ac_load_line.tangents.visible = s[KEY_AC_GRID_TANGENTS]
+                    line.ac_load_line.tangents.labels_visible = s[KEY_AC_GRID_LABELS]
             if line.tangents.points:
                 line.tangents.visible = s[KEY_GRID_TANGENTS]
                 line.interpolated_tangent_visible = s[KEY_GRID_INTERPOLATED]

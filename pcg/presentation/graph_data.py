@@ -33,7 +33,7 @@ from ..core.constants import SINE_PEAK_TO_RMS
 from ..core.document import Document
 from ..core.graph_type import GraphType
 from ..core.electrical_limits import ELECTRICAL_LIMITS
-from ..core.ac_load import AcSwing, plate_load_kohm
+from ..core.ac_load_line import AcSwing, plate_load_kohm
 from ..core.load_line_model import LoadLine
 from ..core.tangent_line import LoadLineKind
 from ..calc.distortion import Estimate, estimate, possible
@@ -209,17 +209,17 @@ def _ac_rows(doc: Document, operating_preview: float | None) -> Rows:
     """The AC load line's rows: the load, Rac, where the line ends, the swing bounds, and (when the small-signal values
     can be calculated) the gain with the load. Nothing without an AC load line through an operating point."""
     line = doc.load_line
-    if line is None or line.ac_load is None:
+    if line is None or line.ac_load_line is None:
         return []
 
     values = _ac_swing(line=line, operating_preview=operating_preview)
     if values is None:
         return []
 
-    load = line.ac_load.rl_kohm
+    load = line.ac_load_line.rl_kohm
     rows = [(STR.READOUT_AC_RL, STR.READOUT_AC_NO_LOAD if load is None else _kilohms(load))]
     if line.has_cathode_resistor():
-        rows.append((STR.READOUT_AC_RK, STR.READOUT_YES if line.ac_load.rk_bypassed else STR.READOUT_NO))
+        rows.append((STR.READOUT_AC_RK, STR.READOUT_YES if line.ac_load_line.rk_bypassed else STR.READOUT_NO))
 
     rows += [
             (STR.READOUT_AC_RAC, _kilohms(values.rac_kohm)),
@@ -389,7 +389,8 @@ def graph_data_groups(doc: Document, operating_preview: float | None = None) -> 
                   rows=_operating_rows(doc=doc, operating_preview=operating_preview)),
             Group(heading=STR.READOUT_HEADING_SMALL_SIGNAL,
                   rows=_small_signal_rows(doc=doc, operating_preview=operating_preview)),
-            Group(heading=STR.READOUT_HEADING_AC_LOAD, rows=_ac_rows(doc=doc, operating_preview=operating_preview)),
+            Group(heading=STR.READOUT_HEADING_AC_LOAD_LINE,
+                  rows=_ac_rows(doc=doc, operating_preview=operating_preview)),
             Group(heading=STR.READOUT_HEADING_SWING, rows=_swing_rows(doc=doc, operating_preview=operating_preview)),
             Group(heading=STR.READOUT_HEADING_DISTORTION,
                   rows=_distortion_rows(doc=doc, operating_preview=operating_preview))]
@@ -552,7 +553,7 @@ def _small_signal_info(values: SmallSignal) -> Info:
 def _ac_info(line: LoadLine, plate_V: float, graph_type: GraphType, with_peak: bool) -> Info:
     """The explanations of the AC load line's rows (empty without an AC load line through the operating point); the
     peak swing's only `with_peak`."""
-    ac = line.ac_load
+    ac = line.ac_load_line
     values = line.ac_swing(plate_V=plate_V)
     if ac is None or values is None:
         return {}

@@ -25,7 +25,7 @@ import math
 from dataclasses import dataclass, field
 
 from .. import strings as STR
-from .ac_load import AcLoadLine, AcSwing, rac_kohm, swing
+from .ac_load_line import AcLoadLine, AcSwing, rac_kohm, swing
 from .aliases import DataPoint, JsonDict, Segment
 from .axis_calibration import AxisCalibration
 from .display import LabelSettings
@@ -81,8 +81,8 @@ class LoadLine:
     line_visible: bool = True  # the line itself
     operating_point_visible: bool = True  # the operating point's dot, and the band where it will be
     interpolated_tangent_visible: bool = True  # the tangent interpolated through the operating point
-    # The AC load (None: no AC load line). It goes through the operating point, so it is removed with it.
-    ac_load: AcLoadLine | None = None
+    # The AC load line (None: there is none). It goes through the operating point, so it is removed with it.
+    ac_load_line: AcLoadLine | None = None
 
     @classmethod
     def resistor(cls, ra_kohm: float, b_plus_V: float, rk_kohm: float = 0.0) -> LoadLine:
@@ -111,7 +111,7 @@ class LoadLine:
     def operating_locked(self) -> bool:
         """True while an AC load line goes through the operating point: the point can't be moved, replaced or
         removed then (remove the AC load line first)."""
-        return self.ac_load is not None
+        return self.ac_load_line is not None
 
     def dc_tangents_locked(self) -> bool:
         """True while the DC line's grid tangents can't be changed: with a cathode resistor they give the operating
@@ -146,7 +146,7 @@ class LoadLine:
         if not self.has_cathode_resistor():  # (with one the point is calculated: nothing to save)
             data["operating_point_plate_V"] = self.operating_point_plate_V
         data.update(self.tangents.to_dict())
-        data["ac_load_line"] = None if self.ac_load is None else self.ac_load.to_dict()
+        data["ac_load_line"] = None if self.ac_load_line is None else self.ac_load_line.to_dict()
         for name in VISIBLE_FIELDS:
             if not getattr(self, name):
                 data[name] = False
@@ -176,23 +176,23 @@ class LoadLine:
             setattr(line, name, bool(data.get(name, True)))
 
         ac = data.get("ac_load_line")
-        line.ac_load = None if ac is None else AcLoadLine.from_dict(ac)
+        line.ac_load_line = None if ac is None else AcLoadLine.from_dict(ac)
         return line
 
-    # ---- the AC load line (through the operating point, see ac_load.py)
+    # ---- the AC load line (through the operating point, see ac_load_line.py)
     def ac_rac_kohm(self) -> float | None:
-        """The AC resistance of the plate circuit (None if there is no AC load)."""
-        if self.ac_load is None:
+        """The AC resistance of the plate circuit (None if there is no AC load line)."""
+        if self.ac_load_line is None:
             return None
 
         return rac_kohm(
                 ra_kohm=None if self.is_constant_current() else self.ra_kohm,
                 rk_kohm=self.rk_kohm,
-                ac=self.ac_load)
+                ac=self.ac_load_line)
 
     def ac_current_at(self, plate_V: float) -> float | None:
-        """The plate current (mA) of the AC load line at this plate voltage (None without an AC load or operating
-        point)."""
+        """The plate current (mA) of the AC load line at this plate voltage (None without an AC load line or
+        operating point)."""
         rac = self.ac_rac_kohm()
         oper_plate_V = self.operating_V()
         if rac is None or oper_plate_V is None:
@@ -202,7 +202,7 @@ class LoadLine:
 
     def _ac_data_ends(self, axes: AxisCalibration, plate_V: float | None = None) -> Segment[DataPoint] | None:
         """Endpoints (volts, mA) of the AC load line across the whole plot, before it is clipped (None unless there is
-        an AC load and an operating point; `plate_V` is a plate voltage to use instead of the operating point's)."""
+        an AC load line and an operating point; `plate_V` is a plate voltage to use instead of the operating point's)."""
         rac = self.ac_rac_kohm()
         plate_V = self.operating_V() if plate_V is None else plate_V
         if rac is None or plate_V is None:
@@ -223,18 +223,18 @@ class LoadLine:
         return _clipped_to_plot(segment=ends, axes=axes)  # RI#8
 
     def ac_swing(self, plate_V: float | None = None) -> AcSwing | None:
-        """The swing numbers of the AC load line at the operating point (None if there is no AC load or point)."""
+        """The swing numbers of the AC load line at the operating point (None if there is no AC load line or point)."""
         rac = self.ac_rac_kohm()
         plate_V = self.operating_V() if plate_V is None else plate_V
         if rac is None or plate_V is None:
             return None
 
-        assert self.ac_load is not None
+        assert self.ac_load_line is not None
         return swing(
                 plate_V=plate_V,
                 plate_mA=self.current_at(plate_V),
                 rac=rac,
-                rk_kohm=0.0 if self.ac_load.rk_bypassed else self.rk_kohm)
+                rk_kohm=0.0 if self.ac_load_line.rk_bypassed else self.rk_kohm)
 
     def data_ends(self, axes: AxisCalibration) -> Segment[DataPoint]:
         """Endpoints (volts, mA) of the line, before it is clipped to the plot: a resistor line runs
