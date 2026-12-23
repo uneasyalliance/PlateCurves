@@ -50,7 +50,6 @@ WARNING_DARK_MODE_COLOR =   QColor(255, 120, 120)  # RI#38: light red, for warni
 HINT_COLOR =                QColor(128, 128, 128)  # gray: the range hints beside a popup's boxes
 
 LIMIT_WIDTH = 1.5  # screen pixels
-AC_LOAD_LINE_WIDTH = 2  # screen pixels: as wide as the DC load line (LOAD_LINE_WIDTH)
 LIMIT_HALO_EXTRA = 2.0  # screen pixels: how much wider the halo is than the line
 GRID_HALO_EXTRA = 2.0  # screen pixels: how much wider than the tangent's line the layer under it is
 GRID_LABEL_HALO_WIDTH = 3.0  # screen pixels: the thickness of the outline behind a grid voltage label's digits
@@ -60,7 +59,7 @@ LABEL_SIZE_SCALE = 1.0  # the size setting for all labels: 1.0 is the usual size
 LABEL_SIZE_LEAST = 10  # image pixels: the least text height of a label, so that it can still be read
 LABEL_BORDER_FRACTION = 1 / 15  # its width, as a fraction of the label's text height (so it scales like the text)
 LABEL_BORDER_LEAST = 1.0  # image pixels: its least width
-LOAD_LINE_WIDTH = 2  # screen pixels
+LOAD_LINE_WIDTH = 2  # screen pixels: the DC and AC load lines
 # While the pointer is on the load line, a soft glow of the same blue shows around it: stacked translucent
 # lines, the widest first. It reaches LOAD_LINE_GLOW_REACH screen pixels beyond each edge of the line.
 LOAD_LINE_GLOW_REACH = 2 * LOAD_LINE_WIDTH

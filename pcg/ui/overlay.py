@@ -88,7 +88,6 @@ from .style import (
         GAUGE_HALO_WIDTH,
         GAUGE_WIDTH,
         AC_LOAD_LINE_COLOR,
-        AC_LOAD_LINE_WIDTH,
         LIMIT_COLOR,
         GRID_HALO_COLOR,
         GRID_HALO_EXTRA,
@@ -546,10 +545,10 @@ class OverlayRenderer:
         p2 = qpointf(a.to_image(part.end))
         if self._ac_line_highlighted:
             self._draw_glow(p1=p1, p2=p2, color=AC_LOAD_LINE_GLOW_COLOR)
-        halo_width = AC_LOAD_LINE_WIDTH + LIMIT_HALO_EXTRA
+        halo_width = LOAD_LINE_WIDTH + LIMIT_HALO_EXTRA
         for color, width, z in (
                 (LIMIT_HALO_COLOR, halo_width, Z_LINE - 0.01),
-                (AC_LOAD_LINE_COLOR, AC_LOAD_LINE_WIDTH, Z_LINE)):
+                (AC_LOAD_LINE_COLOR, LOAD_LINE_WIDTH, Z_LINE)):
             self._add_clipped(
                     clip=self._plot_clip_polygon(),
                     z=z,
