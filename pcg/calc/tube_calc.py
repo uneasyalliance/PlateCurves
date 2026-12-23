@@ -68,6 +68,7 @@ from .swing_limits import ac_current, signal_rk_kohm
 class SmallSignal:
     """The values at an operating point; None where they can't be calculated (a slope that is not positive)."""
 
+    # TODO would it be cleaner to have an array of 2 structs rather than all these _first, _second names?
     plate_V: float  # the operating point
     grid_V_first: float  # the grid voltages of the two curves the point is between: the higher one first
     grid_V_second: float
@@ -166,6 +167,7 @@ def small_signal(line: LoadLine, plate_V: float, graph_type: GraphType = GraphTy
     if pair is None:
         return None
 
+    # TODO eliminate temporaries if only used once
     first, second = pair
     t = (plate_V - first.plate_V) / (second.plate_V - first.plate_V)
     grid_bias = first.grid_V + t * (second.grid_V - first.grid_V)
