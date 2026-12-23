@@ -133,6 +133,7 @@ def dynamic_line(line: LoadLine | None) -> DynamicLine | None:
         tangents = line.calculable_tangents()
         end_V = None if line.is_constant_current() else line.b_plus_V
         current_at = line.current_at
+
     if len(tangents) < MIN_TANGENTS:
         return None
 
@@ -172,6 +173,7 @@ def _plate_V_at_grid(dynamic: DynamicLine, grid_V: float) -> float:
 
 def _bounds(dynamic: DynamicLine, onset_V: float) -> Bounds:
     """Where the swing ends on each side; `onset_V` is the grid voltage where grid current starts."""
+
     first, last = dynamic.tangents[0], dynamic.tangents[-1]
     if first.grid_V < onset_V:  # (even the first tangent is past the onset: the tangents end before it)
         down_V, down_limit = first.plate_V, Limit.TANGENTS
@@ -179,12 +181,17 @@ def _bounds(dynamic: DynamicLine, onset_V: float) -> Bounds:
         down_V, down_limit = last.plate_V, Limit.GRID_CURRENT
     else:
         down_V, down_limit = _plate_V_at_grid(dynamic, onset_V), Limit.GRID_CURRENT
+
     end_V = dynamic.end_V
     if end_V is not None and dynamic.current_at(last.plate_V) <= CUTOFF_REACHED_FRACTION * dynamic.current_at(0.0):
         up_V, up_limit = max(end_V, last.plate_V), Limit.CUTOFF
     else:
         up_V, up_limit = last.plate_V, Limit.TANGENTS
-    return Bounds(down_V=down_V, down_limit=down_limit, up_V=up_V, up_limit=up_limit)
+
+    return Bounds(down_V=down_V,
+                  down_limit=down_limit,
+                  up_V=up_V,
+                  up_limit=up_limit)
 
 
 def input_at(dynamic: DynamicLine, plate_V: float) -> float:
@@ -206,6 +213,7 @@ def swing_limits(dynamic: DynamicLine, plate_V: float, onset_V: float) -> SwingL
     if not first.plate_V <= plate_V <= last.plate_V:
         return None
 
+    # TODO: remove these temporaries if only used once
     ends = _bounds(dynamic, onset_V)
     output = output_at(dynamic, plate_V)
     up_end = output_at(dynamic, ends.up_V)
