@@ -27,7 +27,8 @@ as plain tuples, points of different frames compare equal, so a mix would otherw
   line) has a type for the frames that use them: `ImageVector` (the axes' `Directions`, a grid tangent's
   `tangent_direction`, a label's `LabelSettings.offset`, `LabelDrag._shift`) and `ViewportVector` (the load line's
   direction on the screen). Both have `scaled(factor)` and `length`; a position has `moved(vector, factor)` and
-  `vector_to(other)`, and no operators are overloaded (they would change the tuple's own `+` and `*`). `FrameVector`
+  `vector_to(other)`, both vectors have `dot_product`, `ImageVector` also has `plus` and `angle_deg`, a `Segment` has
+  `middle`, and no operators are overloaded (they would change the tuple's own `+` and `*`). `FrameVector`
   is a type variable over the two, for `perpendicular`. The stored `dx_px` / `dy_px` of a label stay as they are in
   the files (`LabelSettings` holds them as the vector `offset`).
 - A size is not a position or a vector, and has its own type: `ViewportSize(width, height)` (`GraphView.viewport_extent()`, screen

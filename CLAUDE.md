@@ -8,7 +8,7 @@ calibrates its axes (X = "Plate Volts", Y = "Plate milliamps"), overlays
 electrical limits, draws a DC load line (resistor-loaded or constant-current),
 and saves templates (`.pcg_tmpl`) and load line graphs (`.pcg`).
 
-Run: `pip install PySide6` then `python plate_curve_grapher.py`. The user runs it from source on
+Run: `pip install PySide6` then `python plate_curve_grapher.py`. The user runs it from source on macOS.
 
 ## Interaction protocol
 How to read the user's messages:
@@ -27,7 +27,7 @@ How to read the user's messages:
 ## Working agreement
 - **Do not invent requirements.** If something is ambiguous, ask first. Make only the change
   requested; list other ideas instead of doing them.
-- Prefer changes that reduce complexity. Do not do refactors that were not asked for.
+- Prefer changes that reduce complexity.
 - Keep `VERSION = "0.1"`; it is unreleased and unstable. Do not bump it and do not add version
   checks to file loading. File data needs no backwards compatibility before the first release.
 - Never use the middle mouse button for anything.
@@ -53,9 +53,8 @@ How to read the user's messages:
   and `Row(node, depth)`.
 - **Layout rules** (production code only; not applied to `tests/`, `tests_qt/`, `qt_stubs.py`). There is **no
   formatter: never run `ruff format`** (it cannot do these rules); lay code out by hand and check with `ruff check`.
-  - Soft line length limit of 120 characters. 
-    (E501 is off in `ruff.toml`, `line-length = 120` stays for reference): break code at 120, but a
-    comment or a message may run over. Find code lines over 120 with `grep -rnE '^.{121,}' pcg` and judge each.
+  - The line length limit of 120 characters is soft (E501 is off in `ruff.toml`): break code there, but a comment or a
+    message may run over. Find code lines over it with `grep -rnE '^.{121,}' pcg` and judge each.
   - When a bracketed list (argument list, list, dict, tuple) is broken over several lines, the closing bracket goes at
     the end of the last line, never alone on its own line. No trailing comma before a closing bracket, except in a
     one-element tuple like `(Dummy,)`.
@@ -100,26 +99,19 @@ How to read the user's messages:
     (another chain, a plain `if`, a loop, `try`, `return`, an ordinary statement), unless it is the last statement of
     its block. A chain next to another chain, a plain `if`, or a `for`/`while`/`try` has a blank line between them.
     Chains nested inside a branch of another `if` need no blank line before or after (the nesting sets them off).
-    Consecutive plain `if`s (no elif/else) need none, unless the first ends in `return`/`raise`.
     The blank-line rules are applied to `pcg/`; existing test scripts are not reformatted for them.
   - Nested definitions come first: a function or class defined inside a function is placed right after the docstring,
     before any other statement (never inside an `if` or loop); a class defined inside a class is placed before the
     other members. Each nested definition has a blank line before it, even directly after the docstring. Variables
     the nested functions use are declared after them (they are looked up when the function
     is called). `tests/test_nested_first.py` checks this on `pcg/`.
-- **Type hints** on every function in `pcg/` (parameters and return, `-> None` included; `mypy.ini` enforces it), in the `X |
-  None` style (not `Optional`; ruff `UP007` / `UP045` enforce it). Shared shapes are in `pcg/core/aliases.py`: the aliases
-  `Anchor`, `JsonDict`, the size types `ViewportSize`, `ImageSize` and `GlobalSize` (width and height, not a position or a
-  vector), the position types `ImagePoint`, `ViewportPoint`, `DataPoint`, `AxisFramePoint`, `GlobalPoint` (the coordinate frames,
-  see `.claude/docs/architecture.md`: a position is always one of them, and a function takes and returns the frame it works in, so
-  mypy refuses a mix-up), the vectors `ImageVector` and `ViewportVector` (a displacement or a direction in that frame:
-  `point.moved(vector, factor)`, `a.vector_to(b)`, `v.dot_product(w)`, `v.plus(w)` for two `ImageVector`s), and the `NamedTuple`s
-  `Rect` and `Segment` (both generic over the frame: `Rect[ImagePoint]`, `Segment[ImagePoint]`; a `Rect` is two corners, with
-  `left` / `top` / `right` / `bottom` as properties; a `Segment` has `middle`), `Directions`. A group of values that travels
-  together (a popup's answer, a loaded file, a table row's labels) is a `NamedTuple` defined next to the code that makes it, not a
-  bare tuple. Qt-facing modules use `from __future__ import annotations` and import `MainWindow` / `GraphView` only under
-  `TYPE_CHECKING`. An attribute that starts as `None` is declared (`self.step: int | None = None`); where code relies on a value
-  being set, use a local `assert x is not None` rather than a cast.
+- **Type hints** on every function in `pcg/` (parameters and return, `-> None` included; `mypy.ini` enforces it), in the
+  `X | None` style. A position, vector or size has a frame type from `pcg/core/aliases.py`, never a bare tuple, and a
+  function takes and returns the frame it works in (`.claude/docs/architecture.md`). A group of values that travels
+  together is a `NamedTuple` defined next to the code that makes it. Qt-facing modules use
+  `from __future__ import annotations` and import `MainWindow` / `GraphView` only under `TYPE_CHECKING`. An attribute
+  that starts as `None` is declared (`self.step: int | None = None`); where code relies on a value being set, use a local
+  `assert x is not None` rather than a cast.
 - **Comments on parameters:** a parameter whose meaning, unit or coordinate space is not clear from its name and type
   gets a short trailing comment when the parameter list is one-per-line, else a note in the docstring. A positional
   argument or magic number in a call whose meaning is not implied by the function name gets a comment on the line(s)
@@ -129,32 +121,10 @@ How to read the user's messages:
   (`U_TIMES`, `U_MU`, `U_ARROW_LEFT`, ...) in the "Unicode characters" section at the start of `pcg/strings/general.py` (any
   character) or `pcg/strings/domain.py` (the electronics ones), used from `STR` like any wording (`tests/test_unicode.py`
   checks this).
-- **Terms** (`pcg/strings/terms.py`, `.claude/docs/terms.md`): the word anode / plate, the device name tube / valve and the symbols
-  that people write differently (Eb, Ib, rp, Ra, Rac, B+, Ec, gm, mu) are settable roles, chosen by `config/terms.conf`
-  (`name = choice  # comment`), independent of language. The symbols nobody chooses (Rk, RL, Zout: `FIXED`) are tokens
-  too, but not settable. In `domain.py` a text never writes "plate", "tube" or one of these symbols as it is: use the
-  tokens `{anode}`, `{Anode}`, `{a_anode}`, `{device_name}`, `{Device_name}`, `{a_device_name}` and `{sym_<role>}`
-  (`{sym_anode_V}`, `{sym_anode_I}`, `{sym_internal_R}`, `{sym_external_R}`, `{sym_external_ac_R}`, `{sym_supply_V}`,
-  `{sym_grid_V}`, `{sym_gm}`, `{sym_mu}`, and the fixed `{sym_cathode_R}`, `{sym_load_R}`, `{sym_output_Z}`; doubled
-  braces in an f-string). The product and file kind names (Plate Curve Grapher...) are the exception.
-  `tests/test_terms.py` sets every role to a marker and fails on any left-over default word or symbol. Identifiers,
-  comments, docstrings and `.claude/docs/` keep "plate"; saved files hold no term (their keys are the code names). The tests run
-  with PCG_TERMS_FILE="" (set in `tests/helpers.py` and `tests/run_all.py`), so a user's terms file never changes them.
-- **No hard-coded user-facing text in `pcg/`**: it lives in `pcg/strings/` and is used as `from pcg import strings as STR`, then
-  `STR.NAME` (or `STR.function(...)`). `STR` is the one capitalized module name, on purpose: it can't be shadowed by a
-  local or parameter called `text`, and it stands out as the lookup of constants. `general.py` = wording with no term of the application's subject ("template" and
-  "graph" count as general: they mean the kind of document); `domain.py` = any phrase with a domain term in it;
-  `help.py` = the Help tables. Groups inside a module are labeled with comments (a topic of its own gets its own group: the AC load line, the visibility popup, the data readout, ...). The generic nouns and dialog titles of the file types are `NOUN_` / `DIALOG_` / `FILTER_` names in `general.py`; `KIND_` names (the application's file types, with their extensions) are in `domain.py`. Phrases are
-  whole strings with {named} fields filled by `.format(name=...)`, never glued fragments; functions that build wording
-  (plurals, the limit commands) live in the same module as their strings. A name is unique across the modules, so it
-  carries a group prefix in capitals, and an abbreviation or unit symbol in a name keeps the capitalization it is written
-  with (`READOUT_rp`, `READOUT_Ec`, `UNIT_mA_PER_V`); the same text is never defined twice (`tests/test_strings.py` checks both, and that every
-  name is used). No alias constants for wording (use `STR.NAME` directly, in the code and in tests). Tests compare
-  against `STR.NAME` for a plain message and `STR.TEMPLATE.format(...)` with the expected values for a template; a
-  literal string stays only where the assembly logic itself is tested (plurals, capitals, `background_name`). `tests/test_no_literal_text.py` finds wording left in the code (a literal passed straight to a message
-  box, menu, label, status line or popup); it also lists every other literal, so a
-  new one fails unless it is added on purpose to its list of exceptions (the file's own keys, shortcuts,
-  file formats, style sheets, settings names; Enum member values are skipped).
+- **Terms** (`.claude/docs/terms.md`): in `pcg/strings/domain.py` never write "plate", "tube" or a symbol such as Eb or
+  rp as it is; use the tokens (`{anode}`, `{sym_anode_V}`, ...). Identifiers, comments and docstrings keep "plate".
+- **No hard-coded user-facing text in `pcg/`**: it lives in `pcg/strings/` and is used as `STR.NAME`
+  (`.claude/docs/strings.md` has the rules for the modules and names, and for tests of wording).
 - Status messages only for file operations and changes to the graph's data; display changes (show / hide, label text,
   place, background, font) call `host.commit()` with no message.
 - A constant used by one module is defined in that module (e.g. `NEAR_LINE_PIXELS` in `load_line_tool`,
@@ -164,49 +134,17 @@ How to read the user's messages:
   helpers that write a number with its unit (`STR.volts(200)`, `milliamps`, `watts`, `kilohms`) are in
   `pcg/strings/domain.py`; no other text or code writes a unit (`tests/test_strings.py` and the scan test check this).
 
-## Structure (top to bottom)
-`plate_curve_grapher.py` -> `pcg.ui.app.main()`. The code is in five packages under `pcg/` (and the wording in `pcg/strings/`):
-- `pcg/core/`: the data and its rules (document, axes, load line, limits, labels, file kinds and validation, shortcuts as
-  plain data, ...). No Qt; imports only `core`.
-- `pcg/calc/`: the calculations (tube values) and the geometry of the drawn things. No Qt; imports `core` and `calc` only.
-- `pcg/presentation/`: what the screen shows, as plain data and text: the readout's rows (`graph_data`), the visibility
-  model (`visibility_items`), the help rows (`help_text`), the idle hint (`idle_hint`), the Window menu's item texts
-  (`window_names`). No Qt; imports `core`, `calc` and `presentation` only.
-- `pcg/ui/`: everything that uses Qt (windows, menus, popups, overlay, side panel, files with images).
-- `pcg/ui/tools/`: the modes and the tools that act on the graph (axis, grid tangents, load line, visibility, label and
-  operating point drags). They use `ui` and `ui` uses them.
-`tests/test_layers.py` enforces the direction (`core` -> nothing, `calc` -> `core`, `presentation` -> `core` and `calc`, nothing in
-`core`, `calc` or `presentation` loads Qt, and no module sits directly in `pcg/`). New modules go in one of these. Modules in `pcg/`:
-- Qt-free (tested without PySide6): `constants`, `version` (`VERSION`, the one place the program version is set; the About text and saved files use it), `mode_id` (ModeId enum: EMPTY, GRAPH), `idle_hint` (the hint for what to do next), `activity` (`Activity`, `AllowedOperations`, `allowed_operations`: what may be done now; `data_paths` (the default data folders and the short form of paths in files), `filekinds` (FileKind table,
-  `kind_for_path`), `axis_calibration` (`axis_directions`, `AxisCalibration` with `with_origin_at` /
-  `with_x_end_at` / `with_y_end_at`, `nearest_axis_point`, `axes_acceptable`), `electrical_limits` (the
-  `ELECTRICAL_LIMITS` table: max power, voltage, current), `free_label` (the user's own labels), `visibility_items` (the visibility panel's tree, rows and states, Qt-free), `visibility_popup` (its checkboxes in a popup over the side panel) and `visibility_tool` (the session: live apply, OK / Cancel), `hold_drag` (`HoldDrag`: the press-and-hold steps the two drags share), `label_drag` (press-and-hold label moving), `operating_drag` (press-and-hold dragging of the operating point's dot), `grid_rules`
-  (rules for the grid tangents), `grid_geometry` (tick and label directions), `gauge_geometry` (the tangent gauge:
-  angles, slopes in data units, the `Gauge` that is drawn, `StepKind`: slide or turn), `graph_data` (`graph_data_groups`: the groups of the data readout in the
-  side panel; `readout_info`: the explanations behind the info icons), `tube_calc` (the small-signal values; no rp, mu or Zout for a pentode graph), `swing_limits` (the swing limits of the dynamic load line, `.claude/docs/swing_limits.md`), `distortion` (the distortion estimate, `.claude/docs/distortion.md`), `ac_load_line` (`AcLoadLine`, the AC load line: RL, Rac, swing), `graph_type` (`GraphType`: triode / pentode plate curves, chosen at import), `operating_params` (plate voltage from Rk, Ib or Ec), `limit_geometry` (where the
-  limits are; which one is under the pointer), `display` (`LabeledElementVisibility`, `Background`, `LabelSettings`), `load_line_model` (`LoadLine`, with an optional cathode resistor `rk_kohm`; `operating_V()` is the operating point's plate voltage, chosen or, with Rk, calculated by `operating_params`, which is why `grid_rules` and `operating_params` import `LoadLine` only for type checking: the DC load line and its calculations, all in terms of the plate
-  voltage along the line; `grid_tangent` (`GridTangent`: `grid_V`, `plate_V`, `slope_mA_per_V`), `tangent_set` (`TangentSet`: the tangents of one load line, DC or AC, and whether they and their labels are shown), `line_with_tangents` (`LineWithTangents`, the interface of the line tangents are marked on, with `DcLineWithTangents` and `AcLineWithTangents`; `lines_with_tangents(line)`, `line_with_tangents(line, kind)`: the lines that can have tangents), `document` (`Document`,
-  `file_sha256`), `file_validation` (`validate_document`), `geometry` (ticks, `clip_segment`,
-  `point_segment_distance`, `segment_fraction`, `popup_position`, `blend_view`, `anchored_center`,
-  `default_window_size`).
-- Wording: the package `STR` (`general`, `domain`, `help`; imports no Qt).
-- Type aliases: `aliases`.
-- Qt helpers: `style` (colors, `cosmetic_pen`, the `Z_*` stacking order of scene items, `dark_mode(widget)` and
-  `warning_style(widget)`: the warning red for the system's background), `shortcuts` (`SC_*`),
-  `help_text` (`HelpRow`, `HelpHeading`: the help popups' rows), `dialogs` (`NumberField(label, text, optional)`: an empty optional box counts as 0; `ask_numbers` (with an optional `note`), `ask_optional_numbers`, `ask_one_of`, `ask_choice` (radio buttons, none chosen at first, with an optional number box for one option: the graph type and a pentode's screen grid voltage at import), and their shared pieces `new_popup` (its note wraps when a line is wider than `NOTE_CHARS` = 60 characters: `_note_label`), `add_footer`, `number_in`, `_accepted_number`, `_number_boxes` (a `NumberBox` is a field with its text edit; `ask_one_of` has `OneOfBox`; `LinkedBoxesState` is which box is being edited in it and in the level popup); `ask_anyway`, `_place_popup`, `show_help_table`), `info_icon` (`InfoIcon`, `InfoPopup`: the readout's info icons), `qt_points` (`qpointf`, `image_point_of`, `viewport_point_of`, `image_rect_of`, `global_point_of`, `global_rect_of`, `qpoint_of`, `image_size_of`: Qt's points and rectangles from the frame types and back), `graph_view` (`GraphView`,
-  input handling, zoom limits), `view_animation` (`ViewAnimator`: the automatic zoom / pan), `recent`
-  (`RecentFiles`), `files` (reading/writing images, templates, graphs, with message boxes parented on `parent`).
-- Parts of the window: `overlay` (`OverlayRenderer`: axes, electrical limits, load line drawing), `graph_labels`
-  (`GraphLabels`: the labels the user can change: drawing them, finding the one under the pointer, their commands and menu
-  entries; `LabelSpec`), `menu_entry` (`MenuEntry`, one menu item as plain data),
-  `axis_tool` (everything about axis points: `AxisTool` is the facade the window uses and owns Edit and the hover
-  circle; `DefineAxesTool` and `AxisPointTool` are the two picking tools, one active at a time; `GuideItems` owns the
-  markers and guide lines in the scene), `load_line_tool` (`LoadLineTool`: draw / clear the DC load line, `near` =
-  pointer on the line, choose / remove the operating point), `grid_tool` (`GridTool`, and its sessions `MarkingSession`, `AddingSession`, `AdjustingSession`, each with its own flow: marking, adjusting, adding, editing a grid voltage and
-  removing grid tangents), `grid_panel` (the control panel shown during those sessions: one per window, made at the first session by `MainWindow.grid_panel`, bound by each `GridTool`), `menus` (`AppMenus`: menu bar
-  per mode, recent files menu), `modes` (what the program does in each mode, below).
-- `main_window` (`MainWindow`: wires the parts, title, save/open, window; forwards everything that
-  depends on the mode to `self.mode`).
+## Structure
+`plate_curve_grapher.py` -> `pcg.ui.app.main()`. The code is in five packages under `pcg/` (and the wording in
+`pcg/strings/`); each module's docstring says what it holds:
+- `pcg/core/`: the data and its rules. No Qt; imports only `core`.
+- `pcg/calc/`: the calculations and the geometry of the drawn things. No Qt; imports `core` and `calc` only.
+- `pcg/presentation/`: what the screen shows, as plain data and text. No Qt; imports `core`, `calc` and `presentation` only.
+- `pcg/ui/`: everything that uses Qt. `main_window` (`MainWindow`) wires the parts and forwards everything that depends on
+  the mode to `self.mode`.
+- `pcg/ui/tools/`: the modes and the tools that act on the graph. They use `ui` and `ui` uses them.
+
+`tests/test_layers.py` enforces the direction, and that no module sits directly in `pcg/`.
 
 Modes (`modes.py`): `EmptyMode` (no file open) is the base (answers "no" / does nothing); `GraphMode` (a graph is open)
 has everything else: define / edit axes with the hover circle, the electrical limits commands, the load line, grid
@@ -219,13 +157,8 @@ while a tool is busy nothing else starts, and the axis points are locked while g
 wording is "grid voltage tangent(s)"; code, file keys and `STR.GRID_*` names keep "grid tangent".
 The window creates the mode in `_set_mode` (`mode_for`), calls `leave()` on the old one, and `MainWindow._mode_id` is
 just `mode.mode_id`. `GraphMode` owns the tools `_axis_tool` (an `AxisTool`), `_load_lines` (a `LoadLineTool`) and
-`_grid_tool` (a `GridTool`). A mode's methods: `can_save_as`, `document_modified`, `on_click`, `on_drag`,
-`pointer_exited_viewport`, `axes_forced`, `handle_escape`, `handle_enter(finish=)`, `hover` (returns the tooltip text),
-`context_menu_entries` (list of (text, slot), None = separator), the commands, `start_load_line` (False without
-axes), `reset()` (drop a picking in progress; the window calls it before
-clearing the scene), `menu_state()` (a `MenuState`: which top-level menus are on the menu bar, busy, close),
-`graph_menu_entries()` and `load_line_menu_entries()` (the items of those two menus, `MenuEntry` lists, which call the
-mode's methods); `AppMenus.update` only applies them. Outside `modes.py` nothing compares modes.
+`_grid_tool` (a `GridTool`). `AppMenus.update` only applies what the mode's `menu_state()` and menu entry methods say.
+Outside `modes.py` nothing compares modes.
 
 Menu rule: for any one thing (the DC load line, the AC load line, the grid voltage tangents of each) the menu bar has only an
 Add item while it is absent or a Remove item while it is present, grayed out when it can't be done for other reasons. A thing
@@ -237,29 +170,14 @@ image_item, show_status_message, show_prompt, clear_prompt, commit, redraw_overl
 set_modified, commit`; `AppMenus(window)` calls window methods;
 `OverlayRenderer.redraw(doc, image, axes_forced)`.
 
-Tests: `tests/run_all.py` runs each `tests/test_*.py` as a script (module-level checks) against a stand-in for Qt,
-stopping one that runs longer than `TIMEOUT_S` (60 s) as failed;
-the Qt-free tests (`test_axis_calibration.py`, `test_display.py`, `test_limit_geometry.py`, `test_grid_points.py` (except its
-one fake host), `test_electrical_limits.py`, `test_file_validation.py`, `test_geometry.py`) assert PySide6 is never
-imported. New or substantially extended test scripts keep going after a failed check: a `Checks` helper records the
-failure (file, line, message) and carries on, stops reporting after 20 failures, prints a count, and exits non-zero at
-the end. (Older scripts still stop at their first failed `assert`.)
-
-In the test scripts (`tests/test_*.py`, `tests_qt/test_real_qt.py`) the checks are in `test_...` functions, called at
-the end of the script. Each function sets up the state
-it uses, so it can run alone and in any order; at file level there are only imports, values no test changes,
-classes, helpers and `check`. Modules of the program are changed only with `helpers.patched` (which puts them back) or a
-helper built on it (`helpers.grid_popups`, and a script's own `bench`, `drawing` or `fakes`). A helper that is used by one
-test may be defined inside it. In `tests_qt/test_real_qt.py` every test runs inside `fake_ui()`, which fakes what
-would wait for the user, gives it new settings and data folders and closes its windows at the end; a test gets its
-window from a helper (`shown_window`, `image_window`, `axes_window`, ...).
-
-Each test script (`tests/test_*.py`, `tests_qt/test_real_qt.py`) labels its sections with a banner, a line of `#` above
-and below `##  <CATEGORY>  >  <subcategory>`, so `grep -rn '^##  GRID TANGENTS' tests tests_qt` finds every test of
-one category. New tests go under a fitting banner, or get one.
+## Tests
+`tests/run_all.py` runs the scripts `tests/test_*.py` against a stand-in for Qt. Read `.claude/docs/tests.md` before
+adding or changing a test.
 
 ## Detail docs (read the one for the area you are changing; update it in the same change)
 - `.claude/docs/terms.md`: the terms (anode / plate, tube / valve and the symbols): the roles and choices, the fixed symbols, the tokens, the settings file `config/terms.conf`.
+- `.claude/docs/strings.md`: the wording package: which text goes where, names, how tests compare wording.
+- `.claude/docs/tests.md`: how the test scripts are run and laid out.
 - `.claude/docs/architecture.md`: the layer rules between the packages (checked by `tests/test_layers.py`).
 - `.claude/docs/modes_and_menus.md`: modes, menu bar rules, electrical limits commands, right-click menu precedence, load line glow.
 - `.claude/docs/axes.md`: the tilted axes model, editing axis points (Edit, Select new).
