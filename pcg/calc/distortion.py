@@ -74,7 +74,7 @@ class OutputHarmonic(NamedTuple):
 @dataclass(frozen=True)
 class Distortion:
     """What a sine wave at the input of this peak turns into at the output."""
-    input_peak_V: float
+    input_peak_V: float # TODO comment
     output_peak_V: float  # the peak of the fundamental at the output (from ground)
     gain: float  # the large-signal gain: the output over the input (minus: it inverts)
     harmonics: tuple[float, ...]  # H2, H3, ... up to the degree: each as a fraction of the fundamental
@@ -98,6 +98,7 @@ class Estimate:
 def _solve(matrix: list[list[float]], right: list[float]) -> list[float] | None:
     """Solve the linear equations (Gaussian elimination with the largest pivot first); None if they are singular."""
     size = len(right)
+
     # each equation as one row: its coefficients, then its right side
     rows = [[*row, value] for row, value in zip(matrix, right)]
     for column in range(size):
@@ -105,6 +106,7 @@ def _solve(matrix: list[list[float]], right: list[float]) -> list[float] | None:
         # largest value keeps rounding errors from growing
         pivot = max(range(column, size), key=lambda r: abs(rows[r][column]))
         rows[column], rows[pivot] = rows[pivot], rows[column]
+
         # RI#3: the input voltages of the points are all different (see `calculable_tangents`), but two can be so
         # nearly equal (from a hand-edited file) that there is no usable fit
         if abs(rows[column][column]) <= SINGULAR_PIVOT:
@@ -115,23 +117,27 @@ def _solve(matrix: list[list[float]], right: list[float]) -> list[float] | None:
             factor = rows[r][column] / rows[column][column]
             for c in range(column, size + 1):
                 rows[r][c] -= factor * rows[column][c]
+
     # back substitution: the last row now has one unknown, the row above it one more, and so on; so solve from the
     # bottom up, putting in the values already found
     result = [0.0] * size
     for r in range(size - 1, -1, -1):
         known = sum(rows[r][c] * result[c] for c in range(r + 1, size))
         result[r] = (rows[r][size] - known) / rows[r][r]
+
     return result
 
 
 def _fit(xs: list[float], ys: list[float], degree: int) -> list[float] | None:
     """The coefficients (constant term first) of the polynomial that fits the points best (in the least squares sense:
     exactly through them if there are degree + 1); None if no single polynomial does."""
+
     # work with u = x / scale, at most 1 in size, so that the high powers stay close to 1 and the equations are
     # well conditioned
     scale = max(abs(x) for x in xs) or 1.0
     us = [x / scale for x in xs]
     size = degree + 1
+
     # least squares: we want the coefficients c that make sum((y - sum(c[k] * u ** k)) ** 2) over the points smallest.
     # Setting the derivative by each c[k] to 0 gives the "normal equations" (V' V) c = V' y, where V[i][k] = u[i] ** k
     # and V' is V transposed. Element (row, column) of V' V is the sum of u ** (row + column), and element row of V' y
@@ -149,7 +155,9 @@ def _fit(xs: list[float], ys: list[float], degree: int) -> list[float] | None:
 def _transfer(dynamic: DynamicLine, plate_V: float) -> Transfer | None:
     """The fitted transfer curve of the line around the operating point: the output voltage change as a polynomial of
     the input voltage change (None with fewer than MIN_POINTS tangents, or with tangents too close together to fit)."""
+
     points = dynamic.tangents
+
     # too few points to show any bending of the curve
     if len(points) < MIN_POINTS:
         return None
@@ -158,12 +166,14 @@ def _transfer(dynamic: DynamicLine, plate_V: float) -> Transfer | None:
     # cathode resistor), from that at the operating point. Only the tangents' places are used, not their slopes
     here = input_at(dynamic, plate_V)
     xs = [input_at(dynamic, point.plate_V) - here for point in points]
+
     # all at one input voltage: there is no curve to fit
     if max(xs) - min(xs) <= 0:
         return None
 
     # n points fix a polynomial of degree n - 1; with more points than MAX_DEGREE + 1 it is a best fit
     degree = min(MAX_DEGREE, len(points) - 1)
+
     # y of each point: the output voltage (the plate voltage from ground), from that at the operating point. The
     # operating point is not one of the points, so the constant term need not be 0; it only shifts the output's
     # average and changes no harmonic
@@ -180,13 +190,16 @@ def _transfer(dynamic: DynamicLine, plate_V: float) -> Transfer | None:
 
 def _output_harmonics(curve: Transfer, input_peak_V: float) -> list[OutputHarmonic]:
     """The parts of the output's harmonics 1 to the degree for a sine wave of this input peak."""
+
     # SAMPLES equally spaced angles theta over one period of the input sine wave
     angles = [2.0 * math.pi * n / SAMPLES for n in range(SAMPLES)]
+
     # the output at each angle: the input x = A * sin(theta), with A the input peak, put through the polynomial
     outputs = []
     for angle in angles:
         x = input_peak_V * math.sin(angle)
         outputs.append(sum(c * x ** k for k, c in enumerate(curve.coefficients)))
+
     # pick out each harmonic k with a discrete Fourier sum:
     #     sine = 2 / SAMPLES * sum(y * sin(k * theta)), and cosine the same with cos
     # This is exact, not an approximation: the output has no harmonic above the degree. For degree 4 with
@@ -214,6 +227,7 @@ def _analyze(curve: Transfer, input_peak_V: float) -> Distortion | None:
     """The distortion for a sine wave at the input of this peak (None if there is no output)."""
     parts = _output_harmonics(curve, input_peak_V)
     first = parts[0].peak
+
     # no signal in, or none out: nothing to compare with
     if input_peak_V <= 0 or first <= 0:
         return None
@@ -233,6 +247,7 @@ def _analyze(curve: Transfer, input_peak_V: float) -> Distortion | None:
 def _input_peak_for_output(curve: Transfer, output_peak_V: float, most_V: float) -> float | None:
     """The input peak that gives this output peak (of the fundamental), by bisection; None if even `most_V` at the input
     gives less."""
+
     # the largest input allowed doesn't reach the wanted output (beyond rounding): there is no answer
     if _fundamental_V(curve, most_V) < output_peak_V * (1.0 - _TOLERANCE):
         return None
@@ -256,6 +271,7 @@ def _input_peak_for_output(curve: Transfer, output_peak_V: float, most_V: float)
 
 def possible(dynamic: DynamicLine, plate_V: float, onset_V: float) -> bool:
     """True if the distortion can be estimated at the operating point for some level (see `estimate`)."""
+
     # needed: a curve can be fitted, the operating point is between the outermost tangents (else there are no swing
     # limits), and there is room to swing both at the input and at the output
     swing = swing_limits(dynamic=dynamic, plate_V=plate_V, onset_V=onset_V)
@@ -269,6 +285,7 @@ def estimate(dynamic: DynamicLine, plate_V: float, onset_V: float, level: Signal
     """The distortion at the operating point for the level.
     None where nothing can be estimated: too few tangents, the operating point outside them, or no swing. With a level
     beyond the swing limits, the result has the limits but no distortion."""
+
     # how far the signal can swing before it is clipped, and the curve that turns input into output
     swing = swing_limits(dynamic=dynamic, plate_V=plate_V, onset_V=onset_V)
     curve = _transfer(dynamic, plate_V)
