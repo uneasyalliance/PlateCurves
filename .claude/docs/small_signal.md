@@ -8,9 +8,8 @@ of them), otherwise the AC load line's if those are usable. The operating point 
 interpolation along the AC line gives Ec, rp, gm and the rest (and Rk = -Ec / Ib for a line without a cathode
 resistor); the crossing currents then are the AC line's (`swing_limits.ac_current`). This is what makes the values
 available for a DC line, an AC load line and AC tangents, without any DC tangents (a line with Rk always has DC tangents
-once it has an AC line: its operating point is calculated from them). `tube_calc._source` chooses; `SmallSignal.source`
-(`LoadLineKind.DC` / `AC`) says which, and the explanation of the "Interpolated between:" row names the line (`{line}`:
-"DC load line" or "AC load line") and, for the AC line, why (`READOUT_INFO_INTERPOLATED_AC`). The accuracy is a little
+once it has an AC line: its operating point is calculated from them). `SmallSignal.source` says which, and the
+explanation of the "Interpolated between:" row names the line and, for the AC line, why. The accuracy is a little
 lower along the AC line: the tangents are extended farther to the operating point's plate voltage.
 
 Decisions (user's): only the two tangents that bracket the operating point are used (more tangents may be entered; they
@@ -21,7 +20,7 @@ the two curves). The row that says which curves are used is "Interpolated betwee
 subscripts: Eb, Ib (plate voltage and current), Ec (grid bias), rp, gm, mu (shown as the Greek letter), Zout, Ra (the
 load resistor). The code uses descriptive names (`grid_bias_V`, `plate_resistance_kohm`, `transconductance_mA_per_V`,
 `amplification_factor`, `output_impedance_kohm`, `small_signal_gain`, `swing_gain`); "plate" stays the app's word for
-now. The abbreviations are only label text (`STR.READOUT_*`).
+now.
 
 Maths (see the module docstring), with tangent 0 the one with the lower plate voltage (the higher grid voltage) and
 t = (Eb - plate_V0) / (plate_V1 - plate_V0):
@@ -49,37 +48,28 @@ t = (Eb - plate_V0) / (plate_V1 - plate_V0):
 A value that can't be calculated shows "—" (`STR.READOUT_UNAVAILABLE`). Numbers have three significant figures, no
 exponent (`STR.significant`); the gain wording is `STR.gain`.
 
-Tests: `tests/test_tube_calc.py` uses an ideal triode (mu 20, rp 10 k) where every value is known exactly.
+Tests: `tests/test_tube_calc.py` (an ideal triode where every value is known exactly).
 The Rk row is left out when the load line has its own cathode resistor (`LoadLine.rk_kohm`, see `.claude/docs/operating_point.md`):
 there is only one Rk, and the operating point of such a line is where -Ec = Rk * Ib. The values here still use Ra alone
 (Zout, the gains assume a bypassed Rk).
-Next (open): the AC load line, and the unbypassed gain with Rk.
+Next (open): the unbypassed gain with Rk.
 
-Also kept in `SmallSignal`, for the explanations and the drawing: `plate_V` (the operating point), `curves` (the two
-`CurveCrossing`s, the higher grid voltage first: `grid_V`, the crossing's `plate_V`, the curve's `current_mA` at Eb and
-`line_current_mA` at the crossing), `fraction` (t), `slope_mA_per_V` (interpolated) and `ra_kohm` (None for a constant
-current line).
+Interpolated tangent (`OverlayRenderer._draw_interpolated_tangent`): a dashed line in the tangents' blue through the
+operating point with the interpolated slope, drawn like the placed tangents, labelled with Ec when the grid voltage
+labels are shown. Drawn whenever the small-signal group is shown (also for the preview), not when the slope is not
+positive, and not hit-tested.
 
-Interpolated tangent (`OverlayRenderer._draw_interpolated_tangent`): a dashed line (`style.dashed_cosmetic_pen`, dash and gap equal: `style.EVEN_DASH`) in the tangents'
-blue through the operating point, with the interpolated slope, drawn like the placed tangents (same length, 8% of the
-image height, same width at any zoom, `Z_GRID_TICK`), and, when the grid voltage labels are shown, labelled with Ec at its
-upper end. Drawn whenever the small-signal group is shown (also for the preview while choosing the point), not when the
-slope is not positive. It is not hit-tested (nothing can be picked or moved there).
+Info icons: every row has one (`.claude/docs/side_panel.md`); `graph_data.readout_info` builds the explanation
+(`STR.READOUT_INFO_*`: meaning and formula, then the formula with the numbers; `STR.operand` brackets a negative number
+that follows an operator, so the templates have a field for each use, e.g. `ec_first` and `ec_first_after`).
 
-Info icons: every row has one (see `.claude/docs/side_panel.md`); `graph_data.readout_info` builds the explanation
-(`STR.READOUT_INFO_*`: meaning and formula, then the formula with the numbers in it; `STR.operand` brackets a negative
-number that follows an operator, so the templates have a field for each use, e.g. `ec_first` and `ec_first_after`).
-
-Units (`STR.scaled`, `STR.volts` / `milliamps` / `watts` / `kilohms`, `_LADDERS` in `strings/domain.py`): ONE rule for every
-electrical quantity shown anywhere (readout, tags on the graph, status messages, tooltips, the pointer's V / I readout,
-popup hints and warnings): 3 significant figures, in the unit where the number is from 1 to 1000. Volts µV / mV / V / kV,
-currents nA / µA / mA / A, resistances mΩ / Ω / kΩ / MΩ, watts µW / mW / W / kW, mA/V as nA/V / µA/V / mA/V / A/V (a number
-that rounds to 1000 is 1 of the next unit up; only the top of a ladder shows 1000); zero and gains stay as
-they are. There are no exceptions (entered values, ranges, Eb and Ib follow it too; stored values stay exact, only the
-text rounds). The unit "A" is allowed in the strings although it is also the gain's symbol (`AMBIGUOUS_UNITS` in
-`tests/test_strings.py`). In the info texts the operands of a formula stay in the units they are calculated in
-(`STR.given`), and the result also names the better unit when there is one: "Rk = -(-3) / 8 = 0.375 kΩ (375 Ω)"
-(`STR.both_units`).
+Units (`STR.scaled` and the unit helpers, `_LADDERS` in `strings/domain.py`): ONE rule for every electrical quantity shown
+anywhere (readout, graph tags, status messages, tooltips, pointer readout, popup hints and warnings): 3 significant
+figures, in the unit (with metric prefix) where the number is from 1 to 1000; a number that rounds to 1000 is 1 of the
+next unit up; zero and gains stay as they are. No exceptions (entered values too; stored values stay exact, only the text
+rounds). The unit "A" is allowed in the strings although it is also the gain's symbol (`AMBIGUOUS_UNITS` in
+`tests/test_strings.py`). In the info texts a formula's operands stay in the units they are calculated in (`STR.given`),
+and the result also names the better unit: "Rk = -(-3) / 8 = 0.375 kΩ (375 Ω)" (`STR.both_units`).
 
 Input: every number box (`dialogs.number_edit`, `NumberValidator`) accepts only a sign, digits and a decimal point, with
 at most 3 significant figures (`geometry._significant_digits`: from the first digit that is not 0 to the last; the key
@@ -93,7 +83,6 @@ gain" is the usual approximation A = -gm x Ra (no figure for a constant current 
 interpolated tangent (its slope gives rp) is not drawn on a pentode graph, and the visibility popup has no
 item for it (the grid labels then need the grid tangents alone).
 
-Loaded gain (`tube_calc.loaded_gain`, shown in the "AC Load Line" group once an AC load line exists): the same formula
-with the plate load Ra replaced by Rac's parallel part (Ra || RL); with an unbypassed Rk the gain is degenerated by it.
-A constant current load line has no Ra, so the plate load is RL alone and the explanation says that instead of naming
-Ra (`STR.READOUT_INFO_AC_GAIN_CURRENT`, and the pentode's).
+Loaded gain (`tube_calc.loaded_gain`, in the "AC Load Line" group): the same formula with the plate load Ra replaced by
+Ra || RL, degenerated by an unbypassed Rk. A constant current line has no Ra, so the load is RL alone and the explanation
+says so.

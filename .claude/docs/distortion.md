@@ -5,7 +5,7 @@ readout as the group "Distortion" (last, after Swing Limits). Only an estimate: 
 the numbers are shown with two significant figures.
 
 It is possible (`possible`, `graph_data.distortion_possible`) when the dynamic line has at least 3 grid voltage tangents
-(`MIN_POINTS`; a straight line has no distortion), the operating point is between the outermost ones, and the swing limits
+(`MIN_DISTORTION_TANGENTS`; a straight line has no distortion), the operating point is between the outermost ones, and the swing limits
 give a swing; otherwise the menu item is grayed out. The group itself also needs a test level (`estimate`).
 
 The curve (`_transfer`): each tangent is a point of the stage's transfer curve: the input voltage (the grid voltage plus,
@@ -37,25 +37,19 @@ matrix is only singular when two are nearly equal (`SINGULAR_PIVOT`, RI#3; a han
 or an output the largest input can't give) would clip: `Estimate.distortion` is None, and the readout shows only the row
 "Test level: beyond the swing limits" (its explanation gives the largest levels).
 
-Readout rows (`distortion_data.rows`, explanations `info`): Input level, Output level (each as "x V pk (y V rms)"), Large-signal
-gain, 2nd / 3rd / 4th harmonic (as many as the tangents allow) and THD (percent, `STR.percent`). Each explanation says
-the level that was set and the harmonics' say how many tangents the polynomial was fitted
-through and how to get more harmonics. `graph_data.distortion_estimate(doc, preview, level)` is the one place the estimate
-is made (the groups, the explanations and the popup all use it; `level` tries another level than the document's).
+Readout rows (`distortion_data.rows`): Input level, Output level (each peak and RMS), Large-signal gain, 2nd / 3rd / 4th
+harmonic (as many as the tangents allow) and THD. Their explanations say the level that was set, and the harmonics' how
+many tangents the polynomial was fitted through and how to get more harmonics. `graph_data.distortion_estimate` is the
+one place the estimate is made (rows, explanations and popup use it).
 
-Setting the level: Load Line > "Distortion test level..." (`LoadLineTool.ask_distortion_level`, enabled by
-its menu entry's `enabled`, from `distortion_available()`). The popup (`pcg/ui/level_dialog.ask_signal_level`) is an
-instruction ("Enter the test level in any one box. The others are calculated from it.") over four number boxes (at most
-3 significant figures, like all number boxes) in two columns: the input's peak and RMS at the left, the output's at the
-right (`distortion_data.level_in_box`: 0 input peak, 1 input RMS, 2 output peak, 3 output RMS). Editing one makes it THE
-box (the one edited last; all four stay enabled, so any can be edited next): the other three show what the number comes to (`distortion_data.level_boxes(estimate)`: the
-four texts and a warning); they come back to their starting texts when the box is cleared or changed back. The box being edited keeps its text while it has the focus; when it loses the focus (`_LostFocus`) it is filled in like the others, so a cleared box that is left shows its value again. The output
-is the peak of the fundamental, as everywhere here. Beyond the swing limits the level is still accepted: the warning
-(`DIST_TOO_LARGE_WARNING`, red, under the boxes) gives the largest levels, and only what is known is filled in (an input
-level gives no output boxes, an output level no input boxes; `.claude/docs/warnings.md`). OK is refused only while no box holds a
-number above zero (a popup opened on a level and left unchanged returns that level). The boxes start with the level in
-use (all four filled in), or empty when there is none; "Remove level" (only when there is one) removes it. A change
-gets a status message (it changes the data of the graph); cancelling or the same level again changes nothing.
+Setting the level: Load Line > "Distortion test level..." (`LoadLineTool.ask_distortion_level`). The popup
+(`level_dialog.ask_signal_level`) has four boxes: input peak and RMS, output peak and RMS. The box edited last is the one
+that counts and the other three show what it comes to (all stay enabled); they return to their starting texts when it is
+cleared or changed back. The edited box keeps its text while it has the focus and is filled in like the others when it
+loses it. The output is the peak of the fundamental, as everywhere here. A level beyond the swing limits is accepted with
+a red warning that gives the largest levels, and only what is known is filled in (`.claude/docs/warnings.md`). OK is
+refused only while no box holds a number above zero. The boxes start with the level in use, or empty; "Remove level"
+removes it. A change gets a status message (it changes the graph's data); cancelling or the same level changes nothing.
 The level is saved in the file as `distortion_level` (`.claude/docs/file_formats.md`).
 
 Tests: `tests/test_distortion.py` (a made-up fourth degree curve with hand-calculated harmonics, an ideal triode that has

@@ -8,25 +8,19 @@
   positive); `x_len_px` (> 0, origin to X reference point); `y_len_px` (signed, origin to Y reference
   point along the Y axis = X axis turned 90 degrees counterclockwise; negative = other side);
   and the data values `x0_V, y0_mA` (at the origin), `x1_V` (at the X point), `y1_mA` (at the Y point).
-- The three points that define the axes are `AxisPoint.ORIGIN`, `X` and `Y` (an enum; `axis_points()` gives the positions
-  by it, `nearest_axis_point` and the axis tool's `which` / `near_point` use it). `AXIS_POINT_NAMES` and
-  `SELECT_NEW_WARNINGS` map it to wording.
-- All later calculations go through `to_image(DataPoint)` and `to_data(ImagePoint)` (plus `corners`,
-  `data_rect`, `contains` and `along_axes`: a position's distances along the axes in image pixels, positive toward each
-  reference point, which the axes menu's hit test uses). Load line and power curve are stored in data units and follow
-  the calibration. Clipping to the plot is done with a polygon of the four corners, and in data units where the visible
-  part of a line is needed.
+- The three points that define the axes are `AxisPoint.ORIGIN`, `X` and `Y`.
+- All later calculations go through `to_image(DataPoint)` and `to_data(ImagePoint)`. Load line and power curve are stored
+  in data units and follow the calibration. Clipping to the plot is done with a polygon of the four corners, and in data
+  units where the visible part of a line is needed.
 - Image orientation: images are read with EXIF auto-rotation on (`_read_image_file`), so the pixel
   grid is the oriented image. Undecided whether to use the raw pixel grid instead.
 
 
 # Editing the axes (any time axes are defined; the axis tool is part of `GraphMode`)
-- "On" an axis point = within the radius of the blue circle shown there (`NEAR_RADIUS` = `MARKER_SIZE` / 2
-  = 24.5 screen pixels, so it does not depend on the zoom; `AxisTool._point_at`, `nearest_axis_point`). While the
-  pointer is near one (`MainWindow._on_hover` -> `AxisTool.update_near_point`), its blue circle with
-  cross-hairs is shown and the axes are drawn even if hidden (`OverlayRenderer` `axes_forced`; the document is not
-  changed). It goes when the pointer leaves the point or the view (not while the context menu is open), and when
-  Select new starts. No dragging of points.
+- "On" an axis point = within the radius of the blue circle shown there (`NEAR_RADIUS` = `MARKER_SIZE` / 2 screen
+  pixels, so it does not depend on the zoom). While the pointer is near one, its blue circle with cross-hairs is shown and
+  the axes are drawn even if hidden (the document is not changed). It goes when the pointer leaves the point or the view
+  (not while the context menu is open), and when Select new starts. No dragging of points.
 - Both commands are refused while grid voltage tangents exist (`AllowedOperations.axis_points_lock_reason`): the entries stay in the
   menu, and choosing one shows a notice that says to remove the tangents first. Defining axes is only possible while there
   are none, and only when nothing else is under way.

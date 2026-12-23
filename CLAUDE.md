@@ -184,11 +184,11 @@ adding or changing a test.
 - `.claude/docs/file_formats.md`: JSON file format, required fields, validation, save rules.
 - `.claude/docs/input_and_drawing.md`: mouse, wheel and keyboard behavior, defining axes (zoom, snapping), cursors, drawing details.
 - `.claude/docs/display_data.md`: label placement, visibility, backgrounds, moving labels.
-- `.claude/docs/side_panel.md`: the panel right of the graph: data readout, instructions (prompts), window layout.
+- `.claude/docs/side_panel.md`: the panel right of the graph: data readout, instructions (prompts, hints), status messages, window layout.
 - `.claude/docs/operating_point.md`: the operating point (data, choosing, drawing).
 - `.claude/docs/small_signal.md`: the values calculated at the operating point from the grid voltage tangents (rp, gm, mu, gain).
 - `.claude/docs/swing_limits.md`: the swing limits of the dynamic load line (cutoff, grid current onset, maximum swing and input), the "No load" AC line.
 - `.claude/docs/distortion.md`: the distortion estimate (polynomial through the grid voltage tangents, harmonics, THD), the test level and its popup.
 - `.claude/docs/warnings.md`: settings outside a limit are warnings, not refusals: the red status bar label, red readout rows, which cases.
 - `help/using.md`: the user guide (Help menu), Markdown with the term tokens (see `.claude/docs/terms.md`); not a doc for development.
-- `.claude/docs/grid_tangents.md`: grid tangents: data and rules, sessions, the panel, the gauge and its controls, drawing, code.
+- `.claude/docs/grid_tangents.md`: grid tangents: data and rules, sessions, the panel, the gauge and its controls, drawing, the AC load line's tangents, editing a grid voltage.

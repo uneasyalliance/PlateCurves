@@ -34,20 +34,16 @@ current fall.
   little below 0 V; saved only when entered, as `grid_current_V`; shown in the Electrical Limits readout group only when
   entered). The operating point's own refusal margin (`ZERO_GRID_MARGIN_V`, a point too near 0 V grid) is separate.
 
-Rows (`graph_data._swing_rows`, explanations `_swing_info`): "Swing up" and "Swing down" (the output voltage's distances
-to the two limits), "Maximum swing" (the smaller of the two: the largest symmetric swing of the output, shown as the peak
-and "(x rms)" of a sine wave with that peak), "Maximum input" (the same for the input voltage: the grid voltage plus,
-for an unbypassed Rk, the voltage across it; the smaller of how far it can fall and rise) and "Limited by" ("cutoff",
-"grid current" or "grid tangents"; its explanation says what to mark when the tangents end first). While an AC line has
-tangents the AC group's older "Peak swing" row (an upper bound from Eb and Ib only; `AcSwing.peak_V` is at the output,
-`peak_eb_V` at the plate, the two differ by Rac/(Rac - Rk) with an unbypassed Rk) is not shown (the row and its
-explanation come back when there is no swing).
+Rows: "Swing up" and "Swing down" (the output voltage's distances to the two limits), "Maximum swing" (the smaller of the
+two, the largest symmetric output swing, as peak and RMS of a sine wave), "Maximum input" (the same for the input
+voltage: the grid voltage plus, for an unbypassed Rk, the voltage across it) and "Limited by" (cutoff, grid current or
+grid tangents; its explanation says what to mark when the tangents end first). While an AC line has tangents the AC
+group's "Peak swing" row (an upper bound from Eb and Ib only) is not shown; it comes back when there is no swing.
 
-Maximum swing operating point: Load Line > "Set operating point for maximum swing" (and the right-click menu on the
-load line, only when it is possible) puts the point halfway between the two ends (`maximum_swing_plate_V`, kept inside
-the tangents), where the swing is the same both ways. Only for a DC line whose point is chosen: not with a cathode
-resistor (its point is calculated), not while an AC line locks the point; it needs the tangents (so none is offered
-without them). It is "maximum swing", not the "best" point: another choice may give less distortion.
+Maximum swing operating point: "Set operating point for maximum swing" puts the point halfway between the two ends
+(`maximum_swing_plate_V`, kept inside the tangents), where the swing is the same both ways. Only for a DC line whose point
+is chosen: not with a cathode resistor, not while an AC line locks the point, and only with tangents. It is "maximum
+swing", not the "best" point: another choice may give less distortion.
 
 An operating point past the onset (or outside the tangents) is allowed and warned about (`.claude/docs/warnings.md`): the swing there is 0.
 

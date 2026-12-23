@@ -33,7 +33,7 @@ as plain tuples, points of different frames compare equal, so a mix would otherw
   the files (`LabelSettings` holds them as the vector `offset`).
 - A size is not a position or a vector, and has its own type: `ViewportSize(width, height)` (`GraphView.viewport_extent()`, screen
   pixels) and `ImageSize(width, height)` (`qt_points.image_size_of(image)`, image pixels) and `GlobalSize(width, height)` (a popup's size
-  among the monitors: `popup_position`). `gauge_length` takes the `ViewportSize` of the view. `Point` no longer exists.
+  among the monitors: `popup_position`). `gauge_length` takes the `ViewportSize` of the view.
 - `gauge_geometry.Scales` (image pixels per volt, per milliamp) is a conversion between frames, not a vector.
 - `AxisFramePoint(x, y)`: image pixels measured along the axes from the origin, each positive toward that axis's
   reference point (`AxisCalibration.along_axes`; the axes menu's hit test). The any-frame helpers don't take it
@@ -43,7 +43,7 @@ as plain tuples, points of different frames compare equal, so a mix would otherw
   and a monitor's available area (`Rect[GlobalPoint]`, `popup_position`) are `GlobalPoint`s; a `QPoint` is made from
   one only for Qt (`qpoint_of`: `menu.exec`, `mapFromGlobal`, `screenAt`). Widget code that places itself from
   `mapToGlobal` (the info popup) keeps Qt's points.
-- `Segment[F]` is a piece between two points of one frame (it replaces the old `Line`, which was always image pixels);
+- `Segment[F]` is a piece between two points of one frame;
   `Rect[F]` is two corners (`top_left`, `bottom_right`, with `left` / `top` / `right` / `bottom` as properties).
 
 The only ways across frames: `AxisCalibration.to_image(DataPoint) -> ImagePoint` and
