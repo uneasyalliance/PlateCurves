@@ -83,8 +83,9 @@ def _graph_angle(axes: AxisCalibration, theta: float) -> float:
 def _from_graph_angle(axes: AxisCalibration, phi: float) -> float:
     """The picture angle `theta` of the line whose angle in the axes' frame is `phi` (see graph_angle)."""
     u, v = axes.directions()
-    c, s = math.cos(math.radians(phi)), math.sin(math.radians(phi))
-    return _normalize(math.degrees(math.atan2(c * u.y + s * v.y, c * u.x + s * v.x)))
+    along_u, along_v = u.scaled(math.cos(math.radians(phi))), v.scaled(math.sin(math.radians(phi)))
+    line = along_u.plus(along_v)
+    return _normalize(math.degrees(math.atan2(line.y, line.x)))
 
 
 def clamp(axes: AxisCalibration, theta: float) -> float:

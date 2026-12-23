@@ -55,6 +55,10 @@ class ImageVector(NamedTuple):
         """This vector `factor` times as long."""
         return ImageVector(x=self.x * factor, y=self.y * factor)
 
+    def plus(self, other: ImageVector) -> ImageVector:
+        """The two displacements one after the other. (`+` would join the tuples.)"""
+        return ImageVector(x=self.x + other.x, y=self.y + other.y)
+
     def dot_product(self, other: ImageVector) -> float:
         return self.x * other.x + self.y * other.y
 
