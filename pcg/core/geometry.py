@@ -129,6 +129,12 @@ def segment_fraction(point: FramePoint, start: FramePoint, end: FramePoint) -> f
     return max(0.0, min(1.0, ((px - x1) * dx + (py - y1) * dy) / length_sq))
 
 
+def segment_middle(segment: Segment[FramePoint]) -> FramePoint:
+    """The point halfway along `segment`, in the same frame."""
+    start, end = segment
+    return type(start)(x=(start.x + end.x) / 2, y=(start.y + end.y) / 2)
+
+
 def point_segment_distance(point: FramePoint, start: FramePoint, end: FramePoint) -> float:
     """The distance from `point` to the line segment from `start` to `end` (all in the same frame)."""
     assert_same_frame(point, start, end)

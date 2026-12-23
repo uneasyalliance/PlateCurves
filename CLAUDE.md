@@ -180,7 +180,7 @@ How to read the user's messages:
   limits are; which one is under the pointer), `display` (`LabeledElementVisibility`, `Background`, `LabelSettings`), `load_line_model` (`LoadLine`, with an optional cathode resistor `rk_kohm`; `operating_V()` is the operating point's plate voltage, chosen or, with Rk, calculated by `operating_params`, which is why `grid_rules` and `operating_params` import `LoadLine` only for type checking: the DC load line and its calculations, all in terms of the plate
   voltage along the line; `grid_tangent` (`GridTangent`: `grid_V`, `plate_V`, `slope_mA_per_V`), `tangent_set` (`TangentSet`: the tangents of one load line, DC or AC, and whether they and their labels are shown), `tangent_line` (`TangentLine`, the interface of the line tangents are marked on, with `DcTangentLine` and `AcTangentLine`; `tangent_lines(line)`, `tangent_line_of(line, kind)`: the lines that can have tangents), `document` (`Document`,
   `file_sha256`), `file_validation` (`validate_document`), `geometry` (ticks, `clip_segment`,
-  `point_segment_distance`, `segment_fraction`, `popup_position`, `blend_view`, `anchored_center`,
+  `segment_middle`, `point_segment_distance`, `segment_fraction`, `popup_position`, `blend_view`, `anchored_center`,
   `default_window_size`).
 - Wording: the package `STR` (`general`, `domain`, `help`; imports no Qt).
 - Type aliases: `aliases`.

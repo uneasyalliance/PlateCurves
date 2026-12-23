@@ -426,15 +426,17 @@ class SelectNewTool:
         if self._which is AxisPoint.ORIGIN or guide is None or cross is None:
             return
 
-        # TODO this comment doesn't make sense, also the temp variables should be described
-        # the other point and the direction of the axis being moved, after the move
-        u, v = candidate.directions()
+        # Moving one reference point turns both axes, so the other reference point moves too. Two lines show where
+        # it would go: `guide` along its axis, through the origin, and `cross` at right angles to that, through the
+        # point itself. All of this is as it would be after the move: `other_point` is the reference point that is not
+        # being moved, `other_axis` the direction of its axis, `moved_axis` that of the point being moved.
+        x_axis, y_axis = candidate.directions()
         if self._which is AxisPoint.X:
-            other, along, across = candidate.y_end(), v, u
+            other_point, other_axis, moved_axis = candidate.y_end(), y_axis, x_axis
         else:
-            other, along, across = candidate.x_end(), u, v
+            other_point, other_axis, moved_axis = candidate.x_end(), x_axis, y_axis
 
-        for item, through, direction in ((guide, candidate.origin(), along), (cross, other, across)):
+        for item, through, direction in ((guide, candidate.origin(), other_axis), (cross, other_point, moved_axis)):
             line = self._owner.image_line(through=through, direction=direction)
             item.setVisible(line is not None)
             if line is not None:

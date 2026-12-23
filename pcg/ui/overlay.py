@@ -61,7 +61,7 @@ from ..core.electrical_limits import (
         VOLTAGE,
         DefinedLimit,
         ElectricalLimit)
-from ..core.geometry import tick_values
+from ..core.geometry import segment_middle, tick_values
 from ..calc.gauge_geometry import Gauge
 from ..calc.grid_geometry import label_style, tangent_direction, tangent_length
 from ..core.load_line_model import LoadLine
@@ -294,19 +294,18 @@ class OverlayRenderer:
 
         def x_geometry(v: float, br: QRectF) -> TickGeometry:
             """Tick line and label position for data value `v`; `br` is the label's bounding rectangle."""
-            x, y = a.to_image(DataPoint(x=v, y=a.y0_mA))
-            lx, ly = x + (tick + pad) * x_out.x, y + (tick + pad) * x_out.y
-            line = Segment(start=ImagePoint(x=x, y=y), end=ImagePoint(x=x + tick * x_out.x, y=y + tick * x_out.y))
-            return TickGeometry(
-                    line=line,
-                    label_at=ImagePoint(x=lx - br.width() / 2, y=ly if x_out.y >= 0 else ly - br.height()))
+            start = a.to_image(DataPoint(x=v, y=a.y0_mA))
+            label = start.moved(vector=x_out, factor=tick + pad)
+            line = Segment(start=start, end=start.moved(vector=x_out, factor=tick))
+            top = label.y if x_out.y >= 0 else label.y - br.height()
+            return TickGeometry(line=line, label_at=ImagePoint(x=label.x - br.width() / 2, y=top))
 
         def y_geometry(v: float, br: QRectF) -> TickGeometry:
             """Tick line and label position for data value `v`; `br` is the label's bounding rectangle."""
-            x, y = a.to_image(DataPoint(x=a.x0_V, y=v))
-            lx, ly = x - (tick + pad) * u.x, y - (tick + pad) * u.y
-            line = Segment(start=ImagePoint(x=x, y=y), end=ImagePoint(x=x - tick * u.x, y=y - tick * u.y))
-            return TickGeometry(line=line, label_at=ImagePoint(x=lx - br.width(), y=ly - br.height() / 2))
+            start = a.to_image(DataPoint(x=a.x0_V, y=v))
+            label = start.moved(vector=u, factor=-(tick + pad))
+            line = Segment(start=start, end=start.moved(vector=u, factor=-tick))
+            return TickGeometry(line=line, label_at=ImagePoint(x=label.x - br.width(), y=label.y - br.height() / 2))
 
         a = self._axes()
         pen = cosmetic_pen(color=AXIS_COLOR, width=AXIS_WIDTH)
@@ -372,9 +371,8 @@ class OverlayRenderer:
 
         def place(br: QRectF) -> ImagePoint:
             gap = clearance + br.height() / 2
-            origin = a.origin()
-            cx, cy = (origin.x + end.x) / 2 + gap * out.x, (origin.y + end.y) / 2 + gap * out.y
-            return ImagePoint(x=cx - br.center().x(), y=cy - br.center().y())
+            center = segment_middle(Segment(start=a.origin(), end=end)).moved(vector=out, factor=gap)
+            return ImagePoint(x=center.x - br.center().x(), y=center.y - br.center().y())
 
         a = self._axes()
         self._graph_labels.draw(
@@ -493,9 +491,8 @@ class OverlayRenderer:
         rectangle; only kept on the image."""
 
         def beside_middle(br: QRectF) -> ImagePoint:
-            return ImagePoint(
-                    x=(q1[0] + q2[0]) / 2 + pad + lift.x,
-                    y=(q1[1] + q2[1]) / 2 - pad - br.height() + lift.y)
+            middle = segment_middle(Segment(start=q1, end=q2))
+            return ImagePoint(x=middle.x + pad + lift.x, y=middle.y - pad - br.height() + lift.y)
 
         def above_end(br: QRectF) -> ImagePoint:
             return ImagePoint(x=q2[0] - br.width() - pad + lift.x, y=q2[1] - pad - br.height() + lift.y)

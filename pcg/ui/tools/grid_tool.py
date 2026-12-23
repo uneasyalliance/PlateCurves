@@ -49,7 +49,6 @@ and the grid labels are shown. A session is a `MarkingSession`, `AddingSession` 
 of one is left for the next."""
 from __future__ import annotations
 
-import math
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -61,7 +60,7 @@ from ... import strings as STR
 from ...core.aliases import ImagePoint, ViewportPoint, ViewportVector
 from ..dialogs import NumberField, ask_anyway, ask_numbers_or_extra, show_notice
 from ..grid_panel import COMMAND_KEY, PanelSetup, StepHandler
-from ...core.geometry import point_segment_distance
+from ...core.geometry import point_segment_distance, segment_middle
 from ...calc.gauge_geometry import Gauge, StepKind
 from ...core.grid_tangent import GridTangent
 from ...core.tangent_line import LoadLineKind, TangentLine, tangent_line_of, tangent_lines
@@ -327,9 +326,7 @@ class MarkingSession(GridTanSession):
         else:
             gap = (high - low) * FIRST_GAP
 
-        x1, y1 = self.viewport_point(low)
-        x2, y2 = self.viewport_point(high)
-        pixels_per_volt = math.hypot(x2 - x1, y2 - y1) / (high - low)
+        pixels_per_volt = self.viewport_point(low).vector_to(self.viewport_point(high)).length / (high - low)
         if pixels_per_volt > 0:
             gap = max(gap, MIN_GAP_PIXELS / pixels_per_volt)
 
@@ -691,10 +688,10 @@ class GridTool:
 
             for point in line.tangents():
                 center = axes.to_image(line.point_at(point.plate_V))
-                ux, uy = tangent_direction(axes=axes, slope_mA_per_V=point.slope_mA_per_V)
+                direction = tangent_direction(axes=axes, slope_mA_per_V=point.slope_mA_per_V)
                 view = self.host.view
-                start = view.viewport_point(ImagePoint(x=center.x - ux * half, y=center.y - uy * half))
-                end = view.viewport_point(ImagePoint(x=center.x + ux * half, y=center.y + uy * half))
+                start = view.viewport_point(center.moved(vector=direction, factor=-half))
+                end = view.viewport_point(center.moved(vector=direction, factor=half))
                 distance = point_segment_distance(point=here, start=start, end=end)
                 if distance <= GRID_HIT_PIXELS and (best is None or distance < best.distance):
                     best = NearestHit(distance=distance, hit=TangentHit(kind=line.kind, tangent=point))
@@ -879,7 +876,7 @@ class GridTool:
         """A gauge to work on when the pointer has not been over the view: the middle of the visible load line."""
         ends = self._line_tool.ends_on(self._target())
         if self._current.center is None and ends is not None:
-            middle = ViewportPoint(x=(ends.start.x + ends.end.x) / 2, y=(ends.start.y + ends.end.y) / 2)
+            middle = segment_middle(ends)
             self._set_center(center=self._line_tool.snapped_on(line=self._target(), here=middle), by_user=False)
 
     def _slide(self, pixels: float) -> None:

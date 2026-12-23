@@ -30,7 +30,7 @@ from .aliases import DataPoint, JsonDict, Segment
 from .axis_calibration import AxisCalibration
 from .display import LabelSettings, LabeledElementVisibility, labeled_element_to_dict
 from .tangent_set import TangentSet
-from .geometry import clip_segment
+from .geometry import clip_segment, segment_middle
 from .operating_params import bias_plate_V
 
 # A load line shorter than this (image pixels) inside the plot rectangle is as good as not there
@@ -253,14 +253,11 @@ class LoadLine:
         if part is None:
             return False
 
-        (v1, i1), (v2, i2) = part
-        x1, y1 = axes.to_image(part.start)
-        x2, y2 = axes.to_image(part.end)
-        if math.hypot(x2 - x1, y2 - y1) < MIN_VISIBLE_PIXELS:
+        if axes.to_image(part.start).vector_to(axes.to_image(part.end)).length < MIN_VISIBLE_PIXELS:
             return False
 
-        plot = axes.data_rect()
-        return plot.left < (v1 + v2) / 2 < plot.right and plot.top < (i1 + i2) / 2 < plot.bottom
+        plot, middle = axes.data_rect(), segment_middle(part)
+        return plot.left < middle.x < plot.right and plot.top < middle.y < plot.bottom
 
     def volts_at_fraction(self, axes: AxisCalibration, fraction: float) -> float | None:
         """The plate voltage `fraction` (0..1) of the way along the visible part of the line, from the first of
