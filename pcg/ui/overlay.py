@@ -460,15 +460,19 @@ class OverlayRenderer:
     def _draw_load_line_stroke(self, p1: QPointF, p2: QPointF, kind: LoadLineKind) -> None:
         """A load line from `p1` to `p2` (scene points) in its kind's color, clipped to the plot rectangle: with a glow
         while it is highlighted, and the AC line over a pale halo."""
+
         color, glow_color = DC_LOAD_LINE_COLOR, DC_LOAD_LINE_GLOW_COLOR
         if kind is LoadLineKind.AC:
             color, glow_color = AC_LOAD_LINE_COLOR, AC_LOAD_LINE_GLOW_COLOR
 
         if kind in self._highlighted_lines:
             self._draw_glow(p1=p1, p2=p2, color=glow_color)
+
         layers: list[tuple[QColor, float, float]] = [(color, LOAD_LINE_WIDTH, Z_LINE)]  # (color, width, z)
         if kind is LoadLineKind.AC:
             layers.insert(0, (LIMIT_HALO_COLOR, LOAD_LINE_WIDTH + LIMIT_HALO_EXTRA, Z_LINE - 0.01))
+            # TODO why is LIMIT_ mentioned above?
+
         for layer_color, width, z in layers:
             self._add_clipped(
                     clip=self._plot_clip_polygon(),
@@ -530,7 +534,7 @@ class OverlayRenderer:
         (v1, i1), (v2, i2) = ll.data_ends(a)
         p1 = qpointf(a.to_image(DataPoint(x=v1, y=i1)))
         p2 = qpointf(a.to_image(DataPoint(x=v2, y=i2)))
-        if line:
+        if line: # TODO name this so meaning more clear
             self._draw_load_line_stroke(p1=p1, p2=p2, kind=LoadLineKind.DC)
         span = possible_plate_V_span(ll)
         if band and span is not None:  # the operating point will be on this part: a wide pale stroke
