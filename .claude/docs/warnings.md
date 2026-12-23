@@ -1,9 +1,4 @@
 # Warnings: settings outside a limit
-A rule of the program: a setting outside a limit is a warning, never a refusal. Only what a calculation can't do
-without (two tangents at one place, a resistor of zero or less, a grid voltage out of order while marking, a
-grid-current onset above zero, the operating point at or past 0 V grid when the tangents reach it) is refused. A value
-that can't be calculated is left out of the readout; it is not an error.
-
 What is warned about now (`graph_data.readout_warnings`, Qt-free; it follows the same operating point as the readout, also
 while one is being chosen):
 - The operating point past the onset of grid current (`Document.grid_current_onset_V()`): the plate-side grid voltage is

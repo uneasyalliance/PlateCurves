@@ -1,6 +1,4 @@
 # Display data (`core/display.py`, Qt-free)
-- How things are shown is stored with the thing it belongs to, never in separate flags on the document, so invalid
-  combinations (a label shown without its element) cannot be represented.
 - `LabelSettings(offset, background, border)`: what the user has changed about one label. `offset` (an `ImageVector`) is
   from where it would go by default, so a moved label follows its element; (0, 0) = not moved. `Background` is opaque,
   translucent or transparent (default). It is changed in place, so a kept reference means the same label after a change

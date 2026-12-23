@@ -1,6 +1,6 @@
 # Operating point (needs a load line)
 - `LoadLine.operating_point_plate_V` (`core/load_line_model.py`, Qt-free; None = no point) is the plate voltage of the
-  operating point. Principle: no redundant data, so the plate voltage alone places the point and the current is computed
+  operating point. The plate voltage alone places the point and the current is computed
   (`LoadLine.current_at`). One per load line, so removing the line removes the point. The point is always on the line
   (snapped to the part inside the plot) and saved only in `.pcg` files; a saved point off the line is a validation error.
   Later features (gm, power) should build on `LoadLine`.

@@ -34,3 +34,13 @@ paths:
 - A constant used by one module is defined in that module (e.g. `NEAR_LINE_PIXELS` in `load_line_tool`,
   `ZOOM_MAX` in `graph_view`); `constants.py` keeps only shared ones
   (`VERSION`, `WINDOW_FRAME_HEIGHT`, `AUTO_ZOOM`; the axis unit names "Plate Volts" / "Plate milliamps" are wording, in `STR`); `MARKER_SIZE` and `PICK_CURSOR_SIZE` are in `style.py`.
+- **No redundant data:** what can be computed is not stored (the operating point is its plate voltage; the current comes
+  from the line).
+- **How things are shown is stored with the thing it belongs to**, never in separate flags on the document, so invalid
+  combinations (a label shown without its element) cannot be represented.
+- **A setting outside a limit is a warning, never a refusal** (`.claude/docs/warnings.md`). Only what a calculation can't
+  do without is refused (two tangents at one place, a resistor of zero or less, a grid voltage out of order while
+  marking, a grid-current onset above zero, the operating point at or past 0 V grid when the tangents reach it). A value
+  that can't be calculated is left out of the readout; it is not an error.
+- To add a rule about what can be done when, change `allowed_operations` (`core/activity.py`) and its table test
+  (`tests/test_activity.py`), nothing else.

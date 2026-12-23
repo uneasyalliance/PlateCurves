@@ -63,14 +63,6 @@ Info icons: every row has one (`.claude/docs/side_panel.md`); `graph_data.readou
 (`STR.READOUT_INFO_*`: meaning and formula, then the formula with the numbers; `STR.operand` brackets a negative number
 that follows an operator, so the templates have a field for each use, e.g. `ec_first` and `ec_first_after`).
 
-Units (`STR.scaled` and the unit helpers, `_LADDERS` in `strings/domain.py`): ONE rule for every electrical quantity shown
-anywhere (readout, graph tags, status messages, tooltips, pointer readout, popup hints and warnings): 3 significant
-figures, in the unit (with metric prefix) where the number is from 1 to 1000; a number that rounds to 1000 is 1 of the
-next unit up; zero and gains stay as they are. No exceptions (entered values too; stored values stay exact, only the text
-rounds). The unit "A" is allowed in the strings although it is also the gain's symbol (`AMBIGUOUS_UNITS` in
-`tests/test_strings.py`). In the info texts a formula's operands stay in the units they are calculated in (`STR.given`),
-and the result also names the better unit: "Rk = -(-3) / 8 = 0.375 kΩ (375 Ω)" (`STR.both_units`).
-
 Input: every number box (`dialogs.number_edit`, `NumberValidator`) accepts only a sign, digits and a decimal point, with
 at most 3 significant figures (`geometry._significant_digits`: from the first digit that is not 0 to the last; the key
 that would make a fourth is not accepted, nothing is shown), so what is entered is shown back exactly. A box that opens

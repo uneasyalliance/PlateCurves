@@ -69,7 +69,6 @@ supply_V = HT
 
 ## In the code
 
-- In an f-string the braces are doubled (`{{sym_internal_R}}`), like any field left for `.format()`.
 - To add a choice: add it to the role's tuple in `CHOICES` (it must not be a choice of another role) and to its line in
   `config/terms.conf`. To add a role: a field in `Term`, a choice list in `CHOICES`, the token in the texts and a line in
   the file (a role that is a word goes in `WORD_ROLES` too, with the name its tokens use). To add a fixed symbol: an entry

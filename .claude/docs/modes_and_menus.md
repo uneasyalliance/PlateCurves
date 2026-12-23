@@ -7,13 +7,11 @@
 - The Graph and Load Line menus are plain data (`graph_menu_entries()`, `load_line_menu_entries()`: `MenuEntry` lists
   built on every update). The Load Line menu is grouped by separators: DC load line, operating point, AC load line and
   distortion test level, DC grid voltage tangents, AC grid voltage tangents.
-- **One item for each thing in the menu bar** (both load lines and both sets of grid voltage tangents): an Add item while
-  the thing is absent, a Remove item while it is present, grayed out when it can't be done for other reasons (an AC load
-  line needs an operating point, AC tangents an AC load line). There is one load line of each kind: to change a line or
-  its tangents the user removes it and adds it again. "Draw DC Load Line" is a submenu (resistor, resistor with Rk,
-  constant current). The operating point is not affected by this rule.
+- The menu bar rule (one Add or Remove item for each thing) is in `.claude/rules/ui.md`. An AC load line needs an
+  operating point, AC tangents an AC load line. "Draw DC Load Line" is a submenu (resistor, resistor with Rk, constant
+  current). The operating point is not affected by the rule.
 - Wording for both lines is one text with a parameter (`MENU_REMOVE_LINE`, `LINE_MSG_REMOVED`, `MENU_GRID_*` in
-  `strings/domain.py`; the tests build the texts in `tests/helpers.py`). Things are "removed", never "deleted".
+  `strings/domain.py`; the tests build the texts in `tests/helpers.py`).
 - Menus are added to / removed from the menu bar per mode, because hiding top-level menus is unreliable
   (`AppMenus._refresh_menubar`): File and Help always; Graph and View when a graph is open; Load Line once the axes are
   defined. The Graph menu is "Visibility..." ("Define axes" while there are none), "Electrical limits..." (grayed out
@@ -47,8 +45,7 @@
   computed from the tools (nothing is stored twice). `allowed_operations(doc, image_open, activity)` is the one source
   for the menus, the commands (a command refuses when not allowed), the right-click menu, label dragging, `can_save_as`
   and the idle hint. While not IDLE only that activity's own finish / cancel, View, Help and Quit work. Clicks, hover and
-  Esc are routed by activity; the tools call `host.update_menus()` when picking starts or stops. To add a rule, change
-  `allowed_operations` and its table test (`tests/test_activity.py`), nothing else.
+  Esc are routed by activity; the tools call `host.update_menus()` when picking starts or stops.
 - Esc cancels the visibility popup or the choosing of the operating point, steps back a grid session
   (`.claude/docs/grid_tangents.md`) or the picking of axes, and otherwise does nothing.
 

@@ -37,8 +37,6 @@
 - `show_status_message(text)` is for information (what happened, what is wrong) on the status line;
   `show_prompt(text)` for what the user is asked to do now, in the instructions section; `clear_prompt()`. A prompt is
   cleared by the tool that showed it, by `MainWindow.commit` and by a mode change; a status message never clears one.
-- Status messages are for file operations and changes to the graph's data (axes, limits, load line, operating point, grid
-  tangents). Display changes (show / hide, label text, place, background, font) give none: `commit()` without a message.
 - The idle hint (`idle_hint`) follows the next step: open a file; define the axes; draw a load line or define limits
   (just "Draw a load line" once a limit exists); mark grid tangents or choose the operating point. Instead of the last:
   - a resistor line with a cathode resistor shows that the operating point is somewhere on the highlighted band

@@ -69,8 +69,6 @@ set_modified, commit`; `AppMenus(window)` calls window methods;
 
 ## Detail docs (read the one for the area you are changing; update it in the same change)
 - `.claude/docs/terms.md`: the terms (anode / plate, tube / valve and the symbols): the roles and choices, the fixed symbols, the tokens, the settings file `config/terms.conf`.
-- `.claude/docs/strings.md`: the wording package: which text goes where, names, how tests compare wording.
-- `.claude/docs/tests.md`: how the test scripts are run and laid out.
 - `.claude/docs/architecture.md`: the layer rules between the packages (checked by `tests/test_layers.py`).
 - `.claude/docs/modes_and_menus.md`: modes, menu bar rules, electrical limits commands, right-click menu precedence, load line glow.
 - `.claude/docs/axes.md`: the tilted axes model, editing axis points (Edit, Select new).
