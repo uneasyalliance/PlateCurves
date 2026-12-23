@@ -57,6 +57,7 @@ class Transfer:
     degree: int
 
 
+# TODO explain the math
 class Component(NamedTuple):
     """One harmonic of the output: the sine and cosine parts of its wave, in volts."""
     sine: float
@@ -113,7 +114,7 @@ def _solve(matrix: list[list[float]], right: list[float]) -> list[float] | None:
         result[r] = (rows[r][size] - known) / rows[r][r]
     return result
 
-
+# TODO explain the math better
 def _fit(xs: list[float], ys: list[float], degree: int) -> list[float] | None:
     """The coefficients (constant term first) of the polynomial that fits the points best (exactly through them if
     there are degree + 1); None if no single polynomial does."""
@@ -129,6 +130,7 @@ def _fit(xs: list[float], ys: list[float], degree: int) -> list[float] | None:
     return [value / scale ** k for k, value in enumerate(solved)]
 
 
+# TODO explain the math better
 def _transfer(dynamic: DynamicLine, plate_V: float) -> Transfer | None:
     """The fitted transfer curve of the line around the operating point (None with fewer than MIN_POINTS tangents, or
     with tangents too close together to fit)."""
@@ -153,6 +155,7 @@ def _transfer(dynamic: DynamicLine, plate_V: float) -> Transfer | None:
     return Transfer(coefficients=tuple(coefficients), degree=degree)
 
 
+# TODO explain the math better
 def _components(curve: Transfer, input_peak_V: float) -> list[Component]:
     """The parts of the output's harmonics 1 to the degree for a sine wave of this input peak."""
     angles = [2.0 * math.pi * n / SAMPLES for n in range(SAMPLES)]
@@ -169,11 +172,13 @@ def _components(curve: Transfer, input_peak_V: float) -> list[Component]:
     return parts
 
 
+# TODO why is this method necessary?
 def _fundamental_V(curve: Transfer, input_peak_V: float) -> float:
     """The peak of the output's fundamental for a sine wave at the input of this peak."""
     return _components(curve, input_peak_V)[0].peak
 
 
+# TODO explain the math better
 def _analyze(curve: Transfer, input_peak_V: float) -> Distortion | None:
     """The distortion for a sine wave at the input of this peak (None if there is no output)."""
     parts = _components(curve, input_peak_V)
@@ -190,6 +195,7 @@ def _analyze(curve: Transfer, input_peak_V: float) -> Distortion | None:
             thd=math.sqrt(sum(h * h for h in harmonics)))
 
 
+# TODO explain the math better
 def _input_peak_for_output(curve: Transfer, output_peak_V: float, most_V: float) -> float | None:
     """The input peak that gives this output peak (of the fundamental), by bisection; None if even `most_V` at the input
     gives less. RI#6: the bisection assumes the fundamental rises with the input peak over 0 .. `most_V`. That holds
@@ -209,18 +215,26 @@ def _input_peak_for_output(curve: Transfer, output_peak_V: float, most_V: float)
     return (low + high) / 2.0
 
 
+# TODO explain the math better
 def possible(dynamic: DynamicLine, plate_V: float, onset_V: float) -> bool:
     """True if the distortion can be estimated at the operating point for some level (see `estimate`)."""
     swing = swing_limits(dynamic=dynamic, plate_V=plate_V, onset_V=onset_V)
-    return _transfer(dynamic, plate_V) is not None and swing is not None and swing.input_peak_V > 0 and swing.peak_V > 0
+    return (_transfer(dynamic, plate_V) is not None
+            and swing is not None
+            and swing.input_peak_V > 0
+            and swing.peak_V > 0)
 
 
+# TODO comment the details
 def estimate(dynamic: DynamicLine, plate_V: float, onset_V: float, level: SignalLevel) -> Estimate | None:
     """The distortion at the operating point for the level.
     None where nothing can be estimated: too few tangents, the operating point outside them, or no swing."""
     swing = swing_limits(dynamic=dynamic, plate_V=plate_V, onset_V=onset_V)
     curve = _transfer(dynamic, plate_V)
-    if swing is None or curve is None or swing.input_peak_V <= 0 or swing.peak_V <= 0:
+    if (swing is None
+        or curve is None
+        or swing.input_peak_V <= 0
+        or swing.peak_V <= 0):
         return None
 
     most_input = swing.input_peak_V
@@ -228,10 +242,13 @@ def estimate(dynamic: DynamicLine, plate_V: float, onset_V: float, level: Signal
         input_peak: float | None = level.peak_V()
     else:
         input_peak = _input_peak_for_output(curve=curve, output_peak_V=level.peak_V(), most_V=most_input)
-    if input_peak is None or input_peak > most_input * (1.0 + _TOLERANCE):
+
+    if (input_peak is None
+        or input_peak > most_input * (1.0 + _TOLERANCE)):
         distortion = None
     else:
         distortion = _analyze(curve, input_peak)
+
     return Estimate(
             level=level,
             limit_input_peak_V=most_input,
