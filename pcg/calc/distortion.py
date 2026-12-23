@@ -57,9 +57,12 @@ class Transfer:
     degree: int
 
 
-# TODO explain the math
 class Component(NamedTuple):
-    """One harmonic of the output: the sine and cosine parts of its wave, in volts."""
+    """One harmonic of the output: the sine and cosine parts of its wave, in volts.
+
+    With theta the angle of the sine wave at the input (input = A * sin(theta)), harmonic k of the output is
+    sine * sin(k * theta) + cosine * cos(k * theta). That is one sine wave of k times the input's frequency, shifted in
+    phase; its peak is sqrt(sine ** 2 + cosine ** 2)."""
     sine: float
     cosine: float
 
@@ -114,10 +117,16 @@ def _solve(matrix: list[list[float]], right: list[float]) -> list[float] | None:
         result[r] = (rows[r][size] - known) / rows[r][r]
     return result
 
-# TODO explain the math better
+
 def _fit(xs: list[float], ys: list[float], degree: int) -> list[float] | None:
     """The coefficients (constant term first) of the polynomial that fits the points best (exactly through them if
-    there are degree + 1); None if no single polynomial does."""
+    there are degree + 1); None if no single polynomial does.
+
+    Least squares: the coefficients c that make sum((y - sum(c[k] * x ** k)) ** 2) over the points smallest. Setting the
+    derivative by each c[k] to zero gives the "normal equations" (V' V) c = V' y, where V[i][k] = x[i] ** k and V' is V
+    transposed. So element (row, column) of V' V is the sum of x ** (row + column), and element row of V' y is the sum
+    of y * x ** row. The x are first divided by the largest of them (u = x / scale, at most 1 in size), so that the high
+    powers stay close to 1 and the equations well conditioned; the fit in u has coefficients c[k] * scale ** k."""
     scale = max(abs(x) for x in xs) or 1.0
     us = [x / scale for x in xs]
     size = degree + 1
@@ -130,10 +139,15 @@ def _fit(xs: list[float], ys: list[float], degree: int) -> list[float] | None:
     return [value / scale ** k for k, value in enumerate(solved)]
 
 
-# TODO explain the math better
 def _transfer(dynamic: DynamicLine, plate_V: float) -> Transfer | None:
     """The fitted transfer curve of the line around the operating point (None with fewer than MIN_POINTS tangents, or
-    with tangents too close together to fit)."""
+    with tangents too close together to fit).
+
+    Each grid voltage tangent gives one point of the curve: x is the input voltage there (input_at: the grid voltage,
+    plus the voltage across an unbypassed cathode resistor) and y the output voltage (output_at: the plate voltage from
+    ground), both measured from their values at the operating point. Only the tangents' places are used, not their
+    slopes. The operating point is not one of the points, so the constant term need not be zero; it is a shift of the
+    output's average and changes no harmonic. The degree is one less than the number of points, at most MAX_DEGREE."""
     points = dynamic.tangents
     if len(points) < MIN_POINTS:
         return None
@@ -155,9 +169,17 @@ def _transfer(dynamic: DynamicLine, plate_V: float) -> Transfer | None:
     return Transfer(coefficients=tuple(coefficients), degree=degree)
 
 
-# TODO explain the math better
 def _components(curve: Transfer, input_peak_V: float) -> list[Component]:
-    """The parts of the output's harmonics 1 to the degree for a sine wave of this input peak."""
+    """The parts of the output's harmonics 1 to the degree for a sine wave of this input peak.
+
+    The input x = A * sin(theta) is put through the polynomial at SAMPLES equally spaced angles of one period, and each
+    harmonic is picked out by a discrete Fourier sum: sine = 2 / SAMPLES * sum(y * sin(k * theta)), and cosine the same
+    with cos. This is exact, not an approximation: the output has no harmonic above the degree. For degree 4 with
+    coefficients c0 .. c4, the parts that are not zero are:
+        harmonic 1, sine:   c1 * A + 3/4 * c3 * A ** 3
+        harmonic 2, cosine: -(c2 * A ** 2 + c4 * A ** 4) / 2
+        harmonic 3, sine:   -c3 * A ** 3 / 4
+        harmonic 4, cosine: c4 * A ** 4 / 8"""
     angles = [2.0 * math.pi * n / SAMPLES for n in range(SAMPLES)]
     outputs = []
     for angle in angles:
@@ -172,15 +194,18 @@ def _components(curve: Transfer, input_peak_V: float) -> list[Component]:
     return parts
 
 
-# TODO why is this method necessary?
 def _fundamental_V(curve: Transfer, input_peak_V: float) -> float:
-    """The peak of the output's fundamental for a sine wave at the input of this peak."""
+    """The peak of the output's fundamental (harmonic 1) for a sine wave at the input of this peak. It names the
+    function of the input peak that `_input_peak_for_output` searches."""
     return _components(curve, input_peak_V)[0].peak
 
 
-# TODO explain the math better
 def _analyze(curve: Transfer, input_peak_V: float) -> Distortion | None:
-    """The distortion for a sine wave at the input of this peak (None if there is no output)."""
+    """The distortion for a sine wave at the input of this peak (None if there is no output).
+
+    The gain is the sine part of the fundamental over the input peak, so it keeps its sign (minus: the stage inverts).
+    Each harmonic's figure is its peak over the fundamental's peak, and the total harmonic distortion (THD) is the
+    square root of the sum of the squares of those figures."""
     parts = _components(curve, input_peak_V)
     first = parts[0].peak
     if input_peak_V <= 0 or first <= 0:
@@ -195,13 +220,15 @@ def _analyze(curve: Transfer, input_peak_V: float) -> Distortion | None:
             thd=math.sqrt(sum(h * h for h in harmonics)))
 
 
-# TODO explain the math better
 def _input_peak_for_output(curve: Transfer, output_peak_V: float, most_V: float) -> float | None:
     """The input peak that gives this output peak (of the fundamental), by bisection; None if even `most_V` at the input
     gives less. RI#6: the bisection assumes the fundamental rises with the input peak over 0 .. `most_V`. That holds
     for the transfer curves met here (fitted through tangents on one side of cutoff and grid current, nearly straight
     over the swing), but is not checked: on a curve where it fails, the answer is one of the input peaks that give the
-    output, not necessarily the smallest."""
+    output, not necessarily the smallest.
+
+    Bisection: the range 0 .. `most_V` is halved _SEARCH_STEPS times, each time keeping the half in which the
+    fundamental passes `output_peak_V`."""
     if _fundamental_V(curve, most_V) < output_peak_V * (1.0 - _TOLERANCE):
         return None
 
@@ -215,9 +242,10 @@ def _input_peak_for_output(curve: Transfer, output_peak_V: float, most_V: float)
     return (low + high) / 2.0
 
 
-# TODO explain the math better
 def possible(dynamic: DynamicLine, plate_V: float, onset_V: float) -> bool:
-    """True if the distortion can be estimated at the operating point for some level (see `estimate`)."""
+    """True if the distortion can be estimated at the operating point for some level (see `estimate`): a curve can be
+    fitted (`_transfer`), the operating point is between the outermost tangents (else there are no swing limits), and
+    there is room to swing both at the input and at the output."""
     swing = swing_limits(dynamic=dynamic, plate_V=plate_V, onset_V=onset_V)
     return (_transfer(dynamic, plate_V) is not None
             and swing is not None
@@ -225,10 +253,15 @@ def possible(dynamic: DynamicLine, plate_V: float, onset_V: float) -> bool:
             and swing.peak_V > 0)
 
 
-# TODO comment the details
 def estimate(dynamic: DynamicLine, plate_V: float, onset_V: float, level: SignalLevel) -> Estimate | None:
     """The distortion at the operating point for the level.
-    None where nothing can be estimated: too few tangents, the operating point outside them, or no swing."""
+    None where nothing can be estimated: too few tangents, the operating point outside them, or no swing.
+
+    1. The swing limits give the largest input peak, `most_input`, before the signal is clipped.
+    2. The level becomes an input peak: an input level directly (RMS times the square root of 2), an output level by
+       searching the fitted curve for the input that gives it.
+    3. An input peak above `most_input` (beyond rounding), or an output that even `most_input` does not reach, is too
+       large: the result has the limits but no distortion. Otherwise the curve is analyzed at that input peak."""
     swing = swing_limits(dynamic=dynamic, plate_V=plate_V, onset_V=onset_V)
     curve = _transfer(dynamic, plate_V)
     if (swing is None
