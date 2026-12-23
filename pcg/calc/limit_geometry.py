@@ -81,7 +81,8 @@ def nearest_limit(
         to_viewport: Callable[[ImagePoint], ViewportPoint],
         here: ViewportPoint,
         tolerance: float) -> ElectricalLimit | None:
-    """The shown limit nearest to `here` if one is within `tolerance` (viewport pixels) of it, else None."""
+    """The electrical limit line or curve nearest to `here` if one is within `tolerance`
+    (viewport pixels) of it, else None."""
     axes = doc.axes
     if axes is None:
         return None
@@ -114,12 +115,14 @@ def on_or_outside_axes(
     origin = to_viewport(axes.origin())
     x_end = to_viewport(axes.x_end())
     y_end = to_viewport(axes.y_end())
+
     # the length of each axis, to divide by below (an axis of no length has no direction)
     x_length = math.hypot(x_end[0] - origin[0], x_end[1] - origin[1])
     y_length = math.hypot(y_end[0] - origin[0], y_end[1] - origin[1])
     if x_length == 0 or y_length == 0:
         return False
 
+    # TODO: why does this matter if the axes are taken to run on without limit?
     # how far `here` is along each axis, in pixels from the origin: the dot product of the vector from the origin to
     # `here` with the axis's vector, over the axis's length. The axes are at right angles, so the distance along one
     # axis is also the distance from the other; it is negative on the far side of that other axis. Turned or mirrored
@@ -127,6 +130,7 @@ def on_or_outside_axes(
     dx, dy = here[0] - origin[0], here[1] - origin[1]
     along_x = (dx * (x_end[0] - origin[0]) + dy * (x_end[1] - origin[1])) / x_length
     along_y = (dx * (y_end[0] - origin[0]) + dy * (y_end[1] - origin[1])) / y_length
+
     # the axes are taken to run on without limit (RI#21), so the only places that are not at or outside them are in the
     # quadrant they bound, more than the tolerance from both, however far along (past their ends too). Whether the
     # axis items are shown does not matter
