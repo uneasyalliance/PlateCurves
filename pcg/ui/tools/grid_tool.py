@@ -100,6 +100,7 @@ class GridAnswer(NamedTuple):
     done: bool  # the extra button ("done selecting") was used, not OK
 
 
+# TODO rename SavedGridTangents
 class SavedGrid(NamedTuple):
     """The grid tangents and label flag from before a marking session, put back by Cancel."""
     tangents: list[GridTangent]
@@ -113,12 +114,14 @@ class TangentHit(NamedTuple):
     tangent: GridTangent
 
 
+# TODO: rename NearestTangentHit
 class NearestHit(NamedTuple):
     """The grid tangent nearest to the pointer so far."""
     distance: float  # viewport pixels
     hit: TangentHit
 
 
+# TODO: rename TangentLocation
 class Located(NamedTuple):
     """A grid tangent found in its line."""
     line: TangentLine
@@ -141,8 +144,8 @@ class GridTanSession(ABC):
     panel_setup: ClassVar[PanelSetup]
     tool: GridTool  # the tool that runs it
     target: TangentLine  # the line the session works on (the DC or the AC load line)
-    center: float | None = None  # plate voltage where the grid tangent would go (gauge center)
-    theta: float | None = None  # the gauge's picture angle (None: at right angles to the load line)
+    center: float | None = None  # plate voltage where the grid tangent would go (grid tangent gauge center)
+    theta: float | None = None  # the grid tangent gauge's picture angle (None: at right angles to the load line)
     adjusted: bool = False  # the gauge was turned for the grid tangent being picked
 
     def points(self) -> list[GridTangent]:

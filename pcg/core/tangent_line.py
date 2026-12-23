@@ -42,6 +42,7 @@ class LoadLineKind(Enum):
     AC = auto()
 
 
+# TODO is this name misleading? a TangentLine implies a single tangent not a list    
 class TangentLine(Protocol):
     kind: LoadLineKind
 
@@ -121,6 +122,7 @@ class _OwnTangents:
         self._set().labels_visible = visible
 
 
+# TODO rename
 class DcTangentLine(_OwnTangents):
     """The DC load line's tangents."""
     kind = LoadLineKind.DC
@@ -147,6 +149,7 @@ class DcTangentLine(_OwnTangents):
         return self._line.operating_V()
 
 
+# TODO rename
 class AcTangentLine(_OwnTangents):
     """The AC load line's tangents (the line must have an AC load line: `tangent_lines` makes one only then)."""
     kind = LoadLineKind.AC
