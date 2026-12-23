@@ -122,11 +122,11 @@ def on_or_outside_axes(
     if x_length == 0 or y_length == 0:
         return False
 
-    # TODO: why does this matter if the axes are taken to run on without limit?
-    # how far `here` is along each axis, in pixels from the origin: the dot product of the vector from the origin to
-    # `here` with the axis's vector, over the axis's length. The axes are at right angles, so the distance along one
-    # axis is also the distance from the other; it is negative on the far side of that other axis. Turned or mirrored
-    # axes need nothing extra
+    # how far `here` is from each axis line, in pixels. Only that matters, not where along the lines the axes end: the
+    # end points just give each axis its direction. The dot product of the vector from the origin to `here` with an
+    # axis's vector, over that axis's length, is the distance measured in that axis's direction. The axes are at right
+    # angles, so along_x (measured along the X axis) is the distance from the Y axis line, and along_y that from the X
+    # axis line; each is negative on the far side of its line. Turned or mirrored axes need nothing extra
     dx, dy = here[0] - origin[0], here[1] - origin[1]
     along_x = (dx * (x_end[0] - origin[0]) + dy * (x_end[1] - origin[1])) / x_length
     along_y = (dx * (y_end[0] - origin[0]) + dy * (y_end[1] - origin[1])) / y_length
