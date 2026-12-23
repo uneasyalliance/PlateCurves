@@ -187,12 +187,12 @@ class AxisCalibration:
     def along_axes(self, point: ImagePoint) -> AxisFramePoint:
         """An image position in the frame of the axes."""
         u, v = self.directions()
-        dx, dy = self.origin().vector_to(point)
+        offset = self.origin().vector_to(point)
         # the dot product with each axis's direction (a unit vector). The Y reference point is at y_len_px along `v`,
         # which is negative for a mirrored scan: the sign makes the distance positive toward the point all the same
         return AxisFramePoint(
-                x=dx * u.x + dy * u.y,
-                y=(dx * v.x + dy * v.y) * math.copysign(1.0, self.y_len_px))
+                x=offset.dot_product(u),
+                y=offset.dot_product(v) * math.copysign(1.0, self.y_len_px))
 
     # image pixels -> data (use these for any later point/line/curve tools)
     def to_data(self, point: ImagePoint) -> DataPoint:
@@ -215,11 +215,8 @@ class AxisCalibration:
     def with_x_end_at(self, point: ImagePoint) -> AxisCalibration:
         """The X reference point moved to `point`: the angle and X length follow it, and the Y axis
         turns with the X axis, keeping its length."""
-        origin = self.origin()
-        return replace(
-                self,
-                angle_deg=math.degrees(math.atan2(origin.y - point.y, point.x - origin.x)),
-                x_len_px=origin.vector_to(point).length)
+        axis = self.origin().vector_to(point)
+        return replace(self, angle_deg=axis.angle_deg, x_len_px=axis.length)
 
     def with_y_end_at(self, point: ImagePoint) -> AxisCalibration:
         """The Y reference point moved to `point`: the Y axis (and so the angle) and Y length follow
@@ -233,7 +230,7 @@ class AxisCalibration:
         vx, vy = sign * dx / length, sign * dy / length  # direction of the Y axis
         # v = (uy, -ux), so the X axis direction is u = (-vy, vx)
         ux, uy = -vy, vx
-        return replace(self, angle_deg=math.degrees(math.atan2(-uy, ux)), y_len_px=sign * length)
+        return replace(self, angle_deg=ImageVector(x=ux, y=uy).angle_deg, y_len_px=sign * length)
 
 
 # The three axis points, as named in menus

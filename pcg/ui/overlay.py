@@ -61,7 +61,7 @@ from ..core.electrical_limits import (
         VOLTAGE,
         DefinedLimit,
         ElectricalLimit)
-from ..core.geometry import segment_middle, tick_values
+from ..core.geometry import tick_values
 from ..calc.gauge_geometry import Gauge
 from ..calc.grid_geometry import label_style, tangent_direction, tangent_length
 from ..core.load_line_model import LoadLine
@@ -371,7 +371,7 @@ class OverlayRenderer:
 
         def place(br: QRectF) -> ImagePoint:
             gap = clearance + br.height() / 2
-            center = segment_middle(Segment(start=a.origin(), end=end)).moved(vector=out, factor=gap)
+            center = Segment(start=a.origin(), end=end).middle.moved(vector=out, factor=gap)
             return ImagePoint(x=center.x - br.center().x(), y=center.y - br.center().y())
 
         a = self._axes()
@@ -491,7 +491,7 @@ class OverlayRenderer:
         rectangle; only kept on the image."""
 
         def beside_middle(br: QRectF) -> ImagePoint:
-            middle = segment_middle(Segment(start=q1, end=q2))
+            middle = Segment(start=q1, end=q2).middle
             return ImagePoint(x=middle.x + pad + lift.x, y=middle.y - pad - br.height() + lift.y)
 
         def above_end(br: QRectF) -> ImagePoint:
@@ -531,9 +531,9 @@ class OverlayRenderer:
         ll = self._doc.load_line
         assert ll is not None
 
-        (v1, i1), (v2, i2) = ll.data_ends(a)
-        p1 = qpointf(a.to_image(DataPoint(x=v1, y=i1)))
-        p2 = qpointf(a.to_image(DataPoint(x=v2, y=i2)))
+        ends = ll.data_ends(a)
+        p1 = qpointf(a.to_image(ends.start))
+        p2 = qpointf(a.to_image(ends.end))
 
         if draw_line:
             self._draw_load_line_stroke(p1=p1, p2=p2, kind=LoadLineKind.DC)

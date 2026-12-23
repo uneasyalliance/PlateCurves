@@ -24,7 +24,16 @@ import math
 import re
 from typing import NamedTuple
 
-from .aliases import Anchor, FramePoint, GlobalPoint, GlobalSize, ImagePoint, Rect, Segment, assert_same_frame
+from .aliases import (
+        Anchor,
+        FramePoint,
+        GlobalPoint,
+        GlobalSize,
+        ImagePoint,
+        Rect,
+        Segment,
+        ViewportPoint,
+        assert_same_frame)
 from .constants import WINDOW_FRAME_HEIGHT
 
 
@@ -114,34 +123,22 @@ def clip_segment(segment: Segment[FramePoint], area: Rect[FramePoint]) -> Segmen
             end=point_type(x1 + t1 * dx, y1 + t1 * dy))
 
 
-def segment_fraction(point: FramePoint, start: FramePoint, end: FramePoint) -> float:
-    """How far along the line segment from `start` to `end` (all in the same frame) the point nearest to `point`
-    is: 0 at `start`, 1 at `end`, never outside 0..1."""
-    assert_same_frame(point, start, end)
-    px, py = point
-    x1, y1 = start
-    x2, y2 = end
-    dx, dy = x2 - x1, y2 - y1
-    length_sq = dx * dx + dy * dy
+def segment_fraction(point: ViewportPoint, start: ViewportPoint, end: ViewportPoint) -> float:
+    """How far along the line segment from `start` to `end` the point nearest to `point` is: 0 at `start`, 1 at
+    `end`, never outside 0..1."""
+    along = start.vector_to(end)
+    length_sq = along.dot_product(along)
     if length_sq == 0:
         return 0.0
 
-    return max(0.0, min(1.0, ((px - x1) * dx + (py - y1) * dy) / length_sq))
+    return max(0.0, min(1.0, start.vector_to(point).dot_product(along) / length_sq))
 
 
-def segment_middle(segment: Segment[FramePoint]) -> FramePoint:
-    """The point halfway along `segment`, in the same frame."""
-    start, end = segment
-    return type(start)(x=(start.x + end.x) / 2, y=(start.y + end.y) / 2)
-
-
-def point_segment_distance(point: FramePoint, start: FramePoint, end: FramePoint) -> float:
-    """The distance from `point` to the line segment from `start` to `end` (all in the same frame)."""
-    assert_same_frame(point, start, end)
+def point_segment_distance(point: ViewportPoint, start: ViewportPoint, end: ViewportPoint) -> float:
+    """The distance from `point` to the line segment from `start` to `end`."""
     t = segment_fraction(point=point, start=start, end=end)
-    x = start[0] + t * (end[0] - start[0])
-    y = start[1] + t * (end[1] - start[1])
-    return math.hypot(point[0] - x, point[1] - y)
+    nearest = start.moved(vector=start.vector_to(end), factor=t)
+    return nearest.vector_to(point).length
 
 
 def popup_position(

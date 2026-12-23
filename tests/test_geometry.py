@@ -26,7 +26,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from pcg.core import geometry  # noqa: E402
-from pcg.core.aliases import DataPoint, GlobalPoint, GlobalSize, ImagePoint, Rect, Segment  # noqa: E402
+from pcg.core.aliases import DataPoint, GlobalPoint, GlobalSize, ImagePoint, Rect, Segment, ViewportPoint  # noqa: E402
 
 
 def close(a, b, tol=1e-9):
@@ -74,13 +74,15 @@ def test_geometry_helpers():
     x, y = geometry.popup_position(point=GlobalPoint(950, 20), size=GlobalSize(100, 50), area=monitor, clearance=20)
     assert (x, y) == (830, 40)  # no room to the right or above: left and below
     d = geometry.point_segment_distance
-    assert close(d(point=ImagePoint(5, 3), start=ImagePoint(0, 0), end=ImagePoint(10, 0)), 3)  # beside the segment
-    assert close(d(point=ImagePoint(-3, 4), start=ImagePoint(0, 0), end=ImagePoint(10, 0)), 5)  # beyond the start: distance to the start
-    assert close(d(point=ImagePoint(13, 4), start=ImagePoint(0, 0), end=ImagePoint(10, 0)), 5)  # beyond the end
-    assert close(d(point=ImagePoint(3, 4), start=ImagePoint(0, 0), end=ImagePoint(0, 0)), 5)  # a zero length segment is a point
-    assert close(d(point=ImagePoint(0, 10), start=ImagePoint(0, 0), end=ImagePoint(10, 10)), 10 / 2 ** 0.5)  # a sloping segment
+    assert close(d(point=ViewportPoint(5, 3), start=ViewportPoint(0, 0), end=ViewportPoint(10, 0)), 3)  # beside the segment
+    assert close(d(point=ViewportPoint(-3, 4), start=ViewportPoint(0, 0), end=ViewportPoint(10, 0)), 5)  # beyond the start: distance to the start
+    assert close(d(point=ViewportPoint(13, 4), start=ViewportPoint(0, 0), end=ViewportPoint(10, 0)), 5)  # beyond the end
+    assert close(d(point=ViewportPoint(3, 4), start=ViewportPoint(0, 0), end=ViewportPoint(0, 0)), 5)  # a zero length segment is a point
+    assert close(d(point=ViewportPoint(0, 10), start=ViewportPoint(0, 0), end=ViewportPoint(10, 10)), 10 / 2 ** 0.5)  # a sloping segment
     try:
-        d(point=ImagePoint(1, 1), start=DataPoint(0, 0), end=DataPoint(1, 1))
+        geometry.clip_segment(
+                segment=Segment(start=DataPoint(0, 0), end=DataPoint(1, 1)),
+                area=Rect(top_left=ImagePoint(0, 0), bottom_right=ImagePoint(1, 1)))
         raise SystemExit("a mix of frames was not refused")
     except AssertionError:
         pass

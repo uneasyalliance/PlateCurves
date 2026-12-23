@@ -142,7 +142,7 @@ class LabelDrag(HoldDrag):
         dy = min(max(scene_pt.y - self._pressed_at.y, -bounds.top), image.height() - bounds.bottom)
         self._shift = ImageVector(x=dx, y=dy)
         if self._item is not None and self._outline is not None:
-            self._item.setPos(self._start_pos.x + dx, self._start_pos.y + dy)
+            self._item.setPos(*self._start_pos.moved(vector=self._shift))
             self._outline.setRect(self._outline_rect(self._shift))
 
     def _drop(self, scene_pt: ImagePoint) -> None:

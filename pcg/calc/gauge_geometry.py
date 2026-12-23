@@ -33,7 +33,7 @@ from dataclasses import dataclass
 from enum import Enum, auto
 from typing import NamedTuple
 
-from ..core.aliases import FrameVector, ViewportSize
+from ..core.aliases import FrameVector, ImageVector, ViewportSize
 from ..core.axis_calibration import AxisCalibration
 from ..core.tangent_line import LoadLineKind
 
@@ -76,8 +76,8 @@ def _graph_angle(axes: AxisCalibration, theta: float) -> float:
     RI#21: projecting on the two axis directions is right because the axes are always at right angles (they are one
     angle, `angle_deg`, not two; there is no skew), so this and `_from_graph_angle` undo each other."""
     u, v = axes.directions()
-    dx, dy = math.cos(math.radians(theta)), math.sin(math.radians(theta))
-    return _normalize(math.degrees(math.atan2(dx * v.x + dy * v.y, dx * u.x + dy * u.y)))
+    line = ImageVector(x=math.cos(math.radians(theta)), y=math.sin(math.radians(theta)))
+    return _normalize(math.degrees(math.atan2(line.dot_product(v), line.dot_product(u))))
 
 
 def _from_graph_angle(axes: AxisCalibration, phi: float) -> float:

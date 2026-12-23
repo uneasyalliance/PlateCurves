@@ -60,7 +60,7 @@ from ... import strings as STR
 from ...core.aliases import ImagePoint, ViewportPoint, ViewportVector
 from ..dialogs import NumberField, ask_anyway, ask_numbers_or_extra, show_notice
 from ..grid_panel import COMMAND_KEY, PanelSetup, StepHandler
-from ...core.geometry import point_segment_distance, segment_middle
+from ...core.geometry import point_segment_distance
 from ...calc.gauge_geometry import Gauge, StepKind
 from ...core.grid_tangent import GridTangent
 from ...core.tangent_line import LoadLineKind, TangentLine, tangent_line_of, tangent_lines
@@ -876,7 +876,7 @@ class GridTool:
         """A gauge to work on when the pointer has not been over the view: the middle of the visible load line."""
         ends = self._line_tool.ends_on(self._target())
         if self._current.center is None and ends is not None:
-            middle = segment_middle(ends)
+            middle = ends.middle
             self._set_center(center=self._line_tool.snapped_on(line=self._target(), here=middle), by_user=False)
 
     def _slide(self, pixels: float) -> None:

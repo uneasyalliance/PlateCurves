@@ -13,7 +13,7 @@
 
 A position is one of five `NamedTuple`s in `pcg/core/aliases.py` (they unpack and index like `(x, y)`); the type says
 which frame it is in, and a function takes and returns the frame it works in (`FramePoint` is a type variable over
-four of them, for the helpers that work in any one: `point_segment_distance`, `segment_fraction`, `nearest_axis_point`, `clip_segment`,
+four of them, for the helpers that work in any one: `nearest_axis_point`, `clip_segment`,
 `Segment[...]`, `Rect[...]`). Those helpers also call `assert_same_frame`, a run-time check of what mypy checks before it:
 as plain tuples, points of different frames compare equal, so a mix would otherwise go unnoticed (tests pass typed points).
 - `ImagePoint(x, y)`: image pixels, x right and y down from the scan's top left corner (pixel i spans i..i+1). These are

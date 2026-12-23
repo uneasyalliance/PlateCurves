@@ -55,9 +55,17 @@ class ImageVector(NamedTuple):
         """This vector `factor` times as long."""
         return ImageVector(x=self.x * factor, y=self.y * factor)
 
+    def dot_product(self, other: ImageVector) -> float:
+        return self.x * other.x + self.y * other.y
+
     @property
     def length(self) -> float:
         return math.hypot(self.x, self.y)
+
+    @property
+    def angle_deg(self) -> float:
+        """The direction, in degrees counterclockwise on the screen from the direction to the right."""
+        return math.degrees(math.atan2(0.0 - self.y, self.x))  # (y is down; 0.0 - y is never a negative zero)
 
 
 class ViewportVector(NamedTuple):
@@ -69,6 +77,9 @@ class ViewportVector(NamedTuple):
     def scaled(self, factor: float) -> ViewportVector:
         """This vector `factor` times as long."""
         return ViewportVector(x=self.x * factor, y=self.y * factor)
+
+    def dot_product(self, other: ViewportVector) -> float:
+        return self.x * other.x + self.y * other.y
 
     @property
     def length(self) -> float:
@@ -132,7 +143,7 @@ class GlobalPoint(NamedTuple):
     y: float
 
 
-# For code that works in any one frame (`point_segment_distance`, `nearest_axis_point`, `Segment`, `Rect`). It is
+# For code that works in any one frame (`clip_segment`, `nearest_axis_point`, `Segment`, `Rect`). It is
 # constrained to exactly these four position types (not `AxisFramePoint`, which no such code takes), not bound to `tuple`: within one call or one `Segment[...]` it is
 # solved to a single one of them, so mypy rejects mixing frames, which as plain tuples would compare equal and pass.
 FramePoint = TypeVar("FramePoint", ImagePoint, ViewportPoint, DataPoint, GlobalPoint)
@@ -152,6 +163,11 @@ class Segment(NamedTuple, Generic[FramePoint]):
     """A straight piece between two points of the same frame, `Segment[ImagePoint]` for example."""
     start: FramePoint
     end: FramePoint
+
+    @property
+    def middle(self) -> FramePoint:
+        """The point halfway along, in the same frame."""
+        return type(self.start)(x=(self.start.x + self.end.x) / 2, y=(self.start.y + self.end.y) / 2)
 
 
 class Rect(NamedTuple, Generic[FramePoint]):

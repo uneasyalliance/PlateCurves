@@ -229,7 +229,7 @@ class DefineAxesTool:
             return SnappedPoint(point=pt, length=away.length)
 
         v = axis_directions(self._x_axis().angle_deg).y
-        d = away.x * v.x + away.y * v.y
+        d = away.dot_product(v)
         return SnappedPoint(point=origin.moved(vector=v, factor=d), length=d)
 
     def _min_axis_length(self, step: int) -> float:
@@ -315,7 +315,7 @@ class DefineAxesTool:
 
             if step == 1:
                 # The X axis sets the tilt of the whole rectangle
-                angle = math.degrees(math.atan2(origin.point.y - pt.y, pt.x - origin.point.x))
+                angle = origin.point.vector_to(pt).angle_deg
                 self._picked_x_axis = PickedXAxis(angle_deg=angle, x_len_px=length, x1_V=vals[0])
 
         if step < 2:
