@@ -277,7 +277,7 @@ def test_editing_a_point():
             reset(b, axes=axes, visible=visible)
             markers.clear()
             b.tool.select_new_axis_point(which)
-            assert b.tool._active is b.tool._select_new
+            assert b.tool._active is b.tool._axis_point_tool
 
         def pick(b, which, pos, axes=level, visible=False):
             start(b, which, axes, visible)
@@ -289,9 +289,9 @@ def test_editing_a_point():
         assert status.startswith(STR.AXIS_SELECT_NEW_PROMPT.format(name=STR.AXIS_POINT_X, warning="").rstrip())
         assert at.SELECT_NEW_WARNINGS[AxisPoint.X] in status
         assert [m for m in markers if m != "dropped"] == [], markers
-        assert b.tool._select_new._cross is not None and b.tool._select_new._guide is not None
+        assert b.tool._axis_point_tool._cross is not None and b.tool._axis_point_tool._guide is not None
         start(b, AxisPoint.ORIGIN)
-        assert at.SELECT_NEW_WARNINGS[AxisPoint.ORIGIN] in [e[1] for e in b.log if e[0] == "prompt"][0] and b.tool._select_new._cross is None
+        assert at.SELECT_NEW_WARNINGS[AxisPoint.ORIGIN] in [e[1] for e in b.log if e[0] == "prompt"][0] and b.tool._axis_point_tool._cross is None
         start(b, AxisPoint.Y)
         assert at.SELECT_NEW_WARNINGS[AxisPoint.Y] in [e[1] for e in b.log if e[0] == "prompt"][0]
         assert at.SELECT_NEW_WARNINGS[AxisPoint.X] == (
@@ -310,7 +310,7 @@ def test_editing_a_point():
         b.tool.on_pick_hover(ImagePoint(345, 380))
         cand = level.with_x_end_at(ImagePoint(x=345, y=380))
         (ux, uy), (vx, vy) = cand.directions()
-        guide, cross = b.tool._select_new._guide.line, b.tool._select_new._cross.line
+        guide, cross = b.tool._axis_point_tool._guide.line, b.tool._axis_point_tool._cross.line
         assert guide[:2] == (50, 400) and close(guide[2], vx) and close(guide[3], vy)
         assert close(cross[0], cand.y_end()[0]) and close(cross[1], cand.y_end()[1])
         assert close(cross[2], ux) and close(cross[3], uy)
@@ -319,7 +319,7 @@ def test_editing_a_point():
         b.tool.on_pick_hover(ImagePoint(40, 70))
         cand = level.with_y_end_at(ImagePoint(x=40, y=70))
         (ux, uy), (vx, vy) = cand.directions()
-        guide, cross = b.tool._select_new._guide.line, b.tool._select_new._cross.line
+        guide, cross = b.tool._axis_point_tool._guide.line, b.tool._axis_point_tool._cross.line
         assert close(guide[2], ux) and close(guide[3], uy) and close(cross[2], vx) and close(cross[3], vy)
         assert close(cross[0], cand.x_end()[0]) and close(cross[1], cand.x_end()[1])
         # the "not allowed" cursor over a spot that is too short or off the image
@@ -380,8 +380,8 @@ def test_editing_a_point():
         assert not committed(b) and not b.tool.picking
         start(b, AxisPoint.X)
         b.tool.on_click(ImagePoint(345, 380))
-        assert b.tool._define._picked_origin is None and b.tool._define._picked_x_axis is None and b.tool._select_new._which is None
-        assert b.tool._select_new._cross is None and b.tool._select_new._guide is None
+        assert b.tool._define._picked_origin is None and b.tool._define._picked_x_axis is None and b.tool._axis_point_tool._which is None
+        assert b.tool._axis_point_tool._cross is None and b.tool._axis_point_tool._guide is None
         print("select new position: ok")
 
 
@@ -436,7 +436,7 @@ def test_hover_circle():
         assert b.tool.near_point == AxisPoint.ORIGIN
         b.tool.select_new_axis_point(AxisPoint.X)  # starting to pick takes the circle away
         assert b.tool.near_point is None
-        b.tool._active = b.tool._select_new
+        b.tool._active = b.tool._axis_point_tool
         hover(b, 60, 390)  # and none is shown while picking
         assert b.tool.near_point is None
         b.tool.cancel(message=None)

@@ -22,8 +22,8 @@
 new position for an axis point, and the circle shown when the pointer is near a point.
 
 `AxisTool` is what the window uses. It owns the things the parts share (the view, the temporary
-markers and guide lines in `TempItems`) and starts one picking tool at a time: `DefineAxesTool` or
-`SelectNewTool`. Editing the values of a point and the hover circle are in `AxisTool` itself.
+markers and guide lines in `GuideItems`) and starts one picking tool at a time: `DefineAxesTool` or
+`AxisPointTool`. Editing the values of a point and the hover circle are in `AxisTool` itself.
 It belongs to `GraphMode`. The window gives it these
 things (`host`): the attributes doc, image and image_item, and the methods show_status_message(text),
 show_prompt(text), clear_prompt(), commit(message=), redraw_overlays() and animate_to_fit()."""
@@ -108,7 +108,7 @@ class PopupAnchor(NamedTuple):
     clearance: int  # pixels
 
 
-class TempItems:
+class GuideItems:
     """The click markers and guide lines now in the scene. They are removed together."""
 
     def __init__(self, scene: QGraphicsScene) -> None:
@@ -351,7 +351,7 @@ class DefineAxesTool:
         host.animate_to_fit()  # back to the whole image
 
 
-class SelectNewTool:
+class AxisPointTool:
     """Choosing a new position for an axis point (the "Select new <point>" menu item)."""
 
     cancel_message = STR.AXES_MSG_SELECT_CANCELLED
@@ -482,10 +482,11 @@ class AxisTool:
         self.view = view
         self._scene = scene
         self.host = host
-        self.items = TempItems(scene)  # click markers and guide lines now in the scene
+        # TODO does this need to be public? rename guide_items or _guide_items
+        self.items = GuideItems(scene)  # click markers and guide lines now in the scene
         self._define = DefineAxesTool(self)
-        self._select_new = SelectNewTool(self)
-        self._active: DefineAxesTool | SelectNewTool | None = None  # the picking tool in use, or None
+        self._axis_point_tool = AxisPointTool(self)
+        self._active: DefineAxesTool | AxisPointTool | None = None  # the picking tool in use, or None
         self.near_point: AxisPoint | None = None  # the axis point the pointer is near
         self._near_marker: QGraphicsEllipseItem | None = None  # its circle and cross-hairs
 
@@ -515,19 +516,19 @@ class AxisTool:
         self.host.update_menus()
 
     def select_new_axis_point(self, which: AxisPoint) -> None:
-        """Start choosing a new position for an axis point (see SelectNewTool)."""
+        """Start choosing a new position for an axis point (see AxisPointTool)."""
         if not self._can_edit():
             return
 
         self.set_near(None)
-        self._active = self._select_new
-        self._select_new.begin(which)
+        self._active = self._axis_point_tool
+        self._axis_point_tool.begin(which)
         self.host.update_menus()
 
     def cancel(self, message: str | None) -> None:
         self._active = None
         self._define.reset()
-        self._select_new.reset()
+        self._axis_point_tool.reset()
         self.near_point = None  # the temp items, with the marker, go now
         self._near_marker = None
         self.view.set_picking(False)
