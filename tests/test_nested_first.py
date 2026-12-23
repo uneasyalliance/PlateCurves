@@ -18,9 +18,9 @@
 #  along with Plate Curve Grapher. If not, see <http://www.gnu.org/licenses/>.
 #
 
-"""Layout rules (CLAUDE.md): functions and classes defined inside a function (classes inside a class) come first in it,
-right after the docstring, before any other statement, and each has a blank line before it. Checked on the
-production code by reading the source (no Qt needed)."""
+"""Layout rules (.claude/rules/layout.md): functions and classes defined inside a function (classes inside a class)
+come first in it, right after the docstring, before any other statement, and each has a blank line before it. Checked on
+the production code by reading the source (no Qt needed)."""
 import ast
 import glob
 import os
