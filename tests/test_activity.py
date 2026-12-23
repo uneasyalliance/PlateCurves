@@ -23,6 +23,7 @@
 
 from helpers import Checks
 from pcg import strings as STR
+from pcg.core.aliases import ImagePoint
 from pcg.core.activity import Activity, AllowedOperations, allowed_operations
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.document import Document
@@ -30,7 +31,7 @@ from pcg.core.grid_tangent import GridTangent
 from pcg.core.load_line_model import LoadLine
 
 check = Checks()
-cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
+cal = AC(origin=ImagePoint(x=10, y=70), angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
 
 
 def allowed(axes=None, load_line=None, image_open=True, activity=Activity.IDLE) -> AllowedOperations:

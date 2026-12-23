@@ -32,6 +32,7 @@ from qt_stubs import MSGS, FakeImage, QFileDialog, QMessageBox
 from helpers import patched, limits, REMOVE_DC_LINE, DC_GRID_MARK
 
 from pcg.ui.graph_labels import GraphLabels
+from pcg.core.aliases import ImagePoint
 from pcg.core.graph_type import GraphType
 from pcg import strings as STR
 import pcg.ui.files as files
@@ -50,7 +51,7 @@ from pcg.core.mode_id import ModeId
 Btn = QMessageBox.StandardButton
 tmp = tempfile.mkdtemp()
 import pcg.core.data_paths as data_paths  # noqa: E402
-cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=2.5, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
+cal = AC(origin=ImagePoint(x=10, y=70), angle_deg=2.5, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
 
 
 def last_msg():

@@ -49,7 +49,7 @@ from pcg.core.mode_id import ModeId
 
 S = ModeId
 Btn = QMessageBox.StandardButton
-cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
+cal = AC(origin=ImagePoint(x=10, y=70), angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
 tmp = tempfile.mkdtemp()
 
 
@@ -74,8 +74,7 @@ def make_window(mode_id=S.GRAPH, axes=cal, **doc_kw):
     f.axis_tool = types.SimpleNamespace(
         picking=False, near_point=None,
         cancel=lambda message: f.calls.append(("cancel", message)),
-        set_near=lambda which: f.calls.append(("near", which)),
-        update_near=lambda pt: None)
+        update_near_point=lambda pt: f.calls.append(("near", pt)) if pt is None else None)
     w._overlay = types.SimpleNamespace(
         clear=lambda: f.calls.append("overlay cleared"), redraw=lambda **k: f.redraws.append(k))
     w.graph_labels = GraphLabels(scene=None, host=w)
@@ -149,7 +148,7 @@ def menu(mode_id, axes, pw=False, at=(200, 200), axes_visible=True, power_visibl
     return Menu.last.items if Menu.last else None
 
 
-level = AC(origin_x_px=50, origin_y_px=400, angle_deg=0, x_len_px=300, y_len_px=350, x0_V=0, y0_mA=0, x1_V=300,
+level = AC(origin=ImagePoint(x=50, y=400), angle_deg=0, x_len_px=300, y_len_px=350, x0_V=0, y0_mA=0, x1_V=300,
         y1_mA=50)
 GENERAL = [STR.VISIBILITY_MENU, STR.LIMITS_EDIT, STR.LABELS_ALL_BACKGROUNDS]
 # on the axes (an axis line, or anywhere left of the Y axis or below the X axis, which run on without limit), shown or

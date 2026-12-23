@@ -26,6 +26,7 @@ import tempfile
 from helpers import patched, Checks
 
 import pcg.core.data_paths as dp  # noqa: E402
+from pcg.core.aliases import ImagePoint
 from pcg.core.graph_type import GraphType
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.document import Document
@@ -35,7 +36,7 @@ from pcg.core.filekinds import GRAPH_FILE, TEMPLATE_FILE
 check = Checks()
 
 # ---- the file: the document keeps full paths, the file the short form, both read back the same
-cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
+cal = AC(origin=ImagePoint(x=10, y=70), angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
 
 
 ####################################################################################################

@@ -329,8 +329,7 @@ class DefineAxesTool:
         # All three points collected: this click is the Y point, so `length` and `vals[0]` are its own
         origin, x_axis = self._origin(), self._x_axis()
         cal = AxisCalibration(
-                origin_x_px=origin.point.x,
-                origin_y_px=origin.point.y,
+                origin=origin.point,
                 angle_deg=x_axis.angle_deg,
                 x_len_px=x_axis.x_len_px,
                 y_len_px=length,
@@ -436,7 +435,7 @@ class AxisPointTool:
         else:
             other_point, other_axis, moved_axis = candidate.x_end(), x_axis, y_axis
 
-        for item, through, direction in ((guide, candidate.origin(), other_axis), (cross, other_point, moved_axis)):
+        for item, through, direction in ((guide, candidate.origin, other_axis), (cross, other_point, moved_axis)):
             line = self._owner.image_line(through=through, direction=direction)
             item.setVisible(line is not None)
             if line is not None:
@@ -519,7 +518,7 @@ class AxisTool:
         if not self._can_edit():
             return
 
-        self.set_near(None)
+        self.update_near_point(None)
         self._active = self._axis_point_tool
         self._axis_point_tool.begin(which)
         self.host.update_menus()
@@ -665,12 +664,16 @@ class AxisTool:
         return new
 
     # --------------------------------------------- The circle shown near an axis point
-    # TODO can the following 2 functions be combined?
-
-    # TODO rename set_near_point
-    def set_near(self, which: AxisPoint | None) -> None:
-        """Note which axis point the pointer is near (None = none): its circle and cross-hairs are
-        shown, and the axes too if they are hidden."""
+    def update_near_point(self, scene_pt: ImagePoint | None) -> None:
+        """Note which axis point the pointer at `scene_pt` is near, if any: its circle and cross-hairs are shown, and
+        the axes too if they are hidden. None (no pointer to follow), picking or no axes: the circle is taken away."""
+        host = self.host
+        which: AxisPoint | None = None
+        if (scene_pt is not None
+            and self._active is None
+            and host.doc.axes is not None
+            and host.image is not None):
+            which = self._point_at(self.view.viewport_point(scene_pt))
         if which == self.near_point:
             return
 
@@ -683,15 +686,3 @@ class AxisTool:
             self._near_marker = self._guide_items.marker(self.axis_point_position(which))
         if was_forced != (which is not None and self.host.doc.axes_hidden()):
             self.host.redraw_overlays()
-
-    # TODO rename update_near_point
-    def update_near(self, scene_pt: ImagePoint) -> None:
-        """The pointer moved (while not picking): show the circle when it is near an axis point.
-        When picking, or without axes, the circle is taken away."""
-        host = self.host
-        if (self._active is None
-            and host.doc.axes is not None
-            and host.image is not None):
-            self.set_near(self._point_at(self.view.viewport_point(scene_pt)))
-        else:
-            self.set_near(None)

@@ -33,7 +33,7 @@ from helpers import patched, Checks, offered
 from qt_stubs import FakeImage
 
 import pcg.ui.tools.load_line_tool as llt
-from pcg.core.aliases import ViewportPoint
+from pcg.core.aliases import ImagePoint, ViewportPoint
 from pcg import strings as STR
 from pcg.calc.swing_limits import Limit, _bounds, dynamic_line, _grid_at, maximum_swing_plate_V, swing_limits
 from pcg.core.ac_load_line import AcLoadLine, plate_load_kohm, rac_kohm
@@ -51,7 +51,7 @@ from pcg.ui.dialogs import NumbersAnswer
 from pcg.ui.tools.modes import mode_for
 
 check = Checks()
-cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
+cal = AC(origin=ImagePoint(x=10, y=70), angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
 ONSET = DEFAULT_GRID_CURRENT_V
 
 
@@ -112,7 +112,7 @@ def make_host(**doc_kw):
     h.commit = commit
     h.mode = mode_for(ModeId.GRAPH, h)
     h.mode._axis_tool = types.SimpleNamespace(
-        picking=False, near_point=None, update_near=lambda pt: None, set_near=lambda which: None,
+        picking=False, near_point=None, update_near_point=lambda pt: None,
         cancel=lambda message: None, handle_escape=lambda: False, axis_point_near=lambda pos: None,
         on_click=lambda pt: None)
     return h

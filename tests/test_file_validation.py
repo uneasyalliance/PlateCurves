@@ -29,7 +29,7 @@ from dataclasses import replace
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from helpers import limits  # noqa: E402
-from pcg.core.aliases import ImageVector
+from pcg.core.aliases import ImagePoint, ImageVector
 from pcg.core.graph_type import GraphType
 from pcg import strings as STR  # noqa: E402
 from pcg.core.axis_calibration import AXIS_FIELDS, AxisCalibration as AC  # noqa: E402
@@ -40,9 +40,9 @@ from pcg.core.filekinds import GRAPH_FILE, OPEN_KINDS, TEMPLATE_FILE, kind_for_p
 from pcg.core.file_validation import validate_document  # noqa: E402
 from pcg.core.load_line_model import LoadLine  # noqa: E402
 
-level = AC(origin_x_px=50, origin_y_px=400, angle_deg=0, x_len_px=300, y_len_px=350, x0_V=0, y0_mA=0, x1_V=300,
+level = AC(origin=ImagePoint(x=50, y=400), angle_deg=0, x_len_px=300, y_len_px=350, x0_V=0, y0_mA=0, x1_V=300,
         y1_mA=50)
-tilted = AC(origin_x_px=50, origin_y_px=400, angle_deg=3.8, x_len_px=300.67, y_len_px=337.9, x0_V=0, y0_mA=0,
+tilted = AC(origin=ImagePoint(x=50, y=400), angle_deg=3.8, x_len_px=300.67, y_len_px=337.9, x0_V=0, y0_mA=0,
         x1_V=300, y1_mA=100)
 
 mini = lambda f: {"format": f, "version": "0.1", "image_path": "/x.png", "image_sha256": "ab",

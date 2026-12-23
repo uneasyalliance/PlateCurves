@@ -42,7 +42,7 @@ from pcg.core.mode_id import ModeId
 from pcg.core.tangent_line import LoadLineKind
 
 S = ModeId
-cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
+cal = AC(origin=ImagePoint(x=10, y=70), angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
 
 
 def make_host(mode_id=S.GRAPH, axes=cal, **doc_kw):
@@ -74,7 +74,7 @@ def make_host(mode_id=S.GRAPH, axes=cal, **doc_kw):
     h.mode = mode_for(mode_id, h)
     if hasattr(h.mode, "_axis_tool"):  # the axis tool is not under test here: nothing is near an axis point
         h.mode._axis_tool = types.SimpleNamespace(
-            picking=False, near_point=None, update_near=lambda pt: None, set_near=lambda which: None,
+            picking=False, near_point=None, update_near_point=lambda pt: None,
             cancel=lambda message: None, handle_escape=lambda: False, axis_point_near=lambda pos: None,
             on_click=lambda pt: None)
     return h

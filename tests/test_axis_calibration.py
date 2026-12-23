@@ -40,15 +40,15 @@ def close(a, b, tol=1e-9):
     return abs(a - b) <= tol * max(1.0, abs(a), abs(b))
 
 
-level = AC(origin_x_px=50, origin_y_px=400, angle_deg=0, x_len_px=300, y_len_px=350, x0_V=0, y0_mA=0, x1_V=300,
+level = AC(origin=ImagePoint(x=50, y=400), angle_deg=0, x_len_px=300, y_len_px=350, x0_V=0, y0_mA=0, x1_V=300,
         y1_mA=50)
-tilted = AC(origin_x_px=50, origin_y_px=400, angle_deg=3.8, x_len_px=300.67, y_len_px=337.9, x0_V=0, y0_mA=0,
+tilted = AC(origin=ImagePoint(x=50, y=400), angle_deg=3.8, x_len_px=300.67, y_len_px=337.9, x0_V=0, y0_mA=0,
         x1_V=300, y1_mA=100)
-rotated = AC(origin_x_px=200, origin_y_px=100, angle_deg=-171.5, x_len_px=250, y_len_px=-180, x0_V=10, y0_mA=-5,
+rotated = AC(origin=ImagePoint(x=200, y=100), angle_deg=-171.5, x_len_px=250, y_len_px=-180, x0_V=10, y0_mA=-5,
         x1_V=-40, y1_mA=25)
-flipped = AC(origin_x_px=400, origin_y_px=50, angle_deg=180, x_len_px=300, y_len_px=350, x0_V=0, y0_mA=0, x1_V=300,
+flipped = AC(origin=ImagePoint(x=400, y=50), angle_deg=180, x_len_px=300, y_len_px=350, x0_V=0, y0_mA=0, x1_V=300,
         y1_mA=50)  # scan upside down
-mirrored = AC(origin_x_px=50, origin_y_px=40, angle_deg=0, x_len_px=300, y_len_px=-350, x0_V=0, y0_mA=0, x1_V=300,
+mirrored = AC(origin=ImagePoint(x=50, y=40), angle_deg=0, x_len_px=300, y_len_px=-350, x0_V=0, y0_mA=0, x1_V=300,
         y1_mA=50)  # Y axis points down
 ALL = [("level", level), ("tilted", tilted), ("rotated", rotated), ("flipped", flipped), ("mirrored", mirrored)]
 
@@ -61,7 +61,7 @@ def check_round_trip(cal, label):
         v2, m2 = cal.to_data(ImagePoint(x=px, y=py))
         assert close(v2, volts) and close(m2, ma), (label, volts, ma, v2, m2)
     ox, oy = cal.to_image(DataPoint(x=cal.x0_V, y=cal.y0_mA))
-    assert close(ox, cal.origin_x_px) and close(oy, cal.origin_y_px), label
+    assert close(ox, cal.origin.x) and close(oy, cal.origin.y), label
     ex, ey = cal.to_image(DataPoint(x=cal.x1_V, y=cal.y0_mA))
     assert close(ex, cal.x_end()[0]) and close(ey, cal.x_end()[1]), label
     fx, fy = cal.to_image(DataPoint(x=cal.x0_V, y=cal.y1_mA))
@@ -86,10 +86,9 @@ def test_calibration_math_and_geometry():
 
     px, py = level.to_image(DataPoint(x=150, y=25))  # a level scan: pixel y falls as mA rises
     assert close(px, 200) and close(py, 400 - 175), (px, py)
-    assert tilted.x_end()[1] < tilted.origin_y_px and tilted.y_end()[0] < tilted.origin_x_px  # X axis climbing to the right
+    assert tilted.x_end()[1] < tilted.origin.y and tilted.y_end()[0] < tilted.origin.x  # X axis climbing to the right
     moved = copy.copy(tilted)  # a data point's image position moves rigidly with the origin
-    moved.origin_x_px += 10
-    moved.origin_y_px -= 4
+    moved.origin = ImagePoint(x=moved.origin.x + 10, y=moved.origin.y - 4)
     a1, a2 = tilted.to_image(DataPoint(x=77, y=33)), moved.to_image(DataPoint(x=77, y=33))
     assert close(a2[0] - a1[0], 10) and close(a2[1] - a1[1], -4)
     assert axis_directions(0) == ((1.0, -0.0), (-0.0, -1.0))  # straight up is Y
@@ -115,7 +114,7 @@ def test_hit_test():
     assert near(level, 50 + 24.6, 400) is None and near(level, 50, 400 - 24.6) is None
     assert near(level, 50 + 17, 400 - 17) is AxisPoint.ORIGIN and near(level, 50 + 18, 400 - 18) is None  # a radius, not a box
     assert near(level, 340, 420) is AxisPoint.X and near(level, 45, 60) is AxisPoint.Y and near(level, 200, 200) is None
-    short = AC(origin_x_px=50, origin_y_px=400, angle_deg=0, x_len_px=20, y_len_px=350, x0_V=0, y0_mA=0, x1_V=300,
+    short = AC(origin=ImagePoint(x=50, y=400), angle_deg=0, x_len_px=20, y_len_px=350, x0_V=0, y0_mA=0, x1_V=300,
             y1_mA=50)  # origin and X point close
     assert near(short, 62, 400) is AxisPoint.X and near(short, 56, 400) is AxisPoint.ORIGIN  # the nearest one wins
     assert near(tilted, *tilted.y_end()) is AxisPoint.Y
@@ -125,20 +124,20 @@ def test_hit_test():
 def test_moving_the_points():
     # ---------------------------------------------------------------- moving the points
     for label, cal in ALL:
-        ox, oy = cal.origin_x_px, cal.origin_y_px
+        ox, oy = cal.origin.x, cal.origin.y
         n = cal.with_origin_at(ImagePoint(x=70, y=380))  # the whole rectangle moves
-        assert (n.origin_x_px, n.origin_y_px, n.angle_deg, n.x_len_px, n.y_len_px) == (70, 380, cal.angle_deg,
+        assert (n.origin.x, n.origin.y, n.angle_deg, n.x_len_px, n.y_len_px) == (70, 380, cal.angle_deg,
                 cal.x_len_px, cal.y_len_px), label
         tx, ty = cal.x_end()[0] + 7, cal.x_end()[1] - 12  # the X point lands where it is put; Y keeps its length
         n = cal.with_x_end_at(ImagePoint(x=tx, y=ty))
-        assert close(n.x_end()[0], tx) and close(n.x_end()[1], ty) and n.y_len_px == cal.y_len_px and (n.origin_x_px,
-                n.origin_y_px) == (ox, oy)
+        assert close(n.x_end()[0], tx) and close(n.x_end()[1], ty) and n.y_len_px == cal.y_len_px and (n.origin.x,
+                n.origin.y) == (ox, oy)
         (ux, uy), (vx, vy) = n.directions()
         assert close(ux * vx + uy * vy, 0.0), label
         tx, ty = cal.y_end()[0] - 9, cal.y_end()[1] + 5  # same for the Y point; X keeps its length and its side
         n = cal.with_y_end_at(ImagePoint(x=tx, y=ty))
         assert close(n.y_end()[0], tx) and close(n.y_end()[1], ty), (label, n.y_end(), tx, ty)
-        assert n.x_len_px == cal.x_len_px and (n.origin_x_px, n.origin_y_px) == (ox,
+        assert n.x_len_px == cal.x_len_px and (n.origin.x, n.origin.y) == (ox,
                 oy) and (n.y_len_px > 0) == (cal.y_len_px > 0), label
         (ux, uy), (vx, vy) = n.directions()
         assert close(ux * vx + uy * vy, 0.0), label

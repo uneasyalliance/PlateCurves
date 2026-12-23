@@ -29,7 +29,7 @@ from helpers import patched, Checks, LINE_REMOVED_AC, menu_item, offered, REMOVE
 from qt_stubs import FakeImage
 
 import pcg.ui.tools.load_line_tool as llt
-from pcg.core.aliases import ImageVector, ViewportPoint
+from pcg.core.aliases import ImagePoint, ImageVector, ViewportPoint
 from pcg.core.graph_type import GraphType
 from pcg import strings as STR
 from pcg.core.ac_load_line import AcLoadLine, plate_load_kohm, rac_kohm, swing
@@ -48,7 +48,7 @@ from pcg.calc.tube_calc import loaded_gain, small_signal
 from pcg.presentation.visibility_items import KEY_AC_LABEL, KEY_AC_LINE, VisibilityModel, rows
 
 check = Checks()
-cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
+cal = AC(origin=ImagePoint(x=10, y=70), angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
 
 
 def near(a, b, tolerance=1e-9):
@@ -88,7 +88,7 @@ def make_host(**doc_kw):
     h.commit = commit
     h.mode = mode_for(S.GRAPH, h)
     h.mode._axis_tool = types.SimpleNamespace(
-        picking=False, near_point=None, update_near=lambda pt: None, set_near=lambda which: None,
+        picking=False, near_point=None, update_near_point=lambda pt: None,
         cancel=lambda message: None, handle_escape=lambda: False, axis_point_near=lambda pos: None,
         on_click=lambda pt: None)
     return h

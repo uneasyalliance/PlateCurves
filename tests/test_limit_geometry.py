@@ -31,7 +31,7 @@ from pcg.core.document import Document
 from pcg.core.electrical_limits import CURRENT, POWER, VOLTAGE, DefinedLimit
 from pcg.calc.limit_geometry import limit_segments, nearest_limit, on_or_outside_axes
 
-cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
+cal = AC(origin=ImagePoint(x=10, y=70), angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
 
 
 ####################################################################################################
@@ -58,7 +58,7 @@ def test_limit_positions():
     entry_v, entry_ma = cal.to_data(edge[0][0])
     assert abs(entry_ma - 100.0) < 1e-9 and abs(entry_v - 123.0) < 0.1, (entry_v, entry_ma)
     assert limit_segments(POWER, 1e6, cal) == []  # far above the plot
-    raised = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=20, x1_V=400,
+    raised = AC(origin=ImagePoint(x=10, y=70), angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=20, x1_V=400,
             y1_mA=100)
     assert limit_segments(POWER, 0.001, raised) == []  # below the plot (it starts at 20 mA)
     inside = limit_segments(POWER, 4.01, raised)  # I = 4010 / V: 100 mA at 40.1 V, 20 mA at 200.5 V, neither a sample
@@ -98,7 +98,7 @@ def test_axes_under_the_pointer():
     doc = Document(axes=replace(cal), electrical_limits=limits(voltage=200.0, current=50.0, power=5.0))
 
     # ---------------------------------------------------------------- the axes under a pointer
-    ox, oy = cal.origin_x_px, cal.origin_y_px
+    ox, oy = cal.origin.x, cal.origin.y
     ex, ey = cal.x_end()
     mid = (ox + ex) / 2
     assert on_or_outside_axes(doc, ImagePoint(mid, oy + 3), 1.0, 5.0)  # on the X axis line

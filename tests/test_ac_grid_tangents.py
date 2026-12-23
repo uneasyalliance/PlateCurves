@@ -57,7 +57,7 @@ def kind_of(tool):
 
 
 check = Checks()
-cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400,
+cal = AC(origin=ImagePoint(x=10, y=70), angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400,
         y1_mA=100)  # 0.2 pixel per V, 0.65 per mA
 
 

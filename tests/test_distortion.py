@@ -33,7 +33,7 @@ from helpers import patched, Checks, offered
 from qt_stubs import FakeImage
 
 import pcg.ui.tools.load_line_tool as llt
-from pcg.core.aliases import ViewportPoint
+from pcg.core.aliases import ImagePoint, ViewportPoint
 from pcg import strings as STR
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.document import Document
@@ -74,7 +74,7 @@ def made_up(xs, a1=-10.0, a2=0.5, a3=0.0, a4=0.0):
 level = 3.0
 
 # ---- the readout: a line with the made-up tangents
-cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
+cal = AC(origin=ImagePoint(x=10, y=70), angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
 
 
 def line_with(xs, **coefficients):

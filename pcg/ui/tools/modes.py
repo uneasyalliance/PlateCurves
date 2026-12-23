@@ -326,7 +326,7 @@ class GraphMode(EmptyMode):
             return None
 
         tool = self._axis_tool
-        tool.update_near(scene_pt)
+        tool.update_near_point(scene_pt)
         if activity is Activity.PICKING_AXES:
             tool.on_pick_hover(scene_pt)
             return None
@@ -702,7 +702,7 @@ class GraphMode(EmptyMode):
             self._axis_tool.on_click(pt)
 
     def pointer_exited_viewport(self) -> None:
-        self._axis_tool.set_near(None)
+        self._axis_tool.update_near_point(None)
         self._load_lines.update_near(None)
         self._load_lines.pointer_exited()
 

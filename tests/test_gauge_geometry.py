@@ -25,16 +25,16 @@ import math
 from helpers import Checks
 
 import pcg.calc.gauge_geometry as gg
-from pcg.core.aliases import DataPoint, ImageVector, ViewportSize
+from pcg.core.aliases import DataPoint, ImagePoint, ImageVector, ViewportSize
 from pcg.core.axis_calibration import AxisCalibration as AC
 
 check = Checks()
 CALIBRATIONS = {
-    "level": AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400,
+    "level": AC(origin=ImagePoint(x=10, y=70), angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400,
             y1_mA=100),
-    "tilted": AC(origin_x_px=30, origin_y_px=90, angle_deg=7, x_len_px=300, y_len_px=-200, x0_V=0, y0_mA=0, x1_V=300,
+    "tilted": AC(origin=ImagePoint(x=30, y=90), angle_deg=7, x_len_px=300, y_len_px=-200, x0_V=0, y0_mA=0, x1_V=300,
             y1_mA=60),
-    "other scale": AC(origin_x_px=5, origin_y_px=400, angle_deg=-3, x_len_px=500, y_len_px=-300, x0_V=50, y0_mA=10,
+    "other scale": AC(origin=ImagePoint(x=5, y=400), angle_deg=-3, x_len_px=500, y_len_px=-300, x0_V=50, y0_mA=10,
             x1_V=450, y1_mA=110)}
 
 

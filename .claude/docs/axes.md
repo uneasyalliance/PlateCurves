@@ -3,7 +3,7 @@
   exactly at 90 degrees (no parallelogram/skew). Page curvature is not modeled.
 - `AxisCalibration` (Qt-free) stores, all in **image pixels** (scene coordinates: 1 unit = 1 pixel
   of the image as loaded, x right, y down, pixel i spans i..i+1; never screen pixels, never
-  dependent on zoom or window): origin `origin_x_px, origin_y_px`; `angle_deg` (degrees, X axis direction,
+  dependent on zoom or window): `origin` (saved as `origin_x_px, origin_y_px`); `angle_deg` (degrees, X axis direction,
   counterclockwise as seen on the screen, 0 = right, so a scan whose X axis climbs to the right is
   positive); `x_len_px` (> 0, origin to X reference point); `y_len_px` (signed, origin to Y reference
   point along the Y axis = X axis turned 90 degrees counterclockwise; negative = other side);
@@ -23,7 +23,7 @@
 # Editing the axes (any time axes are defined; the axis tool is part of `GraphMode`)
 - "On" an axis point = within the radius of the blue circle shown there (`NEAR_RADIUS` = `MARKER_SIZE` / 2
   = 24.5 screen pixels, so it does not depend on the zoom; `AxisTool._point_at`, `nearest_axis_point`). While the
-  pointer is near one (`MainWindow._on_hover` -> `AxisTool.update_near` -> `set_near`), its blue circle with
+  pointer is near one (`MainWindow._on_hover` -> `AxisTool.update_near_point`), its blue circle with
   cross-hairs is shown and the axes are drawn even if hidden (`OverlayRenderer` `axes_forced`; the document is not
   changed). It goes when the pointer leaves the point or the view (not while the context menu is open), and when
   Select new starts. No dragging of points.

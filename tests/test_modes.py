@@ -48,7 +48,7 @@ from pcg.core.tangent_line import DcTangentLine, LoadLineKind
 
 S = ModeId
 Btn = QMessageBox.StandardButton
-cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
+cal = AC(origin=ImagePoint(x=10, y=70), angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
 
 
 def make_host(mode_id=S.GRAPH, axes=cal, axes_visible=True, **doc_kw):
@@ -76,8 +76,7 @@ def make_host(mode_id=S.GRAPH, axes=cal, axes_visible=True, **doc_kw):
         picking=False,
         cancel=lambda message: calls.append(("cancel", message)),
         handle_escape=lambda: calls.append("escape") or True,
-        update_near=lambda pt: calls.append("near"),
-        set_near=lambda which: None,
+        update_near_point=lambda pt: calls.append("near"),
         on_pick_hover=lambda pt: calls.append("pick_hover"),
         start_define=lambda: calls.append("define"),
         axis_point_near=lambda pos: None,
@@ -225,7 +224,7 @@ def test_esc_leaving_and_the_pointer():
     assert h.mode.axes_forced() is True
     h.calls.clear()
     h.mode._axis_tool.on_click = lambda pt: h.calls.append(("click", pt.x))
-    h.mode._axis_tool.set_near = lambda which: h.calls.append(("near", which))
+    h.mode._axis_tool.update_near_point = lambda pt: h.calls.append(("near", pt))
     h.mode.on_click(ImagePoint(5, 6))
     h.mode.pointer_exited_viewport()
     assert h.calls == [("click", 5), ("near", None)]
@@ -428,7 +427,7 @@ def test_right_click_menu_entries():
         assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 3))) == ON_LINE_MENU
         assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] + 12))) == [*GENERAL[:-1], STR.LABEL_ADD, GENERAL[-1]]
         assert texts(h.mode.context_menu_entries((on_line[0], on_line[1] - 5))) == ON_LINE_MENU
-        assert len(h.mode.context_menu_entries((cal.origin_x_px - 20, on_line[1]))) > 1  # beyond the end of the drawn line
+        assert len(h.mode.context_menu_entries((cal.origin.x - 20, on_line[1]))) > 1  # beyond the end of the drawn line
         entries = h.mode.context_menu_entries((on_line[0], on_line[1] + 3))
         entries[-3][1]()  # (Remove, then a separator and Visibility)
         assert h.doc.load_line is None and h.committed == [LINE_REMOVED_DC]
@@ -455,13 +454,13 @@ def test_right_click_menu_entries():
         assert h.redraws == [] and make_host(S.GRAPH).mode.highlighted_lines() == ()
         print("context menu: ok")
         h = labeled(electrical_limits=limits(voltage=200.0), axes_visible=False)
-        on_both = (volts_line[0], cal.origin_y_px + 2)  # on the X axis line, where the limit line ends
+        on_both = (volts_line[0], cal.origin.y + 2)  # on the X axis line, where the limit line ends
         assert texts(h.mode.context_menu_entries(on_both)) == AXES_MENU
-        assert texts(h.mode.context_menu_entries((cal.origin_x_px + 20, cal.origin_y_px + 30))) == AXES_MENU  # below the plot
-        assert texts(h.mode.context_menu_entries((cal.origin_x_px - 8, 30.0))) == AXES_MENU  # left of it
+        assert texts(h.mode.context_menu_entries((cal.origin.x + 20, cal.origin.y + 30))) == AXES_MENU  # below the plot
+        assert texts(h.mode.context_menu_entries((cal.origin.x - 8, 30.0))) == AXES_MENU  # left of it
         assert texts(h.mode.context_menu_entries((300.0, 300.0))) == AXES_MENU  # far outside
         h = labeled(load_line=LoadLine.constant_current(current_mA=1.0))  # the load line (at the bottom edge) wins on the axis
-        assert texts(h.mode.context_menu_entries((cal.origin_x_px + 20, cal.to_image(DataPoint(x=0, y=1.0))[1]))) == ON_LINE_MENU
+        assert texts(h.mode.context_menu_entries((cal.origin.x + 20, cal.to_image(DataPoint(x=0, y=1.0))[1]))) == ON_LINE_MENU
 
         print("label menus: ok")
 

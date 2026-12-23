@@ -31,6 +31,7 @@ from helpers import Checks
 
 import pcg.calc.grid_geometry as geometry
 import pcg.core.grid_rules as rules
+from pcg.core.aliases import ImagePoint
 from pcg.core.tangent_set import TangentSet
 from pcg.core.graph_type import GraphType
 from pcg import strings as STR
@@ -44,7 +45,7 @@ from pcg.core.load_line_model import LoadLine
 from pcg.ui.tools.load_line_tool import LoadLineTool
 
 check = Checks()
-cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
+cal = AC(origin=ImagePoint(x=10, y=70), angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
 
 
 def point(grid_V, plate_V):
@@ -222,7 +223,7 @@ def test_marking_in_any_order_keeps_the_list():
 def test_geometry():
     # ---- geometry: which end of a tangent is up, and how the label is turned
     # (an axes frame with equal scales and no tilt: 1 mA per V on the screen is 45 degrees, y pointing down)
-    square = AC(origin_x_px=0, origin_y_px=100, angle_deg=0, x_len_px=100, y_len_px=100, x0_V=0, y0_mA=0, x1_V=100,
+    square = AC(origin=ImagePoint(x=0, y=100), angle_deg=0, x_len_px=100, y_len_px=100, x0_V=0, y0_mA=0, x1_V=100,
             y1_mA=100)
     for slope, outward, tilt, ends in (
             (0.0, (1.0, 0.0), 0.0, False),  # level: its right-hand end, level text

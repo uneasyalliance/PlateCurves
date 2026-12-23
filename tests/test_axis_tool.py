@@ -36,7 +36,7 @@ from pcg.core.axis_calibration import AxisCalibration as AC, AxisPoint, axis_dir
 from pcg.core.document import Document
 from helpers import patched
 
-level = AC(origin_x_px=50, origin_y_px=400, angle_deg=0, x_len_px=300, y_len_px=350, x0_V=0, y0_mA=0, x1_V=300,
+level = AC(origin=ImagePoint(x=50, y=400), angle_deg=0, x_len_px=300, y_len_px=350, x0_V=0, y0_mA=0, x1_V=300,
         y1_mA=50)
 
 
@@ -115,7 +115,7 @@ def committed(b):
 def hover(b, x, y, visible=True, axes=level):
     b.host.doc.axes = None if axes is None else replace(
         axes, lines_visible=visible, numbers_visible=visible, titles_visible=visible)
-    b.tool.update_near(ImagePoint(x, y))
+    b.tool.update_near_point(ImagePoint(x, y))
 
 
 ####################################################################################################
@@ -203,7 +203,7 @@ def test_picking_origin_then_x_and_y():
         fx, fy = cal.y_end()
         assert close(fx, sx) and close(fy, sy)
         (ux, uy), _ = cal.directions()
-        assert close((fx - cal.origin_x_px) * ux + (fy - cal.origin_y_px) * uy, 0.0, tol=1e-6)  # exactly at right angles
+        assert close((fx - cal.origin.x) * ux + (fy - cal.origin.y) * uy, 0.0, tol=1e-6)  # exactly at right angles
         vv = cal.to_data(ImagePoint(x=fx, y=fy))
         assert close(vv[0], 0.0, tol=1e-6) and close(vv[1], 100.0)
 
@@ -264,7 +264,7 @@ def test_editing_a_point():
         assert b.host.doc.axes == level and lg == [] and MSGS == [same_value_msg], (lg, MSGS)
         lg = edit(b, AxisPoint.ORIGIN, [300.0, 0.0])  # the origin's volts would equal the X point's
         assert b.host.doc.axes == level and len(MSGS) == 1
-        lg = edit(b, AxisPoint.ORIGIN, [0.0, 0.0], axes=AC(origin_x_px=50, origin_y_px=400, angle_deg=1.5, x_len_px=300, y_len_px=350,
+        lg = edit(b, AxisPoint.ORIGIN, [0.0, 0.0], axes=AC(origin=ImagePoint(x=50, y=400), angle_deg=1.5, x_len_px=300, y_len_px=350,
                 x0_V=0.1, y0_mA=-2.5, x1_V=300, y1_mA=50))
         assert b.asked[0][1] == [("Plate Volts:", "0.1"), ("Plate milliamps:", "-2.5")], b.asked  # the exact stored numbers
         print("edit points: ok")
@@ -339,7 +339,7 @@ def test_editing_a_point():
         assert len(b.asked) == 1 and b.asked[0][:2] == (STR.AXIS_POINT_X, [("Plate Volts:", "300.0")]), b.asked
         assert markers == [("marker", 345, 380), "dropped"], markers  # the marker is at the new position
         pick(b, AxisPoint.ORIGIN, (60, 390))  # the origin was (0, 0): no popup
-        assert (b.host.doc.axes.origin_x_px, b.host.doc.axes.origin_y_px) == (60,
+        assert (b.host.doc.axes.origin.x, b.host.doc.axes.origin.y) == (60,
                 390) and committed(b)[0][1].startswith("Origin moved.")
         assert b.asked == [] and "fit" in b.log
         b.answer = [level.y1_mA]
@@ -369,7 +369,7 @@ def test_editing_a_point():
         b.answer = [1.0, 2.0]  # an origin that was not (0, 0) does get the popup, with its values
         pick(b, AxisPoint.ORIGIN, (60, 390), axes=nonzero)
         assert b.asked[0][:2] == (STR.AXIS_ORIGIN_TITLE, [("Plate Volts:", "1.0"), ("Plate milliamps:", "2.0")]), b.asked
-        assert (b.host.doc.axes.origin_x_px, b.host.doc.axes.origin_y_px) == (60, 390)
+        assert (b.host.doc.axes.origin.x, b.host.doc.axes.origin.y) == (60, 390)
         b.answer = None
         pick(b, AxisPoint.ORIGIN, (60, 390), axes=nonzero)
         assert b.host.doc.axes == replace(nonzero, lines_visible=False, numbers_visible=False,
@@ -430,7 +430,7 @@ def test_hover_circle():
         assert b.log == [("redraw", False), ("redraw", False)] and b.tool.near_point is None
         hover(b, 60, 390)  # not without axes, not while picking
         b.host.doc.axes = None
-        b.tool.update_near(ImagePoint(60, 390))
+        b.tool.update_near_point(ImagePoint(60, 390))
         assert b.tool.near_point is None
         hover(b, 60, 390)
         assert b.tool.near_point == AxisPoint.ORIGIN

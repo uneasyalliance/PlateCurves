@@ -33,7 +33,7 @@ from helpers import patched, limits
 import pcg.ui.graph_labels as gl
 import pcg.ui.overlay as ov
 from pcg.ui.graph_labels import GraphLabels
-from pcg.core.aliases import DataPoint, ImageVector
+from pcg.core.aliases import DataPoint, ImagePoint, ImageVector
 from pcg.core.ac_load_line import AcLoadLine
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg import strings as STR
@@ -118,13 +118,13 @@ FAKE_QT = dict(
     cosmetic_pen=lambda color, width: ("pen", width),
     dashed_cosmetic_pen=lambda color, width, dash=None: ("dashed pen", width, dash))
 
-level = AC(origin_x_px=50, origin_y_px=400, angle_deg=0, x_len_px=300, y_len_px=350, x0_V=0, y0_mA=0, x1_V=300,
+level = AC(origin=ImagePoint(x=50, y=400), angle_deg=0, x_len_px=300, y_len_px=350, x0_V=0, y0_mA=0, x1_V=300,
         y1_mA=50)
-tilted = AC(origin_x_px=50, origin_y_px=400, angle_deg=3.8, x_len_px=300.67, y_len_px=337.9, x0_V=0, y0_mA=0,
+tilted = AC(origin=ImagePoint(x=50, y=400), angle_deg=3.8, x_len_px=300.67, y_len_px=337.9, x0_V=0, y0_mA=0,
         x1_V=300, y1_mA=100)
-rotated = AC(origin_x_px=200, origin_y_px=100, angle_deg=-171.5, x_len_px=250, y_len_px=-180, x0_V=10, y0_mA=-5,
+rotated = AC(origin=ImagePoint(x=200, y=100), angle_deg=-171.5, x_len_px=250, y_len_px=-180, x0_V=10, y0_mA=-5,
         x1_V=-40, y1_mA=25)
-mirrored = AC(origin_x_px=50, origin_y_px=40, angle_deg=2.0, x_len_px=300, y_len_px=-350, x0_V=0, y0_mA=0, x1_V=300,
+mirrored = AC(origin=ImagePoint(x=50, y=40), angle_deg=2.0, x_len_px=300, y_len_px=-350, x0_V=0, y0_mA=0, x1_V=300,
         y1_mA=50)
 
 
@@ -231,8 +231,8 @@ def test_drawing_axes_and_ticks():
             texts = [i for i in items(r) if isinstance(i, Text)]
             ex, ey = cal.x_end()
             fx, fy = cal.y_end()
-            assert (round(cal.origin_x_px, 2), round(cal.origin_y_px, 2), round(ex, 2), round(ey, 2)) in lines, label
-            assert (round(cal.origin_x_px, 2), round(cal.origin_y_px, 2), round(fx, 2), round(fy, 2)) in lines, label
+            assert (round(cal.origin.x, 2), round(cal.origin.y, 2), round(ex, 2), round(ey, 2)) in lines, label
+            assert (round(cal.origin.x, 2), round(cal.origin.y, 2), round(fx, 2), round(fy, 2)) in lines, label
             titles = {t.text: t for t in texts}
             assert STR.AXIS_X_UNITS in titles and STR.AXIS_Y_UNITS in titles, label
             x_title = titles[STR.AXIS_X_UNITS]

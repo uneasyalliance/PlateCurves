@@ -48,7 +48,7 @@ from pcg.presentation.visibility_items import (
     KEY_LOAD_LABEL, KEY_LOAD_LINE, KEY_LOAD_OPERATING, Check, Group, Key, Part, Section, VisibilityModel, leaves, rows)
 
 check = Checks()
-cal = AC(origin_x_px=50, origin_y_px=400, angle_deg=0, x_len_px=300, y_len_px=350, x0_V=0, y0_mA=0, x1_V=300, y1_mA=50)
+cal = AC(origin=ImagePoint(x=50, y=400), angle_deg=0, x_len_px=300, y_len_px=350, x0_V=0, y0_mA=0, x1_V=300, y1_mA=50)
 
 
 def tangents_line():

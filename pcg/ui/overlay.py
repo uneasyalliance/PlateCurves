@@ -311,8 +311,8 @@ class OverlayRenderer:
         pen = cosmetic_pen(color=AXIS_COLOR, width=AXIS_WIDTH)
         u, v = a.directions()
         if lines:
-            self._overlay_line(line=Segment(start=a.origin(), end=a.x_end()), pen=pen)
-            self._overlay_line(line=Segment(start=a.origin(), end=a.y_end()), pen=pen)
+            self._overlay_line(line=Segment(start=a.origin, end=a.x_end()), pen=pen)
+            self._overlay_line(line=Segment(start=a.origin, end=a.y_end()), pen=pen)
 
         fpx = self._font_px()
         tick = fpx * 0.45
@@ -371,7 +371,7 @@ class OverlayRenderer:
 
         def place(br: QRectF) -> ImagePoint:
             gap = clearance + br.height() / 2
-            center = Segment(start=a.origin(), end=end).middle.moved(vector=out, factor=gap)
+            center = Segment(start=a.origin, end=end).middle.moved(vector=out, factor=gap)
             return ImagePoint(x=center.x - br.center().x(), y=center.y - br.center().y())
 
         a = self._axes()

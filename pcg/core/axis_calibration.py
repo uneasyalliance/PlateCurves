@@ -68,7 +68,7 @@ class AxisCalibration:
     pixel of the image, x grows to the right and y grows downward (the pixel at column i, row j
     spans i..i+1, j..j+1). Nothing here depends on the zoom or the window.
 
-    origin_x_px, origin_y_px  origin point
+    origin      origin point
     angle_deg   direction of the X axis from the origin, in degrees, counterclockwise as seen on
                 the screen (0 = to the right; a scan whose X axis climbs to the right is positive)
     x_len_px    distance from the origin to the X reference point (greater than 0)
@@ -84,9 +84,7 @@ class AxisCalibration:
     y_title_settings  the same for the Y axis title
     """
 
-    # TODO can some of these be points or vectors?
-    origin_x_px: float
-    origin_y_px: float
+    origin: ImagePoint
     angle_deg: float
     x_len_px: float
     y_len_px: float
@@ -102,8 +100,11 @@ class AxisCalibration:
 
     def to_dict(self) -> JsonDict:
         """The saved form: the nine numbers, the three true / false settings when false, and the two titles'
-        settings. (The fields are named as the keys in the files.)"""
-        data: JsonDict = {name: getattr(self, name) for name in AXIS_FIELDS}
+        settings. (The fields are named as the keys in the files,
+        except the origin, whose x and y are two keys.)"""
+        data: JsonDict = {"origin_x_px": self.origin.x, "origin_y_px": self.origin.y}
+        for name in AXIS_FIELDS[len(data):]:
+            data[name] = getattr(self, name)
         for name in AXIS_VISIBLE_FIELDS:  # (written only when hidden)
             if not getattr(self, name):
                 data[name] = False
@@ -115,7 +116,8 @@ class AxisCalibration:
     def from_dict(cls, data: JsonDict) -> AxisCalibration:
         """From the saved form (the data must already have passed validate_document())."""
         return cls(
-                **{name: float(data[name]) for name in AXIS_FIELDS},  # type: ignore[arg-type]
+                origin=ImagePoint(x=float(data["origin_x_px"]), y=float(data["origin_y_px"])),
+                **{name: float(data[name]) for name in AXIS_FIELDS[2:]},  # type: ignore[arg-type]
                 lines_visible=data.get("lines_visible", True),
                 numbers_visible=data.get("numbers_visible", True),
                 titles_visible=data.get("titles_visible", True),
@@ -124,8 +126,8 @@ class AxisCalibration:
 
     def validate(self) -> None:
         numbers = (
-                self.origin_x_px,
-                self.origin_y_px,
+                self.origin.x,
+                self.origin.y,
                 self.angle_deg,
                 self.x_len_px,
                 self.y_len_px,
@@ -143,29 +145,25 @@ class AxisCalibration:
         """Unit vectors of the X axis and of the Y axis (see axis_directions)."""
         return axis_directions(self.angle_deg)
 
-    def origin(self) -> ImagePoint:
-        """The origin."""
-        return ImagePoint(x=self.origin_x_px, y=self.origin_y_px)
-
     def x_end(self) -> ImagePoint:
         """The X reference point."""
-        return self.origin().moved(vector=self.directions().x, factor=self.x_len_px)
+        return self.origin.moved(vector=self.directions().x, factor=self.x_len_px)
 
     def y_end(self) -> ImagePoint:
         """The Y reference point."""
-        return self.origin().moved(vector=self.directions().y, factor=self.y_len_px)
+        return self.origin.moved(vector=self.directions().y, factor=self.y_len_px)
 
     def axis_points(self) -> dict[AxisPoint, ImagePoint]:
         """The three axis points."""
-        return {AxisPoint.ORIGIN: self.origin(),
+        return {AxisPoint.ORIGIN: self.origin,
                 AxisPoint.X: self.x_end(),
                 AxisPoint.Y: self.y_end()}
 
     def corners(self) -> list[ImagePoint]:
         """The four corners of the plot rectangle (origin, X end, far corner, Y end)."""
         u, v = self.directions()
-        far = self.origin().moved(vector=u, factor=self.x_len_px).moved(vector=v, factor=self.y_len_px)
-        return [self.origin(),
+        far = self.origin.moved(vector=u, factor=self.x_len_px).moved(vector=v, factor=self.y_len_px)
+        return [self.origin,
                 self.x_end(),
                 far,
                 self.y_end()]
@@ -183,12 +181,12 @@ class AxisCalibration:
         u, v = self.directions()
         s = (point.x - self.x0_V) / (self.x1_V - self.x0_V) * self.x_len_px  # distance along the X axis
         t = (point.y - self.y0_mA) / (self.y1_mA - self.y0_mA) * self.y_len_px  # distance along the Y axis
-        return self.origin().moved(vector=u, factor=s).moved(vector=v, factor=t)
+        return self.origin.moved(vector=u, factor=s).moved(vector=v, factor=t)
 
     def along_axes(self, point: ImagePoint) -> AxisFramePoint:
         """An image position in the frame of the axes."""
         u, v = self.directions()
-        offset = self.origin().vector_to(point)
+        offset = self.origin.vector_to(point)
         # the dot product with each axis's direction (a unit vector). The Y reference point is at y_len_px along `v`,
         # which is negative for a mirrored scan: the sign makes the distance positive toward the point all the same
         return AxisFramePoint(
@@ -211,18 +209,18 @@ class AxisCalibration:
     # Moving a point. Each returns a changed copy. `point` is the new image position of the point.
     def with_origin_at(self, point: ImagePoint) -> AxisCalibration:
         """The whole rectangle moved so that the origin is at `point` (angle and lengths stay)."""
-        return replace(self, origin_x_px=point.x, origin_y_px=point.y)
+        return replace(self, origin=point)
 
     def with_x_end_at(self, point: ImagePoint) -> AxisCalibration:
         """The X reference point moved to `point`: the angle and X length follow it, and the Y axis
         turns with the X axis, keeping its length."""
-        axis = self.origin().vector_to(point)
+        axis = self.origin.vector_to(point)
         return replace(self, angle_deg=axis.angle_deg, x_len_px=axis.length)
 
     def with_y_end_at(self, point: ImagePoint) -> AxisCalibration:
         """The Y reference point moved to `point`: the Y axis (and so the angle) and Y length follow
         it, and the X axis turns with the Y axis, keeping its length and its side."""
-        dx, dy = self.origin().vector_to(point)
+        dx, dy = self.origin.vector_to(point)
         length = math.hypot(dx, dy)
         if length < 1e-9:
             return self  # no direction; validate() or the caller's checks refuse the move

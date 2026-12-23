@@ -365,7 +365,7 @@ def far_from_axes(win):
     """A screen position 30 pixels off the axis origin and the axis lines, which have menus of their own."""
     a = win.doc.axes
     return global_point_of(win.view.viewport().mapToGlobal(
-            win.view.mapFromScene(QPointF(a.origin_x_px, a.origin_y_px)) + QPoint(30, -30)))
+            win.view.mapFromScene(QPointF(a.origin.x, a.origin.y)) + QPoint(30, -30)))
 
 
 def line_spot(win):
@@ -848,7 +848,7 @@ def test_defining_axes():
         click_scene(win, 50, 50)  # Y axis reference point
         a = win.doc.axes
         assert a is not None and not win.mode._axis_tool.picking, "the three clicks did not define axes"
-        assert abs(a.origin_x_px - 50) < 3 and abs(a.origin_y_px - 400) < 3 and abs(a.angle_deg) < 1.5, a
+        assert abs(a.origin.x - 50) < 3 and abs(a.origin.y - 400) < 3 and abs(a.angle_deg) < 1.5, a
         assert abs(a.x_len_px - 300) < 4 and abs(abs(a.y_len_px) - 350) < 4, a
         assert (a.x0_V, a.y0_mA, a.x1_V, a.y1_mA) == (0.0, 0.0, 300.0, 50.0) and win.doc.modified
         items = graph_items(win)
@@ -866,16 +866,16 @@ def test_hover_circle_and_context_menu():
         win = axes_window(ui)
         a = win.doc.axes
         before = circles(win)
-        origin_vp = win.view.viewport_point(a.origin())  # on the screen, the blue circle has a radius of 24.5 pixels
-        win.mode._axis_tool.update_near(image_point_of(win.view.mapToScene(round(origin_vp[0]) + 20, round(origin_vp[1]))))
+        origin_vp = win.view.viewport_point(a.origin)  # on the screen, the blue circle has a radius of 24.5 pixels
+        win.mode._axis_tool.update_near_point(image_point_of(win.view.mapToScene(round(origin_vp[0]) + 20, round(origin_vp[1]))))
         assert win.mode._axis_tool.near_point is AxisPoint.ORIGIN and circles(win) == before + 1
-        win.mode._axis_tool.update_near(image_point_of(win.view.mapToScene(round(origin_vp[0]) + 30, round(origin_vp[1]))))
+        win.mode._axis_tool.update_near_point(image_point_of(win.view.mapToScene(round(origin_vp[0]) + 30, round(origin_vp[1]))))
         assert win.mode._axis_tool.near_point is None and circles(win) == before
-        win.mode._axis_tool.update_near(image_point_of(win.view.mapToScene(round(origin_vp[0]) + 10, round(origin_vp[1]) - 10)))
+        win.mode._axis_tool.update_near_point(image_point_of(win.view.mapToScene(round(origin_vp[0]) + 10, round(origin_vp[1]) - 10)))
         assert win.mode._axis_tool.near_point is AxisPoint.ORIGIN and circles(win) == before + 1
-        win.mode._axis_tool.update_near(ImagePoint(200, 200))
+        win.mode._axis_tool.update_near_point(ImagePoint(200, 200))
         assert win.mode._axis_tool.near_point is None and circles(win) == before
-        global_pos = global_point_of(win.view.viewport().mapToGlobal(win.view.mapFromScene(QPointF(a.origin_x_px, a.origin_y_px))))
+        global_pos = global_point_of(win.view.viewport().mapToGlobal(win.view.mapFromScene(QPointF(a.origin.x, a.origin.y))))
         win._show_context_menu(global_pos)
         far_pos = far_from_axes(win)
         name = AXIS_POINT_NAMES[AxisPoint.ORIGIN]
