@@ -32,8 +32,8 @@ How to read the user's messages:
   checks to file loading. File data needs no backwards compatibility before the first release.
 - Never use the middle mouse button for anything.
 - After a change: `python tests/run_all.py`, `ruff check` (config in `ruff.toml`), `mypy` (config in `mypy.ini`).
-  The sandbox has no PySide6, so `tests/` use a stubbed Qt (`tests/qt_stubs.py`) and `tests_qt/test_real_qt.py` (real
-  PySide6, headless)
+  The sandbox has no PySide6, so `tests/` use a stubbed Qt (`tests/qt_stubs.py`) and `tests_qt/test_real_qt.py` uses real
+  PySide6, headless.
 - **Nothing in `pcg/` exists only for tests**: no function, method or member that only tests use. Tests may use private
   names instead.
 - **Public only when `pcg/` needs it**: a function, method or attribute used only inside its own module or class has a
@@ -90,7 +90,7 @@ How to read the user's messages:
     assigned in an `if`, not after `else`; and a ternary that makes a call argument too long is an `if` before the call.
     One more case is fine, also as a call argument: a value that is there only when a flag says so, `value if flag
     else None` (`text=f"{v:g}" if labels else None`), as long as it stays on one line.
-  - Blank lines: two between top-level definitions. Every `return`, `raise`, `continue` and `next` is followed by a blank line
+  - Blank lines: two between top-level definitions. Every `return`, `raise`, `continue` and `break` is followed by a blank line
     (after its last line, if it spans several), whatever follows, including the statement after the block it ends, and the end
     of a function (a blank line follows every function, a nested one too). The only exceptions: the end of the file,
     and a next line that continues the statement's chain (`else`, `elif`, `except`, `finally`, `case`; the chain is

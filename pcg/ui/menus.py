@@ -86,6 +86,7 @@ def add_entries(parent: QWidget, menu: QMenu, entries: Iterable[MenuEntry | None
         if entry is None:
             menu.addSeparator()
             continue
+
         if entry.items:
             submenu = menu.addMenu(entry.text)
             submenu.setEnabled(entry.enabled)
