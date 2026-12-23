@@ -157,8 +157,8 @@ starts nothing. Remove the grid voltage tangents first (Load Line menu).
   Visibility against the dark grid curves: under every tangent is a pale layer (`GRID_HALO_COLOR`, `GRID_HALO_EXTRA` = 2 px
   wider, same dash, `Z_GRID_HALO`), and behind every label a pale outline of the same text (`GRID_LABEL_HALO_WIDTH`,
   `Z_GRID_LABEL_HALO`); the load line itself is unchanged. The layer items are in the renderer's items like the rest.
-  Load line label: its default place is by the line (centered on the visible line; above the right end for a constant
-  current line), lifted straight off the line to its upper side (the normal pointing up the screen) by half a tangent
+  Load line labels (DC and AC, `OverlayRenderer._draw_load_line_label`): the default place is by the line (by the middle of
+  its visible part; above the right end for a constant current DC line), lifted straight off the line to its upper side (the normal pointing up the screen) by half a tangent
   length plus a grid label's height (`OverlayRenderer._label_lift`), so that it is clear of any tangent and label
   marked later, wherever. It does not depend on the tangents, and nothing moves it afterwards; the user's drag
   offset is added to this default. The label's height is a size on the screen, so it is taken as when the whole image

@@ -119,7 +119,7 @@ class DcTangentLine(_OwnTangents):
         return self._line.tangents
 
     def line_visible(self) -> bool:
-        return self._line.line_visible
+        return self._line.visibility.element_shown()
 
     def current_at(self, plate_V: float) -> float:
         return self._line.current_at(plate_V)

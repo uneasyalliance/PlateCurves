@@ -28,7 +28,7 @@ from .. import strings as STR
 from .ac_load_line import AcLoadLine, AcSwing, rac_kohm, swing
 from .aliases import DataPoint, JsonDict, Segment
 from .axis_calibration import AxisCalibration
-from .display import LabelSettings
+from .display import LabelSettings, LabeledElementVisibility, labeled_element_to_dict
 from .tangent_set import TangentSet
 from .geometry import clip_segment
 from .operating_params import bias_plate_V
@@ -41,7 +41,6 @@ SPAN_TOLERANCE = 1e-9
 
 # What of a load line is drawn (the fields are named as the keys in the saved files); written only when false
 VISIBLE_FIELDS = (
-        "line_visible",
         "operating_point_visible",
         "interpolated_tangent_visible")
 
@@ -73,12 +72,12 @@ class LoadLine:
     current_mA: float = 0.0
     rk_kohm: float = 0.0  # the cathode resistor of a resistor line (0: none)
     operating_point_plate_V: float | None = None
-    label_visible: bool = True  # the label with the line's Ra (and Rk) or Ip
+    # the line itself and its label (the line's Ra (and Rk) or Ip)
+    visibility: LabeledElementVisibility = LabeledElementVisibility.SHOWN
     label_settings: LabelSettings = field(default_factory=LabelSettings)  # of that label
     tangents: TangentSet = field(default_factory=TangentSet)  # the grid voltage tangents marked on this line
     # What of it is drawn (the visibility dialog). A label is drawn only with the item it belongs to: the line's label
     # with the line, a tangent's grid voltage with that tangent (the interpolated one's with it).
-    line_visible: bool = True  # the line itself
     operating_point_visible: bool = True  # the operating point's dot, and the band where it will be
     interpolated_tangent_visible: bool = True  # the tangent interpolated through the operating point
     # The AC load line (None: there is none). It goes through the operating point, so it is removed with it.
@@ -131,11 +130,8 @@ class LoadLine:
         """The saved form. A resistor line has its cathode resistor (null if none), a constant current line its
         current; the chosen operating point is null when there is none and absent with a cathode resistor (the point is
         calculated); grid_tangents only when there are any; what is hidden is written as false."""
-        label = self.label_settings.to_dict()
-        if not self.label_visible:  # (written only when hidden)
-            label["visible"] = False
-
-        data: JsonDict = {"kind": self.load_kind, "label": label}
+        data: JsonDict = {"kind": self.load_kind}
+        data.update(labeled_element_to_dict(visibility=self.visibility, label_settings=self.label_settings))
         if self.is_constant_current():
             data["current_mA"] = self.current_mA
         else:
@@ -164,10 +160,8 @@ class LoadLine:
                     b_plus_V=float(data["b_plus_V"]),
                     rk_kohm=float(data.get("rk_kohm") or 0.0))
 
-        label = data.get("label") or {}  # (it may be left out)
-        line.label_settings = LabelSettings.from_dict(label)
-        # RI#23: `visible` is taken as it is, without bool(...) (validation has checked it is true or false)
-        line.label_visible = label.get("visible", True)
+        line.visibility = LabeledElementVisibility.from_dict(data)
+        line.label_settings = LabelSettings.from_dict(data.get("label"))
         if data.get("operating_point_plate_V") is not None and not line.has_cathode_resistor():
             line.operating_point_plate_V = float(data["operating_point_plate_V"])
 

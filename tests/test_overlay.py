@@ -42,6 +42,7 @@ from pcg.core.electrical_limits import DefinedLimit
 from pcg.core.graph_type import GraphType
 from pcg.core.grid_tangent import GridTangent
 from pcg.core.load_line_model import LoadLine
+from pcg.core.tangent_line import LoadLineKind
 
 
 def tag_v(volts):
@@ -363,49 +364,49 @@ def test_load_line_glow():
             real_flat = ov.flat_cosmetic_pen
             with patched(ov, flat_cosmetic_pen=lambda color, width: pens.append((color, width)) or real_flat(color=color, width=width)):
                 doc = Document(axes=level, load_line=LoadLine.constant_current(current_mA=5.0))
-                r._load_line_highlighted = False
+                r._highlighted_lines = ()
                 drawn(r, r._draw_dc_load_line, doc)
                 assert pens == [(ov.DC_LOAD_LINE_COLOR, 2)], pens  # only the line
                 pens.clear()
-                r._load_line_highlighted = True
+                r._highlighted_lines = (LoadLineKind.DC,)
                 log = drawn(r, r._draw_dc_load_line, doc)
                 assert [w for c, w in pens[:-1]] == list(ov.LOAD_LINE_GLOW_WIDTHS)
                 assert all(c is ov.DC_LOAD_LINE_GLOW_COLOR for c, w in pens[:-1])
                 assert pens[-1] == (ov.DC_LOAD_LINE_COLOR, 2) and len(log) >= 9  # the glow first, then the line on top
                 assert ov.LOAD_LINE_GLOW_WIDTHS[0] == 2 + 2 * 4  # 4 pixels beyond each edge of the 2 pixel line
                 assert ov.LOAD_LINE_GLOW_WIDTHS == tuple(sorted(ov.LOAD_LINE_GLOW_WIDTHS, reverse=True))  # widest first
-                r._load_line_highlighted = False
+                r._highlighted_lines = ()
                 pens.clear()
-                r.redraw(doc=doc, image=r._image, axes_forced=False, load_line_highlighted=True)
-                assert r._load_line_highlighted is True and sum(1 for c, w in pens if c is ov.DC_LOAD_LINE_GLOW_COLOR) == 8
+                r.redraw(doc=doc, image=r._image, axes_forced=False, highlighted_lines=(LoadLineKind.DC,))
+                assert r._highlighted_lines == (LoadLineKind.DC,) and sum(1 for c, w in pens if c is ov.DC_LOAD_LINE_GLOW_COLOR) == 8
                 pens.clear()
                 r.redraw(doc=doc, image=r._image, axes_forced=False)
-                assert r._load_line_highlighted is False and not any(c is ov.DC_LOAD_LINE_GLOW_COLOR for c, w in pens)
+                assert r._highlighted_lines == () and not any(c is ov.DC_LOAD_LINE_GLOW_COLOR for c, w in pens)
                 # the AC load line has its own glow (its green), drawn when the pointer is on it
                 ac_line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
                 ac_line.operating_point_plate_V = 150.0
                 ac_line.ac_load_line = AcLoadLine(rl_kohm=20.0)
                 ac_doc = Document(axes=level, load_line=ac_line)
                 for ac_on in (False, True):
-                    r._ac_line_highlighted = ac_on
+                    r._highlighted_lines = (LoadLineKind.AC,) if ac_on else ()
                     pens.clear()
                     drawn(r, r._draw_ac_load_line, ac_doc, 150.0)
                     glow = [w for c, w in pens if c is ov.AC_LOAD_LINE_GLOW_COLOR]
                     assert glow == (list(ov.LOAD_LINE_GLOW_WIDTHS) if ac_on else []), (ac_on, pens)
-                r._ac_line_highlighted = False
+                r._highlighted_lines = ()
                 # the band the operating point of a line with a cathode resistor must be in, under the line, only while it is unknown
                 band_line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0, rk_kohm=0.1)
                 band_doc = Document(axes=level, load_line=band_line)
                 halo = (ov.OPERATING_BAND_HALO_COLOR, ov.OPERATING_BAND_WIDTH + ov.OPERATING_BAND_HALO_EXTRA)
                 band = (ov.OPERATING_BAND_COLOR, ov.OPERATING_BAND_WIDTH)
-                r._load_line_highlighted = False
+                r._highlighted_lines = ()
                 pens.clear()
                 drawn(r, r._draw_dc_load_line, band_doc)
-                assert pens == [halo, band, (ov.DC_LOAD_LINE_COLOR, 2)], "no tangents: the whole line is the band"
+                assert pens == [(ov.DC_LOAD_LINE_COLOR, 2), halo, band], "no tangents: the whole line is the band"
                 band_line.tangents.points = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1)]
                 pens.clear()
                 log = drawn(r, r._draw_dc_load_line, band_doc)
-                assert pens == [halo, band, (ov.DC_LOAD_LINE_COLOR, 2)], pens  # a pale halo, the band, then the line on top
+                assert pens == [(ov.DC_LOAD_LINE_COLOR, 2), halo, band], pens  # the line, then under it the pale halo and band
                 band_line.tangents.points = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1),
                                            GridTangent(grid_V=-6.0, plate_V=260.0, slope_mA_per_V=0.1)]
                 pens.clear()
@@ -439,9 +440,9 @@ def test_load_line_parts_shown():
                     tag in {i.text for i in items(r) if isinstance(i, Text)})
 
         assert parts(r) == (1, 1, 3, ["-1", "-3", "-2"], True), parts(r)
-        line.line_visible = False
+        line.visibility = LabeledElementVisibility.HIDDEN
         assert parts(r) == (0, 1, 3, ["-1", "-3", "-2"], False), parts(r)  # no line, no label; the rest stays
-        line.line_visible, line.operating_point_visible = True, False
+        line.visibility, line.operating_point_visible = LabeledElementVisibility.SHOWN, False
         assert parts(r) == (1, 0, 3, ["-1", "-3", "-2"], True), parts(r)
         line.operating_point_visible, line.tangents.visible = True, False
         assert parts(r) == (1, 1, 1, ["-2"], True), parts(r)  # only the interpolated tangent and its label
@@ -450,7 +451,7 @@ def test_load_line_parts_shown():
         line.tangents.visible = False
         assert parts(r) == (1, 1, 0, [], True), parts(r)  # neither: no grid labels, though they are on
         assert line.tangents.labels_visible
-        line.line_visible = line.operating_point_visible = False
+        line.visibility, line.operating_point_visible = LabeledElementVisibility.HIDDEN, False
         assert parts(r) == (0, 0, 0, [], False), parts(r)  # everything hidden
         assert parts(r, load_line_forced=True) == (1, 1, 3, ["-1", "-3", "-2"], True), "a tool at work shows it all"
         print("load line parts: ok")
@@ -477,17 +478,17 @@ def test_operating_point_dot():
             real_flat = ov.flat_cosmetic_pen
             with patched(ov, flat_cosmetic_pen=lambda color, width: pens.append((color, width)) or real_flat(color=color, width=width)):
                 operating = 200.0
-                r._load_line_highlighted = False
+                r._highlighted_lines = ()
                 drawn(r, r._draw_operating_point, doc, operating)
                 assert pens == []
-                r._load_line_highlighted = True
+                r._highlighted_lines = (LoadLineKind.DC,)
                 drawn(r, r._draw_operating_point, doc, operating)
                 assert pens == [(ov.OPERATING_DOT_RING_COLOR, ov.OPERATING_DOT_RING_WIDTH)], pens  # orange dot, ringed
                 pens.clear()
                 drawn(r, r._draw_operating_point, doc, operating, True)  # while marking grid tangents: blue, ringed too
                 assert pens == [(ov.OPERATING_DOT_RING_COLOR, ov.OPERATING_DOT_RING_WIDTH)], pens
                 ov.cosmetic_pen = real_pen
-                r._load_line_highlighted = False
+                r._highlighted_lines = ()
                 print("operating point dot: ok")
 
 
@@ -574,15 +575,31 @@ def test_load_line_label():
         line.label_settings = LabelSettings(offset=ImageVector(3.0, 5.0), background=Background.OPAQUE)
         assert texts_drawn(r, backgrounds, doc)[STR.LOAD_LINE_TAG_CURRENT.format(current=STR.milliamps(20))] == (
                 round(x0 + 3.0, 2), round(y0 + 5.0, 2)) and len(backgrounds) == 1
-        line.label_visible = False
+        line.visibility = LabeledElementVisibility.LABEL_HIDDEN
         assert STR.LOAD_LINE_TAG_CURRENT.format(current=STR.milliamps(20)) not in texts_drawn(r, backgrounds, doc)
         line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0)
         doc = Document(axes=hid, load_line=line)
         assert "Ra = 2 k\u03a9" in texts_drawn(r, backgrounds, doc)
-        line.label_visible = False
+        line.visibility = LabeledElementVisibility.LABEL_HIDDEN
         assert "Ra = 2 k\u03a9" not in texts_drawn(r, backgrounds, doc)
         doc = Document(axes=hid, load_line=LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0, rk_kohm=0.5))
         assert "Ra = 2 k\u03a9\nRk = 500 \u03a9" in texts_drawn(r, backgrounds, doc), list(texts_drawn(r, backgrounds, doc))  # a second line for Rk
+
+
+def test_ac_load_line_label():
+    with drawing() as (r, _scene, backgrounds):
+        # the AC line's label is placed like the DC line's: lifted off the line, and left out only when it is hidden
+        line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0)
+        line.operating_point_plate_V = 100.0
+        line.ac_load_line = AcLoadLine(rl_kohm=2.0)
+        doc = Document(axes=replace(level, lines_visible=False), load_line=line)
+        tag = STR.AC_LOAD_LINE_TAG.format(rac=STR.kilohms(1.0))
+        near = texts_drawn(r, backgrounds, doc, fit=1.0)[tag]
+        far = texts_drawn(r, backgrounds, doc, fit=0.5)[tag]  # (a smaller fit zoom lifts it further)
+        assert far[0] > near[0] and far[1] < near[1], (near, far)  # up and to the right of a falling line
+        line.ac_load_line.visibility = LabeledElementVisibility.LABEL_HIDDEN
+        assert tag not in texts_drawn(r, backgrounds, doc)
+        print("AC load line label: ok")
 
 
 def test_axis_title_labels():
@@ -692,7 +709,7 @@ def test_load_line_label_is_lifted():
         assert round(dragged[0] - home[0], 6) == 7.0 and round(dragged[1] - home[1], 6) == 3.0
         line.tangents.points = [GridTangent(grid_V=-1.0, plate_V=200.0, slope_mA_per_V=0.5)]
         assert texts_drawn(r, backgrounds, doc)[tag] == dragged
-        line.label_visible, line.label_settings = True, LabelSettings()
+        line.visibility, line.label_settings = LabeledElementVisibility.SHOWN, LabelSettings()
         line.tangents.points = []
         print("load line label lifted: ok")
 
@@ -843,6 +860,7 @@ test_operating_point_dot()
 test_what_redraw_draws()
 test_label_offsets_and_backgrounds()
 test_load_line_label()
+test_ac_load_line_label()
 test_axis_title_labels()
 test_operating_values_not_drawn()
 test_label_under_a_position()

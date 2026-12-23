@@ -75,8 +75,7 @@ class OperatingParameter(NamedTuple):
 class LoadLineTool:
     def __init__(self, host: MainWindow) -> None:
         self._host = host
-        self.highlighted = False  # the pointer is on the DC load line: it is drawn brighter
-        self.ac_highlighted = False  # the pointer is on the AC load line
+        self.highlighted_lines: tuple[LoadLineKind, ...] = ()  # the pointer is on these: they are drawn brighter
         self.picking = False  # the operating point is being chosen with the pointer
         self.preview: float | None = None  # plate voltage where a click would put the operating point
 
@@ -104,7 +103,7 @@ class LoadLineTool:
             self._host.update_menus()
 
     def clear(self) -> None:
-        self.highlighted = self.ac_highlighted = False
+        self.highlighted_lines = ()
         self.reset()
         self._host.doc.load_line = None
         self._host.commit(message=STR.LINE_MSG_REMOVED.format(line=STR.LINE_DC))
@@ -115,9 +114,8 @@ class LoadLineTool:
         show the glow around the load line (or lines: `lines_at`) the pointer is on, which are also the lines the
         right-click menu is for."""
         on_lines = () if here is None else self.lines_at(here)
-        dc, ac = LoadLineKind.DC in on_lines, LoadLineKind.AC in on_lines
-        if (dc, ac) != (self.highlighted, self.ac_highlighted):
-            self.highlighted, self.ac_highlighted = dc, ac
+        if on_lines != self.highlighted_lines:
+            self.highlighted_lines = on_lines
             self._host.redraw_overlays()
 
     def _viewport_part(self) -> Segment[ViewportPoint] | None:
@@ -219,7 +217,7 @@ class LoadLineTool:
             return self.near_operating_point(here)
 
         ac = line.ac_load_line
-        if not line.line_visible or ac is None or not ac.visibility.element_shown():
+        if not line.visibility.element_shown() or ac is None or not ac.visibility.element_shown():
             return False
 
         axes, plate_V = self._host.doc.axes, line.operating_V()
@@ -249,7 +247,7 @@ class LoadLineTool:
             return  # no load line, none of it is in the plot, its operating point is calculated, or it is locked
 
         self.picking = True
-        self.highlighted = self.ac_highlighted = False
+        self.highlighted_lines = ()
         self._host.view.set_picking(on=True, small_cursor=True)
         self._host.show_prompt(STR.OPERATING_PICK_PROMPT)
         self._host.update_menus()

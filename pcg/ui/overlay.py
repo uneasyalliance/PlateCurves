@@ -50,7 +50,7 @@ from PySide6.QtWidgets import (
 from .. import strings as STR
 from ..core.aliases import DataPoint, ImagePoint, ImageSize, ImageVector, Segment
 from ..core.axis_calibration import AxisCalibration
-from ..core.display import LabelSettings
+from ..core.display import LabelSettings, LabeledElementVisibility
 from ..core.document import Document
 from ..core.graph_type import GraphType
 from ..calc.limit_geometry import limit_segments
@@ -155,8 +155,7 @@ class OverlayRenderer:
         self._doc = Document()  # the document and image being drawn (set by redraw)
         self._image: QImage | None = None
         self._items: list[QGraphicsItem] = []  # the overlay items now in the scene
-        self._load_line_highlighted = False
-        self._ac_line_highlighted = False
+        self._highlighted_lines: tuple[LoadLineKind, ...] = ()
         self._fit_scale = 1.0  # the zoom at which the whole image fits the view (set by redraw)
         self._limit_drawers: dict[str, Callable[[DefinedLimit], None]] = {
                 POWER.key: self._draw_power_curve,
@@ -207,8 +206,7 @@ class OverlayRenderer:
             doc: Document,
             image: QImage | None,
             axes_forced: bool,
-            load_line_highlighted: bool = False,
-            ac_line_highlighted: bool = False,
+            highlighted_lines: tuple[LoadLineKind, ...] = (),
             operating_preview: float | None = None,
             grid_labels_forced: bool = False,
             gauge: Gauge | None = None,
@@ -216,8 +214,8 @@ class OverlayRenderer:
             load_line_forced: bool = False,
             hidden_line: LoadLineKind | None = None) -> None:
         """Rebuild every overlay from the document. The axes are drawn when they are visible, or
-        when `axes_forced` (the pointer is near an axis point). The load line is brighter when
-        `load_line_highlighted` (the pointer is on it), and so is the AC load line when `ac_line_highlighted`. The
+        when `axes_forced` (the pointer is near an axis point). The load lines in `highlighted_lines`
+        (the pointer is on them) are brighter. The
         operating point dot is drawn at `operating_preview`
         (where the point would go if the pointer clicked now) instead of at the load line's operating point. The grid
         voltage tangent labels are drawn when the load
@@ -229,8 +227,7 @@ class OverlayRenderer:
         marked (the operating point stays)."""
         self._doc, self._image = doc, image
         self._fit_scale = fit_scale if fit_scale > 0 else 1.0
-        self._load_line_highlighted = load_line_highlighted
-        self._ac_line_highlighted = ac_line_highlighted
+        self._highlighted_lines = highlighted_lines
         self.clear(image)
 
         if image is None or doc.axes is None:
@@ -246,7 +243,7 @@ class OverlayRenderer:
             labels = grid_labels_forced or line.tangents.labels_visible
             dc_shown = hidden_line is not LoadLineKind.DC
             if dc_shown:
-                self._draw_dc_load_line(line=load_line_forced or line.line_visible,
+                self._draw_dc_load_line(line=load_line_forced or line.visibility.element_shown(),
                                      band=load_line_forced or line.operating_point_visible)
 
             for tangent_line in tangent_lines(line):
@@ -460,6 +457,69 @@ class OverlayRenderer:
                     make_child=lambda parent: QGraphicsLineItem(QLineF(p1, p2), parent),
                     pen=cosmetic_pen(color=color, width=width))
 
+    def _draw_load_line_stroke(self, p1: QPointF, p2: QPointF, kind: LoadLineKind) -> None:
+        """A load line from `p1` to `p2` (scene points) in its kind's color, clipped to the plot rectangle: with a glow
+        while it is highlighted, and the AC line over a pale halo."""
+        color, glow_color = DC_LOAD_LINE_COLOR, DC_LOAD_LINE_GLOW_COLOR
+        if kind is LoadLineKind.AC:
+            color, glow_color = AC_LOAD_LINE_COLOR, AC_LOAD_LINE_GLOW_COLOR
+
+        if kind in self._highlighted_lines:
+            self._draw_glow(p1=p1, p2=p2, color=glow_color)
+        layers: list[tuple[QColor, float, float]] = [(color, LOAD_LINE_WIDTH, Z_LINE)]  # (color, width, z)
+        if kind is LoadLineKind.AC:
+            layers.insert(0, (LIMIT_HALO_COLOR, LOAD_LINE_WIDTH + LIMIT_HALO_EXTRA, Z_LINE - 0.01))
+        for layer_color, width, z in layers:
+            self._add_clipped(
+                    clip=self._plot_clip_polygon(),
+                    z=z,
+                    make_child=lambda parent: QGraphicsLineItem(QLineF(p1, p2), parent),
+                    pen=cosmetic_pen(color=layer_color, width=width))
+
+    def _draw_load_line_label(
+            self,
+            part: Segment[DataPoint],  # the part of the line inside the plot rectangle
+            text: str,
+            kind: LoadLineKind,
+            settings: LabelSettings,
+            above_right_end: bool = False) -> None:  # (for a horizontal line; otherwise by the midpoint)
+        """A load line's label: just above and to the right of the midpoint of the visible part of the line, or above
+        its right-hand end, lifted clear of where grid tangents will go (`_label_lift`). Not clipped to the plot
+        rectangle; only kept on the image."""
+
+        def beside_middle(br: QRectF) -> ImagePoint:
+            return ImagePoint(
+                    x=(q1[0] + q2[0]) / 2 + pad + lift.x,
+                    y=(q1[1] + q2[1]) / 2 - pad - br.height() + lift.y)
+
+        def above_end(br: QRectF) -> ImagePoint:
+            return ImagePoint(x=q2[0] - br.width() - pad + lift.x, y=q2[1] - pad - br.height() + lift.y)
+
+        a = self._axes()
+        q1, q2 = sorted((a.to_image(part.start), a.to_image(part.end)))  # (left to right)
+        pad = self._font_px() * 0.3
+        along = q1.vector_to(q2)
+        if along.length > 0:
+            d = along.scaled(1 / along.length)
+        else:
+            d = ImageVector(x=1.0, y=0.0)
+
+        lift = self._label_lift(d)
+
+        color, group = DC_LOAD_LINE_COLOR, Section.DC
+        if kind is LoadLineKind.AC:
+            color, group = AC_LOAD_LINE_COLOR, Section.AC
+
+        place = beside_middle
+        if above_right_end:
+            place = above_end
+        self._graph_labels.draw(LabelSpec(
+                text=text,
+                color=color,
+                place=place,
+                group=group,
+                settings=settings))
+
     def _draw_dc_load_line(self, line: bool = True, band: bool = True) -> None:
         """Draw the DC load line (with `line`), clipped to the plot rectangle, and its label (by the line, lifted clear
         of where grid tangents will go: `_label_lift`; no line, no label), and (with `band`) the band where the
@@ -470,8 +530,8 @@ class OverlayRenderer:
         (v1, i1), (v2, i2) = ll.data_ends(a)
         p1 = qpointf(a.to_image(DataPoint(x=v1, y=i1)))
         p2 = qpointf(a.to_image(DataPoint(x=v2, y=i2)))
-        if line and self._load_line_highlighted:
-            self._draw_glow(p1=p1, p2=p2, color=DC_LOAD_LINE_GLOW_COLOR)
+        if line:
+            self._draw_load_line_stroke(p1=p1, p2=p2, kind=LoadLineKind.DC)
         span = possible_plate_V_span(ll)
         if band and span is not None:  # the operating point will be on this part: a wide pale stroke
             band_start = qpointf(a.to_image(DataPoint(x=span.low, y=ll.current_at(span.low))))
@@ -486,54 +546,25 @@ class OverlayRenderer:
         if not line:
             return
 
-        self._add_clipped(
-                clip=self._plot_clip_polygon(),
-                z=Z_LINE,
-                make_child=lambda parent: QGraphicsLineItem(QLineF(p1, p2), parent),
-                pen=cosmetic_pen(color=DC_LOAD_LINE_COLOR, width=LOAD_LINE_WIDTH))
-
-        # Label (not clipped to the plot rectangle; only kept on the image). The visible part of
-        # the line is found in data units, where the plot rectangle is upright.
+        # the visible part of the line is found in data units, where the plot rectangle is upright
         part = ll.visible_part(a)
-        if part is None:
-            return  # no part of the line is inside the plot rectangle
-
-        if not ll.label_visible:
+        if part is None or ll.visibility is LabeledElementVisibility.LABEL_HIDDEN:
             return
 
-        q1, q2 = sorted((a.to_image(part.start), a.to_image(part.end)))  # (left to right)
-        pad = self._font_px() * 0.3
-        along = q1.vector_to(q2)
-        if along.length > 0:
-            d = along.scaled(1 / along.length)
+        if ll.is_constant_current():
+            text = STR.LOAD_LINE_TAG_CURRENT.format(current=STR.milliamps(ll.current_mA))
         else:
-            d = ImageVector(x=1.0, y=0.0)
+            text = _resistor_tag(ll)
 
-        lift = self._label_lift(d)
-        if not ll.is_constant_current():
-            # just above and to the right of the midpoint of the visible part of the line
-            self._graph_labels.draw(LabelSpec(
-                    text=_resistor_tag(ll),
-                    color=DC_LOAD_LINE_COLOR,
-                    place=lambda br: ImagePoint(
-                            x=(q1[0] + q2[0]) / 2 + pad + lift.x,
-                            y=(q1[1] + q2[1]) / 2 - pad - br.height() + lift.y),
-                    group=Section.DC,
-                    settings=ll.label_settings))
-        else:
-            # above the right-hand end of the line
-            self._graph_labels.draw(LabelSpec(
-                    text=STR.LOAD_LINE_TAG_CURRENT.format(current=STR.milliamps(ll.current_mA)),
-                    color=DC_LOAD_LINE_COLOR,
-                    place=lambda br: ImagePoint(
-                            x=q2[0] - br.width() - pad + lift.x,
-                            y=q2[1] - pad - br.height() + lift.y),
-                    group=Section.DC,
-                    settings=ll.label_settings))
+        self._draw_load_line_label(
+                part=part,
+                text=text,
+                kind=LoadLineKind.DC,
+                settings=ll.label_settings,
+                above_right_end=ll.is_constant_current())
 
     def _draw_ac_load_line(self, plate_V: float) -> None:
-        """The AC load line through the operating point (at `plate_V`), solid over a pale halo and clipped to the plot
-        rectangle, and its label (with the line's visibility) above its right-hand end."""
+        """The AC load line through the operating point (at `plate_V`) and its label (with the line's visibility)."""
         a = self._axes()
         ll = self._doc.load_line
         assert ll is not None and ll.ac_load_line is not None
@@ -541,31 +572,19 @@ class OverlayRenderer:
         if part is None:
             return
 
-        p1 = qpointf(a.to_image(part.start))
-        p2 = qpointf(a.to_image(part.end))
-        if self._ac_line_highlighted:
-            self._draw_glow(p1=p1, p2=p2, color=AC_LOAD_LINE_GLOW_COLOR)
-        halo_width = LOAD_LINE_WIDTH + LIMIT_HALO_EXTRA
-        for color, width, z in (
-                (LIMIT_HALO_COLOR, halo_width, Z_LINE - 0.01),
-                (AC_LOAD_LINE_COLOR, LOAD_LINE_WIDTH, Z_LINE)):
-            self._add_clipped(
-                    clip=self._plot_clip_polygon(),
-                    z=z,
-                    make_child=lambda parent: QGraphicsLineItem(QLineF(p1, p2), parent),
-                    pen=cosmetic_pen(color=color, width=width))
+        self._draw_load_line_stroke(
+                p1=qpointf(a.to_image(part.start)),
+                p2=qpointf(a.to_image(part.end)),
+                kind=LoadLineKind.AC)
         rac = ll.ac_rac_kohm()
-        if rac is None or not ll.ac_load_line.visibility.label_shown():
+        if rac is None or ll.ac_load_line.visibility is LabeledElementVisibility.LABEL_HIDDEN:
             return
 
-        q2 = max((p1.x(), p1.y()), (p2.x(), p2.y()))  # (the right-hand end)
-        pad = self._font_px() * 0.3
-        self._graph_labels.draw(LabelSpec(
+        self._draw_load_line_label(
+                part=part,
                 text=STR.AC_LOAD_LINE_TAG.format(rac=STR.kilohms(rac)),
-                color=AC_LOAD_LINE_COLOR,
-                place=lambda br: ImagePoint(x=q2[0] - br.width() - pad, y=q2[1] - pad - br.height()),
-                group=Section.AC,
-                settings=ll.ac_load_line.label_settings))
+                kind=LoadLineKind.AC,
+                settings=ll.ac_load_line.label_settings)
 
     def _label_lift(self, d: ImageVector) -> ImageVector:
         """How far the load line label's default place is moved off the line (line direction `d`, rightward): straight
@@ -764,7 +783,7 @@ class OverlayRenderer:
         ll = self._doc.load_line
         assert ll is not None
         dot.setPos(qpointf(self._axes().to_image(DataPoint(x=plate_V, y=ll.current_at(plate_V)))))
-        if self._load_line_highlighted or self._ac_line_highlighted:
+        if self._highlighted_lines:
             dot.setPen(cosmetic_pen(color=OPERATING_DOT_RING_COLOR, width=OPERATING_DOT_RING_WIDTH))
         else:
             dot.setPen(QPen(Qt.PenStyle.NoPen))

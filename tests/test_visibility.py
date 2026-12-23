@@ -178,9 +178,9 @@ def test_group_clicks():
     check((axes.lines_visible, axes.numbers_visible, axes.titles_visible) == (True, False, False), "axes written")
     check(all(not doc.electrical_limits[key].visibility.element_shown() for key in ("power", "voltage", "current")), "limits written")
     line = doc.load_line
-    check((line.line_visible, line.operating_point_visible, line.tangents.visible,
+    check((line.visibility, line.operating_point_visible, line.tangents.visible,
             line.interpolated_tangent_visible) == (
-        False, False, False, False) and line.label_visible is False and line.tangents.labels_visible is False,
+        LabeledElementVisibility.HIDDEN, False, False, False) and line.tangents.labels_visible is False,
           "load line written")
     back = VisibilityModel(doc)
     check(not back.displayed(KEY_LOAD_LINE) and back.displayed(KEY_AXIS_LINES), "and read back")
@@ -225,7 +225,7 @@ def test_tree_without_tangents():
           "an operating point but no tangents: the dot can be set, the tangent can't")
     model.set_group(model.tree, False)
     model.apply(bare)
-    check(bare.load_line.tangents.visible and not bare.load_line.line_visible, "their flags are left alone")
+    check(bare.load_line.tangents.visible and bare.load_line.visibility is LabeledElementVisibility.HIDDEN, "their flags are left alone")
 
 
 def test_saved_in_the_file():
@@ -233,17 +233,18 @@ def test_saved_in_the_file():
     line = tangents_line()
     d = Document(image_path="/x.png", image_sha256="ab", graph_type=GraphType.TRIODE, axes=replace(cal), load_line=line)
     check(all(key not in d.to_dict(GRAPH_FILE)["load_line"] for key in (
-        "line_visible", "operating_point_visible", "grid_tangents_visible", "interpolated_tangent_visible")),
+        "operating_point_visible", "grid_tangents_visible", "interpolated_tangent_visible")),
           "default: nothing written")
-    line.line_visible, line.interpolated_tangent_visible = False, False
+    check(d.to_dict(GRAPH_FILE)["load_line"]["visibility"] == "shown", "the line's visibility is always written")
+    line.visibility, line.interpolated_tangent_visible = LabeledElementVisibility.HIDDEN, False
     data = json.loads(json.dumps(d.to_dict(GRAPH_FILE)))
-    check(data["load_line"]["line_visible"] is False and data["load_line"]["interpolated_tangent_visible"] is False
+    check(data["load_line"]["visibility"] == "hidden" and data["load_line"]["interpolated_tangent_visible"] is False
           and "operating_point_visible" not in data["load_line"], "only what is hidden is written")
     check(validate_document(data, GRAPH_FILE) == [], "valid")
     again = Document.from_dict(data, GRAPH_FILE, "/tmp/a.pcg").load_line
-    check((again.line_visible, again.interpolated_tangent_visible, again.operating_point_visible,
+    check((again.visibility, again.interpolated_tangent_visible, again.operating_point_visible,
             again.tangents.visible) == (
-        False, False, True, True), "read back")
+        LabeledElementVisibility.HIDDEN, False, True, True), "read back")
     data["load_line"]["grid_tangents_visible"] = "no"
     field = STR.FILE_LOAD_LINE_FIELD.format(key="grid_tangents_visible")
     check(any(field in p for p in validate_document(data, GRAPH_FILE)),
@@ -365,9 +366,9 @@ def test_popup_for_one_group():
     h.mode._edit_visibility(section=Section.DC, near=(30, 40))
     check(h.panels[-1]._model.tree.text == STR.LINE_DC and h.panels[-1].near == (30, 40), "opened for DC near the click")
     h.panels[-1].click(KEY_LOAD_LINE, False)
-    check(not h.doc.load_line.line_visible and h.doc.axes.lines_visible, "live, and only what was clicked")
+    check(h.doc.load_line.visibility is LabeledElementVisibility.HIDDEN and h.doc.axes.lines_visible, "live, and only what was clicked")
     h.panels[-1].on_cancel()
-    check(h.doc.load_line.line_visible, "Cancel puts it back")
+    check(h.doc.load_line.visibility is LabeledElementVisibility.SHOWN, "Cancel puts it back")
     h.mode._edit_visibility()
     check(h.panels[-1].near is None and h.panels[-1]._model.tree.text == STR.VIS_ALL, "from the menu: all, no position")
     h.panels[-1].on_cancel()

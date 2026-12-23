@@ -69,6 +69,7 @@ from pcg.core.axis_calibration import AXIS_POINT_NAMES, AxisPoint  # noqa: E402
 from pcg.core.electrical_limits import CURRENT, POWER, VOLTAGE  # noqa: E402
 from pcg.core.display import Background, LabeledElementVisibility  # noqa: E402
 from pcg.core.grid_tangent import GridTangent  # noqa: E402
+from pcg.core.tangent_line import LoadLineKind  # noqa: E402
 from pcg.presentation.graph_data import Group  # noqa: E402
 from pcg.ui.side_panel import WARNED_STYLE  # noqa: E402
 from pcg.ui.style import Z_GRID_TICK  # noqa: E402
@@ -1093,13 +1094,13 @@ def test_drawing_a_load_line():
             STR.MENU_OPERATING_SET, DC_GRID_MARK, DC_GRID_ADD,
             REMOVE_DC_LINE, STR.VISIBILITY_MENU], ui.menus_seen
         win2.mode.hover(ImagePoint(*on_line))  # the pointer on the line: drawn brighter
-        assert win2.mode.load_line_highlighted() is True
+        assert win2.mode.highlighted_lines() == (LoadLineKind.DC,)
         win2.mode.hover(ImagePoint(on_line[0] - 60, on_line[1] + 60))
-        assert win2.mode.load_line_highlighted() is False
+        assert win2.mode.highlighted_lines() == ()
         win2.mode.hover(ImagePoint(*on_line))
         win2.mode.pointer_exited_viewport()
-        assert win2.mode.load_line_highlighted() is False
-        assert win2.mode.ac_line_highlighted() is False  # (no AC load line)
+        assert win2.mode.highlighted_lines() == ()
+        assert win2.mode.highlighted_lines() == ()  # (no AC load line)
         far = global_point_of(win2.view.viewport().mapToGlobal(win2.view.mapFromScene(QPointF(on_line[0] - 60, on_line[1] + 60))))
         win2._show_context_menu(far)
         assert STR.LIMITS_EDIT in ui.menus_seen[-1] and REMOVE_DC_LINE not in ui.menus_seen[-1], ui.menus_seen

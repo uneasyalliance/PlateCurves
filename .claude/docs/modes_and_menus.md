@@ -162,6 +162,5 @@
 - A load line the pointer is on (`LoadLineTool.lines_at`, so the lines the right-click menu would be for; both when they
   overlap) gets a soft glow: 8 stacked translucent lines of its own color under it (`DC_LOAD_LINE_GLOW_COLOR`,
   `AC_LOAD_LINE_GLOW_COLOR`), 10 down to 3 screen pixels wide, reaching `LOAD_LINE_GLOW_REACH` (2 line widths) beyond each edge
-  (`LOAD_LINE_GLOW_*` in `style.py`; `LoadLineTool.update_near`, `OverlayRenderer.redraw(load_line_highlighted=,
-  ac_line_highlighted=)`).
+  (`LOAD_LINE_GLOW_*` in `style.py`; `LoadLineTool.update_near`, `OverlayRenderer.redraw(highlighted_lines=)`).
 - There is deliberately **no command to remove the axes** (to start over, re-import the image).

@@ -41,6 +41,7 @@ LOAD_LINE_FIELDS = {"resistor": ("kind", "ra_kohm", "b_plus_V"), "current": ("ki
 LOAD_LINE_OPTIONAL = (
         "operating_point_plate_V",
         "rk_kohm",
+        "visibility",
         "label",
         *TANGENT_KEYS,
         "ac_load_line",
@@ -180,14 +181,6 @@ def _settings_problems(label: str, settings: object, optional: Sequence[str] = (
     return problems
 
 
-def _load_line_label_problems(label: str, data: object) -> list[str]:
-    """Problems with a label that is shown or hidden on its own: its settings and a true / false `visible`."""
-    problems = _settings_problems(label, data, optional=("visible",))
-    if isinstance(data, dict) and "visible" in data and not isinstance(data["visible"], bool):
-        problems.append(STR.FILE_NOT_TRUE_FALSE.format(label=f"{label}: visible"))
-    return problems
-
-
 def _free_labels_problems(items: object) -> list[str]:
     """Problems with the user's own labels (the optional `labels` list): text, a position and their settings each."""
     if items is None:
@@ -234,7 +227,7 @@ def _limit_problems(limit: ElectricalLimit, defined: object) -> list[str]:
 
 
 def _labeled_element_problems(label: str, data: JsonDict) -> list[str]:
-    """Problems with the `visibility` and `label` of an element that has them (a limit, the AC load line)."""
+    """Problems with the `visibility` and `label` of an element that has them (a limit, a load line)."""
     problems = []
     visibility = data.get("visibility")
     if "visibility" in data and visibility not in [v.value for v in LabeledElementVisibility]:
@@ -314,7 +307,7 @@ def _load_line_problems(load_line: object) -> list[str]:
             {k: v for k, v in load_line.items() if k not in LOAD_LINE_OPTIONAL},
             fields=fields,
             numeric=fields[1:])
-    problems += _load_line_label_problems("load_line label", load_line.get("label"))
+    problems += _labeled_element_problems(LOAD_LINE_WHERE, load_line)
     if line_kind == "resistor" and _is_number(load_line.get("ra_kohm")) and load_line["ra_kohm"] <= 0:
         problems.append(STR.FILE_RA_POSITIVE)
     problems += _rk_problems(load_line, line_kind)

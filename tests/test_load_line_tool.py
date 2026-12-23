@@ -262,9 +262,9 @@ def test_operating_point_menus_and_locking():
     assert mode._load_lines.on_operating_point(at_dot)
     assert STR.VISIBILITY_MENU in [e.text for e in mode.context_menu_entries(at_dot) if e] and REMOVE_AC_LINE in [
         e.text for e in mode.context_menu_entries(at_dot) if e]
-    h.doc.load_line.line_visible = False  # a hidden line: nothing to point at
+    h.doc.load_line.visibility = LabeledElementVisibility.HIDDEN  # a hidden line: nothing to point at
     assert not mode._load_lines.on_operating_point(at_dot)
-    h.doc.load_line.line_visible = True
+    h.doc.load_line.visibility = LabeledElementVisibility.SHOWN
     h.doc.load_line.ac_load_line = AcLoadLine(rl_kohm=20.0, visibility=LabeledElementVisibility.HIDDEN)
     assert not mode._load_lines.on_operating_point(at_dot)
     h.doc.load_line.ac_load_line = AcLoadLine(rl_kohm=20.0)
@@ -275,9 +275,9 @@ def test_operating_point_menus_and_locking():
     assert mode._load_lines.lines_at(ViewportPoint(*far_end)) == (LoadLineKind.DC, LoadLineKind.AC)
     assert texts(mode.context_menu_entries(far_end)) == locked
     mode.hover(ImagePoint(*far_end))
-    assert mode.load_line_highlighted() is True and mode.ac_line_highlighted() is True
+    assert mode.highlighted_lines() == (LoadLineKind.DC, LoadLineKind.AC)
     mode.pointer_exited_viewport()
-    assert mode.load_line_highlighted() is False and mode.ac_line_highlighted() is False
+    assert mode.highlighted_lines() == ()
     # which lines the pointer is on, from how far it is from each (NEAR_LINE_PIXELS = 5, SAME_PLACE_PIXELS = 2)
     tool_class = llt.LoadLineTool
     real_distance = tool_class._distance_to
@@ -293,12 +293,12 @@ def test_operating_point_menus_and_locking():
     tool_class._distance_to = lambda self, kind, here: 4.0 if kind is LoadLineKind.DC else 0.5
     assert texts(mode.context_menu_entries(far_end)) == [AC_GRID_MARK, AC_GRID_ADD, REMOVE_AC_LINE, STR.VISIBILITY_MENU]
     mode.hover(ImagePoint(*far_end))
-    assert mode.load_line_highlighted() is False and mode.ac_line_highlighted() is True
+    assert mode.highlighted_lines() == (LoadLineKind.AC,)
     tool_class._distance_to = lambda self, kind, here: 0.5 if kind is LoadLineKind.DC else 4.0
     dc_only = texts(mode.context_menu_entries(far_end))
     assert STR.MENU_OPERATING_LOCKED in dc_only and REMOVE_AC_LINE not in dc_only, dc_only
     mode.hover(ImagePoint(*far_end))
-    assert mode.load_line_highlighted() is True and mode.ac_line_highlighted() is False
+    assert mode.highlighted_lines() == (LoadLineKind.DC,)
     # the DC line can't be deleted while the AC load line is there: the menu item is off, the right-click one is
     # disabled (the AC load line's removal is in its own right-click menu and the Load Line menu, not here)
     assert not offered(mode, REMOVE_DC_LINE) and offered(mode, REMOVE_AC_LINE)

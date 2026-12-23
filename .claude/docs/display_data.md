@@ -13,8 +13,7 @@
   `Document.electrical_limits` maps `ElectricalLimit.key` to it; an undefined limit is simply absent) and the AC load line
   (`AcLoadLine.visibility`, `AcLoadLine.label_settings`) use it: hiding the element hides its label too; showing it brings
   both back.
-- The DC load line has two independent flags, `LoadLine.line_visible` and `LoadLine.label_visible` (the Ra / Rk or Ip
-  text), so its label's setting is kept while the line is hidden; its label's settings are in `label_settings`. (The
+- The DC load line works the same way (`LoadLine.visibility` and `label_settings`, its label the Ra / Rk or Ip text). (The
   operating point's values are not a label: they are the data readout of the side panel, see
   `.claude/docs/side_panel.md`.)
 - Axes: three separate settings, `AxisCalibration.visible` (the two axis lines with their tick marks),
@@ -24,9 +23,8 @@
   not move when the numbers are hidden). The axis titles are drawn in `TEXT_LABEL_COLOR` (near black, as the free
   labels), the lines and numbers in `AXIS_COLOR`.
 - Saved forms (keys: see `.claude/docs/file_formats.md`): `LabelSettings` = `{dx_px, dy_px, background}` (the offset's x and y) plus `border: true` only when the
-  label has a border; a limit and the AC load line have `visibility` (`shown`, `label_hidden` or `hidden`) and `label:
-  LabelSettings` (`labeled_element_to_dict`); the DC load line's `label` = the `LabelSettings` keys plus `visible:
-  false` only when hidden. Anything left out takes the default; wrong types are validation errors.
+  label has a border; a limit and each load line have `visibility` (`shown`, `label_hidden` or `hidden`) and `label:
+  LabelSettings` (`labeled_element_to_dict`). Anything left out takes the default; wrong types are validation errors.
 - Drawn labels (`GraphLabels`, `pcg/ui/graph_labels.py`): every label is described by a `LabelSpec` (text, color, `place`, `group`,
   `settings`, `free`: the `FreeLabel` if it is one), built anew at each redraw. `place` is a function that is given the rectangle of the text and returns
   the default position; `group` is the visibility popup group for the label's menu (`None`: no such entry);
@@ -104,7 +102,7 @@ identity. They cannot be hidden, only removed.
   numbers and titles are on their own. A limit has no separate setting for a hidden element's label (`LabeledElementVisibility`), so
   a hidden limit's label is shown again with it.
 - Where the settings live (nothing new for the axes and limits): `AxisCalibration.lines_visible` / `numbers_visible` /
-  `titles_visible`; the limits' and AC line's `LabeledElementVisibility`; `LoadLine.label_visible`, and the flags `line_visible`, `operating_point_visible`,
+  `titles_visible`; the limits' and both load lines' `LabeledElementVisibility`; the flags `operating_point_visible`,
   `interpolated_tangent_visible` (`VISIBLE_FIELDS`; named as in the file, written only when false); of each line's `TangentSet`, `visible` and `labels_visible` (in the file `grid_tangents_visible`, `grid_labels_visible`). The renderer draws a label only with its item (the Ra / Rk tag with the line, the grid voltages with
   their tangents, the interpolated Ec with the interpolated tangent) and draws everything of the load line while a tool
   works on it (`redraw(load_line_forced=...)`: choosing the operating point, a grid session). Hidden things are not

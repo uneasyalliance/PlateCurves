@@ -137,13 +137,9 @@ class EmptyMode:
         """True if the axes are to be drawn even if they are hidden."""
         return False
 
-    def load_line_highlighted(self) -> bool:
-        """True if the DC load line is to be drawn brighter (the pointer is on it)."""
-        return False
-
-    def ac_line_highlighted(self) -> bool:
-        """True if the AC load line is to be drawn brighter (the pointer is on it)."""
-        return False
+    def highlighted_lines(self) -> tuple[LoadLineKind, ...]:
+        """The load lines that are to be drawn brighter (the pointer is on them)."""
+        return ()
 
     def operating_preview(self) -> float | None:
         """Where the operating point would go if the pointer clicked now (None when no point is being chosen)."""
@@ -713,11 +709,8 @@ class GraphMode(EmptyMode):
     def axes_forced(self) -> bool:
         return self._axis_tool.near_point is not None
 
-    def load_line_highlighted(self) -> bool:
-        return self._load_lines.highlighted
-
-    def ac_line_highlighted(self) -> bool:
-        return self._load_lines.ac_highlighted
+    def highlighted_lines(self) -> tuple[LoadLineKind, ...]:
+        return self._load_lines.highlighted_lines
 
     def operating_preview(self) -> float | None:
         return self._load_lines.preview

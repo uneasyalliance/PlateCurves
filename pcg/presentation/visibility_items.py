@@ -227,8 +227,8 @@ def _read(doc: Document) -> dict[Key, bool]:
             states[Key(Part.LIMIT_LABEL, limit.key)] = label_shown
     line = doc.load_line
     if line is not None:
-        states.update({KEY_LOAD_LINE: line.line_visible,
-                       KEY_LOAD_LABEL: line.label_visible,
+        states.update({KEY_LOAD_LINE: line.visibility.element_shown(),
+                       KEY_LOAD_LABEL: line.visibility is not LabeledElementVisibility.LABEL_HIDDEN,
                        KEY_LOAD_OPERATING: line.operating_point_visible,
                        KEY_GRID_TANGENTS: line.tangents.visible,
                        KEY_GRID_INTERPOLATED: line.interpolated_tangent_visible,
@@ -320,9 +320,8 @@ class VisibilityModel:
             doc.electrical_limits[limit.key] = replace(defined, visibility=visibility)
         line = doc.load_line
         if line is not None:
-            line.line_visible = s[KEY_LOAD_LINE]
+            line.visibility = _element_visibility(line=s[KEY_LOAD_LINE], label=s[KEY_LOAD_LABEL])
             line.operating_point_visible = s[KEY_LOAD_OPERATING]
-            line.label_visible = s[KEY_LOAD_LABEL]
             if line.ac_load_line is not None:
                 visibility = _element_visibility(line=s[KEY_AC_LINE], label=s[KEY_AC_LABEL])
                 line.ac_load_line = replace(line.ac_load_line, visibility=visibility)

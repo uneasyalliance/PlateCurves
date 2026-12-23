@@ -40,6 +40,7 @@ from pcg.core.document import Document
 from pcg.core.grid_tangent import GridTangent
 from pcg.core.load_line_model import LoadLine
 from pcg.core.mode_id import ModeId
+from pcg.core.display import LabeledElementVisibility
 from pcg.core.tangent_line import LoadLineKind
 from pcg.core.tangent_line import DcTangentLine
 from pcg.ui.tools.modes import mode_for
@@ -744,7 +745,7 @@ def test_ticks_and_the_operating_point():
         line = h.doc.load_line
         lines = h.mode._load_lines
         check(LoadLineKind.DC in lines.lines_at(ViewportPoint(*at(200.0))) and lines.near_operating_point(ViewportPoint(*at(150.0))), "the line and the dot can be pointed at")
-        line.line_visible = False
+        line.visibility = LabeledElementVisibility.HIDDEN
         check(not lines.lines_at(ViewportPoint(*at(200.0))) and lines.near_operating_point(ViewportPoint(*at(150.0))), "a hidden line: not near")
         line.operating_point_visible = False
         check(not lines.near_operating_point(ViewportPoint(*at(150.0))), "a hidden dot: not near")
@@ -753,7 +754,8 @@ def test_ticks_and_the_operating_point():
         tool.session = gt.MarkingSession(tool=tool, target=DcTangentLine(line), saved=gt.SavedGrid(tangents=[], labels_shown=True))
         check(hit_index(tool.nearest_point(ViewportPoint(*at(104.0)))) == 0, "while tangents are marked they show, and can be hit")
         tool.session = None
-        line.line_visible = line.operating_point_visible = line.tangents.visible = True
+        line.visibility = LabeledElementVisibility.SHOWN
+        line.operating_point_visible = line.tangents.visible = True
         h.doc.load_line = None
         check(tool.nearest_point(ViewportPoint(*at(150.0))) is None, "no load line")
 

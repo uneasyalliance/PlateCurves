@@ -39,7 +39,7 @@
   except for label settings: `LabelSettings.offset` is written as `dx_px` and `dy_px`, and a field that holds a
   `LabelSettings` is not a key: its contents are written as `label` (limits, AC and DC load lines:
   `label_settings`), as `x_title` / `y_title` (`x_title_settings` / `y_title_settings`), or as keys of the object
-  that has it (`FreeLabel`). `LoadLine.label_visible` is written as `visible` inside its `label`. Only the enum member
+  that has it (`FreeLabel`). Only the enum member
   `LabeledElementVisibility.SHOWN` has the value `"shown"`, and the limits table maps its `key` (`power`) to
   its `file_key` (`max_power`) and `value_key`.
 - Writing: enums (`visibility`, `background`, `kind`), numbers (also `dx_px`, `dy_px`) and strings are always
@@ -59,10 +59,10 @@
   the value as `value_W` / `value_V` / `value_mA`, plus `visibility` (`shown`, `label_hidden` or `hidden`) and
   `label`, see `.claude/docs/display_data.md`);
   `load_line` (`{kind, ra_kohm, b_plus_V, rk_kohm}` where `rk_kohm` is null without a cathode resistor, or
-  `{kind, current_mA}`, plus `label`, `operating_point_plate_V` (a number, null when there is none; absent for a line with a
+  `{kind, current_mA}`, plus `visibility`, `label`, `operating_point_plate_V` (a number, null when there is none; absent for a line with a
   cathode resistor, whose point is calculated, and rejected there if present and not null), `ac_load_line` (null when there is none, else `{rl_kohm (left out for "no load": Rac = Ra; not allowed with a constant current line), rk_bypassed (written only when false), visibility, label}`, and the AC line's own grid voltage tangents: `grid_tangents` (as below; only when there are some; on the AC line, in order), `grid_tangents_visible` and `grid_labels_visible` (only when false); it needs an
   operating point unless the line has a cathode resistor), and `grid_tangents` (a list
-  of `{grid_V, plate_V, slope_mA_per_V}`, all required, left out when there are none)); the optional true / false `line_visible`,
+  of `{grid_V, plate_V, slope_mA_per_V}`, all required, left out when there are none)); the optional true / false
   `operating_point_visible`, `grid_tangents_visible`, `interpolated_tangent_visible` and `grid_labels_visible`
   (written only when false); `labels`
   (the user's own labels, left out when there are none: a list of `{text, x_px, y_px}` with the label settings keys

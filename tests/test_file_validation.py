@@ -33,7 +33,7 @@ from pcg.core.aliases import ImageVector
 from pcg.core.graph_type import GraphType
 from pcg import strings as STR  # noqa: E402
 from pcg.core.axis_calibration import AXIS_FIELDS, AxisCalibration as AC  # noqa: E402
-from pcg.core.display import Background, LabelSettings  # noqa: E402
+from pcg.core.display import Background, LabelSettings, LabeledElementVisibility  # noqa: E402
 from pcg.core.document import Document  # noqa: E402
 from pcg.core.electrical_limits import POWER  # noqa: E402
 from pcg.core.filekinds import GRAPH_FILE, OPEN_KINDS, TEMPLATE_FILE, kind_for_path  # noqa: E402
@@ -278,8 +278,9 @@ def test_load_line_label():
     graph = Document(image_path="/x.png", image_sha256="ab", graph_type=GraphType.TRIODE, axes=level, load_line=res)
 
     # the load line's label: shown or hidden, moved, backgrounds
-    res.label_visible, res.label_settings = False, LabelSettings(offset=ImageVector(-8.0, 3.5), background=Background.TRANSLUCENT)
-    assert res.to_dict()["label"] == {"visible": False, "dx_px": -8.0, "dy_px": 3.5, "background": "translucent"}
+    res.visibility, res.label_settings = LabeledElementVisibility.LABEL_HIDDEN, LabelSettings(offset=ImageVector(-8.0, 3.5), background=Background.TRANSLUCENT)
+    assert res.to_dict()["visibility"] == "label_hidden"
+    assert res.to_dict()["label"] == {"dx_px": -8.0, "dy_px": 3.5, "background": "translucent"}
     assert LoadLine.from_dict(json.loads(json.dumps(res.to_dict()))) == res
     styled = json.loads(json.dumps(Document(
         image_path="/x.png", image_sha256="ab", graph_type=GraphType.TRIODE, axes=level, load_line=res).to_dict(G)))
@@ -291,12 +292,13 @@ def test_load_line_label():
     assert validate_document(styled, G) == []
     assert Document.from_dict(styled, G, "/a/b.pcg").load_line.label_settings == LabelSettings(offset=ImageVector(5.0, 0.0))
     for where, junk, word in (
-            ("label", {"visible": "yes"}, STR.FILE_NOT_TRUE_FALSE.format(label="visible")),
+            ("visibility", "yes", STR.FILE_UNKNOWN_VISIBILITY.format(label="load_line", value="yes")),
+            ("label", {"visible": False}, "unexpected"),
             ("label", {"dx_px": None}, "numbers"),
             ("label", {"background": 1}, "background"), ("label", [1], "object"),
             ("label", {"shown": True}, "unexpected")):
         bad = json.loads(json.dumps(graph.to_dict(G)))
-        bad["load_line"]["label"] = junk
+        bad["load_line"][where] = junk
         problems = validate_document(bad, G)
         assert len(problems) == 1 and word in problems[0] and (where in problems[0] or "label" in problems[0]), problems
 

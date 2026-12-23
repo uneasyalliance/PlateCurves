@@ -66,7 +66,7 @@ def make_host(mode_id=S.GRAPH, axes=cal, axes_visible=True, **doc_kw):
     h.label_under = None  # the label the pointer is on
     h.graph_labels = GraphLabels(scene=None, host=h)
     h.graph_labels.label_at = lambda pt: h.label_under
-    h.redraw_overlays = lambda: h.redraws.append(h.mode.load_line_highlighted())
+    h.redraw_overlays = lambda: h.redraws.append(LoadLineKind.DC in h.mode.highlighted_lines())
     h.image = None if mode_id == S.EMPTY else FakeImage(450, 450)
     h.save = lambda: calls.append("save")
     h._set_mode = lambda st: (h.mode.leave(), setattr(h, "mode", mode_for(st, h)))
@@ -437,22 +437,22 @@ def test_right_click_menu_entries():
 
         # the load line is brighter while the pointer is on it (the same distance as for its right-click menu)
         h = make_host(S.GRAPH, load_line=line)
-        assert h.mode.load_line_highlighted() is False
+        assert h.mode.highlighted_lines() == ()
         h.mode.hover(ImagePoint(on_line[0], on_line[1] + 3))
-        assert h.mode.load_line_highlighted() is True and h.redraws == [True]
+        assert h.mode.highlighted_lines() == (LoadLineKind.DC,) and h.redraws == [True]
         h.mode.hover(ImagePoint(on_line[0] + 10, on_line[1] + 4))  # still on it: no more redraws
         assert h.redraws == [True]
         h.mode.hover(ImagePoint(on_line[0], on_line[1] + 30))
-        assert h.mode.load_line_highlighted() is False and h.redraws == [True, False]
+        assert h.mode.highlighted_lines() == () and h.redraws == [True, False]
         h.mode.hover(ImagePoint(on_line[0], on_line[1] - 2))
         h.mode.pointer_exited_viewport()  # leaving the view (not for a menu) puts it back
-        assert h.mode.load_line_highlighted() is False and h.redraws[-2:] == [True, False]
+        assert h.mode.highlighted_lines() == () and h.redraws[-2:] == [True, False]
         h.mode.hover(ImagePoint(on_line[0], on_line[1] + 3))
         h.mode._clear_load_line()  # (the highlight goes with the line)
-        assert h.mode.load_line_highlighted() is False
+        assert h.mode.highlighted_lines() == ()
         h = make_host(S.GRAPH)
         h.mode.hover(ImagePoint(on_line[0], on_line[1]))  # no load line: nothing to highlight
-        assert h.redraws == [] and make_host(S.GRAPH).mode.load_line_highlighted() is False
+        assert h.redraws == [] and make_host(S.GRAPH).mode.highlighted_lines() == ()
         print("context menu: ok")
         h = labeled(electrical_limits=limits(voltage=200.0), axes_visible=False)
         on_both = (volts_line[0], cal.origin_y_px + 2)  # on the X axis line, where the limit line ends

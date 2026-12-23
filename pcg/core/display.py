@@ -56,7 +56,7 @@ class LabeledElementVisibility(Enum):
 
     @classmethod
     def from_dict(cls, data: JsonDict) -> LabeledElementVisibility:
-        """From the saved object of the element (a limit, the AC load line); shown if it is left out."""
+        """From the saved object of the element (a limit, a load line); shown if it is left out."""
         return cls(data.get("visibility", cls.SHOWN.value))
 
 
