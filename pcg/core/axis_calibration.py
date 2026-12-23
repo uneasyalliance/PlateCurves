@@ -84,6 +84,7 @@ class AxisCalibration:
     y_title_settings  the same for the Y axis title
     """
 
+    # TODO can some of these be points or vectors?
     origin_x_px: float
     origin_y_px: float
     angle_deg: float

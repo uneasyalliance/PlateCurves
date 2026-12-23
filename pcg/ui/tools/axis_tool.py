@@ -615,7 +615,10 @@ class AxisTool:
         self.host.doc.axes = new
         self.host.commit(message=STR.AXIS_MSG_VALUES_CHANGED.format(name=AXIS_POINT_NAMES[which].capitalize()))
 
-    def ask_point_values(self, axes: AxisCalibration, which: AxisPoint, at: ImagePoint) -> AxisCalibration | None:
+    def ask_point_values(self,
+                         axes: AxisCalibration,
+                         which: AxisPoint,
+                         at: ImagePoint) -> AxisCalibration | None:
         """The popup for the data value(s) of axis point `which` of `axes`, filled in with the
         current values; a marker shows the point at scene position `at`. Returns the axes with the
         new values, or None if the popup was cancelled or the values are not valid (a warning is
@@ -662,6 +665,9 @@ class AxisTool:
         return new
 
     # --------------------------------------------- The circle shown near an axis point
+    # TODO can the following 2 functions be combined?
+
+    # TODO rename set_near_point
     def set_near(self, which: AxisPoint | None) -> None:
         """Note which axis point the pointer is near (None = none): its circle and cross-hairs are
         shown, and the axes too if they are hidden."""
@@ -678,11 +684,14 @@ class AxisTool:
         if was_forced != (which is not None and self.host.doc.axes_hidden()):
             self.host.redraw_overlays()
 
+    # TODO rename update_near_point
     def update_near(self, scene_pt: ImagePoint) -> None:
         """The pointer moved (while not picking): show the circle when it is near an axis point.
         When picking, or without axes, the circle is taken away."""
         host = self.host
-        if self._active is None and host.doc.axes is not None and host.image is not None:
+        if (self._active is None
+            and host.doc.axes is not None
+            and host.image is not None):
             self.set_near(self._point_at(self.view.viewport_point(scene_pt)))
         else:
             self.set_near(None)

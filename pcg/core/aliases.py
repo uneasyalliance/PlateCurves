@@ -125,8 +125,8 @@ class ViewportPoint(NamedTuple):
 
 
 class DataPoint(NamedTuple):
-    """A position in the graph's data units: `x` along its X axis, `y` along its Y axis (now plate volts and plate
-    milliamps), as read off the calibrated axes. `AxisCalibration` converts it to and from image pixels."""
+    """position in the frame of the axes in the graph's data units: `x` along its X axis, `y` along its Y axis,
+    as read off the calibrated axes. `AxisCalibration` converts it to and from image pixels."""
     x: float
     y: float
 
@@ -140,6 +140,7 @@ class AxisFramePoint(NamedTuple):
 
 
 class GlobalPoint(NamedTuple):
+    # TODO "where the monitors are laid out"? what?
     """A position in global desktop (screen) coordinates, where the monitors are laid out: a popup's place, a
     right-click's place, a monitor's available area. It is Qt's `QPoint` frame, kept as our type only where it is
     computed with (`popup_position`)."""
