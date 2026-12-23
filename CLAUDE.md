@@ -2,13 +2,13 @@
 
 Native desktop GUI (Python + PySide6). `plate_curve_grapher.py` is only a launcher; the program is
 the package `pcg/` next to it (see Structure).
-The user imports an image of an electronic device's characteristic graph, calibrates its axes
-(X = "Plate Volts", Y = "Plate milliamps"), overlays translucent light-gray electrical limits (a max power
-dissipation curve, max voltage and max current lines), draws a DC load line (resistor-loaded or constant-current),
+
+The user imports an image of an electronic device's characteristic graph,
+calibrates its axes (X = "Plate Volts", Y = "Plate milliamps"), overlays
+electrical limits, draws a DC load line (resistor-loaded or constant-current),
 and saves templates (`.pcg_tmpl`) and load line graphs (`.pcg`).
 
 Run: `pip install PySide6` then `python plate_curve_grapher.py`. The user runs it from source on
-macOS so far (Linux and Windows not tried yet) and does not want to distribute a compiled app.
 
 ## Interaction protocol
 How to read the user's messages:
@@ -20,7 +20,7 @@ How to read the user's messages:
   in it get analysis back, unless it comes with "go" (then implement them).
 
 ## Delivery
-- Deliver changes only through GitHub: commits pushed to the `claude` branch, never to `main`. No zip files.
+- Deliver changes through GitHub: commits pushed to the `claude` branch, never to `main`.
 - One commit per change set. The user merges to `main` and wants a clean history: force-push only when asked.
 - Before a change set, fetch and fast-forward to `origin/main`.
 
@@ -33,8 +33,7 @@ How to read the user's messages:
 - Never use the middle mouse button for anything.
 - After a change: `python tests/run_all.py`, `ruff check` (config in `ruff.toml`), `mypy` (config in `mypy.ini`).
   The sandbox has no PySide6, so `tests/` use a stubbed Qt (`tests/qt_stubs.py`) and `tests_qt/test_real_qt.py` (real
-  PySide6, headless) is run by the user on a Mac, who reports failures. That file is only syntax-checked in the
-  sandbox: if it fails, suspect the test as well as the program.
+  PySide6, headless)
 - **Nothing in `pcg/` exists only for tests**: no function, method or member that only tests use. Tests may use private
   names instead.
 - **Public only when `pcg/` needs it**: a function, method or attribute used only inside its own module or class has a
@@ -54,8 +53,8 @@ How to read the user's messages:
   and `Row(node, depth)`.
 - **Layout rules** (production code only; not applied to `tests/`, `tests_qt/`, `qt_stubs.py`). There is **no
   formatter: never run `ruff format`** (it cannot do these rules); lay code out by hand and check with `ruff check`.
-  - A long line is one over 120 characters. The limit is soft, especially for comments and error text, so ruff does
-    not check it (E501 is off in `ruff.toml`, `line-length = 120` stays for reference): break code at 120, but a
+  - Soft line length limit of 120 characters. 
+    (E501 is off in `ruff.toml`, `line-length = 120` stays for reference): break code at 120, but a
     comment or a message may run over. Find code lines over 120 with `grep -rnE '^.{121,}' pcg` and judge each.
   - When a bracketed list (argument list, list, dict, tuple) is broken over several lines, the closing bracket goes at
     the end of the last line, never alone on its own line. No trailing comma before a closing bracket, except in a
@@ -91,8 +90,8 @@ How to read the user's messages:
     assigned in an `if`, not after `else`; and a ternary that makes a call argument too long is an `if` before the call.
     One more case is fine, also as a call argument: a value that is there only when a flag says so, `value if flag
     else None` (`text=f"{v:g}" if labels else None`), as long as it stays on one line.
-  - Blank lines: two between top-level definitions. Every `return` and `raise` is followed by a blank line (after its
-    last line, if it spans several), whatever follows, including the statement after the block it ends, and the end
+  - Blank lines: two between top-level definitions. Every `return`, `raise`, `continue` and `next` is followed by a blank line
+    (after its last line, if it spans several), whatever follows, including the statement after the block it ends, and the end
     of a function (a blank line follows every function, a nested one too). The only exceptions: the end of the file,
     and a next line that continues the statement's chain (`else`, `elif`, `except`, `finally`, `case`; the chain is
     one unit and the blank line goes after all of it). A whole try/except (after its last clause) is followed by a
@@ -108,11 +107,19 @@ How to read the user's messages:
     other members. Each nested definition has a blank line before it, even directly after the docstring. Variables
     the nested functions use are declared after them (they are looked up when the function
     is called). `tests/test_nested_first.py` checks this on `pcg/`.
-- **Type hints** on every function in `pcg/` (parameters and return, `-> None` included; `mypy.ini` enforces it), in the
-  `X | None` style (not `Optional`; ruff `UP007` / `UP045` enforce it). Shared shapes are in `pcg/core/aliases.py`: the aliases `Anchor`, `JsonDict`, the size types `ViewportSize`, `ImageSize` and `GlobalSize` (width and height, not a position or a vector), the position types `ImagePoint`, `ViewportPoint`, `DataPoint`, `AxisFramePoint`, `GlobalPoint` (the coordinate frames, see `.claude/docs/architecture.md`: a position is always one of them, and a function takes and returns the frame it works in, so mypy refuses a mix-up), the vectors `ImageVector` and `ViewportVector` (a displacement or a direction in that frame: `point.moved(vector, factor)`, `a.vector_to(b)`, `v.dot_product(w)`, `v.plus(w)` for two `ImageVector`s), and the `NamedTuple`s `Rect` and `Segment` (both generic over the frame: `Rect[ImagePoint]`, `Segment[ImagePoint]`; a `Rect` is two corners, with `left` / `top` / `right` / `bottom` as properties; a `Segment` has `middle`), `Directions`. A group of values that travels together (a popup's answer, a loaded file, a table row's labels) is a `NamedTuple` defined next to the code that makes it, not a bare tuple. Qt-facing modules
-  use `from __future__ import annotations` and import `MainWindow` / `GraphView` only under `TYPE_CHECKING`. An
-  attribute that starts as `None` is declared (`self.step: int | None = None`); where code relies on a value being
-  set, use a local `assert x is not None` rather than a cast.
+- **Type hints** on every function in `pcg/` (parameters and return, `-> None` included; `mypy.ini` enforces it), in the `X |
+  None` style (not `Optional`; ruff `UP007` / `UP045` enforce it). Shared shapes are in `pcg/core/aliases.py`: the aliases
+  `Anchor`, `JsonDict`, the size types `ViewportSize`, `ImageSize` and `GlobalSize` (width and height, not a position or a
+  vector), the position types `ImagePoint`, `ViewportPoint`, `DataPoint`, `AxisFramePoint`, `GlobalPoint` (the coordinate frames,
+  see `.claude/docs/architecture.md`: a position is always one of them, and a function takes and returns the frame it works in, so
+  mypy refuses a mix-up), the vectors `ImageVector` and `ViewportVector` (a displacement or a direction in that frame:
+  `point.moved(vector, factor)`, `a.vector_to(b)`, `v.dot_product(w)`, `v.plus(w)` for two `ImageVector`s), and the `NamedTuple`s
+  `Rect` and `Segment` (both generic over the frame: `Rect[ImagePoint]`, `Segment[ImagePoint]`; a `Rect` is two corners, with
+  `left` / `top` / `right` / `bottom` as properties; a `Segment` has `middle`), `Directions`. A group of values that travels
+  together (a popup's answer, a loaded file, a table row's labels) is a `NamedTuple` defined next to the code that makes it, not a
+  bare tuple. Qt-facing modules use `from __future__ import annotations` and import `MainWindow` / `GraphView` only under
+  `TYPE_CHECKING`. An attribute that starts as `None` is declared (`self.step: int | None = None`); where code relies on a value
+  being set, use a local `assert x is not None` rather than a cast.
 - **Comments on parameters:** a parameter whose meaning, unit or coordinate space is not clear from its name and type
   gets a short trailing comment when the parameter list is one-per-line, else a note in the docstring. A positional
   argument or magic number in a call whose meaning is not implied by the function name gets a comment on the line(s)
