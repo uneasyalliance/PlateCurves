@@ -140,8 +140,8 @@ def test_picking_origin_then_x_and_y():
     with bench() as b:
         # the origin step, then X and Y by hand
         reset(b)
-        b.tool.items.marker = lambda pt: ("marker", pt.x, pt.y)
-        b.tool.items.drop = lambda marker: b.log.append("drop")
+        b.tool._guide_items.marker = lambda pt: ("marker", pt.x, pt.y)
+        b.tool._guide_items.drop = lambda marker: b.log.append("drop")
         b.tool.popup_anchor = lambda pt: (None, 0)
         b.tool._define._show_expected_point = lambda step: None
         b.tool._active = b.tool._define
@@ -174,7 +174,7 @@ def test_picking_origin_then_x_and_y():
 
         # the guide goes through the origin at right angles to the X axis, across the whole image
         _, (vx, vy) = axis_directions(p.angle_deg)
-        guides = [i for i in b.tool.items._items if getattr(i, "line", None) is not None and i is not b.tool._define._snap_cross]
+        guides = [i for i in b.tool._guide_items._items if getattr(i, "line", None) is not None and i is not b.tool._define._snap_cross]
         assert len(guides) == 1
         gx1, gy1, gx2, gy2 = guides[0].line
         assert close((gx2 - gx1) * 300 + (gy2 - gy1) * -20, 0.0, tol=1e-6)
@@ -232,8 +232,8 @@ def test_editing_a_point():
     with bench() as b:
         # ================================================================ Edit (the definition popup, filled in)
         markers = []
-        b.tool.items.marker = lambda pt: markers.append(("marker", pt.x, pt.y)) or "m"
-        b.tool.items.drop = lambda marker: markers.append("dropped")
+        b.tool._guide_items.marker = lambda pt: markers.append(("marker", pt.x, pt.y)) or "m"
+        b.tool._guide_items.drop = lambda marker: markers.append("dropped")
         b.tool.popup_anchor = lambda pt: ("near", 49)
 
         def edit(b, which, reply, axes=level):
@@ -392,8 +392,8 @@ def test_hover_circle():
     with bench() as b:
         # ================================================================ the circle near an axis point
         made, dropped = [], []
-        b.tool.items.marker = lambda pt: made.append((pt.x, pt.y)) or ("marker", len(made))
-        b.tool.items.drop = lambda m: dropped.append(m)
+        b.tool._guide_items.marker = lambda pt: made.append((pt.x, pt.y)) or ("marker", len(made))
+        b.tool._guide_items.drop = lambda m: dropped.append(m)
 
         reset(b, axes=level)
         made.clear(); dropped.clear()

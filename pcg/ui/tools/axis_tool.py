@@ -165,7 +165,7 @@ class DefineAxesTool:
     cancel_message = STR.AXES_MSG_CANCELLED
 
     def __init__(self, owner: AxisTool) -> None:
-        self._owner = owner  # the AxisTool: view, host, items, popup_anchor(), image_line(), cancel()
+        self._owner = owner  # the AxisTool: view, host, _guide_items, popup_anchor(), image_line(), cancel()
         self._step: int | None = None
         self._picked_origin: PickedOrigin | None = None  # what has been picked so far: after step 0
         self._picked_x_axis: PickedXAxis | None = None  # after step 1 (the Y point completes the axes)
@@ -245,8 +245,8 @@ class DefineAxesTool:
         v = axis_directions(self._x_axis().angle_deg).y
         guide = self._owner.image_line(through=origin, direction=v)
         if guide is not None:
-            self._owner.items.guide_line(width=1, line=guide)
-        self._snap_cross = self._owner.items.guide_line(width=2)  # shown when the pointer moves
+            self._owner._guide_items.guide_line(width=1, line=guide)
+        self._snap_cross = self._owner._guide_items.guide_line(width=2)  # shown when the pointer moves
 
     def hover(self, scene_pt: ImagePoint) -> None:
         """While picking the X or Y point: show the "not allowed" pointer where the axis would
@@ -275,7 +275,7 @@ class DefineAxesTool:
                 QMessageBox.warning(host, STR.AXES_DEFINE, STR.AXIS_TOO_SHORT)
                 return
 
-        marker = owner.items.marker(pt)
+        marker = owner._guide_items.marker(pt)
         near, clearance = owner.popup_anchor(pt)  # popups must not cover the point
 
         if step == 0:
@@ -287,7 +287,7 @@ class DefineAxesTool:
                     near=near,
                     clearance=clearance)
             if vals is None:
-                owner.items.drop(marker)  # stay on this step; click again
+                owner._guide_items.drop(marker)  # stay on this step; click again
                 return
 
             self._picked_origin = PickedOrigin(point=pt, x0_V=vals[0], y0_mA=vals[1])
@@ -300,7 +300,7 @@ class DefineAxesTool:
                     near=near,
                     clearance=clearance)
             if vals is None:
-                owner.items.drop(marker)  # stay on this step; click again
+                owner._guide_items.drop(marker)  # stay on this step; click again
                 return
 
             origin = self._origin()
@@ -310,7 +310,7 @@ class DefineAxesTool:
                         host,
                         STR.AXES_DEFINE,
                         STR.AXIS_SAME_VALUE)
-                owner.items.drop(marker)
+                owner._guide_items.drop(marker)
                 return
 
             if step == 1:
@@ -415,8 +415,8 @@ class AxisPointTool:
         """Two image-sized lines, drawn when the pointer moves: the line the other reference point
         will be on (through the origin, at right angles to the axis being moved), and a line
         across it, parallel to the axis being moved, at the other point's new position."""
-        self._guide = self._owner.items.guide_line(width=1)
-        self._cross = self._owner.items.guide_line(width=2)
+        self._guide = self._owner._guide_items.guide_line(width=1)
+        self._cross = self._owner._guide_items.guide_line(width=2)
 
     def hover(self, pt: ImagePoint) -> None:
         """The pointer is at scene position `pt`: show whether the point could go there."""
@@ -482,8 +482,7 @@ class AxisTool:
         self.view = view
         self._scene = scene
         self.host = host
-        # TODO does this need to be public? rename guide_items or _guide_items
-        self.items = GuideItems(scene)  # click markers and guide lines now in the scene
+        self._guide_items = GuideItems(scene)  # click markers and guide lines now in the scene
         self._define = DefineAxesTool(self)
         self._axis_point_tool = AxisPointTool(self)
         self._active: DefineAxesTool | AxisPointTool | None = None  # the picking tool in use, or None
@@ -532,7 +531,7 @@ class AxisTool:
         self.near_point = None  # the temp items, with the marker, go now
         self._near_marker = None
         self.view.set_picking(False)
-        self.items.clear()
+        self._guide_items.clear()
         self.host.clear_prompt()
         if message:
             self.host.show_status_message(message)
@@ -621,7 +620,7 @@ class AxisTool:
         current values; a marker shows the point at scene position `at`. Returns the axes with the
         new values, or None if the popup was cancelled or the values are not valid (a warning is
         shown then)."""
-        marker = self.items.marker(at)
+        marker = self._guide_items.marker(at)
         near, clearance = self.popup_anchor(at)
         if which is AxisPoint.ORIGIN:
             title = STR.AXIS_ORIGIN_TITLE
@@ -640,7 +639,7 @@ class AxisTool:
                 fields=fields,
                 near=near,
                 clearance=clearance)
-        self.items.drop(marker)
+        self._guide_items.drop(marker)
         if vals is None:
             return None
 
@@ -671,11 +670,11 @@ class AxisTool:
 
         was_forced = self.near_point is not None and self.host.doc.axes_hidden()
         if self._near_marker is not None:
-            self.items.drop(self._near_marker)
+            self._guide_items.drop(self._near_marker)
             self._near_marker = None
         self.near_point = which
         if which is not None:
-            self._near_marker = self.items.marker(self.axis_point_position(which))
+            self._near_marker = self._guide_items.marker(self.axis_point_position(which))
         if was_forced != (which is not None and self.host.doc.axes_hidden()):
             self.host.redraw_overlays()
 

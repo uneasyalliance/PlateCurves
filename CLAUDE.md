@@ -193,7 +193,7 @@ How to read the user's messages:
   (`GraphLabels`: the labels the user can change: drawing them, finding the one under the pointer, their commands and menu
   entries; `LabelSpec`), `menu_entry` (`MenuEntry`, one menu item as plain data),
   `axis_tool` (everything about axis points: `AxisTool` is the facade the window uses and owns Edit and the hover
-  circle; `DefineAxesTool` and `SelectNewTool` are the two picking tools, one active at a time; `TempItems` owns the
+  circle; `DefineAxesTool` and `AxisPointTool` are the two picking tools, one active at a time; `GuideItems` owns the
   markers and guide lines in the scene), `load_line_tool` (`LoadLineTool`: draw / clear the DC load line, `near` =
   pointer on the line, choose / remove the operating point), `grid_tool` (`GridTool`, and its sessions `MarkingSession`, `AddingSession`, `AdjustingSession`, each with its own flow: marking, adjusting, adding, editing a grid voltage and
   removing grid tangents), `grid_panel` (the control panel shown during those sessions: one per window, made at the first session by `MainWindow.grid_panel`, bound by each `GridTool`), `menus` (`AppMenus`: menu bar

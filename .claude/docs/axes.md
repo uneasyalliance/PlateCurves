@@ -34,7 +34,7 @@
   Same rule as defining: a reference value must differ from the origin's value.
 - Select new <point> (`AxisTool.select_new_axis_point`): behaves like defining the point.
   The view zooms in on the point (`AUTO_ZOOM`) and the point's circle/cross-hairs are hidden (also
-  the hover ones); the picking cursor is on (`SelectNewTool` is the active tool), the next click is the new
+  the hover ones); the picking cursor is on (`AxisPointTool` is the active tool), the next click is the new
   position, Esc cancels (keeps the zoom). The warning text (`SELECT_NEW_WARNINGS`, one per point) is in
   the message area at the bottom of the window (no popups; also appended to the "moved" message). A
   click then brings up the Edit popup (`AxisTool.ask_point_values`, filled in with the current values) with
@@ -44,7 +44,7 @@
   - X point: free click, it sets the tilt (`with_x_end_at`: angle and `x_len_px` follow, the Y axis turns
     with it keeping `y_len_px`). While hovering, a guide shows where the Y point will be: a line through
     the origin at right angles to the new X axis, and a line across it, parallel to the X axis, at the
-    Y point's new position (`SelectNewTool.hover`, same look as the define-axes snap guide).
+    Y point's new position (`AxisPointTool.hover`, same look as the define-axes snap guide).
   - Y point: mirror image (`with_y_end_at`: Y direction, so the angle, and `y_len_px` follow, the X axis
     turns with it keeping `x_len_px` and its side); the guide shows where the X point will go.
   - Origin: the whole rectangle moves (angle and lengths stay); no guide.
