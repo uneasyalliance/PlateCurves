@@ -528,14 +528,18 @@ class OverlayRenderer:
         """Draw the DC load line (with `draw_line`), clipped to the plot rectangle, and its label (by the line, lifted clear
         of where grid tangents will go: `_label_lift`; no line, no label), and (with `band`) the band where the
         operating point will be."""
+
         a = self._axes()
         ll = self._doc.load_line
         assert ll is not None
+
         (v1, i1), (v2, i2) = ll.data_ends(a)
         p1 = qpointf(a.to_image(DataPoint(x=v1, y=i1)))
         p2 = qpointf(a.to_image(DataPoint(x=v2, y=i2)))
+
         if draw_line:
             self._draw_load_line_stroke(p1=p1, p2=p2, kind=LoadLineKind.DC)
+
         span = possible_plate_V_span(ll)
         if band and span is not None:  # the operating point will be on this part: a wide pale stroke
             band_start = qpointf(a.to_image(DataPoint(x=span.low, y=ll.current_at(span.low))))
@@ -547,6 +551,7 @@ class OverlayRenderer:
                         z=Z_LOAD_LINE_GLOW,
                         make_child=lambda parent: QGraphicsLineItem(QLineF(band_start, band_end), parent),
                         pen=flat_cosmetic_pen(color=color, width=width))
+
         if not draw_line:
             return
 
@@ -569,9 +574,11 @@ class OverlayRenderer:
 
     def _draw_ac_load_line(self, plate_V: float) -> None:
         """The AC load line through the operating point (at `plate_V`) and its label (with the line's visibility)."""
+
         a = self._axes()
         ll = self._doc.load_line
         assert ll is not None and ll.ac_load_line is not None
+
         part = ll.ac_visible_part(axes=a, plate_V=plate_V)
         if part is None:
             return
@@ -580,6 +587,7 @@ class OverlayRenderer:
                 p1=qpointf(a.to_image(part.start)),
                 p2=qpointf(a.to_image(part.end)),
                 kind=LoadLineKind.AC)
+
         rac = ll.ac_rac_kohm()
         if rac is None or ll.ac_load_line.visibility is LabeledElementVisibility.LABEL_HIDDEN:
             return
