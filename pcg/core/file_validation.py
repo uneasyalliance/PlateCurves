@@ -34,7 +34,7 @@ from .grid_rules import plate_order_problem
 from .load_line_model import VISIBLE_FIELDS, LoadLine
 from .tangent_set import TANGENT_FLAG_KEYS, TANGENT_KEYS
 from .signal_level import level_problem
-from .tangent_line import AcTangentLine
+from .line_with_tangents import AcLineWithTangents
 
 LOAD_LINE_FIELDS = {"resistor": ("kind", "ra_kohm", "b_plus_V"), "current": ("kind", "current_mA")}
 # These keys of a load line are checked on their own
@@ -324,10 +324,10 @@ def _load_line_problems(load_line: object) -> list[str]:
 
     if not problems and load_line.get("grid_tangents"):
         line = LoadLine.from_dict(load_line)
-        if not all(line.spans(tangent.plate_V) for tangent in line.tangents.points):
+        if not all(line.spans(tangent.plate_V) for tangent in line.tangents.marked):
             problems.append(STR.FILE_TANGENT_OFF.format(where=LOAD_LINE_WHERE))
 
-        order = plate_order_problem(line.tangents.points)  # (grid voltages out of order are allowed: see grid_rules)
+        order = plate_order_problem(line.tangents.marked)  # (grid voltages out of order are allowed: see grid_rules)
         if order is not None:
             problems.append(STR.FILE_TANGENT_ORDER.format(where=LOAD_LINE_WHERE, order=order))
 
@@ -346,11 +346,11 @@ def _ac_tangent_relation_problems(load_line: JsonDict) -> list[str]:
         return []
 
     problems = []
-    on_line = AcTangentLine(line)
-    if not all(on_line.spans(tangent.plate_V) for tangent in ac.tangents.points):
+    on_line = AcLineWithTangents(line)
+    if not all(on_line.spans(tangent.plate_V) for tangent in ac.tangents.marked):
         problems.append(STR.FILE_TANGENT_OFF.format(where=AC_LOAD_LINE_WHERE))
 
-    order = plate_order_problem(ac.tangents.points)
+    order = plate_order_problem(ac.tangents.marked)
     if order is not None:
         problems.append(STR.FILE_TANGENT_ORDER.format(where=AC_LOAD_LINE_WHERE, order=order))
     return problems
@@ -383,22 +383,22 @@ def _grid_tangents_problems(load_line: JsonDict) -> list[str]:
 def _tangent_list_problems(owner: JsonDict, where: str) -> list[str]:
     """What is wrong with the shape of the `grid_tangents` list of `owner` (the load line or its AC load line, called
     `where` in the messages)."""
-    points = owner.get("grid_tangents")
-    if points is None:
+    tangents = owner.get("grid_tangents")
+    if tangents is None:
         return []
 
-    if not isinstance(points, list):
+    if not isinstance(tangents, list):
         return [STR.FILE_TANGENTS_LIST.format(where=where)]
 
     problems = []
-    for index, point in enumerate(points):
-        if not isinstance(point, dict):
+    for index, tangent in enumerate(tangents):
+        if not isinstance(tangent, dict):
             problems.append(STR.FILE_TANGENT_OBJECT.format(where=where, index=index))
             continue
 
         problems += _field_problems(
                 STR.FILE_TANGENT_AT.format(where=where, index=index),
-                point,
+                tangent,
                 fields=GRID_TANGENT_FIELDS,
                 numeric=GRID_TANGENT_FIELDS)  # (RI#1: non-finite values are reported there)
 

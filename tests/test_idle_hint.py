@@ -55,26 +55,26 @@ def test_next_step_hints():
         GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.2),
         GridTangent(grid_V=-2.0, plate_V=250.0, slope_mA_per_V=0.2)]
     gridded = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
-    gridded.tangents.points = list(tangents)
+    gridded.tangents.marked = list(tangents)
     check(idle_hint(Document(axes=cal, load_line=gridded), image_open=True) == STR.HINT_LOAD_LINE, "no operating point")
     gridded.operating_point_plate_V = 150.0
     check(idle_hint(Document(axes=cal, load_line=gridded), image_open=True) == STR.HINT_LOAD_LINE, "between")
     gridded.operating_point_plate_V = 300.0
     check(idle_hint(Document(axes=cal, load_line=gridded), image_open=True) == STR.GRID_REQUIREMENT, "outside: the warning")
     gridded.operating_point_plate_V = 150.0
-    gridded.tangents.points = tangents[:1]
+    gridded.tangents.marked = tangents[:1]
     check(idle_hint(Document(axes=cal, load_line=gridded), image_open=True) == STR.GRID_REQUIREMENT, "only one tangent")
     check(len({STR.HINT_NO_FILE, STR.HINT_NO_AXES, STR.HINT_AXES, STR.HINT_LOAD_LINE}) == 4, "four different hints")
 
     rk_line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0, rk_kohm=0.1)
     rk_doc = Document(axes=cal, load_line=rk_line)
     check(idle_hint(rk_doc, image_open=True) == STR.HINT_LOAD_LINE_RK_BAND, "no tangents: the whole line")
-    rk_line.tangents.points = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1)]
+    rk_line.tangents.marked = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1)]
     check(idle_hint(rk_doc, image_open=True) == STR.HINT_LOAD_LINE_RK_BAND, "the band narrowed")
-    rk_line.tangents.points.append(GridTangent(grid_V=-6.0, plate_V=260.0, slope_mA_per_V=0.1))
+    rk_line.tangents.marked.append(GridTangent(grid_V=-6.0, plate_V=260.0, slope_mA_per_V=0.1))
     check(idle_hint(rk_doc, image_open=True) == STR.HINT_LOAD_LINE_RK_DONE == "", "calculated: nothing more to do")
     rk_line.rk_kohm = 1e-6  # (a milliohm)
-    rk_line.tangents.points = [GridTangent(grid_V=0.5, plate_V=80.0, slope_mA_per_V=0.1),
+    rk_line.tangents.marked = [GridTangent(grid_V=0.5, plate_V=80.0, slope_mA_per_V=0.1),
                              GridTangent(grid_V=-2.0, plate_V=200.0, slope_mA_per_V=0.1)]
     check(idle_hint(rk_doc, image_open=True) == STR.HINT_LOAD_LINE_RK_SMALL, "Rk too small")
     check(len({STR.HINT_LOAD_LINE, STR.HINT_LOAD_LINE_RK_BAND, STR.HINT_LOAD_LINE_RK_SMALL}) == 3, "three different hints")
@@ -82,25 +82,25 @@ def test_next_step_hints():
 
     # an AC load line: the swing limits come from its own tangents
     with_ac = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
-    with_ac.tangents.points = list(tangents)
+    with_ac.tangents.marked = list(tangents)
     with_ac.operating_point_plate_V = 150.0
     with_ac.ac_load_line = AcLoadLine(rl_kohm=2.0)
     ac_doc = Document(axes=cal, load_line=with_ac)
     check(idle_hint(ac_doc, image_open=True) == STR.HINT_AC_TANGENTS, "an AC load line without tangents")
-    with_ac.ac_load_line.tangents.points = [
+    with_ac.ac_load_line.tangents.marked = [
         GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.2),
         GridTangent(grid_V=-2.0, plate_V=200.0, slope_mA_per_V=0.2)]
     check(idle_hint(ac_doc, image_open=True) == STR.HINT_LOAD_LINE, "with them: back to the usual hint")
-    with_ac.ac_load_line.tangents.points[1] = GridTangent(grid_V=-0.5, plate_V=200.0, slope_mA_per_V=0.2)
+    with_ac.ac_load_line.tangents.marked[1] = GridTangent(grid_V=-0.5, plate_V=200.0, slope_mA_per_V=0.2)
     check(idle_hint(ac_doc, image_open=True) == STR.GRID_UNORDERED.format(lines=STR.LINE_AC), "AC tangents out of order")
-    with_ac.tangents.points = [GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.2),
+    with_ac.tangents.marked = [GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.2),
                              GridTangent(grid_V=-0.5, plate_V=200.0, slope_mA_per_V=0.2)]
     check(idle_hint(ac_doc, image_open=True) == STR.GRID_UNORDERED.format(lines=STR.GRID_LINES_BOTH), "both lines")
-    with_ac.ac_load_line.tangents.points[1] = GridTangent(grid_V=-2.0, plate_V=200.0, slope_mA_per_V=0.2)
+    with_ac.ac_load_line.tangents.marked[1] = GridTangent(grid_V=-2.0, plate_V=200.0, slope_mA_per_V=0.2)
     check(idle_hint(ac_doc, image_open=True) == STR.GRID_UNORDERED.format(lines=STR.LINE_DC), "DC tangents out of order")
-    with_ac.tangents.points = []
+    with_ac.tangents.marked = []
     rk_ac = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0, rk_kohm=0.1)
-    rk_ac.tangents.points = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1),
+    rk_ac.tangents.marked = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1),
                            GridTangent(grid_V=-6.0, plate_V=260.0, slope_mA_per_V=0.1)]
     rk_ac.ac_load_line = AcLoadLine(rl_kohm=2.0)
     check(idle_hint(Document(axes=cal, load_line=rk_ac), image_open=True) == STR.HINT_AC_TANGENTS,

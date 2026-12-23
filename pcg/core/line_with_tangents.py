@@ -1,5 +1,5 @@
 #
-#  tangent_line.py
+#  line_with_tangents.py
 #  Copyright (C) John Fetkovich 2026
 #
 #  This file is part of Plate Curve Grapher.
@@ -20,9 +20,9 @@
 
 """The line the grid voltage tangents are marked on: the DC load line or the AC load line. No Qt.
 
-The marking tool, the rules and the drawing work on a `TangentLine` and never ask which kind it is: each kind answers
-the same questions (its tangents, where the line is, its current at a plate voltage) in its own way. A `TangentLine` is
-a thin object made from the load line for the moment it is needed (`tangent_lines(line)`); the data stays in the
+The marking tool, the rules and the drawing work on a `LineWithTangents` and never ask which kind it is: each kind answers
+the same questions (its tangents, where the line is, its current at a plate voltage) in its own way. A `LineWithTangents` is
+a thin object made from the load line for the moment it is needed (`lines_with_tangents(line)`); the data stays in the
 `TangentSet` of the `LoadLine` (DC) or of its `AcLoadLine` (AC)."""
 from __future__ import annotations
 
@@ -42,8 +42,7 @@ class LoadLineKind(Enum):
     AC = auto()
 
 
-# TODO is this name misleading? a TangentLine implies a single tangent not a list    
-class TangentLine(Protocol):
+class LineWithTangents(Protocol):
     kind: LoadLineKind
 
     def tangents(self) -> list[GridTangent]:
@@ -107,10 +106,10 @@ class _OwnTangents:
         return DataPoint(x=plate_V, y=self.current_at(plate_V))
 
     def tangents(self) -> list[GridTangent]:
-        return self._set().points
+        return self._set().marked
 
     def set_tangents(self, tangents: list[GridTangent]) -> None:
-        self._set().points = tangents
+        self._set().marked = tangents
 
     def tangents_visible(self) -> bool:
         return self._set().visible
@@ -122,8 +121,7 @@ class _OwnTangents:
         self._set().labels_visible = visible
 
 
-# TODO rename
-class DcTangentLine(_OwnTangents):
+class DcLineWithTangents(_OwnTangents):
     """The DC load line's tangents."""
     kind = LoadLineKind.DC
 
@@ -149,9 +147,8 @@ class DcTangentLine(_OwnTangents):
         return self._line.operating_V()
 
 
-# TODO rename
-class AcTangentLine(_OwnTangents):
-    """The AC load line's tangents (the line must have an AC load line: `tangent_lines` makes one only then)."""
+class AcLineWithTangents(_OwnTangents):
+    """The AC load line's tangents (the line must have an AC load line: `lines_with_tangents` makes one only then)."""
     kind = LoadLineKind.AC
 
     def __init__(self, line: LoadLine) -> None:
@@ -189,17 +186,17 @@ class AcTangentLine(_OwnTangents):
         return self._line.operating_V()
 
 
-def tangent_lines(line: LoadLine | None) -> list[TangentLine]:
+def lines_with_tangents(line: LoadLine | None) -> list[LineWithTangents]:
     """The lines of this load line that can have tangents: the DC line, and the AC line if it has an AC load line."""
     if line is None:
         return []
 
-    lines: list[TangentLine] = [DcTangentLine(line)]
+    lines: list[LineWithTangents] = [DcLineWithTangents(line)]
     if line.ac_load_line is not None and line.operating_V() is not None:
-        lines.append(AcTangentLine(line))
+        lines.append(AcLineWithTangents(line))
     return lines
 
 
-def tangent_line_of(line: LoadLine | None, kind: LoadLineKind) -> TangentLine | None:
+def line_with_tangents(line: LoadLine | None, kind: LoadLineKind) -> LineWithTangents | None:
     """The DC or the AC line of this load line (None if it has no such line that can have tangents now)."""
-    return next((each for each in tangent_lines(line) if each.kind is kind), None)
+    return next((each for each in lines_with_tangents(line) if each.kind is kind), None)

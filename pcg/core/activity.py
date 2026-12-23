@@ -66,9 +66,9 @@ def allowed_operations(doc: Document, image_open: bool, activity: Activity) -> A
     has_line = doc.load_line is not None
     line = doc.load_line
     has_tangents = (line is not None
-                    and (bool(line.tangents.points)
+                    and (bool(line.tangents.marked)
                          or (line.ac_load_line is not None
-                             and bool(line.ac_load_line.tangents.points))))
+                             and bool(line.ac_load_line.tangents.marked))))
     editable = idle and has_axes
 
     return AllowedOperations(

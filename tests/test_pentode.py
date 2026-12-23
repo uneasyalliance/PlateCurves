@@ -48,7 +48,7 @@ def near(a, b, tolerance=1e-9):
 
 def line_with(ac=None, rk=0.0):
     line = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0, rk_kohm=rk)
-    line.tangents.points = list(TANGENTS)
+    line.tangents.marked = list(TANGENTS)
     if not rk:
         line.operating_point_plate_V = 140.0
     line.ac_load_line = ac
@@ -72,7 +72,7 @@ def test_calculated_values():
     check(near(pentode.small_signal_gain, -40.0), "A = -gm Ra = -2 x 20")
     check(triode.plate_resistance_kohm is not None and near(triode.small_signal_gain, -40.0 / 3), "a triode as before")
     const = LoadLine.constant_current(current_mA=5.0)
-    const.tangents.points = list(TANGENTS)
+    const.tangents.marked = list(TANGENTS)
     check(small_signal(const, 140.0, GraphType.PENTODE).small_signal_gain is None, "constant current: no Ra, no gain")
 
     # ---- the loaded gain

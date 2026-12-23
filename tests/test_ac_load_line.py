@@ -135,7 +135,7 @@ def test_geometry():
 def test_loaded_gain():
     # ---- the loaded gain (an ideal triode with mu = 20, rp = 10 kilohms, gm = 2 mA/V)
     tri = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
-    tri.tangents.points = [GridTangent(grid_V=-2.0, plate_V=380 / 3, slope_mA_per_V=0.1),
+    tri.tangents.marked = [GridTangent(grid_V=-2.0, plate_V=380 / 3, slope_mA_per_V=0.1),
                          GridTangent(grid_V=-4.0, plate_V=460 / 3, slope_mA_per_V=0.1)]
     values = small_signal(tri, 140.0)
     check(loaded_gain(values, tri) is None, "no AC load line: no loaded gain")
@@ -234,7 +234,7 @@ def test_visibility_rows():
 
 def test_readout():
     tri = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
-    tri.tangents.points = [GridTangent(grid_V=-2.0, plate_V=380 / 3, slope_mA_per_V=0.1),
+    tri.tangents.marked = [GridTangent(grid_V=-2.0, plate_V=380 / 3, slope_mA_per_V=0.1),
                          GridTangent(grid_V=-4.0, plate_V=460 / 3, slope_mA_per_V=0.1)]
     const = LoadLine.constant_current(current_mA=5.0)
     const.ac_load_line = AcLoadLine(rl_kohm=10.0)
@@ -274,7 +274,7 @@ def test_readout():
 ####################################################################################################
 def test_commands():
     tri = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
-    tri.tangents.points = [GridTangent(grid_V=-2.0, plate_V=380 / 3, slope_mA_per_V=0.1),
+    tri.tangents.marked = [GridTangent(grid_V=-2.0, plate_V=380 / 3, slope_mA_per_V=0.1),
                          GridTangent(grid_V=-4.0, plate_V=460 / 3, slope_mA_per_V=0.1)]
 
     asked = []
@@ -321,7 +321,7 @@ def test_commands():
         # a line with Rk: the question about the bypass
         llt.ask_numbers_or_extra = lambda **k: asked.append(k) or NumbersAnswer(numbers=[20.0], used_extra=True)
         rk_host = make_host(load_line=LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0, rk_kohm=0.5))
-        rk_host.doc.load_line.tangents.points = list(tri.tangents.points)
+        rk_host.doc.load_line.tangents.marked = list(tri.tangents.marked)
         check(rk_host.doc.load_line.operating_V() is not None, "the Rk line has a calculated point")
         rk_host.mode._set_ac_load_line()
         check(asked[-1]["extra_button"] == STR.AC_LOAD_LINE_UNBYPASSED, "bypass asked")

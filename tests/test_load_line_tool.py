@@ -39,7 +39,7 @@ from pcg.core.grid_tangent import GridTangent
 from pcg.core.load_line_model import LoadLine
 from pcg.ui.tools.modes import mode_for
 from pcg.core.mode_id import ModeId
-from pcg.core.tangent_line import LoadLineKind
+from pcg.core.line_with_tangents import LoadLineKind
 
 S = ModeId
 cal = AC(origin=ImagePoint(x=10, y=70), angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
@@ -239,10 +239,10 @@ def test_operating_point_menus_and_locking():
     assert "Grid:" not in readout  # no grid tangents: the grid voltage is not known
 
     # with two grid tangents around the point, the third line gives the interpolated grid voltage
-    h.doc.load_line.tangents.points = [GridTangent(grid_V=-2.0, plate_V=point - 50, slope_mA_per_V=0.1),
+    h.doc.load_line.tangents.marked = [GridTangent(grid_V=-2.0, plate_V=point - 50, slope_mA_per_V=0.1),
                                      GridTangent(grid_V=-6.0, plate_V=point + 50, slope_mA_per_V=0.1)]
     assert pointer(h, dot[0] + 2, dot[1]) == readout + "\nGrid: " + STR.volts(-4.0)
-    h.doc.load_line.tangents.points.clear()
+    h.doc.load_line.tangents.marked.clear()
 
     ends = ((30, 5), (70, 70))
     far_end = max(ends, key=lambda e: abs(e[0] - dot[0]) + abs(e[1] - dot[1]))
@@ -345,10 +345,10 @@ def test_operating_point_by_parameters():
     with patched(llt, ask_one_of=lambda **k: asked.append(k) or OneOfAnswer(box=1, value=40.0)):
         mode._set_operating_point_by_parameters()  # no grid tangents: nothing is asked
         assert not asked and h.doc.load_line.operating_point_plate_V is None
-        h.doc.load_line.tangents.points = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1)]
+        h.doc.load_line.tangents.marked = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1)]
         mode._set_operating_point_by_parameters()  # one tangent is not enough
         assert not asked
-        h.doc.load_line.tangents.points.append(GridTangent(grid_V=-6.0, plate_V=260.0, slope_mA_per_V=0.1))
+        h.doc.load_line.tangents.marked.append(GridTangent(grid_V=-6.0, plate_V=260.0, slope_mA_per_V=0.1))
         assert offered(h.mode, STR.MENU_OPERATING_BY_PARAMETERS)
         mode._set_operating_point_by_parameters()
         fields, outside = asked[0]["fields"], asked[0]["check"]
@@ -366,9 +366,9 @@ def test_operating_point_by_parameters():
         assert follow(2, -3.0) == ["0.0375", "80", "-3"]  # Ec -3 V is at 140 V: Ib 80 mA, Rk 3 V / 80 mA
         assert follow(1, 70.0) == ["0.05", "70", "-3.5"], follow(1, 70.0)
         assert follow(2, -9.0) == ["0.0667", "60", "-4"]  # a value out of range: the starting texts
-        h.doc.load_line.tangents.points.clear()
+        h.doc.load_line.tangents.marked.clear()
         h2 = operating_host(LoadLine.constant_current(current_mA=5.0))
-        h2.doc.load_line.tangents.points = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1),
+        h2.doc.load_line.tangents.marked = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1),
                                           GridTangent(grid_V=-6.0, plate_V=260.0, slope_mA_per_V=0.1)]
         asked.clear()
         llt.ask_one_of = lambda **k: asked.append(k) or None
@@ -391,7 +391,7 @@ def test_notice_when_outside_the_tangents():
         h = operating_host(line)
         h.mode._load_lines._set_operating_point(150.0)
         assert notices == [] and line.operating_point_plate_V == 150.0  # no tangents: nothing to be between
-        line.tangents.points = [GridTangent(grid_V=-1.0, plate_V=120.0, slope_mA_per_V=0.2),
+        line.tangents.marked = [GridTangent(grid_V=-1.0, plate_V=120.0, slope_mA_per_V=0.2),
                               GridTangent(grid_V=-2.0, plate_V=200.0, slope_mA_per_V=0.2)]
         h.mode._load_lines._set_operating_point(160.0)
         assert notices == [] and line.operating_point_plate_V == 160.0  # between
@@ -404,7 +404,7 @@ def test_notice_when_outside_the_tangents():
         # up to the 0 V place refused (a notice for a click, the dot stops there when dragged)
         notices.clear()
         line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
-        line.tangents.points = [GridTangent(grid_V=0.0, plate_V=120.0, slope_mA_per_V=0.2),
+        line.tangents.marked = [GridTangent(grid_V=0.0, plate_V=120.0, slope_mA_per_V=0.2),
                               GridTangent(grid_V=-2.0, plate_V=200.0, slope_mA_per_V=0.2)]
         h = operating_host(line)
         tool = h.mode._load_lines
@@ -490,7 +490,7 @@ def test_cathode_resistor_dialog():
         tool.draw_resistor_cathode()
         line = h.doc.load_line
         assert line.operating_V() is None, "no tangents: no point yet"
-        line.tangents.points = list(tangents)
+        line.tangents.marked = list(tangents)
         bias = line.operating_V()
         # -Ec = Rk * Ib with Ec = -2 - 0.025 (Eb - 100) and Ib = (300 - Eb) / (Ra + Rk)
         expected = (0.1 / 2.1 * 300 + 0.5) / (0.025 + 0.1 / 2.1)
@@ -510,7 +510,7 @@ def test_cathode_resistor_dialog():
             assert STR.MENU_OPERATING_SET not in [e.text for e in h.mode.context_menu_entries(h.view.viewport_point(
                     cal.to_image(DataPoint(x=200.0, y=line.current_at(200.0))))) if e]
             assert h.mode.operating_preview() is None
-            line.tangents.points[0] = GridTangent(grid_V=-3.0, plate_V=100.0, slope_mA_per_V=0.1)
+            line.tangents.marked[0] = GridTangent(grid_V=-3.0, plate_V=100.0, slope_mA_per_V=0.1)
             assert line.operating_V() != bias, "the point follows the tangents"
 
             # the same line without Rk keeps the chosen point

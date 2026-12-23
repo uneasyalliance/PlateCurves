@@ -106,4 +106,4 @@ identity. They cannot be hidden, only removed.
   `interpolated_tangent_visible` (`VISIBLE_FIELDS`; named as in the file, written only when false); of each line's `TangentSet`, `visible` and `labels_visible` (in the file `grid_tangents_visible`, `grid_labels_visible`). The renderer draws a label only with its item (the Ra / Rk tag with the line, the grid voltages with
   their tangents, the interpolated Ec with the interpolated tangent) and draws everything of the load line while a tool
   works on it (`redraw(load_line_forced=...)`: choosing the operating point, a grid session). Hidden things are not
-  hit: `LoadLineTool.near`, `near_operating_point` and `GridTool.nearest_point` (idle) ignore them.
+  hit: `LoadLineTool.near`, `near_operating_point` and `GridTool.nearest_tangent` (idle) ignore them.

@@ -415,13 +415,13 @@ def test_menu_entries():
                 assert on(*OPERATING) == (True, False, False)  # (by parameters needs 2 grid tangents)
                 assert on(DC_GRID_REMOVE) == (None,)  # no grid tangents
                 gridded = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
-                gridded.tangents.points = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.25)]
+                gridded.tangents.marked = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.25)]
                 present(ModeId.GRAPH, axes=True, load_line=gridded)
                 assert on(STR.MENU_OPERATING_BY_PARAMETERS) == (False,)  # one tangent
-                gridded.tangents.points.append(GridTangent(grid_V=-4.0, plate_V=150.0, slope_mA_per_V=0.25))
+                gridded.tangents.marked.append(GridTangent(grid_V=-4.0, plate_V=150.0, slope_mA_per_V=0.25))
                 present(ModeId.GRAPH, axes=True, load_line=gridded)
                 assert on(STR.MENU_OPERATING_BY_PARAMETERS, STR.MENU_OPERATING_MAX_SWING) == (True, True)  # two give the swing's ends
-                del gridded.tangents.points[1]
+                del gridded.tangents.marked[1]
                 present(ModeId.GRAPH, axes=True, load_line=gridded)
                 assert on(STR.MENU_OPERATING_MAX_SWING, DC_GRID_REMOVE, DC_GRID_MARK) == (False, True, None)  # one is not enough
                 assert STR.AXES_DEFINE not in graph_texts() and graph_texts()[0] == STR.VISIBILITY_MENU  # axes can't be defined here

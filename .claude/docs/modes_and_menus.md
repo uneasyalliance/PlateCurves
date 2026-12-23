@@ -22,7 +22,7 @@
   AC load line) and "Remove AC grid voltage tangents", and a right-click menu of the
   AC line (where it alone is under the pointer, see "a load line" below; `GraphMode._ac_load_line_entries`): Mark AC grid
   voltage tangents... (only while it has none, starting at the click), Add AC grid voltage tangent here, Remove AC load line,
-  then a separator and "Visibility..." (see below). An AC tangent has the usual Edit grid voltage / Adjust / Remove entries (`GridTool.nearest_point` returns a
+  then a separator and "Visibility..." (see below). An AC tangent has the usual Edit grid voltage / Adjust / Remove entries (`GridTool.nearest_tangent` returns a
   `TangentHit`: which line, and the tangent itself). "Draw DC Load Line" is off (`AllowedOperations.draw_load_line`) while a DC load line exists (with it its AC load line). See `.claude/docs/grid_tangents.md` > AC load line. Wording that exists for both lines is one text with a parameter (`strings/domain.py`): `MENU_REMOVE_LINE` / `LINE_MSG_REMOVED` take `line` (`LINE_DC` = "DC load line", `LINE_AC`); `MENU_GRID_MARK` / `MENU_GRID_ADD` / `MENU_GRID_REMOVE_ALL` take `kind` (`LINE_KIND_DC` = "DC", `LINE_KIND_AC`). The tests build the texts in `tests/helpers.py`. Things are "removed", never "deleted", in the user's wording.
 - Menus are really added to / removed from the menu bar per mode (hiding top-level menus is unreliable;
   `AppMenus._refresh_menubar`, the rules are the mode's `menu_state()`): File always; Graph when a graph is open (its

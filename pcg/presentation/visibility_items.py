@@ -130,7 +130,7 @@ def _build_tree(doc: Document) -> Group:
     """The tree for this document (what is there to show or hide). An item's label is below it, indented."""
     line = doc.load_line
     there = line is not None
-    tangents = line is not None and bool(line.tangents.points)
+    tangents = line is not None and bool(line.tangents.marked)
     operating = line is not None and line.operating_V() is not None  # (the operating point is defined)
     # (the interpolated tangent gives rp, which a pentode graph does not have: no item for it)
     pentode = doc.graph_type is GraphType.PENTODE
@@ -140,7 +140,7 @@ def _build_tree(doc: Document) -> Group:
 
     labels_need = (KEY_GRID_TANGENTS,) if pentode else (KEY_GRID_TANGENTS, KEY_GRID_INTERPOLATED)
     ac = operating and line is not None and line.ac_load_line is not None  # (and the AC load line goes through it)
-    ac_tangents = ac and line is not None and line.ac_load_line is not None and bool(line.ac_load_line.tangents.points)
+    ac_tangents = ac and line is not None and line.ac_load_line is not None and bool(line.ac_load_line.tangents.marked)
     limit_items = tuple(leaf for limit in ELECTRICAL_LIMITS for leaf in _limit_leaves(limit=limit, doc=doc))
     return Group(text=STR.VIS_ALL, children=(
             Group(text=STR.AXES_MENU, children=(
@@ -325,10 +325,10 @@ class VisibilityModel:
             if line.ac_load_line is not None:
                 visibility = _element_visibility(line=s[KEY_AC_LINE], label=s[KEY_AC_LABEL])
                 line.ac_load_line = replace(line.ac_load_line, visibility=visibility)
-                if line.ac_load_line.tangents.points:
+                if line.ac_load_line.tangents.marked:
                     line.ac_load_line.tangents.visible = s[KEY_AC_GRID_TANGENTS]
                     line.ac_load_line.tangents.labels_visible = s[KEY_AC_GRID_LABELS]
-            if line.tangents.points:
+            if line.tangents.marked:
                 line.tangents.visible = s[KEY_GRID_TANGENTS]
                 line.interpolated_tangent_visible = s[KEY_GRID_INTERPOLATED]
                 line.tangents.labels_visible = s[KEY_GRID_LABELS]

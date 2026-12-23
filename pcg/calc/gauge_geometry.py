@@ -35,7 +35,7 @@ from typing import NamedTuple
 
 from ..core.aliases import FrameVector, ImageVector, ViewportSize
 from ..core.axis_calibration import AxisCalibration
-from ..core.tangent_line import LoadLineKind
+from ..core.line_with_tangents import LoadLineKind
 
 GAUGE_LIMIT = 89.0  # degrees from the volts axis (in the axes' frame) the gauge may be turned to, at most
 

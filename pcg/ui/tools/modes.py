@@ -49,7 +49,7 @@ from ...core import operating_params
 from ...core.aliases import GlobalPoint, ImagePoint, ViewportPoint
 from ...calc.gauge_geometry import Gauge, StepKind
 from .grid_tool import GridTool, TangentHit
-from ...core.tangent_line import LoadLineKind
+from ...core.line_with_tangents import LoadLineKind
 from ...presentation.visibility_items import Section
 from .visibility_tool import VisibilityTool
 from ..graph_labels import LabelSpec
@@ -428,7 +428,7 @@ class GraphMode(EmptyMode):
                 enabled=commands and shown and tool.distortion_available())
 
         dc_grid: list[MenuEntry] = []
-        if line is not None and not line.tangents.points and not marking:
+        if line is not None and not line.tangents.marked and not marking:
             dc_grid.append(
                     MenuEntry(
                             STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_DC),
@@ -440,7 +440,7 @@ class GraphMode(EmptyMode):
                     MenuEntry(STR.MENU_GRID_DONE, self._finish_marking_grid, enabled=self._grid_tool.can_finish()),
                     MenuEntry(STR.MENU_GRID_CANCEL, self._cancel_marking_grid, enabled=self._grid_tool.can_cancel())]
 
-        if line is not None and line.tangents.points:
+        if line is not None and line.tangents.marked:
             dc_grid.append(
                     MenuEntry(
                             STR.MENU_GRID_REMOVE_ALL.format(kind=STR.LINE_KIND_DC),
@@ -470,9 +470,9 @@ class GraphMode(EmptyMode):
         """The right-click menu of the element under the pointer (an axis point, a grid tangent, the load line), or
         None if there is none there."""
         here = self.host.view.viewport_point_of_global(global_pos)
-        tick = self._grid_tool.nearest_point(here)
-        if tick is not None:  # on a grid tangent: its commands win over the rest
-            return self._grid_tangent_entries(here=here, tick=tick)
+        hit = self._grid_tool.nearest_tangent(here)
+        if hit is not None:  # on a grid tangent: its commands win over the rest
+            return self._grid_tangent_entries(here=here, hit=hit)
 
         entries = self._axis_point_entries(global_pos)
         if entries is not None:
@@ -770,10 +770,10 @@ class GraphMode(EmptyMode):
         return self._grid_tool.zoom_pivot()
 
     # ---- the load line and what hangs on it
-    def _grid_tangent_entries(self, here: ViewportPoint, tick: TangentHit) -> list[MenuEntry | None]:
+    def _grid_tangent_entries(self, here: ViewportPoint, hit: TangentHit) -> list[MenuEntry | None]:
         """On a grid tangent: its commands (and the operating point's, if it is there too)."""
         grid = self._grid_tool
-        free = not grid.locked(tick.kind)
+        free = not grid.locked(hit.kind)
         entries: list[MenuEntry | None] = []
         if (self._load_lines.operating_chosen() and not self._load_lines.operating_locked()
                 and self._load_lines.near_operating_point(here)):
@@ -781,15 +781,15 @@ class GraphMode(EmptyMode):
         entries += [
                 MenuEntry(
                         STR.MENU_GRID_EDIT_VOLTAGE,
-                        lambda: grid.edit_voltage(tangent=tick.tangent, kind=tick.kind),
+                        lambda: grid.edit_voltage(tangent=hit.tangent, kind=hit.kind),
                         enabled=free),
                 MenuEntry(
                         STR.MENU_GRID_ADJUST,
-                        lambda: grid.start_adjust(tangent=tick.tangent, kind=tick.kind),
+                        lambda: grid.start_adjust(tangent=hit.tangent, kind=hit.kind),
                         enabled=free),
                 MenuEntry(
                         STR.MENU_GRID_REMOVE,
-                        lambda: grid.remove_point(tangent=tick.tangent, kind=tick.kind),
+                        lambda: grid.remove_tangent(tangent=hit.tangent, kind=hit.kind),
                         enabled=free)]
         return entries
 

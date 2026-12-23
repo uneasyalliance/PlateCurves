@@ -19,7 +19,7 @@
 #
 
 """The panel that is shown in the instructions section of the side panel while grid tangents are marked: what
-to do, the controls of the tangent gauge as a table, how many points there are so far, and Cancel, Done and Accept
+to do, the controls of the tangent gauge as a table, how many tangents there are so far, and Cancel, Done and Accept
 buttons. It is not a window, and its buttons don't take focus, so it never takes the keyboard from the view (Esc
 and Enter keep working).
 
@@ -54,7 +54,7 @@ COMMAND_KEY = STR.U_COMMAND_KEY if sys.platform == "darwin" else STR.KEY_CTRL  #
 
 
 class PanelSetup(NamedTuple):
-    """What the panel shows for one kind of session (each session class has its own: `GridTanSession.panel_setup`)."""
+    """What the panel shows for one kind of session (each session class has its own: `GridTangentSession.panel_setup`)."""
 
     help: str  # the instructions at the top
     note: str  # the keys, under the step buttons
@@ -293,7 +293,7 @@ class GridTangentPanel(QFrame):
         return bool(QApplication.keyboardModifiers() & Qt.KeyboardModifier.ShiftModifier)
 
     def show_panel(self, setup: PanelSetup) -> None:
-        """Show the panel for a kind of session (its `GridTanSession.panel_setup`): its texts and buttons differ
+        """Show the panel for a kind of session (its `GridTangentSession.panel_setup`): its texts and buttons differ
         (adding or moving one grid tangent has only Cancel and Accept, and no count or hint; marking has Done too,
         enabled by `set_done_button`). The count starts at 0. Cancel is always enabled."""
         self._help.setText(setup.help)
@@ -314,7 +314,7 @@ class GridTangentPanel(QFrame):
         self._count.setText(STR.GRID_PANEL_TANGENTS.format(count=tangent_count))
 
     def set_done_button(self, enabled: bool, hint: str) -> None:
-        """Done is on or off (it needs 2 points, counting the line if it was adjusted), and `hint` says what it will do
+        """Done is on or off (it needs 2 tangents, counting the line if it was adjusted), and `hint` says what it will do
         with the line; the rule for the calculations is written under it."""
         self._done.setEnabled(enabled)
         self._hint.setText(STR.GRID_PANEL_HINT.format(hint=hint, requirement=STR.GRID_PANEL_REQUIREMENT))

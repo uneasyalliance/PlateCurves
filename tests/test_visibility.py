@@ -53,7 +53,7 @@ cal = AC(origin=ImagePoint(x=50, y=400), angle_deg=0, x_len_px=300, y_len_px=350
 
 def tangents_line():
     line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0)
-    line.tangents.points = [GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.5),
+    line.tangents.marked = [GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.5),
                           GridTangent(grid_V=-3.0, plate_V=200.0, slope_mA_per_V=0.1)]
     line.operating_point_plate_V = 150.0
     return line

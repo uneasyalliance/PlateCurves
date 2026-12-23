@@ -50,7 +50,7 @@ NOTHING = AllowedOperations(
 def test_allowed_operations():
     line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
     gridded = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
-    gridded.tangents.points = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.25)]
+    gridded.tangents.marked = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.25)]
 
     # no file open: nothing (opening is not among these operations)
     check(allowed(image_open=False) == NOTHING, "no file")

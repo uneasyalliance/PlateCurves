@@ -62,7 +62,7 @@ def near(a, b, tolerance=1e-9):
 def dc_line(grids, plate_V=None, rk=0.0):
     """The Ra = 20 k, B+ = 300 V line with tangents at these grid voltages (the ideal triode's crossings)."""
     line = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0, rk_kohm=rk)
-    line.tangents.points = [GridTangent(grid_V=g, plate_V=(300 - 40 * g) / 3, slope_mA_per_V=0.1) for g in grids]
+    line.tangents.marked = [GridTangent(grid_V=g, plate_V=(300 - 40 * g) / 3, slope_mA_per_V=0.1) for g in grids]
     if plate_V is not None and not rk:
         line.operating_point_plate_V = plate_V
     return line
@@ -72,7 +72,7 @@ def ac_line(grids, rl=20.0, bypassed=True, plate_V=150.0):
     """The same line with an AC line through Eb = 150 V, and tangents on it at these grid voltages."""
     line = dc_line([], plate_V=plate_V)
     line.ac_load_line = AcLoadLine(rl_kohm=rl, rk_bypassed=bypassed)
-    line.ac_load_line.tangents.points = [
+    line.ac_load_line.tangents.marked = [
         GridTangent(grid_V=g, plate_V=112.5 - 10 * g, slope_mA_per_V=0.1) for g in grids]
     return line
 
@@ -164,12 +164,12 @@ def test_grid_voltage_along_the_line():
     # ---- what the tangents have to be
     check(dynamic_line(dc_line([-2])) is None, "one tangent is not enough")
     backwards = dc_line([])
-    backwards.tangents.points = [GridTangent(grid_V=-4.0, plate_V=100.0, slope_mA_per_V=0.1),
+    backwards.tangents.marked = [GridTangent(grid_V=-4.0, plate_V=100.0, slope_mA_per_V=0.1),
                                GridTangent(grid_V=-2.0, plate_V=150.0, slope_mA_per_V=0.1)]
     check(dynamic_line(backwards) is None, "the grid voltages must be in order")
     check(dynamic_line(None) is None and dynamic_line(LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)) is None, "none")
     const = LoadLine.constant_current(current_mA=5.0)
-    const.tangents.points = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1),
+    const.tangents.marked = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1),
                            GridTangent(grid_V=-4.0, plate_V=150.0, slope_mA_per_V=0.1)]
     ends = _bounds(dynamic_line(const), ONSET)
     check(ends.up_limit is Limit.TANGENTS and near(ends.up_V, 150.0), "a constant current line has no cutoff")
@@ -209,7 +209,7 @@ def test_grid_voltage_along_the_line():
     swing_there = swing_limits(dyn, maximum_swing_plate_V(dyn, ONSET), ONSET)
     check(near(swing_there.up_V, swing_there.down_V), "equal swing both ways")
     rk_line = LoadLine.resistor(ra_kohm=20.0, b_plus_V=180.0, rk_kohm=2.0)
-    rk_line.tangents.points = [
+    rk_line.tangents.marked = [
         GridTangent(grid_V=g, plate_V=180 - 22 * (180 + 20 * g) / 32, slope_mA_per_V=0.1) for g in (-2, -4, -6, -8)]
     rk_dyn = dynamic_line(rk_line)
     check(rk_dyn is not None and rk_dyn.rk_kohm == 2.0, "the dynamic line has the Rk")
@@ -229,8 +229,8 @@ def test_grid_voltage_along_the_line():
     check(rk_estimate is not None and near(rk_estimate.limit_output_peak_V, rk_values.peak_V), "its output limit is the swing")
     rk_ac_line = LoadLine.resistor(ra_kohm=20.0, b_plus_V=180.0, rk_kohm=2.0)
     rk_ac_line.ac_load_line = AcLoadLine(rl_kohm=20.0, rk_bypassed=False)
-    rk_ac_line.tangents.points = list(rk_line.tangents.points)
-    rk_ac_line.ac_load_line.tangents.points = [  # (the curves meet the AC line, Rac = 12 k through (125 V, 2.5 mA), here)
+    rk_ac_line.tangents.marked = list(rk_line.tangents.marked)
+    rk_ac_line.ac_load_line.tangents.marked = [  # (the curves meet the AC line, Rac = 12 k through (125 V, 2.5 mA), here)
         GridTangent(grid_V=g, plate_V=(2.5 + 125 / 12 - 2 * g) / (1 / 10 + 1 / 12), slope_mA_per_V=0.1)
         for g in (-3, -4, -5, -6, -7)]
     ac_dyn = dynamic_line(rk_ac_line)
@@ -299,7 +299,7 @@ def test_readout_with_an_ac_line():
     check(STR.READOUT_AC_PEAK in plain_groups[STR.READOUT_HEADING_AC_LOAD_LINE], "the AC peak swing stays")
     check(STR.READOUT_AC_PEAK in readout_info(no_tangents), "with its explanation")
     dc_only = ac_line([])
-    dc_only.tangents.points = list(dc_line([0, -2, -4, -6]).tangents.points)
+    dc_only.tangents.marked = list(dc_line([0, -2, -4, -6]).tangents.marked)
     check(STR.READOUT_HEADING_SWING not in {h for h, _ in graph_data_groups(Document(axes=cal, load_line=dc_only))},
           "with an AC line the DC tangents don't give a swing")
 

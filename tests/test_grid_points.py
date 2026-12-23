@@ -92,9 +92,9 @@ def test_rules():
     check(rules.same_place(points, 100.0) and not rules.same_place(points, 100.5), "same_place")
     check(not rules.same_place(points, 100.0, skip=1), "a point does not collide with itself")
     check(rules.suggested_grid_V(points[:1]) is None and rules.suggested_grid_V(points) == -6.0, "suggested value")
-    added = rules.with_point(points, point(-1.0, 75.0))
-    check([p.grid_V for p in added] == [0.0, -1.0, -2.0, -4.0], "with_point puts it in its place")
-    check(len(points) == 3, "with_point leaves the list alone")
+    added = rules.with_tangent(points, point(-1.0, 75.0))
+    check([p.grid_V for p in added] == [0.0, -1.0, -2.0, -4.0], "with_tangent puts it in its place")
+    check(len(points) == 3, "with_tangent leaves the list alone")
     check(not rules.can_finish(0) and rules.can_finish(1) and rules.can_finish(2), "Done needs a point")
     check(rules.operating_between(points, 50.0) and rules.operating_between(points, 150.0), "on a point counts")
     check(rules.operating_between(points, 100.0) and not rules.operating_between(points, 49.9), "inside the range")
@@ -103,11 +103,11 @@ def test_rules():
     check(not rules.operating_misplaced(misplaced), "no tangents, no operating point")
     misplaced.operating_point_plate_V = 10.0
     check(not rules.operating_misplaced(misplaced), "an operating point alone is fine")
-    misplaced.tangents.points = list(points)
+    misplaced.tangents.marked = list(points)
     check(rules.operating_misplaced(misplaced), "outside the tangents")
     misplaced.operating_point_plate_V = 120.0
     check(not rules.operating_misplaced(misplaced), "between")
-    misplaced.tangents.points = points[:1]
+    misplaced.tangents.marked = points[:1]
     check(rules.operating_misplaced(misplaced), "one tangent is not enough")
     misplaced.operating_point_plate_V = None
     check(not rules.operating_misplaced(misplaced), "no operating point: nothing to place")
@@ -123,19 +123,19 @@ def test_saved_and_read_back():
     # ---- data: saved and read back
     line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
     check("grid_tangents" not in line.to_dict() and "grid_labels_visible" not in line.to_dict(), "no points, nothing")
-    line.tangents.points = list(points)
+    line.tangents.marked = list(points)
     line.tangents.labels_visible = False
     saved = line.to_dict()
     check(saved["grid_tangents"][1] == {"grid_V": -2.0, "plate_V": 100.0, "slope_mA_per_V": 0.25}, "saved form")
     check(saved["grid_labels_visible"] is False, "saved flag")
     again = LoadLine.from_dict(saved)
-    check(again.tangents.points == points and again.tangents.labels_visible is False, "read back")
+    check(again.tangents.marked == points and again.tangents.labels_visible is False, "read back")
     del saved["grid_labels_visible"]
     check(LoadLine.from_dict(saved).tangents.labels_visible is True, "flag defaults to shown")
     saved["grid_labels_visible"] = False
     check(LoadLine.from_dict(saved).tangents.labels_visible is False, "a saved 'hidden' is respected")
-    check(LoadLine.resistor(ra_kohm=1.0, b_plus_V=2.0).tangents.points == [], "a new line has none")
-    check(LoadLine.resistor(1.0, 2.0).tangents.points is not LoadLine.resistor(1.0, 2.0).tangents.points, "own list")
+    check(LoadLine.resistor(ra_kohm=1.0, b_plus_V=2.0).tangents.marked == [], "a new line has none")
+    check(LoadLine.resistor(1.0, 2.0).tangents.marked is not LoadLine.resistor(1.0, 2.0).tangents.marked, "own list")
 
     # ---- the tangent slope: always there, saved with the point
     check(points[0].to_dict() == {"grid_V": 0.0, "plate_V": 50.0, "slope_mA_per_V": 0.25}, "the point's saved form")
@@ -144,14 +144,14 @@ def test_saved_and_read_back():
     check(GridTangent.from_dict(sloped.to_dict()) == sloped, "slope round trip")
     check(sloped != points[1] and GridTangent(-2.0, 100.0, 0.25) == points[1], "the slope is part of the value")
     line_with_slope = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
-    line_with_slope.tangents.points = [points[0], sloped, points[2]]
-    check(LoadLine.from_dict(line_with_slope.to_dict()).tangents.points == [points[0], sloped, points[2]], "line round trip")
+    line_with_slope.tangents.marked = [points[0], sloped, points[2]]
+    check(LoadLine.from_dict(line_with_slope.to_dict()).tangents.marked == [points[0], sloped, points[2]], "line round trip")
 
     # ---- the file: validation
     doc = Document(image_path="/x.png", image_sha256="ab", graph_type=GraphType.TRIODE, axes=cal, load_line=line)
     data = doc.to_dict(GRAPH_FILE)
     check(validate_document(data, GRAPH_FILE) == [], f"valid: {validate_document(data, GRAPH_FILE)}")
-    check(Document.from_dict(data, GRAPH_FILE, "/a/b.pcg").load_line.tangents.points == points, "document round trip")
+    check(Document.from_dict(data, GRAPH_FILE, "/a/b.pcg").load_line.tangents.marked == points, "document round trip")
 
     def problems_after(change):
         copy = Document(image_path="/x.png", image_sha256="ab", graph_type=GraphType.TRIODE,
@@ -190,17 +190,17 @@ def test_saved_and_read_back():
 def test_tangents_are_by_plate_voltage():
     # ---------------------------------------------------------------- the tangents are by plate voltage; their grid order
     ordered_line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
-    ordered_line.tangents.points = [point(-2.0, 60.0), point(-4.0, 100.0), point(-6.0, 140.0)]
-    check(ordered_line.tangents.ordered() and ordered_line.tangents.calculable() is ordered_line.tangents.points,
+    ordered_line.tangents.marked = [point(-2.0, 60.0), point(-4.0, 100.0), point(-6.0, 140.0)]
+    check(ordered_line.tangents.ordered() and ordered_line.tangents.calculable() is ordered_line.tangents.marked,
             "in order: the tangents themselves")
-    ordered_line.tangents.points = [point(-2.0, 60.0), point(-1.0, 100.0), point(-6.0, 140.0)]
+    ordered_line.tangents.marked = [point(-2.0, 60.0), point(-1.0, 100.0), point(-6.0, 140.0)]
     check(not ordered_line.tangents.ordered() and ordered_line.tangents.calculable() == [],
             "grid voltages out of order: nothing to calculate from")
-    ordered_line.tangents.points = [point(-2.0, 60.0), point(-2.0, 100.0)]
+    ordered_line.tangents.marked = [point(-2.0, 60.0), point(-2.0, 100.0)]
     check(not ordered_line.tangents.ordered(), "the same grid voltage twice is out of order")
     ac = AcLoadLine(rl_kohm=None, tangents=TangentSet([point(-1.0, 80.0), point(-3.0, 120.0)]))
-    check(ac.tangents.ordered() and ac.tangents.calculable() is ac.tangents.points, "the AC line's, in order")
-    ac.tangents.points = [point(-3.0, 80.0), point(-1.0, 120.0)]
+    check(ac.tangents.ordered() and ac.tangents.calculable() is ac.tangents.marked, "the AC line's, in order")
+    ac.tangents.marked = [point(-3.0, 80.0), point(-1.0, 120.0)]
     check(not ac.tangents.ordered() and ac.tangents.calculable() == [], "the AC line's, out of order")
     check(LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0).tangents.ordered(), "no tangents: nothing is out of order")
 
@@ -209,7 +209,7 @@ def test_marking_in_any_order_keeps_the_list():
     # marking in any order keeps the list by plate voltage (the calculations rely on it)
     marked: list[GridTangent] = []
     for plate_V in (140.0, 60.0, 200.0, 100.0, 20.0, 180.0):
-        marked = rules.with_point(marked, point(-plate_V / 20, plate_V))
+        marked = rules.with_tangent(marked, point(-plate_V / 20, plate_V))
         check(rules.plate_order_problem(marked) is None, f"by plate voltage after adding {plate_V}")
     check([p.plate_V for p in marked] == [20.0, 60.0, 100.0, 140.0, 180.0, 200.0], "sorted")
     # an edit of a grid voltage leaves the plate voltages alone
@@ -253,10 +253,10 @@ def test_commands():
     tool = LoadLineTool(host)
     tool.remove_grid_tangents()
     check(status == [] and host.doc.load_line.tangents.labels_visible is True, "nothing to do without points")
-    host.doc.load_line.tangents.points = list(points)
+    host.doc.load_line.tangents.marked = list(points)
     host.doc.load_line.tangents.labels_visible = False
     tool.remove_grid_tangents()
-    check(host.doc.load_line.tangents.points == [] and host.doc.load_line.tangents.labels_visible is True,
+    check(host.doc.load_line.tangents.marked == [] and host.doc.load_line.tangents.labels_visible is True,
             "removed: default again")
     check(status[-1] == STR.GRID_MSG_REMOVED, "removed message")
     host.doc.load_line = None

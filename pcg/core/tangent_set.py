@@ -39,24 +39,24 @@ class TangentSet:
 
     # always by increasing plate voltage (marking inserts in place, a file is checked, and editing a grid voltage keeps
     # the plate voltage), so the grid voltages should decrease
-    points: list[GridTangent] = field(default_factory=list)
+    marked: list[GridTangent] = field(default_factory=list)
     visible: bool = True  # the tangents are drawn
     labels_visible: bool = True  # the grid voltages are written next to them
 
     def ordered(self) -> bool:
         """True if the grid voltages of the tangents decrease as their plate voltages increase (editing a grid voltage
         can break it, after a warning, and a file may have it broken)."""
-        return grid_ordered(self.points)
+        return grid_ordered(self.marked)
 
     def calculable(self) -> list[GridTangent]:
         """The tangents to calculate from: all of them if their grid voltages are in order, else none."""
-        return calculable(self.points)
+        return calculable(self.marked)
 
     def to_dict(self) -> JsonDict:
         """The saved keys (see TANGENT_KEYS): the tangents only when there are any, a flag only when it is false."""
         data: JsonDict = {}
-        if self.points:
-            data["grid_tangents"] = [tangent.to_dict() for tangent in self.points]
+        if self.marked:
+            data["grid_tangents"] = [tangent.to_dict() for tangent in self.marked]
         if not self.visible:
             data["grid_tangents_visible"] = False
         if not self.labels_visible:
@@ -67,6 +67,6 @@ class TangentSet:
     def from_dict(cls, data: JsonDict) -> TangentSet:
         """From the keys of a load line's saved form (the data must already have passed validate_document())."""
         return cls(
-                points=[GridTangent.from_dict(tangent) for tangent in data.get("grid_tangents") or []],
+                marked=[GridTangent.from_dict(tangent) for tangent in data.get("grid_tangents") or []],
                 visible=bool(data.get("grid_tangents_visible", True)),
                 labels_visible=bool(data.get("grid_labels_visible", True)))

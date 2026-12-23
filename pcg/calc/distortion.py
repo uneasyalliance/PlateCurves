@@ -44,7 +44,7 @@ from .swing_limits import DynamicLine, input_at, output_at, swing_limits
 # most 1, so a sound one is far above this)
 SINGULAR_PIVOT = 1e-12
 MAX_DEGREE = 4  # the highest degree of the polynomial (so the highest harmonic estimated)
-MIN_POINTS = 3  # the fewest tangents with which there is anything to estimate (a straight line has no distortion)
+MIN_DISTORTION_TANGENTS = 3  # the fewest tangents with which there is anything to estimate (a straight line has no distortion)
 SAMPLES = 64  # points per period of the sine wave (many more than the harmonics need: the result is exact)
 _SEARCH_STEPS = 60  # halvings when looking for the input level that gives an output level
 _TOLERANCE = 1e-9  # (relative) how much a level may be over the limit and still count as being at it
@@ -154,25 +154,25 @@ def _fit(xs: list[float], ys: list[float], degree: int) -> list[float] | None:
 
 def _transfer(dynamic: DynamicLine, plate_V: float) -> Transfer | None:
     """The fitted transfer curve of the line around the operating point: the output voltage change as a polynomial of
-    the input voltage change (None with fewer than MIN_POINTS tangents, or with tangents too close together to fit)."""
+    the input voltage change (None with fewer than MIN_DISTORTION_TANGENTS tangents, or with tangents too close together to fit)."""
 
-    points = dynamic.tangents
+    tangents = dynamic.tangents
 
-    # too few points to show any bending of the curve
-    if len(points) < MIN_POINTS:
+    # too few tangents to show any bending of the curve
+    if len(tangents) < MIN_DISTORTION_TANGENTS:
         return None
 
     # x of each point: the input voltage at the tangent (the grid voltage, plus the voltage across an unbypassed
     # cathode resistor), from that at the operating point. Only the tangents' places are used, not their slopes
     here = input_at(dynamic, plate_V)
-    xs = [input_at(dynamic, point.plate_V) - here for point in points]
+    xs = [input_at(dynamic, tangent.plate_V) - here for tangent in tangents]
 
     # all at one input voltage: there is no curve to fit
     if max(xs) - min(xs) <= 0:
         return None
 
     # n points fix a polynomial of degree n - 1; with more points than MAX_DEGREE + 1 it is a best fit
-    degree = min(MAX_DEGREE, len(points) - 1)
+    degree = min(MAX_DEGREE, len(tangents) - 1)
 
     # y of each point: the output voltage (the plate voltage from ground), from that at the operating point. The
     # operating point is not one of the points, so the constant term need not be 0; it only shifts the output's
@@ -180,7 +180,7 @@ def _transfer(dynamic: DynamicLine, plate_V: float) -> Transfer | None:
     output_here = output_at(dynamic, plate_V)
     coefficients = _fit(
             xs=xs,
-            ys=[output_at(dynamic, point.plate_V) - output_here for point in points],
+            ys=[output_at(dynamic, tangent.plate_V) - output_here for tangent in tangents],
             degree=degree)
     if coefficients is None:
         return None

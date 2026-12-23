@@ -64,7 +64,7 @@ def test_numbers_with_units():
     # the result of a formula in the unit it was calculated in, and the better unit beside it
     check(STR.both_units(0.375, KOHM) == "0.375 kΩ (375 Ω)" and STR.both_units(8, MA) == "8 mA", "both")
     line = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
-    line.tangents.points = [GridTangent(grid_V=-2.0, plate_V=126.0, slope_mA_per_V=0.1),
+    line.tangents.marked = [GridTangent(grid_V=-2.0, plate_V=126.0, slope_mA_per_V=0.1),
                           GridTangent(grid_V=-4.0, plate_V=154.0, slope_mA_per_V=0.1)]
     line.operating_point_plate_V = 140.0
     doc = Document(axes=cal, load_line=line)

@@ -80,7 +80,7 @@ cal = AC(origin=ImagePoint(x=10, y=70), angle_deg=0, x_len_px=80, y_len_px=65, x
 def line_with(xs, **coefficients):
     """The Ra = 20 k, B+ = 300 V line, tangents as in `made_up`, the operating point at 150 V (where x = 0)."""
     line = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
-    line.tangents.points = list(made_up(xs, **coefficients).tangents)
+    line.tangents.marked = list(made_up(xs, **coefficients).tangents)
     line.operating_point_plate_V = 150.0
     return line
 
@@ -173,7 +173,7 @@ def test_five_points():
 def test_ideal_triode():
     # ---- an ideal triode (a straight transfer): no distortion; the levels
     line = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
-    line.tangents.points = [GridTangent(grid_V=g, plate_V=(300 - 40 * g) / 3, slope_mA_per_V=0.1)
+    line.tangents.marked = [GridTangent(grid_V=g, plate_V=(300 - 40 * g) / 3, slope_mA_per_V=0.1)
                           for g in (0, -2, -4, -6, -8, -10, -15)]
     dyn = dynamic_line(line)
     plate = 200.0  # (grid voltage -7.5 V; 13.33 V of plate per volt)
@@ -201,7 +201,7 @@ def test_ideal_triode():
 
     # ---- nothing to estimate
     few = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
-    few.tangents.points = line.tangents.points[:2]
+    few.tangents.marked = line.tangents.marked[:2]
     check(estimate(dynamic_line(few), 110.0, ONSET, None) is None, "two tangents: nothing")
     check(estimate(dyn, 50.0, ONSET, None) is None, "the operating point outside the tangents: nothing")
 

@@ -61,7 +61,7 @@ from ..core.graph_type import GraphType
 from ..core.grid_rules import operating_between
 from ..core.grid_tangent import GridTangent
 from ..core.load_line_model import LoadLine
-from ..core.tangent_line import LoadLineKind
+from ..core.line_with_tangents import LoadLineKind
 from .swing_limits import ac_current, signal_rk_kohm
 
 
@@ -102,10 +102,10 @@ class TangentPair(NamedTuple):
     second: GridTangent
 
 
-def _bracketing(points: list[GridTangent], plate_V: float) -> TangentPair | None:
+def _bracketing(tangents: list[GridTangent], plate_V: float) -> TangentPair | None:
     """The two neighboring tangents (of the list, by increasing plate voltage) that the plate voltage is between (on
     one counts), or None if there are none."""
-    for first, second in zip(points, points[1:]):
+    for first, second in zip(tangents, tangents[1:]):
         if first.plate_V <= plate_V <= second.plate_V and first.plate_V < second.plate_V:
             return TangentPair(first=first, second=second)
 
@@ -122,12 +122,12 @@ class _Source(NamedTuple):
 def _source(line: LoadLine, plate_V: float) -> _Source | None:
     """The DC line's tangents if the operating point can be calculated from them, else the AC line's (None if from
     neither)."""
-    if line.tangents.ordered() and operating_between(line.tangents.points, plate_V):
-        return _Source(tangents=line.tangents.points, current_at=line.current_at, kind=LoadLineKind.DC)
+    if line.tangents.ordered() and operating_between(line.tangents.marked, plate_V):
+        return _Source(tangents=line.tangents.marked, current_at=line.current_at, kind=LoadLineKind.DC)
 
     ac = line.ac_load_line
-    if ac is not None and ac.tangents.ordered() and operating_between(ac.tangents.points, plate_V):
-        return _Source(tangents=ac.tangents.points, current_at=partial(ac_current, line), kind=LoadLineKind.AC)
+    if ac is not None and ac.tangents.ordered() and operating_between(ac.tangents.marked, plate_V):
+        return _Source(tangents=ac.tangents.marked, current_at=partial(ac_current, line), kind=LoadLineKind.AC)
 
     return None
 

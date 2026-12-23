@@ -43,7 +43,7 @@ from ..dialogs import NumberField, OneOfField, ask_numbers, ask_numbers_or_extra
 from ...core.geometry import point_segment_distance, segment_fraction
 from ...core.load_line_model import LoadLine
 from ...core.operating_params import Span
-from ...core.tangent_line import LoadLineKind, TangentLine, tangent_line_of, tangent_lines
+from ...core.line_with_tangents import LoadLineKind, LineWithTangents, line_with_tangents, lines_with_tangents
 from ...calc.swing_limits import dynamic_line, maximum_swing_plate_V
 from ...calc.tube_calc import small_signal
 from ...presentation import distortion_data
@@ -125,9 +125,9 @@ class LoadLineTool:
         if line is None:
             return None
 
-        return self.ends_on(tangent_lines(line)[0])
+        return self.ends_on(lines_with_tangents(line)[0])
 
-    def ends_on(self, line: TangentLine) -> Segment[ViewportPoint] | None:
+    def ends_on(self, line: LineWithTangents) -> Segment[ViewportPoint] | None:
         """The ends, in viewport pixels, of the part of this line (the DC or the AC load line) inside the plot
         rectangle (None if none of it is inside)."""
         doc, view = self._host.doc, self._host.view
@@ -161,7 +161,7 @@ class LoadLineTool:
 
     def _distance_to(self, kind: LoadLineKind, here: ViewportPoint) -> float | None:
         """How far (viewport pixels) `here` is from the drawn part of the DC or the AC line (None: not drawn)."""
-        line = tangent_line_of(line=self._line(), kind=kind)
+        line = line_with_tangents(line=self._line(), kind=kind)
         if line is None or not line.line_visible():
             return None
 
@@ -179,9 +179,9 @@ class LoadLineTool:
         if line is None:
             return None
 
-        return self.snapped_on(line=tangent_lines(line)[0], here=here)
+        return self.snapped_on(line=lines_with_tangents(line)[0], here=here)
 
-    def snapped_on(self, line: TangentLine, here: ViewportPoint) -> float | None:
+    def snapped_on(self, line: LineWithTangents, here: ViewportPoint) -> float | None:
         """The plate voltage of the point of the visible part of this line (the DC or the AC load line) nearest to
         the viewport position `here`."""
         ends, axes = self.ends_on(line), self._host.doc.axes
@@ -544,11 +544,11 @@ class LoadLineTool:
     def ac_tangents(self) -> bool:
         """True if the AC load line has grid voltage tangents."""
         line = self._line()
-        return line is not None and line.ac_load_line is not None and bool(line.ac_load_line.tangents.points)
+        return line is not None and line.ac_load_line is not None and bool(line.ac_load_line.tangents.marked)
 
     def remove_grid_tangents(self, kind: LoadLineKind = LoadLineKind.DC) -> None:
         """Remove every grid tangent of the DC (or the AC) load line."""
-        line = tangent_line_of(line=self._line(), kind=kind)
+        line = line_with_tangents(line=self._line(), kind=kind)
         if line is None or not line.tangents():
             return
 

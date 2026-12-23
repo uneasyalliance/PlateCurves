@@ -49,7 +49,7 @@ def document(grids, plate_V, level=None, onset=None):
     """An ideal triode on a 20 k line from 300 V (13.33 V of plate voltage per volt of grid), tangents at these grid
     voltages, the operating point at `plate_V`."""
     line = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
-    line.tangents.points = [GridTangent(grid_V=g, plate_V=(300 - 40 * g) / 3, slope_mA_per_V=0.1) for g in grids]
+    line.tangents.marked = [GridTangent(grid_V=g, plate_V=(300 - 40 * g) / 3, slope_mA_per_V=0.1) for g in grids]
     line.operating_point_plate_V = plate_V
     return Document(axes=cal, load_line=line, distortion_level=level, grid_current_V=onset)
 

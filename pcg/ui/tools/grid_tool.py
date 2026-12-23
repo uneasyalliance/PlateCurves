@@ -34,18 +34,18 @@ line and dragging slides it (`_pin`); Space + scroll turns the line about the pi
 panel's step buttons (`step`) slide and turn it in small steps, and Shift makes them FAST steps. Plain pointer movement
 changes nothing. Accepting (Enter or the panel's Accept: `accept`) puts the grid tangent at the pin; a click does not
 accept. Every grid tangent is stored with its slope (`GridTangent.slope_mA_per_V`, from `gauge_geometry`), so it can't
-be accepted until the angle was turned for that point; the angle is carried to the next point as the starting guess.
+be accepted until the angle was turned for that tangent; the angle is carried to the next tangent as the starting guess.
 What keeps the gauge from being accepted (`problem`) is shown in the panel, and Accept is disabled meanwhile. In a
 marking session the next pin starts a rough guess to the right of the last one (`MarkingSession.next_center`).
 
-Marking (a session): the points so far are replaced by the new ones, picked from left to right; Done keeps them (and
+Marking (a session): the tangents so far are replaced by the new ones, picked from left to right; Done keeps them (and
 places the gauge first if it was adjusted: moved or turned; an untouched one is only a guess and is dropped), Cancel
-puts the earlier ones back (after a question, if the session has points of its own). Esc steps back one level: an
-adjusted gauge returns to its first guess, then the last point placed becomes the gauge again, then the session is
-cancelled. Moving one point, or adding one (from the right-click menu), is a one-accept session.
+puts the earlier ones back (after a question, if the session has tangents of its own). Esc steps back one level: an
+adjusted gauge returns to its first guess, then the last tangent placed becomes the gauge again, then the session is
+cancelled. Moving one tangent, or adding one (from the right-click menu), is a one-accept session.
 Positions given to the tool are viewport pixels, (x, y). While a session runs (`active`) the operating dot is hidden
 and the grid labels are shown. A session is a `MarkingSession`, `AddingSession` or `AdjustingSession` (each a
-`GridTanSession`), made when it starts and dropped when it ends (`GridTool.session` is None in between), so nothing
+`GridTangentSession`), made when it starts and dropped when it ends (`GridTool.session` is None in between), so nothing
 of one is left for the next."""
 from __future__ import annotations
 
@@ -63,7 +63,7 @@ from ..grid_panel import COMMAND_KEY, PanelSetup, StepHandler
 from ...core.geometry import point_segment_distance
 from ...calc.gauge_geometry import Gauge, StepKind
 from ...core.grid_tangent import GridTangent
-from ...core.tangent_line import LoadLineKind, TangentLine, tangent_line_of, tangent_lines
+from ...core.line_with_tangents import LoadLineKind, LineWithTangents, line_with_tangents, lines_with_tangents
 from ...core.constants import AUTO_ZOOM
 from .load_line_tool import LoadLineTool
 from ...calc.grid_geometry import tangent_direction, tangent_length
@@ -81,7 +81,7 @@ FIRST_GUESS = 0.05  # the first pin of a marking session starts this far along t
 FIRST_GAP = 0.075  # ... the second this much (fraction of the visible line) to the right of the first ...
 GAP_SHRINK = 0.9  # ... and each later one this many times the last gap to the right of the last (curves bunch up)
 GRID_MIN_SPACING = 1  # screen pixels: no two tangents nearer than this on the load line
-MIN_GAP_PIXELS = 11.0  # but a point placed for the user is never nearer than this to the last (screen pixels)
+MIN_GAP_PIXELS = 11.0  # but a tangent placed for the user is never nearer than this to the last (screen pixels)
 
 
 class Panel(Protocol):
@@ -100,8 +100,7 @@ class GridAnswer(NamedTuple):
     done: bool  # the extra button ("done selecting") was used, not OK
 
 
-# TODO rename SavedGridTangents
-class SavedGrid(NamedTuple):
+class SavedGridTangents(NamedTuple):
     """The grid tangents and label flag from before a marking session, put back by Cancel."""
     tangents: list[GridTangent]
     labels_shown: bool
@@ -114,27 +113,25 @@ class TangentHit(NamedTuple):
     tangent: GridTangent
 
 
-# TODO: rename NearestTangentHit
-class NearestHit(NamedTuple):
+class NearestTangentHit(NamedTuple):
     """The grid tangent nearest to the pointer so far."""
     distance: float  # viewport pixels
     hit: TangentHit
 
 
-# TODO: rename TangentLocation
-class Located(NamedTuple):
+class TangentLocation(NamedTuple):
     """A grid tangent found in its line."""
-    line: TangentLine
+    line: LineWithTangents
     position: int  # its place in the line's list of tangents
 
 
-def _position(points: list[GridTangent], tangent: GridTangent) -> int | None:
-    """The place of `tangent` in `points`: the very object, not one equal to it. None if it is not there."""
-    return next((index for index, point in enumerate(points) if point is tangent), None)
+def _position(tangents: list[GridTangent], tangent: GridTangent) -> int | None:
+    """The place of `tangent` in `tangents`: the very object, not one equal to it. None if it is not there."""
+    return next((index for index, each in enumerate(tangents) if each is tangent), None)
 
 
 @dataclass
-class GridTanSession(ABC):
+class GridTangentSession(ABC):
     """A marking, adding or adjusting session: made when it starts and dropped when it ends, so nothing of one is left
     for the next. `GridTool.session` is None while none runs. The session knows what its kind does (placing the
     tangent, Esc, Cancel, Done) and the tool does the rest (the gauge, the popups, the panel, the host). This holds
@@ -143,12 +140,12 @@ class GridTanSession(ABC):
 
     panel_setup: ClassVar[PanelSetup]
     tool: GridTool  # the tool that runs it
-    target: TangentLine  # the line the session works on (the DC or the AC load line)
+    target: LineWithTangents  # the line the session works on (the DC or the AC load line)
     center: float | None = None  # plate voltage where the grid tangent would go (grid tangent gauge center)
     theta: float | None = None  # the grid tangent gauge's picture angle (None: at right angles to the load line)
     adjusted: bool = False  # the gauge was turned for the grid tangent being picked
 
-    def points(self) -> list[GridTangent]:
+    def tangents(self) -> list[GridTangent]:
         """The tangents of the line the session works on (the list itself)."""
         return self.target.tangents()
 
@@ -160,7 +157,7 @@ class GridTanSession(ABC):
         return self.tool.host.view.viewport_point(at)
 
     def crowded(self, plate_V: float, others: list[GridTangent]) -> bool:
-        """True if a point at `plate_V` would be closer than GRID_MIN_SPACING (on the screen) to one of `others`."""
+        """True if a tangent at `plate_V` would be closer than GRID_MIN_SPACING (on the screen) to one of `others`."""
         here = self.viewport_point(plate_V)
         for other in others:
             if here.vector_to(self.viewport_point(other.plate_V)).length < GRID_MIN_SPACING:
@@ -169,8 +166,8 @@ class GridTanSession(ABC):
         return False
 
     @abstractmethod
-    def position_problem(self, points: list[GridTangent], plate_V: float) -> str | None:
-        """What is wrong with putting the gauge at `plate_V` among the tangents `points` (the text for the popup), or
+    def position_problem(self, tangents: list[GridTangent], plate_V: float) -> str | None:
+        """What is wrong with putting the gauge at `plate_V` among `tangents` (the text for the popup), or
         None if the place is fine."""
 
     def touched(self) -> bool:
@@ -222,7 +219,7 @@ class GridTanSession(ABC):
         self.tool.cancel()
 
     def request_cancel(self) -> None:
-        """Cancel asked for by the user: the points from before the session come back."""
+        """Cancel asked for by the user: the tangents from before the session come back."""
         self.tool.cancel()
 
     def enter(self, finish: bool) -> None:
@@ -250,20 +247,20 @@ class GridTanSession(ABC):
         if line is None or self.target.kind is not LoadLineKind.AC:
             return
 
-        if was_empty and self.target.tangents() and line.tangents.points:
+        if was_empty and self.target.tangents() and line.tangents.marked:
             line.tangents.visible = False
             line.interpolated_tangent_visible = False
 
 
 @dataclass(kw_only=True)
-class MarkingSession(GridTanSession):
+class MarkingSession(GridTangentSession):
     """Marking the grid tangents one after the other: Done keeps them, Cancel puts the earlier ones back."""
 
     panel_setup = PanelSetup(
             help=STR.GRID_PANEL_HELP_MARK,
             note=STR.GRID_PANEL_NOTE_MARK.format(key=COMMAND_KEY),
             marking=True)
-    saved: SavedGrid  # the tangents and label flag from before, put back by Cancel
+    saved: SavedGridTangents  # the tangents and label flag from before, put back by Cancel
     moved: bool = False  # the pin was moved since the gauge appeared (marking asks for this as well as the turn)
     taken_back: str | None = None  # the grid voltage of a tangent taken back, the popup's first text
     done_shown: bool | None = None  # whether the panel's Done is enabled now (to update the menus only on a change)
@@ -273,11 +270,11 @@ class MarkingSession(GridTanSession):
         """The target had no tangents when the session began."""
         return not self.saved.tangents
 
-    def position_problem(self, points: list[GridTangent], plate_V: float) -> str | None:
-        if points and plate_V <= points[-1].plate_V:
+    def position_problem(self, tangents: list[GridTangent], plate_V: float) -> str | None:
+        if tangents and plate_V <= tangents[-1].plate_V:
             return STR.GRID_RIGHT_OF_LAST
 
-        if points and self.crowded(plate_V=plate_V, others=points[-1:]):
+        if tangents and self.crowded(plate_V=plate_V, others=tangents[-1:]):
             return STR.GRID_TOO_CLOSE
 
         return None
@@ -319,13 +316,13 @@ class MarkingSession(GridTanSession):
         if low is None or high is None or high <= low:
             return self.center
 
-        points = self.points()
-        if not points:
+        tangents = self.tangents()
+        if not tangents:
             return line.volts_at_fraction(axes=axes, fraction=FIRST_GUESS)
 
-        last = points[-1].plate_V
-        if len(points) >= 2:
-            gap = (last - points[-2].plate_V) * GAP_SHRINK
+        last = tangents[-1].plate_V
+        if len(tangents) >= 2:
+            gap = (last - tangents[-2].plate_V) * GAP_SHRINK
         else:
             gap = (high - low) * FIRST_GAP
 
@@ -352,9 +349,9 @@ class MarkingSession(GridTanSession):
         tool = self.tool
         plate_V, slope = self.center, tool.slope()
         assert plate_V is not None and slope is not None
-        points = self.points()
+        tangents = self.tangents()
 
-        suggested = rules.suggested_grid_V(points)
+        suggested = rules.suggested_grid_V(tangents)
         default = ""
         if self.taken_back is not None:
             default = self.taken_back
@@ -362,13 +359,13 @@ class MarkingSession(GridTanSession):
             default = f"{suggested:g}"
 
         extra_button = None
-        if not finish and rules.can_finish(len(points) + 1):
+        if not finish and rules.can_finish(len(tangents) + 1):
             extra_button = STR.GRID_DONE_SELECTING
 
         answer = tool.ask_voltage(
                 line=self.target,
                 plate_V=plate_V,
-                points=points,
+                tangents=tangents,
                 default=default,
                 extra_button=extra_button)
         if answer is None:
@@ -380,11 +377,11 @@ class MarkingSession(GridTanSession):
                 grid_V=grid_V,
                 plate_V=plate_V,
                 slope_mA_per_V=slope)
-        points.append(new)
+        tangents.append(new)
         self._after_placing(show=not done)
         tool.host.redraw_overlays()
         if tool.panel is not None:
-            tool.panel.set_tangent_count(len(points))
+            tool.panel.set_tangent_count(len(tangents))
 
         tool.host.update_menus()
         if done:
@@ -393,9 +390,9 @@ class MarkingSession(GridTanSession):
                 tool.show_center()
 
     def finish(self) -> None:
-        """Done (button, Ctrl/Cmd + Enter or menu): keep the points marked. A gauge that was adjusted (moved or turned)
+        """Done (button, Ctrl/Cmd + Enter or menu): keep the tangents marked. A gauge that was adjusted (moved or turned)
         is placed first, like Accept does it (the same checks and questions, and the grid voltage is asked for); an
-        untouched one is dropped. It needs enough points, counting an adjusted gauge (below that, only Cancel ends
+        untouched one is dropped. It needs enough tangents, counting an adjusted gauge (below that, only Cancel ends
         marking); an operating point that is not between two of them gets a question. The view then zooms smoothly
         back to the whole image (for the DC and the AC load line alike)."""
         host, line = self.tool.host, self.target
@@ -408,7 +405,7 @@ class MarkingSession(GridTanSession):
             return
 
         if len(line.tangents()) >= rules.MIN_TANGENTS and rules.misplaced(
-                points=line.tangents(),
+                tangents=line.tangents(),
                 operating_V=line.operating_V()) and not ask_anyway(
                 parent=host,
                 title=STR.GRID_POPUP_TITLE,
@@ -425,9 +422,9 @@ class MarkingSession(GridTanSession):
         host.animate_to_fit()  # (the whole image again: the marking may have zoomed in)
 
     def request_cancel(self) -> None:
-        """Cancel asked for by the user (the panel's button or the menu): the points from before the session come
-        back, after a question if the session has points of its own."""
-        if self.points():
+        """Cancel asked for by the user (the panel's button or the menu): the tangents from before the session come
+        back, after a question if the session has tangents of its own."""
+        if self.tangents():
             host = self.tool.host
             discard = ask_anyway(
                     parent=host,
@@ -442,8 +439,8 @@ class MarkingSession(GridTanSession):
         self.tool.cancel()
 
     def can_finish(self) -> bool:
-        """True with enough points for Done: the tangents placed, and the gauge if it was adjusted."""
-        return rules.can_finish(len(self.points()) + (1 if self.touched() else 0))
+        """True with enough tangents for Done: the tangents placed, and the gauge if it was adjusted."""
+        return rules.can_finish(len(self.tangents()) + (1 if self.touched() else 0))
 
     def can_cancel(self) -> bool:
         return True
@@ -479,7 +476,7 @@ class MarkingSession(GridTanSession):
             self._reset_to_guess()
             return
 
-        if self.points():
+        if self.tangents():
             self._take_back_last()
             return
 
@@ -490,11 +487,11 @@ class MarkingSession(GridTanSession):
         tool = self.tool
         axes = tool.host.doc.axes
         assert axes is not None
-        points = self.points()
+        tangents = self.tangents()
         self.adjusted = False
         self.moved = False
         self.taken_back = None
-        self.theta = gauge_math.theta_of(axes=axes, slope_ma_per_v=points[-1].slope_mA_per_V) if points else None
+        self.theta = gauge_math.theta_of(axes=axes, slope_ma_per_v=tangents[-1].slope_mA_per_V) if tangents else None
         self.center = self.next_center()
         tool.show_center()
         tool.update()
@@ -506,7 +503,7 @@ class MarkingSession(GridTanSession):
         tool = self.tool
         axes = tool.host.doc.axes
         assert axes is not None
-        last = self.points().pop()
+        last = self.tangents().pop()
         self.center = last.plate_V
         self.theta = gauge_math.theta_of(axes=axes, slope_ma_per_v=last.slope_mA_per_V)
         self.moved = True
@@ -514,23 +511,23 @@ class MarkingSession(GridTanSession):
         self.taken_back = f"{last.grid_V:g}"
         tool.show_center()
         if tool.panel is not None:
-            tool.panel.set_tangent_count(len(self.points()))
+            tool.panel.set_tangent_count(len(self.tangents()))
 
         tool.update()
         tool.host.show_status_message(STR.GRID_MSG_TAKEN_BACK)
 
 
 @dataclass
-class AddingSession(GridTanSession):
+class AddingSession(GridTangentSession):
     """Waiting for the click that places one grid tangent, added from the right-click menu."""
 
     panel_setup = PanelSetup(help=STR.GRID_PANEL_HELP_ADD, note=STR.GRID_PANEL_NOTE, marking=False)
 
-    def position_problem(self, points: list[GridTangent], plate_V: float) -> str | None:
-        if rules.same_place(points=points, plate_V=plate_V):
+    def position_problem(self, tangents: list[GridTangent], plate_V: float) -> str | None:
+        if rules.same_place(tangents=tangents, plate_V=plate_V):
             return STR.GRID_SAME_PLACE
 
-        if self.crowded(plate_V=plate_V, others=points):
+        if self.crowded(plate_V=plate_V, others=tangents):
             return STR.GRID_TOO_CLOSE
 
         return None
@@ -539,20 +536,20 @@ class AddingSession(GridTanSession):
         tool = self.tool
         plate_V, slope = self.center, tool.slope()
         assert plate_V is not None and slope is not None
-        points = self.points()
+        tangents = self.tangents()
         answer = tool.ask_voltage(
                 line=self.target,
                 plate_V=plate_V,
-                points=points,
+                tangents=tangents,
                 default="",
                 extra_button=None)
         if answer is None:
             return  # the click is dropped
 
-        was_empty = not points
-        self.target.set_tangents(rules.with_point(
-                points=points,
-                point=GridTangent(grid_V=answer.grid_V, plate_V=plate_V, slope_mA_per_V=slope)))
+        was_empty = not tangents
+        self.target.set_tangents(rules.with_tangent(
+                tangents=tangents,
+                tangent=GridTangent(grid_V=answer.grid_V, plate_V=plate_V, slope_mA_per_V=slope)))
         self.hide_dc_for_ac(was_empty)
         tool.end_session()
         tool.host.commit(message=STR.GRID_MSG_ADDED)
@@ -560,29 +557,29 @@ class AddingSession(GridTanSession):
 
 
 @dataclass(kw_only=True)
-class AdjustingSession(GridTanSession):
+class AdjustingSession(GridTangentSession):
     """Waiting for the click that gives one grid tangent its new place and angle."""
 
     panel_setup = PanelSetup(help=STR.GRID_PANEL_HELP_ADJUST, note=STR.GRID_PANEL_NOTE, marking=False)
     adjusting: GridTangent  # the tangent being moved (as it is until the click replaces it)
 
-    def _position(self, points: list[GridTangent]) -> int:
-        """The place of the tangent being moved in `points`, the tangents of the line (nothing changes them while the
+    def _position(self, tangents: list[GridTangent]) -> int:
+        """The place of the tangent being moved in `tangents`, those of the line (nothing changes them while the
         session runs)."""
-        index = _position(points, self.adjusting)
+        index = _position(tangents, self.adjusting)
         assert index is not None
 
         return index
 
-    def position_problem(self, points: list[GridTangent], plate_V: float) -> str | None:
-        index = self._position(points)
-        if rules.same_place(points=points, plate_V=plate_V, skip=index):
+    def position_problem(self, tangents: list[GridTangent], plate_V: float) -> str | None:
+        index = self._position(tangents)
+        if rules.same_place(tangents=tangents, plate_V=plate_V, skip=index):
             return STR.GRID_SAME_PLACE
 
-        if rules.insert_index(points=points, plate_V=plate_V, skip=index) != index:
+        if rules.insert_index(tangents=tangents, plate_V=plate_V, skip=index) != index:
             return STR.GRID_BETWEEN_NEIGHBOURS
 
-        if self.crowded(plate_V=plate_V, others=[other for i, other in enumerate(points) if i != index]):
+        if self.crowded(plate_V=plate_V, others=[other for i, other in enumerate(tangents) if i != index]):
             return STR.GRID_TOO_CLOSE
 
         return None
@@ -591,8 +588,8 @@ class AdjustingSession(GridTanSession):
         tool = self.tool
         plate_V, slope = self.center, tool.slope()
         assert plate_V is not None and slope is not None
-        points = self.points()
-        points[self._position(points)] = replace(
+        tangents = self.tangents()
+        tangents[self._position(tangents)] = replace(
                 self.adjusting,
                 plate_V=plate_V,
                 slope_mA_per_V=slope)  # (a tangent fitted at the old place doesn't hold at the new one)
@@ -607,9 +604,9 @@ class GridTool:
     There is one per `GraphMode`, so one per opened graph: `MainWindow._set_mode(ModeId.GRAPH)` makes a new mode, and
     with it a new tool, each time a graph is imported or opened in a window, and the tool is dropped when that window
     opens another graph, closes its file or closes. During that time it runs any number of sessions, one at a time,
-    each a `GridTanSession` object that exists only while it runs (`session` is None between them) and that knows
+    each a `GridTangentSession` object that exists only while it runs (`session` is None between them) and that knows
     what its kind does with Accept, Esc, Cancel and Done; the tool forwards those commands to it and keeps the gauge
-    and the helpers the sessions use. What needs no session (the tick hit test, editing a voltage, removing a
+    and the helpers the sessions use. What needs no session (the tangent hit test, editing a voltage, removing a
     tangent) works without one. The panel is the window's own
     (`MainWindow.grid_panel`, made by the window when the first session needs it); the tool binds its buttons to
     itself when its first session starts."""
@@ -621,7 +618,7 @@ class GridTool:
             make_panel: Callable[..., Panel] | None = None) -> None:
         self.host = host
         self._line_tool = line_tool
-        self.session: GridTanSession | None = None  # the session that runs (None: none)
+        self.session: GridTangentSession | None = None  # the session that runs (None: none)
         self._make_panel = make_panel or self._qt_panel
         self.panel: Panel | None = None
 
@@ -651,17 +648,17 @@ class GridTool:
 
     # ---- helpers
     @property
-    def _current(self) -> GridTanSession:
+    def _current(self) -> GridTangentSession:
         """The session that runs (for code that only runs during one)."""
         assert self.session is not None
         return self.session
 
-    def _target(self) -> TangentLine:
+    def _target(self) -> LineWithTangents:
         return self._current.target
 
-    def line_of(self, kind: LoadLineKind) -> TangentLine | None:
+    def line_of(self, kind: LoadLineKind) -> LineWithTangents | None:
         """The line of this kind that can have tangents now (None if there is none: no load line, or no AC load line)."""
-        return tangent_line_of(line=self.host.doc.load_line, kind=kind)
+        return line_with_tangents(line=self.host.doc.load_line, kind=kind)
 
     def locked(self, kind: LoadLineKind) -> bool:
         """True while the tangents of this kind of line can't be changed (see `LoadLine.dc_tangents_locked`)."""
@@ -676,7 +673,7 @@ class GridTool:
 
         return LoadLineKind.AC if self.session.target.kind is LoadLineKind.DC else LoadLineKind.DC
 
-    def nearest_point(self, here: ViewportPoint) -> TangentHit | None:
+    def nearest_tangent(self, here: ViewportPoint) -> TangentHit | None:
         """The grid tangent (on either line) whose line (along its slope, `tangent_length` long in image pixels) is
         within GRID_HIT_PIXELS (screen) of the viewport position `here` (the nearest one), if any."""
         axes, image = self.host.doc.axes, self.host.image
@@ -684,27 +681,27 @@ class GridTool:
             return None
 
         half = tangent_length(image.height()) / 2
-        best: NearestHit | None = None
-        for line in tangent_lines(self.host.doc.load_line):
+        best: NearestTangentHit | None = None
+        for line in lines_with_tangents(self.host.doc.load_line):
             if not line.tangents_visible() and self.session is None:
                 continue  # hidden tangents are not there to point at (a session shows them)
 
-            for point in line.tangents():
-                center = axes.to_image(line.point_at(point.plate_V))
-                direction = tangent_direction(axes=axes, slope_mA_per_V=point.slope_mA_per_V)
+            for tangent in line.tangents():
+                center = axes.to_image(line.point_at(tangent.plate_V))
+                direction = tangent_direction(axes=axes, slope_mA_per_V=tangent.slope_mA_per_V)
                 view = self.host.view
                 start = view.viewport_point(center.moved(vector=direction, factor=-half))
                 end = view.viewport_point(center.moved(vector=direction, factor=half))
                 distance = point_segment_distance(point=here, start=start, end=end)
                 if distance <= GRID_HIT_PIXELS and (best is None or distance < best.distance):
-                    best = NearestHit(distance=distance, hit=TangentHit(kind=line.kind, tangent=point))
+                    best = NearestTangentHit(distance=distance, hit=TangentHit(kind=line.kind, tangent=tangent))
 
         if best is None:
             return None
 
         return best.hit
 
-    def _locate(self, tangent: GridTangent, kind: LoadLineKind) -> Located | None:
+    def _locate(self, tangent: GridTangent, kind: LoadLineKind) -> TangentLocation | None:
         """The tangent in the line of this kind, if it can be changed now: None if the line is gone, a session runs
         (RI#11), the tangents are locked or the tangent is not there any more."""
         line = self.line_of(kind)
@@ -715,7 +712,7 @@ class GridTool:
         if position is None:
             return None
 
-        return Located(line=line, position=position)
+        return TangentLocation(line=line, position=position)
 
     # ---- marking
     def start_marking(self, here: ViewportPoint | None = None, kind: LoadLineKind = LoadLineKind.DC) -> None:
@@ -734,7 +731,7 @@ class GridTool:
         session = MarkingSession(
                 tool=self,
                 target=line,
-                saved=SavedGrid(tangents=list(line.tangents()), labels_shown=line.labels_visible()))
+                saved=SavedGridTangents(tangents=list(line.tangents()), labels_shown=line.labels_visible()))
         self.session = session
         line.set_tangents([])
         clicked = None if here is None else self._line_tool.snapped_on(line=line, here=here)
@@ -786,7 +783,7 @@ class GridTool:
             return None
 
         plate_V = session.center
-        return session.position_problem(points=session.points(), plate_V=plate_V)
+        return session.position_problem(tangents=session.tangents(), plate_V=plate_V)
 
     def update(self) -> None:
         """The gauge changed: redraw, and tell the panel (and the menus) what Done can do."""
@@ -963,13 +960,13 @@ class GridTool:
 
     def ask_voltage(
             self,
-            line: TangentLine,
+            line: LineWithTangents,
             plate_V: float,
-            points: list[GridTangent],
+            tangents: list[GridTangent],
             default: str,
             extra_button: str | None,
             strict: bool = True) -> GridAnswer | None:
-        """The popup for the grid voltage of the point of `line` at plate voltage `plate_V`, up and to the right of it.
+        """The popup for the grid voltage of the tangent of `line` at plate voltage `plate_V`, up and to the right of it.
         Returns (grid voltage, True if the extra button was used), or None if cancelled. Unless `strict` (editing a
         voltage) the voltage has to follow the rule for the neighbours."""
 
@@ -977,7 +974,7 @@ class GridTool:
             if not strict:
                 return None
 
-            return rules.grid_problem(points=points, plate_V=plate_V, grid_V=values[0])
+            return rules.grid_problem(tangents=tangents, plate_V=plate_V, grid_V=values[0])
 
         axes = self.host.doc.axes
         assert axes is not None
@@ -1002,13 +999,13 @@ class GridTool:
             self.session.finish()
 
     def request_cancel(self) -> None:
-        """Cancel asked for by the user (the panel's button or the menu): the points from before the session come
+        """Cancel asked for by the user (the panel's button or the menu): the tangents from before the session come
         back (a marking session that has tangents of its own asks first whether to discard them)."""
         if self.session is not None:
             self.session.request_cancel()
 
     def can_finish(self) -> bool:
-        """True while marking with enough points for Done."""
+        """True while marking with enough tangents for Done."""
         return self.session is not None and self.session.can_finish()
 
     def can_cancel(self) -> bool:
@@ -1016,7 +1013,7 @@ class GridTool:
         return self.session is not None and self.session.can_cancel()
 
     def cancel(self, message: str = STR.GRID_MSG_CANCELLED) -> None:
-        """Cancel (button, Esc or menu): the points from before the session come back."""
+        """Cancel (button, Esc or menu): the tangents from before the session come back."""
         if not self.active:
             return
 
@@ -1041,7 +1038,7 @@ class GridTool:
 
     def reset(self) -> None:
         """Drop a session without touching the scene (called before the scene is cleared and when the mode is
-        left or the window closes): the earlier points come back."""
+        left or the window closes): the earlier tangents come back."""
         if self.session is None:
             return
 
@@ -1066,17 +1063,17 @@ class GridTool:
         self.session.enter(finish=finish)
         return True
 
-    # ---- one point at a time
+    # ---- one tangent at a time
     def start_adjust(self, tangent: GridTangent, kind: LoadLineKind = LoadLineKind.DC) -> None:
         """Adjust this grid tangent (one of the line of this kind): wait for the click that gives it its new place and
         angle (the view zooms in on the tangent); it keeps its grid voltage, which is not asked again."""
-        located = self._locate(tangent=tangent, kind=kind)
-        if located is None:
+        location = self._locate(tangent=tangent, kind=kind)
+        if location is None:
             return
 
         session = AdjustingSession(
                 tool=self,
-                target=located.line,
+                target=location.line,
                 adjusting=tangent,
                 center=tangent.plate_V)
         self.session = session
@@ -1090,25 +1087,25 @@ class GridTool:
         """Edit the grid voltage of this tangent: the popup starts with the voltage it has. Any number is accepted;
         if the grid voltages are then not in order (see grid_rules) the user is warned and can keep it or edit again,
         and whatever calculates from the tangents is off until the order is right."""
-        located = self._locate(tangent=tangent, kind=kind)
-        if located is None:
+        location = self._locate(tangent=tangent, kind=kind)
+        if location is None:
             return
 
-        line, points = located.line, located.line.tangents()
+        line, tangents = location.line, location.line.tangents()
         default = STR.significant(tangent.grid_V)
         while True:
             answer = self.ask_voltage(
                     line=line,
                     plate_V=tangent.plate_V,
-                    points=points,
+                    tangents=tangents,
                     default=default,
                     extra_button=None,
                     strict=False)
             if answer is None:
                 return
 
-            changed = list(points)
-            changed[located.position] = replace(tangent, grid_V=answer.grid_V)
+            changed = list(tangents)
+            changed[location.position] = replace(tangent, grid_V=answer.grid_V)
             problem = rules.grid_order_problem(changed)
             if problem is None or ask_anyway(
                     parent=self.host,
@@ -1123,13 +1120,13 @@ class GridTool:
         self.host.view.focus_view()
         self.host.commit(message=STR.GRID_MSG_VOLTAGE_EDITED)
 
-    def remove_point(self, tangent: GridTangent, kind: LoadLineKind = LoadLineKind.DC) -> None:
-        located = self._locate(tangent=tangent, kind=kind)
-        if located is None:
+    def remove_tangent(self, tangent: GridTangent, kind: LoadLineKind = LoadLineKind.DC) -> None:
+        location = self._locate(tangent=tangent, kind=kind)
+        if location is None:
             return
 
-        line = located.line
-        del line.tangents()[located.position]
+        line = location.line
+        del line.tangents()[location.position]
         if not line.tangents():
             line.set_labels_visible(True)  # (back to the default)
         self.host.commit(message=STR.GRID_MSG_REMOVED_ONE)

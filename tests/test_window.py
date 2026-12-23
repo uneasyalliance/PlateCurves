@@ -32,8 +32,8 @@ from qt_stubs import MSGS, FakeImage, QFileDialog, QMessageBox
 from pcg.ui.graph_labels import GraphLabels
 import pcg.ui.main_window as mw
 from pcg.core.aliases import GlobalPoint, ImagePoint, ViewportPoint, ViewportSize
-from pcg.core.tangent_line import DcTangentLine
-from pcg.ui.tools.grid_tool import MarkingSession, SavedGrid
+from pcg.core.line_with_tangents import DcLineWithTangents
+from pcg.ui.tools.grid_tool import MarkingSession, SavedGridTangents
 from pcg import strings as STR
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.load_line_model import LoadLine
@@ -288,7 +288,7 @@ def test_save_and_save_as():
             assert w4.doc.modified and w4.doc.file_paths == {} and w4.f._recent == []
             mw.write_document = real_write_document
             bad = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
-            bad.tangents.points = [GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.2),
+            bad.tangents.marked = [GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.2),
                                  GridTangent(grid_V=0.0, plate_V=150.0, slope_mA_per_V=0.2)]
             w6 = make_window(S.GRAPH, modified=True, image_path="/x", image_sha256="a", title_name="g.png", load_line=bad)
             asked_save = []
@@ -310,7 +310,7 @@ def test_save_and_save_as():
                 w6.save_as_template()  # asks, "Save anyway"
                 assert len(asked_save) == 4 and os.path.exists(dialog["path"])
                 mw.ask_anyway = lambda **k: asked_save.append(k) or False
-                w6.doc.load_line.tangents.points = [GridTangent(grid_V=0.0, plate_V=100.0, slope_mA_per_V=0.2),
+                w6.doc.load_line.tangents.marked = [GridTangent(grid_V=0.0, plate_V=100.0, slope_mA_per_V=0.2),
                                                   GridTangent(grid_V=-1.0, plate_V=150.0, slope_mA_per_V=0.2)]
                 w6.save()
                 assert len(asked_save) == 4 and not w6.doc.modified, "in order: no question"
@@ -491,7 +491,7 @@ def test_next_step_hint():
     w.doc.load_line = LoadLine.constant_current(current_mA=3.0)
     w.redraw_overlays()
     assert w.f.hints[-1] == STR.HINT_LOAD_LINE
-    w.mode._grid_tool.session = MarkingSession(tool=w.mode._grid_tool, target=DcTangentLine(w.doc.load_line), saved=SavedGrid(tangents=[], labels_shown=True))  # the grid tangent panel carries the instructions
+    w.mode._grid_tool.session = MarkingSession(tool=w.mode._grid_tool, target=DcLineWithTangents(w.doc.load_line), saved=SavedGridTangents(tangents=[], labels_shown=True))  # the grid tangent panel carries the instructions
     w.redraw_overlays()
     assert w.f.hints[-1] == ""
     w.mode._grid_tool.session = None
@@ -629,7 +629,7 @@ def test_side_panel():
     assert w.f.readouts[-1] == []  # the line is gone, so is everything about it
     # what is outside a limit: the red text at the right of the status bar follows the operating point
     w.doc.load_line = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
-    w.doc.load_line.tangents.points = [
+    w.doc.load_line.tangents.marked = [
             GridTangent(grid_V=g, plate_V=(300 - 40 * g) / 3, slope_mA_per_V=0.1) for g in (-2, -4, -6)]
     w.doc.load_line.operating_point_plate_V = 200.0
     w.redraw_overlays()

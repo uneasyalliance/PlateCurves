@@ -66,7 +66,7 @@ from ..calc.gauge_geometry import Gauge
 from ..calc.grid_geometry import label_style, tangent_direction, tangent_length
 from ..core.load_line_model import LoadLine
 from ..presentation.visibility_items import Section
-from ..core.tangent_line import LoadLineKind, TangentLine, tangent_lines
+from ..core.line_with_tangents import LoadLineKind, LineWithTangents, lines_with_tangents
 from ..core.operating_params import possible_plate_V_span
 from .graph_labels import GraphLabels, LabelSpec, default_label_font, label_height, text_item
 from .qt_points import image_size_of, qpointf
@@ -248,18 +248,18 @@ class OverlayRenderer:
                 self._draw_dc_load_line(draw_line=load_line_forced or line.visibility.element_shown(),
                                      band=load_line_forced or line.operating_point_visible)
 
-            for tangent_line in tangent_lines(line):
-                if tangent_line.kind is hidden_line:
+            for tangent_carrier in lines_with_tangents(line):
+                if tangent_carrier.kind is hidden_line:
                     continue
 
                 line_gauge = None
-                if gauge is not None and gauge.line is tangent_line.kind:
+                if gauge is not None and gauge.line is tangent_carrier.kind:
                     line_gauge = gauge
 
                 self._draw_grid_tangents(
-                        line=tangent_line,
-                        labels=grid_labels_forced or tangent_line.labels_visible(),
-                        tangents=load_line_forced or tangent_line.tangents_visible(),
+                        line=tangent_carrier,
+                        labels=grid_labels_forced or tangent_carrier.labels_visible(),
+                        tangents=load_line_forced or tangent_carrier.tangents_visible(),
                         gauge=line_gauge)
 
             plate_V = operating_preview if operating_preview is not None else line.operating_V()
@@ -605,7 +605,12 @@ class OverlayRenderer:
         away = tangent_length(self._image.height()) / 2 + GRID_LABEL_PIXELS / self._fit_scale
         return ImageVector(x=d.y * away, y=-d.x * away)
 
-    def _draw_grid_tangents(self, line: TangentLine, labels: bool, gauge: Gauge | None, tangents: bool = True) -> None:
+    def _draw_grid_tangents(
+            self,
+            line: LineWithTangents,
+            labels: bool,
+            gauge: Gauge | None,
+            tangents: bool = True) -> None:
         """The grid voltage tangents of the DC or the AC load line: a short line at each, along its slope (the same
         length on the screen at any zoom), and with `labels` the grid voltage written beyond its upper end, small, in
         the line's color and the same size at any zoom, along the tangent (see grid_geometry). The tangent `gauge` of
@@ -655,7 +660,7 @@ class OverlayRenderer:
                 text=STR.significant(values.grid_bias_V) if labels else None,
                 dashed=True)
 
-    def _draw_gauge(self, gauge: Gauge, line: TangentLine) -> None:
+    def _draw_gauge(self, gauge: Gauge, line: LineWithTangents) -> None:
         """The tangent gauge: a line `gauge.length` screen pixels long through the gauge's center, turned to
         `gauge.theta`, with a small gap in the middle so that the curve under the center shows. A gauge that was
         not adjusted yet is dashed (with even dashes), an adjusted one is solid."""

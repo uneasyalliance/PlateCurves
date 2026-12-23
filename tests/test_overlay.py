@@ -42,7 +42,7 @@ from pcg.core.electrical_limits import DefinedLimit
 from pcg.core.graph_type import GraphType
 from pcg.core.grid_tangent import GridTangent
 from pcg.core.load_line_model import LoadLine
-from pcg.core.tangent_line import LoadLineKind
+from pcg.core.line_with_tangents import LoadLineKind
 
 
 def tag_v(volts):
@@ -403,11 +403,11 @@ def test_load_line_glow():
                 pens.clear()
                 drawn(r, r._draw_dc_load_line, band_doc)
                 assert pens == [(ov.DC_LOAD_LINE_COLOR, 2), halo, band], "no tangents: the whole line is the band"
-                band_line.tangents.points = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1)]
+                band_line.tangents.marked = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1)]
                 pens.clear()
                 log = drawn(r, r._draw_dc_load_line, band_doc)
                 assert pens == [(ov.DC_LOAD_LINE_COLOR, 2), halo, band], pens  # the line, then under it the pale halo and band
-                band_line.tangents.points = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1),
+                band_line.tangents.marked = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1),
                                            GridTangent(grid_V=-6.0, plate_V=260.0, slope_mA_per_V=0.1)]
                 pens.clear()
                 drawn(r, r._draw_dc_load_line, band_doc)
@@ -423,7 +423,7 @@ def test_load_line_parts_shown():
 
         # what of the load line is drawn (the visibility dialog): a label only with the item it belongs to
         line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0)
-        line.tangents.points = [
+        line.tangents.marked = [
             GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.5),
             GridTangent(grid_V=-3.0, plate_V=200.0, slope_mA_per_V=0.1)]
         line.operating_point_plate_V = 150.0
@@ -684,11 +684,11 @@ def test_load_line_label_is_lifted():
         line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0)
         doc = Document(axes=level, load_line=line)
         home = texts_drawn(r, backgrounds, doc)[tag]
-        line.tangents.points = [GridTangent(grid_V=-1.0, plate_V=200.0, slope_mA_per_V=0.5)]
+        line.tangents.marked = [GridTangent(grid_V=-1.0, plate_V=200.0, slope_mA_per_V=0.5)]
         for shown in (True, False):
             line.tangents.labels_visible = shown
             assert texts_drawn(r, backgrounds, doc)[tag] == home, "tangents and their labels do not move it"
-        line.tangents.points = []
+        line.tangents.marked = []
         # lifted straight off the line to its upper side, by half a tangent and a label height as when the image fits
         ux, uy = 100.0, 350.0  # (the direction of the line from its left end, in the drawing)
         r._label_lift = lambda d: ImageVector(0.0, 0.0)
@@ -707,10 +707,10 @@ def test_load_line_label_is_lifted():
         line.label_settings = LabelSettings(offset=ImageVector(7.0, 3.0))
         dragged = texts_drawn(r, backgrounds, doc)[tag]
         assert round(dragged[0] - home[0], 6) == 7.0 and round(dragged[1] - home[1], 6) == 3.0
-        line.tangents.points = [GridTangent(grid_V=-1.0, plate_V=200.0, slope_mA_per_V=0.5)]
+        line.tangents.marked = [GridTangent(grid_V=-1.0, plate_V=200.0, slope_mA_per_V=0.5)]
         assert texts_drawn(r, backgrounds, doc)[tag] == dragged
         line.visibility, line.label_settings = LabeledElementVisibility.SHOWN, LabelSettings()
-        line.tangents.points = []
+        line.tangents.marked = []
         print("load line label lifted: ok")
 
 
@@ -740,7 +740,7 @@ def test_grid_tangents_and_labels():
         flat = LoadLine.constant_current(current_mA=5.0)
         doc = Document(axes=level, load_line=flat)
         assert ticks_and_labels(r, doc) == ([], [])  # no grid tangents, nothing
-        flat.tangents.points = [
+        flat.tangents.marked = [
             GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.0),
             GridTangent(grid_V=-3.5, plate_V=200.0, slope_mA_per_V=0.0)]
         flat.tangents.labels_visible = False
@@ -761,7 +761,7 @@ def test_grid_tangents_and_labels():
         assert texts[0].pos == (round(x0 + half, 2), round(y0, 2))  # (at the tangent's end, in image pixels)
         # a tangent with a slope is drawn along it
         (ux, uy) = tangent_direction(level, 0.5)
-        flat.tangents.points = [GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.5)]
+        flat.tangents.marked = [GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.5)]
         tick = ticks_and_labels(r, doc)[0][0]
         assert tuple(round(v, 6) for v in tick.a) == tuple(round(v, 6) for v in (-half * ux, -half * uy, half * ux, half * uy))
         assert uy < 0 and ux > 0  # (a rising tangent: its upper end is to the right)
@@ -776,7 +776,7 @@ def test_grid_tangents_and_labels():
         assert len([e for e in scene.log if e[:2] == ("item", "QGraphicsEllipseItem")]) == 1
 
         # the tangent gauge: two arms (a gap between them) through the center, drawn even with no grid tangents
-        flat.tangents.points = []
+        flat.tangents.marked = []
         gauge = Gauge(center_plate_V=150.0, theta=-30.0, length=200.0)
         arms, _ = ticks_and_labels(r, doc, gauge=gauge)
         assert len(arms) == 2, arms
@@ -793,7 +793,7 @@ def test_grid_tangents_and_labels():
         assert ticks_and_labels(r, doc)[0] == []  # not given: not drawn
         print("grid tangents: ok")
         # the interpolated tangent through the operating point: dashed, between two grid voltage tangents only
-        flat.tangents.points = [
+        flat.tangents.marked = [
             GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.5),
             GridTangent(grid_V=-3.0, plate_V=200.0, slope_mA_per_V=0.1)]
         flat.operating_point_plate_V = 150.0
@@ -821,13 +821,13 @@ def test_grid_tangents_and_labels():
         scene.log.clear()
         r.redraw(doc=doc, image=r._image, axes_forced=False, operating_preview=150.0)  # (while choosing the point)
         assert len([i for i in r._items if getattr(i, "z", None) == ov.Z_GRID_TICK]) == 3
-        flat.tangents.points[1] = GridTangent(grid_V=-3.0, plate_V=200.0, slope_mA_per_V=-0.1)
-        flat.tangents.points[0] = GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=-0.1)
+        flat.tangents.marked[1] = GridTangent(grid_V=-3.0, plate_V=200.0, slope_mA_per_V=-0.1)
+        flat.tangents.marked[0] = GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=-0.1)
         assert len(ticks_and_labels(r, doc, operating_preview=150.0)[0]) == 2  # (a curve that doesn't rise: not drawn)
-        flat.tangents.points = []
+        flat.tangents.marked = []
         # a pale layer under every tangent (wider, same place and direction; dashed like its tangent) and a pale outline
         # behind every label (same text, same place)
-        flat.tangents.points = [
+        flat.tangents.marked = [
             GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.5),
             GridTangent(grid_V=-3.0, plate_V=200.0, slope_mA_per_V=0.1)]
         flat.operating_point_plate_V = 150.0
@@ -845,7 +845,7 @@ def test_grid_tangents_and_labels():
         assert [t.text for t in outlines] == [t.text for t in texts] == ["-1", "-3", "-2"]
         assert [o.pos for o in outlines] == [t.pos for t in texts]
         assert [o.transform.calls for o in outlines] == [t.transform.calls for t in texts]
-        flat.tangents.points = []
+        flat.tangents.marked = []
         flat.operating_point_plate_V = None
         print("interpolated tangent: ok")
 

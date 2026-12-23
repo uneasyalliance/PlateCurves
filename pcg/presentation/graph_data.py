@@ -35,7 +35,7 @@ from ..core.graph_type import GraphType
 from ..core.electrical_limits import ELECTRICAL_LIMITS
 from ..core.ac_load_line import AcSwing, plate_load_kohm
 from ..core.load_line_model import LoadLine
-from ..core.tangent_line import LoadLineKind
+from ..core.line_with_tangents import LoadLineKind
 from ..calc.distortion import Estimate, estimate, possible
 from ..calc.swing_limits import DynamicLine, Limit, SwingLimits, dynamic_line, swing_limits
 from ..core.signal_level import SignalLevel
