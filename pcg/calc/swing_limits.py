@@ -219,6 +219,7 @@ def swing_limits(dynamic: DynamicLine, plate_V: float, onset_V: float) -> SwingL
     down_end = output_at(dynamic, ends.down_V)
     up_V = max(0.0, up_end - output)
     down_V = max(0.0, output - down_end)
+    limited_by = ends.up_limit if up_V < down_V else ends.down_limit
     here = input_at(dynamic, plate_V)
     input_up = max(0.0, here - input_at(dynamic, ends.up_V))
     input_down = max(0.0, input_at(dynamic, ends.down_V) - here)
@@ -230,7 +231,7 @@ def swing_limits(dynamic: DynamicLine, plate_V: float, onset_V: float) -> SwingL
             up_V=up_V,
             down_V=down_V,
             peak_V=min(up_V, down_V),
-            limited_by=ends.up_limit if up_V < down_V else ends.down_limit,
+            limited_by=limited_by,
             input_up_V=input_up,
             input_down_V=input_down,
             input_peak_V=min(input_up, input_down))
