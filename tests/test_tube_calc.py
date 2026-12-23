@@ -78,7 +78,7 @@ def test_values_on_a_20_kilohm_line():
         GridTangent(grid_V=-4.0, plate_V=460 / 3, slope_mA_per_V=0.1)]
     values = small_signal(line, 140.0)
     check(values is not None, "between the tangents")
-    check(near(values.grid_bias_V, -3.0) and (values.grid_V_first, values.grid_V_second) == (-2.0, -4.0), "Ec")
+    check(near(values.grid_bias_V, -3.0) and tuple(c.grid_V for c in values.curves) == (-2.0, -4.0), "Ec")
     check(near(values.plate_resistance_kohm, 10.0), "rp")
     check(near(values.transconductance_mA_per_V, 2.0), "gm")
     check(near(values.amplification_factor, 20.0), "mu")
@@ -195,8 +195,8 @@ def test_values_for_explanations():
     # the values the explanations and the interpolated tangent use
     values = small_signal(line, 140.0)
     check(near(values.slope_mA_per_V, 0.1) and near(values.fraction, 0.5) and near(values.plate_V, 140.0), "slope, t, Eb")
-    check(near(values.current_first_mA, 10.0) and near(values.current_second_mA, 6.0), "each curve's current at Eb")
-    check(near(values.plate_V_first, 380 / 3) and near(values.plate_V_second, 460 / 3) and near(values.ra_kohm, 20.0),
+    check(near(values.curves[0].current_mA, 10.0) and near(values.curves[1].current_mA, 6.0), "each curve's current at Eb")
+    check(near(values.curves[0].plate_V, 380 / 3) and near(values.curves[1].plate_V, 460 / 3) and near(values.ra_kohm, 20.0),
           "the crossings, and Ra")
     check(small_signal(flat, 140.0).ra_kohm is None, "no Ra for a constant current line")
     check(STR.operand(-3.0) == "(-3)" and STR.operand(2.5) == "2.5" and STR.operand(0.0) == "0", "negatives in brackets")

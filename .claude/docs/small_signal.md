@@ -40,7 +40,7 @@ t = (Eb - plate_V0) / (plate_V1 - plate_V0):
 - swing gain = (output1 - output0) / (input1 - input0): the large-signal gain over the swing between the two curves,
   from the two crossings alone (the slopes are not used). The output is the plate voltage from ground and the input
   the grid voltage, each plus Rk x I for an Rk the signal passes through (`SmallSignal.swing_rk_kohm`, and the line's
-  currents at the crossings); without one it is simply plate_V over grid_V (`STR.READOUT_INFO_SWING_GAIN_RK` says it
+  currents at the crossings, `CurveCrossing.line_current_mA`); without one it is simply plate_V over grid_V (`STR.READOUT_INFO_SWING_GAIN_RK` says it
   otherwise). The small-signal gain stays per volt of Ec, as the formula says; a big difference from the gain it is compared with
   points at a badly placed tangent or strongly curved characteristics. Which gain that is depends on the line the
   tangents are on (`SmallSignal.source`): the small-signal gain for the DC line's tangents, the loaded gain for the AC
@@ -55,9 +55,10 @@ there is only one Rk, and the operating point of such a line is where -Ec = Rk *
 (Zout, the gains assume a bypassed Rk).
 Next (open): the AC load line, and the unbypassed gain with Rk.
 
-Also kept in `SmallSignal`, for the explanations and the drawing: `plate_V` (the operating point), `plate_V_first/second`
-(the crossings), `fraction` (t), `slope_mA_per_V` (interpolated), `current_first_mA/second_mA` (each curve's current at
-Eb) and `ra_kohm` (None for a constant current line).
+Also kept in `SmallSignal`, for the explanations and the drawing: `plate_V` (the operating point), `curves` (the two
+`CurveCrossing`s, the higher grid voltage first: `grid_V`, the crossing's `plate_V`, the curve's `current_mA` at Eb and
+`line_current_mA` at the crossing), `fraction` (t), `slope_mA_per_V` (interpolated) and `ra_kohm` (None for a constant
+current line).
 
 Interpolated tangent (`OverlayRenderer._draw_interpolated_tangent`): a dashed line (`style.dashed_cosmetic_pen`, dash and gap equal: `style.EVEN_DASH`) in the tangents'
 blue through the operating point, with the interpolated slope, drawn like the placed tangents (same length, 8% of the

@@ -64,20 +64,22 @@ from ..core.tangent_line import LoadLineKind
 from .swing_limits import ac_current, signal_rk_kohm
 
 
+class CurveCrossing(NamedTuple):
+    """One of the two grid voltage curves the operating point is between, and where the load line crosses it."""
+    grid_V: float
+    plate_V: float  # where the load line crosses the curve
+    current_mA: float  # of the curve at the operating point's plate voltage (its tangent run out)
+    line_current_mA: float  # the load line's plate current at the crossing
+
+
 @dataclass(frozen=True)
 class SmallSignal:
     """The values at an operating point; None where they can't be calculated (a slope that is not positive)."""
 
-    # TODO would it be cleaner to have an array of 2 structs rather than all these _first, _second names?
     plate_V: float  # the operating point
-    grid_V_first: float  # the grid voltages of the two curves the point is between: the higher one first
-    grid_V_second: float
-    plate_V_first: float  # where the load line crosses those two curves
-    plate_V_second: float
+    curves: tuple[CurveCrossing, CurveCrossing]  # the two the point is between: the higher grid voltage first
     fraction: float  # how far the operating point is from the first crossing to the second (0..1)
     slope_mA_per_V: float  # of the plate curve at the operating point: the two tangents' slopes, interpolated
-    current_first_mA: float  # of each of the two curves at the operating point's plate voltage (its tangent run out)
-    current_second_mA: float
     ra_kohm: float | None  # None for a constant current load line
     grid_bias_V: float
     current_mA: float  # the load line's plate current at the operating point
@@ -91,8 +93,6 @@ class SmallSignal:
     graph_type: GraphType = GraphType.TRIODE  # (a pentode has no rp, mu or Zout)
     source: LoadLineKind = LoadLineKind.DC  # the load line whose grid tangents these values come from
     swing_rk_kohm: float = 0.0  # the cathode resistor the signal passes through (see swing_limits.signal_rk_kohm)
-    line_current_first_mA: float = 0.0  # the source line's plate current at the two crossings
-    line_current_second_mA: float = 0.0
 
 
 class TangentPair(NamedTuple):
@@ -131,6 +131,19 @@ def _source(line: LoadLine, plate_V: float) -> _Source | None:
     return None
 
 
+def _crossing(
+        tangent: GridTangent,
+        current_at: Callable[[float], float],  # the load line's plate current (mA) at a plate voltage
+        plate_V: float) -> CurveCrossing:  # the operating point
+    """The tangent's curve as the values at the operating point need it."""
+    line_current = current_at(tangent.plate_V)
+    return CurveCrossing(
+            grid_V=tangent.grid_V,
+            plate_V=tangent.plate_V,
+            current_mA=line_current + tangent.slope_mA_per_V * (plate_V - tangent.plate_V),
+            line_current_mA=line_current)
+
+
 def loaded_gain(values: SmallSignal, line: LoadLine) -> float | None:
     """The small-signal gain with the line's AC load (None without one, or where the values can't be calculated). With
     R = Ra || RL (RL alone for a constant current line) the plate sees R, and a bypassed (or no) cathode resistor
@@ -167,31 +180,25 @@ def small_signal(line: LoadLine, plate_V: float, graph_type: GraphType = GraphTy
     if pair is None:
         return None
 
-    # TODO eliminate temporaries if only used once
-    first, second = pair
+    first, second = (_crossing(tangent=tangent, current_at=source.current_at, plate_V=plate_V) for tangent in pair)
     t = (plate_V - first.plate_V) / (second.plate_V - first.plate_V)
     grid_bias = first.grid_V + t * (second.grid_V - first.grid_V)
-    slope = first.slope_mA_per_V + t * (second.slope_mA_per_V - first.slope_mA_per_V)
+    slope = pair.first.slope_mA_per_V + t * (pair.second.slope_mA_per_V - pair.first.slope_mA_per_V)
     grid_step = first.grid_V - second.grid_V  # (positive: the grid voltage falls along the load line)
-    current_first = source.current_at(first.plate_V) + first.slope_mA_per_V * (plate_V - first.plate_V)
-    current_second = source.current_at(second.plate_V) + second.slope_mA_per_V * (plate_V - second.plate_V)
     gm: float | None = None
     from_curves: float | None = None
     rk_signal = signal_rk_kohm(line)
-    line_current_first = source.current_at(first.plate_V)
-    line_current_second = source.current_at(second.plate_V)
     if grid_step:
-        gm = (current_first - current_second) / grid_step
+        gm = (first.current_mA - second.current_mA) / grid_step
         # The swing gain is the output (the plate voltage from ground: plate-to-cathode plus the voltage across an
         # unbypassed Rk) over the input (the grid voltage plus that same voltage), between the two crossings.
-        drop_second = rk_signal * line_current_second
-        drop_first = rk_signal * line_current_first
-        output_step = (second.plate_V + drop_second) - (first.plate_V + drop_first)
+        drop_second = rk_signal * second.line_current_mA
+        drop_first = rk_signal * first.line_current_mA
         input_step = (second.grid_V + drop_second) - (first.grid_V + drop_first)
         # RI#5: input_step is never zero: the grid voltage falls from the first crossing to the second (grid_rules),
         # and so does the line current (drop_second <= drop_first), so the step is below zero
         assert input_step < 0
-        from_curves = output_step / input_step
+        from_curves = ((second.plate_V + drop_second) - (first.plate_V + drop_first)) / input_step
 
     pentode = graph_type is GraphType.PENTODE
     rp: float | None = None
@@ -210,7 +217,6 @@ def small_signal(line: LoadLine, plate_V: float, graph_type: GraphType = GraphTy
         zout = parallel(rp, line.ra_kohm)
 
     current = line.current_at(plate_V)
-    rk = -grid_bias / current if grid_bias < 0 < current else None
     gain: float | None = None
     if pentode:
         if gm is not None and not line.is_constant_current():
@@ -220,18 +226,13 @@ def small_signal(line: LoadLine, plate_V: float, graph_type: GraphType = GraphTy
 
     return SmallSignal(
             plate_V=plate_V,
-            grid_V_first=first.grid_V,
-            grid_V_second=second.grid_V,
-            plate_V_first=first.plate_V,
-            plate_V_second=second.plate_V,
+            curves=(first, second),
             fraction=t,
             slope_mA_per_V=slope,
-            current_first_mA=current_first,
-            current_second_mA=current_second,
             ra_kohm=None if line.is_constant_current() else line.ra_kohm,
             grid_bias_V=grid_bias,
             current_mA=current,
-            cathode_resistance_kohm=rk,
+            cathode_resistance_kohm=-grid_bias / current if grid_bias < 0 < current else None,
             plate_resistance_kohm=rp,
             transconductance_mA_per_V=gm,
             amplification_factor=mu,
@@ -240,6 +241,4 @@ def small_signal(line: LoadLine, plate_V: float, graph_type: GraphType = GraphTy
             swing_gain=from_curves,
             graph_type=graph_type,
             source=source.kind,
-            swing_rk_kohm=rk_signal,
-            line_current_first_mA=line_current_first,
-            line_current_second_mA=line_current_second)
+            swing_rk_kohm=rk_signal)

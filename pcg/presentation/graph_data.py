@@ -151,7 +151,7 @@ def _value_rows(values: SmallSignal, with_rk: bool = True) -> Rows:
         mu_rows = [(STR.READOUT_mu, _optional(values.amplification_factor, STR.significant))]
         zout_rows = [(STR.READOUT_Zout, _optional(values.output_impedance_kohm, _kilohms))]
 
-    between = STR.curves_between(first_grid_V=values.grid_V_first, second_grid_V=values.grid_V_second)
+    between = STR.curves_between(first_grid_V=values.curves[0].grid_V, second_grid_V=values.curves[1].grid_V)
     return [(STR.READOUT_INTERPOLATED, between),
             (STR.READOUT_Ec, STR.scaled(values.grid_bias_V, STR.UNIT_VOLT)),
             *rk_rows,
@@ -443,13 +443,14 @@ def _small_signal_info(values: SmallSignal) -> Info:
     rp, gm = values.plate_resistance_kohm, values.transconductance_mA_per_V
     mu, zout = values.amplification_factor, values.output_impedance_kohm
     gain, swing = values.small_signal_gain, values.swing_gain
+    first, second = values.curves
     ec_numbers = STR.READOUT_INFO_Ec_NUMBERS.format(
             eb=sig(values.plate_V),
-            eb_first=sig(values.plate_V_first),
-            eb_second=sig(values.plate_V_second),
-            ec_first=sig(values.grid_V_first),
-            ec_first_after=after(values.grid_V_first),
-            ec_second=sig(values.grid_V_second),
+            eb_first=sig(first.plate_V),
+            eb_second=sig(second.plate_V),
+            ec_first=sig(first.grid_V),
+            ec_first_after=after(first.grid_V),
+            ec_second=sig(second.grid_V),
             t=sig(values.fraction),
             ec=STR.both_units(values.grid_bias_V, STR.UNIT_VOLT))
     rk = values.cathode_resistance_kohm
@@ -469,10 +470,10 @@ def _small_signal_info(values: SmallSignal) -> Info:
     gm_numbers = None
     if gm is not None:
         gm_numbers = STR.READOUT_INFO_gm_NUMBERS.format(
-                i_first=sig(values.current_first_mA),
-                i_second_after=after(values.current_second_mA),
-                ec_first=sig(values.grid_V_first),
-                ec_second_after=after(values.grid_V_second),
+                i_first=sig(first.current_mA),
+                i_second_after=after(second.current_mA),
+                ec_first=sig(first.grid_V),
+                ec_second_after=after(second.grid_V),
                 gm=STR.both_units(gm, STR.UNIT_mA_PER_V))
 
     mu_numbers = None
@@ -511,20 +512,20 @@ def _small_signal_info(values: SmallSignal) -> Info:
         swing_info = STR.READOUT_INFO_SWING_GAIN_AC if values.source is LoadLineKind.AC else STR.READOUT_INFO_SWING_GAIN
     swing_numbers = None
     if swing is not None and rk_signal > 0.0:
-        drop_first = rk_signal * values.line_current_first_mA
-        drop_second = rk_signal * values.line_current_second_mA
+        drop_first = rk_signal * first.line_current_mA
+        drop_second = rk_signal * second.line_current_mA
         swing_numbers = STR.READOUT_INFO_SWING_GAIN_RK_NUMBERS.format(
-                out_second=sig(values.plate_V_second + drop_second),
-                out_first=after(values.plate_V_first + drop_first),
-                in_second=sig(values.grid_V_second + drop_second),
-                in_first=after(values.grid_V_first + drop_first),
+                out_second=sig(second.plate_V + drop_second),
+                out_first=after(first.plate_V + drop_first),
+                in_second=sig(second.grid_V + drop_second),
+                in_first=after(first.grid_V + drop_first),
                 gain=STR.gain(swing))
     elif swing is not None:
         swing_numbers = STR.READOUT_INFO_SWING_GAIN_NUMBERS.format(
-                eb_first=sig(values.plate_V_first),
-                eb_second=sig(values.plate_V_second),
-                ec_second=sig(values.grid_V_second),
-                ec_first_after=after(values.grid_V_first),
+                eb_first=sig(first.plate_V),
+                eb_second=sig(second.plate_V),
+                ec_second=sig(second.grid_V),
+                ec_first_after=after(first.grid_V),
                 gain=STR.gain(swing))
 
     constant = values.ra_kohm is None
