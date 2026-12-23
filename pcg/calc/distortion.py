@@ -57,7 +57,7 @@ class Transfer:
     degree: int
 
 
-class Component(NamedTuple):
+class OutputHarmonic(NamedTuple):
     """One harmonic of the output: the sine and cosine parts of its wave, in volts.
 
     With theta the angle of the sine wave at the input (input = A * sin(theta)), harmonic k of the output is
@@ -169,7 +169,7 @@ def _transfer(dynamic: DynamicLine, plate_V: float) -> Transfer | None:
     return Transfer(coefficients=tuple(coefficients), degree=degree)
 
 
-def _components(curve: Transfer, input_peak_V: float) -> list[Component]:
+def _output_harmonics(curve: Transfer, input_peak_V: float) -> list[OutputHarmonic]:
     """The parts of the output's harmonics 1 to the degree for a sine wave of this input peak.
 
     The input x = A * sin(theta) is put through the polynomial at SAMPLES equally spaced angles of one period, and each
@@ -189,7 +189,7 @@ def _components(curve: Transfer, input_peak_V: float) -> list[Component]:
     for order in range(1, curve.degree + 1):
         sine = 2.0 / SAMPLES * sum(y * math.sin(order * a) for y, a in zip(outputs, angles))
         cosine = 2.0 / SAMPLES * sum(y * math.cos(order * a) for y, a in zip(outputs, angles))
-        parts.append(Component(sine=sine, cosine=cosine))
+        parts.append(OutputHarmonic(sine=sine, cosine=cosine))
 
     return parts
 
@@ -197,7 +197,7 @@ def _components(curve: Transfer, input_peak_V: float) -> list[Component]:
 def _fundamental_V(curve: Transfer, input_peak_V: float) -> float:
     """The peak of the output's fundamental (harmonic 1) for a sine wave at the input of this peak. It names the
     function of the input peak that `_input_peak_for_output` searches."""
-    return _components(curve, input_peak_V)[0].peak
+    return _output_harmonics(curve, input_peak_V)[0].peak
 
 
 def _analyze(curve: Transfer, input_peak_V: float) -> Distortion | None:
@@ -206,7 +206,7 @@ def _analyze(curve: Transfer, input_peak_V: float) -> Distortion | None:
     The gain is the sine part of the fundamental over the input peak, so it keeps its sign (minus: the stage inverts).
     Each harmonic's figure is its peak over the fundamental's peak, and the total harmonic distortion (THD) is the
     square root of the sum of the squares of those figures."""
-    parts = _components(curve, input_peak_V)
+    parts = _output_harmonics(curve, input_peak_V)
     first = parts[0].peak
     if input_peak_V <= 0 or first <= 0:
         return None
