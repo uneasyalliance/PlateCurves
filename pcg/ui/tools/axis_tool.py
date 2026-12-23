@@ -153,8 +153,8 @@ class GuideItems:
 
     def clear(self) -> None:
         """Remove all the markers and lines."""
-        for item in list(self._items):  # (a copy: drop() changes the list)
-            self.drop(item)
+        while self._items:
+            self.drop(self._items[-1])
 
 
 class DefineAxesTool:
