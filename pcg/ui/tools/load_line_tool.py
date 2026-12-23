@@ -38,7 +38,7 @@ from typing import TYPE_CHECKING, NamedTuple
 from ... import strings as STR
 from ...core import grid_rules, operating_params
 from ...core.aliases import DataPoint, Segment, ViewportPoint
-from ...core.ac_load import AcLoad
+from ...core.ac_load import AcLoadLine
 from ..dialogs import NumberField, OneOfField, ask_numbers, ask_numbers_or_extra, ask_one_of, show_notice
 from ...core.geometry import point_segment_distance, segment_fraction
 from ...core.load_line_model import LoadLine
@@ -527,7 +527,7 @@ class LoadLineTool:
         if answer is None:
             return
 
-        line.ac_load = AcLoad(
+        line.ac_load = AcLoadLine(
                 rl_kohm=None if answer.toggled else answer.numbers[0],
                 rk_bypassed=not answer.used_extra)
         rac = line.ac_rac_kohm()
@@ -546,7 +546,7 @@ class LoadLineTool:
     def ac_tangents(self) -> bool:
         """True if the AC load line has grid voltage tangents."""
         line = self._line()
-        return line is not None and line.ac_load is not None and bool(line.ac_load.grid_tangents)
+        return line is not None and line.ac_load is not None and bool(line.ac_load.tangents.points)
 
     def remove_grid_tangents(self, kind: LoadLineKind = LoadLineKind.DC) -> None:
         """Remove every grid tangent of the DC (or the AC) load line."""

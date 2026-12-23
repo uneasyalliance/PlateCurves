@@ -27,7 +27,8 @@ from qt_stubs import FakeImage  # noqa: F401  (loads the Qt stubs the presentati
 from pcg import strings as STR
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.document import Document
-from pcg.core.load_line_model import GridTangent, LoadLine
+from pcg.core.grid_tangent import GridTangent
+from pcg.core.load_line_model import LoadLine
 from pcg.core.signal_level import LevelKind, LevelSide, SignalLevel
 from pcg.presentation.graph_data import (
     LimitWarning,
@@ -47,7 +48,7 @@ def document(grids, plate_V, level=None, onset=None):
     """An ideal triode on a 20 k line from 300 V (13.33 V of plate voltage per volt of grid), tangents at these grid
     voltages, the operating point at `plate_V`."""
     line = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
-    line.grid_tangents = [GridTangent(grid_V=g, plate_V=(300 - 40 * g) / 3, slope_mA_per_V=0.1) for g in grids]
+    line.tangents.points = [GridTangent(grid_V=g, plate_V=(300 - 40 * g) / 3, slope_mA_per_V=0.1) for g in grids]
     line.operating_point_plate_V = plate_V
     return Document(axes=cal, load_line=line, distortion_level=level, grid_current_V=onset)
 

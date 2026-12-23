@@ -23,7 +23,7 @@
 The marking tool, the rules and the drawing work on a `TangentLine` and never ask which kind it is: each kind answers
 the same questions (its tangents, where the line is, its current at a plate voltage) in its own way. A `TangentLine` is
 a thin object made from the load line for the moment it is needed (`tangent_lines(line)`); the data stays in the
-`LoadLine` (the DC tangents and flags) and in its `AcLoad` (the AC ones)."""
+`TangentSet` of the `LoadLine` (DC) or of its `AcLoadLine` (AC)."""
 from __future__ import annotations
 
 import math
@@ -34,6 +34,7 @@ from .aliases import DataPoint, Segment
 from .axis_calibration import AxisCalibration
 from .grid_tangent import GridTangent
 from .load_line_model import LoadLine
+from .tangent_set import TangentSet
 
 
 class LoadLineKind(Enum):
@@ -85,27 +86,37 @@ def _fraction_volts(part: Segment[DataPoint] | None, fraction: float) -> float |
     return v1 + fraction * (v2 - v1)
 
 
-class DcTangentLine:
-    """The DC load line's tangents."""
-    kind = LoadLineKind.DC
+class _OwnTangents:
+    """What the two kinds do in the same way with their line's tangent set."""
 
     def __init__(self, line: LoadLine) -> None:
         self._line = line
 
+    def _set(self) -> TangentSet:
+        raise NotImplementedError
+
     def tangents(self) -> list[GridTangent]:
-        return self._line.grid_tangents
+        return self._set().points
 
     def set_tangents(self, tangents: list[GridTangent]) -> None:
-        self._line.grid_tangents = tangents
+        self._set().points = tangents
 
     def tangents_visible(self) -> bool:
-        return self._line.grid_tangents_visible
+        return self._set().visible
 
     def labels_visible(self) -> bool:
-        return self._line.grid_labels_visible
+        return self._set().labels_visible
 
     def set_labels_visible(self, visible: bool) -> None:
-        self._line.grid_labels_visible = visible
+        self._set().labels_visible = visible
+
+
+class DcTangentLine(_OwnTangents):
+    """The DC load line's tangents."""
+    kind = LoadLineKind.DC
+
+    def _set(self) -> TangentSet:
+        return self._line.tangents
 
     def line_visible(self) -> bool:
         return self._line.line_visible
@@ -126,33 +137,17 @@ class DcTangentLine:
         return self._line.operating_V()
 
 
-class AcTangentLine:
+class AcTangentLine(_OwnTangents):
     """The AC load line's tangents (the line must have an AC load: `tangent_lines` makes one only then)."""
     kind = LoadLineKind.AC
 
     def __init__(self, line: LoadLine) -> None:
         assert line.ac_load is not None
-        self._line = line
+        super().__init__(line)
 
-    def tangents(self) -> list[GridTangent]:
+    def _set(self) -> TangentSet:
         assert self._line.ac_load is not None
-        return self._line.ac_load.grid_tangents
-
-    def set_tangents(self, tangents: list[GridTangent]) -> None:
-        assert self._line.ac_load is not None
-        self._line.ac_load.grid_tangents = tangents
-
-    def tangents_visible(self) -> bool:
-        assert self._line.ac_load is not None
-        return self._line.ac_load.grid_tangents_visible
-
-    def labels_visible(self) -> bool:
-        assert self._line.ac_load is not None
-        return self._line.ac_load.grid_labels_visible
-
-    def set_labels_visible(self, visible: bool) -> None:
-        assert self._line.ac_load is not None
-        self._line.ac_load.grid_labels_visible = visible
+        return self._line.ac_load.tangents
 
     def line_visible(self) -> bool:
         assert self._line.ac_load is not None

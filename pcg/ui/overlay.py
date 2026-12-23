@@ -244,7 +244,7 @@ class OverlayRenderer:
 
         line = doc.load_line
         if line is not None:
-            labels = grid_labels_forced or line.grid_labels_visible
+            labels = grid_labels_forced or line.tangents.labels_visible
             dc_shown = hidden_line is not LoadLineKind.DC
             if dc_shown:
                 self._draw_dc_load_line(line=load_line_forced or line.line_visible,

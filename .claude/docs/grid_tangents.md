@@ -8,10 +8,10 @@ depend on the axes). The right-click entries stay; choosing one shows a notice (
 starts nothing. Remove the grid voltage tangents first (Load Line menu).
 
 ## Data and rules
-- `LoadLine.grid_tangents: list[GridTangent]` (`grid_V`, `plate_V`, `slope_mA_per_V`: all three required and finite;
+- `TangentSet` (`pcg/core/tangent_set.py`) holds the tangents of one line: `LoadLine.tangents` (DC) and `AcLoadLine.tangents` (AC). `points: list[GridTangent]` (`grid_V`, `plate_V`, `slope_mA_per_V`: all three required and finite;
   the slope of the plate curve at that point of the load line, in data units; the current is computed from the line,
-  never stored) ordered by increasing plate voltage, and `grid_labels_visible` (default True; a saved value is respected, an absent one means True). Saved in `load_line` as
-  `grid_tangents` only when there are points and `grid_labels_visible` only when false. They are valid for that line only, so they go with
+  never stored) ordered by increasing plate voltage, with `visible` and `labels_visible` (default True; a saved value is respected, an absent one means True). Saved in `load_line` as
+  `grid_tangents` only when there are points, `grid_tangents_visible` and `grid_labels_visible` only when false. They are valid for that line only, so they go with
   it (no warning). Validation: every point on the line (`spans`), plate voltages strictly increase, grid voltages
   strictly decrease are the rules marking and adding keep. A file is refused when the plate voltages do not increase or a tangent is off the line (`grid_rules.plate_order_problem`); grid voltages out of order are accepted (a user edit may have saved them, see "Editing a grid voltage"). The minimum spacing on the screen is not checked when reading a file.
 - Rule (`grid_rules`, Qt-free): going right along a load line the grid voltage falls, so grid voltages strictly decrease
@@ -184,7 +184,7 @@ ones; the tool does not branch on the kind of line.
   `labels_visible` and their setters, `line_visible`, `current_at`, `spans`, `visible_part`, `volts_at_fraction`,
   `operating_V`) with `DcTangentLine` and `AcTangentLine`, thin objects made from the
   `LoadLine` by `tangent_lines(line)` (the DC one, plus the AC one when there is an AC load and an operating point). The
-  data stays in `LoadLine` (DC) and `AcLoad` (`grid_tangents`, `grid_tangents_visible`, `grid_labels_visible`; saved with
+  data stays in the `TangentSet` of `LoadLine` (DC) and of `AcLoadLine` (`points`, `visible`, `labels_visible`; saved with
   the AC line, see `.claude/docs/file_formats.md`). `GridTool` works on `GridTool.target`, `GridTangent` lives in
   `core/grid_tangent.py`. AC `spans(v)`: `v >= 0` and the AC current at `v` is not negative.
 - Same rules (increasing plate voltage, decreasing grid voltage, `GRID_MIN_SPACING`, Done with at least one), the same
@@ -195,7 +195,7 @@ ones; the tool does not branch on the kind of line.
   labels; marking on the DC line hides the AC line, its tangents and labels (`GridTool.hidden_kind()` ->
   `Mode.grid_hidden_line()` -> `redraw(hidden_line=)`); the operating dot stays.
 - Sticky: when AC tangents are first defined (none before the session, some after; marking or adding) the DC
-  `grid_tangents_visible` and `interpolated_tangent_visible` are switched off. The visibility popup shows them again.
+  set's `visible` and the line's `interpolated_tangent_visible` are switched off. The visibility popup shows them again.
 - Locks: AC tangents also lock the axis points (`core/activity.py`), and "Set AC Load Line" (editing RL / Rk bypass) does
   nothing while they exist. Removing the AC load line takes its tangents with it.
 - Locks: while an AC load line exists on a DC line with a cathode resistor, the DC tangents can't be changed at all
@@ -212,7 +212,7 @@ ones; the tool does not branch on the kind of line.
 - If the grid voltages are then not in order (`grid_rules.grid_order_problem`: they must decrease as the plate voltages
   increase) a warning is asked (`STR.GRID_UNORDERED`, the one text also used by the save warning and the idle hint; it names the line or lines that are out of order, `{lines}` = "DC load line", "AC load line" or `GRID_LINES_BOTH`, and says that calculations from that line's tangents can't be done; buttons "Keep it" and "Edit again", which reopens the popup with
   what was entered). Kept, the tangents stay out of order until the user edits again or removes them.
-- Everything that calculates from the DC tangents checks `grid_tangents_ordered` (`LoadLine`, `AcLoad`; `grid_rules.grid_ordered`) and takes `calculable_tangents()` (none
+- Everything that calculates from the DC tangents checks `TangentSet.ordered()` (`grid_rules.grid_ordered`) and takes `TangentSet.calculable()` (none
   when they are out of order), and treats out-of-order tangents as
   unusable: `tube_calc.small_signal` (so no readout values and no interpolated tangent, unless the AC line has usable tangents:
   they are used then), `operating_params` (`may_be_defined`,

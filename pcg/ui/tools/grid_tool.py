@@ -248,8 +248,8 @@ class GridTanSession(ABC):
         if line is None or self.target.kind is not LoadLineKind.AC:
             return
 
-        if was_empty and self.target.tangents() and line.grid_tangents:
-            line.grid_tangents_visible = False
+        if was_empty and self.target.tangents() and line.tangents.points:
+            line.tangents.visible = False
             line.interpolated_tangent_visible = False
 
 

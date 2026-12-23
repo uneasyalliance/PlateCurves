@@ -32,7 +32,7 @@ cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, 
 
 # a line with a cathode resistor: Rk in the Load Line group, and no calculated Rk row (there is only one Rk)
 from pcg.presentation.graph_data import readout_info
-from pcg.core.load_line_model import GridTangent
+from pcg.core.grid_tangent import GridTangent
 
 
 ####################################################################################################
@@ -89,7 +89,7 @@ def test_readout_groups():
     check(graph_data_groups(Document(axes=cal, load_line=with_rk)) == [(STR.READOUT_HEADING_DC_LOAD_LINE, [
             (STR.READOUT_Ra, STR.kilohms(2)), (STR.READOUT_Rk, STR.kilohms(0.05)), (STR.READOUT_B_PLUS, STR.volts(300))])],
           "Rk after Ra; no tangents, no operating point")
-    with_rk.grid_tangents = list(grid_points)
+    with_rk.tangents.points = list(grid_points)
     rk_doc = Document(axes=cal, load_line=with_rk)
     rk_groups = dict(graph_data_groups(rk_doc))
     check(STR.READOUT_HEADING_OPERATING in rk_groups, "the operating point is calculated from the tangents")
@@ -99,7 +99,7 @@ def test_readout_groups():
     rk_info = readout_info(rk_doc)
     check(rk_info[STR.READOUT_Rk] == STR.READOUT_INFO_Rk_LINE and "(Ra + Rk)" in rk_info[STR.READOUT_Ib], "info")
     plain_line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
-    plain_line.grid_tangents = list(grid_points)
+    plain_line.tangents.points = list(grid_points)
     plain_line.operating_point_plate_V = 150.0
     plain_groups = dict(graph_data_groups(Document(axes=cal, load_line=plain_line)))
     check(STR.READOUT_Rk in [name for name, _ in plain_groups[STR.READOUT_HEADING_SMALL_SIGNAL]],

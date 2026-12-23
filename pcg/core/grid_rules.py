@@ -32,7 +32,8 @@ from typing import TYPE_CHECKING, NamedTuple
 from .. import strings as STR
 
 if TYPE_CHECKING:  # (load_line_model imports operating_params, which imports this module)
-    from .load_line_model import GridTangent, LoadLine
+    from .grid_tangent import GridTangent
+    from .load_line_model import LoadLine
 
 MIN_TANGENTS = 2  # fewest grid voltage tangents that calculations can use (to interpolate between two)
 SAME_PLACE_TOLERANCE = 1e-9  # plate voltages this close (relative to the larger of them and 1 V) are the same place
@@ -134,7 +135,7 @@ def grid_order_problem(points: Sequence[GridTangent]) -> str | None:
 
 def grid_ordered(points: Sequence[GridTangent]) -> bool:
     """True if the grid voltages decrease as the plate voltages increase (what the calculations need). The points are
-    by increasing plate voltage, as every list of grid tangents is (`LoadLine.grid_tangents`)."""
+    by increasing plate voltage, as every list of grid tangents is (`TangentSet.points`)."""
     return grid_order_problem(points) is None
 
 
@@ -150,8 +151,8 @@ def unordered_lines(line: LoadLine | None) -> str | None:
     if line is None:
         return None
 
-    dc = not line.grid_tangents_ordered()
-    ac = line.ac_load is not None and not line.ac_load.grid_tangents_ordered()
+    dc = not line.tangents.ordered()
+    ac = line.ac_load is not None and not line.ac_load.tangents.ordered()
     if dc and ac:
         return STR.GRID_LINES_BOTH
 
@@ -188,5 +189,5 @@ def misplaced(points: Sequence[GridTangent], operating_V: float | None) -> bool:
 
 def operating_misplaced(line: LoadLine) -> bool:
     """`misplaced` for the DC load line's tangents and operating point."""
-    return misplaced(points=line.grid_tangents, operating_V=line.operating_V())
+    return misplaced(points=line.tangents.points, operating_V=line.operating_V())
 

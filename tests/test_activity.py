@@ -26,7 +26,8 @@ from pcg import strings as STR
 from pcg.core.activity import Activity, AllowedOperations, allowed_operations
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.document import Document
-from pcg.core.load_line_model import GridTangent, LoadLine
+from pcg.core.grid_tangent import GridTangent
+from pcg.core.load_line_model import LoadLine
 
 check = Checks()
 cal = AC(origin_x_px=10, origin_y_px=70, angle_deg=0, x_len_px=80, y_len_px=65, x0_V=0, y0_mA=0, x1_V=400, y1_mA=100)
@@ -48,7 +49,7 @@ NOTHING = AllowedOperations(
 def test_allowed_operations():
     line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
     gridded = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
-    gridded.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.25)]
+    gridded.tangents.points = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.25)]
 
     # no file open: nothing (opening is not among these operations)
     check(allowed(image_open=False) == NOTHING, "no file")

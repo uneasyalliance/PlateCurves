@@ -37,7 +37,8 @@ from pcg.calc.gauge_geometry import StepKind
 import pcg.ui.tools.grid_tool as gt
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.document import Document
-from pcg.core.load_line_model import GridTangent, LoadLine
+from pcg.core.grid_tangent import GridTangent
+from pcg.core.load_line_model import LoadLine
 from pcg.core.mode_id import ModeId
 from pcg.core.tangent_line import LoadLineKind
 from pcg.core.tangent_line import DcTangentLine
@@ -93,8 +94,8 @@ TOO_NEAR = volts_for(gt.GRID_MIN_SPACING / 2)  # (nearer than the least spacing)
 
 def make(points=(), labels_shown=True, operating=None):
     line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
-    line.grid_tangents = [GridTangent(grid_V=g, plate_V=v, slope_mA_per_V=0.25) for g, v in points]
-    line.grid_labels_visible = labels_shown
+    line.tangents.points = [GridTangent(grid_V=g, plate_V=v, slope_mA_per_V=0.25) for g, v in points]
+    line.tangents.labels_visible = labels_shown
     line.operating_point_plate_V = operating
     h = types.SimpleNamespace(doc=Document(axes=cal, load_line=line), image=FakeImage(450, 450), status=[], log=[])
     h.image_item = Rect(0)
@@ -170,11 +171,11 @@ def marked_three(popups):
 
 
 def base_points_center(h, index):
-    return h.doc.load_line.grid_tangents[index].plate_V
+    return h.doc.load_line.tangents.points[index].plate_V
 
 
 def grid(h):
-    return [(p.grid_V, round(p.plate_V, 3)) for p in h.doc.load_line.grid_tangents]
+    return [(p.grid_V, round(p.plate_V, 3)) for p in h.doc.load_line.tangents.points]
 
 
 def centers(h):
@@ -215,7 +216,7 @@ def test_starting_and_clicking():
               "idle menu state")
         h.mode._mark_grid_tangents()
         check(kind_of(tool) is gt.MarkingSession and tool.active, "marking")
-        check(h.doc.load_line.grid_tangents == [], "the session starts empty")
+        check(h.doc.load_line.tangents.points == [], "the session starts empty")
         check(("picking", True, True) in h.log and h.panels[0].shown and h.panels[0].count == 0, "cross-hair and panel")
         check(h.panels[0].setup is gt.MarkingSession.panel_setup and not h.status, "the instructions are the panel, not the status line")
         check(not any(e[0] == "zoom" for e in h.log if isinstance(e, tuple)), "the view is not zoomed")
@@ -275,7 +276,7 @@ def test_done_by_the_popup_button():
         click(h, 280.0)
         check(grid(h)[-1] == (-5.0, 280.0) and tool.session is None and not tool.active, "done by the popup")
         check(h.committed[-1] == STR.GRID_MSG_MARKED.format(count=4), h.committed)
-        check(h.doc.load_line.grid_labels_visible is True, "the labels setting is left alone when marking ends")
+        check(h.doc.load_line.tangents.labels_visible is True, "the labels setting is left alone when marking ends")
         check(not h.panels[0].shown and h.log.count("fit") == 1, "panel gone, the view zooms back to the whole image")
         check(("picking", False, False) in h.log, "pointer back")
         check(h.doc.modified and not h.mode.menu_state().busy, "modified, menus back")
@@ -428,7 +429,7 @@ def test_moving_a_point():
         check(grid(h) == [(0.0, 100.0), (-2.0, 170.0), (-4.0, 200.0)], f"moved {grid(h)}")
         check(h.committed == [STR.GRID_MSG_ADJUSTED] and tool.session is None, "move finished")
         check(h.log.count("fit") == 1, "zooms back to fit")
-        check(0.0 < abs(h.doc.load_line.grid_tangents[1].slope_mA_per_V - 0.25) < 0.01, "the slope is the turned one")
+        check(0.0 < abs(h.doc.load_line.tangents.points[1].slope_mA_per_V - 0.25) < 0.01, "the slope is the turned one")
         check(h.mode.handle_escape() is False, "nothing left to cancel")
 
         h = make(points=base)
@@ -461,7 +462,7 @@ def test_removing_points():
         check(len(grid(h)) == 2, "a tangent equal to one of the line but not that one is not found: nothing removed")
         stale = tan(h.mode._grid_tool, 0)
         h.mode._grid_tool.remove_point(tan(h.mode._grid_tool, 0))
-        check(h.doc.load_line.grid_labels_visible is True, "labels flag stays while points remain")
+        check(h.doc.load_line.tangents.labels_visible is True, "labels flag stays while points remain")
         committed = len(h.committed)
         h.mode._grid_tool.remove_point(stale)
         h.mode._grid_tool.edit_voltage(stale)
@@ -469,7 +470,7 @@ def test_removing_points():
         check(len(grid(h)) == 1 and len(h.committed) == committed and h.mode._grid_tool.session is None,
               "a hit that is out of date finds nothing: no command acts on it")
         h.mode._grid_tool.remove_point(tan(h.mode._grid_tool, 0))
-        check(grid(h) == [] and h.doc.load_line.grid_labels_visible is True, "none left: back to the default (shown)")
+        check(grid(h) == [] and h.doc.load_line.tangents.labels_visible is True, "none left: back to the default (shown)")
 
 
 def test_accepting_a_move_is_checked():
@@ -747,12 +748,12 @@ def test_ticks_and_the_operating_point():
         check(not lines.lines_at(ViewportPoint(*at(200.0))) and lines.near_operating_point(ViewportPoint(*at(150.0))), "a hidden line: not near")
         line.operating_point_visible = False
         check(not lines.near_operating_point(ViewportPoint(*at(150.0))), "a hidden dot: not near")
-        line.grid_tangents_visible = False
+        line.tangents.visible = False
         check(tool.nearest_point(ViewportPoint(*at(104.0))) is None, "hidden tangents: not hit")
         tool.session = gt.MarkingSession(tool=tool, target=DcTangentLine(line), saved=gt.SavedGrid(tangents=[], labels_shown=True))
         check(hit_index(tool.nearest_point(ViewportPoint(*at(104.0)))) == 0, "while tangents are marked they show, and can be hit")
         tool.session = None
-        line.line_visible = line.operating_point_visible = line.grid_tangents_visible = True
+        line.line_visible = line.operating_point_visible = line.tangents.visible = True
         h.doc.load_line = None
         check(tool.nearest_point(ViewportPoint(*at(150.0))) is None, "no load line")
 
@@ -801,7 +802,7 @@ def test_adding_a_point():
                     below=STR.volts(-2.0)) and popups.probes[-1][-1.0] is None,
                     f"range {popups.probes[-1]}")
             check(tool.session is None and tool.gauge() is None and not h.panels[0].shown, "back to idle, panel gone")
-            added = h.doc.load_line.grid_tangents[1]
+            added = h.doc.load_line.tangents.points[1]
             check(added.slope_mA_per_V != 0.25, "the added tangent has its own slope")
 
             popups.answers[:] = [None]
@@ -878,7 +879,7 @@ def test_turning_the_gauge():
         tool._rotate(20.0)
         adjusted = tool.gauge().theta
         click(h, 200.0)
-        stored = h.doc.load_line.grid_tangents[1].slope_mA_per_V
+        stored = h.doc.load_line.tangents.points[1].slope_mA_per_V
         check(abs(stored - gg.slope_of(cal, adjusted)) < 1e-9, f"the slope is stored: {stored}")
         check(abs(gg.theta_of(cal, stored) - adjusted) < 1e-6, "and gives the angle back")
         hover(h, 250.0)
@@ -926,7 +927,7 @@ def test_moving_a_crossing():
 
         # moving a crossing: it starts at its tangent, and has to be turned again
         h = make(points=base)
-        h.doc.load_line.grid_tangents[1] = replace(h.doc.load_line.grid_tangents[1], slope_mA_per_V=0.4)
+        h.doc.load_line.tangents.points[1] = replace(h.doc.load_line.tangents.points[1], slope_mA_per_V=0.4)
         tool = h.mode._grid_tool
         tool.start_adjust(tan(tool, 1))
         check(abs(tool.gauge().theta - gg.theta_of(cal, 0.4)) < 1e-9, "the gauge starts at the stored tangent")
@@ -934,13 +935,13 @@ def test_moving_a_crossing():
         click_raw(h, 170.0)
         check(popups.warnings[-1][1] == STR.GRID_WARN_NOT_TURNED and kind_of(tool) is gt.AdjustingSession,
               "moving without turning: warned, and Keep adjusting changes nothing")
-        check(h.doc.load_line.grid_tangents[1].plate_V == 150.0 and h.doc.load_line.grid_tangents[1].slope_mA_per_V == 0.4,
+        check(h.doc.load_line.tangents.points[1].plate_V == 150.0 and h.doc.load_line.tangents.points[1].slope_mA_per_V == 0.4,
               "and nothing changed")
         tool._rotate(5.0)
         shown = len(popups.warnings)
         click_raw(h, 160.0)
         check(len(popups.warnings) == shown, "turned: no warning")
-        moved = h.doc.load_line.grid_tangents[1]
+        moved = h.doc.load_line.tangents.points[1]
         expected = gg.slope_of(cal, gg.theta_of(cal, 0.4) - 5.0)
         check(abs(moved.slope_mA_per_V - expected) < 1e-9 and abs(moved.plate_V - 160.0) < 1e-9, "turned: the new tangent")
         tool.start_adjust(tan(tool, 0))
@@ -963,7 +964,7 @@ def test_accept_anyway():
         click_raw(h, 150.0)
         check(len(popups.warnings) == shown + 1 and len(grid(h)) == 1, "Accept anyway stores the point")
         perpendicular = gg.slope_of(cal, gg.perpendicular(line_dir))
-        check(abs(h.doc.load_line.grid_tangents[0].slope_mA_per_V - perpendicular) < 1e-9, "at right angles to the load line")
+        check(abs(h.doc.load_line.tangents.points[0].slope_mA_per_V - perpendicular) < 1e-9, "at right angles to the load line")
         check(not tool.session.moved and not tool.session.adjusted, "the next crossing starts unmoved and unturned again")
 
         # neither moved nor turned: the question says so; Keep adjusting is the answer that leaves the session as it was
@@ -1062,7 +1063,7 @@ def test_esc_steps_back():
         turned = tool.current_theta()
         h.status.clear()
         check(h.mode.handle_escape() is True and not tool._touched() and len(grid(h)) == 2, "Esc 1: the adjusted gauge is reset")
-        last_slope = h.doc.load_line.grid_tangents[-1].slope_mA_per_V
+        last_slope = h.doc.load_line.tangents.points[-1].slope_mA_per_V
         check(h.status[-1] == STR.GRID_MSG_GAUGE_RESET and abs(tool.current_theta() - gg.theta_of(cal, last_slope)) < 1e-6,
               "back at the angle of the last point")
         check(tool.session.center == tool.session.next_center(), "and at the guess")

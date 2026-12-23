@@ -68,7 +68,7 @@ from pcg.core.data_paths import HELP_PATH  # noqa: E402
 from pcg.core.axis_calibration import AXIS_POINT_NAMES, AxisPoint  # noqa: E402
 from pcg.core.electrical_limits import CURRENT, POWER, VOLTAGE  # noqa: E402
 from pcg.core.display import Background, LabeledElementVisibility  # noqa: E402
-from pcg.core.load_line_model import GridTangent  # noqa: E402
+from pcg.core.grid_tangent import GridTangent  # noqa: E402
 from pcg.presentation.graph_data import Group  # noqa: E402
 from pcg.ui.side_panel import WARNED_STYLE  # noqa: E402
 from pcg.ui.style import Z_GRID_TICK  # noqa: E402
@@ -79,7 +79,7 @@ from pcg.core.mode_id import ModeId  # noqa: E402
 from pcg.presentation.visibility_items import Section  # noqa: E402
 from pcg.core.graph_type import GraphType  # noqa: E402
 import pcg.ui.info_icon as info_icon  # noqa: E402
-from pcg.core.ac_load import AcLoad  # noqa: E402
+from pcg.core.ac_load import AcLoadLine  # noqa: E402
 from pcg.core.signal_level import LevelKind, LevelSide, SignalLevel  # noqa: E402
 from pcg.presentation.distortion_data import LevelBoxes  # noqa: E402
 from pcg.ui.level_dialog import ask_signal_level  # noqa: E402
@@ -913,13 +913,13 @@ def test_axes_locked_by_tangents():
     with fake_ui() as ui:
         win = load_line_window(ui)
         locked_notices = []
-        win.doc.load_line.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.25)]
+        win.doc.load_line.tangents.points = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.25)]
         with patched(modes, show_notice=lambda parent, title, message: locked_notices.append((title, message))):
             win.mode._select_new_axis_point(AxisPoint.X)
             win.mode._edit_axis_point(AxisPoint.X)
             assert locked_notices == [(STR.AXES_LOCKED_TITLE, STR.AXES_LOCKED_BY_TANGENTS)] * 2
             assert not win.mode._axis_tool.picking
-            win.doc.load_line.grid_tangents = []
+            win.doc.load_line.tangents.points = []
             print("axes locked by tangents: ok")
 
 
@@ -1276,7 +1276,7 @@ def test_ac_load_line():
         line2 = win2.doc.load_line
         win2.mode._load_lines.remove_ac_load()
         assert line2.ac_load is None
-        line2.ac_load = AcLoad(rl_kohm=line2.ra_kohm)
+        line2.ac_load = AcLoadLine(rl_kohm=line2.ra_kohm)
         win2.update_menus()  # (the AC load line was set directly, not through a command)
         items = load_line_items(win2)
         assert items[STR.MENU_REMOVE_LINE.format(line=STR.LINE_AC)].isEnabled() and STR.MENU_AC_LOAD not in items
@@ -1302,23 +1302,23 @@ def test_grid_tangents_on_the_graph():
         # grid voltage tangents: one for each, labels shown by default, and the menu items that go with them
         line = win3.doc.load_line
         spots = sorted(line.volts_at_fraction(axes=win3.doc.axes, fraction=f) for f in (0.3, 0.6))
-        line.grid_tangents = [
+        line.tangents.points = [
             GridTangent(grid_V=-1.0, plate_V=spots[0], slope_mA_per_V=0.25),
             GridTangent(grid_V=-3.0, plate_V=spots[1], slope_mA_per_V=0.25)]
         win3.redraw_overlays()
         win3.update_menus()
         assert len(grid_ticks(win3)) == 2 and "-1" in label_texts(win3) and "-3" in label_texts(win3)
-        line.grid_labels_visible = False
+        line.tangents.labels_visible = False
         win3.redraw_overlays()
         settle()
         assert "-1" not in label_texts(win3) and len(grid_ticks(win3)) == 2
-        line.grid_labels_visible = True
+        line.tangents.labels_visible = True
         win3.redraw_overlays()
         settle()
         assert "-1" in label_texts(win3)
         win3.mode._remove_grid_tangents()
         settle()
-        assert not grid_ticks(win3) and not line.grid_tangents
+        assert not grid_ticks(win3) and not line.tangents.points
         print("grid tangents: ok")
 
 
@@ -1369,7 +1369,7 @@ def test_gauge_controls():
         line = win3.doc.load_line
         popups.answers[:] = [(-1.0, False), (-3.0, False)]
         click_scene(win3, *spot_xy[0])
-        assert not line.grid_tangents  # (a click only pins the gauge)
+        assert not line.tangents.points  # (a click only pins the gauge)
         top = panel.pos().y()
         gt = win3.mode._grid_tool
         for direction in (1, -1, 1, -1):  # both slide directions move the pin, one half pixel at a time
@@ -1379,7 +1379,7 @@ def test_gauge_controls():
 
         popups.anyway_answers[:] = [False]
         QTest.keyClick(win3, Qt.Key.Key_Return)
-        assert not line.grid_tangents  # (the line was moved but not turned: the question, answered "Keep adjusting")
+        assert not line.tangents.points  # (the line was moved but not turned: the question, answered "Keep adjusting")
         assert [message for _, message, _, _ in popups.warnings] == [STR.GRID_WARN_NOT_TURNED] and QApplication.focusWidget() is win3.view
         win3.gauge_step(StepKind.TURN, 1, False)  # turning does not move the panel
         settle()
@@ -1389,7 +1389,7 @@ def test_gauge_controls():
         assert panel.pos().y() == top
         accept_at(win3, *spot_xy[0])
         assert QApplication.focusWidget() is win3.view
-        assert len(line.grid_tangents) == 1 and "-1" in label_texts(win3)  # (the labels are shown while marking)
+        assert len(line.tangents.points) == 1 and "-1" in label_texts(win3)  # (the labels are shown while marking)
         assert len(grid_ticks(win3)) == 3  # the tick and the two arms of the gauge (turning it gave it a center)
         win3.mode.hover(ImagePoint(*spot_xy[1]))  # (the pointer alone does nothing)
         assert len(grid_ticks(win3)) == 3
@@ -1430,17 +1430,17 @@ def test_gauge_controls():
         assert panel._hint.text().endswith(STR.GRID_PANEL_REQUIREMENT)
         QTest.keyClick(win3, Qt.Key.Key_Escape)  # Esc puts the moved and turned gauge back first
         settle()
-        assert gauge_tool.active and not gauge_tool._touched() and panel.isVisible() and len(line.grid_tangents) == 1
+        assert gauge_tool.active and not gauge_tool._touched() and panel.isVisible() and len(line.tangents.points) == 1
         assert panel.findChild(QPushButton, "done").isEnabled()  # (one point is enough; the gauge is only a guess)
         assert panel._hint.text().startswith(STR.GRID_HINT_DONE_SKIPS)
         QTest.keyClick(win3, Qt.Key.Key_Escape)  # then it takes the placed point back
         settle()
-        assert gauge_tool._touched() and not line.grid_tangents and panel.isVisible()
+        assert gauge_tool._touched() and not line.tangents.points and panel.isVisible()
         QTest.keyClick(win3, Qt.Key.Key_Escape)  # puts the gauge back
         settle()
         QTest.keyClick(win3, Qt.Key.Key_Escape)  # then, with nothing placed, Esc cancels; nothing was there before
         settle()
-        assert not line.grid_tangents and not panel.isVisible() and circles(win3) == 1
+        assert not line.tangents.points and not panel.isVisible() and circles(win3) == 1
         print("gauge controls: ok")
 
 
@@ -1472,7 +1472,7 @@ def test_zoom_when_added_from_the_right_click_menu():
         win.mode.gauge_step(StepKind.TURN, 1, False)
         QTest.keyClick(win, Qt.Key.Key_Return)
         QTest.qWait(AUTO_ZOOM_MS + 200)
-        assert len(line.grid_tangents) == 1 and abs(win.view.zoom_scale() / fit - 1.0) < 0.01, win.view.zoom_scale() / fit
+        assert len(line.tangents.points) == 1 and abs(win.view.zoom_scale() / fit - 1.0) < 0.01, win.view.zoom_scale() / fit
         print("zoom on adding a tangent: ok")
 
 
@@ -1485,15 +1485,15 @@ def test_marking_and_adjusting():
         accept_at(win3, *spot_xy[0])
         accept_at(win3, *spot_xy[1])
         settle()
-        assert [p.grid_V for p in line.grid_tangents] == [-1.0, -3.0] and not panel.isVisible()
-        assert line.grid_labels_visible is True and "-1" in label_texts(win3) and circles(win3) == 1
+        assert [p.grid_V for p in line.tangents.points] == [-1.0, -3.0] and not panel.isVisible()
+        assert line.tangents.labels_visible is True and "-1" in label_texts(win3) and circles(win3) == 1
         assert win3.doc.modified and win3._menus._open_acts[0].isEnabled()
         items = load_line_items(win3)
         assert STR.MENU_GRID_REMOVE_ALL.format(kind=STR.LINE_KIND_DC) in items and DC_GRID_MARK not in items  # (Remove replaces Mark)
         grid_pos = scene_to_global(win3, *spot_xy[0])
         win3._show_context_menu(grid_pos)
         assert ui.menus_seen[-1] == [STR.MENU_GRID_EDIT_VOLTAGE, STR.MENU_GRID_ADJUST, STR.MENU_GRID_REMOVE], ui.menus_seen[-1]
-        win3.mode._grid_tool.start_adjust(line.grid_tangents[0])
+        win3.mode._grid_tool.start_adjust(line.tangents.points[0])
         settle()
         adjust_section = win3.side_panel._sections[1]  # (the section is as tall as an adjusting session needs, no taller)
         assert adjust_section.maximumHeight() == win3.side_panel._panel_height <= marking_height
@@ -1511,11 +1511,11 @@ def test_marking_and_adjusting():
         accept_at(win3, *axes.to_image(DataPoint(x=midway, y=line.current_at(midway))))
         assert win3.mode._grid_tool.session is None and not panel.isVisible()
         # (the click is on a whole pixel of the fitted view, so the new place is only near the one aimed at)
-        assert abs(line.grid_tangents[0].plate_V - midway) < 0.02 * abs(axes.x1_V - axes.x0_V)
-        assert line.grid_tangents[0].plate_V != spots[0] and line.spans(line.grid_tangents[0].plate_V)
+        assert abs(line.tangents.points[0].plate_V - midway) < 0.02 * abs(axes.x1_V - axes.x0_V)
+        assert line.tangents.points[0].plate_V != spots[0] and line.spans(line.tangents.points[0].plate_V)
         win3.mode._remove_grid_tangents()
         settle()
-        assert not line.grid_tangents
+        assert not line.tangents.points
         print("marking grid tangents: ok")
 
 
@@ -1557,15 +1557,15 @@ def test_warnings():
         panel.set_readout(shown_groups, shown_info)
         assert warned_rows(panel) == [], "back to normal"
         assert win2.statusBar().isAncestorOf(win2._warning_label) and win2._warning_label.text() == ""
-        saved_tangents = win2.doc.load_line.grid_tangents
-        win2.doc.load_line.grid_tangents = [GridTangent(grid_V=g, plate_V=p, slope_mA_per_V=0.1)
+        saved_tangents = win2.doc.load_line.tangents.points
+        win2.doc.load_line.tangents.points = [GridTangent(grid_V=g, plate_V=p, slope_mA_per_V=0.1)
                                             for g, p in ((-2, 100.0), (-4, 130.0), (-6, 160.0))]
         win2.redraw_overlays()  # (the operating point at 250 V is outside these)
         assert win2._warning_label.text() == STR.WARN_OUTSIDE_TANGENTS, win2._warning_label.text()
         assert win2._warning_label.toolTip() == STR.WARN_OUTSIDE_TANGENTS
         win2.statusBar().showMessage("a message")
         assert not win2._warning_label.isHidden(), "a status message leaves it"
-        win2.doc.load_line.grid_tangents = saved_tangents
+        win2.doc.load_line.tangents.points = saved_tangents
         win2.redraw_overlays()
         assert win2._warning_label.text() == "" and win2._warning_label.toolTip() == ""
         print("warnings: ok")

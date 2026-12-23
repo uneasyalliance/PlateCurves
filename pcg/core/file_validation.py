@@ -32,6 +32,7 @@ from .electrical_limits import ELECTRICAL_LIMITS, ElectricalLimit
 from .filekinds import SAVED_KINDS, FileKind
 from .grid_rules import plate_order_problem
 from .load_line_model import VISIBLE_FIELDS, LoadLine
+from .tangent_set import TANGENT_FLAG_KEYS, TANGENT_KEYS
 from .signal_level import level_problem
 from .tangent_line import AcTangentLine
 
@@ -41,10 +42,9 @@ LOAD_LINE_OPTIONAL = (
         "operating_point_plate_V",
         "rk_kohm",
         "label",
-        "grid_tangents",
+        *TANGENT_KEYS,
         "ac_load_line",
         *VISIBLE_FIELDS)
-AC_TANGENT_FIELDS = ("grid_tangents", "grid_tangents_visible", "grid_labels_visible")  # (also of the AC load line)
 LOAD_LINE_WHERE = "load_line"
 AC_LOAD_WHERE = STR.FILE_AC_LOAD_LINE
 GRID_TANGENT_FIELDS = ("grid_V", "plate_V", "slope_mA_per_V")
@@ -259,7 +259,7 @@ def _ac_load_problems(load_line: JsonDict) -> list[str]:
             {key: value for key, value in ac.items() if key != "rl_kohm" or load is not None},
             fields=(),
             numeric=("rl_kohm",),
-            optional=("rl_kohm", "rk_bypassed", "visibility", "label", *AC_TANGENT_FIELDS))
+            optional=("rl_kohm", "rk_bypassed", "visibility", "label", *TANGENT_KEYS))
     if load is not None and _is_number(load) and not (_is_finite_number(load) and load > 0):
         problems.append(STR.FILE_AC_RL_POSITIVE)
     if load is None and load_line.get("kind") == "current":
@@ -267,7 +267,7 @@ def _ac_load_problems(load_line: JsonDict) -> list[str]:
     if "rk_bypassed" in ac and not isinstance(ac["rk_bypassed"], bool):
         problems.append(STR.FILE_NOT_TRUE_FALSE.format(label=STR.FILE_AC_LOAD_FIELD.format(key="rk_bypassed")))
     problems += _labeled_element_problems(label, ac)
-    for key in ("grid_tangents_visible", "grid_labels_visible"):
+    for key in TANGENT_FLAG_KEYS:
         if key in ac and not isinstance(ac[key], bool):
             problems.append(STR.FILE_NOT_TRUE_FALSE.format(label=STR.FILE_AC_LOAD_FIELD.format(key=key)))
     problems += _tangent_list_problems(ac, where=AC_LOAD_WHERE)
@@ -331,10 +331,10 @@ def _load_line_problems(load_line: object) -> list[str]:
 
     if not problems and load_line.get("grid_tangents"):
         line = LoadLine.from_dict(load_line)
-        if not all(line.spans(tangent.plate_V) for tangent in line.grid_tangents):
+        if not all(line.spans(tangent.plate_V) for tangent in line.tangents.points):
             problems.append(STR.FILE_TANGENT_OFF.format(where=LOAD_LINE_WHERE))
 
-        order = plate_order_problem(line.grid_tangents)  # (grid voltages out of order are allowed: see grid_rules)
+        order = plate_order_problem(line.tangents.points)  # (grid voltages out of order are allowed: see grid_rules)
         if order is not None:
             problems.append(STR.FILE_TANGENT_ORDER.format(where=LOAD_LINE_WHERE, order=order))
 
@@ -354,10 +354,10 @@ def _ac_tangent_relation_problems(load_line: JsonDict) -> list[str]:
 
     problems = []
     on_line = AcTangentLine(line)
-    if not all(on_line.spans(tangent.plate_V) for tangent in ac.grid_tangents):
+    if not all(on_line.spans(tangent.plate_V) for tangent in ac.tangents.points):
         problems.append(STR.FILE_TANGENT_OFF.format(where=AC_LOAD_WHERE))
 
-    order = plate_order_problem(ac.grid_tangents)
+    order = plate_order_problem(ac.tangents.points)
     if order is not None:
         problems.append(STR.FILE_TANGENT_ORDER.format(where=AC_LOAD_WHERE, order=order))
     return problems
@@ -381,7 +381,7 @@ def _rk_problems(load_line: JsonDict, line_kind: str) -> list[str]:
 def _grid_tangents_problems(load_line: JsonDict) -> list[str]:
     """What is wrong with the shapes of grid_tangents and the true / false settings (not with the values' relations)."""
     problems = []
-    for key in VISIBLE_FIELDS:
+    for key in (*VISIBLE_FIELDS, *TANGENT_FLAG_KEYS):
         if key in load_line and not isinstance(load_line[key], bool):
             problems.append(STR.FILE_NOT_TRUE_FALSE.format(label=STR.FILE_LOAD_LINE_FIELD.format(key=key)))
     return problems + _tangent_list_problems(load_line, where=LOAD_LINE_WHERE)

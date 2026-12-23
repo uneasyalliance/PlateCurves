@@ -63,17 +63,17 @@ def may_be_defined(line: LoadLine | None) -> bool:
     if line is None:
         return False
 
-    tangents = line.calculable_tangents()
+    tangents = line.tangents.calculable()
     return len(tangents) >= MIN_TANGENTS and tangents[-1].grid_V < 0
 
 
 def _zero_grid_V(line: LoadLine | None) -> float | None:
     """The plate voltage where the grid voltage along the line reaches zero, or None if the grid tangents don't
     run up to zero volts (then nothing is refused)."""
-    if line is None or len(line.calculable_tangents()) < MIN_TANGENTS:
+    if line is None or len(line.tangents.calculable()) < MIN_TANGENTS:
         return None
 
-    ordered = line.calculable_tangents()
+    ordered = line.tangents.calculable()
     if ordered[0].grid_V < 0 or ordered[-1].grid_V >= 0:
         return None
 
@@ -108,7 +108,7 @@ def allowed_plate_V(line: LoadLine | None, plate_V: float) -> float:
 
 def grid_bias_at(line: LoadLine, plate_V: float) -> float | None:
     """The grid voltage at this plate voltage (interpolated between the tangents); None outside them."""
-    ordered = line.calculable_tangents()
+    ordered = line.tangents.calculable()
     for first, second in zip(ordered, ordered[1:]):
         if first.plate_V <= plate_V <= second.plate_V and first.plate_V < second.plate_V:
             fraction = (plate_V - first.plate_V) / (second.plate_V - first.plate_V)
@@ -132,7 +132,7 @@ def value_range(line: LoadLine, parameter: Parameter) -> Span | None:
     if not may_be_defined(line):
         return None
 
-    ordered = line.calculable_tangents()
+    ordered = line.tangents.calculable()
     near = ordered[0].plate_V
     lowest = _first_allowed_V(line)
     if lowest is not None:
@@ -168,7 +168,7 @@ def value_range(line: LoadLine, parameter: Parameter) -> Span | None:
 def _plate_V_for_grid_V(line: LoadLine, grid_V: float) -> float | None:
     """The plate voltage where the grid voltage along the line (interpolated between the tangents) is `grid_V`, or
     None if no place between the outermost tangents has it."""
-    ordered = line.calculable_tangents()
+    ordered = line.tangents.calculable()
     for first, second in zip(ordered, ordered[1:]):
         if first.grid_V >= grid_V >= second.grid_V and first.grid_V > second.grid_V:
             fraction = (first.grid_V - grid_V) / (first.grid_V - second.grid_V)
@@ -180,7 +180,7 @@ def _plate_V_for_grid_V(line: LoadLine, grid_V: float) -> float | None:
 def _plate_V_for_rk(line: LoadLine, rk_kohm: float) -> float | None:
     """The plate voltage where -Ec = `rk_kohm` * Ib along the line, or None if no place between the outermost
     tangents has it. Solved segment by segment: both sides are straight lines of Eb within a segment."""
-    ordered = line.calculable_tangents()
+    ordered = line.tangents.calculable()
     for first, second in zip(ordered, ordered[1:]):
         width = second.plate_V - first.plate_V
         if width <= 0:
@@ -217,7 +217,7 @@ def plate_V_for(line: LoadLine, parameter: Parameter, value: float) -> float | N
     if plate_V is None:
         return None
 
-    ordered = line.calculable_tangents()
+    ordered = line.tangents.calculable()
     plate_V = min(max(plate_V, ordered[0].plate_V), ordered[-1].plate_V)
     if plate_V_too_low(line=line, plate_V=plate_V):
         return None
@@ -252,11 +252,11 @@ def possible_plate_V_span(line: LoadLine) -> Span | None:
     if not line.has_cathode_resistor() or bias_plate_V(line) is not None or rk_too_small(line):
         return None
 
-    if not line.grid_tangents_ordered():  # (they contradict each other)
+    if not line.tangents.ordered():  # (they contradict each other)
         return None
 
     low, high = 0.0, line.b_plus_V
-    for tangent in line.calculable_tangents():
+    for tangent in line.tangents.calculable():
         current = line.current_at(tangent.plate_V)
         if current <= 0:
             continue

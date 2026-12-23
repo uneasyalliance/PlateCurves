@@ -37,8 +37,9 @@ from pcg.core.constants import DEFAULT_GRID_CURRENT_V
 from pcg.core.display import Background, LabeledElementVisibility
 from pcg.core.document import Document
 from pcg.core.electrical_limits import CURRENT, ELECTRICAL_LIMITS, POWER, VOLTAGE
-from pcg.core.ac_load import AcLoad
-from pcg.core.load_line_model import GridTangent, LoadLine
+from pcg.core.ac_load import AcLoadLine
+from pcg.core.grid_tangent import GridTangent
+from pcg.core.load_line_model import LoadLine
 from pcg.presentation.visibility_items import Section
 from pcg.ui.tools.modes import MenuState, mode_for
 from pcg.core.mode_id import ModeId
@@ -175,13 +176,13 @@ GRID_FIELD = (STR.GRID_CURRENT_FIELD.format(unit=STR.UNIT_VOLT), "")
 
 def locked_host(rk_kohm, ac_load=True):
     line = LoadLine.resistor(ra_kohm=50.0, b_plus_V=300.0, rk_kohm=rk_kohm)
-    line.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=80.0, slope_mA_per_V=0.05),
+    line.tangents.points = [GridTangent(grid_V=-1.0, plate_V=80.0, slope_mA_per_V=0.05),
                           GridTangent(grid_V=-4.0, plate_V=200.0, slope_mA_per_V=0.03)]
     if not line.has_cathode_resistor():
         line.operating_point_plate_V = 150.0
     if ac_load:
-        line.ac_load = AcLoad(rl_kohm=100.0)
-        line.ac_load.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=120.0, slope_mA_per_V=0.04)]
+        line.ac_load = AcLoadLine(rl_kohm=100.0)
+        line.ac_load.tangents.points = [GridTangent(grid_V=-2.0, plate_V=120.0, slope_mA_per_V=0.04)]
     return make_host(S.GRAPH, load_line=line)
 
 
@@ -406,7 +407,7 @@ def test_right_click_menu_entries():
     notices = []
     with patched(modes, show_notice=lambda **kw: notices.append(kw)):
         gridded = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
-        gridded.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.25)]
+        gridded.tangents.points = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.25)]
         h = make_host(load_line=gridded)
         picked = []
         h.mode._axis_tool.axis_point_near = lambda pos: AxisPoint.X
@@ -684,29 +685,29 @@ def test_dc_tangents_locked_by_the_ac_load():
         assert menu[STR.MENU_GRID_REMOVE_ALL.format(kind=STR.LINE_KIND_DC)].enabled is not locked, (rk, ac_load)
         on_line = by_text(h.mode._grid_entries(here=here, kind=LoadLineKind.DC))
         assert on_line[STR.MENU_GRID_ADD.format(kind=STR.LINE_KIND_DC)].enabled is not locked, (rk, ac_load)
-        on_tick = by_text(h.mode._grid_tangent_entries(here=here, tick=TangentHit(LoadLineKind.DC, line.grid_tangents[0])))
+        on_tick = by_text(h.mode._grid_tangent_entries(here=here, tick=TangentHit(LoadLineKind.DC, line.tangents.points[0])))
         for text in (STR.MENU_GRID_EDIT_VOLTAGE, STR.MENU_GRID_ADJUST, STR.MENU_GRID_REMOVE):
             assert on_tick[text].enabled is not locked, (rk, ac_load, text)
         if ac_load:  # the AC tangents stay free
-            ac_tick = TangentHit(LoadLineKind.AC, line.ac_load.grid_tangents[0])
+            ac_tick = TangentHit(LoadLineKind.AC, line.ac_load.tangents.points[0])
             assert all(e.enabled for e in h.mode._grid_tangent_entries(here=here, tick=ac_tick) if e is not None)
 
     h = locked_host(1.0)  # the commands themselves change nothing either
     line = h.doc.load_line
-    kept = list(line.grid_tangents)
+    kept = list(line.tangents.points)
     grid = h.mode._grid_tool
     h.mode._remove_grid_tangents()
     grid.remove_point(tangent=kept[0])
     grid.edit_voltage(tangent=kept[0])
     grid.start_adjust(tangent=kept[0])
     grid.start_add(here=here)
-    line.grid_tangents = []
+    line.tangents.points = []
     grid.start_marking()
-    assert not grid.active and line.grid_tangents == [] and h.committed == []
+    assert not grid.active and line.tangents.points == [] and h.committed == []
     assert not by_text(h.mode.load_line_menu_entries())[STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_DC)].enabled
-    line.grid_tangents = list(kept)
+    line.tangents.points = list(kept)
     h.mode._remove_ac_grid_tangents()
-    assert line.ac_load.grid_tangents == [] and line.grid_tangents == kept
+    assert line.ac_load.tangents.points == [] and line.tangents.points == kept
     print("DC tangents locked by the AC load line: ok")
 
 

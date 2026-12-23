@@ -38,7 +38,8 @@ from pcg.core.document import Document
 from pcg.core.electrical_limits import POWER
 from pcg.core.file_validation import validate_document
 from pcg.core.filekinds import GRAPH_FILE
-from pcg.core.load_line_model import GridTangent, LoadLine
+from pcg.core.grid_tangent import GridTangent
+from pcg.core.load_line_model import LoadLine
 from pcg.core.mode_id import ModeId
 from pcg.ui.tools.modes import mode_for
 from pcg.core.activity import Activity
@@ -52,7 +53,7 @@ cal = AC(origin_x_px=50, origin_y_px=400, angle_deg=0, x_len_px=300, y_len_px=35
 
 def tangents_line():
     line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=250.0)
-    line.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.5),
+    line.tangents.points = [GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.5),
                           GridTangent(grid_V=-3.0, plate_V=200.0, slope_mA_per_V=0.1)]
     line.operating_point_plate_V = 150.0
     return line
@@ -177,9 +178,9 @@ def test_group_clicks():
     check((axes.lines_visible, axes.numbers_visible, axes.titles_visible) == (True, False, False), "axes written")
     check(all(not doc.electrical_limits[key].visibility.element_shown() for key in ("power", "voltage", "current")), "limits written")
     line = doc.load_line
-    check((line.line_visible, line.operating_point_visible, line.grid_tangents_visible,
+    check((line.line_visible, line.operating_point_visible, line.tangents.visible,
             line.interpolated_tangent_visible) == (
-        False, False, False, False) and line.label_visible is False and line.grid_labels_visible is False,
+        False, False, False, False) and line.label_visible is False and line.tangents.labels_visible is False,
           "load line written")
     back = VisibilityModel(doc)
     check(not back.displayed(KEY_LOAD_LINE) and back.displayed(KEY_AXIS_LINES), "and read back")
@@ -224,7 +225,7 @@ def test_tree_without_tangents():
           "an operating point but no tangents: the dot can be set, the tangent can't")
     model.set_group(model.tree, False)
     model.apply(bare)
-    check(bare.load_line.grid_tangents_visible and not bare.load_line.line_visible, "their flags are left alone")
+    check(bare.load_line.tangents.visible and not bare.load_line.line_visible, "their flags are left alone")
 
 
 def test_saved_in_the_file():
@@ -241,7 +242,7 @@ def test_saved_in_the_file():
     check(validate_document(data, GRAPH_FILE) == [], "valid")
     again = Document.from_dict(data, GRAPH_FILE, "/tmp/a.pcg").load_line
     check((again.line_visible, again.interpolated_tangent_visible, again.operating_point_visible,
-            again.grid_tangents_visible) == (
+            again.tangents.visible) == (
         False, False, True, True), "read back")
     data["load_line"]["grid_tangents_visible"] = "no"
     field = STR.FILE_LOAD_LINE_FIELD.format(key="grid_tangents_visible")

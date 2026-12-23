@@ -30,7 +30,8 @@ from pcg import strings as STR
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.document import Document
 from pcg.presentation.graph_data import graph_data_groups, readout_info
-from pcg.core.load_line_model import GridTangent, LoadLine
+from pcg.core.grid_tangent import GridTangent
+from pcg.core.load_line_model import LoadLine
 from pcg.calc.tube_calc import _bracketing, small_signal
 
 check = Checks()
@@ -62,7 +63,7 @@ from pcg.core.electrical_limits import DefinedLimit
 # Tangents on the AC load line only (Ra = 20 k, RL = 20 k: Rac = 10 k; the point at 140 V, 8 mA; the AC line's current
 # is 8 - (V - 140) / 10): the same values are found along that line
 from dataclasses import replace  # noqa: E402
-from pcg.core.ac_load import AcLoad  # noqa: E402
+from pcg.core.ac_load import AcLoadLine  # noqa: E402
 from pcg.core.graph_type import GraphType  # noqa: E402
 from pcg.core.tangent_line import LoadLineKind  # noqa: E402
 
@@ -73,7 +74,7 @@ from pcg.core.tangent_line import LoadLineKind  # noqa: E402
 def test_values_on_a_20_kilohm_line():
     # Ra = 20 k, B+ = 300 V: the curves cross at 126.67 V (Ec = -2) and 153.33 V (Ec = -4)
     line = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
-    line.grid_tangents = [
+    line.tangents.points = [
         GridTangent(grid_V=-2.0, plate_V=380 / 3, slope_mA_per_V=0.1),
         GridTangent(grid_V=-4.0, plate_V=460 / 3, slope_mA_per_V=0.1)]
     values = small_signal(line, 140.0)
@@ -89,12 +90,12 @@ def test_values_on_a_20_kilohm_line():
     check(small_signal(line, 120.0) is None and small_signal(line, 200.0) is None, "outside: nothing (no extrapolation)")
     check(small_signal(LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0), 140.0) is None, "no tangents")
     one = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
-    one.grid_tangents = line.grid_tangents[:1]
+    one.tangents.points = line.tangents.points[:1]
     check(small_signal(one, 126.0) is None, "one tangent is not enough")
 
     # a constant current line: no Ra, so rp is the output impedance and the gain is -mu
     flat = LoadLine.constant_current(current_mA=8.0)
-    flat.grid_tangents = [
+    flat.tangents.points = [
         GridTangent(grid_V=-2.0, plate_V=120.0, slope_mA_per_V=0.1),
         GridTangent(grid_V=-4.0, plate_V=160.0, slope_mA_per_V=0.1)]
     values = small_signal(flat, 140.0)
@@ -103,21 +104,21 @@ def test_values_on_a_20_kilohm_line():
 
     # more than two tangents: only the pair around the operating point is used (the others may be anything)
     many = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
-    many.grid_tangents = [
+    many.tangents.points = [
         GridTangent(grid_V=0.0, plate_V=100.0, slope_mA_per_V=0.5),
-        *line.grid_tangents,
+        *line.tangents.points,
         GridTangent(grid_V=-8.0, plate_V=250.0, slope_mA_per_V=0.01)]
-    pair = _bracketing(many.grid_tangents, 140.0)
+    pair = _bracketing(many.tangents.points, 140.0)
     check(pair is not None and (pair[0].grid_V, pair[1].grid_V) == (-2.0, -4.0), "the neighbors on either side")
     check(near(small_signal(many, 140.0).transconductance_mA_per_V, 2.0), "the same values")
-    check(_bracketing(many.grid_tangents, 99.0) is None and _bracketing(many.grid_tangents, 251.0) is None, "none outside")
-    check(_bracketing(many.grid_tangents, 250.0)[1].grid_V == -8.0, "the last tangent ends the last pair")
+    check(_bracketing(many.tangents.points, 99.0) is None and _bracketing(many.tangents.points, 251.0) is None, "none outside")
+    check(_bracketing(many.tangents.points, 250.0)[1].grid_V == -8.0, "the last tangent ends the last pair")
 
 
 def test_slope_that_is_not_positive():
     # a slope that is not positive: no plate resistance, so nothing that needs it
     flat_curve = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
-    flat_curve.grid_tangents = [
+    flat_curve.tangents.points = [
         GridTangent(grid_V=-2.0, plate_V=380 / 3, slope_mA_per_V=0.0),
         GridTangent(grid_V=-4.0, plate_V=460 / 3, slope_mA_per_V=0.0)]
     values = small_signal(flat_curve, 140.0)
@@ -142,11 +143,11 @@ def test_number_wording():
 ####################################################################################################
 def test_readout_group():
     line = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
-    line.grid_tangents = [
+    line.tangents.points = [
         GridTangent(grid_V=-2.0, plate_V=380 / 3, slope_mA_per_V=0.1),
         GridTangent(grid_V=-4.0, plate_V=460 / 3, slope_mA_per_V=0.1)]
     flat_curve = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
-    flat_curve.grid_tangents = [
+    flat_curve.tangents.points = [
         GridTangent(grid_V=-2.0, plate_V=380 / 3, slope_mA_per_V=0.0),
         GridTangent(grid_V=-4.0, plate_V=460 / 3, slope_mA_per_V=0.0)]
 
@@ -184,11 +185,11 @@ def test_readout_group():
 
 def test_values_for_explanations():
     line = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
-    line.grid_tangents = [
+    line.tangents.points = [
         GridTangent(grid_V=-2.0, plate_V=380 / 3, slope_mA_per_V=0.1),
         GridTangent(grid_V=-4.0, plate_V=460 / 3, slope_mA_per_V=0.1)]
     flat = LoadLine.constant_current(current_mA=8.0)
-    flat.grid_tangents = [
+    flat.tangents.points = [
         GridTangent(grid_V=-2.0, plate_V=120.0, slope_mA_per_V=0.1),
         GridTangent(grid_V=-4.0, plate_V=160.0, slope_mA_per_V=0.1)]
 
@@ -204,15 +205,15 @@ def test_values_for_explanations():
 
 def test_info_icon_explanations():
     line = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
-    line.grid_tangents = [
+    line.tangents.points = [
         GridTangent(grid_V=-2.0, plate_V=380 / 3, slope_mA_per_V=0.1),
         GridTangent(grid_V=-4.0, plate_V=460 / 3, slope_mA_per_V=0.1)]
     flat = LoadLine.constant_current(current_mA=8.0)
-    flat.grid_tangents = [
+    flat.tangents.points = [
         GridTangent(grid_V=-2.0, plate_V=120.0, slope_mA_per_V=0.1),
         GridTangent(grid_V=-4.0, plate_V=160.0, slope_mA_per_V=0.1)]
     flat_curve = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
-    flat_curve.grid_tangents = [
+    flat_curve.tangents.points = [
         GridTangent(grid_V=-2.0, plate_V=380 / 3, slope_mA_per_V=0.0),
         GridTangent(grid_V=-4.0, plate_V=460 / 3, slope_mA_per_V=0.0)]
 
@@ -296,9 +297,9 @@ def test_info_icon_explanations():
 
     only_ac = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
     only_ac.operating_point_plate_V = 140.0
-    only_ac.ac_load = AcLoad(rl_kohm=20.0)
+    only_ac.ac_load = AcLoadLine(rl_kohm=20.0)
     check(small_signal(only_ac, 140.0) is None, "an AC line without tangents: nothing")
-    only_ac.ac_load.grid_tangents = [
+    only_ac.ac_load.tangents.points = [
         GridTangent(grid_V=-2.0, plate_V=120.0, slope_mA_per_V=0.1),
         GridTangent(grid_V=-4.0, plate_V=160.0, slope_mA_per_V=0.1)]
     from_ac = small_signal(only_ac, 140.0)
@@ -308,16 +309,16 @@ def test_info_icon_explanations():
     check(near(from_ac.amplification_factor, 40.0) and near(from_ac.small_signal_gain, -4 * 20 / 3), "mu and the gain")
     check(small_signal(only_ac, 100.0) is None and small_signal(only_ac, 170.0) is None, "still no extrapolation")
     check(small_signal(only_ac, 140.0).source is LoadLineKind.AC and small_signal(line, 140.0).source is LoadLineKind.DC, "source")
-    only_ac.grid_tangents = list(line.grid_tangents)
+    only_ac.tangents.points = list(line.tangents.points)
     check(small_signal(only_ac, 140.0).source is LoadLineKind.DC, "the DC tangents come first when they can be used")
-    only_ac.grid_tangents = [GridTangent(grid_V=-4.0, plate_V=380 / 3, slope_mA_per_V=0.1),
+    only_ac.tangents.points = [GridTangent(grid_V=-4.0, plate_V=380 / 3, slope_mA_per_V=0.1),
                              GridTangent(grid_V=-2.0, plate_V=460 / 3, slope_mA_per_V=0.1)]
     check(small_signal(only_ac, 140.0).source is LoadLineKind.AC, "DC tangents out of order: the AC ones")
-    only_ac.grid_tangents = []
-    good_ac = list(only_ac.ac_load.grid_tangents)
-    only_ac.ac_load.grid_tangents = [replace(good_ac[0], grid_V=-4.0), replace(good_ac[1], grid_V=-2.0)]
+    only_ac.tangents.points = []
+    good_ac = list(only_ac.ac_load.tangents.points)
+    only_ac.ac_load.tangents.points = [replace(good_ac[0], grid_V=-4.0), replace(good_ac[1], grid_V=-2.0)]
     check(small_signal(only_ac, 140.0) is None, "AC tangents out of order too: nothing")
-    only_ac.ac_load.grid_tangents = good_ac
+    only_ac.ac_load.tangents.points = good_ac
     shown = info_of(Document(axes=cal, load_line=only_ac))
     check(shown[STR.READOUT_INTERPOLATED] == STR.READOUT_INFO_INTERPOLATED.format(line=STR.LINE_AC)
           + STR.READOUT_INFO_INTERPOLATED_AC, "the explanation names the AC line and why")
@@ -325,7 +326,7 @@ def test_info_icon_explanations():
     check(shown[STR.READOUT_SWING_GAIN].startswith(STR.READOUT_INFO_SWING_GAIN_AC),
           "the swing gain is read along the AC line, so it is checked against the loaded gain")
     dc_line = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
-    dc_line.grid_tangents = list(line.grid_tangents)
+    dc_line.tangents.points = list(line.tangents.points)
     dc_line.operating_point_plate_V = 140.0
     dc_shown = info_of(Document(axes=cal, load_line=dc_line))
     check(dc_shown[STR.READOUT_SWING_GAIN].startswith(STR.READOUT_INFO_SWING_GAIN),
@@ -334,15 +335,15 @@ def test_info_icon_explanations():
 
 def test_constant_current_line_has_no_ra():
     flat = LoadLine.constant_current(current_mA=8.0)
-    flat.grid_tangents = [
+    flat.tangents.points = [
         GridTangent(grid_V=-2.0, plate_V=120.0, slope_mA_per_V=0.1),
         GridTangent(grid_V=-4.0, plate_V=160.0, slope_mA_per_V=0.1)]
 
     # ---- a constant current load line has no Ra, so the loaded gain's explanation can't name one
     with_load = LoadLine.constant_current(current_mA=8.0)
-    with_load.grid_tangents = list(flat.grid_tangents)
+    with_load.tangents.points = list(flat.tangents.points)
     with_load.operating_point_plate_V = 140.0
-    with_load.ac_load = AcLoad(rl_kohm=20.0)
+    with_load.ac_load = AcLoadLine(rl_kohm=20.0)
     current_info = info_of(Document(axes=cal, load_line=with_load))
     check(current_info[STR.READOUT_AC_GAIN].startswith(STR.READOUT_INFO_AC_GAIN_CURRENT),
           f"it names RL alone {current_info[STR.READOUT_AC_GAIN]!r}")

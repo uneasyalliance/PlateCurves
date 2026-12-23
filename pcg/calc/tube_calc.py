@@ -59,7 +59,8 @@ from typing import NamedTuple
 from ..core.ac_load import parallel, plate_load_kohm
 from ..core.graph_type import GraphType
 from ..core.grid_rules import operating_between
-from ..core.load_line_model import GridTangent, LoadLine
+from ..core.grid_tangent import GridTangent
+from ..core.load_line_model import LoadLine
 from ..core.tangent_line import LoadLineKind
 from .swing_limits import ac_current, signal_rk_kohm
 
@@ -121,12 +122,12 @@ class _Source(NamedTuple):
 def _source(line: LoadLine, plate_V: float) -> _Source | None:
     """The DC line's tangents if the operating point can be calculated from them, else the AC line's (None if from
     neither)."""
-    if line.grid_tangents_ordered() and operating_between(line.grid_tangents, plate_V):
-        return _Source(tangents=line.grid_tangents, current_at=line.current_at, kind=LoadLineKind.DC)
+    if line.tangents.ordered() and operating_between(line.tangents.points, plate_V):
+        return _Source(tangents=line.tangents.points, current_at=line.current_at, kind=LoadLineKind.DC)
 
     ac = line.ac_load
-    if ac is not None and ac.grid_tangents_ordered() and operating_between(ac.grid_tangents, plate_V):
-        return _Source(tangents=ac.grid_tangents, current_at=partial(ac_current, line), kind=LoadLineKind.AC)
+    if ac is not None and ac.tangents.ordered() and operating_between(ac.tangents.points, plate_V):
+        return _Source(tangents=ac.tangents.points, current_at=partial(ac_current, line), kind=LoadLineKind.AC)
 
     return None
 

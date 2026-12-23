@@ -25,13 +25,12 @@ import math
 from dataclasses import dataclass, field
 
 from .. import strings as STR
-from .ac_load import AcLoad, AcSwing, rac_kohm, swing
+from .ac_load import AcLoadLine, AcSwing, rac_kohm, swing
 from .aliases import DataPoint, JsonDict, Segment
 from .axis_calibration import AxisCalibration
 from .display import LabelSettings
-from .grid_tangent import GridTangent
+from .tangent_set import TangentSet
 from .geometry import clip_segment
-from .grid_rules import calculable, grid_ordered
 from .operating_params import bias_plate_V
 
 # A load line shorter than this (image pixels) inside the plot rectangle is as good as not there
@@ -44,9 +43,7 @@ SPAN_TOLERANCE = 1e-9
 VISIBLE_FIELDS = (
         "line_visible",
         "operating_point_visible",
-        "grid_tangents_visible",
-        "interpolated_tangent_visible",
-        "grid_labels_visible")
+        "interpolated_tangent_visible")
 
 
 def _clipped_to_plot(segment: Segment[DataPoint], axes: AxisCalibration) -> Segment[DataPoint] | None:
@@ -78,19 +75,14 @@ class LoadLine:
     operating_point_plate_V: float | None = None
     label_visible: bool = True  # the label with the line's Ra (and Rk) or Ip
     label_settings: LabelSettings = field(default_factory=LabelSettings)  # of that label
-    # Where the line crosses the grid voltage curves, with their tangents, always by increasing plate voltage (marking
-    # inserts in place, a file is checked, and editing a grid voltage keeps the plate voltage), so the grid voltages
-    # should decrease; see grid_rules.py and `grid_tangents_ordered`. They are valid for this line only and go with it.
-    grid_tangents: list[GridTangent] = field(default_factory=list)
-    grid_labels_visible: bool = True  # the grid voltages are written next to their tangents
+    tangents: TangentSet = field(default_factory=TangentSet)  # the grid voltage tangents marked on this line
     # What of it is drawn (the visibility dialog). A label is drawn only with the item it belongs to: the line's label
     # with the line, a tangent's grid voltage with that tangent (the interpolated one's with it).
     line_visible: bool = True  # the line itself
     operating_point_visible: bool = True  # the operating point's dot, and the band where it will be
-    grid_tangents_visible: bool = True  # the grid voltage tangents
     interpolated_tangent_visible: bool = True  # the tangent interpolated through the operating point
     # The AC load (None: no AC load line). It goes through the operating point, so it is removed with it.
-    ac_load: AcLoad | None = None
+    ac_load: AcLoadLine | None = None
 
     @classmethod
     def resistor(cls, ra_kohm: float, b_plus_V: float, rk_kohm: float = 0.0) -> LoadLine:
@@ -135,15 +127,6 @@ class LoadLine:
 
         return self.operating_point_plate_V
 
-    def grid_tangents_ordered(self) -> bool:
-        """True if the grid voltages of the tangents decrease as their plate voltages increase (editing a grid voltage
-        can break it, after a warning, and a file may have it broken)."""
-        return grid_ordered(self.grid_tangents)
-
-    def calculable_tangents(self) -> list[GridTangent]:
-        """The tangents to calculate from: all of them if their grid voltages are in order, else none."""
-        return calculable(self.grid_tangents)
-
     def to_dict(self) -> JsonDict:
         """The saved form. A resistor line has its cathode resistor (null if none), a constant current line its
         current; the chosen operating point is null when there is none and absent with a cathode resistor (the point is
@@ -162,8 +145,7 @@ class LoadLine:
 
         if not self.has_cathode_resistor():  # (with one the point is calculated: nothing to save)
             data["operating_point_plate_V"] = self.operating_point_plate_V
-        if self.grid_tangents:
-            data["grid_tangents"] = [tangent.to_dict() for tangent in self.grid_tangents]
+        data.update(self.tangents.to_dict())
         data["ac_load_line"] = None if self.ac_load is None else self.ac_load.to_dict()
         for name in VISIBLE_FIELDS:
             if not getattr(self, name):
@@ -189,12 +171,12 @@ class LoadLine:
         if data.get("operating_point_plate_V") is not None and not line.has_cathode_resistor():
             line.operating_point_plate_V = float(data["operating_point_plate_V"])
 
-        line.grid_tangents = [GridTangent.from_dict(tangent) for tangent in data.get("grid_tangents") or []]
+        line.tangents = TangentSet.from_dict(data)
         for name in VISIBLE_FIELDS:
             setattr(line, name, bool(data.get(name, True)))
 
         ac = data.get("ac_load_line")
-        line.ac_load = None if ac is None else AcLoad.from_dict(ac)
+        line.ac_load = None if ac is None else AcLoadLine.from_dict(ac)
         return line
 
     # ---- the AC load line (through the operating point, see ac_load.py)

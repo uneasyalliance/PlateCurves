@@ -116,7 +116,7 @@ class Event:
 
 
 # grid voltage tangents out of order: a warning before any save; "Don't save" writes nothing
-from pcg.core.load_line_model import GridTangent  # noqa: E402
+from pcg.core.grid_tangent import GridTangent  # noqa: E402
 
 
 # ================================================================ right-click menu
@@ -289,7 +289,7 @@ def test_save_and_save_as():
             assert w4.doc.modified and w4.doc.file_paths == {} and w4.f._recent == []
             mw.write_document = real_write_document
             bad = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
-            bad.grid_tangents = [GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.2),
+            bad.tangents.points = [GridTangent(grid_V=-1.0, plate_V=100.0, slope_mA_per_V=0.2),
                                  GridTangent(grid_V=0.0, plate_V=150.0, slope_mA_per_V=0.2)]
             w6 = make_window(S.GRAPH, modified=True, image_path="/x", image_sha256="a", title_name="g.png", load_line=bad)
             asked_save = []
@@ -311,7 +311,7 @@ def test_save_and_save_as():
                 w6.save_as_template()  # asks, "Save anyway"
                 assert len(asked_save) == 4 and os.path.exists(dialog["path"])
                 mw.ask_anyway = lambda **k: asked_save.append(k) or False
-                w6.doc.load_line.grid_tangents = [GridTangent(grid_V=0.0, plate_V=100.0, slope_mA_per_V=0.2),
+                w6.doc.load_line.tangents.points = [GridTangent(grid_V=0.0, plate_V=100.0, slope_mA_per_V=0.2),
                                                   GridTangent(grid_V=-1.0, plate_V=150.0, slope_mA_per_V=0.2)]
                 w6.save()
                 assert len(asked_save) == 4 and not w6.doc.modified, "in order: no question"
@@ -630,7 +630,7 @@ def test_side_panel():
     assert w.f.readouts[-1] == []  # the line is gone, so is everything about it
     # what is outside a limit: the red text at the right of the status bar follows the operating point
     w.doc.load_line = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
-    w.doc.load_line.grid_tangents = [
+    w.doc.load_line.tangents.points = [
             GridTangent(grid_V=g, plate_V=(300 - 40 * g) / 3, slope_mA_per_V=0.1) for g in (-2, -4, -6)]
     w.doc.load_line.operating_point_plate_V = 200.0
     w.redraw_overlays()

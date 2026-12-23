@@ -432,7 +432,7 @@ class GraphMode(EmptyMode):
                 enabled=commands and shown and tool.distortion_available())
 
         dc_grid: list[MenuEntry] = []
-        if line is not None and not line.grid_tangents and not marking:
+        if line is not None and not line.tangents.points and not marking:
             dc_grid.append(
                     MenuEntry(
                             STR.MENU_GRID_MARK.format(kind=STR.LINE_KIND_DC),
@@ -444,7 +444,7 @@ class GraphMode(EmptyMode):
                     MenuEntry(STR.MENU_GRID_DONE, self._finish_marking_grid, enabled=self._grid_tool.can_finish()),
                     MenuEntry(STR.MENU_GRID_CANCEL, self._cancel_marking_grid, enabled=self._grid_tool.can_cancel())]
 
-        if line is not None and line.grid_tangents:
+        if line is not None and line.tangents.points:
             dc_grid.append(
                     MenuEntry(
                             STR.MENU_GRID_REMOVE_ALL.format(kind=STR.LINE_KIND_DC),

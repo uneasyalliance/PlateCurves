@@ -126,11 +126,11 @@ def dynamic_line(line: LoadLine | None) -> DynamicLine | None:
         if plate_V is None or rac is None:
             return None
 
-        tangents = line.ac_load.calculable_tangents()
+        tangents = line.ac_load.tangents.calculable()
         end_V: float | None = plate_V + line.current_at(plate_V) * rac
         current_at: Callable[[float], float] = partial(ac_current, line)
     else:
-        tangents = line.calculable_tangents()
+        tangents = line.tangents.calculable()
         end_V = None if line.is_constant_current() else line.b_plus_V
         current_at = line.current_at
 

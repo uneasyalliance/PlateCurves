@@ -130,7 +130,7 @@ def _build_tree(doc: Document) -> Group:
     """The tree for this document (what is there to show or hide). An item's label is below it, indented."""
     line = doc.load_line
     there = line is not None
-    tangents = line is not None and bool(line.grid_tangents)
+    tangents = line is not None and bool(line.tangents.points)
     operating = line is not None and line.operating_V() is not None  # (the operating point is defined)
     # (the interpolated tangent gives rp, which a pentode graph does not have: no item for it)
     pentode = doc.graph_type is GraphType.PENTODE
@@ -140,7 +140,7 @@ def _build_tree(doc: Document) -> Group:
 
     labels_need = (KEY_GRID_TANGENTS,) if pentode else (KEY_GRID_TANGENTS, KEY_GRID_INTERPOLATED)
     ac = operating and line is not None and line.ac_load is not None  # (and the AC load line goes through it)
-    ac_tangents = ac and line is not None and line.ac_load is not None and bool(line.ac_load.grid_tangents)
+    ac_tangents = ac and line is not None and line.ac_load is not None and bool(line.ac_load.tangents.points)
     limit_items = tuple(leaf for limit in ELECTRICAL_LIMITS for leaf in _limit_leaves(limit=limit, doc=doc))
     return Group(text=STR.VIS_ALL, children=(
             Group(text=STR.AXES_MENU, children=(
@@ -230,15 +230,15 @@ def _read(doc: Document) -> dict[Key, bool]:
         states.update({KEY_LOAD_LINE: line.line_visible,
                        KEY_LOAD_LABEL: line.label_visible,
                        KEY_LOAD_OPERATING: line.operating_point_visible,
-                       KEY_GRID_TANGENTS: line.grid_tangents_visible,
+                       KEY_GRID_TANGENTS: line.tangents.visible,
                        KEY_GRID_INTERPOLATED: line.interpolated_tangent_visible,
-                       KEY_GRID_LABELS: line.grid_labels_visible})
+                       KEY_GRID_LABELS: line.tangents.labels_visible})
         if line.ac_load is not None:
             visibility = line.ac_load.visibility
             states[KEY_AC_LINE] = visibility.element_shown()
             states[KEY_AC_LABEL] = visibility is not LabeledElementVisibility.LABEL_HIDDEN
-            states[KEY_AC_GRID_TANGENTS] = line.ac_load.grid_tangents_visible
-            states[KEY_AC_GRID_LABELS] = line.ac_load.grid_labels_visible
+            states[KEY_AC_GRID_TANGENTS] = line.ac_load.tangents.visible
+            states[KEY_AC_GRID_LABELS] = line.ac_load.tangents.labels_visible
     return states
 
 
@@ -326,10 +326,10 @@ class VisibilityModel:
             if line.ac_load is not None:
                 visibility = _element_visibility(line=s[KEY_AC_LINE], label=s[KEY_AC_LABEL])
                 line.ac_load = replace(line.ac_load, visibility=visibility)
-                if line.ac_load.grid_tangents:
-                    line.ac_load.grid_tangents_visible = s[KEY_AC_GRID_TANGENTS]
-                    line.ac_load.grid_labels_visible = s[KEY_AC_GRID_LABELS]
-            if line.grid_tangents:
-                line.grid_tangents_visible = s[KEY_GRID_TANGENTS]
+                if line.ac_load.tangents.points:
+                    line.ac_load.tangents.visible = s[KEY_AC_GRID_TANGENTS]
+                    line.ac_load.tangents.labels_visible = s[KEY_AC_GRID_LABELS]
+            if line.tangents.points:
+                line.tangents.visible = s[KEY_GRID_TANGENTS]
                 line.interpolated_tangent_visible = s[KEY_GRID_INTERPOLATED]
-                line.grid_labels_visible = s[KEY_GRID_LABELS]
+                line.tangents.labels_visible = s[KEY_GRID_LABELS]

@@ -107,7 +107,7 @@ def _solve(matrix: list[list[float]], right: list[float]) -> list[float] | None:
         pivot = max(range(column, size), key=lambda r: abs(rows[r][column]))
         rows[column], rows[pivot] = rows[pivot], rows[column]
 
-        # RI#3: the input voltages of the points are all different (see `calculable_tangents`), but two can be so
+        # RI#3: the input voltages of the points are all different (see `TangentSet.calculable`), but two can be so
         # nearly equal (from a hand-edited file) that there is no usable fit
         if abs(rows[column][column]) <= SINGULAR_PIVOT:
             return None

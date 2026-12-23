@@ -32,7 +32,7 @@ import pcg.ui.tools.load_line_tool as llt
 from pcg.core.aliases import ImageVector, ViewportPoint
 from pcg.core.graph_type import GraphType
 from pcg import strings as STR
-from pcg.core.ac_load import AcLoad, plate_load_kohm, rac_kohm, swing
+from pcg.core.ac_load import AcLoadLine, plate_load_kohm, rac_kohm, swing
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.ui.dialogs import NumbersAnswer
 from pcg.core.display import Background, LabelSettings, LabeledElementVisibility
@@ -40,7 +40,8 @@ from pcg.core.document import Document
 from pcg.core.file_validation import validate_document
 from pcg.core.filekinds import GRAPH_FILE
 from pcg.presentation.graph_data import graph_data_groups, readout_info
-from pcg.core.load_line_model import GridTangent, LoadLine
+from pcg.core.grid_tangent import GridTangent
+from pcg.core.load_line_model import LoadLine
 from pcg.core.mode_id import ModeId
 from pcg.ui.tools.modes import mode_for
 from pcg.calc.tube_calc import loaded_gain, small_signal
@@ -58,7 +59,7 @@ def ac_line(rl=20.0, bypassed=True, plate_V=150.0, rk=0.0):
     line = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0, rk_kohm=rk)
     if not rk:
         line.operating_point_plate_V = plate_V
-    line.ac_load = AcLoad(rl_kohm=rl, rk_bypassed=bypassed)
+    line.ac_load = AcLoadLine(rl_kohm=rl, rk_bypassed=bypassed)
     return line
 
 
@@ -99,10 +100,10 @@ def make_host(**doc_kw):
 def test_ac_resistance():
     # ---- Rac: Ra || RL, plus Rk if it is not bypassed; RL alone without Ra
     check(near(plate_load_kohm(20.0, 20.0), 10.0) and near(plate_load_kohm(None, 33.0), 33.0), "plate load")
-    check(near(rac_kohm(20.0, 0.0, AcLoad(rl_kohm=20.0)), 10.0), "Ra || RL")
-    check(near(rac_kohm(20.0, 1.5, AcLoad(rl_kohm=20.0)), 10.0), "a bypassed Rk is not in it")
-    check(near(rac_kohm(20.0, 1.5, AcLoad(rl_kohm=20.0, rk_bypassed=False)), 11.5), "an unbypassed Rk adds")
-    check(near(rac_kohm(None, 0.0, AcLoad(rl_kohm=47.0)), 47.0), "constant current: RL alone")
+    check(near(rac_kohm(20.0, 0.0, AcLoadLine(rl_kohm=20.0)), 10.0), "Ra || RL")
+    check(near(rac_kohm(20.0, 1.5, AcLoadLine(rl_kohm=20.0)), 10.0), "a bypassed Rk is not in it")
+    check(near(rac_kohm(20.0, 1.5, AcLoadLine(rl_kohm=20.0, rk_bypassed=False)), 11.5), "an unbypassed Rk adds")
+    check(near(rac_kohm(None, 0.0, AcLoadLine(rl_kohm=47.0)), 47.0), "constant current: RL alone")
 
 
 def test_swing_numbers():
@@ -134,22 +135,22 @@ def test_geometry():
 def test_loaded_gain():
     # ---- the loaded gain (an ideal triode with mu = 20, rp = 10 kilohms, gm = 2 mA/V)
     tri = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
-    tri.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=380 / 3, slope_mA_per_V=0.1),
+    tri.tangents.points = [GridTangent(grid_V=-2.0, plate_V=380 / 3, slope_mA_per_V=0.1),
                          GridTangent(grid_V=-4.0, plate_V=460 / 3, slope_mA_per_V=0.1)]
     values = small_signal(tri, 140.0)
     check(loaded_gain(values, tri) is None, "no AC load: no loaded gain")
-    tri.ac_load = AcLoad(rl_kohm=20.0)
+    tri.ac_load = AcLoadLine(rl_kohm=20.0)
     check(near(loaded_gain(values, tri), -10.0), "bypassed: -gm (rp || Ra || RL) = -2 (10 || 10)")
-    tri.ac_load = AcLoad(rl_kohm=1e9)
+    tri.ac_load = AcLoadLine(rl_kohm=1e9)
     check(near(loaded_gain(values, tri), values.small_signal_gain, 1e-6), "a huge RL: the unloaded gain")
     rk_line = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0, rk_kohm=1.0)
     rk_values = replace(values, ra_kohm=20.0)
-    rk_line.ac_load = AcLoad(rl_kohm=20.0, rk_bypassed=False)
+    rk_line.ac_load = AcLoadLine(rl_kohm=20.0, rk_bypassed=False)
     check(near(loaded_gain(rk_values, rk_line), -20 * 10 / (10 + 10 + 21 * 1.0)), "unbypassed Rk: degenerated gain")
-    rk_line.ac_load = AcLoad(rl_kohm=20.0, rk_bypassed=True)
+    rk_line.ac_load = AcLoadLine(rl_kohm=20.0, rk_bypassed=True)
     check(near(loaded_gain(rk_values, rk_line), -10.0), "bypassed Rk: no effect")
     const = LoadLine.constant_current(current_mA=5.0)
-    const.ac_load = AcLoad(rl_kohm=10.0)
+    const.ac_load = AcLoadLine(rl_kohm=10.0)
     check(near(loaded_gain(replace(values, ra_kohm=None), const), -2.0 * 5.0), "constant current: rp || RL = 5")
 
 
@@ -161,7 +162,7 @@ def test_saved_in_the_file():
                     "label": {"dx_px": 0.0, "dy_px": 0.0, "background": "transparent"}}, f"saved form: {saved}")
     check(ac_line(bypassed=False).to_dict()["ac_load_line"]["rk_bypassed"] is False, "rk_bypassed written when false")
     styled = ac_line()
-    styled.ac_load = AcLoad(
+    styled.ac_load = AcLoadLine(
         rl_kohm=47.0,
         rk_bypassed=False,
         visibility=LabeledElementVisibility.LABEL_HIDDEN, label_settings=LabelSettings(offset=ImageVector(4.0, -2.0), background=Background.OPAQUE))
@@ -233,10 +234,10 @@ def test_visibility_rows():
 
 def test_readout():
     tri = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
-    tri.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=380 / 3, slope_mA_per_V=0.1),
+    tri.tangents.points = [GridTangent(grid_V=-2.0, plate_V=380 / 3, slope_mA_per_V=0.1),
                          GridTangent(grid_V=-4.0, plate_V=460 / 3, slope_mA_per_V=0.1)]
     const = LoadLine.constant_current(current_mA=5.0)
-    const.ac_load = AcLoad(rl_kohm=10.0)
+    const.ac_load = AcLoadLine(rl_kohm=10.0)
 
     # ---- the readout
     doc = Document(axes=cal, load_line=ac_line(plate_V=150.0))
@@ -258,7 +259,7 @@ def test_readout():
     check(rows_rk == {} or STR.READOUT_HEADING_AC_LOAD not in rows_rk, "Rk line without tangents: no operating point")
     tri_doc = Document(axes=cal, load_line=tri)
     tri.operating_point_plate_V = 140.0
-    tri.ac_load = AcLoad(rl_kohm=20.0)
+    tri.ac_load = AcLoadLine(rl_kohm=20.0)
     tri_rows = dict(dict(graph_data_groups(tri_doc))[STR.READOUT_HEADING_AC_LOAD])
     check(tri_rows[STR.READOUT_AC_GAIN] == STR.gain(-10.0), "the gain with the load, next to the unloaded one")
     check(STR.READOUT_AC_GAIN in readout_info(tri_doc) and "in parallel" in readout_info(tri_doc)[STR.READOUT_AC_GAIN],
@@ -273,7 +274,7 @@ def test_readout():
 ####################################################################################################
 def test_commands():
     tri = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0)
-    tri.grid_tangents = [GridTangent(grid_V=-2.0, plate_V=380 / 3, slope_mA_per_V=0.1),
+    tri.tangents.points = [GridTangent(grid_V=-2.0, plate_V=380 / 3, slope_mA_per_V=0.1),
                          GridTangent(grid_V=-4.0, plate_V=460 / 3, slope_mA_per_V=0.1)]
 
     asked = []
@@ -285,7 +286,7 @@ def test_commands():
         h.doc.load_line.operating_point_plate_V = 150.0
         check(offered(h.mode, STR.MENU_AC_LOAD) and not offered(h.mode, REMOVE_AC_LINE), "set on, remove off")
         h.mode._set_ac_load_line()
-        check(h.doc.load_line.ac_load == AcLoad(rl_kohm=20.0) and h.doc.modified, "set")
+        check(h.doc.load_line.ac_load == AcLoadLine(rl_kohm=20.0) and h.doc.modified, "set")
         check(h.status[-1] == STR.AC_LOAD_MSG_SET.format(rac=STR.kilohms(10.0)), f"message: {h.status[-1]}")
         check(asked[0]["extra_button"] is None and asked[0]["positive"], "no bypass question without Rk")
         check(asked[0]["note"] == STR.AC_LOAD_NOTE + " " + STR.AC_LOAD_NOTE_NO_LOAD, "the note offers no load")
@@ -294,11 +295,11 @@ def test_commands():
         check(menu_item(h.mode, STR.MENU_AC_LOAD) is None, "one AC load line: Remove shows")
         before = len(asked)
         h.mode._set_ac_load_line()
-        check(len(asked) == before and h.doc.load_line.ac_load == AcLoad(rl_kohm=20.0), "a second one is not asked for")
+        check(len(asked) == before and h.doc.load_line.ac_load == AcLoadLine(rl_kohm=20.0), "a second one is not asked for")
         h.mode._remove_ac_load_line()
         check(h.doc.load_line.ac_load is None and h.status[-1] == LINE_REMOVED_AC, "removed")
         # while an AC load line goes through the operating point, the point can't be moved, replaced or removed
-        h.doc.load_line.ac_load = AcLoad(rl_kohm=20.0)
+        h.doc.load_line.ac_load = AcLoadLine(rl_kohm=20.0)
         tool, line = h.mode._load_lines, h.doc.load_line
         check(line.operating_locked() and tool.operating_locked(), "locked")
         before = line.operating_point_plate_V
@@ -320,12 +321,12 @@ def test_commands():
         # a line with Rk: the question about the bypass
         llt.ask_numbers_or_extra = lambda **k: asked.append(k) or NumbersAnswer(numbers=[20.0], used_extra=True)
         rk_host = make_host(load_line=LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0, rk_kohm=0.5))
-        rk_host.doc.load_line.grid_tangents = list(tri.grid_tangents)
+        rk_host.doc.load_line.tangents.points = list(tri.tangents.points)
         check(rk_host.doc.load_line.operating_V() is not None, "the Rk line has a calculated point")
         rk_host.mode._set_ac_load_line()
         check(asked[-1]["extra_button"] == STR.AC_LOAD_UNBYPASSED, "bypass asked")
         check(asked[-1]["note"] == STR.AC_LOAD_NOTE + " " + STR.AC_LOAD_NOTE_NO_LOAD + "\n" + STR.AC_LOAD_NOTE_RK, "its note")
-        check(rk_host.doc.load_line.ac_load == AcLoad(rl_kohm=20.0, rk_bypassed=False), "the extra button: not bypassed")
+        check(rk_host.doc.load_line.ac_load == AcLoadLine(rl_kohm=20.0, rk_bypassed=False), "the extra button: not bypassed")
         check(near(rk_host.doc.load_line.ac_rac_kohm(), 10.5), "Rac with the unbypassed Rk")
         # the DC line can't be drawn again while the AC line exists (remove the AC load line first)
         asked_replace = []

@@ -36,31 +36,19 @@ from typing import NamedTuple
 
 from .aliases import JsonDict
 from .display import LabelSettings, LabeledElementVisibility, labeled_element_to_dict
-from .grid_rules import calculable, grid_ordered
-from .grid_tangent import GridTangent
+from .tangent_set import TangentSet
 
 
 @dataclass
-class AcLoad:
-    """The AC load of a load line (it exists only with an operating point), how its line and label are shown, and
-    the grid voltage tangents marked on the AC line (like the DC line's, see grid_rules.py; they are valid for this
-    line only and go with it)."""
+class AcLoadLine:
+    """The AC load line of a load line (it exists only with an operating point): its load, how its line and label are
+    shown, and the grid voltage tangents marked on it."""
 
     rl_kohm: float | None  # the load in parallel with Ra, through the coupling capacitor (None: no load)
     rk_bypassed: bool = True  # the cathode resistor (if there is one) is bypassed by a capacitor
     visibility: LabeledElementVisibility = LabeledElementVisibility.SHOWN
     label_settings: LabelSettings = field(default_factory=LabelSettings)
-    grid_tangents: list[GridTangent] = field(default_factory=list)  # always by increasing plate voltage
-    grid_tangents_visible: bool = True
-    grid_labels_visible: bool = True  # the grid voltages are written next to the tangents
-
-    def grid_tangents_ordered(self) -> bool:
-        """True if the grid voltages of the tangents decrease as their plate voltages increase."""
-        return grid_ordered(self.grid_tangents)
-
-    def calculable_tangents(self) -> list[GridTangent]:
-        """The tangents to calculate from: all of them if their grid voltages are in order, else none."""
-        return calculable(self.grid_tangents)
+    tangents: TangentSet = field(default_factory=TangentSet)  # marked on the AC line
 
     def to_dict(self) -> JsonDict:
         data: JsonDict = {}
@@ -70,25 +58,18 @@ class AcLoad:
             data["rk_bypassed"] = False
 
         data.update(labeled_element_to_dict(visibility=self.visibility, label_settings=self.label_settings))
-        if self.grid_tangents:
-            data["grid_tangents"] = [tangent.to_dict() for tangent in self.grid_tangents]
-        if not self.grid_tangents_visible:
-            data["grid_tangents_visible"] = False
-        if not self.grid_labels_visible:
-            data["grid_labels_visible"] = False
+        data.update(self.tangents.to_dict())
         return data
 
     @classmethod
-    def from_dict(cls, data: JsonDict) -> AcLoad:
+    def from_dict(cls, data: JsonDict) -> AcLoadLine:
         """From the saved form (the data must already have passed validate_document())."""
         return cls(
                 rl_kohm=None if data.get("rl_kohm") is None else float(data["rl_kohm"]),
                 rk_bypassed=bool(data.get("rk_bypassed", True)),
                 visibility=LabeledElementVisibility.from_dict(data),
                 label_settings=LabelSettings.from_dict(data.get("label")),
-                grid_tangents=[GridTangent.from_dict(tangent) for tangent in data.get("grid_tangents") or []],
-                grid_tangents_visible=bool(data.get("grid_tangents_visible", True)),
-                grid_labels_visible=bool(data.get("grid_labels_visible", True)))
+                tangents=TangentSet.from_dict(data))
 
 
 class AcSwing(NamedTuple):
@@ -127,7 +108,7 @@ def plate_load_kohm(ra_kohm: float | None, rl_kohm: float | None) -> float:
     return parallel(ra_kohm, rl_kohm)
 
 
-def rac_kohm(ra_kohm: float | None, rk_kohm: float, ac: AcLoad) -> float:
+def rac_kohm(ra_kohm: float | None, rk_kohm: float, ac: AcLoadLine) -> float:
     """The AC resistance of the plate circuit: Ra || RL, plus Rk if it has one that is not bypassed."""
     return plate_load_kohm(ra_kohm=ra_kohm, rl_kohm=ac.rl_kohm) + (0.0 if ac.rk_bypassed else rk_kohm)
 

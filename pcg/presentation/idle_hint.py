@@ -74,7 +74,7 @@ def idle_hint(doc: Document, image_open: bool) -> str:
         return STR.GRID_REQUIREMENT  # (the operating point is not between two grid voltage tangents)
 
     line = doc.load_line
-    if line.ac_load is not None and not line.ac_load.grid_tangents:
+    if line.ac_load is not None and not line.ac_load.tangents.points:
         return STR.HINT_AC_TANGENTS  # (the swing limits are found on the AC load line's tangents)
 
     if line.has_cathode_resistor():  # (the operating point is calculated from the tangents)

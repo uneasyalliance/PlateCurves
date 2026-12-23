@@ -26,12 +26,13 @@ from dataclasses import replace
 from helpers import Checks
 
 from pcg import strings as STR
-from pcg.core.ac_load import AcLoad
+from pcg.core.ac_load import AcLoadLine
 from pcg.core.axis_calibration import AxisCalibration as AC
 from pcg.core.document import Document
 from pcg.presentation.graph_data import graph_data_groups, readout_info
 from pcg.core.graph_type import GraphType
-from pcg.core.load_line_model import GridTangent, LoadLine
+from pcg.core.grid_tangent import GridTangent
+from pcg.core.load_line_model import LoadLine
 from pcg.calc.tube_calc import loaded_gain, small_signal
 
 check = Checks()
@@ -46,7 +47,7 @@ def near(a, b, tolerance=1e-9):
 
 def line_with(ac=None, rk=0.0):
     line = LoadLine.resistor(ra_kohm=20.0, b_plus_V=300.0, rk_kohm=rk)
-    line.grid_tangents = list(TANGENTS)
+    line.tangents.points = list(TANGENTS)
     if not rk:
         line.operating_point_plate_V = 140.0
     line.ac_load = ac
@@ -70,22 +71,22 @@ def test_calculated_values():
     check(near(pentode.small_signal_gain, -40.0), "A = -gm Ra = -2 x 20")
     check(triode.plate_resistance_kohm is not None and near(triode.small_signal_gain, -40.0 / 3), "a triode as before")
     const = LoadLine.constant_current(current_mA=5.0)
-    const.grid_tangents = list(TANGENTS)
+    const.tangents.points = list(TANGENTS)
     check(small_signal(const, 140.0, GraphType.PENTODE).small_signal_gain is None, "constant current: no Ra, no gain")
 
     # ---- the loaded gain
     check(loaded_gain(pentode, line_with()) is None, "no AC load: none")
-    ac = AcLoad(rl_kohm=20.0)
+    ac = AcLoadLine(rl_kohm=20.0)
     check(near(loaded_gain(pentode, line_with(ac)), -20.0), "-gm (Ra || RL) = -2 x 10")
-    rk_line = line_with(AcLoad(rl_kohm=20.0, rk_bypassed=False), rk=0.5)
+    rk_line = line_with(AcLoadLine(rl_kohm=20.0, rk_bypassed=False), rk=0.5)
     point = rk_line.operating_V()
     rk_values = small_signal(rk_line, point, GraphType.PENTODE)
     gm = rk_values.transconductance_mA_per_V
     check(near(loaded_gain(rk_values, rk_line), -gm * 10.0 / (1.0 + gm * 0.5)), "unbypassed Rk: -gm R / (1 + gm Rk)")
-    rk_line.ac_load = AcLoad(rl_kohm=20.0)
+    rk_line.ac_load = AcLoadLine(rl_kohm=20.0)
     check(near(loaded_gain(rk_values, rk_line), -gm * 10.0), "bypassed Rk: no effect")
     const.operating_point_plate_V = 140.0
-    const.ac_load = AcLoad(rl_kohm=10.0)
+    const.ac_load = AcLoadLine(rl_kohm=10.0)
     const_values = small_signal(const, 140.0, GraphType.PENTODE)
     const_gm = const_values.transconductance_mA_per_V
     check(near(loaded_gain(const_values, const), -const_gm * 10.0), "constant current: -gm RL")
@@ -114,7 +115,7 @@ def test_calculated_values():
     pentode_info = readout_info(document(line_with(ac), GraphType.PENTODE))
     check(pentode_info[STR.READOUT_SMALL_SIGNAL_GAIN].endswith("A = -2 × 20 = -40 (32.0 dB)")
           or "-gm" in pentode_info[STR.READOUT_SMALL_SIGNAL_GAIN], "its formula")
-    check("1 + gm" in readout_info(document(line_with(AcLoad(rl_kohm=20.0, rk_bypassed=False), rk=0.5),
+    check("1 + gm" in readout_info(document(line_with(AcLoadLine(rl_kohm=20.0, rk_bypassed=False), rk=0.5),
                                             GraphType.PENTODE))[STR.READOUT_AC_GAIN], "the unbypassed formula")
     check("-gm × R" in pentode_info[STR.READOUT_AC_GAIN], "the loaded formula")
 

@@ -11,7 +11,7 @@
 - `LabeledElementVisibility` (SHOWN / LABEL_HIDDEN / HIDDEN) is the three states of an element with a label: both
   shown, element alone, both hidden. Defined limits (`DefinedLimit(value, visibility, label_settings)`;
   `Document.electrical_limits` maps `ElectricalLimit.key` to it; an undefined limit is simply absent) and the AC load line
-  (`AcLoad.visibility`, `AcLoad.label_settings`) use it: hiding the element hides its label too; showing it brings
+  (`AcLoadLine.visibility`, `AcLoadLine.label_settings`) use it: hiding the element hides its label too; showing it brings
   both back.
 - The DC load line has two independent flags, `LoadLine.line_visible` and `LoadLine.label_visible` (the Ra / Rk or Ip
   text), so its label's setting is kept while the line is hidden; its label's settings are in `label_settings`. (The
@@ -104,8 +104,8 @@ identity. They cannot be hidden, only removed.
   numbers and titles are on their own. A limit has no separate setting for a hidden element's label (`LabeledElementVisibility`), so
   a hidden limit's label is shown again with it.
 - Where the settings live (nothing new for the axes and limits): `AxisCalibration.lines_visible` / `numbers_visible` /
-  `titles_visible`; the limits' and AC line's `LabeledElementVisibility`; `LoadLine.label_visible`, and the five flags `line_visible`, `operating_point_visible`, `grid_tangents_visible`,
-  `interpolated_tangent_visible`, `grid_labels_visible` (`VISIBLE_FIELDS`; named as in the file, written only when false). The renderer draws a label only with its item (the Ra / Rk tag with the line, the grid voltages with
+  `titles_visible`; the limits' and AC line's `LabeledElementVisibility`; `LoadLine.label_visible`, and the flags `line_visible`, `operating_point_visible`,
+  `interpolated_tangent_visible` (`VISIBLE_FIELDS`; named as in the file, written only when false); of each line's `TangentSet`, `visible` and `labels_visible` (in the file `grid_tangents_visible`, `grid_labels_visible`). The renderer draws a label only with its item (the Ra / Rk tag with the line, the grid voltages with
   their tangents, the interpolated Ec with the interpolated tangent) and draws everything of the load line while a tool
   works on it (`redraw(load_line_forced=...)`: choosing the operating point, a grid session). Hidden things are not
   hit: `LoadLineTool.near`, `near_operating_point` and `GridTool.nearest_point` (idle) ignore them.
