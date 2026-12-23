@@ -229,9 +229,11 @@ def _input_peak_for_output(curve: Transfer, output_peak_V: float, most_V: float)
 
     Bisection: the range 0 .. `most_V` is halved _SEARCH_STEPS times, each time keeping the half in which the
     fundamental passes `output_peak_V`."""
+    # TODO comment
     if _fundamental_V(curve, most_V) < output_peak_V * (1.0 - _TOLERANCE):
         return None
 
+    # TODO comment
     low, high = 0.0, most_V
     for _ in range(_SEARCH_STEPS):
         middle = (low + high) / 2.0
@@ -239,6 +241,8 @@ def _input_peak_for_output(curve: Transfer, output_peak_V: float, most_V: float)
             low = middle
         else:
             high = middle
+
+    # TODO comment
     return (low + high) / 2.0
 
 
@@ -253,6 +257,7 @@ def possible(dynamic: DynamicLine, plate_V: float, onset_V: float) -> bool:
             and swing.peak_V > 0)
 
 
+# TODO: put the comments inline with the code where things happen
 def estimate(dynamic: DynamicLine, plate_V: float, onset_V: float, level: SignalLevel) -> Estimate | None:
     """The distortion at the operating point for the level.
     None where nothing can be estimated: too few tangents, the operating point outside them, or no swing.
