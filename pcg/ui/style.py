@@ -27,7 +27,7 @@ from ..core.display import Background
 
 AXIS_COLOR =                QColor(200, 30, 30)
 LIMIT_COLOR =               QColor(185, 135, 75)  # light brown: the electrical limit lines and curve, and their text
-LIMIT_HALO_COLOR =          QColor(255, 255, 255, 170)  # the pale band under the dashes, so they show on black
+LINE_HALO_COLOR =           QColor(255, 255, 255, 170)  # the pale band under the limit dashes and the AC load line, so they show on black
 GRID_HALO_COLOR =           QColor(255, 255, 255, 170)  # the pale layer under the grid tangents and their labels
 TEXT_LABEL_COLOR =          QColor(20, 20, 20)  # the user's own labels and the axis titles: near black
 LABEL_BORDER_COLOR =        QColor(0, 0, 0)  # the border some labels have
@@ -50,7 +50,7 @@ WARNING_DARK_MODE_COLOR =   QColor(255, 120, 120)  # RI#38: light red, for warni
 HINT_COLOR =                QColor(128, 128, 128)  # gray: the range hints beside a popup's boxes
 
 LIMIT_WIDTH = 1.5  # screen pixels
-LIMIT_HALO_EXTRA = 2.0  # screen pixels: how much wider the halo is than the line
+LINE_HALO_EXTRA = 2.0  # screen pixels: how much wider the halo is than the line
 GRID_HALO_EXTRA = 2.0  # screen pixels: how much wider than the tangent's line the layer under it is
 GRID_LABEL_HALO_WIDTH = 3.0  # screen pixels: the thickness of the outline behind a grid voltage label's digits
 EVEN_DASH = (4.0, 4.0)  # the dash and the gap of a dashed line, in line widths: equal

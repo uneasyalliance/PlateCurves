@@ -93,8 +93,8 @@ from .style import (
         GRID_HALO_EXTRA,
         GRID_LABEL_HALO_WIDTH,
         EVEN_DASH,
-        LIMIT_HALO_COLOR,
-        LIMIT_HALO_EXTRA,
+        LINE_HALO_COLOR,
+        LINE_HALO_EXTRA,
         LIMIT_WIDTH,
         DC_LOAD_LINE_COLOR,
         AC_LOAD_LINE_GLOW_COLOR,
@@ -243,7 +243,7 @@ class OverlayRenderer:
             labels = grid_labels_forced or line.tangents.labels_visible
             dc_shown = hidden_line is not LoadLineKind.DC
             if dc_shown:
-                self._draw_dc_load_line(line=load_line_forced or line.visibility.element_shown(),
+                self._draw_dc_load_line(draw_line=load_line_forced or line.visibility.element_shown(),
                                      band=load_line_forced or line.operating_point_visible)
 
             for tangent_line in tangent_lines(line):
@@ -404,15 +404,15 @@ class OverlayRenderer:
 
     def _add_limit_stroke(self, make_child: Callable[[QGraphicsItem], Any]) -> None:
         """The stroke of an electrical limit line or curve (made by make_child(parent), clipped to the plot): dashes in
-        LIMIT_COLOR over a pale halo of the same dashes, LIMIT_HALO_EXTRA wider, so that they show on black curves."""
-        halo_width = LIMIT_WIDTH + LIMIT_HALO_EXTRA
+        LIMIT_COLOR over a pale halo of the same dashes, LINE_HALO_EXTRA wider, so that they show on black curves."""
+        halo_width = LIMIT_WIDTH + LINE_HALO_EXTRA
         halo_dash = (EVEN_DASH[0] * LIMIT_WIDTH / halo_width, EVEN_DASH[1] * LIMIT_WIDTH / halo_width)  # (the same
         # lengths in pixels: the dash lengths are in line widths)
         self._add_clipped(
                 clip=self._plot_clip_polygon(),
                 z=Z_LIMIT - 0.01,
                 make_child=make_child,
-                pen=dashed_cosmetic_pen(color=LIMIT_HALO_COLOR, width=halo_width, dash=halo_dash))
+                pen=dashed_cosmetic_pen(color=LINE_HALO_COLOR, width=halo_width, dash=halo_dash))
         self._add_clipped(
                 clip=self._plot_clip_polygon(),
                 z=Z_LIMIT,
@@ -470,9 +470,7 @@ class OverlayRenderer:
 
         layers: list[tuple[QColor, float, float]] = [(color, LOAD_LINE_WIDTH, Z_LINE)]  # (color, width, z)
         if kind is LoadLineKind.AC:
-            layers.insert(0, (LIMIT_HALO_COLOR, LOAD_LINE_WIDTH + LIMIT_HALO_EXTRA, Z_LINE - 0.01))
-            # TODO why is LIMIT_ mentioned above?
-
+            layers.insert(0, (LINE_HALO_COLOR, LOAD_LINE_WIDTH + LINE_HALO_EXTRA, Z_LINE - 0.01))
         for layer_color, width, z in layers:
             self._add_clipped(
                     clip=self._plot_clip_polygon(),
@@ -524,8 +522,8 @@ class OverlayRenderer:
                 group=group,
                 settings=settings))
 
-    def _draw_dc_load_line(self, line: bool = True, band: bool = True) -> None:
-        """Draw the DC load line (with `line`), clipped to the plot rectangle, and its label (by the line, lifted clear
+    def _draw_dc_load_line(self, draw_line: bool = True, band: bool = True) -> None:
+        """Draw the DC load line (with `draw_line`), clipped to the plot rectangle, and its label (by the line, lifted clear
         of where grid tangents will go: `_label_lift`; no line, no label), and (with `band`) the band where the
         operating point will be."""
         a = self._axes()
@@ -534,7 +532,7 @@ class OverlayRenderer:
         (v1, i1), (v2, i2) = ll.data_ends(a)
         p1 = qpointf(a.to_image(DataPoint(x=v1, y=i1)))
         p2 = qpointf(a.to_image(DataPoint(x=v2, y=i2)))
-        if line: # TODO name this so meaning more clear
+        if draw_line:
             self._draw_load_line_stroke(p1=p1, p2=p2, kind=LoadLineKind.DC)
         span = possible_plate_V_span(ll)
         if band and span is not None:  # the operating point will be on this part: a wide pale stroke
@@ -547,7 +545,7 @@ class OverlayRenderer:
                         z=Z_LOAD_LINE_GLOW,
                         make_child=lambda parent: QGraphicsLineItem(QLineF(band_start, band_end), parent),
                         pen=flat_cosmetic_pen(color=color, width=width))
-        if not line:
+        if not draw_line:
             return
 
         # the visible part of the line is found in data units, where the plot rectangle is upright

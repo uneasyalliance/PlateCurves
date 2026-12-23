@@ -317,9 +317,9 @@ def test_power_curve_label():
             drawn(r, r._draw_power_curve, Document(axes=level, electrical_limits=limits(power=5.0)), DefinedLimit(value=5.0))
             assert labels and labels[0][0] == "5 W max", labels
             # the limits are thin dashed light brown lines, and their tags the same color, two thirds of the usual text height
-            halo_width = ov.LIMIT_WIDTH + ov.LIMIT_HALO_EXTRA
+            halo_width = ov.LIMIT_WIDTH + ov.LINE_HALO_EXTRA
             halo_dash = (ov.EVEN_DASH[0] * ov.LIMIT_WIDTH / halo_width, ov.EVEN_DASH[1] * ov.LIMIT_WIDTH / halo_width)
-            stroke = [(ov.LIMIT_HALO_COLOR, halo_width, halo_dash), (ov.LIMIT_COLOR, ov.LIMIT_WIDTH, ov.EVEN_DASH)]
+            stroke = [(ov.LINE_HALO_COLOR, halo_width, halo_dash), (ov.LIMIT_COLOR, ov.LIMIT_WIDTH, ov.EVEN_DASH)]
             assert dashes == stroke and ov.LIMIT_WIDTH < 2, dashes  # (a pale halo of the same dashes under them)
             assert abs(halo_dash[0] * halo_width - ov.EVEN_DASH[0] * ov.LIMIT_WIDTH) < 1e-9, "the same lengths in pixels"
             assert ov.EVEN_DASH[0] == ov.EVEN_DASH[1], "the dash and the gap are equal"
