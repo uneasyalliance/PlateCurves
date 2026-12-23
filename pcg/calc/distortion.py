@@ -74,7 +74,7 @@ class OutputHarmonic(NamedTuple):
 @dataclass(frozen=True)
 class Distortion:
     """What a sine wave at the input of this peak turns into at the output."""
-    input_peak_V: float # TODO comment
+    input_peak_V: float  # the peak of the sine wave at the input: the grid voltage plus that across an unbypassed Rk
     output_peak_V: float  # the peak of the fundamental at the output (from ground)
     gain: float  # the large-signal gain: the output over the input (minus: it inverts)
     harmonics: tuple[float, ...]  # H2, H3, ... up to the degree: each as a fraction of the fundamental
