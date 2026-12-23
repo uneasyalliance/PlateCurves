@@ -146,6 +146,8 @@ class GuideItems:
         self._items.append(item)
         return item
 
+    # TODO why both drop() and clear() doing slightly different things? maybe comment each
+
     def drop(self, item: QGraphicsItem) -> None:
         if item in self._items:
             self._items.remove(item)
@@ -357,6 +359,7 @@ class AxisPointTool:
 
     def __init__(self, owner: AxisTool) -> None:
         self._owner = owner  # the AxisTool
+        # TODO rename _point_choosing
         self._which: AxisPoint | None = None  # the axis point being moved while choosing, else None
         self._original: AxisCalibration | None = None  # the axes before the move
         self._guide: QGraphicsLineItem | None = None  # the line the other point goes on
@@ -482,8 +485,10 @@ class AxisTool:
         self._scene = scene
         self.host = host
         self._guide_items = GuideItems(scene)  # click markers and guide lines now in the scene
+        # TODO rename _define_tool
         self._define = DefineAxesTool(self)
         self._axis_point_tool = AxisPointTool(self)
+        # TODO rename _active_tool
         self._active: DefineAxesTool | AxisPointTool | None = None  # the picking tool in use, or None
         self.near_point: AxisPoint | None = None  # the axis point the pointer is near
         self._near_marker: QGraphicsEllipseItem | None = None  # its circle and cross-hairs
@@ -678,11 +683,14 @@ class AxisTool:
             return
 
         was_forced = self.near_point is not None and self.host.doc.axes_hidden()
+
         if self._near_marker is not None:
             self._guide_items.drop(self._near_marker)
             self._near_marker = None
+
         self.near_point = which
         if which is not None:
             self._near_marker = self._guide_items.marker(self.axis_point_position(which))
+
         if was_forced != (which is not None and self.host.doc.axes_hidden()):
             self.host.redraw_overlays()
