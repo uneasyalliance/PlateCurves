@@ -164,8 +164,7 @@ def popup_position(
 class ViewState(NamedTuple):
     """A zoom and the scene point at the middle of the window."""
     scale: float
-    x: float
-    y: float
+    center: ImagePoint
 
 
 def blend_view(
@@ -178,9 +177,8 @@ def blend_view(
     The zoom changes by the same factor in equal times, so it looks even."""
     assert start_scale > 0 and end_scale > 0  # RI#30: a view's zoom is above zero
     scale = start_scale * (end_scale / start_scale) ** t
-    x = start_center[0] + (end_center[0] - start_center[0]) * t
-    y = start_center[1] + (end_center[1] - start_center[1]) * t
-    return ViewState(scale=scale, x=x, y=y)
+    center = start_center.moved(vector=start_center.vector_to(end_center), factor=t)
+    return ViewState(scale=scale, center=center)
 
 
 def default_window_size(available_width: int, available_height: int, side_width: int = 0) -> GlobalSize:

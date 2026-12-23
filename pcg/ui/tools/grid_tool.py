@@ -58,7 +58,7 @@ from typing import TYPE_CHECKING, ClassVar, NamedTuple, Protocol
 from ...calc import gauge_geometry as gauge_math
 from ...core import grid_rules as rules
 from ... import strings as STR
-from ...core.aliases import DataPoint, ImagePoint, ViewportPoint, ViewportVector
+from ...core.aliases import ImagePoint, ViewportPoint, ViewportVector
 from ..dialogs import NumberField, ask_anyway, ask_numbers_or_extra, show_notice
 from ..grid_panel import COMMAND_KEY, PanelSetup, StepHandler
 from ...core.geometry import point_segment_distance
@@ -154,7 +154,7 @@ class GridTanSession(ABC):
         """Where the point of the line the session works on at plate voltage `plate_V` is in the viewport (pixels)."""
         axes = self.tool.host.doc.axes
         assert axes is not None
-        at = axes.to_image(DataPoint(x=plate_V, y=self.target.current_at(plate_V)))
+        at = axes.to_image(self.target.point_at(plate_V))
         return self.tool.host.view.viewport_point(at)
 
     def crowded(self, plate_V: float, others: list[GridTangent]) -> bool:
@@ -690,7 +690,7 @@ class GridTool:
                 continue  # hidden tangents are not there to point at (a session shows them)
 
             for point in line.tangents():
-                center = axes.to_image(DataPoint(x=point.plate_V, y=line.current_at(point.plate_V)))
+                center = axes.to_image(line.point_at(point.plate_V))
                 ux, uy = tangent_direction(axes=axes, slope_mA_per_V=point.slope_mA_per_V)
                 view = self.host.view
                 start = view.viewport_point(ImagePoint(x=center.x - ux * half, y=center.y - uy * half))
@@ -952,7 +952,7 @@ class GridTool:
         if session is None or session.center is None or axes is None:
             return None
 
-        return axes.to_image(DataPoint(x=session.center, y=session.target.current_at(session.center)))
+        return axes.to_image(session.target.point_at(session.center))
 
     def zoom_pivot(self) -> ImagePoint | None:
         """What the menu zoom commands keep still: the gauge's pin while a tangent is being marked, added or moved."""
@@ -981,7 +981,7 @@ class GridTool:
 
         axes = self.host.doc.axes
         assert axes is not None
-        at = axes.to_image(DataPoint(x=plate_V, y=line.current_at(plate_V)))
+        at = axes.to_image(line.point_at(plate_V))
         answer = ask_numbers_or_extra(
                 parent=self.host,
                 title=STR.GRID_POPUP_TITLE,

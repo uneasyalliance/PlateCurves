@@ -187,7 +187,7 @@ class AxisCalibration:
     def along_axes(self, point: ImagePoint) -> AxisFramePoint:
         """An image position in the frame of the axes."""
         u, v = self.directions()
-        dx, dy = point.x - self.origin_x_px, point.y - self.origin_y_px
+        dx, dy = self.origin().vector_to(point)
         # the dot product with each axis's direction (a unit vector). The Y reference point is at y_len_px along `v`,
         # which is negative for a mirrored scan: the sign makes the distance positive toward the point all the same
         return AxisFramePoint(
@@ -215,15 +215,16 @@ class AxisCalibration:
     def with_x_end_at(self, point: ImagePoint) -> AxisCalibration:
         """The X reference point moved to `point`: the angle and X length follow it, and the Y axis
         turns with the X axis, keeping its length."""
+        origin = self.origin()
         return replace(
                 self,
-                angle_deg=math.degrees(math.atan2(self.origin_y_px - point.y, point.x - self.origin_x_px)),
-                x_len_px=math.hypot(point.x - self.origin_x_px, point.y - self.origin_y_px))
+                angle_deg=math.degrees(math.atan2(origin.y - point.y, point.x - origin.x)),
+                x_len_px=origin.vector_to(point).length)
 
     def with_y_end_at(self, point: ImagePoint) -> AxisCalibration:
         """The Y reference point moved to `point`: the Y axis (and so the angle) and Y length follow
         it, and the X axis turns with the Y axis, keeping its length and its side."""
-        dx, dy = point.x - self.origin_x_px, point.y - self.origin_y_px
+        dx, dy = self.origin().vector_to(point)
         length = math.hypot(dx, dy)
         if length < 1e-9:
             return self  # no direction; validate() or the caller's checks refuse the move

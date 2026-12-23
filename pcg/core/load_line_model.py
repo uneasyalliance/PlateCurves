@@ -279,6 +279,10 @@ class LoadLine:
 
         return (self.b_plus_V - plate_V) / self._dc_kohm()
 
+    def point_at(self, plate_V: float) -> DataPoint:
+        """The point of the line at this plate voltage."""
+        return DataPoint(x=plate_V, y=self.current_at(plate_V))
+
     def volts_at_ma(self, plate_mA: float) -> float:
         """The plate voltage of a resistor line at this current. (A constant current line has the same current
         everywhere.)"""

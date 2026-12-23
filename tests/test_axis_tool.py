@@ -302,10 +302,10 @@ def test_editing_a_point():
         b.tool.handle_escape()
         assert not b.tool.picking and ("status", STR.AXES_MSG_SELECT_CANCELLED) in b.log
 
-        # hover: the guides for the other point. (The image-sized line is replaced by (x, y, dx, dy) so the
+        # hover: the guides for the other point. (The image-sized line is replaced by (x, y, dx, dy), the point and the direction, so the
         # tests can see where it goes and which way.) Moving X: a line through the origin along the new Y
         # axis, and a line across it, parallel to the X axis, at the new Y point.
-        b.tool.image_line = lambda x, y, dx, dy: (x, y, dx, dy)
+        b.tool.image_line = lambda through, direction: (*through, *direction)
         start(b, AxisPoint.X)
         b.tool.on_pick_hover(ImagePoint(345, 380))
         cand = level.with_x_end_at(ImagePoint(x=345, y=380))

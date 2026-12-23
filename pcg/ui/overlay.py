@@ -48,7 +48,7 @@ from PySide6.QtWidgets import (
         QGraphicsSimpleTextItem)
 
 from .. import strings as STR
-from ..core.aliases import DataPoint, ImagePoint, ImageSize, ImageVector, Segment
+from ..core.aliases import DataPoint, FrameVector, ImagePoint, ImageSize, ImageVector, Segment, ViewportVector
 from ..core.axis_calibration import AxisCalibration
 from ..core.display import LabelSettings, LabeledElementVisibility
 from ..core.document import Document
@@ -372,7 +372,8 @@ class OverlayRenderer:
 
         def place(br: QRectF) -> ImagePoint:
             gap = clearance + br.height() / 2
-            cx, cy = (a.origin_x_px + end.x) / 2 + gap * out.x, (a.origin_y_px + end.y) / 2 + gap * out.y
+            origin = a.origin()
+            cx, cy = (origin.x + end.x) / 2 + gap * out.x, (origin.y + end.y) / 2 + gap * out.y
             return ImagePoint(x=cx - br.center().x(), y=cy - br.center().y())
 
         a = self._axes()
@@ -542,8 +543,8 @@ class OverlayRenderer:
 
         span = possible_plate_V_span(ll)
         if band and span is not None:  # the operating point will be on this part: a wide pale stroke
-            band_start = qpointf(a.to_image(DataPoint(x=span.low, y=ll.current_at(span.low))))
-            band_end = qpointf(a.to_image(DataPoint(x=span.high, y=ll.current_at(span.high))))
+            band_start = qpointf(a.to_image(ll.point_at(span.low)))
+            band_end = qpointf(a.to_image(ll.point_at(span.high)))
             for color, width in ((OPERATING_BAND_HALO_COLOR, OPERATING_BAND_WIDTH + OPERATING_BAND_HALO_EXTRA),
                                  (OPERATING_BAND_COLOR, OPERATING_BAND_WIDTH)):
                 self._add_clipped(
@@ -621,7 +622,7 @@ class OverlayRenderer:
         length = tangent_length(self._image.height())
         color = AC_LOAD_LINE_COLOR if line.kind is LoadLineKind.AC else DC_LOAD_LINE_COLOR
         for point in line.tangents() if tangents else []:
-            at = a.to_image(DataPoint(x=point.plate_V, y=line.current_at(point.plate_V)))
+            at = a.to_image(line.point_at(point.plate_V))
             self._draw_tangent(
                     at=at,
                     direction=tangent_direction(axes=a, slope_mA_per_V=point.slope_mA_per_V),
@@ -648,7 +649,7 @@ class OverlayRenderer:
 
         a = self._axes()
         length = tangent_length(self._image.height())
-        at = a.to_image(DataPoint(x=plate_V, y=ll.current_at(plate_V)))
+        at = a.to_image(ll.point_at(plate_V))
         self._draw_tangent(
                 at=at,
                 direction=tangent_direction(axes=a, slope_mA_per_V=values.slope_mA_per_V),
@@ -662,36 +663,32 @@ class OverlayRenderer:
         `gauge.theta`, with a small gap in the middle so that the curve under the center shows. A gauge that was
         not adjusted yet is dashed (with even dashes), an adjusted one is solid."""
         a = self._axes()
-        at = a.to_image(DataPoint(x=gauge.center_plate_V, y=line.current_at(gauge.center_plate_V)))
-        ux, uy = math.cos(math.radians(gauge.theta)), math.sin(math.radians(gauge.theta))
+        at = a.to_image(line.point_at(gauge.center_plate_V))
+        direction = ViewportVector(x=math.cos(math.radians(gauge.theta)), y=math.sin(math.radians(gauge.theta)))
         near, far = GAUGE_GAP / 2, gauge.length / 2
         for side in (-1.0, 1.0):
             for color, width, z, dashed in (
                     (GAUGE_HALO_COLOR, GAUGE_HALO_WIDTH, Z_GRID_TICK - 0.01, False),  # (a pale band under the line)
                     (GAUGE_COLOR, GAUGE_WIDTH, Z_GRID_TICK, not gauge.adjusted)):  # (a first guess: dashed)
-                self._add_line_item(
-                        x1=side * near * ux,
-                        y1=side * near * uy,
-                        x2=side * far * ux,
-                        y2=side * far * uy,
+                self._add_line_at(
+                        start=direction.scaled(side * near),
+                        end=direction.scaled(side * far),
                         at=at,
                         pen=_layer_pen(color=color, width=width, dashed=dashed),
                         z=z,
                         screen_size=True)
 
-    def _add_line_item(
+    def _add_line_at(
             self,
-            x1: float,  # relative to `at`
-            y1: float,
-            x2: float,
-            y2: float,
+            start: FrameVector,  # relative to `at`
+            end: FrameVector,
             at: ImagePoint,
             pen: QPen,
             z: float,
             screen_size: bool = False) -> None:
-        """Add a line from (x1, y1) to (x2, y2), relative to `at` in the scene. With `screen_size` the lengths are
+        """Add a line from `start` to `end`, offsets from `at` in the scene. With `screen_size` the lengths are
         screen pixels, the same at any zoom, instead of image pixels."""
-        item = QGraphicsLineItem(x1, y1, x2, y2)
+        item = QGraphicsLineItem(start.x, start.y, end.x, end.y)
         if screen_size:
             item.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
 
@@ -741,11 +738,9 @@ class OverlayRenderer:
         half = length / 2
         for layer_color, extra, z in ((GRID_HALO_COLOR, GRID_HALO_EXTRA, Z_GRID_HALO), (color, 0.0, Z_GRID_TICK)):
             # (a pale layer, a little wider, under the line, so that it shows against the dark grid curves)
-            self._add_line_item(
-                    x1=-half * direction.x,
-                    y1=-half * direction.y,
-                    x2=half * direction.x,
-                    y2=half * direction.y,
+            self._add_line_at(
+                    start=direction.scaled(-half),
+                    end=direction.scaled(half),
                     at=at,
                     pen=_layer_pen(color=layer_color, width=LOAD_LINE_WIDTH + extra, dashed=dashed),
                     z=z)
@@ -794,7 +789,7 @@ class OverlayRenderer:
         dot.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
         ll = self._doc.load_line
         assert ll is not None
-        dot.setPos(qpointf(self._axes().to_image(DataPoint(x=plate_V, y=ll.current_at(plate_V)))))
+        dot.setPos(qpointf(self._axes().to_image(ll.point_at(plate_V))))
         if self._highlighted_lines:
             dot.setPen(cosmetic_pen(color=OPERATING_DOT_RING_COLOR, width=OPERATING_DOT_RING_WIDTH))
         else:

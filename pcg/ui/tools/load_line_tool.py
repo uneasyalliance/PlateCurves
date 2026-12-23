@@ -37,7 +37,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from ... import strings as STR
 from ...core import grid_rules, operating_params
-from ...core.aliases import DataPoint, Segment, ViewportPoint
+from ...core.aliases import Segment, ViewportPoint
 from ...core.ac_load_line import AcLoadLine
 from ..dialogs import NumberField, OneOfField, ask_numbers, ask_numbers_or_extra, ask_one_of, show_notice
 from ...core.geometry import point_segment_distance, segment_fraction
@@ -196,7 +196,7 @@ class LoadLineTool:
         the operating point's dot is drawn at `plate_V` on `line` (the one test of both hit tests below)."""
         axes = self._host.doc.axes
         assert axes is not None
-        dot = self._host.view.viewport_point(axes.to_image(DataPoint(x=plate_V, y=line.current_at(plate_V))))
+        dot = self._host.view.viewport_point(axes.to_image(line.point_at(plate_V)))
         return abs(here[0] - dot[0]) <= OPERATING_HIT_PIXELS and abs(here[1] - dot[1]) <= OPERATING_HIT_PIXELS
 
     def near_operating_point(self, here: ViewportPoint) -> bool:

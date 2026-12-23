@@ -57,8 +57,9 @@ def test_geometry_helpers():
     assert geometry.anchored_center(low=0, high=100, half=10, where="high") == 90
     assert geometry.anchored_center(low=0, high=100, half=10, where=3) == 10  # kept inside the range
     assert geometry.anchored_center(low=0, high=100, half=60, where=3) == 50  # the view is larger: the middle
-    s, x, y = geometry.blend_view(start_scale=1.0, end_scale=4.0, start_center=(0, 0), end_center=(100, 50), t=0.5)
-    assert close(s, 2.0) and (x, y) == (50.0, 25.0)  # the zoom changes by equal factors in equal times
+    s, center = geometry.blend_view(
+            start_scale=1.0, end_scale=4.0, start_center=ImagePoint(0, 0), end_center=ImagePoint(100, 50), t=0.5)
+    assert close(s, 2.0) and center == (50.0, 25.0)  # the zoom changes by equal factors in equal times
     w, h = geometry.default_window_size(available_width=1000, available_height=1000)
     assert (w, h) == (1000, 750), (w, h)  # 4:3, but no wider than the screen
     w, h = geometry.default_window_size(available_width=3000, available_height=1032)

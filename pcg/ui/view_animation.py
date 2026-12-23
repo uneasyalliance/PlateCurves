@@ -27,13 +27,13 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtCore import (
         QEasingCurve,
-        QPointF,
         QRectF,
         QVariantAnimation)
 from PySide6.QtGui import QTransform
 
 from ..core.aliases import Anchor, ImagePoint
 from ..core.geometry import anchored_center, blend_view
+from .qt_points import qpointf
 
 if TYPE_CHECKING:
     from .graph_view import GraphView
@@ -71,14 +71,14 @@ class ViewAnimator:
         `bounds` against that edge of the window (see anchored_center)."""
 
         def step(t: float) -> None:
-            scale, cx, cy = blend_view(
+            scale, center = blend_view(
                     start_scale=start_scale,
                     end_scale=end_scale,
                     start_center=start,
                     end_center=end,
                     t=t)
             view.setTransform(QTransform.fromScale(scale, scale))
-            view.centerOn(QPointF(cx, cy))
+            view.centerOn(qpointf(center))
 
         self.stop()
         view = self._view

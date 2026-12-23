@@ -106,7 +106,7 @@ class LabelDrag(HoldDrag):
         rect = item.sceneBoundingRect()
         self._bounds = image_rect_of(rect)
         self._shift = ImageVector(x=0.0, y=0.0)
-        outline = self.host.scene.addRect(self._outline_rect(dx=0.0, dy=0.0), self._dashed_pen())
+        outline = self.host.scene.addRect(self._outline_rect(self._shift), self._dashed_pen())
         outline.setZValue(Z_MARKER)
         self._outline = outline
         super()._arm()
@@ -121,13 +121,13 @@ class LabelDrag(HoldDrag):
         pen.setStyle(Qt.PenStyle.DashLine)
         return pen
 
-    def _outline_rect(self, dx: float, dy: float) -> QRectF:
-        """The outline around the label, moved by (dx, dy): a little beyond the text, as far as the background."""
+    def _outline_rect(self, shift: ImageVector) -> QRectF:
+        """The outline around the label, moved by `shift`: a little beyond the text, as far as the background."""
         bounds = self._bounds
         pad = self.host.graph_labels.pad()
         return QRectF(
-                bounds.left + dx - pad,
-                bounds.top + dy - pad,
+                bounds.left + shift.x - pad,
+                bounds.top + shift.y - pad,
                 bounds.right - bounds.left + 2 * pad,
                 bounds.bottom - bounds.top + 2 * pad)
 
@@ -143,7 +143,7 @@ class LabelDrag(HoldDrag):
         self._shift = ImageVector(x=dx, y=dy)
         if self._item is not None and self._outline is not None:
             self._item.setPos(self._start_pos.x + dx, self._start_pos.y + dy)
-            self._outline.setRect(self._outline_rect(dx=dx, dy=dy))
+            self._outline.setRect(self._outline_rect(self._shift))
 
     def _drop(self, scene_pt: ImagePoint) -> None:
         """The button was released after a drag: the label keeps its new place."""

@@ -42,7 +42,7 @@ from PySide6.QtWidgets import (
         QMessageBox)
 
 from ... import strings as STR
-from ...core.aliases import Anchor, GlobalPoint, ImagePoint, Rect, Segment, ViewportPoint
+from ...core.aliases import Anchor, GlobalPoint, ImagePoint, ImageVector, Rect, Segment, ViewportPoint
 from ...core.axis_calibration import (
         AXIS_POINT_NAMES,
         MIN_AXIS_FRACTION,
@@ -243,11 +243,7 @@ class DefineAxesTool:
         X axis, as long as the image) and a line across it that follows the pointer."""
         origin = self._origin().point
         v = axis_directions(self._x_axis().angle_deg).y
-        guide = self._owner.image_line(
-                x=origin.x,
-                y=origin.y,
-                dx=v.x,
-                dy=v.y)
+        guide = self._owner.image_line(through=origin, direction=v)
         if guide is not None:
             self._owner.items.guide_line(width=1, line=guide)
         self._snap_cross = self._owner.items.guide_line(width=2)  # shown when the pointer moves
@@ -263,11 +259,7 @@ class DefineAxesTool:
         self._owner.view.set_blocked(abs(length) < self._min_axis_length(step))
         if step == 2 and self._snap_cross is not None:
             u = axis_directions(self._x_axis().angle_deg).x
-            line = self._owner.image_line(
-                    x=pt.x,
-                    y=pt.y,
-                    dx=u.x,
-                    dy=u.y)
+            line = self._owner.image_line(through=pt, direction=u)
             self._snap_cross.setVisible(line is not None)
             if line is not None:
                 self._snap_cross.setLine(line)
@@ -436,18 +428,13 @@ class SelectNewTool:
 
         # the other point and the direction of the axis being moved, after the move
         u, v = candidate.directions()
-        ox, oy = candidate.origin_x_px, candidate.origin_y_px
         if self._which is AxisPoint.X:
             other, along, across = candidate.y_end(), v, u
         else:
             other, along, across = candidate.x_end(), u, v
 
-        for item, (x, y), (dx, dy) in ((guide, (ox, oy), along), (cross, other, across)):
-            line = self._owner.image_line(
-                    x=x,
-                    y=y,
-                    dx=dx,
-                    dy=dy)
+        for item, through, direction in ((guide, candidate.origin(), along), (cross, other, across)):
+            line = self._owner.image_line(through=through, direction=direction)
             item.setVisible(line is not None)
             if line is not None:
                 item.setLine(line)
@@ -564,22 +551,17 @@ class AxisTool:
         near = self.view.global_point(pt)
         return PopupAnchor(near=near, clearance=MARKER_SIZE // 2 + 24)
 
-    def image_line(
-            self,
-            x: float,
-            y: float,
-            dx: float,
-            dy: float) -> QLineF | None:
-        """The part of the line through (x, y) with direction (dx, dy) that lies on the image,
-        as a QLineF, or None if none of it does."""
+    def image_line(self, through: ImagePoint, direction: ImageVector) -> QLineF | None:  # `direction`: a unit vector
+        """The part of the line through `through` in `direction` that lies on the image, as a QLineF, or None if
+        none of it does."""
         image = self.host.image
         assert image is not None
         w, h = image.width(), image.height()
         reach = 3 * math.hypot(w, h)
         seg = clip_segment(
                 segment=Segment(
-                        start=ImagePoint(x=x - reach * dx, y=y - reach * dy),
-                        end=ImagePoint(x=x + reach * dx, y=y + reach * dy)),
+                        start=through.moved(vector=direction, factor=-reach),
+                        end=through.moved(vector=direction, factor=reach)),
                 area=Rect(top_left=ImagePoint(x=0, y=0), bottom_right=ImagePoint(x=w, y=h)))
         if seg is None:
             return None

@@ -63,6 +63,10 @@ class TangentLine(Protocol):
 
     def current_at(self, plate_V: float) -> float: ...
 
+    def point_at(self, plate_V: float) -> DataPoint:
+        """The point of the line at this plate voltage."""
+        ...
+
     def spans(self, plate_V: float) -> bool:
         """True if the line has a place at this plate voltage."""
         ...
@@ -94,6 +98,12 @@ class _OwnTangents:
 
     def _set(self) -> TangentSet:
         raise NotImplementedError
+
+    def current_at(self, plate_V: float) -> float:
+        raise NotImplementedError
+
+    def point_at(self, plate_V: float) -> DataPoint:
+        return DataPoint(x=plate_V, y=self.current_at(plate_V))
 
     def tangents(self) -> list[GridTangent]:
         return self._set().points

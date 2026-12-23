@@ -61,7 +61,7 @@ class FakeAnimation:
 @contextlib.contextmanager
 def fakes():
     """The script's fakes in the program's modules, for the length of a test."""
-    with patched(va, QVariantAnimation=FakeAnimation, QEasingCurve=types.SimpleNamespace(Type=types.SimpleNamespace(InOutCubic=1)), QPointF=PF, QTransform=types.SimpleNamespace(fromScale=lambda sx, sy: ("scale", sx))):
+    with patched(va, QVariantAnimation=FakeAnimation, QEasingCurve=types.SimpleNamespace(Type=types.SimpleNamespace(InOutCubic=1)), qpointf=lambda p: PF(p.x, p.y), QTransform=types.SimpleNamespace(fromScale=lambda sx, sy: ("scale", sx))):
         yield
 
 
