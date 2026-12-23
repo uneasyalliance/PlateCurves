@@ -426,6 +426,7 @@ class SelectNewTool:
         if self._which is AxisPoint.ORIGIN or guide is None or cross is None:
             return
 
+        # TODO this comment doesn't make sense, also the temp variables should be described
         # the other point and the direction of the axis being moved, after the move
         u, v = candidate.directions()
         if self._which is AxisPoint.X:
