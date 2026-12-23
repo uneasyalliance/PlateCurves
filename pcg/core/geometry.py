@@ -82,7 +82,9 @@ def clip_segment(segment: Segment[FramePoint], area: Rect[FramePoint]) -> Segmen
     assert_same_frame(segment.start, segment.end, area.top_left, area.bottom_right)
     (x1, y1), (x2, y2) = segment
     dx, dy = x2 - x1, y2 - y1
-    t0, t1 = 0.0, 1.0 # TODO: comment mean
+    # the part of the segment kept so far runs from t0 to t1, as fractions of the way from its start (0) to its end (1):
+    # it starts as the whole segment, and each of the area's four edges below can only shorten it
+    t0, t1 = 0.0, 1.0
     for p, q in (
             (-dx, x1 - area.left),
             (dx, area.right - x1),
