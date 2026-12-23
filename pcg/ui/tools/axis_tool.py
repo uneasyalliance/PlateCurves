@@ -146,18 +146,15 @@ class GuideItems:
         self._items.append(item)
         return item
 
-    # TODO why both drop() and clear() doing slightly different things? maybe comment each
-
     def drop(self, item: QGraphicsItem) -> None:
-        if item in self._items:
-            self._items.remove(item)
+        """Remove one marker or line."""
+        self._items.remove(item)
         self._scene.removeItem(item)
 
     def clear(self) -> None:
-        for m in self._items:
-            if m.scene() is not None:
-                self._scene.removeItem(m)
-        self._items.clear()
+        """Remove all the markers and lines."""
+        for item in list(self._items):  # (a copy: drop() changes the list)
+            self.drop(item)
 
 
 class DefineAxesTool:
@@ -359,14 +356,13 @@ class AxisPointTool:
 
     def __init__(self, owner: AxisTool) -> None:
         self._owner = owner  # the AxisTool
-        # TODO rename _point_choosing
-        self._which: AxisPoint | None = None  # the axis point being moved while choosing, else None
+        self._moving_point: AxisPoint | None = None  # the axis point being moved while choosing, else None
         self._original: AxisCalibration | None = None  # the axes before the move
         self._guide: QGraphicsLineItem | None = None  # the line the other point goes on
         self._cross: QGraphicsLineItem | None = None  # the line across it, at the other point's new position
 
     def reset(self) -> None:
-        self._which = None
+        self._moving_point = None
         self._original = None
         self._guide = None
         self._cross = None
@@ -377,7 +373,7 @@ class AxisPointTool:
         point, a guide shows where the other reference point will go, and the warning is in the
         message area."""
         owner = self._owner
-        self._which = which
+        self._moving_point = which
         self._original = owner.host.doc.axes
         owner.view.set_picking(True)
         image_item = owner.host.image_item
@@ -397,7 +393,7 @@ class AxisPointTool:
 
     def _candidate(self, pt: ImagePoint) -> AxisCalibration:
         """The axes with the point being moved put at scene position `pt`."""
-        original, which = self._original, self._which
+        original, which = self._original, self._moving_point
         assert original is not None and which is not None
         move = {AxisPoint.ORIGIN: original.with_origin_at,
                 AxisPoint.X: original.with_x_end_at,
@@ -411,7 +407,7 @@ class AxisPointTool:
                 axes=candidate,
                 width=image.width(),
                 height=image.height(),
-                lengths=self._which is not AxisPoint.ORIGIN)
+                lengths=self._moving_point is not AxisPoint.ORIGIN)
 
     def _start_guide(self) -> None:
         """Two image-sized lines, drawn when the pointer moves: the line the other reference point
@@ -425,7 +421,7 @@ class AxisPointTool:
         candidate = self._candidate(pt)
         self._owner.view.set_blocked(not self._acceptable(candidate))
         guide, cross = self._guide, self._cross
-        if self._which is AxisPoint.ORIGIN or guide is None or cross is None:
+        if self._moving_point is AxisPoint.ORIGIN or guide is None or cross is None:
             return
 
         # Moving one reference point turns both axes, so the other reference point moves too. Two lines show where
@@ -433,7 +429,7 @@ class AxisPointTool:
         # point itself. All of this is as it would be after the move: `other_point` is the reference point that is not
         # being moved, `other_axis` the direction of its axis, `moved_axis` that of the point being moved.
         x_axis, y_axis = candidate.directions()
-        if self._which is AxisPoint.X:
+        if self._moving_point is AxisPoint.X:
             other_point, other_axis, moved_axis = candidate.y_end(), y_axis, x_axis
         else:
             other_point, other_axis, moved_axis = candidate.x_end(), x_axis, y_axis
@@ -450,7 +446,7 @@ class AxisPointTool:
         or nothing changes. There is no popup if the position did not change, or if the origin was
         (0, 0) and is the point moved."""
         owner, host = self._owner, self._owner.host
-        which, original = self._which, self._original
+        which, original = self._moving_point, self._original
         assert which is not None and original is not None
         candidate = self._candidate(pt)
         if not self._acceptable(candidate):
@@ -485,25 +481,23 @@ class AxisTool:
         self._scene = scene
         self.host = host
         self._guide_items = GuideItems(scene)  # click markers and guide lines now in the scene
-        # TODO rename _define_tool
-        self._define = DefineAxesTool(self)
+        self._define_tool = DefineAxesTool(self)
         self._axis_point_tool = AxisPointTool(self)
-        # TODO rename _active_tool
-        self._active: DefineAxesTool | AxisPointTool | None = None  # the picking tool in use, or None
+        self._active_tool: DefineAxesTool | AxisPointTool | None = None  # the picking tool in use, or None
         self.near_point: AxisPoint | None = None  # the axis point the pointer is near
         self._near_marker: QGraphicsEllipseItem | None = None  # its circle and cross-hairs
 
     @property
     def picking(self) -> bool:
         """True while a point is being picked (defining axes or choosing a new position)."""
-        return self._active is not None
+        return self._active_tool is not None
 
     def handle_escape(self) -> bool:
         """Esc: cancel what is being picked. Returns False if nothing was being picked."""
-        if self._active is None:
+        if self._active_tool is None:
             return False
 
-        self.cancel(message=self._active.cancel_message)
+        self.cancel(message=self._active_tool.cancel_message)
         return True
 
     def start_define(self) -> None:
@@ -514,8 +508,8 @@ class AxisTool:
             return  # axes already defined; they are changed with the right-click menu
 
         self.cancel(message=None)
-        self._active = self._define
-        self._define.begin()
+        self._active_tool = self._define_tool
+        self._define_tool.begin()
         self.host.update_menus()
 
     def select_new_axis_point(self, which: AxisPoint) -> None:
@@ -524,13 +518,13 @@ class AxisTool:
             return
 
         self.update_near_point(None)
-        self._active = self._axis_point_tool
+        self._active_tool = self._axis_point_tool
         self._axis_point_tool.begin(which)
         self.host.update_menus()
 
     def cancel(self, message: str | None) -> None:
-        self._active = None
-        self._define.reset()
+        self._active_tool = None
+        self._define_tool.reset()
         self._axis_point_tool.reset()
         self.near_point = None  # the temp items, with the marker, go now
         self._near_marker = None
@@ -543,13 +537,13 @@ class AxisTool:
 
     def on_pick_hover(self, scene_pt: ImagePoint) -> None:
         """The pointer moved while picking."""
-        if self._active is not None:
-            self._active.hover(scene_pt)
+        if self._active_tool is not None:
+            self._active_tool.hover(scene_pt)
 
     def on_click(self, pt: ImagePoint) -> None:
         """A click at scene position `pt` (sent only while picking)."""
-        if self._active is not None:
-            self._active.click(pt)
+        if self._active_tool is not None:
+            self._active_tool.click(pt)
 
     # --------------------------------------------- Helpers the picking tools use
     def popup_anchor(self, pt: ImagePoint) -> PopupAnchor:
@@ -594,7 +588,7 @@ class AxisTool:
 
     # --------------------------------------------- Editing the axes (right-click menu)
     def _can_edit(self) -> bool:
-        return self.host.doc.axes is not None and self.host.image is not None and self._active is None
+        return self.host.doc.axes is not None and self.host.image is not None and self._active_tool is None
 
     def axis_point_near(self, global_pos: GlobalPoint) -> AxisPoint | None:
         """Which axis point (if any) a right click at this screen position is on."""
@@ -675,7 +669,7 @@ class AxisTool:
         host = self.host
         which: AxisPoint | None = None
         if (scene_pt is not None
-            and self._active is None
+            and self._active_tool is None
             and host.doc.axes is not None
             and host.image is not None):
             which = self._point_at(self.view.viewport_point(scene_pt))

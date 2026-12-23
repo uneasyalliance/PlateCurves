@@ -100,8 +100,8 @@ def reset(b, axes=None, visible=True):
 # ================================================================ defining the axes
 def click(b, step, x, y, value):
     b.answer = None if value is None else [value]
-    b.tool._active = b.tool._define
-    b.tool._define._step = step
+    b.tool._active_tool = b.tool._define_tool
+    b.tool._define_tool._step = step
     b.log.clear()
     MSGS.clear()
     b.tool.on_click(ImagePoint(x, y))
@@ -141,16 +141,17 @@ def test_picking_origin_then_x_and_y():
         # the origin step, then X and Y by hand
         reset(b)
         b.tool._guide_items.marker = lambda pt: ("marker", pt.x, pt.y)
-        b.tool._guide_items.drop = lambda marker: b.log.append("drop")
+        real_drop = b.tool._guide_items.drop  # (still used for the guide lines, which clear() drops one by one)
+        b.tool._guide_items.drop = lambda m: b.log.append("drop") if isinstance(m, tuple) else real_drop(m)
         b.tool.popup_anchor = lambda pt: (None, 0)
-        b.tool._define._show_expected_point = lambda step: None
-        b.tool._active = b.tool._define
-        b.tool._define._step = 0  # the origin popup asks for two values
+        b.tool._define_tool._show_expected_point = lambda step: None
+        b.tool._active_tool = b.tool._define_tool
+        b.tool._define_tool._step = 0  # the origin popup asks for two values
         b.answer = [0.0, 0.0]
         b.tool.on_click(ImagePoint(50, 400))
-        assert b.tool._define._picked_origin == at.PickedOrigin(point=ImagePoint(50.0, 400.0), x0_V=0.0, y0_mA=0.0) and b.tool._define._step == 1
+        assert b.tool._define_tool._picked_origin == at.PickedOrigin(point=ImagePoint(50.0, 400.0), x0_V=0.0, y0_mA=0.0) and b.tool._define_tool._step == 1
         assert b.asked[-1][0] == STR.AXIS_ORIGIN_TITLE and b.asked[-1][1] == [("Plate Volts:", "0.0"), ("Plate milliamps:", "0.0")]
-        b.tool._define._snap_cross = None
+        b.tool._define_tool._snap_cross = None
 
         # hovering while picking the X point: too close to the origin is "not allowed", far away is fine
         b.log.clear()
@@ -162,19 +163,19 @@ def test_picking_origin_then_x_and_y():
         b.asked.clear()
         _, msgs = click(b, 1, 60, 400, 300.0)
         assert msgs == [(STR.AXES_DEFINE, STR.AXIS_TOO_SHORT)], msgs
-        assert b.tool._define._step == 1 and b.tool._define._picked_x_axis is None and not b.asked
+        assert b.tool._define_tool._step == 1 and b.tool._define_tool._picked_x_axis is None and not b.asked
         _, msgs = click(b, 1, 350, 380, 0.0)  # same value as the origin's
         assert msgs == [(STR.AXES_DEFINE, STR.AXIS_SAME_VALUE)], msgs
         lg, msgs = click(b, 1, 350, 380, 300.0)
-        assert not msgs and b.tool._define._step == 2, (lg, msgs)
-        p = b.tool._define._picked_x_axis
+        assert not msgs and b.tool._define_tool._step == 2, (lg, msgs)
+        p = b.tool._define_tool._picked_x_axis
         assert close(p.angle_deg, math.degrees(math.atan2(20, 300))) and close(p.x_len_px, math.hypot(300, 20)), p
         assert p.x1_V == 300.0, p
-        assert b.tool._define._snap_cross is not None and b.tool._define._snap_cross.visible is False
+        assert b.tool._define_tool._snap_cross is not None and b.tool._define_tool._snap_cross.visible is False
 
         # the guide goes through the origin at right angles to the X axis, across the whole image
         _, (vx, vy) = axis_directions(p.angle_deg)
-        guides = [i for i in b.tool._guide_items._items if getattr(i, "line", None) is not None and i is not b.tool._define._snap_cross]
+        guides = [i for i in b.tool._guide_items._items if getattr(i, "line", None) is not None and i is not b.tool._define_tool._snap_cross]
         assert len(guides) == 1
         gx1, gy1, gx2, gy2 = guides[0].line
         assert close((gx2 - gx1) * 300 + (gy2 - gy1) * -20, 0.0, tol=1e-6)
@@ -183,8 +184,8 @@ def test_picking_origin_then_x_and_y():
         # hovering over the Y step: the crossing line follows the snapped point, parallel to the X axis
         b.log.clear()
         b.tool.on_pick_hover(ImagePoint(90, 100))
-        assert b.tool._define._snap_cross.visible and b.log == [("blocked", False)], b.log
-        cx1, cy1, cx2, cy2 = b.tool._define._snap_cross.line
+        assert b.tool._define_tool._snap_cross.visible and b.log == [("blocked", False)], b.log
+        cx1, cy1, cx2, cy2 = b.tool._define_tool._snap_cross.line
         (ux, uy), _ = axis_directions(p.angle_deg)
         assert close((cx2 - cx1) * vx + (cy2 - cy1) * vy, 0.0, tol=1e-6)
         d = (90 - 50) * vx + (100 - 400) * vy
@@ -195,11 +196,11 @@ def test_picking_origin_then_x_and_y():
         assert b.log == [("blocked", True)], b.log
 
         _, msgs = click(b, 2, 48, 380, 100.0)
-        assert msgs == [(STR.AXES_DEFINE, STR.AXIS_TOO_SHORT)] and b.tool._define._step == 2, msgs
+        assert msgs == [(STR.AXES_DEFINE, STR.AXIS_TOO_SHORT)] and b.tool._define_tool._step == 2, msgs
         lg, msgs = click(b, 2, 90, 100, 100.0)  # a good click far off the guide snaps onto it
         assert not msgs and ("commit", STR.AXES_MSG_DEFINED) in lg and "fit" in lg, (lg, msgs)
         cal = b.host.doc.axes
-        assert close(cal.y_len_px, d) and cal.lines_visible and not b.tool.picking and b.tool._define._picked_origin is None and b.tool._define._picked_x_axis is None
+        assert close(cal.y_len_px, d) and cal.lines_visible and not b.tool.picking and b.tool._define_tool._picked_origin is None and b.tool._define_tool._picked_x_axis is None
         fx, fy = cal.y_end()
         assert close(fx, sx) and close(fy, sy)
         (ux, uy), _ = cal.directions()
@@ -209,9 +210,9 @@ def test_picking_origin_then_x_and_y():
 
         # clicking on the other side of the X axis gives a negative Y length
         b.host.doc = Document()
-        b.tool._define._picked_origin = at.PickedOrigin(point=ImagePoint(50.0, 100.0), x0_V=0.0, y0_mA=0.0)
-        b.tool._define._picked_x_axis = at.PickedXAxis(angle_deg=0.0, x_len_px=300.0, x1_V=300.0)
-        b.tool._define._snap_cross = None
+        b.tool._define_tool._picked_origin = at.PickedOrigin(point=ImagePoint(50.0, 100.0), x0_V=0.0, y0_mA=0.0)
+        b.tool._define_tool._picked_x_axis = at.PickedXAxis(angle_deg=0.0, x_len_px=300.0, x1_V=300.0)
+        b.tool._define_tool._snap_cross = None
         click(b, 2, 70, 300, 50.0)
         assert b.host.doc.axes.y_len_px < 0 and close(b.host.doc.axes.y_len_px, -200.0), b.host.doc.axes
 
@@ -233,7 +234,8 @@ def test_editing_a_point():
         # ================================================================ Edit (the definition popup, filled in)
         markers = []
         b.tool._guide_items.marker = lambda pt: markers.append(("marker", pt.x, pt.y)) or "m"
-        b.tool._guide_items.drop = lambda marker: markers.append("dropped")
+        real_drop = b.tool._guide_items.drop  # (still used for the guide lines, which clear() drops one by one)
+        b.tool._guide_items.drop = lambda m: markers.append("dropped") if m == "m" else real_drop(m)
         b.tool.popup_anchor = lambda pt: ("near", 49)
 
         def edit(b, which, reply, axes=level):
@@ -277,7 +279,7 @@ def test_editing_a_point():
             reset(b, axes=axes, visible=visible)
             markers.clear()
             b.tool.select_new_axis_point(which)
-            assert b.tool._active is b.tool._axis_point_tool
+            assert b.tool._active_tool is b.tool._axis_point_tool
 
         def pick(b, which, pos, axes=level, visible=False):
             start(b, which, axes, visible)
@@ -380,7 +382,7 @@ def test_editing_a_point():
         assert not committed(b) and not b.tool.picking
         start(b, AxisPoint.X)
         b.tool.on_click(ImagePoint(345, 380))
-        assert b.tool._define._picked_origin is None and b.tool._define._picked_x_axis is None and b.tool._axis_point_tool._which is None
+        assert b.tool._define_tool._picked_origin is None and b.tool._define_tool._picked_x_axis is None and b.tool._axis_point_tool._moving_point is None
         assert b.tool._axis_point_tool._cross is None and b.tool._axis_point_tool._guide is None
         print("select new position: ok")
 
@@ -393,7 +395,8 @@ def test_hover_circle():
         # ================================================================ the circle near an axis point
         made, dropped = [], []
         b.tool._guide_items.marker = lambda pt: made.append((pt.x, pt.y)) or ("marker", len(made))
-        b.tool._guide_items.drop = lambda m: dropped.append(m)
+        real_drop = b.tool._guide_items.drop  # (still used for the guide lines, which clear() drops one by one)
+        b.tool._guide_items.drop = lambda m: dropped.append(m) if isinstance(m, tuple) else real_drop(m)
 
         reset(b, axes=level)
         made.clear(); dropped.clear()
@@ -436,7 +439,7 @@ def test_hover_circle():
         assert b.tool.near_point == AxisPoint.ORIGIN
         b.tool.select_new_axis_point(AxisPoint.X)  # starting to pick takes the circle away
         assert b.tool.near_point is None
-        b.tool._active = b.tool._axis_point_tool
+        b.tool._active_tool = b.tool._axis_point_tool
         hover(b, 60, 390)  # and none is shown while picking
         assert b.tool.near_point is None
         b.tool.cancel(message=None)
