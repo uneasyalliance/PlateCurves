@@ -365,22 +365,22 @@ def test_load_line_glow():
                 doc = Document(axes=level, load_line=LoadLine.constant_current(current_mA=5.0))
                 r._load_line_highlighted = False
                 drawn(r, r._draw_dc_load_line, doc)
-                assert pens == [(ov.DC_LOAD_COLOR, 2)], pens  # only the line
+                assert pens == [(ov.DC_LOAD_LINE_COLOR, 2)], pens  # only the line
                 pens.clear()
                 r._load_line_highlighted = True
                 log = drawn(r, r._draw_dc_load_line, doc)
                 assert [w for c, w in pens[:-1]] == list(ov.LOAD_LINE_GLOW_WIDTHS)
-                assert all(c is ov.DC_LOAD_GLOW_COLOR for c, w in pens[:-1])
-                assert pens[-1] == (ov.DC_LOAD_COLOR, 2) and len(log) >= 9  # the glow first, then the line on top
+                assert all(c is ov.DC_LOAD_LINE_GLOW_COLOR for c, w in pens[:-1])
+                assert pens[-1] == (ov.DC_LOAD_LINE_COLOR, 2) and len(log) >= 9  # the glow first, then the line on top
                 assert ov.LOAD_LINE_GLOW_WIDTHS[0] == 2 + 2 * 4  # 4 pixels beyond each edge of the 2 pixel line
                 assert ov.LOAD_LINE_GLOW_WIDTHS == tuple(sorted(ov.LOAD_LINE_GLOW_WIDTHS, reverse=True))  # widest first
                 r._load_line_highlighted = False
                 pens.clear()
                 r.redraw(doc=doc, image=r._image, axes_forced=False, load_line_highlighted=True)
-                assert r._load_line_highlighted is True and sum(1 for c, w in pens if c is ov.DC_LOAD_GLOW_COLOR) == 8
+                assert r._load_line_highlighted is True and sum(1 for c, w in pens if c is ov.DC_LOAD_LINE_GLOW_COLOR) == 8
                 pens.clear()
                 r.redraw(doc=doc, image=r._image, axes_forced=False)
-                assert r._load_line_highlighted is False and not any(c is ov.DC_LOAD_GLOW_COLOR for c, w in pens)
+                assert r._load_line_highlighted is False and not any(c is ov.DC_LOAD_LINE_GLOW_COLOR for c, w in pens)
                 # the AC load line has its own glow (its green), drawn when the pointer is on it
                 ac_line = LoadLine.resistor(ra_kohm=2.0, b_plus_V=300.0)
                 ac_line.operating_point_plate_V = 150.0
@@ -401,16 +401,16 @@ def test_load_line_glow():
                 r._load_line_highlighted = False
                 pens.clear()
                 drawn(r, r._draw_dc_load_line, band_doc)
-                assert pens == [halo, band, (ov.DC_LOAD_COLOR, 2)], "no tangents: the whole line is the band"
+                assert pens == [halo, band, (ov.DC_LOAD_LINE_COLOR, 2)], "no tangents: the whole line is the band"
                 band_line.tangents.points = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1)]
                 pens.clear()
                 log = drawn(r, r._draw_dc_load_line, band_doc)
-                assert pens == [halo, band, (ov.DC_LOAD_COLOR, 2)], pens  # a pale halo, the band, then the line on top
+                assert pens == [halo, band, (ov.DC_LOAD_LINE_COLOR, 2)], pens  # a pale halo, the band, then the line on top
                 band_line.tangents.points = [GridTangent(grid_V=-2.0, plate_V=100.0, slope_mA_per_V=0.1),
                                            GridTangent(grid_V=-6.0, plate_V=260.0, slope_mA_per_V=0.1)]
                 pens.clear()
                 drawn(r, r._draw_dc_load_line, band_doc)
-                assert pens == [(ov.DC_LOAD_COLOR, 2)], "the point can be calculated: no band"
+                assert pens == [(ov.DC_LOAD_LINE_COLOR, 2)], "the point can be calculated: no band"
                 ov.flat_cosmetic_pen = real_flat
                 ov.cosmetic_pen = real_pen
                 print("load line highlight: ok")

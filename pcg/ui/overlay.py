@@ -97,9 +97,9 @@ from .style import (
         LIMIT_HALO_COLOR,
         LIMIT_HALO_EXTRA,
         LIMIT_WIDTH,
-        DC_LOAD_COLOR,
+        DC_LOAD_LINE_COLOR,
         AC_LOAD_LINE_GLOW_COLOR,
-        DC_LOAD_GLOW_COLOR,
+        DC_LOAD_LINE_GLOW_COLOR,
         LOAD_LINE_GLOW_WIDTHS,
         LOAD_LINE_WIDTH,
         GAUGE_COLOR,
@@ -472,7 +472,7 @@ class OverlayRenderer:
         p1 = qpointf(a.to_image(DataPoint(x=v1, y=i1)))
         p2 = qpointf(a.to_image(DataPoint(x=v2, y=i2)))
         if line and self._load_line_highlighted:
-            self._draw_glow(p1=p1, p2=p2, color=DC_LOAD_GLOW_COLOR)
+            self._draw_glow(p1=p1, p2=p2, color=DC_LOAD_LINE_GLOW_COLOR)
         span = possible_plate_V_span(ll)
         if band and span is not None:  # the operating point will be on this part: a wide pale stroke
             band_start = qpointf(a.to_image(DataPoint(x=span.low, y=ll.current_at(span.low))))
@@ -491,7 +491,7 @@ class OverlayRenderer:
                 clip=self._plot_clip_polygon(),
                 z=Z_LINE,
                 make_child=lambda parent: QGraphicsLineItem(QLineF(p1, p2), parent),
-                pen=cosmetic_pen(color=DC_LOAD_COLOR, width=LOAD_LINE_WIDTH))
+                pen=cosmetic_pen(color=DC_LOAD_LINE_COLOR, width=LOAD_LINE_WIDTH))
 
         # Label (not clipped to the plot rectangle; only kept on the image). The visible part of
         # the line is found in data units, where the plot rectangle is upright.
@@ -515,7 +515,7 @@ class OverlayRenderer:
             # just above and to the right of the midpoint of the visible part of the line
             self._graph_labels.draw(LabelSpec(
                     text=_resistor_tag(ll),
-                    color=DC_LOAD_COLOR,
+                    color=DC_LOAD_LINE_COLOR,
                     place=lambda br: ImagePoint(
                             x=(q1[0] + q2[0]) / 2 + pad + lift.x,
                             y=(q1[1] + q2[1]) / 2 - pad - br.height() + lift.y),
@@ -525,7 +525,7 @@ class OverlayRenderer:
             # above the right-hand end of the line
             self._graph_labels.draw(LabelSpec(
                     text=STR.LOAD_LINE_TAG_CURRENT.format(current=STR.milliamps(ll.current_mA)),
-                    color=DC_LOAD_COLOR,
+                    color=DC_LOAD_LINE_COLOR,
                     place=lambda br: ImagePoint(
                             x=q2[0] - br.width() - pad + lift.x,
                             y=q2[1] - pad - br.height() + lift.y),
@@ -589,7 +589,7 @@ class OverlayRenderer:
         assert self._image is not None
         a = self._axes()
         length = tangent_length(self._image.height())
-        color = AC_LOAD_LINE_COLOR if line.kind is LoadLineKind.AC else DC_LOAD_COLOR
+        color = AC_LOAD_LINE_COLOR if line.kind is LoadLineKind.AC else DC_LOAD_LINE_COLOR
         for point in line.tangents() if tangents else []:
             at = a.to_image(DataPoint(x=point.plate_V, y=line.current_at(point.plate_V)))
             self._draw_tangent(
@@ -623,7 +623,7 @@ class OverlayRenderer:
                 at=at,
                 direction=tangent_direction(axes=a, slope_mA_per_V=values.slope_mA_per_V),
                 length=length,
-                color=DC_LOAD_COLOR,
+                color=DC_LOAD_LINE_COLOR,
                 text=STR.significant(values.grid_bias_V) if labels else None,
                 dashed=True)
 
@@ -727,7 +727,7 @@ class OverlayRenderer:
             outward: ImageVector,  # from the middle of the tangent to its upper end
             tilt: float,  # degrees counterclockwise
             ends_at_anchor: bool,
-            color: QColor = DC_LOAD_COLOR) -> None:
+            color: QColor = DC_LOAD_LINE_COLOR) -> None:
         """One grid voltage label, past the upper end `at` of a tangent."""
         font = default_label_font(GRID_LABEL_PIXELS)
         for brush_color, outline, z in ((GRID_HALO_COLOR, GRID_LABEL_HALO_WIDTH, Z_GRID_LABEL_HALO),
@@ -770,7 +770,7 @@ class OverlayRenderer:
         else:
             dot.setPen(QPen(Qt.PenStyle.NoPen))
 
-        dot.setBrush(QBrush(DC_LOAD_COLOR if marking else OPERATING_DOT_COLOR))
+        dot.setBrush(QBrush(DC_LOAD_LINE_COLOR if marking else OPERATING_DOT_COLOR))
         dot.setZValue(Z_OPERATING_POINT)
         self._scene.addItem(dot)
         self._items.append(dot)
