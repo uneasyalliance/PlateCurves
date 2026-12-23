@@ -59,7 +59,7 @@ def make_host(mode_id=S.GRAPH, axes=cal, axes_visible=True, **doc_kw):
         view=types.SimpleNamespace(
             set_picking=lambda on, small_cursor=False: None, viewport_point=lambda point: ViewportPoint(*point),
             focus_view=lambda: None,
-            viewport_point_of_global=lambda pos: ViewportPoint(*pos),
+            zoom_scale=lambda: 1.0, viewport_point_of_global=lambda pos: ViewportPoint(*pos),
             scene_point_of_global=lambda pos: ImagePoint(*pos)))  # the viewport is the image, unzoomed
     h.redraws = []
     h.label_under = None  # the label the pointer is on

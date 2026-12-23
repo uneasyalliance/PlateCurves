@@ -92,7 +92,7 @@ def make_window(mode_id=S.GRAPH, axes=cal, **doc_kw):
         hide_tip=lambda: f.calls.append("hide_tip"),
         stop_animation=lambda: f.calls.append("stop_animation"),
         show_tip=lambda **k: f.calls.append(("tip", k["text"])),
-        viewport_point=lambda point: ViewportPoint(*point), viewport_extent=lambda: ViewportSize(900, 600),
+        zoom_scale=lambda: 1.0, viewport_point=lambda point: ViewportPoint(*point), viewport_extent=lambda: ViewportSize(900, 600),
         viewport_point_of_global=lambda pos: ViewportPoint(x=-1000, y=-1000),
         scene_point_of_global=lambda pos: ImagePoint(x=-1000, y=-1000))
     w._set_image = lambda img: f.calls.append(("set_image", w.doc.title_name))
@@ -143,6 +143,7 @@ def menu(mode_id, axes, pw=False, at=(200, 200), axes_visible=True, power_visibl
         near = nearest_axis_point(points=axes.axis_points(), point=ImagePoint(x=at[0], y=at[1]), radius=24.5)
     w.f.axis_tool.axis_point_near = lambda pos: near
     w.view.viewport_point_of_global = lambda pos: ViewportPoint(*at)  # (where the click is, in the stub's one-to-one viewport)
+    w.view.scene_point_of_global = lambda pos: ImagePoint(*at)
     Menu.last = None
     w._show_context_menu(GlobalPoint(0, 0))
     return Menu.last.items if Menu.last else None

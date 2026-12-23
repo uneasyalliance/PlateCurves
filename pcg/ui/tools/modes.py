@@ -561,8 +561,8 @@ class GraphMode(EmptyMode):
         add_label = host.graph_labels.add_entry(at)
         if on_or_outside_axes(
                 doc=host.doc,
-                to_viewport=host.view.viewport_point,
-                here=host.view.viewport_point_of_global(global_pos),
+                here=at,
+                zoom=host.view.zoom_scale(),
                 tolerance=NEAR_LIMIT_PIXELS):
             return [self._visibility_entry(section=Section.AXES, global_pos=global_pos),
                     add_label,

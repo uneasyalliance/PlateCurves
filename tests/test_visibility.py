@@ -79,7 +79,7 @@ def make(doc_):
         seen=[],  # what the graph showed (numbers, voltage line) at each redraw while the panel was open
         view=types.SimpleNamespace(
             set_picking=lambda on, small_cursor=False: None, viewport_point=lambda point: ViewportPoint(*point),
-            focus_view=lambda: None, viewport_point_of_global=lambda pos: ViewportPoint(*pos), scene_point_of_global=lambda pos: ImagePoint(*pos)))
+            focus_view=lambda: None, zoom_scale=lambda: 1.0, viewport_point_of_global=lambda pos: ViewportPoint(*pos), scene_point_of_global=lambda pos: ImagePoint(*pos)))
     h.view.focus_view = lambda: setattr(h, "focused", h.focused + 1)
     h.image = FakeImage(450, 450)
     h.graph_labels = GraphLabels(scene=None, host=h)

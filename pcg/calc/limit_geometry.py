@@ -21,7 +21,6 @@
 """Where the electrical limits and the axis lines are on the graph, for finding which one a pointer is on. No Qt."""
 from __future__ import annotations
 
-import math
 from collections.abc import Callable
 
 from ..core.aliases import DataPoint, ImagePoint, Segment, ViewportPoint
@@ -102,36 +101,20 @@ def nearest_limit(
 
 def on_or_outside_axes(
         doc: Document,
-        to_viewport: Callable[[ImagePoint], ViewportPoint],
-        here: ViewportPoint,
+        here: ImagePoint,
+        zoom: float,  # viewport pixels per image pixel
         tolerance: float) -> bool:
     """True if `here` is on either axis, within `tolerance` (viewport pixels), or outside them: left of the Y axis or
-    below the X axis. False with no axes, or axes of no length."""
+    below the X axis. False with no axes."""
     axes = doc.axes
     if axes is None:
         return False
 
-    # the axes on the screen: work in viewport pixels, so that the tolerance doesn't depend on the zoom
-    origin = to_viewport(axes.origin())
-    x_end = to_viewport(axes.x_end())
-    y_end = to_viewport(axes.y_end())
+    # image pixels from each axis line, positive on the side of the quadrant the axes bound
+    from_y_axis, from_x_axis = axes.along_axes(here)
 
-    # the length of each axis, to divide by below (an axis of no length has no direction)
-    x_length = math.hypot(x_end[0] - origin[0], x_end[1] - origin[1])
-    y_length = math.hypot(y_end[0] - origin[0], y_end[1] - origin[1])
-    if x_length == 0 or y_length == 0:
-        return False
-
-    # how far `here` is from each axis line, in pixels. Only that matters, not where along the lines the axes end: the
-    # end points just give each axis its direction. The dot product of the vector from the origin to `here` with an
-    # axis's vector, over that axis's length, is the distance measured in that axis's direction. The axes are at right
-    # angles, so along_x (measured along the X axis) is the distance from the Y axis line, and along_y that from the X
-    # axis line; each is negative on the far side of its line. Turned or mirrored axes need nothing extra
-    dx, dy = here[0] - origin[0], here[1] - origin[1]
-    along_x = (dx * (x_end[0] - origin[0]) + dy * (x_end[1] - origin[1])) / x_length
-    along_y = (dx * (y_end[0] - origin[0]) + dy * (y_end[1] - origin[1])) / y_length
-
-    # the axes are taken to run on without limit (RI#21), so the only places that are not at or outside them are in the
-    # quadrant they bound, more than the tolerance from both, however far along (past their ends too). Whether the
-    # axis items are shown does not matter
-    return not (along_x > tolerance and along_y > tolerance)
+    # the axes are taken to run on without limit (RI#21): only how far `here` is from each line matters, not where along
+    # the lines the axes end. So the only places that are not on or outside them are in the quadrant, more than the
+    # tolerance from both lines (`zoom` turns image pixels into viewport pixels). Whether the axis items are shown does
+    # not matter
+    return not (from_y_axis * zoom > tolerance and from_x_axis * zoom > tolerance)

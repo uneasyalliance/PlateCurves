@@ -27,7 +27,16 @@ from dataclasses import dataclass, field, replace
 from enum import Enum
 
 from .. import strings as STR
-from .aliases import DataPoint, Directions, FramePoint, ImagePoint, ImageVector, JsonDict, Rect, assert_same_frame
+from .aliases import (
+        AxisFramePoint,
+        DataPoint,
+        Directions,
+        FramePoint,
+        ImagePoint,
+        ImageVector,
+        JsonDict,
+        Rect,
+        assert_same_frame)
 from .display import LabelSettings
 
 # Shortest allowed axis, as a fraction of the image width (X axis) or height (Y axis): short
@@ -175,24 +184,28 @@ class AxisCalibration:
         t = (point.y - self.y0_mA) / (self.y1_mA - self.y0_mA) * self.y_len_px  # distance along the Y axis
         return self.origin().moved(vector=u, factor=s).moved(vector=v, factor=t)
 
+    def along_axes(self, point: ImagePoint) -> AxisFramePoint:
+        """An image position in the frame of the axes."""
+        u, v = self.directions()
+        dx, dy = point.x - self.origin_x_px, point.y - self.origin_y_px
+        # the dot product with each axis's direction (a unit vector). The Y reference point is at y_len_px along `v`,
+        # which is negative for a mirrored scan: the sign makes the distance positive toward the point all the same
+        return AxisFramePoint(
+                x=dx * u.x + dy * u.y,
+                y=(dx * v.x + dy * v.y) * math.copysign(1.0, self.y_len_px))
+
     # image pixels -> data (use these for any later point/line/curve tools)
     def to_data(self, point: ImagePoint) -> DataPoint:
         """The data point at an image position."""
-        u, v = self.directions()
-        dx, dy = point.x - self.origin_x_px, point.y - self.origin_y_px
-        s = dx * u.x + dy * u.y
-        t = dx * v.x + dy * v.y
+        along = self.along_axes(point)
         return DataPoint(
-                x=self.x0_V + s / self.x_len_px * (self.x1_V - self.x0_V),
-                y=self.y0_mA + t / self.y_len_px * (self.y1_mA - self.y0_mA))
+                x=self.x0_V + along.x / self.x_len_px * (self.x1_V - self.x0_V),
+                y=self.y0_mA + along.y / abs(self.y_len_px) * (self.y1_mA - self.y0_mA))
 
     def contains(self, point: ImagePoint) -> bool:
         """True if the image position is inside the plot rectangle."""
-        u, v = self.directions()
-        dx, dy = point.x - self.origin_x_px, point.y - self.origin_y_px
-        s = dx * u.x + dy * u.y
-        t = dx * v.x + dy * v.y
-        return 0 <= s <= self.x_len_px and min(0.0, self.y_len_px) <= t <= max(0.0, self.y_len_px)
+        along = self.along_axes(point)
+        return 0 <= along.x <= self.x_len_px and 0 <= along.y <= abs(self.y_len_px)
 
     # Moving a point. Each returns a changed copy. `point` is the new image position of the point.
     def with_origin_at(self, point: ImagePoint) -> AxisCalibration:

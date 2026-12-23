@@ -95,42 +95,41 @@ def test_limit_under_the_pointer():
 ##  AXES  >  Calibration math and geometry
 ####################################################################################################
 def test_axes_under_the_pointer():
-    identity = lambda point: ViewportPoint(*point)
     doc = Document(axes=replace(cal), electrical_limits=limits(voltage=200.0, current=50.0, power=5.0))
-    zoomed = lambda point: ViewportPoint(x=2 * point.x, y=2 * point.y)  # the tolerance is in viewport pixels
 
     # ---------------------------------------------------------------- the axes under a pointer
     ox, oy = cal.origin_x_px, cal.origin_y_px
     ex, ey = cal.x_end()
     mid = (ox + ex) / 2
-    assert on_or_outside_axes(doc, identity, (mid, oy + 3), 5.0)  # on the X axis line
-    assert on_or_outside_axes(doc, identity, (ox - 2, oy - 30), 5.0)  # on the Y axis line
-    assert not on_or_outside_axes(doc, identity, (mid, oy - 20), 5.0)  # inside the plot rectangle
-    assert on_or_outside_axes(doc, identity, (mid, oy + 20), 5.0)  # below it (outside)
-    assert on_or_outside_axes(doc, identity, (ox - 20, oy - 30), 5.0)  # to the left of it
-    assert not on_or_outside_axes(doc, identity, (ex + 20, oy - 30), 5.0)  # beyond the end of the X axis: the axes run on
-    assert not on_or_outside_axes(doc, identity, (mid, oy - 300), 5.0)  # beyond the end of the Y axis
-    assert not on_or_outside_axes(doc, identity, (ex + 200, oy - 300), 5.0)  # beyond both ends
-    assert on_or_outside_axes(doc, identity, (ex + 20, oy + 3), 5.0)  # on the X axis line, past its end
-    assert on_or_outside_axes(doc, identity, (ox - 2, oy - 300), 5.0)  # on the Y axis line, past its end
-    assert on_or_outside_axes(doc, identity, (ox - 20, oy + 20), 5.0)  # outside both axes
-    assert not on_or_outside_axes(doc, identity, (mid, oy - 10), 2.0)  # inside, beyond the tolerance of the line
-    assert on_or_outside_axes(doc, zoomed, (2 * mid, 2 * oy + 4), 5.0)  # the tolerance is in viewport pixels
-    assert not on_or_outside_axes(Document(axes=None), identity, (ox, oy), 5.0)
+    assert on_or_outside_axes(doc, ImagePoint(mid, oy + 3), 1.0, 5.0)  # on the X axis line
+    assert on_or_outside_axes(doc, ImagePoint(ox - 2, oy - 30), 1.0, 5.0)  # on the Y axis line
+    assert not on_or_outside_axes(doc, ImagePoint(mid, oy - 20), 1.0, 5.0)  # inside the plot rectangle
+    assert on_or_outside_axes(doc, ImagePoint(mid, oy + 20), 1.0, 5.0)  # below it (outside)
+    assert on_or_outside_axes(doc, ImagePoint(ox - 20, oy - 30), 1.0, 5.0)  # to the left of it
+    assert not on_or_outside_axes(doc, ImagePoint(ex + 20, oy - 30), 1.0, 5.0)  # beyond the end of the X axis: the axes run on
+    assert not on_or_outside_axes(doc, ImagePoint(mid, oy - 300), 1.0, 5.0)  # beyond the end of the Y axis
+    assert not on_or_outside_axes(doc, ImagePoint(ex + 200, oy - 300), 1.0, 5.0)  # beyond both ends
+    assert on_or_outside_axes(doc, ImagePoint(ex + 20, oy + 3), 1.0, 5.0)  # on the X axis line, past its end
+    assert on_or_outside_axes(doc, ImagePoint(ox - 2, oy - 300), 1.0, 5.0)  # on the Y axis line, past its end
+    assert on_or_outside_axes(doc, ImagePoint(ox - 20, oy + 20), 1.0, 5.0)  # outside both axes
+    assert not on_or_outside_axes(doc, ImagePoint(mid, oy - 10), 1.0, 2.0)  # inside, beyond the tolerance of the line
+    assert on_or_outside_axes(doc, ImagePoint(mid, oy - 4), 1.0, 5.0)  # the tolerance is in viewport pixels:
+    assert not on_or_outside_axes(doc, ImagePoint(mid, oy - 4), 2.0, 5.0)  # zoomed in, the same place is off the line
+    assert not on_or_outside_axes(Document(axes=None), ImagePoint(ox, oy), 1.0, 5.0)
     hidden_lines = Document(axes=replace(cal, lines_visible=False, numbers_visible=False, titles_visible=False))
-    assert on_or_outside_axes(hidden_lines, identity, (mid, oy + 3), 5.0)  # hidden axes are hit all the same
-    assert not on_or_outside_axes(hidden_lines, identity, (mid, oy - 20), 5.0)
+    assert on_or_outside_axes(hidden_lines, ImagePoint(mid, oy + 3), 1.0, 5.0)  # hidden axes are hit all the same
+    assert not on_or_outside_axes(hidden_lines, ImagePoint(mid, oy - 20), 1.0, 5.0)
     # turned and mirrored scans: the sides are those of the axes, not of the picture
     for turned in (replace(cal, angle_deg=25), replace(cal, angle_deg=-170, y_len_px=-65)):
         turned_doc = Document(axes=turned)
-        assert not on_or_outside_axes(turned_doc, identity, turned.to_image(DataPoint(x=200.0, y=50.0)), 5.0)  # inside the plot
-        assert not on_or_outside_axes(turned_doc, identity, turned.to_image(DataPoint(x=900.0, y=50.0)), 5.0)  # beyond the X end
-        assert not on_or_outside_axes(turned_doc, identity, turned.to_image(DataPoint(x=200.0, y=400.0)), 5.0)  # beyond the Y end
-        assert not on_or_outside_axes(turned_doc, identity, turned.to_image(DataPoint(x=900.0, y=400.0)), 5.0)  # beyond both
-        assert on_or_outside_axes(turned_doc, identity, turned.to_image(DataPoint(x=-60.0, y=50.0)), 5.0)  # left of the Y axis
-        assert on_or_outside_axes(turned_doc, identity, turned.to_image(DataPoint(x=200.0, y=-20.0)), 5.0)  # below the X axis
-        assert on_or_outside_axes(turned_doc, identity, turned.to_image(DataPoint(x=900.0, y=0.0)), 5.0)  # on the X axis, past its end
-        assert on_or_outside_axes(turned_doc, identity, turned.to_image(DataPoint(x=0.0, y=400.0)), 5.0)  # on the Y axis, past its end
+        assert not on_or_outside_axes(turned_doc, turned.to_image(DataPoint(x=200.0, y=50.0)), 1.0, 5.0)  # inside the plot
+        assert not on_or_outside_axes(turned_doc, turned.to_image(DataPoint(x=900.0, y=50.0)), 1.0, 5.0)  # beyond the X end
+        assert not on_or_outside_axes(turned_doc, turned.to_image(DataPoint(x=200.0, y=400.0)), 1.0, 5.0)  # beyond the Y end
+        assert not on_or_outside_axes(turned_doc, turned.to_image(DataPoint(x=900.0, y=400.0)), 1.0, 5.0)  # beyond both
+        assert on_or_outside_axes(turned_doc, turned.to_image(DataPoint(x=-60.0, y=50.0)), 1.0, 5.0)  # left of the Y axis
+        assert on_or_outside_axes(turned_doc, turned.to_image(DataPoint(x=200.0, y=-20.0)), 1.0, 5.0)  # below the X axis
+        assert on_or_outside_axes(turned_doc, turned.to_image(DataPoint(x=900.0, y=0.0)), 1.0, 5.0)  # on the X axis, past its end
+        assert on_or_outside_axes(turned_doc, turned.to_image(DataPoint(x=0.0, y=400.0)), 1.0, 5.0)  # on the Y axis, past its end
 
 
 test_limit_positions()

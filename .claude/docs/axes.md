@@ -12,9 +12,10 @@
   by it, `nearest_axis_point` and the axis tool's `which` / `near_point` use it). `AXIS_POINT_NAMES` and
   `SELECT_NEW_WARNINGS` map it to wording.
 - All later calculations go through `to_image(DataPoint)` and `to_data(ImagePoint)` (plus `corners`,
-  `data_rect`, `contains`). Load line and power curve are stored in data units and follow the
-  calibration. Clipping to the plot is done with a polygon of the four corners, and in data units
-  where the visible part of a line is needed.
+  `data_rect`, `contains` and `along_axes`: a position's distances along the axes in image pixels, positive toward each
+  reference point, which the axes menu's hit test uses). Load line and power curve are stored in data units and follow
+  the calibration. Clipping to the plot is done with a polygon of the four corners, and in data units where the visible
+  part of a line is needed.
 - Image orientation: images are read with EXIF auto-rotation on (`_read_image_file`), so the pixel
   grid is the oriented image. Undecided whether to use the raw pixel grid instead.
 

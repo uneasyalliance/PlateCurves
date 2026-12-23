@@ -11,9 +11,9 @@
 
 ## Coordinate frames
 
-A position is one of four `NamedTuple`s in `pcg/core/aliases.py` (they unpack and index like `(x, y)`); the type says
+A position is one of five `NamedTuple`s in `pcg/core/aliases.py` (they unpack and index like `(x, y)`); the type says
 which frame it is in, and a function takes and returns the frame it works in (`FramePoint` is a type variable over
-them, for the helpers that work in any one: `point_segment_distance`, `segment_fraction`, `nearest_axis_point`, `clip_segment`,
+four of them, for the helpers that work in any one: `point_segment_distance`, `segment_fraction`, `nearest_axis_point`, `clip_segment`,
 `Segment[...]`, `Rect[...]`). Those helpers also call `assert_same_frame`, a run-time check of what mypy checks before it:
 as plain tuples, points of different frames compare equal, so a mix would otherwise go unnoticed (tests pass typed points).
 - `ImagePoint(x, y)`: image pixels, x right and y down from the scan's top left corner (pixel i spans i..i+1). These are
@@ -34,6 +34,9 @@ as plain tuples, points of different frames compare equal, so a mix would otherw
   pixels) and `ImageSize(width, height)` (`qt_points.image_size_of(image)`, image pixels) and `GlobalSize(width, height)` (a popup's size
   among the monitors: `popup_position`). `gauge_length` takes the `ViewportSize` of the view. `Point` no longer exists.
 - `gauge_geometry.Scales` (image pixels per volt, per milliamp) is a conversion between frames, not a vector.
+- `AxisFramePoint(x, y)`: image pixels measured along the axes from the origin, each positive toward that axis's
+  reference point (`AxisCalibration.along_axes`; the axes menu's hit test). The any-frame helpers don't take it
+  (`FramePoint` is over the other four).
 - `GlobalPoint(x, y)`: global desktop (screen) coordinates, Qt's `QPoint` frame. A right-click's place
   (`GraphView.context_requested`), a popup's anchor (`near`, `PopupAnchor`), the `global_pos` of the right-click menus
   and a monitor's available area (`Rect[GlobalPoint]`, `popup_position`) are `GlobalPoint`s; a `QPoint` is made from

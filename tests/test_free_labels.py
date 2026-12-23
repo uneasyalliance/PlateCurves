@@ -52,7 +52,7 @@ def make(labels_=()):
         doc=Document(axes=replace(cal, lines_visible=True), free_labels=list(labels_)), committed=[], scene=None,
         view=types.SimpleNamespace(
             set_picking=lambda on, small_cursor=False: None, viewport_point=lambda point: ViewportPoint(*point),
-            focus_view=lambda: None, viewport_point_of_global=lambda pos: ViewportPoint(*pos), scene_point_of_global=lambda pos: ImagePoint(*pos)))
+            focus_view=lambda: None, zoom_scale=lambda: 1.0, viewport_point_of_global=lambda pos: ViewportPoint(*pos), scene_point_of_global=lambda pos: ImagePoint(*pos)))
     h.image = FakeImage(450, 450)
     h.graph_labels = GraphLabels(scene=None, host=h)
     h.graph_labels.label_at = lambda pt: h.label_under

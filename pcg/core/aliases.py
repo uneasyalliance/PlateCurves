@@ -116,6 +116,14 @@ class DataPoint(NamedTuple):
     y: float
 
 
+class AxisFramePoint(NamedTuple):
+    """A position in the frame of the axes: its distances from the origin in image pixels, each positive toward that
+    axis's reference point. So `x` is also the distance from the Y axis line, and `y` that from the X axis line.
+    `AxisCalibration.along_axes` makes one from an `ImagePoint`."""
+    x: float
+    y: float
+
+
 class GlobalPoint(NamedTuple):
     """A position in global desktop (screen) coordinates, where the monitors are laid out: a popup's place, a
     right-click's place, a monitor's available area. It is Qt's `QPoint` frame, kept as our type only where it is
@@ -125,7 +133,7 @@ class GlobalPoint(NamedTuple):
 
 
 # For code that works in any one frame (`point_segment_distance`, `nearest_axis_point`, `Segment`, `Rect`). It is
-# constrained to exactly the four position types, not bound to `tuple`: within one call or one `Segment[...]` it is
+# constrained to exactly these four position types (not `AxisFramePoint`, which no such code takes), not bound to `tuple`: within one call or one `Segment[...]` it is
 # solved to a single one of them, so mypy rejects mixing frames, which as plain tuples would compare equal and pass.
 FramePoint = TypeVar("FramePoint", ImagePoint, ViewportPoint, DataPoint, GlobalPoint)
 
